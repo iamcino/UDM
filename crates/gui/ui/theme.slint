@@ -1,0 +1,46 @@
+// udm theme. One global singleton so every view agrees on the palette.
+//
+// Design language: Apple HIG (macOS Sonoma/Sequoia) dark surfaces, adapted
+// for Windows 11. Depth is expressed through background lightness
+// (sidebar -> canvas -> elevated card), not through heavy borders. There is
+// exactly one accent colour, used sparingly for primary actions and focus.
+//
+// The palette is deliberately self-contained (no `Palette` from std-widgets):
+// the same look is produced on Windows, Linux and in screenshots.
+
+export global Theme {
+    // surfaces - elevation by lightness: sidebar < canvas < card < pressed
+    out property <color> bg: #1e1e22;           // main content canvas
+    out property <color> bg-raised: #18181b;    // sidebar / status bar (recedes)
+    out property <color> panel: #27272c;        // elevated card / popover
+    out property <color> panel-hi: #2e2e34;     // pressed / chip fill
+    out property <color> border: #ffffff22;     // hairline, popovers & focus
+    out property <color> border-soft: #ffffff14; // hairline, in-canvas dividers
+
+    // text - three tiers only
+    out property <color> text: #f4f4f6;         // primary
+    out property <color> text-dim: #8e8e93;     // secondary
+    out property <color> text-faint: #636366;   // tertiary / labels
+
+    // single system accent + semantic state colours
+    out property <color> accent: #0a84ff;
+    out property <color> accent-hi: #409cff;
+    out property <color> accent-soft: #0a84ff26; // selected row / active nav
+    out property <color> ok: #30d158;
+    out property <color> warn: #ff9f0a;
+    out property <color> err: #ff453a;
+
+    // metrics
+    out property <length> radius: 10px;         // cards, popovers
+    out property <length> radius-sm: 7px;       // buttons, inputs, rows
+    out property <length> gap: 14px;
+    out property <length> pad: 16px;
+    out property <string> family: "Segoe UI Variable Text";
+
+    // derived helpers (Slint colours are values, so expose a few blends)
+    out property <color> row-hover: #ffffff08;   // table row hover wash
+    out property <color> row-selected: #0a84ff26;
+    out property <color> input-bg: #ffffff0a;    // recessed text fields
+    out property <color> chip: #ffffff12;        // pills / icon tiles
+    out property <color> track: #ffffff14;       // linear progress track
+}

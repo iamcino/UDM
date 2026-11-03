@@ -1,0 +1,620 @@
+//! Wires the engine to the Slint UI.
+//!
+//! The UI thread never blocks: it polls the engine on a 150 ms timer (the
+//! engine's own snapshot API is lock-free and cheap) and only shows native
+//! dialogs (folder pickers) modally, which is what users expect on Windows.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
+
+use udm_core::config::{ConflictPolicy, Settings, TransportPref};
+use udm_core::engine::{AddRequest, Engine, Event, TaskSnapshot};
+use udm_core::hash::ExpectedHash;
+use udm_core::store::records::TaskState;
+use udm_core::util;
+
+use crate::{AppWindow, EndpointRow, StatusInfo, TaskRow};
+
+const REFRESH_MS: u64 = 150;
+const SLOW_REFRESH_MS: u64 = 2000;
+
+/// Everything the event loop needs.
+pub struct Gui {
+    pub engine: Arc<Engine>,
+    pub tasks: Rc<VecModel<TaskRow>>,
+    pub endpoints: Rc<VecModel<EndpointRow>>,
+    pub ui: Weak<AppWindow>,
+    slow: RefCell<Instant>,
+    toast_until: RefCell<Instant>,
+}
+
+pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
+    let tasks = Rc::new(VecModel::<TaskRow>::default());
+    let endpoints = Rc::new(VecModel::<EndpointRow>::default());
+    ui.set_tasks(ModelRc::from(tasks.clone()));
+    ui.set_endpoints(ModelRc::from(endpoints.clone()));
+    ui.set_version_text(SharedString::from(env!("CARGO_PKG_VERSION")));
+    ui.set_http3_available(engine.net().http3_available());
+
+    let gui = Rc::new(Gui {
+        engine: engine.clone(),
+        tasks: tasks.clone(),
+        endpoints: endpoints.clone(),
+        ui: ui.as_weak(),
+        slow: RefCell::new(Instant::now()),
+        toast_until: RefCell::new(Instant::now()),
+    });
+
+    push_settings_to_ui(ui, &engine.settings());
+    refresh(&gui);
+
+    // ------------------------------------------------------------- callbacks
+    let g = gui.clone();
+    ui.on_pause(move |id| act(&g, || g.engine.pause(id as u64)));
+    let g = gui.clone();
+    ui.on_resume(move |id| act(&g, || g.engine.resume(id as u64)));
+    let g = gui.clone();
+    ui.on_cancel(move |id| act(&g, || g.engine.cancel(id as u64)));
+    let g = gui.clone();
+    ui.on_retry(move |id| act(&g, || g.engine.retry(id as u64)));
+    let g = gui.clone();
+    ui.on_remove(move |id| act(&g, || g.engine.remove(id as u64, false)));
+    let g = gui.clone();
+    ui.on_open_file(move |id| open_task_file(&g, id as u64, false));
+    let g = gui.clone();
+    ui.on_open_folder(move |id| open_task_file(&g, id as u64, true));
+
+    let g = gui.clone();
+    ui.on_add_pick_dir(move || pick_into(&g, true));
+    let g = gui.clone();
+    ui.on_settings_pick_dir(move || pick_into(&g, false));
+
+    let g = gui.clone();
+    ui.on_add_submitted(move || submit_add(&g));
+    let g = gui.clone();
+    ui.on_settings_saved(move || save_settings(&g));
+    let g = gui.clone();
+    ui.on_settings_reset(move || {
+        let defaults = Settings::default();
+        if let Some(ui) = g.ui.upgrade() {
+            push_settings_to_ui(&ui, &defaults);
+        }
+        act(&g, || g.engine.update_settings(defaults.clone()));
+        toast(&g, "defaults restored".into(), false);
+    });
+
+    let g = gui.clone();
+    ui.on_clear_finished(move || {
+        let done: Vec<u64> = g
+            .engine
+            .snapshot()
+            .into_iter()
+            .filter(|s| s.state == TaskState::Completed)
+            .map(|s| s.id)
+            .collect();
+        for id in done {
+            let _ = g.engine.remove(id, false);
+        }
+        refresh(&g);
+    });
+
+    let g = gui.clone();
+    ui.on_open_data_dir(move || shell_open(&g.engine.paths().root, false));
+    let g = gui.clone();
+    ui.on_open_log(move || shell_open(&g.engine.paths().log_file, false));
+
+    // ------------------------------------------------------------- poll timer
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(REFRESH_MS),
+        move || refresh(&gui),
+    );
+    // The timer must outlive `main`; it stops when the event loop ends.
+    std::mem::forget(timer);
+}
+
+// ------------------------------------------------------------------ helpers
+
+fn act(g: &Rc<Gui>, f: impl FnOnce() -> udm_core::error::Result<()>) {
+    match f() {
+        Ok(()) => {}
+        Err(e) => toast(g, e.to_string(), true),
+    }
+    refresh(g);
+}
+
+fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    ui.set_toast(SharedString::from(message));
+    ui.set_toast_error(is_error);
+    *g.toast_until.borrow_mut() = Instant::now() + Duration::from_secs(6);
+}
+
+fn refresh(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+
+    // clear an expired toast
+    if ui.get_toast() != "" && Instant::now() >= *g.toast_until.borrow() {
+        ui.set_toast(SharedString::default());
+    }
+
+    // surface engine log events (failures) as toasts
+    for event in g.engine.drain_events(32) {
+        if let Event::TaskFailed { id, error } = event {
+            toast(g, format!("task #{id}: {error}"), true);
+        }
+    }
+
+    // --- rows (sidebar "library" group + toolbar substring filter)
+    let library = ui.get_library();
+    let filter = ui.get_filter().to_lowercase();
+    let snapshots = g.engine.snapshot();
+    let rows: Vec<TaskRow> = snapshots
+        .iter()
+        .filter(|s| match library {
+            1 => matches!(
+                s.state,
+                TaskState::Queued
+                    | TaskState::Probing
+                    | TaskState::Downloading
+                    | TaskState::Verifying
+                    | TaskState::Paused
+            ),
+            2 => s.state == TaskState::Completed,
+            3 => s.state == TaskState::Failed,
+            _ => true,
+        })
+        .filter(|s| {
+            filter.is_empty()
+                || s.filename.to_lowercase().contains(&filter)
+                || s.url.to_lowercase().contains(&filter)
+        })
+        .map(row_from)
+        .collect();
+    if g.tasks.row_count() == rows.len() {
+        for (i, row) in rows.into_iter().enumerate() {
+            g.tasks.set_row_data(i, row);
+        }
+    } else {
+        g.tasks.set_vec(rows);
+    }
+
+    // --- status (cheap)
+    let totals = g.engine.totals();
+    let paths = g.engine.paths();
+    let prev_status = ui.get_status();
+    ui.set_status(StatusInfo {
+        active_count: totals.active as i32,
+        queued_count: totals.queued as i32,
+        paused_count: totals.paused as i32,
+        completed_count: totals.completed as i32,
+        failed_count: totals.failed as i32,
+        speed_text: SharedString::from(util::human_speed(totals.active_speed)),
+        db_text: SharedString::from(format!("db {}", util::human_bytes(totals.active_bytes as f64))),
+        mode_text: SharedString::from(if paths.portable {
+            "portable mode"
+        } else {
+            "per-user install"
+        }),
+        data_dir_text: SharedString::from(util::display_path(&paths.root)),
+        disk_text: prev_status.disk_text,
+        disk_fraction: prev_status.disk_fraction,
+    });
+
+    // --- slow stuff: db stats + alt-svc cache
+    if g.slow.borrow().elapsed() >= Duration::from_millis(SLOW_REFRESH_MS) {
+        *g.slow.borrow_mut() = Instant::now();
+        {
+            let dl = g.engine.settings().download_dir();
+            let (free, total) = disk_stats(&dl);
+            if total > 0 {
+                let mut status = ui.get_status();
+                status.disk_text = SharedString::from(format!(
+                    "{} free of {}",
+                    util::human_bytes(free as f64),
+                    util::human_bytes(total as f64)
+                ));
+                status.disk_fraction = ((total - free) as f64 / total as f64) as f32;
+                ui.set_status(status);
+            }
+        }
+        if let Ok(stats) = g.engine.store().stats() {
+            let mut status = ui.get_status();
+            status.db_text = SharedString::from(format!(
+                "db {} - {} tasks",
+                util::human_bytes(stats.db_bytes as f64),
+                stats.tasks
+            ));
+            ui.set_status(status);
+        }
+        if let Ok(entries) = g.engine.store().alt_svc_all() {
+            let rows: Vec<EndpointRow> = entries
+                .into_iter()
+                .map(|e| EndpointRow {
+                    origin: SharedString::from(e.origin),
+                    learned_text: SharedString::from(util::format_timestamp(e.learned_at)),
+                    failures_text: SharedString::from(format!(
+                        "{} failure(s), ma={}s",
+                        e.failures, e.max_age_secs
+                    )),
+                })
+                .collect();
+            g.endpoints.set_vec(rows);
+        }
+    }
+}
+
+/// Row title: the resolved filename once known, else the best guess from the
+/// URL (last path segment, percent-decoded) so queued/paused/failed rows that
+/// have not seen response headers yet are never blank. Final fallbacks: host,
+/// then the raw URL.
+fn display_name(s: &TaskSnapshot) -> String {
+    if !s.filename.is_empty() {
+        return s.filename.clone();
+    }
+    if let Ok(url) = url::Url::parse(&s.url) {
+        if let Some(name) = util::filename_from_url(&url) {
+            return name;
+        }
+        if let Some(host) = url.host_str() {
+            return host.to_string();
+        }
+    }
+    s.url.clone()
+}
+
+/// Hex digest of a stored hash spec, with any `algo:` prefix removed. The
+/// engine's snapshot string is the *display* form (`algo:first12...`), so a
+/// trailing ellipsis is stripped too; real hex never contains dots.
+fn digest_of(h: &str) -> &str {
+    let rest = match h.rsplit_once(':') {
+        Some((_, rest)) if !rest.is_empty() => rest,
+        _ => h,
+    };
+    rest.trim_end_matches('.')
+}
+
+/// `algo:first12hex…` - compact form for the row meta line.
+fn short_hash(h: &str) -> String {
+    let (alg, rest) = h.split_once(':').unwrap_or(("", h));
+    format!("{alg}:{:.12}", rest)
+}
+
+fn row_from(s: &TaskSnapshot) -> TaskRow {
+    let downloading = s.state == TaskState::Downloading;
+    let (transport, transport_label) = match s.transport {
+        Some(udm_core::store::records::TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
+        Some(udm_core::store::records::TransportKind::Http2) => ("H2", "HTTP/2"),
+        Some(udm_core::store::records::TransportKind::Http11) => ("H1", "HTTP/1.1"),
+        _ => ("?", ""),
+    };
+    let speed = if s.verify_bps > 0.0 {
+        format!("verifying {}", util::human_speed(s.verify_bps))
+    } else if downloading && s.speed_bps > 0.0 {
+        util::human_speed(s.speed_bps)
+    } else {
+        String::new()
+    };
+    let eta = if downloading && s.speed_bps > 1.0 && s.eta_secs.is_finite() {
+        format!("{} left", util::human_eta(s.eta_secs))
+    } else {
+        String::new()
+    };
+    // Row meta is narrow: show a short digest, with a tick when the computed
+    // value matches, instead of the full "expected = computed" pair.
+    let hash = match (&s.expected_hash, &s.computed_hash) {
+        (Some(e), Some(c)) => {
+            let algo = e.split_once(':').map(|(a, _)| a).unwrap_or("hash");
+            // The snapshot only carries the 12-hex display digest, so a match
+            // is a prefix match against the full computed hex.
+            if digest_of(c)
+                .to_ascii_lowercase()
+                .starts_with(&digest_of(e).to_ascii_lowercase())
+            {
+                format!("{algo} ✓")
+            } else {
+                format!("{} ≠ {:.12}", short_hash(e), digest_of(c))
+            }
+        }
+        (Some(e), None) => short_hash(e),
+        _ => String::new(),
+    };
+
+    let name = display_name(s);
+    TaskRow {
+        id: s.id as f32,
+        name: SharedString::from(name.clone()),
+        url: SharedString::from(s.url.clone()),
+        state: SharedString::from(s.state.as_str()),
+        state_label: SharedString::from(s.state_label.clone()),
+        received_text: SharedString::from(util::human_bytes(s.received as f64)),
+        total_text: SharedString::from(match s.total_size {
+            Some(t) => util::human_bytes(t as f64),
+            None => "unknown size".to_string(),
+        }),
+        percent: if s.state == TaskState::Completed {
+            1.0
+        } else {
+            s.fraction.map(|f| f as f32).unwrap_or(-1.0)
+        },
+        speed_text: SharedString::from(speed),
+        eta_text: SharedString::from(eta),
+        transport: SharedString::from(transport),
+        transport_label: SharedString::from(transport_label),
+        segments_text: SharedString::from(format!(
+            "{}/{} conn",
+            s.segments_done, s.segments_total
+        )),
+        error_text: SharedString::from(s.error.clone().unwrap_or_default()),
+        path_text: SharedString::from(s.final_path.clone()),
+        created_text: SharedString::from(util::format_timestamp(s.created_at)),
+        can_pause: matches!(
+            s.state,
+            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+        ),
+        can_resume: matches!(s.state, TaskState::Paused | TaskState::Canceled),
+        can_cancel: matches!(
+            s.state,
+            TaskState::Queued
+                | TaskState::Probing
+                | TaskState::Downloading
+                | TaskState::Verifying
+                | TaskState::Paused
+        ),
+        can_retry: s.state == TaskState::Failed,
+        can_open_file: s.state == TaskState::Completed,
+        can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
+        can_remove: true,
+        hash_text: SharedString::from(hash),
+        glyph: SharedString::from(glyph_for(&name)),
+    }
+}
+
+/// Category glyph for the downloads table, derived from the file extension.
+fn glyph_for(name: &str) -> &'static str {
+    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "mp4" | "mkv" | "avi" | "mov" | "webm" | "m4v" | "wmv" | "flv" | "ts" => "🎬",
+        "mp3" | "flac" | "wav" | "m4a" | "ogg" | "opus" | "aac" | "wma" => "🎵",
+        "zip" | "7z" | "rar" | "tar" | "gz" | "xz" | "bz2" | "zst" => "🗜️",
+        "exe" | "msi" | "appx" | "msix" => "⚙️",
+        "iso" | "img" | "wim" | "esd" | "vhd" | "vhdx" => "💿",
+        "pdf" => "📕",
+        "doc" | "docx" | "odt" | "rtf" | "txt" | "md" => "📄",
+        "xls" | "xlsx" | "csv" | "ods" => "📊",
+        "ppt" | "pptx" | "odp" => "📽️",
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp" | "heic" => "🖼️",
+        "apk" | "deb" | "rpm" | "dmg" | "pkg" => "📦",
+        _ => "📄",
+    }
+}
+
+/// (free bytes, total bytes) of the volume that holds `path`; (0, 0) if the
+/// OS call fails, which the UI renders as "measuring…".
+#[cfg(windows)]
+fn disk_stats(path: &std::path::Path) -> (u64, u64) {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let (mut free_to_caller, mut total, mut total_free) = (0u64, 0u64, 0u64);
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_to_caller,
+            &mut total,
+            &mut total_free,
+        )
+    };
+    if ok == 0 {
+        (0, 0)
+    } else {
+        (total_free, total)
+    }
+}
+
+#[cfg(unix)]
+fn disk_stats(path: &std::path::Path) -> (u64, u64) {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return (0, 0);
+    };
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
+        return (0, 0);
+    }
+    (
+        st.f_bavail as u64 * st.f_frsize as u64,
+        st.f_blocks as u64 * st.f_frsize as u64,
+    )
+}
+
+#[cfg(not(any(windows, unix)))]
+fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
+    (0, 0)
+}
+
+// ------------------------------------------------------------------ actions
+
+fn submit_add(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let urls = ui.get_add_urls().to_string();
+    let dir = ui.get_add_dir().to_string();
+    let hash = ui.get_add_hash().to_string();
+    let segments = ui.get_add_segments();
+    let transport = transport_from_index(ui.get_add_transport_index());
+    let paused = ui.get_add_paused();
+
+    let expected = if hash.trim().is_empty() {
+        None
+    } else {
+        match ExpectedHash::parse(hash.trim()) {
+            Ok(h) => Some(h),
+            Err(e) => {
+                toast(g, format!("bad checksum: {e}"), true);
+                return;
+            }
+        }
+    };
+
+    let mut added = 0usize;
+    let mut last_error = String::new();
+    for line in urls.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut req = AddRequest::new(line);
+        if !dir.trim().is_empty() {
+            req = req.dest_dir(dir.trim());
+        }
+        if segments > 0 {
+            req = req.segments(segments as u32);
+        }
+        if let Some(h) = expected.clone() {
+            req = req.expected_hash(h);
+        }
+        req = req.transport_pref(transport).start_paused(paused);
+        match g.engine.add(req) {
+            Ok(_) => added += 1,
+            Err(e) => last_error = e.to_string(),
+        }
+    }
+    if added == 0 && !last_error.is_empty() {
+        toast(g, last_error, true);
+        return;
+    }
+    ui.set_add_urls(SharedString::default());
+    ui.set_view(0);
+    toast(
+        g,
+        if added == 1 {
+            "download added".to_string()
+        } else {
+            format!("{added} downloads added")
+        },
+        false,
+    );
+    refresh(g);
+}
+
+fn save_settings(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let mut s = g.engine.settings();
+    s.max_concurrent_tasks = ui.get_set_max_tasks().max(1) as u32;
+    s.segments_per_task = ui.get_set_segments().max(1) as u32;
+    s.default_download_dir = ui.get_set_download_dir().to_string();
+    s.transport_pref = transport_from_index(ui.get_set_transport_index());
+    s.conflict_policy = match ui.get_set_conflict_index() {
+        1 => ConflictPolicy::Overwrite,
+        2 => ConflictPolicy::Fail,
+        _ => ConflictPolicy::UniqueSuffix,
+    };
+    s.http3_enabled = ui.get_set_http3();
+    s.use_system_proxy = ui.get_set_proxy();
+    s.verify_checksums = ui.get_set_verify();
+    s.user_agent = ui.get_set_user_agent().to_string();
+    s.log_level = match ui.get_set_log_index() {
+        0 => "off".into(),
+        1 => "error".into(),
+        2 => "warn".into(),
+        4 => "debug".into(),
+        5 => "trace".into(),
+        _ => "info".into(),
+    };
+    s.sanitize();
+    match g.engine.update_settings(s.clone()) {
+        Ok(()) => toast(g, "settings saved".into(), false),
+        Err(e) => toast(g, e.to_string(), true),
+    }
+    push_settings_to_ui(&ui, &s);
+    ui.set_http3_available(g.engine.net().http3_available());
+}
+
+pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings) {
+    ui.set_set_max_tasks(s.max_concurrent_tasks as i32);
+    ui.set_set_segments(s.segments_per_task as i32);
+    ui.set_set_download_dir(SharedString::from(s.default_download_dir.clone()));
+    ui.set_set_transport_index(match s.transport_pref {
+        TransportPref::Auto => 0,
+        TransportPref::PreferHttp3 => 1,
+        TransportPref::Http3Only => 2,
+        TransportPref::NoHttp3 => 3,
+    });
+    ui.set_set_conflict_index(match s.conflict_policy {
+        ConflictPolicy::UniqueSuffix => 0,
+        ConflictPolicy::Overwrite => 1,
+        ConflictPolicy::Fail => 2,
+    });
+    ui.set_set_http3(s.http3_enabled);
+    ui.set_set_proxy(s.use_system_proxy);
+    ui.set_set_verify(s.verify_checksums);
+    ui.set_set_user_agent(SharedString::from(s.user_agent.clone()));
+    ui.set_set_log_index(match s.log_level.as_str() {
+        "off" => 0,
+        "error" => 1,
+        "warn" => 2,
+        "debug" => 4,
+        "trace" => 5,
+        _ => 3,
+    });
+}
+
+fn transport_from_index(i: i32) -> TransportPref {
+    match i {
+        1 => TransportPref::PreferHttp3,
+        2 => TransportPref::Http3Only,
+        3 => TransportPref::NoHttp3,
+        _ => TransportPref::Auto,
+    }
+}
+
+fn pick_into(g: &Rc<Gui>, add_form: bool) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let dialog = rfd::FileDialog::new().set_title("Choose a download folder");
+    let Some(dir) = dialog.pick_folder() else { return };
+    let text = SharedString::from(dir.to_string_lossy().to_string());
+    if add_form {
+        ui.set_add_dir(text);
+    } else {
+        ui.set_set_download_dir(text);
+    }
+}
+
+fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
+    let Some(s) = g.engine.task(id) else { return };
+    if s.final_path.is_empty() {
+        return;
+    }
+    let path = std::path::PathBuf::from(&s.final_path);
+    if folder {
+        let dir = path.parent().unwrap_or(&path).to_path_buf();
+        shell_open(&dir, false);
+    } else if path.exists() {
+        shell_open(&path, false);
+    } else if let Some(dir) = path.parent() {
+        shell_open(dir, false);
+    }
+}
+
+/// Open a path with the desktop shell (Explorer / xdg-open / open).
+pub fn shell_open(path: &std::path::Path, select: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("explorer");
+        if select {
+            cmd.arg(format!("/select,{}", path.display()));
+        } else {
+            cmd.arg(path);
+        }
+        let _ = cmd.spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = select;
+        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+    }
+}
