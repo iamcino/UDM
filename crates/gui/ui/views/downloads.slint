@@ -1,0 +1,336 @@
+// Downloads table, Apple-HIG style: quiet uppercase header, divider-less
+// rounded rows, depth from hover wash only, actions revealed on hover.
+// Double-clicking a finished row opens the file.
+
+component RowCard inherits Rectangle {
+    in property <TaskRow> data;
+    callback pause(float);
+    callback resume(float);
+    callback cancel(float);
+    callback retry(float);
+    callback remove(float);
+    callback open-file(float);
+    callback open-folder(float);
+
+    // a row stays "hot" while the pointer is on it OR on one of its buttons
+    // (each button is its own top-most TouchArea, so hover.has-hover alone
+    // would flicker off while crossing them)
+    out property <bool> row-hot: hover.has-hover || pause-b.hovered || resume-b.hovered
+        || retry-b.hovered || open-b.hovered || folder-b.hovered || cancel-b.hovered
+        || remove-b.hovered;
+
+    // ListView hands rows their preferred width unless told otherwise; the
+    // absolute column maths below needs the viewport width instead, so the
+    // list passes it down explicitly.
+    in property <length> row-width;
+    width: root.row-width;
+    min-width: 0px;
+    height: 56px;
+    background: root.row-hot ? Theme.row-hover : transparent;
+    border-radius: Theme.radius-sm;
+    clip: true;
+
+    hover := TouchArea {
+        double-clicked => {
+            if (root.data.can-open-file) { root.open-file(root.data.id); }
+        }
+    }
+
+    // category tile - columns are absolutely positioned so a long error
+    // string can never inflate the grid (fixed x/width per column; the name
+    // cell absorbs the remaining width and its meta line elides)
+    Rectangle {
+        x: 10px;
+        y: 11px;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        background: Theme.chip;
+            Text {
+                width: 100%;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: root.data.glyph;
+                font-size: 16px;
+            }
+        }
+
+        // name + meta line
+        VerticalLayout {
+            x: 52px;
+            width: max(root.width - 632px, 80px);
+            height: 100%;
+            spacing: 3px;
+            alignment: center;
+            Text {
+                text: root.data.name;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 500;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                if root.data.transport != "?": Pill {
+                    text: root.data.transport-label;
+                    fg: root.data.transport == "H3" ? Theme.ok : Theme.text-dim;
+                }
+                if root.data.state == "downloading"
+                    || root.data.state == "probing"
+                    || root.data.state == "verifying": Text {
+                    text: root.data.segments-text;
+                    color: Theme.text-faint;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                }
+                // Long hash/error strings elide instead of wrapping; when the
+                // window is narrower than the table's preferred width the
+                // stretch column absorbs the squeeze and `elide` clips them.
+                if root.data.error-text == "": Text {
+                    horizontal-stretch: 1;
+                    text: root.data.hash-text;
+                    color: Theme.text-faint;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.data.error-text != "": Text {
+                    horizontal-stretch: 1;
+                    text: root.data.error-text;
+                    color: Theme.err;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // size
+        VerticalLayout {
+            x: root.width - 572px;
+            width: 86px;
+            height: 100%;
+            alignment: center;
+            Text {
+                horizontal-alignment: right;
+                text: root.data.total-text;
+                color: Theme.text-dim;
+                font-size: 12px;
+            }
+            Text {
+                horizontal-alignment: right;
+                text: root.data.received-text;
+                color: Theme.text-faint;
+                font-size: 10px;
+            }
+        }
+
+        // status + linear progress
+        VerticalLayout {
+            x: root.width - 478px;
+            width: 138px;
+            height: 100%;
+            alignment: center;
+            spacing: 5px;
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: root.data.state-label;
+                    color: root.data.state == "failed" ? Theme.err
+                        : root.data.state == "completed" ? Theme.ok
+                        : root.data.state == "downloading" ? Theme.accent-hi
+                        : root.data.state == "paused" ? Theme.warn
+                        : Theme.text-dim;
+                    font-size: 11px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout { horizontal-stretch: 1; }
+                Text {
+                    visible: root.data.percent >= 0;
+                    text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
+                    color: Theme.text-faint;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                }
+            }
+            ProgressBar {
+                fraction: root.data.percent;
+                failed: root.data.state == "failed";
+                done: root.data.state == "completed";
+                tint: root.data.state == "paused" ? Theme.warn : Theme.accent;
+            }
+        }
+
+        // speed / eta
+        VerticalLayout {
+            x: root.width - 332px;
+            width: 84px;
+            height: 100%;
+            alignment: center;
+            Text {
+                horizontal-alignment: right;
+                text: root.data.speed-text;
+                color: root.data.state == "downloading" ? Theme.accent-hi : Theme.text-dim;
+                font-size: 11px;
+            }
+            Text {
+                horizontal-alignment: right;
+                text: root.data.eta-text;
+                color: Theme.text-faint;
+                font-size: 10px;
+            }
+        }
+
+        // added
+        VerticalLayout {
+            x: root.width - 240px;
+            width: 88px;
+            height: 100%;
+            alignment: center;
+            Text {
+                text: root.data.created-text;
+                color: Theme.text-faint;
+                font-size: 11px;
+            }
+        }
+
+        // actions - always laid out, quiet until the row is hovered
+        HorizontalLayout {
+            x: root.width - 144px;
+            width: 138px;
+            height: 100%;
+            alignment: end;
+            spacing: 2px;
+            opacity: root.row-hot ? 1 : 0.32;
+            pause-b := ActionButton {
+                compact: true;
+                label: "Pause";
+                shown: root.data.can-pause;
+                clicked => { root.pause(root.data.id); }
+            }
+            resume-b := ActionButton {
+                compact: true;
+                label: "Resume";
+                shown: root.data.can-resume;
+                clicked => { root.resume(root.data.id); }
+            }
+            retry-b := ActionButton {
+                compact: true;
+                label: "Retry";
+                shown: root.data.can-retry;
+                tint: Theme.warn;
+                clicked => { root.retry(root.data.id); }
+            }
+            open-b := ActionButton {
+                compact: true;
+                label: "Open";
+                shown: root.data.can-open-file;
+                clicked => { root.open-file(root.data.id); }
+            }
+            folder-b := ActionButton {
+                compact: true;
+                label: "📂";
+                shown: root.data.can-open-folder;
+                clicked => { root.open-folder(root.data.id); }
+            }
+            cancel-b := ActionButton {
+                compact: true;
+                label: "■";
+                shown: root.data.can-cancel;
+                tint: Theme.warn;
+                clicked => { root.cancel(root.data.id); }
+            }
+            remove-b := ActionButton {
+                compact: true;
+                label: "✕";
+                shown: root.data.can-remove;
+                tint: Theme.err;
+                clicked => { root.remove(root.data.id); }
+            }
+        }
+}
+
+
+// The download list.
+
+import { Theme } from "../theme.slint";
+import { TaskRow } from "../model.slint";
+import { ActionButton, ProgressBar, Pill } from "../widgets.slint";
+import { ListView } from "std-widgets.slint";
+
+export component DownloadsView inherits Rectangle {
+    in property <[TaskRow]> tasks;
+    callback pause(float);
+    callback resume(float);
+    callback cancel(float);
+    callback retry(float);
+    callback remove(float);
+    callback open-file(float);
+    callback open-folder(float);
+
+    background: transparent;
+
+    VerticalLayout {
+        padding-left: Theme.pad;
+        padding-right: Theme.pad;
+        padding-top: 10px;
+        padding-bottom: 6px;
+        spacing: 2px;
+
+        // table header - uppercase, 11px, muted; the only "chrome" the list gets
+        if root.tasks.length > 0: hdr := Rectangle {
+            height: 26px;
+            // Columns are placed absolutely (see RowCard): the layout engine
+            // would size HorizontalLayout cells to their preferred width and
+            // let one long error string inflate the whole window.
+            Text { x: 52px; width: max(hdr.width - 632px, 80px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - 572px; width: 86px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - 478px; width: 138px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - 332px; width: 84px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - 240px; width: 88px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+        }
+
+        if root.tasks.length == 0: Rectangle {
+            height: empty-col.preferred-height + 40px;
+            empty-col := VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                padding: 36px;
+                Text {
+                    text: "🐇";
+                    font-size: 34px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "No downloads here";
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Paste a URL into the toolbar field and press Enter,\nor open “Add Download” for checksums and per-task options.";
+                    color: Theme.text-faint;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        list := ListView {
+            for row in root.tasks: RowCard {
+                data: row;
+                row-width: list.width;
+                pause(id) => { root.pause(id); }
+                resume(id) => { root.resume(id); }
+                cancel(id) => { root.cancel(id); }
+                retry(id) => { root.retry(id); }
+                remove(id) => { root.remove(id); }
+                open-file(id) => { root.open-file(id); }
+                open-folder(id) => { root.open-folder(id); }
+            }
+        }
+    }
+}

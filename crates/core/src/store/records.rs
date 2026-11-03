@@ -1,0 +1,389 @@
+//! Persisted records: what a task is, where it lives, and how much of each
+//! segment has already hit the disk.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::TransportPref;
+use crate::hash::ExpectedHash;
+use crate::paths;
+
+/// Sentinel `end` value meaning "read until the server closes the stream"
+/// (used when the response has no `Content-Length`).
+pub const OPEN_ENDED: u64 = u64::MAX;
+
+/// Lifecycle of a single download.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TaskState {
+    /// Waiting for a free slot in the queue.
+    Queued,
+    /// Asking the server about size / range support.
+    Probing,
+    /// Transferring.
+    Downloading,
+    /// Computing the checksum after the last byte arrived.
+    Verifying,
+    /// Stopped by the user; the `.part` file is kept and can be resumed.
+    Paused,
+    /// Finished, verified and renamed to its final name.
+    Completed,
+    /// Stopped because of an error (the `.part` file is kept when resumable).
+    Failed,
+    /// Stopped by the user and not meant to resume.
+    Canceled,
+}
+
+impl TaskState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TaskState::Queued => "queued",
+            TaskState::Probing => "probing",
+            TaskState::Downloading => "downloading",
+            TaskState::Verifying => "verifying",
+            TaskState::Paused => "paused",
+            TaskState::Completed => "completed",
+            TaskState::Failed => "failed",
+            TaskState::Canceled => "canceled",
+        }
+    }
+
+    /// Label shown in the UI.
+    pub fn label(&self) -> &'static str {
+        match self {
+            TaskState::Queued => "Queued",
+            TaskState::Probing => "Contacting server",
+            TaskState::Downloading => "Downloading",
+            TaskState::Verifying => "Verifying",
+            TaskState::Paused => "Paused",
+            TaskState::Completed => "Completed",
+            TaskState::Failed => "Failed",
+            TaskState::Canceled => "Canceled",
+        }
+    }
+
+    /// A worker is actively moving bytes.
+    pub fn is_active(&self) -> bool {
+        matches!(
+            self,
+            TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+        )
+    }
+
+    /// Nothing more will happen without user action.
+    pub fn is_terminal(&self) -> bool {
+        matches!(
+            self,
+            TaskState::Completed | TaskState::Failed | TaskState::Canceled
+        )
+    }
+
+    /// Resuming is possible.
+    pub fn is_resumable(&self) -> bool {
+        matches!(
+            self,
+            TaskState::Queued | TaskState::Paused | TaskState::Failed | TaskState::Canceled
+        )
+    }
+
+    /// States a task may be in when udm starts up after a crash: they are
+    /// downgraded to `Paused` so nothing resumes silently.
+    pub fn was_interrupted(&self) -> bool {
+        self.is_active()
+    }
+}
+
+/// Which protocol actually delivered the bytes (shown in the UI, useful to see
+/// whether HTTP/3 was negotiated).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TransportKind {
+    Http3,
+    Http2,
+    Http11,
+    Unknown,
+}
+
+impl TransportKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TransportKind::Http3 => "HTTP/3 (QUIC)",
+            TransportKind::Http2 => "HTTP/2",
+            TransportKind::Http11 => "HTTP/1.1",
+            TransportKind::Unknown => "-",
+        }
+    }
+
+    pub fn short(&self) -> &'static str {
+        match self {
+            TransportKind::Http3 => "H3",
+            TransportKind::Http2 => "H2",
+            TransportKind::Http11 => "H1",
+            TransportKind::Unknown => "?",
+        }
+    }
+
+    /// Map an HTTP version string (`HTTP/3.0`, `HTTP/2.0`, ...) or a numeric
+    /// version to a [`TransportKind`].
+    pub fn from_version_text(text: &str) -> TransportKind {
+        let t = text.to_ascii_lowercase();
+        if t.contains('3') {
+            TransportKind::Http3
+        } else if t.contains('2') {
+            TransportKind::Http2
+        } else if t.contains("1.1") {
+            TransportKind::Http11
+        } else if t.contains('1') {
+            TransportKind::Http11
+        } else {
+            TransportKind::Unknown
+        }
+    }
+}
+
+impl Default for TransportKind {
+    fn default() -> Self {
+        TransportKind::Unknown
+    }
+}
+
+/// One contiguous byte range of the file, owned by one connection.
+///
+/// `done` counts bytes written *contiguously from `start`*, which makes resume
+/// trivially correct: the next request starts at `start + done`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SegmentState {
+    pub index: u32,
+    /// First byte of this segment (inclusive).
+    pub start: u64,
+    /// Last byte of this segment (inclusive), or [`OPEN_ENDED`] when the total
+    /// size is unknown.
+    pub end: u64,
+    /// Bytes already on disk, counted from `start`.
+    pub done: u64,
+    /// The server closed the stream after the last byte of this segment.
+    pub finished: bool,
+}
+
+impl SegmentState {
+    pub fn new(index: u32, start: u64, end: u64) -> Self {
+        SegmentState {
+            index,
+            start,
+            end,
+            done: 0,
+            finished: false,
+        }
+    }
+
+    /// Segment length in bytes (`None` when open-ended).
+    pub fn len(&self) -> Option<u64> {
+        if self.end == OPEN_ENDED {
+            None
+        } else {
+            Some(self.end.saturating_sub(self.start) + 1)
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == Some(0)
+    }
+
+    /// Absolute file offset of the next byte to write.
+    pub fn resume_at(&self) -> u64 {
+        self.start.saturating_add(self.done)
+    }
+
+    pub fn is_done(&self) -> bool {
+        match self.len() {
+            Some(len) => self.finished || self.done >= len,
+            None => self.finished,
+        }
+    }
+
+    /// `bytes=start-end` value for this segment, honouring what is already done.
+    pub fn range_header(&self) -> String {
+        let from = self.resume_at();
+        if self.end == OPEN_ENDED {
+            format!("bytes={from}-")
+        } else {
+            format!("bytes={from}-{}", self.end)
+        }
+    }
+}
+
+/// Everything udm remembers about one download.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TaskRecord {
+    pub id: u64,
+    /// URL as typed by the user.
+    pub url: String,
+    /// URL after redirects (used for the actual requests).
+    pub final_url: String,
+    /// File name inside `dest_dir` (never contains a path separator).
+    pub filename: String,
+    /// Destination directory.
+    pub dest_dir: String,
+
+    pub state: TaskState,
+    pub total_size: Option<u64>,
+    pub accept_ranges: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub content_type: Option<String>,
+
+    pub created_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
+
+    /// Requested by the user (paste a checksum to verify the download).
+    pub expected_hash: Option<ExpectedHash>,
+    /// Computed after the transfer, kept so "Verify again" is cheap to explain.
+    pub computed_hash: Option<String>,
+
+    /// Last error message, cleared on success.
+    pub error: Option<String>,
+    /// Consecutive automatic retries for the current failure.
+    pub attempts: u32,
+
+    /// Transport that is currently/last delivering bytes.
+    pub transport: Option<TransportKind>,
+    /// Per-task transport override.
+    pub transport_pref: TransportPref,
+
+    /// Free-form note (e.g. "imported from list.txt").
+    pub note: String,
+    /// Number of segments actually planned (may differ from the setting).
+    pub segments_planned: u32,
+}
+
+impl TaskRecord {
+    pub fn new(id: u64, url: &str, dest_dir: &Path, filename: Option<String>) -> Self {
+        TaskRecord {
+            id,
+            url: url.to_string(),
+            final_url: url.to_string(),
+            filename: filename.unwrap_or_default(),
+            dest_dir: paths::display(dest_dir),
+            state: TaskState::Queued,
+            total_size: None,
+            accept_ranges: false,
+            etag: None,
+            last_modified: None,
+            content_type: None,
+            created_at: crate::util::now_millis(),
+            started_at: None,
+            finished_at: None,
+            expected_hash: None,
+            computed_hash: None,
+            error: None,
+            attempts: 0,
+            transport: None,
+            transport_pref: TransportPref::Auto,
+            note: String::new(),
+            segments_planned: 1,
+        }
+    }
+
+    pub fn dest_dir(&self) -> PathBuf {
+        PathBuf::from(&self.dest_dir)
+    }
+
+    /// Final destination path.
+    pub fn final_path(&self) -> PathBuf {
+        self.dest_dir().join(&self.filename)
+    }
+
+    /// Partial file path used while transferring.
+    pub fn part_path(&self) -> PathBuf {
+        self.dest_dir()
+            .join(crate::util::part_filename(&self.filename))
+    }
+
+    /// `0.0..=1.0`, or `None` when the size is unknown.
+    pub fn fraction(&self, received: u64) -> Option<f64> {
+        match self.total_size {
+            Some(total) if total > 0 => Some((received as f64 / total as f64).clamp(0.0, 1.0)),
+            _ => None,
+        }
+    }
+
+    /// Fingerprint used to detect "the server swapped the file under us".
+    pub fn validator(&self) -> Option<String> {
+        match (&self.etag, &self.last_modified) {
+            (Some(etag), _) => Some(format!("etag={etag}")),
+            (None, Some(lm)) => Some(format!("lm={lm}")),
+            (None, None) => None,
+        }
+    }
+}
+
+/// True when `path` looks like a udm partial file.
+pub fn is_part_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n.ends_with(".udm.part"))
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn segment_ranges_and_resume_offsets() {
+        let mut s = SegmentState::new(0, 100, 199);
+        assert_eq!(s.len(), Some(100));
+        assert_eq!(s.range_header(), "bytes=100-199");
+        s.done = 40;
+        assert_eq!(s.resume_at(), 140);
+        assert_eq!(s.range_header(), "bytes=140-199");
+        assert!(!s.is_done());
+        s.done = 100;
+        assert!(s.is_done());
+    }
+
+    #[test]
+    fn open_ended_segment() {
+        let s = SegmentState::new(0, 0, OPEN_ENDED);
+        assert_eq!(s.len(), None);
+        assert_eq!(s.range_header(), "bytes=0-");
+        assert!(!s.is_done());
+    }
+
+    #[test]
+    fn record_paths() {
+        let r = TaskRecord::new(7, "https://x.example/a/b.iso", Path::new("/tmp/dl"), Some("b.iso".into()));
+        assert_eq!(r.final_path(), PathBuf::from("/tmp/dl/b.iso"));
+        assert_eq!(r.part_path(), PathBuf::from("/tmp/dl/b.iso.udm.part"));
+        assert!(is_part_file(&r.part_path()));
+        assert!(!is_part_file(&r.final_path()));
+    }
+
+    #[test]
+    fn transport_kind_from_version() {
+        assert_eq!(
+            TransportKind::from_version_text("HTTP/3.0"),
+            TransportKind::Http3
+        );
+        assert_eq!(
+            TransportKind::from_version_text("HTTP/2.0"),
+            TransportKind::Http2
+        );
+        assert_eq!(
+            TransportKind::from_version_text("HTTP/1.1"),
+            TransportKind::Http11
+        );
+    }
+
+    #[test]
+    fn fraction_and_validator() {
+        let mut r = TaskRecord::new(1, "u", Path::new("/tmp"), None);
+        assert_eq!(r.fraction(0), None);
+        r.total_size = Some(200);
+        assert_eq!(r.fraction(50), Some(0.25));
+        r.etag = Some("\"abc\"".into());
+        assert_eq!(r.validator().as_deref(), Some("etag=\"abc\""));
+    }
+}

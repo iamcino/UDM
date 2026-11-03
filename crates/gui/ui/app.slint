@@ -1,0 +1,472 @@
+// Sidebar navigation item (Apple HIG "source list" style): quiet until
+// hovered, accent-tinted fill when selected, no left bar, no divider.
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <string> badge;
+    in property <bool> active: false;
+    callback clicked;
+    height: 30px;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.row-hover : transparent;
+    border-radius: Theme.radius-sm;
+    clip: true;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        Text {
+            text: root.glyph;
+            font-size: 13px;
+            vertical-alignment: center;
+            visible: root.glyph != "";
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.active ? Theme.text : Theme.text-dim;
+            font-size: 13px;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            visible: root.badge != "";
+            text: root.badge;
+            color: root.active ? Theme.text-dim : Theme.text-faint;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Small caption above a sidebar group ("LIBRARY", "GENERAL").
+component SidebarCaption inherits Text {
+    in property <string> label;
+    text: root.label;
+    color: Theme.text-faint;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    height: 26px;
+    vertical-alignment: bottom;
+}
+
+// Recessed single-line text field used by the unified toolbar.
+component ToolbarField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <length> field-width: 240px;
+    callback submit;
+    height: 28px;
+    width: root.field-width;
+    background: Theme.input-bg;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border-soft;
+    clip: true;
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        vertical-alignment: center;
+        text <=> root.text;
+        color: Theme.text;
+        font-size: 12px;
+        accepted => { root.submit(); }
+    }
+    // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
+    Text {
+        visible: root.text == "" && !input.has-focus;
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.placeholder;
+        color: Theme.text-faint;
+        font-size: 12px;
+        overflow: elide;
+    }
+}
+
+
+// udm main window.
+//
+// Layout: dark sidebar (recessed) + content canvas (raised) + hairline
+// status strip. One unified toolbar sits on the content side; there is no
+// second header inside the views.
+
+import { Theme } from "theme.slint";
+import { TaskRow, StatusInfo, EndpointRow } from "model.slint";
+import { ActionButton, Pill } from "widgets.slint";
+import { DownloadsView } from "views/downloads.slint";
+import { AddView } from "views/add.slint";
+import { SettingsView } from "views/settings.slint";
+import { AboutView } from "views/about.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    title: "Usagi Download Manager";
+    icon: @image-url("../assets/icon.png");
+    background: Theme.bg;
+    default-font-family: Theme.family;
+    default-font-size: 13px;
+    preferred-width: 1280px;
+    preferred-height: 740px;
+    min-width: 960px;
+    min-height: 560px;
+
+    // 0 = downloads, 1 = add, 2 = settings, 3 = about
+    in-out property <int> view: 0;
+    // downloads-list filter: 0 = all, 1 = active, 2 = completed, 3 = failed
+    in-out property <int> library: 0;
+    // substring filter on the file name, applied in Rust
+    in-out property <string> filter;
+
+    in property <[TaskRow]> tasks;
+    in property <StatusInfo> status;
+    in property <[EndpointRow]> endpoints;
+    in property <string> version-text;
+    in property <bool> http3-available;
+
+    // add form
+    in-out property <string> add-urls;
+    in-out property <string> add-dir;
+    in-out property <string> add-hash;
+    in-out property <int> add-segments: 8;
+    in-out property <int> add-transport-index: 0;
+    in-out property <bool> add-paused: false;
+
+    // settings form
+    in-out property <string> set-download-dir;
+    in-out property <int> set-max-tasks: 3;
+    in-out property <int> set-segments: 8;
+    in-out property <int> set-transport-index: 0;
+    in-out property <int> set-conflict-index: 0;
+    in-out property <bool> set-http3: true;
+    in-out property <bool> set-proxy: true;
+    in-out property <bool> set-verify: true;
+    in-out property <string> set-user-agent;
+    in-out property <int> set-log-index: 3;
+
+    // notifications
+    in-out property <string> toast: "";
+    in-out property <bool> toast-error: false;
+
+    // callbacks into Rust
+    callback pause(float);
+    callback resume(float);
+    callback cancel(float);
+    callback retry(float);
+    callback remove(float);
+    callback open-file(float);
+    callback open-folder(float);
+    callback add-submitted;
+    callback add-pick-dir;
+    callback settings-pick-dir;
+    callback settings-saved;
+    callback settings-reset;
+    callback open-data-dir;
+    callback open-log;
+    callback clear-finished;
+    callback add-from-clipboard;
+
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 1;
+
+            // ------------------------------------------------------- sidebar
+            Rectangle {
+                width: 220px;
+                background: Theme.bg-raised;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 2px;
+
+                    // brand row
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 40px;
+                        alignment: start;
+                        Image {
+                            source: @image-url("../assets/icon-256.png");
+                            width: 26px;
+                            height: 26px;
+                        }
+                        Text {
+                            text: "usagi";
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        HorizontalLayout { horizontal-stretch: 1; }
+                        Pill { text: "private"; fg: Theme.ok; }
+                    }
+
+                    Rectangle { height: 8px; }
+
+                    SidebarCaption { label: "LIBRARY"; }
+                    NavItem {
+                        glyph: "🗂";
+                        label: "All Downloads";
+                        badge: root.status.active-count + root.status.queued-count
+                            + root.status.paused-count + root.status.completed-count
+                            + root.status.failed-count > 0
+                            ? (root.status.active-count + root.status.queued-count
+                                + root.status.paused-count + root.status.completed-count
+                                + root.status.failed-count) + ""
+                            : "";
+                        active: root.view == 0 && root.library == 0;
+                        clicked => { root.view = 0; root.library = 0; }
+                    }
+                    NavItem {
+                        glyph: "⚡";
+                        label: "Active";
+                        badge: root.status.active-count + root.status.queued-count > 0
+                            ? (root.status.active-count + root.status.queued-count) + "" : "";
+                        active: root.view == 0 && root.library == 1;
+                        clicked => { root.view = 0; root.library = 1; }
+                    }
+                    NavItem {
+                        glyph: "✅";
+                        label: "Completed";
+                        badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
+                        active: root.view == 0 && root.library == 2;
+                        clicked => { root.view = 0; root.library = 2; }
+                    }
+                    NavItem {
+                        glyph: "⚠️";
+                        label: "Failed";
+                        badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
+                        active: root.view == 0 && root.library == 3;
+                        clicked => { root.view = 0; root.library = 3; }
+                    }
+
+                    SidebarCaption { label: "GENERAL"; }
+                    NavItem {
+                        glyph: "➕";
+                        label: "Add Download";
+                        active: root.view == 1;
+                        clicked => { root.view = 1; }
+                    }
+                    NavItem {
+                        glyph: "⚙️";
+                        label: "Settings";
+                        active: root.view == 2;
+                        clicked => { root.view = 2; }
+                    }
+                    NavItem {
+                        glyph: "ℹ️";
+                        label: "About & Privacy";
+                        active: root.view == 3;
+                        clicked => { root.view = 3; }
+                    }
+
+                    VerticalLayout { vertical-stretch: 1; }
+
+                    // storage widget: linear bar, no gauge (HIG: quiet, flat)
+                    Rectangle {
+                        height: storage-col.preferred-height + 20px;
+                        background: Theme.panel;
+                        border-radius: Theme.radius;
+                        storage-col := VerticalLayout {
+                            padding: 10px;
+                            spacing: 6px;
+                            Text {
+                                text: "STORAGE";
+                                color: Theme.text-faint;
+                                font-size: 10px;
+                                font-weight: 600;
+                                letter-spacing: 1px;
+                            }
+                            Text {
+                                text: root.status.disk-text != "" ? root.status.disk-text : "measuring…";
+                                color: Theme.text;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                height: 4px;
+                                background: Theme.track;
+                                border-radius: 2px;
+                                clip: true;
+                                Rectangle {
+                                    width: parent.width * min(max(root.status.disk-fraction, 0), 1);
+                                    height: parent.height;
+                                    border-radius: 2px;
+                                    background: root.status.disk-fraction > 0.9 ? Theme.warn : Theme.accent;
+                                }
+                            }
+                        }
+                    }
+
+                    // queue pulse
+                    HorizontalLayout {
+                        height: 30px;
+                        spacing: 6px;
+                        Text {
+                            vertical-alignment: center;
+                            text: root.status.active-count + " active · " + root.status.queued-count + " queued";
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Text {
+                            vertical-alignment: center;
+                            text: root.status.speed-text;
+                            color: Theme.accent-hi;
+                            font-size: 11px;
+                            font-weight: 600;
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------- content
+            Rectangle {
+                horizontal-stretch: 1;
+                // Hard width: the table rows position their columns
+                // absolutely off the row width, and the layout's implicit
+                // min-width propagation would otherwise keep this pane at its
+                // preferred (too wide) size and clip the right-hand columns.
+                width: root.width - 220px;
+                clip: true;
+
+                VerticalLayout {
+                    // unified toolbar - one header for the whole window
+                    Rectangle {
+                        height: 52px;
+                        HorizontalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 12px;
+                            padding-bottom: 12px;
+                            spacing: 8px;
+
+                            ToolbarField {
+                                field-width: 320px;
+                                text <=> root.add-urls;
+                                placeholder: "Paste a URL and press Enter to download";
+                                submit => { root.add-submitted(); }
+                            }
+                            ActionButton {
+                                label: "Add";
+                                primary: true;
+                                clicked => { root.add-submitted(); }
+                            }
+                            if root.view == 0: ActionButton {
+                                label: "Clear finished";
+                                clicked => { root.clear-finished(); }
+                            }
+
+                            // toast lives in the middle of the toolbar
+                            if root.toast != "": Text {
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                                text: root.toast;
+                                color: root.toast-error ? Theme.err : Theme.text-dim;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                            if root.toast == "": Rectangle { horizontal-stretch: 1; }
+
+                            if root.view == 0: ToolbarField {
+                                field-width: 190px;
+                                text <=> root.filter;
+                                placeholder: "🔍  Filter downloads";
+                            }
+                        }
+                        // hairline under the toolbar (single divider per region)
+                        Rectangle {
+                            y: parent.height - 1px;
+                            width: 100%;
+                            height: 1px;
+                            background: Theme.border-soft;
+                        }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        DownloadsView {
+                            visible: root.view == 0;
+                            tasks: root.tasks;
+                            pause(id) => { root.pause(id); }
+                            resume(id) => { root.resume(id); }
+                            cancel(id) => { root.cancel(id); }
+                            retry(id) => { root.retry(id); }
+                            remove(id) => { root.remove(id); }
+                            open-file(id) => { root.open-file(id); }
+                            open-folder(id) => { root.open-folder(id); }
+                        }
+                        AddView {
+                            visible: root.view == 1;
+                            urls <=> root.add-urls;
+                            dir <=> root.add-dir;
+                            hash <=> root.add-hash;
+                            segments <=> root.add-segments;
+                            transport-index <=> root.add-transport-index;
+                            paused <=> root.add-paused;
+                            pick-dir => { root.add-pick-dir(); }
+                            submitted => { root.add-submitted(); }
+                        }
+                        SettingsView {
+                            visible: root.view == 2;
+                            download-dir <=> root.set-download-dir;
+                            max-tasks <=> root.set-max-tasks;
+                            segments <=> root.set-segments;
+                            transport-index <=> root.set-transport-index;
+                            conflict-index <=> root.set-conflict-index;
+                            http3 <=> root.set-http3;
+                            proxy <=> root.set-proxy;
+                            verify <=> root.set-verify;
+                            user-agent <=> root.set-user-agent;
+                            log-index <=> root.set-log-index;
+                            pick-dir => { root.settings-pick-dir(); }
+                            saved => { root.settings-saved(); }
+                            reset => { root.settings-reset(); }
+                        }
+                        AboutView {
+                            visible: root.view == 3;
+                            version-text: root.version-text;
+                            status: root.status;
+                            endpoints: root.endpoints;
+                            http3-available: root.http3-available;
+                            open-data-dir => { root.open-data-dir(); }
+                            open-log => { root.open-log(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------- status bar
+        Rectangle { height: 1px; background: Theme.border-soft; }
+        Rectangle {
+            height: 28px;
+            background: Theme.bg-raised;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 16px;
+                Text {
+                    vertical-alignment: center;
+                    text: "↓ " + root.status.speed-text;
+                    color: root.status.active-count > 0 ? Theme.accent-hi : Theme.text-faint;
+                    font-size: 11px;
+                    font-weight: 600;
+                }
+                Text { vertical-alignment: center; text: root.status.mode-text; color: Theme.text-faint; font-size: 11px; }
+                Text { vertical-alignment: center; text: root.status.data-dir-text; color: Theme.text-faint; font-size: 11px; horizontal-stretch: 1; overflow: elide; }
+                Text { vertical-alignment: center; text: root.status.db-text; color: Theme.text-faint; font-size: 11px; }
+                Text { vertical-alignment: center; text: "no telemetry"; color: Theme.text-faint; font-size: 11px; }
+            }
+        }
+    }
+}

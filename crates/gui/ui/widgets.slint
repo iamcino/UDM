@@ -1,0 +1,120 @@
+// Small reusable pieces. Everything is hand-rolled (no std-widgets) except the
+// form controls, so the visual language stays identical everywhere.
+//
+// Style rules (Apple HIG, adapted):
+//   * depth comes from background lightness, not borders
+//   * hairlines (#ffffff14) only to separate large regions
+//   * one accent colour; buttons are quiet until hovered
+//   * controls are compact: 28-30px tall, 7px radius
+
+import { Theme } from "theme.slint";
+
+// Muted pill, e.g. the transport badge "HTTP/3 (QUIC)".
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <color> fg: Theme.text-dim;
+    in property <color> bg: Theme.chip;
+    height: 18px;
+    width: pill-text.preferred-width + 14px;
+    background: root.bg;
+    border-radius: 9px;
+    clip: true;
+    pill-text := Text {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        text: root.text;
+        color: root.fg;
+        font-size: 10px;
+        font-weight: 600;
+    }
+}
+
+// Flat button; `primary` gives it the accent fill.
+export component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> is-enabled: true;
+    in property <bool> primary: false;
+    in property <color> tint: Theme.text-dim;
+    in property <bool> compact: false;
+    // `shown` hides the button *and* collapses its layout slot (Slint keeps
+    // space for `visible: false` children, which would scatter row actions).
+    in property <bool> shown: true;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    visible: root.shown;
+    height: root.compact ? 24px : 28px;
+    width: root.shown ? label-text.preferred-width + (root.compact ? 16px : 22px) : 0px;
+    background: !root.is-enabled ? transparent
+        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent-hi : Theme.accent)
+        : touch.pressed ? Theme.panel-hi
+        : touch.has-hover ? Theme.chip
+        : transparent;
+    border-radius: Theme.radius-sm;
+    opacity: root.is-enabled ? 1 : 0.35;
+    clip: true;
+    label-text := Text {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        text: root.label;
+        color: root.primary ? white : touch.has-hover && !root.compact ? Theme.text : root.tint;
+        font-size: root.compact ? 11px : 12px;
+        font-weight: root.primary ? 600 : 400;
+    }
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Linear progress bar, 4px tall with 2px radius (HIG: thin, quiet, rounded).
+// `fraction < 0` means "size unknown".
+export component ProgressBar inherits Rectangle {
+    in property <float> fraction;
+    in property <color> tint: Theme.accent;
+    in property <bool> failed: false;
+    in property <bool> done: false;
+    height: 4px;
+    background: Theme.track;
+    border-radius: 2px;
+    clip: true;
+    fill-bar := Rectangle {
+        width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
+        height: parent.height;
+        border-radius: 2px;
+        background: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
+        animate width { duration: 180ms; easing: ease-in-out; }
+    }
+}
+
+// Section heading for the forms.
+export component SectionTitle inherits Text {
+    text: root.label;
+    in property <string> label;
+    color: Theme.text-faint;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+}
+
+// Key/value line for the About view.
+export component KeyValue inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> value;
+    in property <color> value-color: Theme.text;
+    spacing: 12px;
+    height: max(k.preferred-height, v.preferred-height) + 4px;
+    k := Text {
+        width: 150px;
+        text: root.key;
+        color: Theme.text-faint;
+        font-size: 12px;
+    }
+    v := Text {
+        horizontal-stretch: 1;
+        text: root.value;
+        color: root.value-color;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+}
