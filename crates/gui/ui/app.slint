@@ -162,6 +162,8 @@ export component AppWindow inherits Window {
     callback cancel(float);
     callback retry(float);
     callback remove(float);
+    callback delete-file(float);
+    callback copy-url(float);
     callback open-file(float);
     callback open-folder(float);
     callback add-submitted;
@@ -211,7 +213,7 @@ export component AppWindow inherits Window {
 
                     SidebarCaption { label: "LIBRARY"; }
                     NavItem {
-                        glyph: "🗂";
+                        glyph: "≡";
                         label: "All Downloads";
                         badge: root.status.active-count + root.status.queued-count
                             + root.status.paused-count + root.status.completed-count
@@ -224,7 +226,7 @@ export component AppWindow inherits Window {
                         clicked => { root.view = 0; root.library = 0; }
                     }
                     NavItem {
-                        glyph: "⚡";
+                        glyph: "▶";
                         label: "Active";
                         badge: root.status.active-count + root.status.queued-count > 0
                             ? (root.status.active-count + root.status.queued-count) + "" : "";
@@ -232,14 +234,14 @@ export component AppWindow inherits Window {
                         clicked => { root.view = 0; root.library = 1; }
                     }
                     NavItem {
-                        glyph: "✅";
+                        glyph: "✓";
                         label: "Completed";
                         badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
                         active: root.view == 0 && root.library == 2;
                         clicked => { root.view = 0; root.library = 2; }
                     }
                     NavItem {
-                        glyph: "⚠️";
+                        glyph: "!";
                         label: "Failed";
                         badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
                         active: root.view == 0 && root.library == 3;
@@ -248,19 +250,19 @@ export component AppWindow inherits Window {
 
                     SidebarCaption { label: "GENERAL"; }
                     NavItem {
-                        glyph: "➕";
+                        glyph: "+";
                         label: "Add Download";
                         active: root.view == 1;
                         clicked => { root.view = 1; }
                     }
                     NavItem {
-                        glyph: "⚙️";
+                        glyph: "⚙";
                         label: "Settings";
                         active: root.view == 2;
                         clicked => { root.view = 2; }
                     }
                     NavItem {
-                        glyph: "ℹ️";
+                        glyph: "ℹ";
                         label: "About & Privacy";
                         active: root.view == 3;
                         clicked => { root.view = 3; }
@@ -295,6 +297,7 @@ export component AppWindow inherits Window {
                                 border-radius: 2px;
                                 clip: true;
                                 Rectangle {
+                                    x: 0px;
                                     width: parent.width * min(max(root.status.disk-fraction, 0), 1);
                                     height: parent.height;
                                     border-radius: 2px;
@@ -395,6 +398,8 @@ export component AppWindow inherits Window {
                         vertical-stretch: 1;
                         clip: true;
                         DownloadsView {
+                            width: 100%;
+                            height: 100%;
                             visible: root.view == 0;
                             tasks: root.tasks;
                             pause(id) => { root.pause(id); }
@@ -402,10 +407,14 @@ export component AppWindow inherits Window {
                             cancel(id) => { root.cancel(id); }
                             retry(id) => { root.retry(id); }
                             remove(id) => { root.remove(id); }
+                            delete-file(id) => { root.delete-file(id); }
+                            copy-url(id) => { root.copy-url(id); }
                             open-file(id) => { root.open-file(id); }
                             open-folder(id) => { root.open-folder(id); }
                         }
                         AddView {
+                            width: 100%;
+                            height: 100%;
                             visible: root.view == 1;
                             urls <=> root.add-urls;
                             dir <=> root.add-dir;
@@ -417,6 +426,8 @@ export component AppWindow inherits Window {
                             submitted => { root.add-submitted(); }
                         }
                         SettingsView {
+                            width: 100%;
+                            height: 100%;
                             visible: root.view == 2;
                             download-dir <=> root.set-download-dir;
                             max-tasks <=> root.set-max-tasks;
@@ -433,6 +444,8 @@ export component AppWindow inherits Window {
                             reset => { root.settings-reset(); }
                         }
                         AboutView {
+                            width: 100%;
+                            height: 100%;
                             visible: root.view == 3;
                             version-text: root.version-text;
                             status: root.status;

@@ -45,7 +45,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
         tasks: tasks.clone(),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
-        slow: RefCell::new(Instant::now()),
+        slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
         toast_until: RefCell::new(Instant::now()),
     });
 
@@ -63,6 +63,10 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     ui.on_retry(move |id| act(&g, || g.engine.retry(id as u64)));
     let g = gui.clone();
     ui.on_remove(move |id| act(&g, || g.engine.remove(id as u64, false)));
+    let g = gui.clone();
+    ui.on_delete_file(move |id| act(&g, || g.engine.remove(id as u64, true)));
+    let g = gui.clone();
+    ui.on_copy_url(move |id| copy_task_url(&g, id as u64));
     let g = gui.clone();
     ui.on_open_file(move |id| open_task_file(&g, id as u64, false));
     let g = gui.clone();
@@ -195,7 +199,7 @@ fn refresh(g: &Rc<Gui>) {
         completed_count: totals.completed as i32,
         failed_count: totals.failed as i32,
         speed_text: SharedString::from(util::human_speed(totals.active_speed)),
-        db_text: SharedString::from(format!("db {}", util::human_bytes(totals.active_bytes as f64))),
+        db_text: prev_status.db_text,
         mode_text: SharedString::from(if paths.portable {
             "portable mode"
         } else {
@@ -226,9 +230,10 @@ fn refresh(g: &Rc<Gui>) {
         if let Ok(stats) = g.engine.store().stats() {
             let mut status = ui.get_status();
             status.db_text = SharedString::from(format!(
-                "db {} - {} tasks",
+                "db {} · {} task{}",
                 util::human_bytes(stats.db_bytes as f64),
-                stats.tasks
+                stats.tasks,
+                if stats.tasks == 1 { "" } else { "s" }
             ));
             ui.set_status(status);
         }
@@ -375,22 +380,22 @@ fn row_from(s: &TaskSnapshot) -> TaskRow {
     }
 }
 
-/// Category glyph for the downloads table, derived from the file extension.
+/// Category badge for the downloads table, derived from the file extension.
 fn glyph_for(name: &str) -> &'static str {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
-        "mp4" | "mkv" | "avi" | "mov" | "webm" | "m4v" | "wmv" | "flv" | "ts" => "🎬",
-        "mp3" | "flac" | "wav" | "m4a" | "ogg" | "opus" | "aac" | "wma" => "🎵",
-        "zip" | "7z" | "rar" | "tar" | "gz" | "xz" | "bz2" | "zst" => "🗜️",
-        "exe" | "msi" | "appx" | "msix" => "⚙️",
-        "iso" | "img" | "wim" | "esd" | "vhd" | "vhdx" => "💿",
-        "pdf" => "📕",
-        "doc" | "docx" | "odt" | "rtf" | "txt" | "md" => "📄",
-        "xls" | "xlsx" | "csv" | "ods" => "📊",
-        "ppt" | "pptx" | "odp" => "📽️",
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp" | "heic" => "🖼️",
-        "apk" | "deb" | "rpm" | "dmg" | "pkg" => "📦",
-        _ => "📄",
+        "iso" | "img" | "wim" | "esd" | "vhd" | "vhdx" => "ISO",
+        "zip" | "7z" | "rar" | "tar" | "gz" | "xz" | "bz2" | "zst" | "tgz" => "ZIP",
+        "exe" | "msi" | "appx" | "msix" => "EXE",
+        "mp4" | "mkv" | "avi" | "mov" | "webm" | "m4v" | "wmv" | "flv" | "ts" => "VID",
+        "mp3" | "flac" | "wav" | "m4a" | "ogg" | "opus" | "aac" | "wma" => "AUD",
+        "pdf" => "PDF",
+        "doc" | "docx" | "odt" | "rtf" | "txt" | "md" => "DOC",
+        "xls" | "xlsx" | "csv" | "ods" => "XLS",
+        "ppt" | "pptx" | "odp" => "PPT",
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp" | "heic" => "IMG",
+        "apk" | "deb" | "rpm" | "dmg" | "pkg" => "PKG",
+        _ => "FILE",
     }
 }
 
@@ -581,6 +586,57 @@ fn pick_into(g: &Rc<Gui>, add_form: bool) {
         ui.set_add_dir(text);
     } else {
         ui.set_set_download_dir(text);
+    }
+}
+
+fn copy_task_url(g: &Rc<Gui>, id: u64) {
+    let Some(s) = g.engine.task(id) else { return };
+    copy_to_clipboard(&s.url);
+    toast(g, "URL copied to clipboard".into(), false);
+}
+
+pub fn copy_to_clipboard(text: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::io::Write;
+        if let Ok(mut child) = std::process::Command::new("clip")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            let _ = child.wait();
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        use std::io::Write;
+        let cmd = if std::process::Command::new("which")
+            .arg("wl-copy")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+        {
+            "wl-copy"
+        } else {
+            "xclip"
+        };
+        let mut args = vec![];
+        if cmd == "xclip" {
+            args.push("-selection");
+            args.push("clipboard");
+        }
+        if let Ok(mut child) = std::process::Command::new(cmd)
+            .args(&args)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            let _ = child.wait();
+        }
     }
 }
 
