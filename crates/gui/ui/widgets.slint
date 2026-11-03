@@ -79,11 +79,41 @@ export component ProgressBar inherits Rectangle {
     border-radius: 2px;
     clip: true;
     fill-bar := Rectangle {
+        x: 0px;
         width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
         height: parent.height;
         border-radius: 2px;
         background: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
         animate width { duration: 180ms; easing: ease-in-out; }
+    }
+}
+
+// Single item in a context popup menu.
+export component ContextMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> is-danger: false;
+    in property <bool> is-enabled: true;
+    callback clicked;
+    height: 26px;
+    background: !root.is-enabled ? transparent : touch.has-hover ? Theme.chip : transparent;
+    border-radius: Theme.radius-sm;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            vertical-alignment: center;
+            text: root.label;
+            font-size: 12px;
+            color: !root.is-enabled ? Theme.text-faint
+                : root.is-danger ? Theme.err
+                : touch.has-hover ? Theme.text
+                : Theme.text-dim;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
     }
 }
 
