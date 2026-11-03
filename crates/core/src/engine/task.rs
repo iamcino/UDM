@@ -89,7 +89,8 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 // A changed file or a server that ignores Range is not a
                 // network hiccup: throw away what we have and restart with a
                 // single connection.
-                if matches!(e, Error::RemoteChanged | Error::RangeIgnored) {
+                let was_fallback = matches!(e, Error::RemoteChanged | Error::RangeIgnored);
+                if was_fallback {
                     reset_progress(&ctx, &cell).await;
                     let mut record = cell.record.write();
                     record.accept_ranges = false;
@@ -108,7 +109,15 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                     );
                 }
 
-                if e.is_fatal() || attempt > ctx.settings.max_retries {
+                // If this error triggered a single-connection restart, allow retrying once
+                // instead of immediately aborting as fatal.
+                let fatal = if was_fallback && attempt <= ctx.settings.max_retries.max(1) {
+                    false
+                } else {
+                    e.is_fatal()
+                };
+
+                if fatal || attempt > ctx.settings.max_retries {
                     fail(&ctx, &cell, &e);
                     return;
                 }
@@ -364,6 +373,28 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         }
     };
 
+    // Check if the partial file already exists and inspect its actual size
+    // BEFORE creating or expanding it. If the file is missing but segments
+    // claim progress, the partial file was deleted and progress must reset.
+    let part_exists = part_path.is_file();
+    let initial_disk_len = if part_exists {
+        tokio::fs::metadata(&part_path)
+            .await
+            .map(|m| m.len())
+            .unwrap_or(0)
+    } else {
+        0
+    };
+
+    // If the partial file is missing or empty while we thought we had data,
+    // reset all segments to unstarted so we never resume past non-existent bytes.
+    if !part_exists || initial_disk_len == 0 {
+        for segment in segments.iter_mut() {
+            segment.done = 0;
+            segment.finished = false;
+        }
+    }
+
     // Create / pre-allocate the partial file.
     let file = tokio::fs::OpenOptions::new()
         .write(true)
@@ -376,20 +407,16 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
             .await
             .map_err(|e| Error::io(part_path.clone(), e))?;
     }
-    let on_disk = tokio::fs::metadata(&part_path)
-        .await
-        .map(|m| m.len())
-        .unwrap_or(0);
 
-    // Never trust a `done` counter that claims more than the file holds.
+    // Validate done counts against the initial on-disk length.
     for segment in segments.iter_mut() {
         if segment.end == OPEN_ENDED {
-            segment.done = segment.done.min(on_disk.saturating_sub(segment.start));
+            segment.done = segment.done.min(initial_disk_len.saturating_sub(segment.start));
             segment.finished = false;
         } else {
             segment.done = segment
                 .done
-                .min(on_disk.saturating_sub(segment.start))
+                .min(initial_disk_len.saturating_sub(segment.start))
                 .min(segment.len().unwrap_or(0));
             segment.finished = segment.finished && segment.done >= segment.len().unwrap_or(0);
         }
@@ -554,10 +581,12 @@ async fn run_segment(
     }
 
     let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
-    // `written` counts bytes of *this segment* that are on disk (relative to
-    // `start`), matching how `Segment::done` is persisted and how `offset`
-    // was computed above.
-    let mut written: u64 = done;
+    // `synced` represents the byte offset strictly written and flushed to disk
+    // for this segment, matching the safe resume point stored in redb.
+    let mut synced: u64 = done;
+    let mut buffered_bytes: usize = 0;
+    const MAX_UNFLUSHED_BYTES: usize = 1024 * 1024; // 1 MB sync milestone
+
     loop {
         if token.is_cancelled() {
             break;
@@ -571,23 +600,66 @@ async fn run_segment(
         if chunk.is_empty() {
             continue;
         }
-        file.write_all(&chunk)
+
+        // Clamp chunk to segment boundary if length is known.
+        let to_write = if let Some(len) = length {
+            let max_allowed = len.saturating_sub(synced + buffered_bytes as u64);
+            if max_allowed == 0 {
+                // Ignore any trailing byte sent past the expected segment length
+                break;
+            }
+            let take = (chunk.len() as u64).min(max_allowed) as usize;
+            &chunk[..take]
+        } else {
+            &chunk[..]
+        };
+
+        if to_write.is_empty() {
+            break;
+        }
+
+        file.write_all(to_write)
             .await
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-        written += chunk.len() as u64;
+
+        buffered_bytes += to_write.len();
+        // Update live UI counter immediately so user sees real-time reception speed.
+        cell.received
+            .fetch_add(to_write.len() as u64, Ordering::Relaxed);
+
+        // Periodically flush buffer down to disk so resume milestones advance safely
+        // without incurring disk flush overhead on every chunk.
+        if buffered_bytes >= MAX_UNFLUSHED_BYTES {
+            file.flush()
+                .await
+                .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+            synced += buffered_bytes as u64;
+            buffered_bytes = 0;
+            {
+                let mut segments = cell.segments.write();
+                if let Some(seg) = segments.get_mut(index) {
+                    seg.done = synced;
+                }
+            }
+            cell.dirty.store(true, Ordering::Relaxed);
+        }
+    }
+
+    // Flush any remaining buffered data before exiting the transfer loop.
+    if buffered_bytes > 0 {
+        file.flush()
+            .await
+            .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+        synced += buffered_bytes as u64;
         {
             let mut segments = cell.segments.write();
             if let Some(seg) = segments.get_mut(index) {
-                seg.done = written;
+                seg.done = synced;
             }
         }
-        cell.received
-            .fetch_add(chunk.len() as u64, Ordering::Relaxed);
         cell.dirty.store(true, Ordering::Relaxed);
     }
-    file.flush()
-        .await
-        .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+
     drop(file);
     opened.body.abort();
 
@@ -596,13 +668,15 @@ async fn run_segment(
     }
 
     match length {
-        Some(len) if written >= len => {
+        Some(len) if synced == len => {
             mark_finished(&cell, index);
             Ok(())
         }
-        Some(_) => Err(Error::Other(format!(
-            "segment {index} ended early ({written} of {} bytes)",
-            length.unwrap_or(0)
+        Some(len) if synced < len => Err(Error::Other(format!(
+            "segment {index} ended early ({synced} of {len} bytes)",
+        ))),
+        Some(len) => Err(Error::Other(format!(
+            "segment {index} exceeded planned length ({synced} of {len} bytes)",
         ))),
         None => {
             // Open-ended: the server closed the stream, so this is the whole file.
