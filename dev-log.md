@@ -417,6 +417,18 @@ Merged remote 59b48f5 with local Darius naming. Preserved Garen access limitatio
 ## 2026-11-04 - Cloud coordination policy
 Verified local Markdown mirrors match repo files. Recorded that assignments and actionable handoffs must reach GitHub for Garen; local-only notes are not delivered. Docs-only; no build required.
 
+## 2026-11-04 - Qwen feedback assessment and follow-up
+Archived user-provided popup/tray/extension response. Assessed overlap and evidence gaps, checked primary Win32/Chrome docs, and prepared eight focused follow-up questions. Source ownership and existing QA unchanged. Documentation only; no build/tests required.
+
+## 2026-11-04 - Slint upgrade research addendum
+Extended existing Qwen brief with 1.6 to 1.18.1 feasibility study at user request; checked upstream versioned release/source. Docs only; no migration/build/QA claimed.
+
+## 2026-11-04 - Qwen round 2 review and source packet
+Reviewed incomplete evidence and supplied a self-contained repo excerpt packet for the user to transfer. Checked upstream MSRV/features/changelog. No migration or source changes; docs verification only.
+
+## 2026-11-04 - Close Qwen evidence review for planning
+Archived latest feedback, recorded conditional migration planning disposition and evidence-label/A-B corrections. Checked upstream slint-build manifest. Documentation only; migration and runtime QA remain unapproved/unrun in this session.
+
 
 ## 2026-11-04 - Darius review of Garen Commit 1 (selection/bulk) ACCEPTED
 - Evaluated branch `garen/selection-bulk` (commits `ab828ff`..`d14fadc`).

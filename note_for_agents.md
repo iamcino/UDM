@@ -811,6 +811,43 @@ Garen is a cloud agent and cannot read local files. All assignments and actionab
 - Status at claim time: code investigation in progress, no source edits
   committed yet in this session.
 
+## 2026-11-04 - Garen Commit 1 (selection/bulk) work-in-progress on branch, NOT merged
+
+- Branch: `garen/selection-bulk`, from main 6f79017. Code is NOT merged to main.
+- Commits on branch:
+  - ab828ff feat(gui): add stable task-key and session selection to TaskRow
+  - e14632b feat(gui): session selection state and bulk pause/resume/remove by u64 key
+  - 63b389c feat(gui): row and header checkboxes for session selection
+  - f0b5be6 feat(gui): bulk toolbar and selection callbacks in AppWindow
+- What is implemented: TaskRow.key (decimal u64 string) + TaskRow.selected (GUI session only, never engine/redb); Rust BTreeSet<u64> selection, pruned on refresh to currently visible/filtered rows; row checkbox, header checkbox (all / partial / none), bulk Pause/Resume (eligible only, handled/skipped toast, Retry is NOT Resume, Failed skipped for Resume), bulk Remove as a two-click armed button (first click arms, second confirms, count shown, remove(id,false) only, no bulk delete file).
+- What is NOT implemented yet: Ctrl+click toggle, Shift+click range, Ctrl+A (list focus only, not while typing in URL/TextField), and Esc clear. Slint 1.6 modifier handling for those was not verified in this cloud environment, so it was not faked in code.
+- Windows verification NOT RUN by Garen, left for Darius: Slint regeneration (packaging/regenerate-slint.ps1, slint_generated.rs is now stale), cargo test -p udm-core, GUI tests, both slint-compile and no-default-features checks, native Windows build, GUI screenshots (dark/light x EN/VI, accents, checkbox/header/bulk toolbar, resize/maximize, focus/keyboard), and native smoke test. Do not merge this branch to main until Darius reviews ID correctness, selection on filter/reorder/remove, bulk eligibility, remove safety, layout, and refresh cost, and regeneration + tests pass on Windows.
+- i18n gap: bulk strings "selected" and "Confirm remove" may not be in the VI catalog yet; check i18n.rs before release.
+- Next: Darius review on branch; then Commit 2 bottom Task Detail, with focused detail task kept separate from the selection set.
+
+## 2026-11-04 - Garen Commit 1 update: shortcuts implemented on branch, still NOT verified
+
+- Additional branch commits on `garen/selection-bulk`:
+  - 9755137 feat(gui): Ctrl/Shift click, Ctrl+A and Esc selection shortcuts
+  - af06d07 feat(gui): pass row-clicked selection callback through AppWindow
+  - 5fc404e feat(gui): anchor-based Shift range and Ctrl/plain row click selection
+  - d14fadc feat(gui): VI translations for bulk selection toolbar ("selected" -> "đã chọn", "Remove" -> "Xóa", "Confirm remove" -> "Xác nhận xóa")
+- Shortcut behaviour implemented (code, not yet tested): plain row click = single select + anchor; Ctrl+click = toggle + anchor; Shift+click = add displayed range anchor..clicked (in filtered order, via Rust tasks model); Ctrl+A and Esc via a FocusScope covering the DownloadsView, requested on row click, so Ctrl+A in a toolbar TextInput is not stolen. PointerEvent modifiers (control/shift) and Key.Escape are from Slint docs, but Slint 1.6 compiler acceptance is NOT verified in this cloud environment.
+- Bug fix found by code review (not by a test run): selection RefCell borrows in toggle/row-click callbacks are now scoped in blocks before refresh(), otherwise refresh() borrowing the same RefCell would panic at runtime. Darius must still verify this path with a real run.
+- Windows verification NOT RUN, left for Darius, now including: Slint regeneration, cargo test, both compile modes, native build, and manual shortcut checks: plain/Ctrl/Shift click, header checkbox, filter change prunes selection, remove of a selected task, mixed eligible/ineligible bulk Pause/Resume, two-click bulk Remove, Ctrl+A only when list has focus (not in URL/filter field), Esc clears, dark/light x EN/VI, resize/maximize, focus/keyboard. Do not merge until those pass.
+
+## 2026-11-04 - Qwen popup/tray response reviewed; focused round 2
+User supplied latest Qwen feedback and requested a transferable brief, leaving Garen/Darius work untouched. Original response, Codex overlap/corrections review, and round 2 brief are under review-artifacts/ with popup-tray names; linked from AGENT_START_HERE.md and listed for public cleanup. Much context repeats prior decisions; missing versioned API/source evidence remains. No new extension research, implementation, or QA reassignment. Docs-only worktree qwen-docs-sync isolates this session from dirty garen/selection-bulk checkout. User manually transfers Qwen brief; no researcher execution claimed.
+
+## 2026-11-04 - User requests Slint 1.18.1 upgrade research
+Added section E (six migration questions) to Qwen popup/tray round 2 brief. Verified upstream release/tag and features manifest, including integrated system-tray candidate and software startup fix. Current lock resolves 1.6.0; user authorizes research only, no dependency/source/toolchain change and no interruption of Garen/Darius work. Assess timing, MSRV, generated/runtime alignment, cino delta, lean features, comparative measurement and rollback before upgrade decision.
+
+## 2026-11-04 - Qwen round 2 evidence gap; self-contained handoff
+Archived round 2 response and assessment; evidence packet supplies repo excerpts because Qwen reports private repo inaccessible. Verified upstream Slint 1.18.1 workspace MSRV 1.92/edition 2024, system-tray feature and software startup fix from versioned source. Migration remains undecided pending evidence, not approved; preserve baseline and Garen/Darius ownership. Packet limits Qwen follow-up to four missing evidence groups. All three documents listed for private cleanup. Docs-only isolated worktree; no code, build or QA execution claimed.
+
+## 2026-11-04 - Qwen evidence response disposition
+Archived response and Codex disposition under review-artifacts/; both added to cleanup inventory. Accept planning guidance, not upgrade approval; keep existing baseline and Garen/Darius scope. No further broad Qwen research requested without new evidence/specific question. Correct PROVIDED-EVIDENCE labels for upstream facts not directly read, and exclude absent baseline tray from common A/B. Verified slint-build 1.18.1 manifest separately: mandatory compat-1-18 and compiler feature selection require review with defaults disabled. No toolchain/dependency/source/build changes.
+
 
 ## 2026-11-04 - Darius independent review: Garen Commit 1 (selection/bulk) ACCEPTED
 
