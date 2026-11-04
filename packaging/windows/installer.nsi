@@ -14,7 +14,9 @@
 
 Unicode true
 !define APPNAME        "udm"
+!ifndef VERSION
 !define VERSION        "0.1.0"
+!endif
 !define PUBLISHER      "udm contributors"
 !define EXE            "udm.exe"
 !define CLIEXE         "udm-cli.exe"

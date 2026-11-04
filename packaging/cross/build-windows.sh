@@ -8,6 +8,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# Version comes from the workspace Cargo.toml ([workspace.package]) so a
+# version bump touches exactly one place.
+VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+
 TARGET="${TARGET:-x86_64-pc-windows-gnu}"
 
 command -v cargo >/dev/null || { echo "cargo not on PATH"; exit 1; }
@@ -37,7 +41,7 @@ echo "==> portable zip"
 ( cd dist && rm -rf portable && mkdir portable \
   && cp udm.exe udm-cli.exe LICENSE.txt PRIVACY.md CINO-UI-LICENSE.txt BE-VIETNAM-PRO-OFL.txt portable/ \
   && : > portable/udm.portable \
-  && zip -qr udm-0.1.0-portable.zip portable )
+  && zip -qr "udm-$VERSION-portable.zip" portable )
 
 echo "==> artifacts:"
 ls -la dist

@@ -11,9 +11,13 @@ of Git. The source/application licenses and ordinary public docs remain public-s
    Garen is the next designated implementation writer and must claim ownership;
    Darius reviews, Qwen researches, Codex coordinates/integrates. Only one
    source writer at a time. These documents do not prove an external agent started.
-3. Garen: [selection/detail task](review-artifacts/garen-selection-detail-task-2026-11-04.md).
-   Qwen: [popup/tray/extension research](review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md).
-4. Latest accepted code baseline:74b4ebd. See
+3. Garen: [selection/detail task](review-artifacts/garen-selection-detail-task-2026-11-04.md) -
+   COMPLETED and merged (PR #2, merge commit 3bc76a3; both parts Darius ACCEPTED).
+   Qwen: [popup/tray/extension research](review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md) -
+   research rounds closed, see the Slint evidence disposition below.
+4. Latest accepted code baseline: main after the PR #1 (rename/logo) and PR #2
+   (selection + Task Detail) merges (8740cc1), plus docs/CI commits since.
+   The round-5 baseline 74b4ebd is historical. See
    [round5 review](review-artifacts/darius-review-round5-2026-11-04.md) and
    [author handoff](review-artifacts/codex-cino-theme-handoff-2026-11-04.md).
    The final native GUI release QA remains an explicit task; acceptance of tests,
@@ -54,3 +58,14 @@ Read [Codex feedback assessment](review-artifacts/codex-qwen-popup-tray-review-2
 Qwen round 2 received: [assessment](review-artifacts/codex-qwen-round2-assessment-2026-11-04.md). Latest transferable handoff is the [self-contained evidence packet](review-artifacts/qwen-slint-evidence-packet-2026-11-04.md), which narrows remaining questions and supplies private-repo excerpts; it supersedes requests to repeat the whole round 2 brief.
 
 Qwen evidence response received: read [Codex disposition](review-artifacts/codex-slint-evidence-disposition-2026-11-04.md). Research is adequate for migration planning, not approval. No further broad Qwen request pending; preserve current agent scope. Migration timing remains conditional on later approval and candidate evidence.
+
+## Current plan (owner-approved 2026-11-05, executed in phases by Garen)
+Phase 0: merge brand copy fixes after Darius QA; CI/packaging name+version
+cleanup (done in the commit that added this section); refresh this file.
+Phase 1: Linux slint-compile CI job (same commit); classify engine unwraps.
+Phase 2: tray wiring on a branch, using the existing tray assets.
+Phase 3: Slint 1.18.1 candidate - decision gate, only on separate owner
+approval after Phase 2 results. Phase 4: release readiness (single full
+Windows QA pass at the release gate only, cleanup-manifest execution,
+first tag). Per the owner, anything Garen cannot verify goes into ONE
+consolidated note entry for a single Darius check pass.
