@@ -114,6 +114,9 @@ pub fn vi(key: &str) -> &str {
         "downloads added" => "lượt tải đã được thêm",
         "URL copied to clipboard" => "Đã sao chép URL",
         "Choose a download folder" => "Chọn thư mục tải xuống",
+        "selected" => "đã chọn",
+        "Remove" => "Xóa",
+        "Confirm remove" => "Xác nhận xóa",
         _ => key,
     }
 }
