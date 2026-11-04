@@ -2,6 +2,8 @@
 
 export struct TaskRow {
     id: float,
+    key: string,          // u64 task id as a decimal string; the stable selection key
+    selected: bool,       // GUI session only, never persisted to engine/redb
     name: string,
     url: string,
     state: string,        // "queued" | "probing" | ... (see TaskState::as_str)
@@ -26,6 +28,35 @@ export struct TaskRow {
     can-remove: bool,
     hash-text: string,
     glyph: string,        // category emoji, derived from the file extension
+}
+
+export struct TaskDetail {
+    id: float,
+    key: string,          // u64 task id as a decimal string; the focused task key
+    name: string,
+    state: string,
+    state-label: string,
+    percent: float,       // 0.0 .. 1.0, -1 when unknown
+    progress-text: string,
+    size-text: string,
+    speed-text: string,
+    eta-text: string,
+    transport-label: string,
+    segments-text: string,
+    url: string,
+    dest-dir: string,
+    final-path: string,
+    created-text: string,
+    started-text: string,
+    finished-text: string,
+    attempts-text: string,
+    error-text: string,
+    expected-hash-text: string,   // digest preview only, never a full checksum
+    computed-hash-text: string,   // digest preview only, never a full checksum
+    checksum-status: string,
+    checksum-verified: bool,
+    can-open-file: bool,
+    can-open-folder: bool,
 }
 
 export struct StatusInfo {
