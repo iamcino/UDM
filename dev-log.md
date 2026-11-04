@@ -427,3 +427,10 @@ Verified local Markdown mirrors match repo files. Recorded that assignments and 
 - Verified ID decimal accuracy, filter pruning, borrow safety, bulk eligibility, and armed two-click remove.
 - Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
 - Disposition: ACCEPTED. Garen cleared for Commit 2 (Task Detail).
+
+## 2026-11-04 - Garen: bottom Task Detail panel (Commit 2, branch only)
+- Added `TaskDetail` data built in state.rs from the existing TaskSnapshot only (name, state, progress, speed/ETA, URL, final path, dest_dir, created/started/finished, attempts, error, transport, segments done/total). No priority/referer/segment-speed/history was invented.
+- Focus (`Gui.focused`, u64 session state) is separate from the bulk selection set and the Shift anchor: only a plain row click moves it; bulk selection gestures and the 150 ms refresh do not. Detail is built from the full snapshot list, so filtering does not close the panel; removing the focused task does. Closing the panel clears the focus and returns its height to the table.
+- Checksum UI shows digest previews only, labelled as previews. "Verified by engine" appears only for a Completed task with both expected and computed hashes, reflecting the engine finish() full-match verification path; it is never inferred from a prefix comparison, and Completed alone is never labelled Verified.
+- Open File/Folder for a missing file/folder now reports a clear error toast instead of silently opening the parent folder.
+- Validation: NOT RUN by Garen (GitHub-only, no Windows). Slint regeneration, both compile modes, tests, native build and GUI manual checks are left for Darius; see review-artifacts/garen-task-detail-handoff-2026-11-04.md. Not merged to main.
