@@ -3,8 +3,8 @@
 # Produces:
 #   dist\udm.exe                     (GUI, manifest embedded, asInvoker)
 #   dist\udm-cli.exe                 (headless engine)
-#   dist\udm-0.1.0-setup.exe         (per-user NSIS installer)
-#   dist\udm-0.1.0-portable.zip      (drop-anywhere folder, portable mode)
+#   dist\udm-<version>-setup.exe     (per-user NSIS installer)
+#   dist\udm-<version>-portable.zip  (drop-anywhere folder, portable mode)
 #
 # Prereqs: Rust (stable, x86_64-pc-windows-msvc), NSIS 3 (makensis on PATH),
 # PowerShell 5+. No admin needed for any of this.
@@ -21,6 +21,10 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $dist = Join-Path $root "dist"
+# Version comes from the workspace Cargo.toml ([workspace.package]) so a
+# version bump touches exactly one place.
+$version = (Select-String -Path (Join-Path $root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+if (-not $version) { throw "could not read workspace version from Cargo.toml" }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 $featureArgs = @()
@@ -46,7 +50,7 @@ Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\ui\fonts\OFL.txt") (Join-P
 if (-not $SkipInstaller) {
     Write-Host "==> makensis"
     Push-Location (Join-Path $root "packaging\windows")
-    makensis /V2 installer.nsi
+    makensis /V2 /DVERSION=$version installer.nsi
     Pop-Location
     if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
 }
@@ -63,7 +67,7 @@ Copy-Item (Join-Path $dist "CINO-UI-LICENSE.txt") $portable
 Copy-Item (Join-Path $dist "BE-VIETNAM-PRO-OFL.txt") $portable
 # The marker switches udm into portable mode: data lives beside the exe.
 New-Item -ItemType File -Force -Path (Join-Path $portable "udm.portable") | Out-Null
-Compress-Archive -Path $portable -DestinationPath (Join-Path $dist "udm-0.1.0-portable.zip") -Force
+Compress-Archive -Path $portable -DestinationPath (Join-Path $dist "udm-$version-portable.zip") -Force
 
 Write-Host "==> done. artifacts in $dist"
 Get-ChildItem $dist | Format-Table Name, Length
