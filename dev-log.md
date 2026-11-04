@@ -428,3 +428,37 @@ Reviewed incomplete evidence and supplied a self-contained repo excerpt packet f
 
 ## 2026-11-04 - Close Qwen evidence review for planning
 Archived latest feedback, recorded conditional migration planning disposition and evidence-label/A-B corrections. Checked upstream slint-build manifest. Documentation only; migration and runtime QA remain unapproved/unrun in this session.
+
+
+## 2026-11-04 - Darius review of Garen Commit 1 (selection/bulk) ACCEPTED
+- Evaluated branch `garen/selection-bulk` (commits `ab828ff`..`d14fadc`).
+- Regenerated `crates/gui/src/slint_generated.rs` with strict UTF-8 and crate-relative includes.
+- Both Slint compilation paths pass: `--features slint-compile` (18.09s) and `--no-default-features` (13.26s).
+- 74 core tests pass; 2 GUI locale tests pass.
+- Release MSVC build successful; `udm.exe` has 8 MB stack reserve and Common-Controls 6.0 manifest.
+- Verified ID decimal accuracy, filter pruning, borrow safety, bulk eligibility, and armed two-click remove.
+- Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
+- Disposition: ACCEPTED. Garen cleared for Commit 2 (Task Detail).
+
+## 2026-11-04 - Garen: bottom Task Detail panel (Commit 2, branch only)
+- Added `TaskDetail` data built in state.rs from the existing TaskSnapshot only (name, state, progress, speed/ETA, URL, final path, dest_dir, created/started/finished, attempts, error, transport, segments done/total). No priority/referer/segment-speed/history was invented.
+- Focus (`Gui.focused`, u64 session state) is separate from the bulk selection set and the Shift anchor: only a plain row click moves it; bulk selection gestures and the 150 ms refresh do not. Detail is built from the full snapshot list, so filtering does not close the panel; removing the focused task does. Closing the panel clears the focus and returns its height to the table.
+- Checksum UI shows digest previews only, labelled as previews. "Verified by engine" appears only for a Completed task with both expected and computed hashes, reflecting the engine finish() full-match verification path; it is never inferred from a prefix comparison, and Completed alone is never labelled Verified.
+- Open File/Folder for a missing file/folder now reports a clear error toast instead of silently opening the parent folder.
+- Validation: NOT RUN by Garen (GitHub-only, no Windows). Slint regeneration, both compile modes, tests, native build and GUI manual checks are left for Darius; see review-artifacts/garen-task-detail-handoff-2026-11-04.md. Not merged to main.
+
+## 2026-11-04 - Darius review of Garen Commit 2 (Task Detail panel) ACCEPTED
+- Evaluated branch `garen/selection-bulk` (commits `d844334`..`a5f679d`).
+- Regenerated `crates/gui/src/slint_generated.rs` via `packaging/regenerate-slint.ps1` with strict UTF-8, no BOM, and crate-relative includes.
+- Both Slint compilation modes pass cleanly: `--features slint-compile` (0.53s) and `--no-default-features` (0.51s).
+- Test suites pass 100%: 74 core tests (`cargo test -p udm-core`) and 2 GUI locale tests (`cargo test -p udm-gui`).
+- MSVC native release build verified: `udm.exe` has 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Live Windows GUI verification:
+  1. Plain click opens detail panel; multi-select (Ctrl/Shift/checkbox/Ctrl+A/Esc) leaves focus unchanged.
+  2. Snapshot-driven detail maintains visibility across library tab and text filter changes.
+  3. Close button (`×`) collapses panel to 0px, restoring full vertical height to the table.
+  4. Checksum logic adheres to engine verification semantics; previews are explicitly labeled.
+  5. Missing files on disk trigger informative error toasts.
+  6. Vietnamese translations and Be Vietnam Pro typography confirmed visually without mojibake.
+- Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md`.
+- Disposition: ACCEPTED. Ready for merge into `main`.
