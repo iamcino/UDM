@@ -103,8 +103,8 @@ component ToolbarField inherits Rectangle {
 // second header inside the views.
 
 import { Theme } from "theme.slint";
-import { TaskRow, StatusInfo, EndpointRow } from "model.slint";
-import { ActionButton, Pill } from "widgets.slint";
+import { TaskRow, TaskDetail, StatusInfo, EndpointRow } from "model.slint";
+import { ActionButton, Pill, ProgressBar, KeyValue } from "widgets.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView } from "views/settings.slint";
@@ -147,7 +147,19 @@ export component AppWindow inherits Window {
     in-out property <string> filter;
 
     in property <[TaskRow]> tasks;
+    in property <TaskDetail> detail;
+    in-out property <bool> detail-visible: false;
+    callback close-detail;
+    in property <int> selected-count: 0;
+    in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
+    callback toggle-selection(string);
+    callback row-clicked(string, bool, bool);
+    callback select-all;
+    callback clear-selection;
+    callback bulk-pause;
+    callback bulk-resume;
+    callback bulk-remove;
     out property <bool> table-needs-scroll-clamp: downloads.needs-scroll-clamp;
     public function clamp-table-scroll() { downloads.clamp-scroll(); }
     in property <string> measure-text;
@@ -428,6 +440,33 @@ export component AppWindow inherits Window {
                                     text <=> root.filter;
                                     placeholder: I18n.tr("Filter downloads");
                             }
+                            if root.selected-count > 0: Text {
+                                vertical-alignment: center;
+                                text: root.selected-count + " " + I18n.tr("selected");
+                                color: Theme.accent-hi;
+                                font-size: 12px;
+                                font-weight: 600;
+                            }
+                            if root.selected-count > 0: ActionButton {
+                                label: I18n.tr("Pause");
+                                clicked => { root.bulk-remove-armed = false; root.bulk-pause(); }
+                            }
+                            if root.selected-count > 0: ActionButton {
+                                label: I18n.tr("Resume");
+                                clicked => { root.bulk-remove-armed = false; root.bulk-resume(); }
+                            }
+                            if root.selected-count > 0: ActionButton {
+                                label: root.bulk-remove-armed ? I18n.tr("Confirm remove") + " " + root.selected-count + "?"
+                                    : I18n.tr("Remove") + " " + root.selected-count;
+                                clicked => {
+                                    if (root.bulk-remove-armed) {
+                                        root.bulk-remove-armed = false;
+                                        root.bulk-remove();
+                                    } else {
+                                        root.bulk-remove-armed = true;
+                                    }
+                                }
+                            }
                             ActionButton {
                                 label: I18n.tr("Clear finished");
                                 clicked => { root.clear-finished(); }
@@ -452,7 +491,12 @@ export component AppWindow inherits Window {
                             height: 100%;
                             visible: root.view == 0;
                             tasks: root.tasks;
+                            selected-count: root.selected-count;
                             fit-column(index) => { root.fit-column(index) }
+                            toggle-selection(key) => { root.toggle-selection(key); }
+                            row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
+                            select-all => { root.select-all(); }
+                            clear-selection => { root.clear-selection(); }
                             pause(id) => { root.pause(id); }
                             resume(id) => { root.resume(id); }
                             cancel(id) => { root.cancel(id); }
@@ -508,6 +552,114 @@ export component AppWindow inherits Window {
                             http3-available: root.http3-available;
                             open-data-dir => { root.open-data-dir(); }
                             open-log => { root.open-log(); }
+                        }
+                    }
+
+                    // --------------------------------- bottom Task Detail panel (Commit 2)
+                    // Shown only in the downloads view while a task is focused.
+                    // Closing it returns its full height to the table above.
+                    Rectangle {
+                        height: root.view == 0 && root.detail-visible ? 196px : 0px;
+                        visible: root.view == 0 && root.detail-visible;
+                        clip: true;
+                        background: Theme.bg-raised;
+                        Rectangle { y: 0px; width: 100%; height: 1px; background: Theme.border-soft; }
+                        VerticalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 8px;
+                            padding-bottom: 8px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.detail.name;
+                                    color: Theme.text;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                Pill {
+                                    text: I18n.tr(root.detail.state-label);
+                                    fg: root.detail.state == "failed" ? Theme.err
+                                        : root.detail.state == "completed" ? Theme.ok
+                                        : root.detail.state == "downloading" ? Theme.accent-hi
+                                        : Theme.text-dim;
+                                }
+                                ActionButton {
+                                    compact: true;
+                                    label: I18n.tr("Open");
+                                    shown: root.detail.can-open-file;
+                                    tint: Theme.accent-hi;
+                                    clicked => { root.open-file(root.detail.id); }
+                                }
+                                ActionButton {
+                                    compact: true;
+                                    label: I18n.tr("Folder");
+                                    shown: root.detail.can-open-folder;
+                                    tint: Theme.text;
+                                    clicked => { root.open-folder(root.detail.id); }
+                                }
+                                ActionButton {
+                                    compact: true;
+                                    label: I18n.tr("Copy URL");
+                                    clicked => { root.copy-url(root.detail.id); }
+                                }
+                                ActionButton {
+                                    compact: true;
+                                    label: "×";
+                                    tint: Theme.text-dim;
+                                    clicked => { root.close-detail(); }
+                                }
+                            }
+                            ProgressBar {
+                                fraction: root.detail.percent;
+                                failed: root.detail.state == "failed";
+                                done: root.detail.state == "completed";
+                            }
+                            HorizontalLayout {
+                                spacing: 24px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    KeyValue { key: I18n.tr("Progress"); value: root.detail.progress-text + (root.detail.percent >= 0 ? " (" + round(min(max(root.detail.percent, 0), 1) * 100) + "%)" : ""); }
+                                    KeyValue { key: I18n.tr("URL"); value: root.detail.url; }
+                                    KeyValue { key: I18n.tr("File"); value: root.detail.final-path; }
+                                    KeyValue { key: I18n.tr("Destination"); value: root.detail.dest-dir; }
+                                    if root.detail.error-text != "": KeyValue { key: I18n.tr("Error"); value: root.detail.error-text; value-color: Theme.err; }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    KeyValue { key: I18n.tr("Speed"); value: root.detail.speed-text + (root.detail.eta-text != "" ? "  ·  " + root.detail.eta-text : ""); }
+                                    KeyValue { key: I18n.tr("Segments"); value: root.detail.segments-text; }
+                                    KeyValue { key: I18n.tr("Transport"); value: root.detail.transport-label; }
+                                    KeyValue { key: I18n.tr("Created"); value: root.detail.created-text + "  ·  " + I18n.tr("Started") + " " + root.detail.started-text + "  ·  " + I18n.tr("Finished") + " " + root.detail.finished-text; }
+                                    KeyValue { key: I18n.tr("Attempts"); value: root.detail.attempts-text; }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: I18n.tr("Checksum");
+                                    color: Theme.text-faint;
+                                    font-size: 12px;
+                                    width: 150px;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.detail.checksum-status
+                                        + (root.detail.expected-hash-text != "" ? "  ·  " + I18n.tr("Expected") + " " + root.detail.expected-hash-text + " (" + I18n.tr("preview") + ")" : "")
+                                        + (root.detail.computed-hash-text != "" ? "  ·  " + I18n.tr("Computed") + " " + root.detail.computed-hash-text + " (" + I18n.tr("preview") + ")" : "");
+                                    color: root.detail.checksum-verified ? Theme.ok : Theme.text-dim;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
                         }
                     }
                 }

@@ -847,3 +847,59 @@ Archived round 2 response and assessment; evidence packet supplies repo excerpts
 
 ## 2026-11-04 - Qwen evidence response disposition
 Archived response and Codex disposition under review-artifacts/; both added to cleanup inventory. Accept planning guidance, not upgrade approval; keep existing baseline and Garen/Darius scope. No further broad Qwen research requested without new evidence/specific question. Correct PROVIDED-EVIDENCE labels for upstream facts not directly read, and exclude absent baseline tray from common A/B. Verified slint-build 1.18.1 manifest separately: mandatory compat-1-18 and compiler feature selection require review with defaults disabled. No toolchain/dependency/source/build changes.
+
+
+## 2026-11-04 - Darius independent review: Garen Commit 1 (selection/bulk) ACCEPTED
+
+Darius completed full Windows native verification and review of Garen's Commit 1 (`garen/selection-bulk`):
+- Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
+- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8 with crate-relative paths.
+- Compile checks: Both `--features slint-compile` (18.09s) and `--no-default-features` (13.26s) pass cleanly.
+- Test suites:
+  - `cargo test -p udm-core`: 74/74 tests PASS.
+  - `cargo test -p udm-gui`: 2/2 tests PASS.
+- Native build: `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features` exit 0 (15m 16s).
+- Binary headers: `udm.exe` verified for 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Code audit:
+  - `TaskRow.key: SharedString` preserves 64-bit precision; `parse_key` strictly validates decimal u64 strings.
+  - Selection lives purely in session memory (`Gui.selected: BTreeSet<u64>`); never persisted or sent to engine.
+  - Filter changes in `refresh()` cleanly prune selected IDs against `visible_ids`.
+  - Bulk Pause/Resume eligibility checks properly enforced; Failed tasks excluded from Resume.
+  - Bulk Remove uses two-click arming protection and invokes `remove(id, false)`, never deleting files.
+  - RefCell borrow scopes safely drop before calling `refresh(&g)`, preventing runtime borrow panics.
+  - DownloadsView `list-scope := FocusScope` enables Ctrl+A and Esc shortcuts without stealing toolbar text input.
+- Disposition: ACCEPTED. Garen is cleared to proceed with Commit 2 (Task Detail panel).
+
+## 2026-11-04 - Garen Commit 2 (Task Detail) implemented on branch, NOT verified
+
+- Branch `garen/selection-bulk`, on top of Darius-accepted Commit 1 base 85672c2. NOT merged to main.
+- Commits: d844334 (TaskDetail struct), 0e94d48 (focused detail data in state.rs, separate from selection; missing-file toast), 3b0443ca (bottom panel in AppWindow), cff454c (VI diacritics fix), a3575c7 (VI panel labels), 11c780d (handoff report), e030b22 (cleanup manifest registration).
+- Report: `review-artifacts/garen-task-detail-handoff-2026-11-04.md` (registered in PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md).
+- Design in one line: `Gui.focused` is a third session state beside `selected`/`anchor`; only a plain row click moves focus/opens the panel; Ctrl/Shift/checkbox/Ctrl+A/Esc never move it; refresh never changes focus and builds detail from the full snapshot (filter change keeps the panel, a removed focused task closes it); close button clears focus and returns panel height to the table.
+- Checksum: both hashes shown are labelled previews; "Verified by engine" only for Completed + expected + computed, based on the engine finish() full-match path in task.rs, never on a GUI prefix comparison. Completed alone is never called Verified.
+- Windows verification NOT RUN by Garen, requested from Darius: Slint regeneration (slint_generated.rs is stale until regenerated), both cargo check modes, core + GUI tests, native build, and the manual GUI/checksum/focus checks listed in the handoff report. Do not merge until Darius reviews.
+
+## 2026-11-04 - Darius independent review: Garen Commit 2 (Task Detail) ACCEPTED
+
+Darius completed full Windows native verification, regeneration, and live GUI QA of Garen's Commit 2 on `garen/selection-bulk` (`d844334`..`a5f679d`):
+- Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md` (registered in `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`).
+- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8, no BOM, crate-relative asset embeds.
+- Dual compile check:
+  - `cargo check -p udm-gui --features slint-compile`: PASS (0.53s).
+  - `cargo check -p udm-gui --no-default-features`: PASS (0.51s).
+- Automated test suites:
+  - `cargo test -p udm-core`: 74/74 tests PASS (55 unit, 1 e2e checksum, 9 boundary integrity, 3 privacy/telemetry, 6 regression integrity).
+  - `cargo test -p udm-gui`: 2/2 tests PASS (engine state translations, user paths verbatim).
+- MSVC native release build:
+  - `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features`: PASS.
+  - PE Optional Header `SizeOfStackReserve`: confirmed 8,388,608 bytes (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Live Windows GUI verification:
+  - Focused task detail panel smoothly displays existing metadata without inventing fields.
+  - Focus state (`Gui.focused`) is completely independent from multi-selection (`Gui.selected`).
+  - Checkbox toggles, Ctrl+click, Shift+click, Ctrl+A, and Esc never alter or hijack the focused task.
+  - Detail panel is constructed from `g.engine.snapshot()`, retaining state across library tab switches and filter text changes.
+  - Checksum statuses: previews are clearly marked `(preview)` / `(bản xem trước)`; "Verified by engine" ("Đã được engine xác minh") strictly requires `Completed` state and matching expected + computed hashes.
+  - Missing file handling: deleting a completed file triggers an informative error toast rather than silently opening the parent folder.
+  - Close button (`×`) resets focus to None, collapsing panel height to 0 and restoring 100% vertical space to the table.
+  - Full Vietnamese localization tested and visually confirmed with `Be Vietnam Pro` font without any mojibake or layout regressions.
+- Disposition: ACCEPTED. Ready for merge into `main` pending user instruction.
