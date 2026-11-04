@@ -138,10 +138,12 @@ component RowCard inherits Rectangle {
         }
     }
 
+    out property <bool> show-added: root.width >= 580px;
+
     // name + meta line
     VerticalLayout {
-        x: 50px;
-        width: max(root.width - 555px, 90px);
+        x: 48px;
+        width: max(root.width - (root.show-added ? 475px : 400px), 110px);
         height: 100%;
         spacing: 3px;
         alignment: center;
@@ -190,8 +192,8 @@ component RowCard inherits Rectangle {
 
     // size
     VerticalLayout {
-        x: root.width - 500px;
-        width: 70px;
+        x: root.width - (root.show-added ? 470px : 395px);
+        width: 65px;
         height: 100%;
         alignment: center;
         Text {
@@ -211,8 +213,8 @@ component RowCard inherits Rectangle {
 
     // status + linear progress
     VerticalLayout {
-        x: root.width - 425px;
-        width: 120px;
+        x: root.width - (root.show-added ? 400px : 325px);
+        width: 105px;
         height: 100%;
         alignment: center;
         spacing: 5px;
@@ -248,8 +250,8 @@ component RowCard inherits Rectangle {
 
     // speed / eta
     VerticalLayout {
-        x: root.width - 300px;
-        width: 70px;
+        x: root.width - (root.show-added ? 290px : 215px);
+        width: 65px;
         height: 100%;
         alignment: center;
         Text {
@@ -267,8 +269,8 @@ component RowCard inherits Rectangle {
     }
 
     // added
-    VerticalLayout {
-        x: root.width - 225px;
+    if root.show-added: VerticalLayout {
+        x: root.width - 220px;
         width: 75px;
         height: 100%;
         alignment: center;
@@ -281,8 +283,8 @@ component RowCard inherits Rectangle {
 
     // actions - always laid out, quiet until the row is hovered
     HorizontalLayout {
-        x: root.width - 145px;
-        width: 140px;
+        x: root.width - 140px;
+        width: 135px;
         height: 100%;
         alignment: end;
         spacing: 4px;
@@ -355,6 +357,8 @@ export component DownloadsView inherits Rectangle {
     background: transparent;
 
     VerticalLayout {
+        width: 100%;
+        height: 100%;
         padding-left: Theme.pad;
         padding-right: Theme.pad;
         padding-top: 10px;
@@ -363,12 +367,14 @@ export component DownloadsView inherits Rectangle {
 
         // table header - uppercase, 11px, muted; matches RowCard columns exactly
         if root.tasks.length > 0: hdr := Rectangle {
+            width: 100%;
             height: 26px;
-            Text { x: 50px; width: max(hdr.width - 555px, 90px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - 500px; width: 70px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - 425px; width: 120px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - 300px; width: 70px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - 225px; width: 75px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            property <bool> show-added: hdr.width >= 580px;
+            Text { x: 48px; width: max(hdr.width - (hdr.show-added ? 475px : 400px), 110px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - (hdr.show-added ? 470px : 395px); width: 65px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - (hdr.show-added ? 400px : 325px); width: 105px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - (hdr.show-added ? 290px : 215px); width: 65px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            if hdr.show-added: Text { x: hdr.width - 220px; width: 75px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
         }
 
         if root.tasks.length == 0: Rectangle {
@@ -399,6 +405,8 @@ export component DownloadsView inherits Rectangle {
         }
 
         list := ListView {
+            width: 100%;
+            vertical-stretch: 1;
             for row in root.tasks: RowCard {
                 data: row;
                 row-width: list.width;
