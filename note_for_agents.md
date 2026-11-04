@@ -841,3 +841,6 @@ User supplied latest Qwen feedback and requested a transferable brief, leaving G
 
 ## 2026-11-04 - User requests Slint 1.18.1 upgrade research
 Added section E (six migration questions) to Qwen popup/tray round 2 brief. Verified upstream release/tag and features manifest, including integrated system-tray candidate and software startup fix. Current lock resolves 1.6.0; user authorizes research only, no dependency/source/toolchain change and no interruption of Garen/Darius work. Assess timing, MSRV, generated/runtime alignment, cino delta, lean features, comparative measurement and rollback before upgrade decision.
+
+## 2026-11-04 - Qwen round 2 evidence gap; self-contained handoff
+Archived round 2 response and assessment; evidence packet supplies repo excerpts because Qwen reports private repo inaccessible. Verified upstream Slint 1.18.1 workspace MSRV 1.92/edition 2024, system-tray feature and software startup fix from versioned source. Migration remains undecided pending evidence, not approved; preserve baseline and Garen/Darius ownership. Packet limits Qwen follow-up to four missing evidence groups. All three documents listed for private cleanup. Docs-only isolated worktree; no code, build or QA execution claimed.

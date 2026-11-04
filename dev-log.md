@@ -422,3 +422,6 @@ Archived user-provided popup/tray/extension response. Assessed overlap and evide
 
 ## 2026-11-04 - Slint upgrade research addendum
 Extended existing Qwen brief with 1.6 to 1.18.1 feasibility study at user request; checked upstream versioned release/source. Docs only; no migration/build/QA claimed.
+
+## 2026-11-04 - Qwen round 2 review and source packet
+Reviewed incomplete evidence and supplied a self-contained repo excerpt packet for the user to transfer. Checked upstream MSRV/features/changelog. No migration or source changes; docs verification only.
