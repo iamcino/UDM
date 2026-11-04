@@ -790,3 +790,6 @@ Garen remains designated implementation writer and must claim before source edit
 Private reports belong in review-artifacts/ and the cleanup inventory; this
 supersedes the older outside-repo report wording. Historical Git commits retain
 original names. This synchronization is docs-only, authorized by the user.
+
+## 2026-11-04 - User requires GitHub-visible coordination
+Garen is a cloud agent and cannot read local files. All assignments and actionable notes must be synchronized to the private repo. Compared current workspace Markdown with repo copies: no missing or differing files. See the cloud-agent handoff policy in AGENT_START_HERE.md. Documentation synchronization does not grant unrelated source/release publication rights.

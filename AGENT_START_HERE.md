@@ -35,3 +35,15 @@ Use build commands and the packaging scripts rather than pretending such files e
 Before changing visibility, follow
 [PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md](PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md).
 Do not change visibility, rewrite history or publish a release without the user.
+
+## Cloud-agent handoff policy
+
+Garen reads GitHub only. Every assignment, current decision, ownership change,
+review request and actionable handoff must be committed and synchronized to this
+private repository; a local-only note does not count as delivered. Link tasks
+using repo-relative paths. Workspace copies are mirrors, not a separate inbox.
+Record unavailable local artifacts and checks explicitly as NOT RUN; do not make
+a cloud assignment depend solely on an inaccessible local path. Put new private
+reports in review-artifacts/ and add them to the public-cleanup manifest.
+The user's documentation-sync authorization covers these coordination documents;
+it does not authorize unrelated source pushes, releases or visibility changes.

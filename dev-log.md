@@ -413,3 +413,6 @@ Use Darius consistently in agent instructions, reports and task packets. Renamed
 
 ## 2026-11-04 - Synchronize Garen remote handoff
 Merged remote 59b48f5 with local Darius naming. Preserved Garen access limitations and assigned native verification to Darius; corrected private report location. Documentation only; no application build/tests needed.
+
+## 2026-11-04 - Cloud coordination policy
+Verified local Markdown mirrors match repo files. Recorded that assignments and actionable handoffs must reach GitHub for Garen; local-only notes are not delivered. Docs-only; no build required.
