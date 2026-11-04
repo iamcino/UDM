@@ -419,3 +419,6 @@ Verified local Markdown mirrors match repo files. Recorded that assignments and 
 
 ## 2026-11-04 - Qwen feedback assessment and follow-up
 Archived user-provided popup/tray/extension response. Assessed overlap and evidence gaps, checked primary Win32/Chrome docs, and prepared eight focused follow-up questions. Source ownership and existing QA unchanged. Documentation only; no build/tests required.
+
+## 2026-11-04 - Slint upgrade research addendum
+Extended existing Qwen brief with 1.6 to 1.18.1 feasibility study at user request; checked upstream versioned release/source. Docs only; no migration/build/QA claimed.

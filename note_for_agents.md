@@ -838,3 +838,6 @@ Garen is a cloud agent and cannot read local files. All assignments and actionab
 
 ## 2026-11-04 - Qwen popup/tray response reviewed; focused round 2
 User supplied latest Qwen feedback and requested a transferable brief, leaving Garen/Darius work untouched. Original response, Codex overlap/corrections review, and round 2 brief are under review-artifacts/ with popup-tray names; linked from AGENT_START_HERE.md and listed for public cleanup. Much context repeats prior decisions; missing versioned API/source evidence remains. No new extension research, implementation, or QA reassignment. Docs-only worktree qwen-docs-sync isolates this session from dirty garen/selection-bulk checkout. User manually transfers Qwen brief; no researcher execution claimed.
+
+## 2026-11-04 - User requests Slint 1.18.1 upgrade research
+Added section E (six migration questions) to Qwen popup/tray round 2 brief. Verified upstream release/tag and features manifest, including integrated system-tray candidate and software startup fix. Current lock resolves 1.6.0; user authorizes research only, no dependency/source/toolchain change and no interruption of Garen/Darius work. Assess timing, MSRV, generated/runtime alignment, cino delta, lean features, comparative measurement and rollback before upgrade decision.
