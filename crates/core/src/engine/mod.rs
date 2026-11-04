@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use tokio::runtime::Runtime;
 use tokio_util::sync::CancellationToken;
 
@@ -50,12 +50,28 @@ pub(crate) mod stop_reason {
 #[derive(Clone, Debug)]
 pub enum Event {
     /// A human-readable log line (also written to the local log file).
-    Log { level: LogLevel, message: String },
-    TaskAdded { id: u64 },
-    TaskStateChanged { id: u64, state: TaskState },
-    TaskCompleted { id: u64, path: String },
-    TaskFailed { id: u64, error: String },
-    TaskRemoved { id: u64 },
+    Log {
+        level: LogLevel,
+        message: String,
+    },
+    TaskAdded {
+        id: u64,
+    },
+    TaskStateChanged {
+        id: u64,
+        state: TaskState,
+    },
+    TaskCompleted {
+        id: u64,
+        path: String,
+    },
+    TaskFailed {
+        id: u64,
+        error: String,
+    },
+    TaskRemoved {
+        id: u64,
+    },
     /// The set of queued/running tasks changed (UI may want to refresh counts).
     QueueChanged,
     SettingsChanged,
@@ -308,6 +324,13 @@ pub(crate) struct SharedState {
     pub order: RwLock<Vec<u64>>,
     pub events: flume::Sender<Event>,
     pub stopping: AtomicBool,
+    /// A legacy filename is reusable only by its sole persisted segment owner.
+    /// `None` reserves ambiguous old data without letting either task touch it.
+    partial_owners: Mutex<HashMap<PathBuf, Option<u64>>>,
+    pending_removals: Mutex<HashMap<u64, bool>>,
+    /// Serialize task snapshots with deletion so a concurrent shutdown flush
+    /// cannot write a record back after removal committed.
+    persistence: Mutex<()>,
 }
 
 impl std::fmt::Debug for SharedState {
@@ -319,6 +342,54 @@ impl std::fmt::Debug for SharedState {
 }
 
 impl SharedState {
+    fn open_partial(&self, id: u64, path: &Path) -> Result<(fs::File, u64)> {
+        let key = partial_key(path);
+        let mut owners = self.partial_owners.lock();
+        let file = match owners.get(&key) {
+            Some(Some(owner)) if *owner == id => {
+                match fs::OpenOptions::new().write(true).open(path) {
+                    Ok(file) => file,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(path)
+                        .map_err(|e| Error::io(path, e))?,
+                    Err(e) => return Err(Error::io(path, e)),
+                }
+            }
+            Some(_) => return Err(Error::Conflict(path.to_path_buf())),
+            None => {
+                // A stray file is not ours simply because its name matches.
+                fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)
+                    .map_err(|e| {
+                        if e.kind() == std::io::ErrorKind::AlreadyExists {
+                            Error::Conflict(path.to_path_buf())
+                        } else {
+                            Error::io(path, e)
+                        }
+                    })?
+            }
+        };
+        let len = file.metadata().map_err(|e| Error::io(path, e))?.len();
+        owners.insert(key, Some(id));
+        Ok((file, len))
+    }
+
+    fn owns_partial(&self, id: u64, path: &Path) -> bool {
+        self.partial_owners.lock().get(&partial_key(path)) == Some(&Some(id))
+    }
+
+    fn release_partial(&self, id: u64, path: &Path) {
+        let key = partial_key(path);
+        let mut owners = self.partial_owners.lock();
+        if owners.get(&key) == Some(&Some(id)) {
+            owners.remove(&key);
+        }
+    }
+
     pub fn cell(&self, id: u64) -> Option<Arc<TaskCell>> {
         self.cells.read().get(&id).cloned()
     }
@@ -391,6 +462,10 @@ impl SharedState {
 
     /// Write one task's record + segments to redb.
     pub fn persist(&self, cell: &TaskCell, durable: bool) -> Result<()> {
+        let _persistence = self.persistence.lock();
+        if self.cell(cell.id).is_none() {
+            return Ok(());
+        }
         let record = cell.record.read().clone();
         let segments = cell.segments.read().clone();
         cell.dirty.store(false, Ordering::Relaxed);
@@ -410,6 +485,7 @@ impl SharedState {
     /// exact scenario resume exists for. One small fsync per interval is a
     /// fair price for not re-downloading gigabytes.
     pub fn flush_dirty(&self) {
+        let _persistence = self.persistence.lock();
         let dirty: Vec<Arc<TaskCell>> = self
             .cells
             .read()
@@ -439,6 +515,7 @@ impl SharedState {
 
     /// Durable flush of everything (shutdown, pause, completion).
     pub fn flush_all(&self) {
+        let _persistence = self.persistence.lock();
         let cells: Vec<Arc<TaskCell>> = self.cells.read().values().cloned().collect();
         let records: Vec<TaskRecord> = cells.iter().map(|c| c.record.read().clone()).collect();
         let segments: Vec<(u64, Vec<SegmentState>)> = cells
@@ -596,6 +673,9 @@ impl EngineBuilder {
             order: RwLock::new(Vec::new()),
             events: events_tx,
             stopping: AtomicBool::new(false),
+            partial_owners: Mutex::new(HashMap::new()),
+            pending_removals: Mutex::new(HashMap::new()),
+            persistence: Mutex::new(()),
         });
 
         // Load persisted tasks (oldest first) into memory.
@@ -604,6 +684,18 @@ impl EngineBuilder {
             let mut order = state.order.write();
             for StoredTask { record, segments } in store.list_tasks()? {
                 let id = record.id;
+                if !segments.is_empty()
+                    && !record.filename.is_empty()
+                    && record.state != TaskState::Completed
+                {
+                    let key = partial_key(&record.part_path());
+                    state
+                        .partial_owners
+                        .lock()
+                        .entry(key)
+                        .and_modify(|owner| *owner = None)
+                        .or_insert(Some(id));
+                }
                 let cell = TaskCell::new(record, segments);
                 cells.insert(id, cell.clone());
                 order.insert(0, id);
@@ -628,6 +720,17 @@ fn available_parallelism() -> usize {
     std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4)
+}
+
+/// Resolve directory aliases, including case aliases on Windows, before ownership checks.
+fn partial_key(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let parent = absolute.parent().unwrap_or(Path::new("."));
+    let canonical = dunce::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+    let key = canonical.join(absolute.file_name().unwrap_or_default());
+    #[cfg(windows)]
+    let key = PathBuf::from(key.to_string_lossy().to_lowercase());
+    key
 }
 
 impl Engine {
@@ -706,9 +809,7 @@ impl Engine {
 
         let mut record = TaskRecord::new(id, &url, &dest_dir, filename);
         record.expected_hash = request.expected_hash.clone();
-        record.transport_pref = request
-            .transport_pref
-            .unwrap_or(settings.transport_pref);
+        record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {
@@ -848,6 +949,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
                 let elapsed = now.saturating_duration_since(last_sample).as_secs_f64();
                 last_sample = now;
                 sample_speeds(&state, elapsed);
+                reap_removals(&state);
                 if !idle {
                     admit_queued(&state);
                 }
@@ -893,6 +995,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     state.net.shutdown().await;
+    reap_removals(&state);
     state.flush_all();
     state.emit(Event::Shutdown);
     tracing::info!("engine stopped");
@@ -935,8 +1038,7 @@ fn admit_queued(state: &Arc<SharedState>) {
                 cells
                     .get(id)
                     .map(|c| {
-                        !c.running.load(Ordering::Relaxed)
-                            && matches!(c.state(), TaskState::Queued)
+                        !c.running.load(Ordering::Relaxed) && matches!(c.state(), TaskState::Queued)
                     })
                     .unwrap_or(false)
             })
@@ -983,8 +1085,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         Command::Pause(id) => {
             if let Some(cell) = state.cell(id) {
                 if cell.running.load(Ordering::Relaxed) {
-                    cell.stop_reason
-                        .store(stop_reason::PAUSE, Ordering::SeqCst);
+                    cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
                     cell.token().cancel();
                 }
                 let mut record = cell.record.write();
@@ -1027,35 +1128,15 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 cell.stop_reason
                     .store(stop_reason::REMOVE, Ordering::SeqCst);
                 cell.token().cancel();
-                // Wait (briefly) for the workers to stop touching the files.
-                for _ in 0..40 {
-                    if !cell.running.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                }
-                let settings = state.settings();
-                let (part, final_path, is_completed) = {
-                    let record = cell.record.read();
-                    (
-                        record.part_path(),
-                        record.final_path(),
-                        record.state == TaskState::Completed,
-                    )
-                };
-                if let Err(e) = state.store.delete_task(id) {
-                    state.log(LogLevel::Error, format!("#{} remove failed: {e}", id));
-                }
-                state.cells.write().remove(&id);
-                state.order.write().retain(|x| *x != id);
-                if delete_files || settings.delete_part_on_remove {
-                    remove_file_quietly(state, &part);
-                }
-                if delete_files && is_completed {
-                    remove_file_quietly(state, &final_path);
-                }
-                state.emit(Event::TaskRemoved { id });
-                state.emit(Event::QueueChanged);
+                // Defer cleanup until workers acknowledge cancellation; their last
+                // persist must happen before we delete the record or release the file.
+                state
+                    .pending_removals
+                    .lock()
+                    .entry(id)
+                    .and_modify(|files| *files |= delete_files)
+                    .or_insert(delete_files);
+                reap_removals(state);
             }
         }
         Command::Move {
@@ -1113,6 +1194,10 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
 
 /// Put a task back into the queue. `reset_attempts` is what "Retry" does.
 fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
+    if state.pending_removals.lock().contains_key(&id) {
+        state.log(LogLevel::Warn, format!("#{id} is being removed"));
+        return;
+    }
     let Some(cell) = state.cell(id) else { return };
     let accepted = {
         let mut record = cell.record.write();
@@ -1130,7 +1215,11 @@ fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
     if !accepted {
         state.log(
             LogLevel::Warn,
-            format!("#{} cannot resume from state `{}`", id, cell.state().as_str()),
+            format!(
+                "#{} cannot resume from state `{}`",
+                id,
+                cell.state().as_str()
+            ),
         );
         return;
     }
@@ -1141,6 +1230,51 @@ fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
         state: TaskState::Queued,
     });
     admit_queued(state);
+}
+
+fn reap_removals(state: &Arc<SharedState>) {
+    let pending: Vec<(u64, bool)> = state
+        .pending_removals
+        .lock()
+        .iter()
+        .map(|(id, files)| (*id, *files))
+        .collect();
+    for (id, delete_files) in pending {
+        let Some(cell) = state.cell(id) else {
+            state.pending_removals.lock().remove(&id);
+            continue;
+        };
+        if cell.running.load(Ordering::Acquire) {
+            continue;
+        }
+        let _persistence = state.persistence.lock();
+        let (part, final_path, completed) = {
+            let record = cell.record.read();
+            (
+                record.part_path(),
+                record.final_path(),
+                record.state == TaskState::Completed,
+            )
+        };
+        if let Err(e) = state.store.delete_task(id) {
+            state.log(LogLevel::Error, format!("#{id} remove failed: {e}"));
+            state.pending_removals.lock().remove(&id);
+            continue;
+        }
+        if (delete_files || state.settings().delete_part_on_remove) && state.owns_partial(id, &part)
+        {
+            remove_file_quietly(state, &part);
+        }
+        state.release_partial(id, &part);
+        if delete_files && completed {
+            remove_file_quietly(state, &final_path);
+        }
+        state.cells.write().remove(&id);
+        state.order.write().retain(|x| *x != id);
+        state.pending_removals.lock().remove(&id);
+        state.emit(Event::TaskRemoved { id });
+        state.emit(Event::QueueChanged);
+    }
 }
 
 fn remove_file_quietly(state: &SharedState, path: &Path) {
@@ -1171,7 +1305,11 @@ mod tests {
             exe_dir: Some(dir.to_path_buf()),
         };
         fs::create_dir_all(paths.default_download_dir.clone()).unwrap();
-        EngineBuilder::new().paths(paths).idle(true).build().unwrap()
+        EngineBuilder::new()
+            .paths(paths)
+            .idle(true)
+            .build()
+            .unwrap()
     }
 
     #[test]
@@ -1207,7 +1345,7 @@ mod tests {
     }
 
     #[test]
-    fn removing_a_task_deletes_its_files() {
+    fn removing_an_unstarted_task_preserves_unclaimed_partial() {
         let dir = tempfile::tempdir().unwrap();
         let engine = make_engine(dir.path());
         let downloads = dir.path().join("downloads");
@@ -1229,7 +1367,76 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(engine.task(id).is_none());
-        assert!(!downloads.join("f.bin.udm.part").exists());
+        assert!(downloads.join("f.bin.udm.part").exists());
+        engine.shutdown();
+    }
+
+    #[test]
+    fn removing_a_legacy_owner_deletes_its_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let downloads = dir.path().join("downloads");
+        fs::create_dir_all(&downloads).unwrap();
+        let store = Store::open(dir.path().join("test.redb")).unwrap();
+        let id = store.next_task_id().unwrap();
+        let mut record = TaskRecord::new(
+            id,
+            "https://example.com/f",
+            &downloads,
+            Some("f.bin".into()),
+        );
+        record.state = TaskState::Paused;
+        let segment = SegmentState::new(0, 0, 6);
+        store
+            .save(&[record.clone()], &[(id, vec![segment])], true)
+            .unwrap();
+        fs::write(record.part_path(), b"partial").unwrap();
+        drop(store);
+        let engine = make_engine(dir.path());
+        engine.remove(id, false).unwrap();
+        for _ in 0..100 {
+            if engine.task(id).is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(engine.task(id).is_none());
+        assert!(!record.part_path().exists());
+        engine.shutdown();
+    }
+
+    #[test]
+    fn only_one_task_can_claim_a_new_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let path = dir.path().join("downloads/shared.udm.part");
+        let (file, _) = engine.state.open_partial(1, &path).unwrap();
+        assert!(matches!(
+            engine.state.open_partial(2, &path),
+            Err(Error::Conflict(_))
+        ));
+        drop(file);
+        engine.shutdown();
+    }
+
+    #[test]
+    fn late_persist_cannot_resurrect_a_removed_task() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let id = engine
+            .add(AddRequest::new("https://example.com/f").start_paused(true))
+            .unwrap();
+        let stale_cell = engine.state.cell(id).unwrap();
+        engine.remove(id, false).unwrap();
+        for _ in 0..100 {
+            if engine.task(id).is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(engine.task(id).is_none());
+        engine.state.persist(&stale_cell, true).unwrap();
+        engine.state.flush_all();
+        assert!(engine.store.get_task(id).unwrap().is_none());
         engine.shutdown();
     }
 

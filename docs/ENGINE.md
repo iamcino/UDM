@@ -65,8 +65,8 @@ The transport actually used is recorded per task and shown as the row badge
 
 ## 4. Segmented transfer
 
-* The destination is `<name>.part`; segments are disjoint byte ranges
-  `[start, end)` written at **relative offsets** (`written` counts bytes of
+* The partial file is `<name>.udm.part`; segments are disjoint byte ranges
+  `[start, end]` written at **relative offsets** (`written` counts bytes of
   *this segment*, so a resumed segment continues where it stopped without
   re-reading absolute positions).
 * Each segment is an independent HTTP request with `Range` +
@@ -76,13 +76,28 @@ The transport actually used is recorded per task and shown as the row badge
   our math says we asked beyond EOF, else as a hard error.
 * Segments run concurrently within the task, bounded by `segments`; the
   global scheduler bounds concurrent *tasks* (`max_tasks`).
-* Writes go through a buffered writer flushed at segment granularity;
-  progress counters are atomic so the 150 ms UI poll never touches locks
-  held by I/O.
+* Writes go through a buffered writer, flushed periodically and at segment end.
+  Live byte counters serve the UI; resume counters only advance after flush.
+  The last byte is withheld from interrupted checkpoints until response EOF
+  has been validated. Flush here means OS acceptance, not power-loss durability.
+* A single-range `206` must contain a valid `Content-Range` covering the requested
+  bytes. Invalid metadata and excess body bytes are rejected. Worker errors
+  prevent completion even if progress counters already reach the planned size.
+* One protocol restart (Range ignored / remote changed) is allowed independently
+  of the ordinary network retry budget, including when `max_retries` is zero.
 * Speed/ETA come from an EWMA meter (`engine/speed.rs`) per task plus an
   aggregate over active tasks.
 
 ## 5. Resume
+
+Partial files have exclusive ownership within the engine. New claims use atomic
+`create_new`; an unclaimed existing file is preserved and reported as a conflict.
+For existing databases, a partial with exactly one persisted segment-map owner
+is reused without renaming. If several old tasks claim the same path, neither
+may write or delete it. Removing an unstarted duplicate does not remove the
+other task's partial. Worker cancellation must finish before removal drops its
+DB record or releases ownership. These checks preserve the legacy filename
+format without assuming that any matching file belongs to a new task.
 
 Resume = re-probe → compare validators (`etag_equal` handles weak/strong
 forms; changed validator ⇒ restart from zero, `.part` truncated) → rebuild

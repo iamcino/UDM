@@ -143,8 +143,8 @@ pub fn sanitize_filename(name: &str) -> String {
     }
     // Reserved DOS device names.
     const RESERVED: [&str; 22] = [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
-        "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
     let stem = out.split('.').next().unwrap_or("").to_ascii_uppercase();
     if RESERVED.contains(&stem.as_str()) {
@@ -210,24 +210,34 @@ pub fn parse_content_disposition(value: &str) -> Option<String> {
             }
         }
     }
-    (extended.or(plain)).map(|s| sanitize_filename(&s)).filter(|s| !s.is_empty())
+    (extended.or(plain))
+        .map(|s| sanitize_filename(&s))
+        .filter(|s| !s.is_empty())
 }
 
 /// `bytes 100-199/1234` -> `(100, 199, Some(1234))`; `bytes */1234` -> `(0,0,Some(1234))`.
 pub fn parse_content_range(value: &str) -> Option<(u64, u64, Option<u64>)> {
     let value = value.trim();
-    let value = value.strip_prefix("bytes").unwrap_or(value).trim();
+    let (unit, value) = value.split_once(' ')?;
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return None;
+    }
     let (range, total) = value.split_once('/')?;
     let total = match total.trim() {
         "*" => None,
-        t => t.parse::<u64>().ok(),
+        t => Some(t.parse::<u64>().ok()?),
     };
     let range = range.trim();
-    if range.starts_with('*') {
-        return Some((0, 0, total));
+    if range == "*" {
+        return Some((0, 0, Some(total?)));
     }
     let (start, end) = range.split_once('-')?;
-    Some((start.trim().parse().ok()?, end.trim().parse().ok()?, total))
+    let start = start.trim().parse::<u64>().ok()?;
+    let end = end.trim().parse::<u64>().ok()?;
+    if start > end || total.is_some_and(|size| end >= size) {
+        return None;
+    }
+    Some((start, end, total))
 }
 
 /// Parse `Alt-Svc` and return the QUIC endpoint it advertises.
@@ -299,11 +309,7 @@ pub fn unique_path(dir: &Path, filename: &str) -> PathBuf {
             return candidate;
         }
     }
-    dir.join(format!(
-        "{stem}-{}.{}",
-        now_millis(),
-        ext.unwrap_or("bin")
-    ))
+    dir.join(format!("{stem}-{}.{}", now_millis(), ext.unwrap_or("bin")))
 }
 
 /// Split `archive.tar.gz` into (`archive.tar`, `gz`) - only the last dot counts.
@@ -317,7 +323,10 @@ pub fn split_stem_ext(filename: &str) -> (&str, Option<&str>) {
 /// Exponential backoff with a small, dependency-free jitter.
 pub fn backoff(attempt: u32, base: Duration, cap: Duration) -> Duration {
     let exp = attempt.min(16);
-    let ms = base.as_millis().saturating_mul(1u128 << exp).min(cap.as_millis());
+    let ms = base
+        .as_millis()
+        .saturating_mul(1u128 << exp)
+        .min(cap.as_millis());
     let jitter = (nanos_now() % 250) as u64; // 0..250ms, from the clock
     Duration::from_millis(ms as u64 + jitter)
 }
@@ -397,11 +406,11 @@ mod tests {
             parse_content_range("bytes 100-199/1234"),
             Some((100, 199, Some(1234)))
         );
-        assert_eq!(parse_content_range("bytes */1234"), Some((0, 0, Some(1234))));
         assert_eq!(
-            parse_content_range("bytes 0-0/*"),
-            Some((0, 0, None))
+            parse_content_range("bytes */1234"),
+            Some((0, 0, Some(1234)))
         );
+        assert_eq!(parse_content_range("bytes 0-0/*"), Some((0, 0, None)));
         assert_eq!(parse_content_range("nonsense"), None);
     }
 

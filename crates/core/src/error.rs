@@ -30,6 +30,9 @@ pub enum Error {
     #[error("server reports the file is already fully downloaded (HTTP 416)")]
     RangeNotSatisfiable,
 
+    #[error("invalid download response: {0}")]
+    InvalidResponse(String),
+
     #[error("connection failed: {0}")]
     Connect(String),
 
@@ -110,7 +113,10 @@ impl Error {
                 | Error::IoPath { .. }
         ) || match self {
             Error::HttpStatus { status, .. } => {
-                matches!(status, 408 | 425 | 429 | 500 | 502 | 503 | 504 | 509 | 520..=527)
+                matches!(
+                    status,
+                    408 | 425 | 429 | 500 | 502 | 503 | 504 | 509 | 520..=527
+                )
             }
             _ => false,
         }
@@ -124,6 +130,7 @@ impl Error {
                 | Error::UnsupportedScheme(_)
                 | Error::RemoteChanged
                 | Error::RangeIgnored
+                | Error::InvalidResponse(_)
                 | Error::ChecksumMismatch { .. }
                 | Error::Conflict(_)
                 | Error::Unsupported(_)
