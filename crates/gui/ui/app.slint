@@ -147,7 +147,15 @@ export component AppWindow inherits Window {
     in-out property <string> filter;
 
     in property <[TaskRow]> tasks;
+    in property <int> selected-count: 0;
+    in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
+    callback toggle-selection(string);
+    callback select-all;
+    callback clear-selection;
+    callback bulk-pause;
+    callback bulk-resume;
+    callback bulk-remove;
     out property <bool> table-needs-scroll-clamp: downloads.needs-scroll-clamp;
     public function clamp-table-scroll() { downloads.clamp-scroll(); }
     in property <string> measure-text;
@@ -428,6 +436,33 @@ export component AppWindow inherits Window {
                                     text <=> root.filter;
                                     placeholder: I18n.tr("Filter downloads");
                             }
+                            if root.selected-count > 0: Text {
+                                vertical-alignment: center;
+                                text: root.selected-count + " " + I18n.tr("selected");
+                                color: Theme.accent-hi;
+                                font-size: 12px;
+                                font-weight: 600;
+                            }
+                            if root.selected-count > 0: ActionButton {
+                                label: I18n.tr("Pause");
+                                clicked => { root.bulk-remove-armed = false; root.bulk-pause(); }
+                            }
+                            if root.selected-count > 0: ActionButton {
+                                label: I18n.tr("Resume");
+                                clicked => { root.bulk-remove-armed = false; root.bulk-resume(); }
+                            }
+                            if root.selected-count > 0: ActionButton {
+                                label: root.bulk-remove-armed ? I18n.tr("Confirm remove") + " " + root.selected-count + "?"
+                                    : I18n.tr("Remove") + " " + root.selected-count;
+                                clicked => {
+                                    if (root.bulk-remove-armed) {
+                                        root.bulk-remove-armed = false;
+                                        root.bulk-remove();
+                                    } else {
+                                        root.bulk-remove-armed = true;
+                                    }
+                                }
+                            }
                             ActionButton {
                                 label: I18n.tr("Clear finished");
                                 clicked => { root.clear-finished(); }
@@ -452,7 +487,11 @@ export component AppWindow inherits Window {
                             height: 100%;
                             visible: root.view == 0;
                             tasks: root.tasks;
+                            selected-count: root.selected-count;
                             fit-column(index) => { root.fit-column(index) }
+                            toggle-selection(key) => { root.toggle-selection(key); }
+                            select-all => { root.select-all(); }
+                            clear-selection => { root.clear-selection(); }
                             pause(id) => { root.pause(id); }
                             resume(id) => { root.resume(id); }
                             cancel(id) => { root.cancel(id); }
