@@ -75,6 +75,10 @@ export component SettingsView inherits Rectangle {
                             border-width: 1px;
                             border-color: Theme.border;
                             LineEdit {
+                                x: 0px;
+                                y: 0px;
+                                width: 100%;
+                                height: 100%;
                                 text <=> root.download-dir;
                                 placeholder-text: "default (system Downloads folder)";
                             }
@@ -132,7 +136,7 @@ export component SettingsView inherits Rectangle {
                             border-radius: Theme.radius-sm;
                             border-width: 1px;
                             border-color: Theme.border;
-                            LineEdit { text <=> root.user-agent; }
+                            LineEdit { x: 0px; y: 0px; width: 100%; height: 100%; text <=> root.user-agent; }
                         }
                     }
                     HorizontalLayout {

@@ -52,6 +52,42 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     push_settings_to_ui(ui, &engine.settings());
     refresh(&gui);
 
+    let g = gui.clone();
+    ui.on_fit_column(move |column| {
+        let Some(ui) = g.ui.upgrade() else {
+            return 100.0;
+        };
+        let (title, font_size) = match column {
+            0 => ("NAME", 13.0),
+            1 => ("SIZE", 12.0),
+            2 => ("STATUS", 11.0),
+            3 => ("SPEED", 11.0),
+            4 => ("ADDED", 11.0),
+            _ => return 100.0,
+        };
+        ui.set_measure_font_size(font_size);
+        ui.set_measure_text(title.into());
+        let mut width = ui.get_measured_text_width();
+        // Fit every row in the current filtered model, including rows outside
+        // the viewport. Work is performed on demand, never on progress ticks.
+        for row in g.tasks.iter() {
+            let texts: &[&str] = match column {
+                0 => &[row.name.as_str()],
+                1 => &[row.total_text.as_str(), row.received_text.as_str()],
+                2 => &[row.state_label.as_str()],
+                3 => &[row.speed_text.as_str(), row.eta_text.as_str()],
+                4 => &[row.created_text.as_str()],
+                _ => &[],
+            };
+            for text in texts {
+                ui.set_measure_text((*text).into());
+                width = width.max(ui.get_measured_text_width());
+            }
+        }
+        // Status includes the percentage beside its label, plus a gap.
+        width + if column == 2 { 60.0 } else { 24.0 }
+    });
+
     // ------------------------------------------------------------- callbacks
     let g = gui.clone();
     ui.on_pause(move |id| act(&g, || g.engine.pause(id as u64)));
@@ -351,10 +387,7 @@ fn row_from(s: &TaskSnapshot) -> TaskRow {
         eta_text: SharedString::from(eta),
         transport: SharedString::from(transport),
         transport_label: SharedString::from(transport_label),
-        segments_text: SharedString::from(format!(
-            "{}/{} conn",
-            s.segments_done, s.segments_total
-        )),
+        segments_text: SharedString::from(format!("{}/{} conn", s.segments_done, s.segments_total)),
         error_text: SharedString::from(s.error.clone().unwrap_or_default()),
         path_text: SharedString::from(s.final_path.clone()),
         created_text: SharedString::from(util::format_timestamp(s.created_at)),
@@ -365,10 +398,7 @@ fn row_from(s: &TaskSnapshot) -> TaskRow {
         can_resume: matches!(s.state, TaskState::Paused | TaskState::Canceled),
         can_cancel: matches!(
             s.state,
-            TaskState::Queued
-                | TaskState::Probing
-                | TaskState::Downloading
-                | TaskState::Verifying
+            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
         ),
         can_retry: s.state == TaskState::Failed,
         can_open_file: s.state == TaskState::Completed,
@@ -579,7 +609,9 @@ fn transport_from_index(i: i32) -> TransportPref {
 fn pick_into(g: &Rc<Gui>, add_form: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
     let dialog = rfd::FileDialog::new().set_title("Choose a download folder");
-    let Some(dir) = dialog.pick_folder() else { return };
+    let Some(dir) = dialog.pick_folder() else {
+        return;
+    };
     let text = SharedString::from(dir.to_string_lossy().to_string());
     if add_form {
         ui.set_add_dir(text);

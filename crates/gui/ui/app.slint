@@ -132,6 +132,18 @@ export component AppWindow inherits Window {
     in-out property <string> filter;
 
     in property <[TaskRow]> tasks;
+    callback fit-column(int) -> length;
+    in property <string> measure-text;
+    in property <float> measure-font-size: 13;
+    out property <length> measured-text-width: column-measure.preferred-width;
+    // One font-metric probe, used only on a divider double-click. No repeated
+    // hidden rows or approximate character-width arithmetic on UI ticks.
+    column-measure := Text {
+        visible: false;
+        text: root.measure-text;
+        font-size: root.measure-font-size * 1px;
+        font-weight: 500;
+    }
     in property <StatusInfo> status;
     in property <[EndpointRow]> endpoints;
     in property <string> version-text;
@@ -420,6 +432,7 @@ export component AppWindow inherits Window {
                             height: 100%;
                             visible: root.view == 0;
                             tasks: root.tasks;
+                            fit-column(index) => { root.fit-column(index) }
                             pause(id) => { root.pause(id); }
                             resume(id) => { root.resume(id); }
                             cancel(id) => { root.cancel(id); }
