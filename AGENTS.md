@@ -1,0 +1,90 @@
+# agents.md — working conventions for agents in this workspace
+
+This file defines how multiple agents (sandbox session agents, the
+Windows-side reviewer agent, future maintainers) collaborate on the UDM
+(Usagi Download Manager) codebase without stepping on each other.
+User override (2026-11-04): temporarily track agent Markdown in the private repo. Read AGENT_START_HERE.md and PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md.
+
+## 1. Sources of truth
+
+1. **The git repo** (`quget/`, renamed `udm/`, branch `main`) — code, docs,
+   packaging. Every behavioural change lands here as a commit.
+2. **`dev-log.md`** (repo root; canonical while private) — chronological engineering journal.
+   Append an entry for every session that changes behaviour or fixes a bug.
+3. **`note_for_agents.md`** (repo root; canonical while private) — *private* handoff notes:
+   environment recipes, pending verifications, compatibility maps. Temporarily
+   tracked while private; remove before public. Never quote into public release notes.
+4. The user's messages override everything above.
+
+## 2. Ownership & handoff
+
+- One agent owns the working tree at a time. Before starting, run
+  `git status` — if it is dirty with someone else's in-flight work, finish or
+  stash it deliberately and say so in the commit message body.
+- End-of-session checklist (the "leave the kitchen clean" rule):
+  1. tests green (`cargo test -p udm-core`), headless GUI screenshot reviewed;
+  2. Windows cross-build exit 0 when engine/GUI code changed;
+  3. deliverables refreshed in `udm-artifacts/`;
+  4. `dev-log.md` entry appended;
+  5. `note_for_agents.md` updated (state, open items, requested verifications);
+  6. working tree committed or explicitly left dirty with a reason.
+- Agents that can run real Windows (e.g. "antigravity") own §3 of
+  `note_for_agents.md`: execute the listed scenarios, append dated results,
+  and fix only what they can verify — otherwise report back instead of
+  guessing.
+
+## 3. Commit & branch conventions
+
+- `main` stays releasable; small focused commits; imperative subject with
+  scope: `fix(engine,gui): ...`, `chore: ...`, `docs: ...`.
+- Commit bodies explain *why* (the sandbox/user context), not just *what*.
+- Private Markdown is temporarily allowed by the user; keep it in the cleanup manifest.
+- Never commit: `target/`,
+  `dist/`, sandbox scratch (`/tmp` recipes belong in notes, not the repo).
+- Temporary build-profile hacks for the 1 GB sandbox may enter the tree only
+  with an explanatory comment and only when they also help real CI
+  (e.g. `[profile.dev.package.udm-gui] codegen-units = 1024`).
+
+## 4. Build & verification protocol
+
+- Linux sandbox: follow the memory recipe in `note_for_agents.md` §4
+  (jobs=1, jemalloc preload, `MALLOC_CONF`, OOM fallback script).
+- Any `.slint` change ⇒ regenerate `crates/gui/src/slint_generated.rs`
+  (driver binary or `packaging/regenerate-slint.sh`) before building with
+  `--no-default-features`.
+- Any UI change ⇒ headless Xvfb run + screenshot, and actually LOOK at the
+  screenshot (read_file the PNG). Pixel-eyeballing caught three layout bugs
+  that compiled fine.
+- Any engine change ⇒ `cargo test -p udm-core` (50+3 tests) plus a CLI
+  end-to-end download with checksum verification.
+- Any Windows-affecting change (build.rs, manifest, resources, linker args)
+  ⇒ full `packaging/cross/build-windows.sh` run; check the exe with `file`
+  and `strings` for the expected markers.
+- Seeded-DB UI testing: create tasks via `udm-cli` (completed/paused/failed),
+  then point the GUI at that data dir. Do not attempt synthetic typing —
+  `xdotool type` never reaches Slint TextInputs under Xvfb.
+
+## 5. Code style & product invariants
+
+- Rust: idiomatic, `thiserror` errors, `tracing` logs; no `unwrap()` outside
+  tests; comments explain *why*, especially around Windows/Slint quirks.
+- Slint 1.6 traps (learned the hard way): hidden (`visible: false`) children
+  keep their layout slot — use `if` conditionals or collapse `width`;
+  conditional elements cannot carry names and ignore `horizontal-stretch`;
+  `ListView` has no `spacing` property.
+- Product invariants (non-negotiable): no telemetry of any kind; no admin
+  rights, no registry, no services; all data under the user's own dirs
+  (portable marker or `%LOCALAPPDATA%`); offline-first; HTTP/3 via quinn+h3
+  with graceful HTTP/2→1.1 fallback; panic paths must leave breadcrumbs in
+  the log (the GUI has no console).
+- Branding: product name **Usagi Download Manager (UDM)**; UI brand string
+  `usagi`; rabbit icon in `crates/gui/assets/`; tone = quick, lively,
+  greedy-for-connections, never gives up (Chiikawa's usagi spirit).
+
+## 6. Naming map (post-rename)
+
+crates `udm-core`, `udm-gui`, `udm-cli`; bins `udm`, `udm-cli`; db `udm.redb`;
+log `logs/udm.log`; env `UDM_PORTABLE`, `UDM_DATA_DIR`, `UDM_DOWNLOAD_DIR`,
+`UDM_EMBED_RC`; marker `udm.portable`. Legacy `quget*` equivalents are
+accepted as fallbacks (see `paths.rs`) — do not "clean them up" while users
+still upgrade from 0.1.0-quget installs.

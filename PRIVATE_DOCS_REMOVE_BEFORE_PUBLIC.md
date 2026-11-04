@@ -1,0 +1,55 @@
+# Temporary private documents: remove before public
+
+Policy authorized by the user on 2026-11-04. These documents are shared only
+while iamcino/udm is private. This is the exact removal inventory; add every new
+private handoff or research report here. Do not delete these files yet.
+
+Before public distribution:
+
+1. Preserve a private backup outside the public repository if needed.
+2. Review all tracked Markdown for newly added private material. Remove every
+   path below from the intended public tree, including this manifest and index.
+   Restore ignore rules for private notes/reports and repair remaining links.
+3. Review Git history: deleting current files does not remove old commit content.
+   With explicit user authorization, prepare a clean public-history export/new
+   repository or an appropriate history cleanup. Do not force-push, rewrite
+   history or change visibility automatically.
+4. Verify the public tree and history before changing visibility. Keep ordinary
+   README/docs and all source, application, dependency and font licenses.
+
+Keep existing public documentation: README.md, docs/*.md and
+crates/gui/vendor/cino-ui/UDM-INTEGRATION.md. Those are not removal targets.
+Build outputs, raw logs, databases, ZIPs and screenshots were not included in
+this Markdown sync. Historical reports can reference unavailable local files.
+
+## Exact repo-relative removal list
+- `AGENTS.md`
+- `AGENT_START_HERE.md`
+- `dev-log.md`
+- `note_for_agents.md`
+- `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`
+- `review-artifacts/agent-dispatch-2026-11-04.md`
+- `review-artifacts/antigravity-gui-pass1-handoff-2026-11-04.md`
+- `review-artifacts/antigravity-handoff-round2-2026-11-04.md`
+- `review-artifacts/antigravity-review-2026-11-04.md`
+- `review-artifacts/antigravity-review-round2-2026-11-04.md`
+- `review-artifacts/antigravity-review-round3-2026-11-04.md`
+- `review-artifacts/antigravity-review-round4-2026-11-04.md`
+- `review-artifacts/antigravity-review-round5-2026-11-04.md`
+- `review-artifacts/antigravity-round4-user-handoff-2026-11-04.md`
+- `review-artifacts/antigravity-round5-user-handoff-2026-11-04.md`
+- `review-artifacts/codex-cino-theme-handoff-2026-11-04.md`
+- `review-artifacts/codex-g1-g5-handoff-2026-11-04.md`
+- `review-artifacts/codex-gui-pass1-review-2026-11-04.md`
+- `review-artifacts/codex-input-columns-handoff-2026-11-04.md`
+- `review-artifacts/codex-r5-r8-handoff-2026-11-04.md`
+- `review-artifacts/codex-ui-ux-assessment-2026-11-04.md`
+- `review-artifacts/garen-selection-detail-task-2026-11-04.md`
+- `review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md`
+- `review-artifacts/qwen-research-assessment-2026-11-04.md`
+- `review-artifacts/qwen-research-brief-2026-11-04.md`
+- `review-artifacts/qwen-research-response-2026-11-04.md`
+- `review-artifacts/qwen-research-response-round2-2026-11-04.md`
+- `review-artifacts/qwen-round2-decisions-2026-11-04.md`
+- `review-artifacts/qwen-ui-ux-research-2026-11-04.md`
+- `review-artifacts/review-2026-11-04.md`
