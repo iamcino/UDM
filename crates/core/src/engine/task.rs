@@ -63,6 +63,7 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
         return;
     };
     let mut attempt = cell.record.read().attempts;
+    let mut fallback_attempts: u32 = 0;
     if attempt == 0 {
         cell.record.write().started_at = Some(util::now_millis());
     }
@@ -90,7 +91,9 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 // network hiccup: throw away what we have and restart with a
                 // single connection.
                 let was_fallback = matches!(e, Error::RemoteChanged | Error::RangeIgnored);
+                let allow_fallback = was_fallback && fallback_attempts == 0;
                 if was_fallback {
+                    fallback_attempts += 1;
                     reset_progress(&ctx, &cell).await;
                     let mut record = cell.record.write();
                     record.accept_ranges = false;
@@ -109,15 +112,15 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                     );
                 }
 
-                // If this error triggered a single-connection restart, allow retrying once
-                // instead of immediately aborting as fatal.
-                let fatal = if was_fallback && attempt <= ctx.settings.max_retries.max(1) {
+                // If this error triggered a single-connection restart, allow 1 recovery attempt
+                // even when max_retries is 0.
+                let fatal = if allow_fallback {
                     false
                 } else {
                     e.is_fatal()
                 };
 
-                if fatal || attempt > ctx.settings.max_retries {
+                if fatal || (!allow_fallback && attempt > ctx.settings.max_retries) {
                     fail(&ctx, &cell, &e);
                     return;
                 }
@@ -556,19 +559,40 @@ async fn run_segment(
             url: plan.request_url.clone(),
         });
     }
-    if !opened.is_partial() && offset > 0 {
-        // The server ignored `Range` and restarted from byte 0: writing that
-        // at our offset would corrupt the file.
-        return Err(Error::RangeIgnored);
+    if !opened.is_partial() {
+        if offset > 0 {
+            // The server ignored `Range` and restarted from byte 0: writing that
+            // at our offset would corrupt the file.
+            return Err(Error::RangeIgnored);
+        }
+        // On a 200 OK full representation, verify content-length against planned total if known.
+        if let Some(cl) = opened.content_length() {
+            if plan.total.is_some() && Some(cl) != plan.total {
+                return Err(Error::RemoteChanged);
+            }
+        }
     }
     if opened.is_partial() {
-        if let Some((first, _, total)) = opened.content_range() {
+        if let Some((first, last, total)) = opened.content_range() {
             if first != offset {
                 return Err(Error::RangeIgnored);
             }
             if let Some(total) = total {
                 if Some(total) != plan.total && plan.total.is_some() {
                     return Err(Error::RemoteChanged);
+                }
+            }
+            if end != OPEN_ENDED && last > end {
+                return Err(Error::Other(format!(
+                    "server returned range ending at {last}, which exceeds segment end {end}"
+                )));
+            }
+            if let Some(cl) = opened.content_length() {
+                let expected_cl = last.saturating_sub(first) + 1;
+                if cl != expected_cl {
+                    return Err(Error::Other(format!(
+                        "Content-Length ({cl}) does not match Content-Range length ({expected_cl})"
+                    )));
                 }
             }
         }
@@ -601,15 +625,28 @@ async fn run_segment(
             continue;
         }
 
-        // Clamp chunk to segment boundary if length is known.
+        // Validate chunk against expected length if known.
         let to_write = if let Some(len) = length {
             let max_allowed = len.saturating_sub(synced + buffered_bytes as u64);
             if max_allowed == 0 {
-                // Ignore any trailing byte sent past the expected segment length
-                break;
+                if !opened.is_partial() {
+                    return Err(Error::RemoteChanged);
+                } else {
+                    return Err(Error::Other(
+                        "server returned body exceeding planned segment length".to_string(),
+                    ));
+                }
             }
-            let take = (chunk.len() as u64).min(max_allowed) as usize;
-            &chunk[..take]
+            if (chunk.len() as u64) > max_allowed {
+                if !opened.is_partial() {
+                    return Err(Error::RemoteChanged);
+                } else {
+                    return Err(Error::Other(
+                        "server returned chunk exceeding planned segment length".to_string(),
+                    ));
+                }
+            }
+            &chunk[..]
         } else {
             &chunk[..]
         };
@@ -924,6 +961,10 @@ async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
                 format!("#{} cannot delete {}: {e}", cell.id, util::display_path(&part)),
             );
         }
+    }
+    {
+        let mut record = cell.record.write();
+        record.total_size = None;
     }
     let _ = ctx.state.persist(cell, true);
 }
