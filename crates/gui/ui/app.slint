@@ -116,8 +116,8 @@ export component AppWindow inherits Window {
     default-font-size: 13px;
     preferred-width: 1040px;
     preferred-height: 640px;
-    min-width: 840px;
-    min-height: 480px;
+    min-width: 800px;
+    min-height: 460px;
 
     // 0 = downloads, 1 = add, 2 = settings, 3 = about
     in-out property <int> view: 0;
@@ -177,12 +177,19 @@ export component AppWindow inherits Window {
     callback add-from-clipboard;
 
     VerticalLayout {
+        width: 100%;
+        height: 100%;
+
         HorizontalLayout {
+            width: 100%;
+            height: 100%;
             vertical-stretch: 1;
 
             // ------------------------------------------------------- sidebar
             Rectangle {
                 width: 220px;
+                height: 100%;
+                vertical-stretch: 1;
                 background: Theme.bg-raised;
                 VerticalLayout {
                     padding: 12px;
@@ -333,16 +340,19 @@ export component AppWindow inherits Window {
             // ------------------------------------------------------- content
             Rectangle {
                 horizontal-stretch: 1;
+                vertical-stretch: 1;
                 // Hard width: the table rows position their columns
                 // absolutely off the row width, and the layout's implicit
                 // min-width propagation would otherwise keep this pane at its
                 // preferred (too wide) size and clip the right-hand columns.
                 width: root.width - 220px;
+                height: 100%;
                 clip: true;
 
                 VerticalLayout {
                     width: 100%;
                     height: 100%;
+                    vertical-stretch: 1;
                     // unified toolbar - only visible in downloads view
                     if root.view == 0: Rectangle {
                         height: 52px;
