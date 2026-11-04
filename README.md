@@ -1,5 +1,7 @@
 # udm
 
+**UDM — Universal Download Manager.**
+
 A download manager for Windows 11 (and Linux) written in Rust, with a Slint
 GUI and a [redb](https://github.com/cberner/redb) database. It speaks
 **HTTP/3 over QUIC** (`quinn` + `h3`), falls back to HTTP/2 and HTTP/1.1
