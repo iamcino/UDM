@@ -793,3 +793,20 @@ original names. This synchronization is docs-only, authorized by the user.
 
 ## 2026-11-04 - User requires GitHub-visible coordination
 Garen is a cloud agent and cannot read local files. All assignments and actionable notes must be synchronized to the private repo. Compared current workspace Markdown with repo copies: no missing or differing files. See the cloud-agent handoff policy in AGENT_START_HERE.md. Documentation synchronization does not grant unrelated source/release publication rights.
+
+## 2026-11-04 - Garen claims source ownership: selection/bulk + Task Detail
+
+- Garen (Muse side chat, GitHub-only) claims source ownership for the
+  selection/bulk (Commit 1) and bottom Task Detail (Commit 2) work from
+  baseline 74b4ebd, per AGENT_START_HERE.md steps 2-3 and
+  review-artifacts/garen-selection-detail-task-2026-11-04.md.
+- Scope: GUI session-only selection, u64 task-key identity, bulk
+  Pause/Resume/Remove, and Task Detail panel. No engine, scheduler,
+  transport, or schema redesign in this work. No push, tag, release, or
+  visibility change without explicit user approval.
+- Darius owns native Windows QA/review for this work; Qwen research only;
+  Codex retains architecture/integration. Garen will not claim Windows-only
+  checks as PASS; those are NOT RUN by Garen and are left for Darius in
+  note_for_agents.md.
+- Status at claim time: code investigation in progress, no source edits
+  committed yet in this session.
