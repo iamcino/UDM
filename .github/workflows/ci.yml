@@ -29,6 +29,21 @@ jobs:
       - name: Compile checks, all targets
         run: cargo check --workspace --all-targets --no-default-features
 
+  # ------------------------------------------------- Slint source compile
+  slint-compile:
+    name: Slint source compile check (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The test job above uses the checked-in slint_generated.rs
+      # (--no-default-features). This job compiles the real .slint sources,
+      # so a broken .slint edit fails in CI instead of at the next manual
+      # Windows regeneration (keeps the Windows QA pass short).
+      - name: Compile .slint sources
+        run: cargo check -p udm-gui --features slint-compile
+
   # ------------------------------------------------- native Windows build
   windows-msvc:
     name: Windows build + installer (MSVC)
@@ -47,7 +62,7 @@ jobs:
         run: ./packaging/windows/build.ps1 -NoSlintCompile
       - uses: actions/upload-artifact@v4
         with:
-          name: quget-windows-x64-msvc
+          name: udm-windows-x64-msvc
           path: dist/
 
   # --------------------------------------------- cross-build from Linux
@@ -68,14 +83,14 @@ jobs:
         run: ./packaging/cross/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: quget-windows-x64-gnu
+          name: udm-windows-x64-gnu
           path: dist/
 
   # -------------------------------------------- publish on tag push (v*)
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, windows-msvc, windows-gnu]
+    needs: [test, slint-compile, windows-msvc, windows-gnu]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -86,7 +101,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/quget-windows-x64-msvc/quget-*-setup.exe
-            artifacts/quget-windows-x64-msvc/quget-*-portable.zip
-            artifacts/quget-windows-x64-gnu/quget-*-portable.zip
+            artifacts/udm-windows-x64-msvc/udm-*-setup.exe
+            artifacts/udm-windows-x64-msvc/udm-*-portable.zip
+            artifacts/udm-windows-x64-gnu/udm-*-portable.zip
           generate_release_notes: true
