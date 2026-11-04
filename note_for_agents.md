@@ -824,3 +824,14 @@ Garen is a cloud agent and cannot read local files. All assignments and actionab
 - Windows verification NOT RUN by Garen, left for Darius: Slint regeneration (packaging/regenerate-slint.ps1, slint_generated.rs is now stale), cargo test -p udm-core, GUI tests, both slint-compile and no-default-features checks, native Windows build, GUI screenshots (dark/light x EN/VI, accents, checkbox/header/bulk toolbar, resize/maximize, focus/keyboard), and native smoke test. Do not merge this branch to main until Darius reviews ID correctness, selection on filter/reorder/remove, bulk eligibility, remove safety, layout, and refresh cost, and regeneration + tests pass on Windows.
 - i18n gap: bulk strings "selected" and "Confirm remove" may not be in the VI catalog yet; check i18n.rs before release.
 - Next: Darius review on branch; then Commit 2 bottom Task Detail, with focused detail task kept separate from the selection set.
+
+## 2026-11-04 - Garen Commit 1 update: shortcuts implemented on branch, still NOT verified
+
+- Additional branch commits on `garen/selection-bulk`:
+  - 9755137 feat(gui): Ctrl/Shift click, Ctrl+A and Esc selection shortcuts
+  - af06d07 feat(gui): pass row-clicked selection callback through AppWindow
+  - 5fc404e feat(gui): anchor-based Shift range and Ctrl/plain row click selection
+  - d14fadc feat(gui): VI translations for bulk selection toolbar ("selected" -> "đã chọn", "Remove" -> "Xóa", "Confirm remove" -> "Xác nhận xóa")
+- Shortcut behaviour implemented (code, not yet tested): plain row click = single select + anchor; Ctrl+click = toggle + anchor; Shift+click = add displayed range anchor..clicked (in filtered order, via Rust tasks model); Ctrl+A and Esc via a FocusScope covering the DownloadsView, requested on row click, so Ctrl+A in a toolbar TextInput is not stolen. PointerEvent modifiers (control/shift) and Key.Escape are from Slint docs, but Slint 1.6 compiler acceptance is NOT verified in this cloud environment.
+- Bug fix found by code review (not by a test run): selection RefCell borrows in toggle/row-click callbacks are now scoped in blocks before refresh(), otherwise refresh() borrowing the same RefCell would panic at runtime. Darius must still verify this path with a real run.
+- Windows verification NOT RUN, left for Darius, now including: Slint regeneration, cargo test, both compile modes, native build, and manual shortcut checks: plain/Ctrl/Shift click, header checkbox, filter change prunes selection, remove of a selected task, mixed eligible/ineligible bulk Pause/Resume, two-click bulk Remove, Ctrl+A only when list has focus (not in URL/filter field), Esc clears, dark/light x EN/VI, resize/maximize, focus/keyboard. Do not merge until those pass.
