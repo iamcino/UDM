@@ -36,8 +36,6 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/darius-review-round3-2026-11-04.md`
 - `review-artifacts/darius-review-round4-2026-11-04.md`
 - `review-artifacts/darius-review-round5-2026-11-04.md`
-- `review-artifacts/darius-review-garen-commit1-2026-11-04.md`
-- `review-artifacts/darius-review-garen-commit2-2026-11-04.md`
 - `review-artifacts/darius-round4-user-handoff-2026-11-04.md`
 - `review-artifacts/darius-round5-user-handoff-2026-11-04.md`
 - `review-artifacts/codex-cino-theme-handoff-2026-11-04.md`
@@ -47,7 +45,6 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/codex-r5-r8-handoff-2026-11-04.md`
 - `review-artifacts/codex-ui-ux-assessment-2026-11-04.md`
 - `review-artifacts/garen-selection-detail-task-2026-11-04.md`
-- `review-artifacts/garen-task-detail-handoff-2026-11-04.md`
 - `review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md`
 - `review-artifacts/qwen-research-assessment-2026-11-04.md`
 - `review-artifacts/qwen-research-brief-2026-11-04.md`
