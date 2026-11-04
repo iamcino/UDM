@@ -59,3 +59,5 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/qwen-popup-tray-response-round2-2026-11-04.md`
 - `review-artifacts/codex-qwen-round2-assessment-2026-11-04.md`
 - `review-artifacts/qwen-slint-evidence-packet-2026-11-04.md`
+- `review-artifacts/qwen-slint-evidence-response-2026-11-04.md`
+- `review-artifacts/codex-slint-evidence-disposition-2026-11-04.md`

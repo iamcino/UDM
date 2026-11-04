@@ -844,3 +844,6 @@ Added section E (six migration questions) to Qwen popup/tray round 2 brief. Veri
 
 ## 2026-11-04 - Qwen round 2 evidence gap; self-contained handoff
 Archived round 2 response and assessment; evidence packet supplies repo excerpts because Qwen reports private repo inaccessible. Verified upstream Slint 1.18.1 workspace MSRV 1.92/edition 2024, system-tray feature and software startup fix from versioned source. Migration remains undecided pending evidence, not approved; preserve baseline and Garen/Darius ownership. Packet limits Qwen follow-up to four missing evidence groups. All three documents listed for private cleanup. Docs-only isolated worktree; no code, build or QA execution claimed.
+
+## 2026-11-04 - Qwen evidence response disposition
+Archived response and Codex disposition under review-artifacts/; both added to cleanup inventory. Accept planning guidance, not upgrade approval; keep existing baseline and Garen/Darius scope. No further broad Qwen research requested without new evidence/specific question. Correct PROVIDED-EVIDENCE labels for upstream facts not directly read, and exclude absent baseline tray from common A/B. Verified slint-build 1.18.1 manifest separately: mandatory compat-1-18 and compiler feature selection require review with defaults disabled. No toolchain/dependency/source/build changes.
