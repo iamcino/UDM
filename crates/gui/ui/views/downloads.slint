@@ -89,7 +89,7 @@ component RowCard inherits Rectangle {
                         root.remove(root.data.id);
                     }
                 }
-                ContextMenuItem {
+                if (root.data.can-open-file) : ContextMenuItem {
                     label: "Delete File";
                     is-danger: true;
                     clicked => {
@@ -134,7 +134,7 @@ component RowCard inherits Rectangle {
     // name + meta line
     VerticalLayout {
         x: 52px;
-        width: max(root.width - 540px, 120px);
+        width: max(root.width - 620px, 80px);
         height: 100%;
         spacing: 3px;
         alignment: center;
@@ -183,8 +183,8 @@ component RowCard inherits Rectangle {
 
     // size
     VerticalLayout {
-        x: root.width - 480px;
-        width: 75px;
+        x: root.width - 560px;
+        width: 80px;
         height: 100%;
         alignment: center;
         Text {
@@ -203,8 +203,8 @@ component RowCard inherits Rectangle {
 
     // status + linear progress
     VerticalLayout {
-        x: root.width - 400px;
-        width: 130px;
+        x: root.width - 475px;
+        width: 135px;
         height: 100%;
         alignment: center;
         spacing: 5px;
@@ -240,8 +240,8 @@ component RowCard inherits Rectangle {
 
     // speed / eta
     VerticalLayout {
-        x: root.width - 265px;
-        width: 75px;
+        x: root.width - 335px;
+        width: 80px;
         height: 100%;
         alignment: center;
         Text {
@@ -260,7 +260,7 @@ component RowCard inherits Rectangle {
 
     // added
     VerticalLayout {
-        x: root.width - 185px;
+        x: root.width - 250px;
         width: 80px;
         height: 100%;
         alignment: center;
@@ -273,12 +273,12 @@ component RowCard inherits Rectangle {
 
     // actions - always laid out, quiet until the row is hovered
     HorizontalLayout {
-        x: root.width - 100px;
-        width: 95px;
+        x: root.width - 165px;
+        width: 160px;
         height: 100%;
         alignment: end;
         spacing: 4px;
-        opacity: root.row-hot ? 1 : 0.32;
+        opacity: root.row-hot ? 1 : 0.35;
         animate opacity { duration: 120ms; }
         open-b := ActionButton {
             compact: true;
@@ -296,35 +296,35 @@ component RowCard inherits Rectangle {
         }
         pause-b := ActionButton {
             compact: true;
-            label: "❚❚";
+            label: "Pause";
             shown: root.data.can-pause;
             tint: Theme.text;
             clicked => { root.pause(root.data.id); }
         }
         resume-b := ActionButton {
             compact: true;
-            label: "▶";
+            label: "Resume";
             shown: root.data.can-resume;
             tint: Theme.ok;
             clicked => { root.resume(root.data.id); }
         }
         retry-b := ActionButton {
             compact: true;
-            label: "↺";
+            label: "Retry";
             shown: root.data.can-retry;
             tint: Theme.accent;
             clicked => { root.retry(root.data.id); }
         }
         cancel-b := ActionButton {
             compact: true;
-            label: "■";
+            label: "Cancel";
             shown: root.data.can-cancel;
             tint: Theme.warn;
             clicked => { root.cancel(root.data.id); }
         }
         remove-b := ActionButton {
             compact: true;
-            label: "✕";
+            label: "×";
             shown: root.data.can-remove;
             tint: Theme.err;
             clicked => { root.remove(root.data.id); }
@@ -356,11 +356,11 @@ export component DownloadsView inherits Rectangle {
         // table header - uppercase, 11px, muted; matches RowCard columns exactly
         if root.tasks.length > 0: hdr := Rectangle {
             height: 26px;
-            Text { x: 52px; width: max(hdr.width - 540px, 120px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - 480px; width: 75px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - 400px; width: 130px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - 265px; width: 75px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - 185px; width: 80px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: 52px; width: max(hdr.width - 620px, 80px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - 560px; width: 80px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - 475px; width: 135px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - 335px; width: 80px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - 250px; width: 80px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
         }
 
         if root.tasks.length == 0: Rectangle {

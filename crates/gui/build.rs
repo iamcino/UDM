@@ -82,6 +82,45 @@ fn embed_windows_resources() {
         rc.parent().map(std::path::Path::to_path_buf).unwrap_or_default(),
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"),
     ];
+
+    // On Windows, windres or rc.exe might be located in toolchains
+    // (w64devkit, msys64, or Windows SDK) not in PATH by default.
+    if let Ok(current_path) = std::env::var("PATH") {
+        let has_rc = current_path
+            .split(';')
+            .any(|p| std::path::Path::new(p).join("rc.exe").exists() || std::path::Path::new(p).join("windres.exe").exists());
+        if !has_rc {
+            let known_dirs = [
+                r"C:\Soft\w64devkit\bin",
+                r"C:\msys64\mingw64\bin",
+                r"C:\msys64\ucrt64\bin",
+            ];
+            let mut found = false;
+            for dir in known_dirs {
+                let p = std::path::Path::new(dir);
+                if p.join("windres.exe").exists() || p.join("rc.exe").exists() {
+                    std::env::set_var("PATH", format!("{};{}", dir, current_path));
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                if let Ok(entries) = std::fs::read_dir(r"C:\Program Files (x86)\Windows Kits\10\bin") {
+                    let mut best_dir = None;
+                    for entry in entries.flatten() {
+                        let candidate = entry.path().join("x64");
+                        if candidate.join("rc.exe").exists() {
+                            best_dir = Some(candidate);
+                        }
+                    }
+                    if let Some(dir) = best_dir {
+                        std::env::set_var("PATH", format!("{};{}", dir.display(), current_path));
+                    }
+                }
+            }
+        }
+    }
+
     let verdict = embed_resource::compile(&rc, embed_resource::ParamsIncludeDirs(include_dirs));
     let embedded = match verdict {
         embed_resource::CompilationResult::Ok => true,

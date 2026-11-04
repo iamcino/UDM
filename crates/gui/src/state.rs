@@ -369,7 +369,6 @@ fn row_from(s: &TaskSnapshot) -> TaskRow {
                 | TaskState::Probing
                 | TaskState::Downloading
                 | TaskState::Verifying
-                | TaskState::Paused
         ),
         can_retry: s.state == TaskState::Failed,
         can_open_file: s.state == TaskState::Completed,
