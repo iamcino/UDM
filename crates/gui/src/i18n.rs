@@ -97,6 +97,7 @@ pub fn vi(key: &str) -> &str {
         "Refuse to start" => "Không bắt đầu",
         "Queued" => "Đang chờ",
         "Probing" => "Đang kiểm tra",
+        "Contacting server" => "Đang kết nối máy chủ",
         "Downloading" => "Đang tải",
         "Verifying" => "Đang xác minh",
         "Paused" => "Tạm dừng",
@@ -114,5 +115,42 @@ pub fn vi(key: &str) -> &str {
         "URL copied to clipboard" => "Đã sao chép URL",
         "Choose a download folder" => "Chọn thư mục tải xuống",
         _ => key,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::vi;
+    use udm_core::store::records::TaskState;
+
+    #[test]
+    fn every_engine_state_label_has_a_vietnamese_translation() {
+        for state in [
+            TaskState::Queued,
+            TaskState::Probing,
+            TaskState::Downloading,
+            TaskState::Verifying,
+            TaskState::Paused,
+            TaskState::Completed,
+            TaskState::Failed,
+            TaskState::Canceled,
+        ] {
+            assert_ne!(
+                vi(state.label()),
+                state.label(),
+                "untranslated state {state:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_text_and_user_paths_remain_verbatim() {
+        for text in [
+            "https://example.com/file?token=ABC",
+            "D:\\Tải xuống\\My File.zip",
+            "unrecognized diagnostic",
+        ] {
+            assert_eq!(vi(text), text);
+        }
     }
 }
