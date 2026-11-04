@@ -32,7 +32,12 @@ component RowCard inherits Rectangle {
     border-radius: Theme.radius-sm;
     clip: true;
 
+    property <length> menu-x;
+    property <length> menu-y;
+
     menu := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
         width: 170px;
         Rectangle {
             background: Theme.panel;
@@ -103,6 +108,8 @@ component RowCard inherits Rectangle {
     hover := TouchArea {
         pointer-event(event) => {
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.menu-x = min(hover.mouse-x, root.width - 180px);
+                root.menu-y = min(hover.mouse-y, root.height - 10px);
                 menu.show();
             }
         }
@@ -133,8 +140,8 @@ component RowCard inherits Rectangle {
 
     // name + meta line
     VerticalLayout {
-        x: 52px;
-        width: max(root.width - 620px, 80px);
+        x: 50px;
+        width: max(root.width - 555px, 90px);
         height: 100%;
         spacing: 3px;
         alignment: center;
@@ -183,17 +190,18 @@ component RowCard inherits Rectangle {
 
     // size
     VerticalLayout {
-        x: root.width - 560px;
-        width: 80px;
+        x: root.width - 500px;
+        width: 70px;
         height: 100%;
         alignment: center;
         Text {
             horizontal-alignment: right;
             text: root.data.total-text;
-            color: Theme.text-dim;
+            color: Theme.text;
             font-size: 12px;
         }
         Text {
+            visible: root.data.state != "completed";
             horizontal-alignment: right;
             text: root.data.received-text;
             color: Theme.text-faint;
@@ -203,8 +211,8 @@ component RowCard inherits Rectangle {
 
     // status + linear progress
     VerticalLayout {
-        x: root.width - 475px;
-        width: 135px;
+        x: root.width - 425px;
+        width: 120px;
         height: 100%;
         alignment: center;
         spacing: 5px;
@@ -240,8 +248,8 @@ component RowCard inherits Rectangle {
 
     // speed / eta
     VerticalLayout {
-        x: root.width - 335px;
-        width: 80px;
+        x: root.width - 300px;
+        width: 70px;
         height: 100%;
         alignment: center;
         Text {
@@ -260,8 +268,8 @@ component RowCard inherits Rectangle {
 
     // added
     VerticalLayout {
-        x: root.width - 250px;
-        width: 80px;
+        x: root.width - 225px;
+        width: 75px;
         height: 100%;
         alignment: center;
         Text {
@@ -273,32 +281,32 @@ component RowCard inherits Rectangle {
 
     // actions - always laid out, quiet until the row is hovered
     HorizontalLayout {
-        x: root.width - 165px;
-        width: 160px;
+        x: root.width - 145px;
+        width: 140px;
         height: 100%;
         alignment: end;
         spacing: 4px;
-        opacity: root.row-hot ? 1 : 0.35;
+        opacity: root.row-hot ? 1.0 : 0.70;
         animate opacity { duration: 120ms; }
         open-b := ActionButton {
             compact: true;
             label: "Open";
             shown: root.data.can-open-file;
-            tint: Theme.accent;
+            tint: Theme.accent-hi;
             clicked => { root.open-file(root.data.id); }
         }
         folder-b := ActionButton {
             compact: true;
             label: "Folder";
             shown: root.data.can-open-folder;
-            tint: Theme.text-dim;
+            tint: Theme.text;
             clicked => { root.open-folder(root.data.id); }
         }
         pause-b := ActionButton {
             compact: true;
             label: "Pause";
             shown: root.data.can-pause;
-            tint: Theme.text;
+            tint: Theme.warn;
             clicked => { root.pause(root.data.id); }
         }
         resume-b := ActionButton {
@@ -312,14 +320,14 @@ component RowCard inherits Rectangle {
             compact: true;
             label: "Retry";
             shown: root.data.can-retry;
-            tint: Theme.accent;
+            tint: Theme.accent-hi;
             clicked => { root.retry(root.data.id); }
         }
         cancel-b := ActionButton {
             compact: true;
             label: "Cancel";
             shown: root.data.can-cancel;
-            tint: Theme.warn;
+            tint: Theme.err;
             clicked => { root.cancel(root.data.id); }
         }
         remove-b := ActionButton {
@@ -356,11 +364,11 @@ export component DownloadsView inherits Rectangle {
         // table header - uppercase, 11px, muted; matches RowCard columns exactly
         if root.tasks.length > 0: hdr := Rectangle {
             height: 26px;
-            Text { x: 52px; width: max(hdr.width - 620px, 80px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - 560px; width: 80px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - 475px; width: 135px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - 335px; width: 80px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - 250px; width: 80px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: 50px; width: max(hdr.width - 555px, 90px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - 500px; width: 70px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - 425px; width: 120px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - 300px; width: 70px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - 225px; width: 75px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
         }
 
         if root.tasks.length == 0: Rectangle {

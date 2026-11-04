@@ -240,7 +240,11 @@ impl std::fmt::Debug for TaskCell {
 
 impl TaskCell {
     fn new(record: TaskRecord, segments: Vec<SegmentState>) -> Arc<Self> {
-        let received: u64 = segments.iter().map(|s| s.done).sum();
+        let received: u64 = if record.state == TaskState::Completed {
+            record.total_size.unwrap_or(0)
+        } else {
+            segments.iter().map(|s| s.done).sum()
+        };
         Arc::new(TaskCell {
             id: record.id,
             record: RwLock::new(record),
