@@ -655,7 +655,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
     let (checksum_status, checksum_verified) = match (&s.expected_hash, &s.computed_hash) {
         (Some(_), Some(_)) if s.state == TaskState::Completed => (
             if vietnamese {
-                "Da duoc engine xác minh"
+                "Đã được engine xác minh"
             } else {
                 "Verified by engine"
             }
@@ -664,7 +664,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         ),
         (Some(_), Some(_)) => (
             if vietnamese {
-                "Da tinh digest, chua xac nhan xác minh"
+                "Đã tính digest, chưa xác nhận xác minh"
             } else {
                 "Digest computed, verification not confirmed"
             }
@@ -673,7 +673,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         ),
         (Some(_), None) => (
             if vietnamese {
-                "Co checksum ky vong, chua xác minh"
+                "Có checksum kỳ vọng, chưa xác minh"
             } else {
                 "Expected checksum present, not verified"
             }
