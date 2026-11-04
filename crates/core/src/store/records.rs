@@ -244,7 +244,7 @@ pub struct TaskRecord {
 
     /// Last error message, cleared on success.
     pub error: Option<String>,
-    /// Consecutive automatic retries for the current failure.
+    /// Ordinary failed attempts; a bounded protocol restart does not consume this budget.
     pub attempts: u32,
 
     /// Transport that is currently/last delivering bytes.
@@ -354,7 +354,12 @@ mod tests {
 
     #[test]
     fn record_paths() {
-        let r = TaskRecord::new(7, "https://x.example/a/b.iso", Path::new("/tmp/dl"), Some("b.iso".into()));
+        let r = TaskRecord::new(
+            7,
+            "https://x.example/a/b.iso",
+            Path::new("/tmp/dl"),
+            Some("b.iso".into()),
+        );
         assert_eq!(r.final_path(), PathBuf::from("/tmp/dl/b.iso"));
         assert_eq!(r.part_path(), PathBuf::from("/tmp/dl/b.iso.udm.part"));
         assert!(is_part_file(&r.part_path()));

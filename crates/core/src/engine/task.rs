@@ -18,7 +18,7 @@ use crate::config::{ConflictPolicy, Settings, TransportPref};
 use crate::engine::{stop_reason, Event, LogLevel, SharedState, TaskCell};
 use crate::error::{Error, Result};
 use crate::hash;
-use crate::net::stack::{ProbeInfo, RequestSpec};
+use crate::net::stack::{Opened, ProbeInfo, RequestSpec};
 use crate::store::records::{SegmentState, TaskState, OPEN_ENDED};
 use crate::util;
 
@@ -84,15 +84,12 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                     stopped(&ctx, &cell);
                     return;
                 }
-                attempt = attempt.saturating_add(1);
-                cell.record.write().attempts = attempt;
-
                 // A changed file or a server that ignores Range is not a
                 // network hiccup: throw away what we have and restart with a
                 // single connection.
                 let was_fallback = matches!(e, Error::RemoteChanged | Error::RangeIgnored);
                 let allow_fallback = was_fallback && fallback_attempts == 0;
-                if was_fallback {
+                if allow_fallback {
                     fallback_attempts += 1;
                     reset_progress(&ctx, &cell).await;
                     let mut record = cell.record.write();
@@ -110,25 +107,21 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                             e.short()
                         ),
                     );
+                    // Recovery is a bounded protocol restart, not a failed network
+                    // retry. Keep the configured network budget intact, including
+                    // across a pause/restart where `attempts` is persisted.
+                    cell.dirty.store(true, Ordering::Relaxed);
+                    continue;
                 }
 
-                // If this error triggered a single-connection restart, allow 1 recovery attempt
-                // even when max_retries is 0.
-                let fatal = if allow_fallback {
-                    false
-                } else {
-                    e.is_fatal()
-                };
-
-                if fatal || (!allow_fallback && attempt > ctx.settings.max_retries) {
+                attempt = attempt.saturating_add(1);
+                cell.record.write().attempts = attempt;
+                if e.is_fatal() || attempt > ctx.settings.max_retries {
                     fail(&ctx, &cell, &e);
                     return;
                 }
-                let delay = util::backoff(
-                    attempt,
-                    Duration::from_millis(700),
-                    Duration::from_secs(30),
-                );
+                let delay =
+                    util::backoff(attempt, Duration::from_millis(700), Duration::from_secs(30));
                 ctx.state.log(
                     LogLevel::Warn,
                     format!(
@@ -157,7 +150,7 @@ struct RunningGuard(Arc<SharedState>, u64);
 impl Drop for RunningGuard {
     fn drop(&mut self) {
         if let Some(cell) = self.0.cell(self.1) {
-            cell.running.store(false, Ordering::Relaxed);
+            cell.running.store(false, Ordering::Release);
         }
     }
 }
@@ -217,9 +210,9 @@ async fn execute(
 
     // Nothing to do: an empty remote file.
     if plan.total == Some(0) {
-        tokio::fs::write(&plan.part_path, []).await.map_err(|e| {
-            Error::io(plan.part_path.clone(), e)
-        })?;
+        tokio::fs::write(&plan.part_path, [])
+            .await
+            .map_err(|e| Error::io(plan.part_path.clone(), e))?;
         return finish(ctx, cell, &plan, token).await;
     }
 
@@ -362,15 +355,13 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     } else {
         let count = cell.record.read().segments_planned.max(1);
         match total {
-            Some(total) if probe.accept_ranges && total > 0 => util::plan_segments(
-                total,
-                count,
-                ctx.settings.min_segment_bytes,
-            )
-            .into_iter()
-            .enumerate()
-            .map(|(i, (start, end))| SegmentState::new(i as u32, start, end))
-            .collect(),
+            Some(total) if probe.accept_ranges && total > 0 => {
+                util::plan_segments(total, count, ctx.settings.min_segment_bytes)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (start, end))| SegmentState::new(i as u32, start, end))
+                    .collect()
+            }
             Some(total) => vec![SegmentState::new(0, 0, total.saturating_sub(1))],
             None => vec![SegmentState::new(0, 0, OPEN_ENDED)],
         }
@@ -379,19 +370,12 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // Check if the partial file already exists and inspect its actual size
     // BEFORE creating or expanding it. If the file is missing but segments
     // claim progress, the partial file was deleted and progress must reset.
-    let part_exists = part_path.is_file();
-    let initial_disk_len = if part_exists {
-        tokio::fs::metadata(&part_path)
-            .await
-            .map(|m| m.len())
-            .unwrap_or(0)
-    } else {
-        0
-    };
+    let (file, initial_disk_len) = ctx.state.open_partial(cell.id, &part_path)?;
+    let file = tokio::fs::File::from_std(file);
 
     // If the partial file is missing or empty while we thought we had data,
     // reset all segments to unstarted so we never resume past non-existent bytes.
-    if !part_exists || initial_disk_len == 0 {
+    if initial_disk_len == 0 {
         for segment in segments.iter_mut() {
             segment.done = 0;
             segment.finished = false;
@@ -399,12 +383,6 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     }
 
     // Create / pre-allocate the partial file.
-    let file = tokio::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .open(&part_path)
-        .await
-        .map_err(|e| Error::io(part_path.clone(), e))?;
     if let Some(total) = total {
         file.set_len(total)
             .await
@@ -414,7 +392,9 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // Validate done counts against the initial on-disk length.
     for segment in segments.iter_mut() {
         if segment.end == OPEN_ENDED {
-            segment.done = segment.done.min(initial_disk_len.saturating_sub(segment.start));
+            segment.done = segment
+                .done
+                .min(initial_disk_len.saturating_sub(segment.start));
             segment.finished = false;
         } else {
             segment.done = segment
@@ -422,16 +402,16 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
                 .min(initial_disk_len.saturating_sub(segment.start))
                 .min(segment.len().unwrap_or(0));
             segment.finished = segment.finished && segment.done >= segment.len().unwrap_or(0);
+            // Receiving the last byte is not proof that the response ended
+            // correctly. Old interrupted checkpoints must revalidate its tail.
+            if !segment.finished && segment.done == segment.len().unwrap_or(0) {
+                segment.done = segment.done.saturating_sub(1);
+            }
         }
     }
 
     *cell.segments.write() = segments;
-    let received: u64 = cell
-        .segments
-        .read()
-        .iter()
-        .map(|s| s.done)
-        .sum();
+    let received: u64 = cell.segments.read().iter().map(|s| s.done).sum();
     cell.received.store(received, Ordering::Relaxed);
     cell.record.write().segments_planned = cell.segments.read().len() as u32;
     cell.dirty.store(true, Ordering::Relaxed);
@@ -474,9 +454,9 @@ async fn transfer(
         match joined {
             Ok(Ok(())) => {}
             Ok(Err(e)) => errors.push(e),
-            Err(join_error) => errors.push(Error::Other(format!(
-                "segment task panicked: {join_error}"
-            ))),
+            Err(join_error) => {
+                errors.push(Error::Other(format!("segment task panicked: {join_error}")))
+            }
         }
     }
 
@@ -485,7 +465,7 @@ async fn transfer(
     }
 
     let all_done = cell.segments.read().iter().all(|s| s.is_done());
-    if all_done {
+    if errors.is_empty() && all_done {
         return Ok(Outcome::Finished);
     }
 
@@ -547,7 +527,7 @@ async fn run_segment(
     if opened.is_range_not_satisfiable() {
         // The server says the range does not exist: either the file is already
         // complete, or it shrank. Treat a fully-written segment as done.
-        if done >= length.unwrap_or(0) {
+        if length.is_some_and(|len| done >= len) {
             mark_finished(&cell, index);
             return Ok(());
         }
@@ -559,44 +539,7 @@ async fn run_segment(
             url: plan.request_url.clone(),
         });
     }
-    if !opened.is_partial() {
-        if offset > 0 {
-            // The server ignored `Range` and restarted from byte 0: writing that
-            // at our offset would corrupt the file.
-            return Err(Error::RangeIgnored);
-        }
-        // On a 200 OK full representation, verify content-length against planned total if known.
-        if let Some(cl) = opened.content_length() {
-            if plan.total.is_some() && Some(cl) != plan.total {
-                return Err(Error::RemoteChanged);
-            }
-        }
-    }
-    if opened.is_partial() {
-        if let Some((first, last, total)) = opened.content_range() {
-            if first != offset {
-                return Err(Error::RangeIgnored);
-            }
-            if let Some(total) = total {
-                if Some(total) != plan.total && plan.total.is_some() {
-                    return Err(Error::RemoteChanged);
-                }
-            }
-            if end != OPEN_ENDED && last > end {
-                return Err(Error::Other(format!(
-                    "server returned range ending at {last}, which exceeds segment end {end}"
-                )));
-            }
-            if let Some(cl) = opened.content_length() {
-                let expected_cl = last.saturating_sub(first) + 1;
-                if cl != expected_cl {
-                    return Err(Error::Other(format!(
-                        "Content-Length ({cl}) does not match Content-Range length ({expected_cl})"
-                    )));
-                }
-            }
-        }
-    }
+    let response_length = validate_response(&opened, &plan, offset, end)?;
 
     // Record which transport is actually delivering this task's bytes.
     {
@@ -605,11 +548,10 @@ async fn run_segment(
     }
 
     let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
-    // `synced` represents the byte offset strictly written and flushed to disk
-    // for this segment, matching the safe resume point stored in redb.
-    let mut synced: u64 = done;
+    // Flushed means the OS has accepted the write, not power-loss durability.
+    let mut flushed: u64 = done;
     let mut buffered_bytes: usize = 0;
-    const MAX_UNFLUSHED_BYTES: usize = 1024 * 1024; // 1 MB sync milestone
+    const MAX_UNFLUSHED_BYTES: usize = 1024 * 1024;
 
     loop {
         if token.is_cancelled() {
@@ -626,30 +568,13 @@ async fn run_segment(
         }
 
         // Validate chunk against expected length if known.
-        let to_write = if let Some(len) = length {
-            let max_allowed = len.saturating_sub(synced + buffered_bytes as u64);
-            if max_allowed == 0 {
-                if !opened.is_partial() {
-                    return Err(Error::RemoteChanged);
-                } else {
-                    return Err(Error::Other(
-                        "server returned body exceeding planned segment length".to_string(),
-                    ));
-                }
-            }
-            if (chunk.len() as u64) > max_allowed {
-                if !opened.is_partial() {
-                    return Err(Error::RemoteChanged);
-                } else {
-                    return Err(Error::Other(
-                        "server returned chunk exceeding planned segment length".to_string(),
-                    ));
-                }
-            }
-            &chunk[..]
-        } else {
-            &chunk[..]
-        };
+        let received = flushed - done + buffered_bytes as u64;
+        if response_length.is_some_and(|len| chunk.len() as u64 > len.saturating_sub(received)) {
+            return Err(Error::InvalidResponse(
+                "body exceeds the declared response range".into(),
+            ));
+        }
+        let to_write = &chunk[..];
 
         if to_write.is_empty() {
             break;
@@ -670,12 +595,14 @@ async fn run_segment(
             file.flush()
                 .await
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-            synced += buffered_bytes as u64;
+            flushed += buffered_bytes as u64;
             buffered_bytes = 0;
             {
                 let mut segments = cell.segments.write();
                 if let Some(seg) = segments.get_mut(index) {
-                    seg.done = synced;
+                    // Withhold the final byte from resume checkpoints until EOF
+                    // is validated, even when the last buffer was already flushed.
+                    seg.done = length.map_or(flushed, |len| flushed.min(len.saturating_sub(1)));
                 }
             }
             cell.dirty.store(true, Ordering::Relaxed);
@@ -687,11 +614,11 @@ async fn run_segment(
         file.flush()
             .await
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-        synced += buffered_bytes as u64;
+        flushed += buffered_bytes as u64;
         {
             let mut segments = cell.segments.write();
             if let Some(seg) = segments.get_mut(index) {
-                seg.done = synced;
+                seg.done = length.map_or(flushed, |len| flushed.min(len.saturating_sub(1)));
             }
         }
         cell.dirty.store(true, Ordering::Relaxed);
@@ -704,16 +631,22 @@ async fn run_segment(
         return Ok(());
     }
 
+    if response_length.is_some_and(|len| flushed - done != len) {
+        return Err(Error::Other(format!(
+            "segment {index} response ended early"
+        )));
+    }
+
     match length {
-        Some(len) if synced == len => {
+        Some(len) if flushed == len => {
             mark_finished(&cell, index);
             Ok(())
         }
-        Some(len) if synced < len => Err(Error::Other(format!(
-            "segment {index} ended early ({synced} of {len} bytes)",
+        Some(len) if flushed < len => Err(Error::Other(format!(
+            "segment {index} ended early ({flushed} of {len} bytes)",
         ))),
         Some(len) => Err(Error::Other(format!(
-            "segment {index} exceeded planned length ({synced} of {len} bytes)",
+            "segment {index} exceeded planned length ({flushed} of {len} bytes)",
         ))),
         None => {
             // Open-ended: the server closed the stream, so this is the whole file.
@@ -723,9 +656,84 @@ async fn run_segment(
     }
 }
 
+/// Validate the supported single-range response before any bytes reach the file.
+/// The returned length bounds the *response*, including open-ended segments.
+fn validate_response(opened: &Opened, plan: &Plan, offset: u64, end: u64) -> Result<Option<u64>> {
+    let invalid = |message: &str| Error::InvalidResponse(message.to_string());
+    let content_length = opened.content_length();
+    if opened.headers.contains_key(http::header::CONTENT_LENGTH) && content_length.is_none() {
+        return Err(invalid("invalid Content-Length"));
+    }
+    match opened.status {
+        200 => {
+            if offset > 0
+                || (end != OPEN_ENDED
+                    && plan
+                        .total
+                        .is_some_and(|total| end.checked_add(1) != Some(total)))
+            {
+                return Err(Error::RangeIgnored);
+            }
+            if let (Some(expected), Some(actual)) = (plan.total, content_length) {
+                if expected != actual {
+                    return Err(Error::RemoteChanged);
+                }
+            }
+            Ok(plan.total.or(content_length))
+        }
+        206 => {
+            let header = opened
+                .header(&http::header::CONTENT_RANGE)
+                .ok_or_else(|| invalid("206 requires Content-Range"))?;
+            if header
+                .split_whitespace()
+                .nth(1)
+                .is_some_and(|range| range.starts_with('*'))
+            {
+                return Err(invalid("206 requires a satisfied byte range"));
+            }
+            let (first, last, total) = opened
+                .content_range()
+                .ok_or_else(|| invalid("malformed Content-Range"))?;
+            if first != offset {
+                return Err(invalid("Content-Range starts at the wrong offset"));
+            }
+            if let Some(expected) = plan.total {
+                match total {
+                    Some(actual) if actual != expected => return Err(Error::RemoteChanged),
+                    None => return Err(invalid("Content-Range omits the expected total")),
+                    _ => {}
+                }
+            }
+            let expected_end = if end == OPEN_ENDED {
+                total.and_then(|size| size.checked_sub(1))
+            } else {
+                Some(end)
+            };
+            if expected_end.is_some_and(|expected| last != expected) {
+                // A shorter range can be legal HTTP, but this worker only supports
+                // the exact requested range. Fail explicitly rather than misplace it.
+                return Err(invalid("Content-Range does not cover the requested range"));
+            }
+            let length = last
+                .checked_sub(first)
+                .and_then(|n| n.checked_add(1))
+                .ok_or_else(|| invalid("Content-Range length overflows"))?;
+            if content_length.is_some_and(|actual| actual != length) {
+                return Err(invalid("Content-Length disagrees with Content-Range"));
+            }
+            Ok(Some(length))
+        }
+        _ => Err(invalid("expected HTTP 200 or 206 with a download body")),
+    }
+}
+
 fn mark_finished(cell: &Arc<TaskCell>, index: usize) {
     let mut segments = cell.segments.write();
     if let Some(seg) = segments.get_mut(index) {
+        if let Some(len) = seg.len() {
+            seg.done = len;
+        }
         seg.finished = true;
     }
     cell.dirty.store(true, Ordering::Relaxed);
@@ -808,7 +816,13 @@ async fn finish(
                     .map_err(|e| Error::io(final_path.clone(), e))?;
             }
             ConflictPolicy::UniqueSuffix => {
-                let unique = util::unique_path(final_path.parent().unwrap_or(&plan.final_path), &final_path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+                let unique = util::unique_path(
+                    final_path.parent().unwrap_or(&plan.final_path),
+                    &final_path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                );
                 final_path = unique;
             }
             ConflictPolicy::Fail => return Err(Error::Conflict(final_path)),
@@ -839,6 +853,7 @@ async fn finish(
         cell.received.store(total, Ordering::Relaxed);
     }
     ctx.state.persist(cell, true)?;
+    ctx.state.release_partial(cell.id, &plan.part_path);
     ctx.state.emit(Event::TaskStateChanged {
         id: cell.id,
         state: TaskState::Completed,
@@ -875,11 +890,14 @@ fn set_state(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState) {
     };
     if previous != state {
         cell.dirty.store(true, Ordering::Relaxed);
-        ctx.state.emit(Event::TaskStateChanged { id: cell.id, state });
+        ctx.state
+            .emit(Event::TaskStateChanged { id: cell.id, state });
         let durable = state.is_terminal() || state == TaskState::Downloading;
         if let Err(e) = ctx.state.persist(cell, durable) {
-            ctx.state
-                .log(LogLevel::Error, format!("#{} cannot persist state: {e}", cell.id));
+            ctx.state.log(
+                LogLevel::Error,
+                format!("#{} cannot persist state: {e}", cell.id),
+            );
         }
     }
 }
@@ -900,8 +918,10 @@ fn stopped(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
     cell.speed.write().reset();
     cell.dirty.store(true, Ordering::Relaxed);
     if let Err(e) = ctx.state.persist(cell, true) {
-        ctx.state
-            .log(LogLevel::Error, format!("#{} cannot persist state: {e}", cell.id));
+        ctx.state.log(
+            LogLevel::Error,
+            format!("#{} cannot persist state: {e}", cell.id),
+        );
     }
     ctx.state.emit(Event::TaskStateChanged {
         id: cell.id,
@@ -928,8 +948,10 @@ fn fail(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, error: &Error) {
     cell.speed.write().reset();
     cell.dirty.store(true, Ordering::Relaxed);
     if let Err(e) = ctx.state.persist(cell, true) {
-        ctx.state
-            .log(LogLevel::Error, format!("#{} cannot persist failure: {e}", cell.id));
+        ctx.state.log(
+            LogLevel::Error,
+            format!("#{} cannot persist failure: {e}", cell.id),
+        );
     }
     ctx.state.emit(Event::TaskStateChanged {
         id: cell.id,
@@ -954,12 +976,18 @@ async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
     cell.received.store(0, Ordering::Relaxed);
     cell.speed.write().reset();
     cell.dirty.store(true, Ordering::Relaxed);
-    if let Err(e) = tokio::fs::remove_file(&part).await {
-        if e.kind() != std::io::ErrorKind::NotFound {
-            ctx.state.log(
-                LogLevel::Warn,
-                format!("#{} cannot delete {}: {e}", cell.id, util::display_path(&part)),
-            );
+    if ctx.state.owns_partial(cell.id, &part) {
+        if let Err(e) = tokio::fs::remove_file(&part).await {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                ctx.state.log(
+                    LogLevel::Warn,
+                    format!(
+                        "#{} cannot delete {}: {e}",
+                        cell.id,
+                        util::display_path(&part)
+                    ),
+                );
+            }
         }
     }
     {
