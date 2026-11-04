@@ -138,7 +138,8 @@ component RowCard inherits Rectangle {
         }
     }
 
-    out property <bool> show-added: root.width >= 580px;
+    // At 630px the name retains 90px plus a 17px gap before SIZE.
+    out property <bool> show-added: root.width >= 630px;
 
     // name + meta line
     VerticalLayout {
@@ -373,7 +374,7 @@ export component DownloadsView inherits Rectangle {
         if root.tasks.length > 0: hdr := Rectangle {
             width: 100%;
             height: 26px;
-            property <bool> show-added: hdr.width >= 580px;
+            property <bool> show-added: hdr.width >= 630px;
             Text { x: 48px; width: max(hdr.width - (hdr.show-added ? 540px : 460px), 90px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
             Text { x: hdr.width - (hdr.show-added ? 475px : 395px); width: 70px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
             Text { x: hdr.width - (hdr.show-added ? 400px : 320px); width: 105px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
