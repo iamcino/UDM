@@ -832,3 +832,12 @@ Darius completed full Windows native verification and review of Garen's Commit 1
   - RefCell borrow scopes safely drop before calling `refresh(&g)`, preventing runtime borrow panics.
   - DownloadsView `list-scope := FocusScope` enables Ctrl+A and Esc shortcuts without stealing toolbar text input.
 - Disposition: ACCEPTED. Garen is cleared to proceed with Commit 2 (Task Detail panel).
+
+## 2026-11-04 - Garen Commit 2 (Task Detail) implemented on branch, NOT verified
+
+- Branch `garen/selection-bulk`, on top of Darius-accepted Commit 1 base 85672c2. NOT merged to main.
+- Commits: d844334 (TaskDetail struct), 0e94d48 (focused detail data in state.rs, separate from selection; missing-file toast), 3b0443ca (bottom panel in AppWindow), cff454c (VI diacritics fix), a3575c7 (VI panel labels), 11c780d (handoff report), e030b22 (cleanup manifest registration).
+- Report: `review-artifacts/garen-task-detail-handoff-2026-11-04.md` (registered in PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md).
+- Design in one line: `Gui.focused` is a third session state beside `selected`/`anchor`; only a plain row click moves focus/opens the panel; Ctrl/Shift/checkbox/Ctrl+A/Esc never move it; refresh never changes focus and builds detail from the full snapshot (filter change keeps the panel, a removed focused task closes it); close button clears focus and returns panel height to the table.
+- Checksum: both hashes shown are labelled previews; "Verified by engine" only for Completed + expected + computed, based on the engine finish() full-match path in task.rs, never on a GUI prefix comparison. Completed alone is never called Verified.
+- Windows verification NOT RUN by Garen, requested from Darius: Slint regeneration (slint_generated.rs is stale until regenerated), both cargo check modes, core + GUI tests, native build, and the manual GUI/checksum/focus checks listed in the handoff report. Do not merge until Darius reviews.
