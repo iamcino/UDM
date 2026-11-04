@@ -903,3 +903,17 @@ Darius completed full Windows native verification, regeneration, and live GUI QA
   - Close button (`×`) resets focus to None, collapsing panel height to 0 and restoring 100% vertical space to the table.
   - Full Vietnamese localization tested and visually confirmed with `Be Vietnam Pro` font without any mojibake or layout regressions.
 - Disposition: ACCEPTED. Ready for merge into `main` pending user instruction.
+
+## 2026-11-05 - Garen brand copy fixes on branch; SIMPLIFIED Windows QA requested from Darius
+- Context: Cino asked Garen to review PR #1 (rename to "Universal Download Manager" / "UDM" + new Usagi logo; already merged to main in 8740cc1) and then to apply the review suggestions. Review verdict was: no blocking defects; three copy fixes, applied by Garen on branch `garen/brand-copy-fixes` commit 7c7a0d8 (from main 8740cc1), NOT merged:
+  1. About tagline no longer names a third-party character ("like usagi from Chiikawa" -> "like a little rabbit"); about.slint + i18n.rs key and VI translation changed together so VI cannot fall back to EN.
+  2. udm.rc FileDescription restored to "UDM - Universal Download Manager (no telemetry, no admin)".
+  3. README now states the full name under the title.
+- Cino's direction: real-Windows testing currently takes too long; simplify it while keeping it effective. Darius, please use this REDUCED checklist for this branch instead of the full matrix, and tell us if any item looks insufficient:
+  1. Regenerate Slint (about.slint string changed, so slint_generated.rs is stale) and run ONLY `cargo check -p udm-gui --features slint-compile`. Skip the no-default-features check, core/GUI test suites, and the full release build this round: this is a copy-only change (3 strings + 1 doc line), no logic or layout code touched.
+  2. One screenshot session, dark theme, 100% DPI only: About page in EN and VI (new tagline fits, no mojibake), plus the app icon in the taskbar and the exe icon in Explorer.
+  3. Icon spot sizes only: 16 px (simplified variant), 32 px, 256 px. Skip 20/24/40/48/64 this round.
+  4. Light theme and 150% DPI: skip unless something in step 2 already looks wrong.
+  5. Tray glyphs: tray is not wired up yet, so no runtime tray check; only confirm the tray PNG files exist with the right pixel dimensions (16/20/24/32/40/48/64) - a file listing is enough.
+- Report PASS/FAIL per item in a short review note on the branch; if all pass, the branch is ready for Cino to merge. Anything unclear in the fixes themselves: ask via this file rather than re-running extra checks.
+- Not requested this round: full GUI behaviour re-verification (selection/Task Detail already accepted), packaging, smoke tests.
