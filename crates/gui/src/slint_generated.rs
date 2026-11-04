@@ -30364,7 +30364,7 @@
              ({
                  * & InnerAppWindow :: FIELD_OFFSETS . r#root_1 }
              + sp :: r#WindowItem :: FIELD_OFFSETS . r#title) . apply_pin (_self) . set ({
-                 (sp :: SharedString :: from ("Usagi Download Manager")) as sp :: SharedString }
+                 (sp :: SharedString :: from ("Universal Download Manager")) as sp :: SharedString }
             ) ;
              ({
                  * & InnerAppWindow :: FIELD_OFFSETS . r#root_1_toast }
@@ -30624,7 +30624,7 @@
              ({
                  * & InnerAppWindow :: FIELD_OFFSETS . r#text_10 }
              + sp :: r#Text :: FIELD_OFFSETS . r#text) . apply_pin (_self) . set ({
-                 (sp :: SharedString :: from ("usagi")) as sp :: SharedString }
+                 (sp :: SharedString :: from ("UDM")) as sp :: SharedString }
             ) ;
              ({
                  * & InnerAppWindow :: FIELD_OFFSETS . r#text_10 }
@@ -37010,7 +37010,7 @@
              ({
                  * & InnerAppWindow :: FIELD_OFFSETS . r#text_400 }
              + sp :: r#Text :: FIELD_OFFSETS . r#text) . apply_pin (_self) . set ({
-                 (sp :: SharedString :: from ("Usagi Download Manager")) as sp :: SharedString }
+                 (sp :: SharedString :: from ("Universal Download Manager")) as sp :: SharedString }
             ) ;
              {
                  slint :: private_unstable_api :: set_property_binding (({
@@ -52838,7 +52838,7 @@
                      InnerAppWindow :: FIELD_OFFSETS . r#sidebarcaption_19 }
                  + {
                      * & InnerSidebarCaption_root_539 :: FIELD_OFFSETS . r#root_539_label }
-                ) . apply_pin (_self) . get ()) , (25u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (sp :: SharedString :: from ("usagi")) , (79u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (({
+                ) . apply_pin (_self) . get ()) , (25u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (sp :: SharedString :: from ("UDM")) , (79u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (({
                      * & InnerAppWindow :: FIELD_OFFSETS . r#text_26 }
                  + sp :: r#Text :: FIELD_OFFSETS . r#text) . apply_pin (_self) . get ()) , (80u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (({
                      * & InnerAppWindow :: FIELD_OFFSETS . r#text_27 }
@@ -53068,7 +53068,7 @@
                      * & InnerAppWindow :: FIELD_OFFSETS . r#root_1_rectangle_392_label }
                 ) . apply_pin (_self) . get ()) , (524u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (({
                      * & InnerAppWindow :: FIELD_OFFSETS . r#text_403 }
-                 + sp :: r#Text :: FIELD_OFFSETS . r#text) . apply_pin (_self) . get ()) , (527u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (sp :: SharedString :: from ("Usagi Download Manager")) , (535u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (({
+                 + sp :: r#Text :: FIELD_OFFSETS . r#text) . apply_pin (_self) . get ()) , (527u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (sp :: SharedString :: from ("Universal Download Manager")) , (535u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (({
                      InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_407 }
                  + {
                      * & InnerSectionTitle_root_577 :: FIELD_OFFSETS . r#root_577_label }
