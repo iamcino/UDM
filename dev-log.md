@@ -416,3 +416,6 @@ Merged remote 59b48f5 with local Darius naming. Preserved Garen access limitatio
 
 ## 2026-11-04 - Cloud coordination policy
 Verified local Markdown mirrors match repo files. Recorded that assignments and actionable handoffs must reach GitHub for Garen; local-only notes are not delivered. Docs-only; no build required.
+
+## 2026-11-04 - Qwen feedback assessment and follow-up
+Archived user-provided popup/tray/extension response. Assessed overlap and evidence gaps, checked primary Win32/Chrome docs, and prepared eight focused follow-up questions. Source ownership and existing QA unchanged. Documentation only; no build/tests required.

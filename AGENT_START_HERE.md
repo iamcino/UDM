@@ -47,3 +47,6 @@ a cloud assignment depend solely on an inaccessible local path. Put new private
 reports in review-artifacts/ and add them to the public-cleanup manifest.
 The user's documentation-sync authorization covers these coordination documents;
 it does not authorize unrelated source pushes, releases or visibility changes.
+
+## Qwen latest research handoff
+Read [Codex feedback assessment](review-artifacts/codex-qwen-popup-tray-review-2026-11-04.md), then transfer [the round 2 questions](review-artifacts/qwen-popup-tray-followup-round2-2026-11-04.md). Original response is archived alongside them. Research only; Garen/Darius ownership is unchanged.
