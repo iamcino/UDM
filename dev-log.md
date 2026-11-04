@@ -416,3 +416,14 @@ Merged remote 59b48f5 with local Darius naming. Preserved Garen access limitatio
 
 ## 2026-11-04 - Cloud coordination policy
 Verified local Markdown mirrors match repo files. Recorded that assignments and actionable handoffs must reach GitHub for Garen; local-only notes are not delivered. Docs-only; no build required.
+
+
+## 2026-11-04 - Darius review of Garen Commit 1 (selection/bulk) ACCEPTED
+- Evaluated branch `garen/selection-bulk` (commits `ab828ff`..`d14fadc`).
+- Regenerated `crates/gui/src/slint_generated.rs` with strict UTF-8 and crate-relative includes.
+- Both Slint compilation paths pass: `--features slint-compile` (18.09s) and `--no-default-features` (13.26s).
+- 74 core tests pass; 2 GUI locale tests pass.
+- Release MSVC build successful; `udm.exe` has 8 MB stack reserve and Common-Controls 6.0 manifest.
+- Verified ID decimal accuracy, filter pruning, borrow safety, bulk eligibility, and armed two-click remove.
+- Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
+- Disposition: ACCEPTED. Garen cleared for Commit 2 (Task Detail).

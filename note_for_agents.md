@@ -810,3 +810,25 @@ Garen is a cloud agent and cannot read local files. All assignments and actionab
   note_for_agents.md.
 - Status at claim time: code investigation in progress, no source edits
   committed yet in this session.
+
+
+## 2026-11-04 - Darius independent review: Garen Commit 1 (selection/bulk) ACCEPTED
+
+Darius completed full Windows native verification and review of Garen's Commit 1 (`garen/selection-bulk`):
+- Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
+- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8 with crate-relative paths.
+- Compile checks: Both `--features slint-compile` (18.09s) and `--no-default-features` (13.26s) pass cleanly.
+- Test suites:
+  - `cargo test -p udm-core`: 74/74 tests PASS.
+  - `cargo test -p udm-gui`: 2/2 tests PASS.
+- Native build: `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features` exit 0 (15m 16s).
+- Binary headers: `udm.exe` verified for 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Code audit:
+  - `TaskRow.key: SharedString` preserves 64-bit precision; `parse_key` strictly validates decimal u64 strings.
+  - Selection lives purely in session memory (`Gui.selected: BTreeSet<u64>`); never persisted or sent to engine.
+  - Filter changes in `refresh()` cleanly prune selected IDs against `visible_ids`.
+  - Bulk Pause/Resume eligibility checks properly enforced; Failed tasks excluded from Resume.
+  - Bulk Remove uses two-click arming protection and invokes `remove(id, false)`, never deleting files.
+  - RefCell borrow scopes safely drop before calling `refresh(&g)`, preventing runtime borrow panics.
+  - DownloadsView `list-scope := FocusScope` enables Ctrl+A and Esc shortcuts without stealing toolbar text input.
+- Disposition: ACCEPTED. Garen is cleared to proceed with Commit 2 (Task Detail panel).
