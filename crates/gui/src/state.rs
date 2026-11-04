@@ -29,6 +29,8 @@ pub struct Gui {
     pub tasks: Rc<VecModel<TaskRow>>,
     /// GUI session only. Never persisted to engine/redb.
     pub selected: RefCell<BTreeSet<u64>>,
+    /// Last plain/Ctrl-clicked task, for Shift range selection.
+    pub anchor: RefCell<Option<u64>>,
     pub endpoints: Rc<VecModel<EndpointRow>>,
     pub ui: Weak<AppWindow>,
     slow: RefCell<Instant>,
@@ -54,6 +56,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
         engine: engine.clone(),
         tasks: tasks.clone(),
         selected: RefCell::new(BTreeSet::new()),
+        anchor: RefCell::new(None),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
@@ -142,10 +145,66 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     let g = gui.clone();
     ui.on_toggle_selection(move |key| {
         if let Some(id) = parse_key(key.as_str()) {
-            let mut sel = g.selected.borrow_mut();
-            if !sel.remove(&id) {
+            {
+                let mut sel = g.selected.borrow_mut();
+                if !sel.remove(&id) {
+                    sel.insert(id);
+                }
+            }
+            *g.anchor.borrow_mut() = Some(id);
+        }
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_row_clicked(move |key, ctrl, shift| {
+        let Some(id) = parse_key(key.as_str()) else {
+            return;
+        };
+        if shift {
+            let anchor = *g.anchor.borrow();
+            if let Some(anchor_id) = anchor {
+                let order: Vec<u64> = g
+                    .tasks
+                    .iter()
+                    .filter_map(|row| parse_key(row.key.as_str()))
+                    .collect();
+                if let (Some(a), Some(b)) = (
+                    order.iter().position(|x| *x == anchor_id),
+                    order.iter().position(|x| *x == id),
+                ) {
+                    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+                    {
+                        let mut sel = g.selected.borrow_mut();
+                        for x in &order[lo..=hi] {
+                            sel.insert(*x);
+                        }
+                    }
+                    refresh(&g);
+                    return;
+                }
+            }
+            // No usable anchor: fall through to single select below.
+            {
+                let mut sel = g.selected.borrow_mut();
+                sel.clear();
                 sel.insert(id);
             }
+            *g.anchor.borrow_mut() = Some(id);
+        } else if ctrl {
+            {
+                let mut sel = g.selected.borrow_mut();
+                if !sel.remove(&id) {
+                    sel.insert(id);
+                }
+            }
+            *g.anchor.borrow_mut() = Some(id);
+        } else {
+            {
+                let mut sel = g.selected.borrow_mut();
+                sel.clear();
+                sel.insert(id);
+            }
+            *g.anchor.borrow_mut() = Some(id);
         }
         refresh(&g);
     });
@@ -162,6 +221,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     let g = gui.clone();
     ui.on_clear_selection(move || {
         g.selected.borrow_mut().clear();
+        *g.anchor.borrow_mut() = None;
         refresh(&g);
     });
     let g = gui.clone();
