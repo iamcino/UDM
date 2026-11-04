@@ -33,6 +33,10 @@ url = { workspace = true }
 # as transitive dependencies; used only for one FFI call each).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }
+# System tray (Phase 2, src/tray.rs). tray-icon pulls muda for the menu.
+# image is used only to decode the embedded tray PNG into RGBA.
+tray-icon = "0.21"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

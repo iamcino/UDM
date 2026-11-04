@@ -16,6 +16,7 @@
 
 mod i18n;
 mod state;
+mod tray;
 
 use std::sync::Arc;
 

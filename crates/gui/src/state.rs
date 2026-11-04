@@ -35,6 +35,9 @@ pub struct Gui {
     /// Separate from `selected`: changing the multi-selection never
     /// changes the focus, and refresh never moves the focus.
     pub focused: RefCell<Option<u64>>,
+    /// System tray handle (Phase 2). `None` when tray creation failed or
+    /// on platforms without a tray implementation yet.
+    pub tray: RefCell<Option<crate::tray::Tray>>,
     pub endpoints: Rc<VecModel<EndpointRow>>,
     pub ui: Weak<AppWindow>,
     slow: RefCell<Instant>,
@@ -62,6 +65,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
         selected: RefCell::new(BTreeSet::new()),
         anchor: RefCell::new(None),
         focused: RefCell::new(None),
+        tray: RefCell::new(crate::tray::Tray::new(engine.settings().language == "vi")),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
@@ -311,7 +315,10 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(REFRESH_MS),
-        move || refresh(&gui),
+        move || {
+            tray_poll(&gui);
+            refresh(&gui);
+        },
     );
     // The timer must outlive `main`; it stops when the event loop ends.
     std::mem::forget(timer);
@@ -339,11 +346,47 @@ fn ui_set_bulk_remove_armed(g: &Rc<Gui>, armed: bool) {
 /// Retry is deliberately not treated as Resume: Failed tasks are skipped
 /// here, because Retry resets the retry budget.
 fn bulk_act(g: &Rc<Gui>, pause: bool) {
-    let snapshots = g.engine.snapshot();
     let ids: Vec<u64> = g.selected.borrow().iter().copied().collect();
+    let (handled, skipped) = pause_resume_ids(g, &ids, pause);
+    ui_set_bulk_remove_armed(g, false);
+    toast(
+        g,
+        if pause {
+            format!("paused {handled}, skipped {skipped}")
+        } else {
+            format!("resumed {handled}, skipped {skipped}")
+        },
+        false,
+    );
+    refresh(g);
+}
+
+/// Tray "Pause all" / "Resume all": same eligibility rules as the bulk
+/// actions, applied to every task in the current snapshot.
+fn all_act(g: &Rc<Gui>, pause: bool) {
+    let ids: Vec<u64> = g.engine.snapshot().iter().map(|s| s.id).collect();
+    let (handled, skipped) = pause_resume_ids(g, &ids, pause);
+    if handled + skipped > 0 {
+        toast(
+            g,
+            if pause {
+                format!("paused {handled}, skipped {skipped}")
+            } else {
+                format!("resumed {handled}, skipped {skipped}")
+            },
+            false,
+        );
+    }
+    refresh(g);
+}
+
+/// Pause (or resume) the given task ids, honouring the same per-state
+/// eligibility as the selection bulk actions. Returns (handled, skipped).
+fn pause_resume_ids(g: &Rc<Gui>, ids: &[u64], pause: bool) -> (usize, usize) {
+    let snapshots = g.engine.snapshot();
     let mut handled = 0usize;
     let mut skipped = 0usize;
-    for id in ids {
+    for &id in ids {
         let Some(s) = snapshots.iter().find(|s| s.id == id) else {
             skipped += 1;
             continue;
@@ -373,19 +416,51 @@ fn bulk_act(g: &Rc<Gui>, pause: bool) {
             Err(_) => skipped += 1,
         }
     }
-    ui_set_bulk_remove_armed(g, false);
-    toast(
-        g,
-        if pause {
-            format!("paused {handled}, skipped {skipped}")
-        } else {
-            format!("resumed {handled}, skipped {skipped}")
-        },
-        false,
-    );
-    refresh(g);
+    (handled, skipped)
 }
 
+/// Drain tray events (Phase 2). Runs inside the existing 150 ms poll, on
+/// the event-loop thread; the tray module itself never touches the UI.
+fn tray_poll(g: &Rc<Gui>) {
+    use crate::tray::TrayAction;
+    let actions = match g.tray.borrow().as_ref() {
+        Some(tray) => tray.drain(),
+        None => return,
+    };
+    for action in actions {
+        match action {
+            TrayAction::Show => {
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.window().show();
+                }
+                if let Some(tray) = g.tray.borrow_mut().as_mut() {
+                    tray.set_visible(true);
+                }
+            }
+            TrayAction::ToggleShowHide => {
+                let visible = g
+                    .tray
+                    .borrow()
+                    .as_ref()
+                    .map(|tray| tray.is_visible())
+                    .unwrap_or(true);
+                if let Some(ui) = g.ui.upgrade() {
+                    if visible {
+                        ui.window().hide();
+                    } else {
+                        ui.window().show();
+                    }
+                }
+                if let Some(tray) = g.tray.borrow_mut().as_mut() {
+                    tray.set_visible(!visible);
+                }
+            }
+            TrayAction::PauseAll => all_act(g, true),
+            TrayAction::ResumeAll => all_act(g, false),
+            TrayAction::Exit => slint::quit_event_loop(),
+        }
+    }
+}
 
 fn act(g: &Rc<Gui>, f: impl FnOnce() -> udm_core::error::Result<()>) {
     match f() {
