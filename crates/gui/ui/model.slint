@@ -2,6 +2,8 @@
 
 export struct TaskRow {
     id: float,
+    key: string,          // u64 task id as a decimal string; the stable selection key
+    selected: bool,       // GUI session only, never persisted to engine/redb
     name: string,
     url: string,
     state: string,        // "queued" | "probing" | ... (see TaskState::as_str)
