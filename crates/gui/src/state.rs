@@ -5,6 +5,7 @@
 //! dialogs (folder pickers) modally, which is what users expect on Windows.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,6 +27,8 @@ const SLOW_REFRESH_MS: u64 = 2000;
 pub struct Gui {
     pub engine: Arc<Engine>,
     pub tasks: Rc<VecModel<TaskRow>>,
+    /// GUI session only. Never persisted to engine/redb.
+    pub selected: RefCell<BTreeSet<u64>>,
     pub endpoints: Rc<VecModel<EndpointRow>>,
     pub ui: Weak<AppWindow>,
     slow: RefCell<Instant>,
@@ -50,6 +53,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     let gui = Rc::new(Gui {
         engine: engine.clone(),
         tasks: tasks.clone(),
+        selected: RefCell::new(BTreeSet::new()),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
@@ -131,6 +135,64 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     let g = gui.clone();
     ui.on_open_folder(move |id| open_task_file(&g, id as u64, true));
 
+    // ------------------------------------------------------------- selection / bulk (Commit 1)
+    // Selection lives in Rust session state, keyed by the u64 task id.
+    // The Slint row only carries the decimal string key and a display flag,
+    // so a 150 ms refresh cannot silently lose or invent a selection.
+    let g = gui.clone();
+    ui.on_toggle_selection(move |key| {
+        if let Some(id) = parse_key(key.as_str()) {
+            let mut sel = g.selected.borrow_mut();
+            if !sel.remove(&id) {
+                sel.insert(id);
+            }
+        }
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_select_all(move || {
+        let ids: Vec<u64> = g
+            .tasks
+            .iter()
+            .filter_map(|row| parse_key(row.key.as_str()))
+            .collect();
+        g.selected.borrow_mut().extend(ids);
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_clear_selection(move || {
+        g.selected.borrow_mut().clear();
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_bulk_pause(move || bulk_act(&g, true));
+    let g = gui.clone();
+    ui.on_bulk_resume(move || bulk_act(&g, false));
+    let g = gui.clone();
+    ui.on_bulk_remove(move || {
+        let ids: Vec<u64> = g.selected.borrow().iter().copied().collect();
+        let mut handled = 0usize;
+        let mut skipped = 0usize;
+        for id in ids {
+            // Bulk Remove never deletes the file in this commit; it only
+            // removes the task from the list, reusing the existing safety
+            // path. delete_part_on_remove is handled by engine.remove
+            // according to settings, so no stronger promise is made here.
+            match g.engine.remove(id, false) {
+                Ok(()) => handled += 1,
+                Err(_) => skipped += 1,
+            }
+        }
+        g.selected.borrow_mut().clear();
+        ui_set_bulk_remove_armed(&g, false);
+        toast(
+            &g,
+            format!("removed {handled}, skipped {skipped}"),
+            false,
+        );
+        refresh(&g);
+    });
+
     let g = gui.clone();
     ui.on_add_pick_dir(move || pick_into(&g, true));
     let g = gui.clone();
@@ -183,6 +245,74 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
 
 // ------------------------------------------------------------------ helpers
 
+/// Parse a Slint task-key back to the real u64 id. Anything that is not a
+/// plain decimal u64 is rejected, never coerced from a float or an index.
+fn parse_key(key: &str) -> Option<u64> {
+    let key = key.trim();
+    if key.is_empty() {
+        return None;
+    }
+    key.parse::<u64>().ok()
+}
+
+fn ui_set_bulk_remove_armed(g: &Rc<Gui>, armed: bool) {
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_bulk_remove_armed(armed);
+    }
+}
+
+/// Bulk Pause (pause=true) or Resume (pause=false), eligible tasks only.
+/// Retry is deliberately not treated as Resume: Failed tasks are skipped
+/// here, because Retry resets the retry budget.
+fn bulk_act(g: &Rc<Gui>, pause: bool) {
+    let snapshots = g.engine.snapshot();
+    let ids: Vec<u64> = g.selected.borrow().iter().copied().collect();
+    let mut handled = 0usize;
+    let mut skipped = 0usize;
+    for id in ids {
+        let Some(s) = snapshots.iter().find(|s| s.id == id) else {
+            skipped += 1;
+            continue;
+        };
+        let eligible = if pause {
+            matches!(
+                s.state,
+                TaskState::Queued
+                    | TaskState::Probing
+                    | TaskState::Downloading
+                    | TaskState::Verifying
+            )
+        } else {
+            matches!(s.state, TaskState::Paused | TaskState::Canceled)
+        };
+        if !eligible {
+            skipped += 1;
+            continue;
+        }
+        let result = if pause {
+            g.engine.pause(id)
+        } else {
+            g.engine.resume(id)
+        };
+        match result {
+            Ok(()) => handled += 1,
+            Err(_) => skipped += 1,
+        }
+    }
+    ui_set_bulk_remove_armed(g, false);
+    toast(
+        g,
+        if pause {
+            format!("paused {handled}, skipped {skipped}")
+        } else {
+            format!("resumed {handled}, skipped {skipped}")
+        },
+        false,
+    );
+    refresh(g);
+}
+
+
 fn act(g: &Rc<Gui>, f: impl FnOnce() -> udm_core::error::Result<()>) {
     match f() {
         Ok(()) => {}
@@ -222,7 +352,7 @@ fn refresh(g: &Rc<Gui>) {
     let library = ui.get_library();
     let filter = ui.get_filter().to_lowercase();
     let snapshots = g.engine.snapshot();
-    let rows: Vec<TaskRow> = snapshots
+    let visible: Vec<&TaskSnapshot> = snapshots
         .iter()
         .filter(|s| match library {
             1 => matches!(
@@ -242,7 +372,16 @@ fn refresh(g: &Rc<Gui>) {
                 || s.filename.to_lowercase().contains(&filter)
                 || s.url.to_lowercase().contains(&filter)
         })
-        .map(|s| row_from(s, ui.get_language_index() == 1))
+        .collect();
+    // Prune selection to currently visible rows, so bulk actions never
+    // silently affect a hidden row, and removed tasks drop out.
+    let visible_ids: BTreeSet<u64> = visible.iter().map(|s| s.id).collect();
+    g.selected.borrow_mut().retain(|id| visible_ids.contains(id));
+    let selected = g.selected.borrow().clone();
+    ui.set_selected_count(selected.len() as i32);
+    let rows: Vec<TaskRow> = visible
+        .iter()
+        .map(|s| row_from(s, ui.get_language_index() == 1, selected.contains(&s.id)))
         .collect();
     if g.tasks.row_count() == rows.len() {
         for (i, row) in rows.into_iter().enumerate() {
@@ -362,7 +501,7 @@ fn short_hash(h: &str) -> String {
     format!("{alg}:{:.12}", rest)
 }
 
-fn row_from(s: &TaskSnapshot, vietnamese: bool) -> TaskRow {
+fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
     let downloading = s.state == TaskState::Downloading;
     let (transport, transport_label) = match s.transport {
         Some(udm_core::store::records::TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
@@ -413,6 +552,8 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool) -> TaskRow {
     let name = display_name(s);
     TaskRow {
         id: s.id as f32,
+        key: SharedString::from(s.id.to_string()),
+        selected,
         name: SharedString::from(name.clone()),
         url: SharedString::from(s.url.clone()),
         state: SharedString::from(s.state.as_str()),
