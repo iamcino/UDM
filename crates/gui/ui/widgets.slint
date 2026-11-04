@@ -43,7 +43,7 @@ export component ActionButton inherits Rectangle {
     callback clicked;
     visible: root.shown;
     height: root.compact ? 24px : 28px;
-    width: root.shown ? label-text.preferred-width + (root.compact ? 16px : 22px) : 0px;
+    width: root.shown ? label-text.preferred-width + (root.compact ? 12px : 22px) : 0px;
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent-hi : Theme.accent)
         : touch.pressed ? Theme.panel-hi

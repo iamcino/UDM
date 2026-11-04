@@ -243,6 +243,9 @@ fn migrate_legacy_db(root: &Path) -> PathBuf {
 /// The user's Downloads folder, resolved without any shell/COM calls so that no
 /// privileges or extra dependencies are involved.
 pub fn system_download_dir() -> PathBuf {
+    if let Some(dir) = env_or_legacy("UDM_DOWNLOAD_DIR", LEGACY_DOWNLOAD_DIR_ENV) {
+        return PathBuf::from(dir);
+    }
     if cfg!(target_os = "windows") {
         if let Some(profile) = env::var_os("USERPROFILE").map(PathBuf::from) {
             let downloads = profile.join("Downloads");
