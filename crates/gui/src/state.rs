@@ -18,7 +18,7 @@ use udm_core::hash::ExpectedHash;
 use udm_core::store::records::TaskState;
 use udm_core::util;
 
-use crate::{AppWindow, EndpointRow, StatusInfo, TaskRow};
+use crate::{AppWindow, EndpointRow, StatusInfo, TaskDetail, TaskRow};
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
@@ -31,6 +31,10 @@ pub struct Gui {
     pub selected: RefCell<BTreeSet<u64>>,
     /// Last plain/Ctrl-clicked task, for Shift range selection.
     pub anchor: RefCell<Option<u64>>,
+    /// Focused task for the bottom Task Detail panel (Commit 2).
+    /// Separate from `selected`: changing the multi-selection never
+    /// changes the focus, and refresh never moves the focus.
+    pub focused: RefCell<Option<u64>>,
     pub endpoints: Rc<VecModel<EndpointRow>>,
     pub ui: Weak<AppWindow>,
     slow: RefCell<Instant>,
@@ -57,6 +61,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
         tasks: tasks.clone(),
         selected: RefCell::new(BTreeSet::new()),
         anchor: RefCell::new(None),
+        focused: RefCell::new(None),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
@@ -205,6 +210,10 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
                 sel.insert(id);
             }
             *g.anchor.borrow_mut() = Some(id);
+            // Plain click is the only selection gesture that moves the
+            // Task Detail focus. Ctrl/Shift/checkbox change the selection
+            // set only, so the panel never jumps while bulk-selecting.
+            *g.focused.borrow_mut() = Some(id);
         }
         refresh(&g);
     });
@@ -222,6 +231,11 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     ui.on_clear_selection(move || {
         g.selected.borrow_mut().clear();
         *g.anchor.borrow_mut() = None;
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_close_detail(move || {
+        *g.focused.borrow_mut() = None;
         refresh(&g);
     });
     let g = gui.clone();
@@ -451,6 +465,27 @@ fn refresh(g: &Rc<Gui>) {
         g.tasks.set_vec(rows);
     }
 
+    // --- Task Detail (Commit 2): focus is separate from selection.
+    // Use the full snapshot list, not the filtered rows, so a filter
+    // change does not close the panel. Refresh never changes the focus;
+    // it only clears it when the focused task no longer exists at all.
+    {
+        let focused_id = *g.focused.borrow();
+        match focused_id {
+            Some(fid) => match snapshots.iter().find(|s| s.id == fid) {
+                Some(s) => {
+                    ui.set_detail(detail_from(s, ui.get_language_index() == 1));
+                    ui.set_detail_visible(true);
+                }
+                None => {
+                    *g.focused.borrow_mut() = None;
+                    ui.set_detail_visible(false);
+                }
+            },
+            None => ui.set_detail_visible(false),
+        }
+    }
+
     // --- status (cheap)
     let totals = g.engine.totals();
     let paths = g.engine.paths();
@@ -559,6 +594,155 @@ fn digest_of(h: &str) -> &str {
 fn short_hash(h: &str) -> String {
     let (alg, rest) = h.split_once(':').unwrap_or(("", h));
     format!("{alg}:{:.12}", rest)
+}
+
+/// Build the bottom-panel detail for the focused task, from snapshot data
+/// only. No priority, referer, per-segment speed, or history is invented:
+/// the snapshot does not carry those fields.
+fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
+    let (_, transport_label) = match s.transport {
+        Some(udm_core::store::records::TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
+        Some(udm_core::store::records::TransportKind::Http2) => ("H2", "HTTP/2"),
+        Some(udm_core::store::records::TransportKind::Http11) => ("H1", "HTTP/1.1"),
+        _ => ("?", ""),
+    };
+    let percent = if s.state == TaskState::Completed {
+        1.0
+    } else {
+        s.fraction.map(|f| f as f32).unwrap_or(-1.0)
+    };
+    let progress_text = match s.total_size {
+        Some(total) => format!(
+            "{} / {}",
+            util::human_bytes(s.received as f64),
+            util::human_bytes(total as f64)
+        ),
+        None => format!(
+            "{} / {}",
+            util::human_bytes(s.received as f64),
+            if vietnamese { "không rõ kích thước" } else { "unknown size" }
+        ),
+    };
+    let speed = if s.verify_bps > 0.0 {
+        format!(
+            "{} {}",
+            if vietnamese { "xác minh" } else { "verifying" },
+            util::human_speed(s.verify_bps)
+        )
+    } else if s.state == TaskState::Downloading && s.speed_bps > 0.0 {
+        util::human_speed(s.speed_bps)
+    } else {
+        String::new()
+    };
+    let eta = if s.state == TaskState::Downloading && s.speed_bps > 1.0 && s.eta_secs.is_finite() {
+        if vietnamese {
+            format!("còn {}", util::human_eta(s.eta_secs))
+        } else {
+            format!("{} left", util::human_eta(s.eta_secs))
+        }
+    } else {
+        String::new()
+    };
+    // Checksum status. "Verified" is claimed only when the engine's own
+    // finish path must already have run: in crates/core/src/engine/task.rs
+    // finish(), a present expected hash with verify_checksums on goes
+    // through Verifying, the full digest is compared with matches(), a
+    // mismatch returns an error (the task fails and is never renamed), and
+    // only a match logs "checksum verified" and proceeds to Completed.
+    // So Completed + expected + computed present implies the engine
+    // compared the full hashes. A GUI prefix comparison is never used as
+    // proof, and both hash fields are previews, not full checksums.
+    let (checksum_status, checksum_verified) = match (&s.expected_hash, &s.computed_hash) {
+        (Some(_), Some(_)) if s.state == TaskState::Completed => (
+            if vietnamese {
+                "Da duoc engine xác minh"
+            } else {
+                "Verified by engine"
+            }
+            .to_string(),
+            true,
+        ),
+        (Some(_), Some(_)) => (
+            if vietnamese {
+                "Da tinh digest, chua xac nhan xác minh"
+            } else {
+                "Digest computed, verification not confirmed"
+            }
+            .to_string(),
+            false,
+        ),
+        (Some(_), None) => (
+            if vietnamese {
+                "Co checksum ky vong, chua xác minh"
+            } else {
+                "Expected checksum present, not verified"
+            }
+            .to_string(),
+            false,
+        ),
+        (None, Some(_)) => (
+            if vietnamese {
+                "Đã tính digest, không có checksum kỳ vọng để đối chiếu"
+            } else {
+                "Digest computed, no expected checksum to verify against"
+            }
+            .to_string(),
+            false,
+        ),
+        (None, None) => (
+            if vietnamese {
+                "Không có checksum"
+            } else {
+                "No checksum provided"
+            }
+            .to_string(),
+            false,
+        ),
+    };
+    TaskDetail {
+        id: s.id as f32,
+        key: SharedString::from(s.id.to_string()),
+        name: SharedString::from(display_name(s)),
+        state: SharedString::from(s.state.as_str()),
+        state_label: SharedString::from(s.state_label.clone()),
+        percent,
+        progress_text: SharedString::from(progress_text),
+        size_text: SharedString::from(match s.total_size {
+            Some(t) => util::human_bytes(t as f64),
+            None => "unknown size".to_string(),
+        }),
+        speed_text: SharedString::from(speed),
+        eta_text: SharedString::from(eta),
+        transport_label: SharedString::from(transport_label),
+        segments_text: SharedString::from(format!("{}/{}", s.segments_done, s.segments_total)),
+        url: SharedString::from(s.url.clone()),
+        dest_dir: SharedString::from(s.dest_dir.clone()),
+        final_path: SharedString::from(s.final_path.clone()),
+        created_text: SharedString::from(util::format_timestamp(s.created_at)),
+        started_text: SharedString::from(
+            s.started_at
+                .map(util::format_timestamp)
+                .unwrap_or_else(|| "-".to_string()),
+        ),
+        finished_text: SharedString::from(
+            s.finished_at
+                .map(util::format_timestamp)
+                .unwrap_or_else(|| "-".to_string()),
+        ),
+        attempts_text: SharedString::from(s.attempts.to_string()),
+        error_text: SharedString::from(s.error.clone().unwrap_or_default()),
+        expected_hash_text: SharedString::from(s.expected_hash.clone().unwrap_or_default()),
+        computed_hash_text: SharedString::from(
+            s.computed_hash
+                .as_ref()
+                .map(|h| format!("{:.12}...", digest_of(h)))
+                .unwrap_or_default(),
+        ),
+        checksum_status: SharedString::from(checksum_status),
+        checksum_verified,
+        can_open_file: s.state == TaskState::Completed,
+        can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
+    }
 }
 
 fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
@@ -970,11 +1154,21 @@ fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
     let path = std::path::PathBuf::from(&s.final_path);
     if folder {
         let dir = path.parent().unwrap_or(&path).to_path_buf();
-        shell_open(&dir, false);
+        if dir.exists() {
+            shell_open(&dir, false);
+        } else {
+            toast(
+                g,
+                format!("folder no longer exists: {}", dir.display()),
+                true,
+            );
+        }
     } else if path.exists() {
         shell_open(&path, false);
-    } else if let Some(dir) = path.parent() {
-        shell_open(dir, false);
+    } else {
+        // A deleted completed file must be reported, not silently
+        // papered over by opening its parent folder.
+        toast(g, format!("file no longer exists: {}", path.display()), true);
     }
 }
 
