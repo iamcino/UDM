@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 // Downloads table, Apple-HIG style: quiet uppercase header, divider-less
 // rounded rows, depth from hover wash only, actions revealed on hover.
 // Double-clicking a finished row opens the file; right-clicking brings up context menu.
@@ -63,6 +64,7 @@ component RowCard inherits Rectangle {
     in property <length> status-width;
     in property <length> speed-width;
     in property <length> added-width;
+    in property <length> actions-width;
     property <length> size-x: 48px + root.name-width;
     property <length> status-x: root.size-x + root.size-width;
     property <length> speed-x: root.status-x + root.status-width;
@@ -94,51 +96,51 @@ component RowCard inherits Rectangle {
                 padding: 4px;
                 spacing: 2px;
                 if root.data.can-open-file: ContextMenuItem {
-                    label: "Open File";
+                    label: I18n.tr("Open File");
                     clicked => {
                         root.open-file(root.data.id);
                     }
                 }
                 if root.data.can-open-folder: ContextMenuItem {
-                    label: "Open Folder";
+                    label: I18n.tr("Open Folder");
                     clicked => {
                         root.open-folder(root.data.id);
                     }
                 }
                 if root.data.can-pause: ContextMenuItem {
-                    label: "Pause";
+                    label: I18n.tr("Pause");
                     clicked => {
                         root.pause(root.data.id);
                     }
                 }
                 if root.data.can-resume: ContextMenuItem {
-                    label: "Resume";
+                    label: I18n.tr("Resume");
                     clicked => {
                         root.resume(root.data.id);
                     }
                 }
                 if root.data.can-retry: ContextMenuItem {
-                    label: "Retry";
+                    label: I18n.tr("Retry");
                     clicked => {
                         root.retry(root.data.id);
                     }
                 }
                 ContextMenuItem {
-                    label: "Copy URL";
+                    label: I18n.tr("Copy URL");
                     clicked => {
                         root.copy-url(root.data.id);
                     }
                 }
                 Rectangle { height: 1px; background: Theme.border-soft; }
                 ContextMenuItem {
-                    label: "Remove from List";
+                    label: I18n.tr("Remove from List");
                     is-danger: true;
                     clicked => {
                         root.remove(root.data.id);
                     }
                 }
                 if (root.data.can-open-file) : ContextMenuItem {
-                    label: "Delete File";
+                    label: I18n.tr("Delete File");
                     is-danger: true;
                     clicked => {
                         root.delete-file(root.data.id);
@@ -262,7 +264,7 @@ component RowCard inherits Rectangle {
         HorizontalLayout {
             spacing: 6px;
             Text {
-                text: root.data.state-label;
+                text: I18n.tr(root.data.state-label);
                 color: root.data.state == "failed" ? Theme.err
                     : root.data.state == "completed" ? Theme.ok
                     : root.data.state == "downloading" ? Theme.accent-hi
@@ -325,7 +327,7 @@ component RowCard inherits Rectangle {
     // actions - always laid out, quiet until the row is hovered
     HorizontalLayout {
         x: root.actions-x + 8px;
-        width: 135px;
+        width: root.actions-width - 16px;
         height: 100%;
         alignment: end;
         spacing: 4px;
@@ -333,42 +335,42 @@ component RowCard inherits Rectangle {
         animate opacity { duration: 120ms; }
         open-b := ActionButton {
             compact: true;
-            label: "Open";
+            label: I18n.tr("Open");
             shown: root.data.can-open-file;
             tint: Theme.accent-hi;
             clicked => { root.open-file(root.data.id); }
         }
         folder-b := ActionButton {
             compact: true;
-            label: "Folder";
+            label: I18n.tr("Folder");
             shown: root.data.can-open-folder;
             tint: Theme.text;
             clicked => { root.open-folder(root.data.id); }
         }
         pause-b := ActionButton {
             compact: true;
-            label: "Pause";
+            label: I18n.tr("Pause");
             shown: root.data.can-pause;
             tint: Theme.warn;
             clicked => { root.pause(root.data.id); }
         }
         resume-b := ActionButton {
             compact: true;
-            label: "Resume";
+            label: I18n.tr("Resume");
             shown: root.data.can-resume;
             tint: Theme.ok;
             clicked => { root.resume(root.data.id); }
         }
         retry-b := ActionButton {
             compact: true;
-            label: "Retry";
+            label: I18n.tr("Retry");
             shown: root.data.can-retry;
             tint: Theme.accent-hi;
             clicked => { root.retry(root.data.id); }
         }
         cancel-b := ActionButton {
             compact: true;
-            label: "Cancel";
+            label: I18n.tr("Cancel");
             shown: root.data.can-cancel;
             tint: Theme.err;
             clicked => { root.cancel(root.data.id); }
@@ -396,13 +398,14 @@ export component DownloadsView inherits Rectangle {
     callback open-file(float);
     callback open-folder(float);
     // Widths are GUI session state. They never mutate task records or polling.
-    property <length> name-width: max(root.width - 2 * Theme.pad - 743px + 100px, 100px);
+    property <length> name-width: max(root.width - 2 * Theme.pad - 48px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width, 100px);
     property <length> size-width: 90px;
-    property <length> status-width: 120px;
+    property <length> status-width: I18n.language == 1 ? 180px : 120px;
     property <length> speed-width: 85px;
     property <length> added-width: 130px;
+    property <length> actions-width: I18n.language == 1 ? 260px : 170px;
     property <length> table-width: 48px + root.name-width + root.size-width
-        + root.status-width + root.speed-width + root.added-width + 170px;
+        + root.status-width + root.speed-width + root.added-width + root.actions-width;
     out property <bool> needs-scroll-clamp: scroll.viewport-x > 0px
         || scroll.viewport-x < scroll.visible-width - scroll.viewport-width;
     public function clamp-scroll() {
@@ -424,14 +427,14 @@ export component DownloadsView inherits Rectangle {
                 x: 0px; y: 0px; width: root.table-width; height: 34px;
                 spacing: 0px;
                 Rectangle { width: 48px; background: Theme.panel; }
-                ColumnHeader { label: "NAME"; minimum: 100px; column-width <=> root.name-width; fit => { root.fit-column(0) } }
-                ColumnHeader { label: "SIZE"; minimum: 80px; column-width <=> root.size-width; fit => { root.fit-column(1) } }
-                ColumnHeader { label: "STATUS"; minimum: 120px; column-width <=> root.status-width; fit => { root.fit-column(2) } }
-                ColumnHeader { label: "SPEED"; minimum: 80px; column-width <=> root.speed-width; fit => { root.fit-column(3) } }
-                ColumnHeader { label: "ADDED"; minimum: 100px; column-width <=> root.added-width; fit => { root.fit-column(4) } }
+                ColumnHeader { label: I18n.tr("NAME"); minimum: 100px; column-width <=> root.name-width; fit => { root.fit-column(0) } }
+                ColumnHeader { label: I18n.tr("SIZE"); minimum: 80px; column-width <=> root.size-width; fit => { root.fit-column(1) } }
+                ColumnHeader { label: I18n.tr("STATUS"); minimum: 170px; column-width <=> root.status-width; fit => { root.fit-column(2) } }
+                ColumnHeader { label: I18n.tr("SPEED"); minimum: 80px; column-width <=> root.speed-width; fit => { root.fit-column(3) } }
+                ColumnHeader { label: I18n.tr("ADDED"); minimum: 100px; column-width <=> root.added-width; fit => { root.fit-column(4) } }
                 Rectangle {
-                    width: 170px; background: Theme.panel;
-                    Text { x: 8px; height: 100%; text: "ACTIONS"; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                    width: root.actions-width; background: Theme.panel;
+                    Text { x: 8px; height: 100%; text: I18n.tr("ACTIONS"); color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
                 }
             }
             list := ListView {
@@ -446,6 +449,7 @@ export component DownloadsView inherits Rectangle {
                     status-width: root.status-width;
                     speed-width: root.speed-width;
                     added-width: root.added-width;
+                    actions-width: root.actions-width;
                     pause(id) => { root.pause(id); }
                     resume(id) => { root.resume(id); }
                     cancel(id) => { root.cancel(id); }
@@ -459,7 +463,7 @@ export component DownloadsView inherits Rectangle {
             }
             if root.tasks.length == 0: Text {
                 x: 16px; y: 60px;
-                text: "No downloads here. Paste a URL above or open Add Download.";
+                text: I18n.tr("No downloads here. Paste a URL above or open Add Download.");
                 color: Theme.text-dim; font-size: 13px;
             }
         }

@@ -53,6 +53,8 @@ Section "udm" SecMain
     File /oname=${CLIEXE}     "..\..\dist\${CLIEXE}"
     File /oname=LICENSE.txt   "..\..\LICENSE"
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
+    File /oname=CINO-UI-LICENSE.txt "..\..\crates\gui\vendor\cino-ui\LICENSE"
+    File /oname=BE-VIETNAM-PRO-OFL.txt "..\..\crates\gui\vendor\cino-ui\ui\fonts\OFL.txt"
 
     ; Per-user start menu + desktop shortcut (user profile, not all users).
     CreateDirectory "$SMPROGRAMS\${APPNAME}"
@@ -97,6 +99,8 @@ Section "Uninstall"
     Delete "$INSTDIR\${CLIEXE}"
     Delete "$INSTDIR\LICENSE.txt"
     Delete "$INSTDIR\PRIVACY.md"
+    Delete "$INSTDIR\CINO-UI-LICENSE.txt"
+    Delete "$INSTDIR\BE-VIETNAM-PRO-OFL.txt"
     Delete "$INSTDIR\uninstall.exe"
     RMDir "$INSTDIR"
 

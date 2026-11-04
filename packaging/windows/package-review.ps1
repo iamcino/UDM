@@ -34,6 +34,8 @@ try {
     }
     Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $folder 'LICENSE.txt')
     Copy-Item -LiteralPath 'docs\PRIVACY.md' -Destination $folder
+    Copy-Item -LiteralPath 'crates\gui\vendor\cino-ui\LICENSE' -Destination (Join-Path $folder 'CINO-UI-LICENSE.txt')
+    Copy-Item -LiteralPath 'crates\gui\vendor\cino-ui\ui\fonts\OFL.txt' -Destination (Join-Path $folder 'BE-VIETNAM-PRO-OFL.txt')
     New-Item -ItemType File -Path (Join-Path $folder 'udm.portable') | Out-Null
     [IO.File]::WriteAllLines((Join-Path $folder 'BUILD.txt'), $metadata, [Text.UTF8Encoding]::new($false))
     Add-Type -AssemblyName System.IO.Compression.FileSystem

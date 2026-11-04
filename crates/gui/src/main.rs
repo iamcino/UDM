@@ -7,10 +7,14 @@
 //! This binary is the Slint front-end; the headless workhorse is `udm-cli`.
 
 // Hide the console window on release builds for Windows.
-#![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 // The slint 1.6 code generator still emits `core::usize::MAX`; silence that.
 #![allow(deprecated)]
 
+mod i18n;
 mod state;
 
 use std::sync::Arc;
@@ -29,7 +33,10 @@ fn main() {
         }
     };
     if let Err(e) = paths.ensure_dirs() {
-        eprintln!("udm: cannot create data directories at {}: {e}", paths.root.display());
+        eprintln!(
+            "udm: cannot create data directories at {}: {e}",
+            paths.root.display()
+        );
         std::process::exit(1);
     }
     init_logging(&paths);
@@ -147,7 +154,10 @@ fn init_logging(paths: &Paths) {
                 .init();
         }
         Err(e) => {
-            eprintln!("udm: cannot open log file {}: {e}", paths.log_file.display());
+            eprintln!(
+                "udm: cannot open log file {}: {e}",
+                paths.log_file.display()
+            );
         }
     }
 }

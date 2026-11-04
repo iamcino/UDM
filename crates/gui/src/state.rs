@@ -33,6 +33,13 @@ pub struct Gui {
 }
 
 pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
+    ui.global::<crate::I18n>().on_translate(|key, language| {
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
+    });
     let tasks = Rc::new(VecModel::<TaskRow>::default());
     let endpoints = Rc::new(VecModel::<EndpointRow>::default());
     ui.set_tasks(ModelRc::from(tasks.clone()));
@@ -53,6 +60,18 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
     refresh(&gui);
 
     let g = gui.clone();
+    ui.on_appearance_changed(move || {
+        let Some(ui) = g.ui.upgrade() else { return };
+        ui.invoke_apply_native_theme();
+        let mut settings = g.engine.settings();
+        read_appearance(&ui, &mut settings);
+        if let Err(error) = g.engine.update_settings(settings) {
+            toast(&g, error.to_string(), true);
+        }
+        refresh(&g);
+    });
+
+    let g = gui.clone();
     ui.on_fit_column(move |column| {
         let Some(ui) = g.ui.upgrade() else {
             return 100.0;
@@ -66,7 +85,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
             _ => return 100.0,
         };
         ui.set_measure_font_size(font_size);
-        ui.set_measure_text(title.into());
+        ui.set_measure_text(ui.invoke_translate(title.into()));
         let mut width = ui.get_measured_text_width();
         // Fit every row in the current filtered model, including rows outside
         // the viewport. Work is performed on demand, never on progress ticks.
@@ -80,7 +99,11 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
                 _ => &[],
             };
             for text in texts {
-                ui.set_measure_text((*text).into());
+                ui.set_measure_text(if column == 2 {
+                    ui.invoke_translate((*text).into())
+                } else {
+                    (*text).into()
+                });
                 width = width.max(ui.get_measured_text_width());
             }
         }
@@ -170,7 +193,7 @@ fn act(g: &Rc<Gui>, f: impl FnOnce() -> udm_core::error::Result<()>) {
 
 fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
-    ui.set_toast(SharedString::from(message));
+    ui.set_toast(ui.invoke_translate(message.into()));
     ui.set_toast_error(is_error);
     *g.toast_until.borrow_mut() = Instant::now() + Duration::from_secs(6);
 }
@@ -219,7 +242,7 @@ fn refresh(g: &Rc<Gui>) {
                 || s.filename.to_lowercase().contains(&filter)
                 || s.url.to_lowercase().contains(&filter)
         })
-        .map(row_from)
+        .map(|s| row_from(s, ui.get_language_index() == 1))
         .collect();
     if g.tasks.row_count() == rows.len() {
         for (i, row) in rows.into_iter().enumerate() {
@@ -259,11 +282,19 @@ fn refresh(g: &Rc<Gui>) {
             let (free, total) = disk_stats(&dl);
             if total > 0 {
                 let mut status = ui.get_status();
-                status.disk_text = SharedString::from(format!(
-                    "{} free of {}",
-                    util::human_bytes(free as f64),
-                    util::human_bytes(total as f64)
-                ));
+                status.disk_text = SharedString::from(if ui.get_language_index() == 1 {
+                    format!(
+                        "Trống {} / {}",
+                        util::human_bytes(free as f64),
+                        util::human_bytes(total as f64)
+                    )
+                } else {
+                    format!(
+                        "{} free of {}",
+                        util::human_bytes(free as f64),
+                        util::human_bytes(total as f64)
+                    )
+                });
                 status.disk_fraction = ((total - free) as f64 / total as f64) as f32;
                 ui.set_status(status);
             }
@@ -331,7 +362,7 @@ fn short_hash(h: &str) -> String {
     format!("{alg}:{:.12}", rest)
 }
 
-fn row_from(s: &TaskSnapshot) -> TaskRow {
+fn row_from(s: &TaskSnapshot, vietnamese: bool) -> TaskRow {
     let downloading = s.state == TaskState::Downloading;
     let (transport, transport_label) = match s.transport {
         Some(udm_core::store::records::TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
@@ -340,14 +371,22 @@ fn row_from(s: &TaskSnapshot) -> TaskRow {
         _ => ("?", ""),
     };
     let speed = if s.verify_bps > 0.0 {
-        format!("verifying {}", util::human_speed(s.verify_bps))
+        format!(
+            "{} {}",
+            if vietnamese { "xác minh" } else { "verifying" },
+            util::human_speed(s.verify_bps)
+        )
     } else if downloading && s.speed_bps > 0.0 {
         util::human_speed(s.speed_bps)
     } else {
         String::new()
     };
     let eta = if downloading && s.speed_bps > 1.0 && s.eta_secs.is_finite() {
-        format!("{} left", util::human_eta(s.eta_secs))
+        if vietnamese {
+            format!("còn {}", util::human_eta(s.eta_secs))
+        } else {
+            format!("{} left", util::human_eta(s.eta_secs))
+        }
     } else {
         String::new()
     };
@@ -392,7 +431,12 @@ fn row_from(s: &TaskSnapshot) -> TaskRow {
         eta_text: SharedString::from(eta),
         transport: SharedString::from(transport),
         transport_label: SharedString::from(transport_label),
-        segments_text: SharedString::from(format!("{}/{} conn", s.segments_done, s.segments_total)),
+        segments_text: SharedString::from(format!(
+            "{}/{} {}",
+            s.segments_done,
+            s.segments_total,
+            if vietnamese { "kết nối" } else { "conn" }
+        )),
         error_text: SharedString::from(s.error.clone().unwrap_or_default()),
         path_text: SharedString::from(s.final_path.clone()),
         created_text: SharedString::from(util::format_timestamp(s.created_at)),
@@ -481,6 +525,13 @@ fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
 fn submit_add(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let urls = ui.get_add_urls().to_string();
+    if !urls
+        .lines()
+        .any(|line| !line.trim().is_empty() && !line.trim().starts_with('#'))
+    {
+        toast(g, "Enter at least one download URL".into(), true);
+        return;
+    }
     let dir = ui.get_add_dir().to_string();
     let hash = ui.get_add_hash().to_string();
     let segments = ui.get_add_segments();
@@ -533,7 +584,7 @@ fn submit_add(g: &Rc<Gui>) {
         if added == 1 {
             "download added".to_string()
         } else {
-            format!("{added} downloads added")
+            format!("{added} {}", ui.invoke_translate("downloads added".into()))
         },
         false,
     );
@@ -543,6 +594,9 @@ fn submit_add(g: &Rc<Gui>) {
 fn save_settings(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let mut s = g.engine.settings();
+    // A preceding immediate preference command may still be queued. Read the
+    // current controls so Save cannot enqueue older appearance values after it.
+    read_appearance(&ui, &mut s);
     s.max_concurrent_tasks = ui.get_set_max_tasks().max(1) as u32;
     s.segments_per_task = ui.get_set_segments().max(1) as u32;
     s.default_download_dir = ui.get_set_download_dir().to_string();
@@ -573,7 +627,35 @@ fn save_settings(g: &Rc<Gui>) {
     ui.set_http3_available(g.engine.net().http3_available());
 }
 
+fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
+    settings.theme = if ui.get_theme_index() == 1 {
+        "light"
+    } else {
+        "dark"
+    }
+    .into();
+    settings.language = if ui.get_language_index() == 1 {
+        "vi"
+    } else {
+        "en"
+    }
+    .into();
+    settings.accent = ["blue", "green", "orange", "pink", "purple"]
+        .get(ui.get_accent_index() as usize)
+        .unwrap_or(&"blue")
+        .to_string();
+}
+
 pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings) {
+    ui.set_theme_index(if s.theme == "light" { 1 } else { 0 });
+    ui.set_language_index(if s.language == "vi" { 1 } else { 0 });
+    ui.set_accent_index(
+        ["blue", "green", "orange", "pink", "purple"]
+            .iter()
+            .position(|a| *a == s.accent)
+            .unwrap_or(0) as i32,
+    );
+    ui.invoke_apply_native_theme();
     ui.set_set_max_tasks(s.max_concurrent_tasks as i32);
     ui.set_set_segments(s.segments_per_task as i32);
     ui.set_set_download_dir(SharedString::from(s.default_download_dir.clone()));
@@ -613,7 +695,10 @@ fn transport_from_index(i: i32) -> TransportPref {
 
 fn pick_into(g: &Rc<Gui>, add_form: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
-    let dialog = rfd::FileDialog::new().set_title("Choose a download folder");
+    let dialog = rfd::FileDialog::new().set_title(
+        ui.invoke_translate("Choose a download folder".into())
+            .as_str(),
+    );
     let Some(dir) = dialog.pick_folder() else {
         return;
     };
