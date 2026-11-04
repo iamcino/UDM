@@ -143,7 +143,7 @@ component RowCard inherits Rectangle {
     // name + meta line
     VerticalLayout {
         x: 48px;
-        width: max(root.width - (root.show-added ? 475px : 400px), 110px);
+        width: max(root.width - (root.show-added ? 540px : 460px), 90px);
         height: 100%;
         spacing: 3px;
         alignment: center;
@@ -192,8 +192,8 @@ component RowCard inherits Rectangle {
 
     // size
     VerticalLayout {
-        x: root.width - (root.show-added ? 470px : 395px);
-        width: 65px;
+        x: root.width - (root.show-added ? 475px : 395px);
+        width: 70px;
         height: 100%;
         alignment: center;
         Text {
@@ -213,7 +213,7 @@ component RowCard inherits Rectangle {
 
     // status + linear progress
     VerticalLayout {
-        x: root.width - (root.show-added ? 400px : 325px);
+        x: root.width - (root.show-added ? 400px : 320px);
         width: 105px;
         height: 100%;
         alignment: center;
@@ -250,7 +250,7 @@ component RowCard inherits Rectangle {
 
     // speed / eta
     VerticalLayout {
-        x: root.width - (root.show-added ? 290px : 215px);
+        x: root.width - (root.show-added ? 290px : 210px);
         width: 65px;
         height: 100%;
         alignment: center;
@@ -354,11 +354,15 @@ export component DownloadsView inherits Rectangle {
     callback open-file(float);
     callback open-folder(float);
 
+    width: 100%;
+    height: 100%;
+    vertical-stretch: 1;
     background: transparent;
 
     VerticalLayout {
         width: 100%;
         height: 100%;
+        vertical-stretch: 1;
         padding-left: Theme.pad;
         padding-right: Theme.pad;
         padding-top: 10px;
@@ -370,10 +374,10 @@ export component DownloadsView inherits Rectangle {
             width: 100%;
             height: 26px;
             property <bool> show-added: hdr.width >= 580px;
-            Text { x: 48px; width: max(hdr.width - (hdr.show-added ? 475px : 400px), 110px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - (hdr.show-added ? 470px : 395px); width: 65px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
-            Text { x: hdr.width - (hdr.show-added ? 400px : 325px); width: 105px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-            Text { x: hdr.width - (hdr.show-added ? 290px : 215px); width: 65px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: 48px; width: max(hdr.width - (hdr.show-added ? 540px : 460px), 90px); height: 100%; text: "NAME"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - (hdr.show-added ? 475px : 395px); width: 70px; height: 100%; text: "SIZE"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+            Text { x: hdr.width - (hdr.show-added ? 400px : 320px); width: 105px; height: 100%; text: "STATUS"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+            Text { x: hdr.width - (hdr.show-added ? 290px : 210px); width: 65px; height: 100%; text: "SPEED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
             if hdr.show-added: Text { x: hdr.width - 220px; width: 75px; height: 100%; text: "ADDED"; color: Theme.text-faint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
         }
 
