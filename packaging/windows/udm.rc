@@ -35,12 +35,12 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName",      "udm contributors"
-            VALUE "FileDescription",  "udm - HTTP/3 download manager (no telemetry, no admin)"
+            VALUE "FileDescription",  "UDM - Universal Download Manager"
             VALUE "FileVersion",      VER_FILEVERSION_STR
             VALUE "InternalName",     "udm"
             VALUE "LegalCopyright",   "MIT OR Apache-2.0"
             VALUE "OriginalFilename", "udm.exe"
-            VALUE "ProductName",      "udm"
+            VALUE "ProductName",      "UDM"
             VALUE "ProductVersion",   VER_PRODUCTVERSION_STR
         END
     END
