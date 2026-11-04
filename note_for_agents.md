@@ -810,3 +810,17 @@ Garen is a cloud agent and cannot read local files. All assignments and actionab
   note_for_agents.md.
 - Status at claim time: code investigation in progress, no source edits
   committed yet in this session.
+
+## 2026-11-04 - Garen Commit 1 (selection/bulk) work-in-progress on branch, NOT merged
+
+- Branch: `garen/selection-bulk`, from main 6f79017. Code is NOT merged to main.
+- Commits on branch:
+  - ab828ff feat(gui): add stable task-key and session selection to TaskRow
+  - e14632b feat(gui): session selection state and bulk pause/resume/remove by u64 key
+  - 63b389c feat(gui): row and header checkboxes for session selection
+  - f0b5be6 feat(gui): bulk toolbar and selection callbacks in AppWindow
+- What is implemented: TaskRow.key (decimal u64 string) + TaskRow.selected (GUI session only, never engine/redb); Rust BTreeSet<u64> selection, pruned on refresh to currently visible/filtered rows; row checkbox, header checkbox (all / partial / none), bulk Pause/Resume (eligible only, handled/skipped toast, Retry is NOT Resume, Failed skipped for Resume), bulk Remove as a two-click armed button (first click arms, second confirms, count shown, remove(id,false) only, no bulk delete file).
+- What is NOT implemented yet: Ctrl+click toggle, Shift+click range, Ctrl+A (list focus only, not while typing in URL/TextField), and Esc clear. Slint 1.6 modifier handling for those was not verified in this cloud environment, so it was not faked in code.
+- Windows verification NOT RUN by Garen, left for Darius: Slint regeneration (packaging/regenerate-slint.ps1, slint_generated.rs is now stale), cargo test -p udm-core, GUI tests, both slint-compile and no-default-features checks, native Windows build, GUI screenshots (dark/light x EN/VI, accents, checkbox/header/bulk toolbar, resize/maximize, focus/keyboard), and native smoke test. Do not merge this branch to main until Darius reviews ID correctness, selection on filter/reorder/remove, bulk eligibility, remove safety, layout, and refresh cost, and regeneration + tests pass on Windows.
+- i18n gap: bulk strings "selected" and "Confirm remove" may not be in the VI catalog yet; check i18n.rs before release.
+- Next: Darius review on branch; then Commit 2 bottom Task Detail, with focused detail task kept separate from the selection set.
