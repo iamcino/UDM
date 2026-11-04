@@ -118,6 +118,11 @@ export component AppWindow inherits Window {
     preferred-height: 640px;
     min-width: 800px;
     min-height: 460px;
+    // View content must not become a native maximum track size. A generous,
+    // stable bound prevents a tab switch from resizing the software surface
+    // during a redraw; Windows still maximizes to the monitor work area.
+    max-width: 100000px;
+    max-height: 100000px;
 
     // 0 = downloads, 1 = add, 2 = settings, 3 = about
     in-out property <int> view: 0;
@@ -176,13 +181,18 @@ export component AppWindow inherits Window {
     callback clear-finished;
     callback add-from-clipboard;
 
-    VerticalLayout {
+    // Absolute shell bounds keep view-specific layout hints from resizing the
+    // native window during a redraw. Only the content inside this shell flexes.
+    Rectangle {
         width: 100%;
         height: 100%;
 
         HorizontalLayout {
+            x: 0px;
+            y: 0px;
             width: 100%;
-            height: 100%;
+            height: max(root.height - 29px - (root.toast != "" ? 32px : 0px), 0px);
+            min-height: 0px;
             vertical-stretch: 1;
 
             // ------------------------------------------------------- sidebar
@@ -353,48 +363,43 @@ export component AppWindow inherits Window {
                     width: 100%;
                     height: 100%;
                     vertical-stretch: 1;
-                    // unified toolbar - only visible in downloads view
-                    if root.view == 0: Rectangle {
-                        height: 52px;
-                        HorizontalLayout {
+                    // Keep the toolbar instance alive across view changes. The
+                    // collapsed slot avoids rebuilding the window's layout tree.
+                    Rectangle {
+                        height: root.view == 0 ? 84px : 0px;
+                        visible: root.view == 0;
+                        clip: true;
+                        VerticalLayout {
                             padding-left: Theme.pad;
                             padding-right: Theme.pad;
-                            padding-top: 12px;
-                            padding-bottom: 12px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
                             spacing: 8px;
-
-                            ToolbarField {
-                                field-width: 320px;
-                                text <=> root.add-urls;
-                                placeholder: "Paste a URL and press Enter to download";
-                                submit => { root.add-submitted(); }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                ToolbarField {
+                                    field-width: max(root.width - 220px - 32px - 60px, 120px);
+                                    text <=> root.add-urls;
+                                    placeholder: "Paste a URL and press Enter to download";
+                                    submit => { root.add-submitted(); }
                             }
                             ActionButton {
                                 label: "Add";
                                 primary: true;
                                 clicked => { root.add-submitted(); }
                             }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                ToolbarField {
+                                    field-width: max(root.width - 220px - 32px - 120px, 120px);
+                                    text <=> root.filter;
+                                    placeholder: "Filter downloads";
+                            }
                             ActionButton {
                                 label: "Clear finished";
                                 clicked => { root.clear-finished(); }
                             }
-
-                            // toast lives in the middle of the toolbar
-                            if root.toast != "": Text {
-                                horizontal-stretch: 1;
-                                vertical-alignment: center;
-                                horizontal-alignment: center;
-                                text: root.toast;
-                                color: root.toast-error ? Theme.err : Theme.text-dim;
-                                font-size: 11px;
-                                overflow: elide;
-                            }
-                            if root.toast == "": Rectangle { horizontal-stretch: 1; }
-
-                            ToolbarField {
-                                field-width: 190px;
-                                text <=> root.filter;
-                                placeholder: "🔍  Filter downloads";
                             }
                         }
                         // hairline under the toolbar (single divider per region)
@@ -408,6 +413,7 @@ export component AppWindow inherits Window {
 
                     Rectangle {
                         vertical-stretch: 1;
+                        min-height: 0px;
                         clip: true;
                         DownloadsView {
                             width: 100%;
@@ -472,7 +478,9 @@ export component AppWindow inherits Window {
         }
 
         // toast bar when toolbar is hidden (e.g. Settings / About)
-        if root.view != 0 && root.toast != "": Rectangle {
+        if root.toast != "": Rectangle {
+            y: root.height - 61px;
+            width: 100%;
             height: 32px;
             background: root.toast-error ? #ff453a22 : #0a84ff22;
             HorizontalLayout {
@@ -485,13 +493,17 @@ export component AppWindow inherits Window {
                     color: root.toast-error ? Theme.err : Theme.accent-hi;
                     font-size: 12px;
                     font-weight: 500;
+                    overflow: elide;
+                    horizontal-stretch: 1;
                 }
             }
         }
 
         // ------------------------------------------------------- status bar
-        Rectangle { height: 1px; background: Theme.border-soft; }
+        Rectangle { y: root.height - 29px; width: 100%; height: 1px; background: Theme.border-soft; }
         Rectangle {
+            y: root.height - 28px;
+            width: 100%;
             height: 28px;
             background: Theme.bg-raised;
             HorizontalLayout {

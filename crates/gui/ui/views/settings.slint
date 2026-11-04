@@ -83,7 +83,7 @@ export component SettingsView inherits Rectangle {
                     }
 
                     SectionTitle { label: "TRANSPORT"; }
-                    HorizontalLayout {
+                    VerticalLayout {
                         spacing: 14px;
                         VerticalLayout {
                             width: 280px;
@@ -157,6 +157,8 @@ export component SettingsView inherits Rectangle {
             Text {
                 horizontal-stretch: 1;
                 text: "Settings are stored locally in the redb database. Nothing is ever uploaded.";
+                min-width: 0px;
+                overflow: elide;
                 color: Theme.text-faint;
                 font-size: 11px;
                 vertical-alignment: center;
