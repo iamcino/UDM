@@ -241,6 +241,10 @@ impl Opened {
         net::content_range(&self.headers)
     }
 
+    pub fn content_length(&self) -> Option<u64> {
+        net::content_length(&self.headers)
+    }
+
     pub fn header(&self, name: &HeaderName) -> Option<String> {
         net::header_str(&self.headers, name)
     }

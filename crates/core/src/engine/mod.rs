@@ -1035,9 +1035,13 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
                 let settings = state.settings();
-                let (part, final_path) = {
+                let (part, final_path, is_completed) = {
                     let record = cell.record.read();
-                    (record.part_path(), record.final_path())
+                    (
+                        record.part_path(),
+                        record.final_path(),
+                        record.state == TaskState::Completed,
+                    )
                 };
                 if let Err(e) = state.store.delete_task(id) {
                     state.log(LogLevel::Error, format!("#{} remove failed: {e}", id));
@@ -1047,7 +1051,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 if delete_files || settings.delete_part_on_remove {
                     remove_file_quietly(state, &part);
                 }
-                if delete_files {
+                if delete_files && is_completed {
                     remove_file_quietly(state, &final_path);
                 }
                 state.emit(Event::TaskRemoved { id });
