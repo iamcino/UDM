@@ -434,3 +434,19 @@ Verified local Markdown mirrors match repo files. Recorded that assignments and 
 - Checksum UI shows digest previews only, labelled as previews. "Verified by engine" appears only for a Completed task with both expected and computed hashes, reflecting the engine finish() full-match verification path; it is never inferred from a prefix comparison, and Completed alone is never labelled Verified.
 - Open File/Folder for a missing file/folder now reports a clear error toast instead of silently opening the parent folder.
 - Validation: NOT RUN by Garen (GitHub-only, no Windows). Slint regeneration, both compile modes, tests, native build and GUI manual checks are left for Darius; see review-artifacts/garen-task-detail-handoff-2026-11-04.md. Not merged to main.
+
+## 2026-11-04 - Darius review of Garen Commit 2 (Task Detail panel) ACCEPTED
+- Evaluated branch `garen/selection-bulk` (commits `d844334`..`a5f679d`).
+- Regenerated `crates/gui/src/slint_generated.rs` via `packaging/regenerate-slint.ps1` with strict UTF-8, no BOM, and crate-relative includes.
+- Both Slint compilation modes pass cleanly: `--features slint-compile` (0.53s) and `--no-default-features` (0.51s).
+- Test suites pass 100%: 74 core tests (`cargo test -p udm-core`) and 2 GUI locale tests (`cargo test -p udm-gui`).
+- MSVC native release build verified: `udm.exe` has 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Live Windows GUI verification:
+  1. Plain click opens detail panel; multi-select (Ctrl/Shift/checkbox/Ctrl+A/Esc) leaves focus unchanged.
+  2. Snapshot-driven detail maintains visibility across library tab and text filter changes.
+  3. Close button (`×`) collapses panel to 0px, restoring full vertical height to the table.
+  4. Checksum logic adheres to engine verification semantics; previews are explicitly labeled.
+  5. Missing files on disk trigger informative error toasts.
+  6. Vietnamese translations and Be Vietnam Pro typography confirmed visually without mojibake.
+- Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md`.
+- Disposition: ACCEPTED. Ready for merge into `main`.

@@ -841,3 +841,28 @@ Darius completed full Windows native verification and review of Garen's Commit 1
 - Design in one line: `Gui.focused` is a third session state beside `selected`/`anchor`; only a plain row click moves focus/opens the panel; Ctrl/Shift/checkbox/Ctrl+A/Esc never move it; refresh never changes focus and builds detail from the full snapshot (filter change keeps the panel, a removed focused task closes it); close button clears focus and returns panel height to the table.
 - Checksum: both hashes shown are labelled previews; "Verified by engine" only for Completed + expected + computed, based on the engine finish() full-match path in task.rs, never on a GUI prefix comparison. Completed alone is never called Verified.
 - Windows verification NOT RUN by Garen, requested from Darius: Slint regeneration (slint_generated.rs is stale until regenerated), both cargo check modes, core + GUI tests, native build, and the manual GUI/checksum/focus checks listed in the handoff report. Do not merge until Darius reviews.
+
+## 2026-11-04 - Darius independent review: Garen Commit 2 (Task Detail) ACCEPTED
+
+Darius completed full Windows native verification, regeneration, and live GUI QA of Garen's Commit 2 on `garen/selection-bulk` (`d844334`..`a5f679d`):
+- Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md` (registered in `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`).
+- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8, no BOM, crate-relative asset embeds.
+- Dual compile check:
+  - `cargo check -p udm-gui --features slint-compile`: PASS (0.53s).
+  - `cargo check -p udm-gui --no-default-features`: PASS (0.51s).
+- Automated test suites:
+  - `cargo test -p udm-core`: 74/74 tests PASS (55 unit, 1 e2e checksum, 9 boundary integrity, 3 privacy/telemetry, 6 regression integrity).
+  - `cargo test -p udm-gui`: 2/2 tests PASS (engine state translations, user paths verbatim).
+- MSVC native release build:
+  - `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features`: PASS.
+  - PE Optional Header `SizeOfStackReserve`: confirmed 8,388,608 bytes (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Live Windows GUI verification:
+  - Focused task detail panel smoothly displays existing metadata without inventing fields.
+  - Focus state (`Gui.focused`) is completely independent from multi-selection (`Gui.selected`).
+  - Checkbox toggles, Ctrl+click, Shift+click, Ctrl+A, and Esc never alter or hijack the focused task.
+  - Detail panel is constructed from `g.engine.snapshot()`, retaining state across library tab switches and filter text changes.
+  - Checksum statuses: previews are clearly marked `(preview)` / `(bản xem trước)`; "Verified by engine" ("Đã được engine xác minh") strictly requires `Completed` state and matching expected + computed hashes.
+  - Missing file handling: deleting a completed file triggers an informative error toast rather than silently opening the parent folder.
+  - Close button (`×`) resets focus to None, collapsing panel height to 0 and restoring 100% vertical space to the table.
+  - Full Vietnamese localization tested and visually confirmed with `Be Vietnam Pro` font without any mojibake or layout regressions.
+- Disposition: ACCEPTED. Ready for merge into `main` pending user instruction.
