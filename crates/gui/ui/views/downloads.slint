@@ -53,6 +53,8 @@ component RowCard inherits Rectangle {
     callback open-file(float);
     callback open-folder(float);
     callback toggle-selection(string);
+    callback row-clicked(string, bool, bool);
+    callback request-focus;
 
     // a row stays "hot" while the pointer is on it OR on one of its buttons
     out property <bool> row-hot: hover.has-hover || pause-b.hovered || resume-b.hovered
@@ -153,6 +155,14 @@ component RowCard inherits Rectangle {
 
     hover := TouchArea {
         pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                // Plain click = single select + anchor. Ctrl = toggle.
+                // Shift = range from anchor in displayed order (Rust side).
+                // Action buttons and the checkbox sit above this TouchArea,
+                // so clicks on them do not reach here.
+                root.request-focus();
+                root.row-clicked(root.data.key, event.modifiers.control, event.modifiers.shift);
+            }
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                 root.menu-x = min(hover.mouse-x, root.width - 180px);
                 root.menu-y = min(hover.mouse-y, root.height - 10px);
@@ -417,6 +427,7 @@ export component DownloadsView inherits Rectangle {
     in property <int> selected-count: 0;
     callback fit-column(int) -> length;
     callback toggle-selection(string);
+    callback row-clicked(string, bool, bool);
     callback select-all;
     callback clear-selection;
     callback pause(float);
@@ -444,6 +455,28 @@ export component DownloadsView inherits Rectangle {
     }
     width: 100%; height: 100%; vertical-stretch: 1;
     background: transparent;
+
+    // Keyboard shortcuts for the list only. This scope only receives keys
+    // when it has focus, which row clicks request via request-focus below.
+    // A TextInput in the toolbar keeps its own focus, so Ctrl+A while
+    // typing in a URL/filter field is NOT stolen by the list.
+    // NOTE for Windows compiler check (Darius): Key.Escape is the current
+    // Slint Key namespace; if Slint 1.6 rejects it, use Keys.Escape.
+    list-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.clear-selection();
+                accept
+            } else if (event.modifiers.control && (event.text == "a" || event.text == "A" || event.text == "\u{1}")) {
+                root.select-all();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
 
     scroll := ScrollView {
         x: Theme.pad; y: 10px;
@@ -516,6 +549,8 @@ export component DownloadsView inherits Rectangle {
                     open-file(id) => { root.open-file(id); }
                     open-folder(id) => { root.open-folder(id); }
                     toggle-selection(key) => { root.toggle-selection(key); }
+                    row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
+                    request-focus => { list-scope.focus(); }
                 }
             }
             if root.tasks.length == 0: Text {
