@@ -133,6 +133,8 @@ export component AppWindow inherits Window {
 
     in property <[TaskRow]> tasks;
     callback fit-column(int) -> length;
+    out property <bool> table-needs-scroll-clamp: downloads.needs-scroll-clamp;
+    public function clamp-table-scroll() { downloads.clamp-scroll(); }
     in property <string> measure-text;
     in property <float> measure-font-size: 13;
     out property <length> measured-text-width: column-measure.preferred-width;
@@ -427,7 +429,7 @@ export component AppWindow inherits Window {
                         vertical-stretch: 1;
                         min-height: 0px;
                         clip: true;
-                        DownloadsView {
+                        downloads := DownloadsView {
                             width: 100%;
                             height: 100%;
                             visible: root.view == 0;

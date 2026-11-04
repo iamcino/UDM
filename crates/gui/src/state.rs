@@ -177,6 +177,11 @@ fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
 
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
+    // Slint 1.6 does not clamp ScrollView state when its viewport grows.
+    // Reuse the existing refresh (no extra timer), writing only invalid offsets.
+    if ui.get_table_needs_scroll_clamp() {
+        ui.invoke_clamp_table_scroll();
+    }
 
     // clear an expired toast
     if ui.get_toast() != "" && Instant::now() >= *g.toast_until.borrow() {
