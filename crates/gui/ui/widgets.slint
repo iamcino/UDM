@@ -47,7 +47,7 @@ export component ActionButton inherits Rectangle {
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent-hi : Theme.accent)
         : touch.pressed ? Theme.panel-hi
-        : touch.has-hover ? Theme.chip
+        : touch.has-hover ? Theme.panel-hi
         : transparent;
     border-radius: Theme.radius-sm;
     opacity: root.is-enabled ? 1 : 0.35;
@@ -56,9 +56,9 @@ export component ActionButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         text: root.label;
-        color: root.primary ? white : touch.has-hover && !root.compact ? Theme.text : root.tint;
+        color: root.primary ? white : touch.has-hover ? Theme.text : root.tint;
         font-size: root.compact ? 11px : 12px;
-        font-weight: root.primary ? 600 : 400;
+        font-weight: (root.primary || touch.has-hover) ? 600 : 400;
     }
     touch := TouchArea {
         enabled: root.is-enabled;
