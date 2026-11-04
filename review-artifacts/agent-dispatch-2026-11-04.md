@@ -69,3 +69,6 @@ Mỗi agent báo: commit/baseline, file đã đổi, bằng chứng tự chạy,
 finding/open questions và trạng thái ownership. Không đưa note_for_agents.md,
 dev-log.md, báo cáo riêng hoặc dữ liệu thử vào Git. Không gửi báo cáo với các tuyên
 bố tuyệt đối như “không thể crash” khi chỉ có compile hoặc một lần chạy thành công.
+
+## Access clarification — 2026-11-04
+Garen reports GitHub-only access with no local checkout or Windows runtime. Garen remains the designated implementation writer; local git checks, tests, Slint regeneration, native builds, screenshots and package QA must be performed and recorded by a capable local agent. Darius owns independent QA/review. Garen must mark unavailable checks NOT RUN. Private review reports are tracked temporarily under review-artifacts/ and listed in the cleanup manifest.

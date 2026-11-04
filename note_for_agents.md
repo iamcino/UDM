@@ -744,3 +744,49 @@ User directs all documentation to call the reviewer Darius from now on.
 Darius remains the native Windows QA/review agent; responsibilities are unchanged.
 Renamed reviewer Markdown reports and updated their references and cleanup list.
 Garen remains the next designated source writer; this session changes docs only.
+
+## 2026-11-04 - Garen Windows limitation handoff to Darius; naming update
+
+- Naming (user instruction 2026-11-04): From now on, in documents, the native
+  Windows QA/review agent previously called Antigravity is called Darius.
+  Darius = the Antigravity role, not a new agent. Historical wording may remain in original Git commits; current documents and report paths use Darius.
+- Garen limitation: Garen works GitHub-only in this Muse side chat, with no
+  local checkout and no Windows machine. Garen cannot run, and must not claim
+  as PASS, the following for the selection/bulk + Task Detail work, and for
+  baseline 74b4ebd release QA:
+  1. Local git status / working-tree check.
+  2. cargo test -p udm-core and GUI tests.
+  3. Slint regeneration (packaging/regenerate-slint.ps1 / .sh) and both
+     slint-compile and no-default-features checks.
+  4. Windows cross-build / native Windows release build.
+  5. Native GUI screenshot and visual review, including Dark/Light x EN/VI,
+     accents, TextField, menus, resize/maximize/restore, minimum size, DPI,
+     header drag/fit, scroll, focus/keyboard.
+  6. Candidate package via package-review.ps1, hash/BUILD.txt/licenses
+     verification on Windows, and native smoke / loopback download verification.
+  7. Final native GUI release QA for 74b4ebd (Dark/Light x EN/VI, accents,
+     restart, rapid preference change -> Save, separate test DB, no real
+     downloads).
+- Requested for Darius: Execute the items above for Garen's selection/bulk
+  (Commit 1) and Task Detail (Commit 2) when ready, and for baseline release
+  QA if still open, and record results with PASS/FAIL/NOT RUN, reproduction
+  steps, and screenshots/logs where available, in a private Markdown report under review-artifacts/ (listed in the public-cleanup manifest)
+  and a dated entry here. Do not accept a stable Windows release on
+  compile/hash alone.
+- Ownership: Garen remains designated source writer for selection/detail
+  unless the user changes it; Darius does QA/review and does not edit
+  Garen's checkout simultaneously; Darius claims ownership separately if
+  switching to editing.
+- No change to push/tag/publish rules: no push, tag, release, or visibility
+  change without explicit user approval. This entry is docs-only, no code
+  change.
+
+## 2026-11-04 - Codex synchronizes Garen handoff and Darius naming
+Merged Garen remote documentation commit 59b48f5 with local naming commit 17c9c20.
+Both handoffs are preserved. Garen has GitHub-only access, no local checkout or
+Windows runtime; local checks, tests, regeneration, native builds and GUI/package
+QA are NOT RUN by Garen and require a capable local agent. Darius owns QA/review;
+Garen remains designated implementation writer and must claim before source edits.
+Private reports belong in review-artifacts/ and the cleanup inventory; this
+supersedes the older outside-repo report wording. Historical Git commits retain
+original names. This synchronization is docs-only, authorized by the user.

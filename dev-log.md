@@ -410,3 +410,6 @@ agent edits. No application change or tests/build needed for this docs-only sync
 
 ## 2026-11-04 - Reviewer documentation name
 Use Darius consistently in agent instructions, reports and task packets. Renamed report paths and updated the private cleanup inventory. Documentation only; application tests/build not required.
+
+## 2026-11-04 - Synchronize Garen remote handoff
+Merged remote 59b48f5 with local Darius naming. Preserved Garen access limitations and assigned native verification to Darius; corrected private report location. Documentation only; no application build/tests needed.
