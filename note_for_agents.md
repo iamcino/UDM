@@ -738,3 +738,41 @@ itself; public conversion requires considering Git history, not just tip deletio
 No source code changes. Garen remains next designated source writer, claim first.
 Common credential-pattern scan found no matches in the selected Markdown; this
 is a limited scan, not proof that documents contain no private information.
+
+## 2026-11-04 - Garen Windows limitation handoff to Darius; naming update
+
+- Naming (user instruction 2026-11-04): From now on, in documents, the native
+  Windows QA/review agent previously called Antigravity is called Darius.
+  Darius = the Antigravity role, not a new agent. Historical entries above are
+  left unchanged to preserve history; new entries and future documents should
+  use Darius.
+- Garen limitation: Garen works GitHub-only in this Muse side chat, with no
+  local checkout and no Windows machine. Garen cannot run, and must not claim
+  as PASS, the following for the selection/bulk + Task Detail work, and for
+  baseline 74b4ebd release QA:
+  1. Local git status / working-tree check.
+  2. cargo test -p udm-core and GUI tests.
+  3. Slint regeneration (packaging/regenerate-slint.ps1 / .sh) and both
+     slint-compile and no-default-features checks.
+  4. Windows cross-build / native Windows release build.
+  5. Native GUI screenshot and visual review, including Dark/Light x EN/VI,
+     accents, TextField, menus, resize/maximize/restore, minimum size, DPI,
+     header drag/fit, scroll, focus/keyboard.
+  6. Candidate package via package-review.ps1, hash/BUILD.txt/licenses
+     verification on Windows, and native smoke / loopback download verification.
+  7. Final native GUI release QA for 74b4ebd (Dark/Light x EN/VI, accents,
+     restart, rapid preference change -> Save, separate test DB, no real
+     downloads).
+- Requested for Darius: Execute the items above for Garen's selection/bulk
+  (Commit 1) and Task Detail (Commit 2) when ready, and for baseline release
+  QA if still open, and record results with PASS/FAIL/NOT RUN, reproduction
+  steps, and screenshots/logs where available, in a report outside the repo
+  and a dated entry here. Do not accept a stable Windows release on
+  compile/hash alone.
+- Ownership: Garen remains designated source writer for selection/detail
+  unless the user changes it; Darius does QA/review and does not edit
+  Garen's checkout simultaneously; Darius claims ownership separately if
+  switching to editing.
+- No change to push/tag/publish rules: no push, tag, release, or visibility
+  change without explicit user approval. This entry is docs-only, no code
+  change.
