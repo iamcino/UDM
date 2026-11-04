@@ -68,11 +68,11 @@ tiết hóa thành test/acceptance checklist trong review và implementation.
 
 ## Trình tự làm việc tiếp theo
 
-1. Codex review độc lập cf281bc (engine) và 42791f5 (GUI) do Antigravity viết.
+1. Codex review độc lập cf281bc (engine) và 42791f5 (GUI) do Darius viết.
 2. Ghi finding có vị trí source, mức ảnh hưởng và bằng chứng; tách lời tác giả
    báo cáo với điều reviewer đã xác minh. Chưa xem “57 tests pass” là nghiệm thu.
-3. Codex xử lý phần engine/checkpoint/lifecycle khó theo finding. Antigravity
-   review code do Codex viết; Antigravity có thể nhận phần UI/i18n/theme/tray
+3. Codex xử lý phần engine/checkpoint/lifecycle khó theo finding. Darius
+   review code do Codex viết; Darius có thể nhận phần UI/i18n/theme/tray
    được phân phạm vi rõ sau khi bàn giao ownership. Chỉ một agent chỉnh source.
 4. Dùng Qwen phản biện proposal cụ thể khi cần, chủ dự án chuyển tài liệu.
 5. Tiếp tục local-first; không push nếu chưa có yêu cầu trực tiếp.

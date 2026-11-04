@@ -1,4 +1,4 @@
-# Independent review — Antigravity engine and GUI commits
+# Independent review — Darius engine and GUI commits
 
 Reviewer: Codex. Date: 2026-11-04.
 Commits: cf281bc (engine), 42791f5 (GUI). Baseline: 2b4f9f0.
@@ -120,10 +120,10 @@ reviewed commits. Rebuilt debug executable is only a review artifact.
 ## Handoff
 
 Codex owns the difficult engine correctness follow-up (R1, core ownership in
-R2, and checkpoint/lifecycle concerns). Antigravity can handle bounded GUI
+R2, and checkpoint/lifecycle concerns). Darius can handle bounded GUI
 layout R4 and menu-state restrictions after source ownership is handed over.
 R3 is small but should follow an explicit recovery policy. Respect one writer
-at a time. Codex-authored code must be reviewed by Antigravity before acceptance;
-Antigravity-authored changes are reviewed by Codex. The user transfers handoffs.
+at a time. Codex-authored code must be reviewed by Darius before acceptance;
+Darius-authored changes are reviewed by Codex. The user transfers handoffs.
 
 Repository clean at 42791f5, main ahead origin/main 2. No new commit or push.

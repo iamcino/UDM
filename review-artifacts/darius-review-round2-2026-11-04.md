@@ -108,5 +108,5 @@ manifest is not certified (failure still warns and continues).
 
 Original findings now have targeted passing tests, but full ownership/response
 invariants remain open. Codex should own R5/R6/R7 core design and fixes, with
-Antigravity reviewing Codex-authored changes. R8 is smaller but requires an
+Darius reviewing Codex-authored changes. R8 is smaller but requires an
 explicit persisted retry semantics decision. One source writer at a time.

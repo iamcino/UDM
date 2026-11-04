@@ -1,8 +1,8 @@
-# Input alignment and download columns — Antigravity handoff
+# Input alignment and download columns — Darius handoff
 
 Author: Codex. Commits bce2f14 +21de40f, based on9aff078. Local only, no push.
 User specifically requested the four misaligned controls, stronger columns,
-divider resizing and double-click fit. Independent Antigravity review pending.
+divider resizing and double-click fit. Independent Darius review pending.
 
 ## Changes
 
@@ -89,7 +89,7 @@ follow-up rather than claiming every input method is supported.
 ## Final handoff artifact and native smoke
 
 HEAD: `21de40f767d00b2941fa0507658d109d9919140f`, clean main ahead origin11,
-no push. Codex source ownership released; Antigravity may begin independent review.
+no push. Codex source ownership released; Darius may begin independent review.
 
 Final native MSVC release build PASS,10m21s, exit0. Log:
 columns-final-windows-build.log. Packaging rechecked the build (cached0.64s) and

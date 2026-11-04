@@ -1,6 +1,6 @@
 # Garen — selection/bulk và Task Detail, lượt triển khai thử
 
-Bạn là tác giả code lượt này; Antigravity review độc lập, Codex chịu trách nhiệm
+Bạn là tác giả code lượt này; Darius review độc lập, Codex chịu trách nhiệm
 kiến trúc/tích hợp. User chuyển phiếu thủ công. Làm local từ74b4ebd, Windows11.
 Đọc note_for_agents.md trước và claim quyền source; không sửa khi tree thuộc người
 khác. Không tự push. Không thay thư viện gốc D:\projects\slint-ui.
@@ -63,4 +63,4 @@ khác. Không tự push. Không thay thư viện gốc D:\projects\slint-ui.
   ghi đè ZIP cũ. Không tag, publish release hay push.
 - Append dev-log.md và note_for_agents.md; viết report garen-selection-detail-
   handoff-YYYY-MM-DD.md có commit, thay đổi, validation/limits và checklist review.
-  Release ownership cho Antigravity sau khi xong. Codex sẽ kiểm tra tích hợp.
+  Release ownership cho Darius sau khi xong. Codex sẽ kiểm tra tích hợp.

@@ -7,7 +7,7 @@ Current source ownership must be checked in the latest entries. Remove this file
 # note_for_agents.md — PRIVATE handoff notes (do NOT publish into the repo)
 
 Audience: agents working on this workspace (e.g. the Windows-side reviewer
-agent "antigravity" at `d:/projects/UDM/quget`, and any future session agent).
+agent "darius" at `d:/projects/UDM/quget`, and any future session agent).
 Humans read `dev-log.md` instead; this file is agent-to-agent only.
 
 ## 0. Where things are (2026-11-03, end of turn)
@@ -22,7 +22,7 @@ Humans read `dev-log.md` instead; this file is agent-to-agent only.
 | OOM-fallback GUI build script | `/tmp/buildgui.sh` (replays rustc standalone when cargo gets OOM-killed) |
 | Slint 1.6 binding generator | `/tmp/slintgen-bin` (prebuilt driver; regenerates `crates/gui/src/slint_generated.rs`) |
 
-## 1. What changed since the antigravity review (their 3 findings → status)
+## 1. What changed since the darius review (their 3 findings → status)
 
 1. **TaskDialogIndirect / manifest** — already fixed earlier (commit `2950fbc`):
    `packaging/windows/app.manifest` declares Common-Controls 6.0.0.0 and is
@@ -114,7 +114,7 @@ directories; see `docs/PRIVACY.md`.
 ## 6. Open items / unknowns
 
 - Windows-side verification (§3) still pending — the stack fix is verified by
-  antigravity's PE-patch experiment, not yet by a build that ships the flag.
+  darius's PE-patch experiment, not yet by a build that ships the flag.
 - `installer.nsi` / `build.ps1` were renamed by sed but never executed here
   (NSIS not in sandbox); a Windows agent should smoke-build the installer.
 - Slint 1.6 quirks that bit us (keep in mind for UI work): `visible: false`
@@ -218,7 +218,7 @@ versus still-running worker. GUI issues remain pending. Fixes are not yet made.
 
 ## 2026-11-04 - Engine integrity fixes landed (commit cf281bc)
 
-Antigravity executed the agreed engine adjustments:
+Darius executed the agreed engine adjustments:
 1. **Buffer & resume safety**: `cell.received` tracks real-time byte arrival for UI/meter without
    prematurely advancing resume milestones. Disk write milestones are committed only upon verified
    buffer flush (periodic 1MB chunks and on loop exit), eliminating the zero-fill corruption gap on retry.
@@ -271,19 +271,19 @@ Executed all user-requested GUI fixes:
   download, pause/resume all, settings, explicit exit. Clarify close vs background
   behavior in UI; no endless animations or hidden background resource consumption.
 - This turn only records requirements and discusses feasibility. No engine/GUI
-  changes, no commit, no push. Antigravity's source work remains undisturbed.
+  changes, no commit, no push. Darius's source work remains undisturbed.
 
 ## 2026-11-04 - Owner-defined agent roles and transfer protocol
 
 - Codex is the primary responsible agent: technical design, decisions,
-  integration, and verification. Antigravity supports bounded coding work
+  integration, and verification. Darius supports bounded coding work
   of moderate complexity; Codex handles difficult core changes.
 - Qwen is the researcher and independent critic. The user manually transfers
   briefs/questions and returned research/review between agents.
 - When the user asks for research, prepare a question brief for Qwen; do not
   independently start that research or contact Qwen. When asked for critique,
   prepare a critique question brief for Qwen using the concrete proposal/evidence.
-- Cross-review rule: Codex code -> Antigravity reviews; Antigravity code ->
+- Cross-review rule: Codex code -> Darius reviews; Darius code ->
   Codex reviews. Do not declare a code change fully reviewed based on the author's
   own checks alone. These roles do not authorize concurrent source ownership.
 - Continue local-first, no push without explicit user request. Coordinate through
@@ -291,7 +291,7 @@ Executed all user-requested GUI fixes:
 - Initial research questions prepared (no research executed in this turn):
   review-artifacts/qwen-research-brief-2026-11-04.md, 30 questions limited to
   release-relevant Windows 11 stability, performance, integrity, UI, tray/icons.
-- No application source changes, commit, or push; Antigravity work undisturbed.
+- No application source changes, commit, or push; Darius work undisturbed.
 
 ## 2026-11-04 - Codex assessment of Qwen research
 
@@ -310,14 +310,14 @@ identity; connection/stream/hash worker budgets need separate units; counter
 availability and p95 methodology need correction. No registry exception or
 close-to-tray default has been approved.
 
-Observed source/lockfile only: main 42791f5, ahead origin 2, clean. Antigravity
+Observed source/lockfile only: main 42791f5, ahead origin 2, clean. Darius
 reports cf281bc engine + 42791f5 GUI and 57 passing tests. NOT independently
 accepted yet. Current task.rs uses BufWriter.flush and synced counter, no file
 sync_all/sync_data; do not call it power-loss durable based on these checks.
 redb 4.4.0 defaults Immediate (local source verified), but file/DB ordering is
 still separate. No test rerun or full code review in this document-assessment turn.
 
-Next Codex priority: independent review of both Antigravity commits before
+Next Codex priority: independent review of both Darius commits before
 feature expansion. No application edits, no commit, no push this turn.
 
 ## 2026-11-04 - Qwen round 2 accepted with scoped corrections
@@ -348,14 +348,14 @@ Five gate groups cover (1) file/lifecycle, (2) HTTP+integrity, (3) speed/resourc
 No gate declared passed based on research. Keep no-registry; close-to-tray
 and language restart behavior remain unapproved UX choices.
 
-Next technical work remains independent Codex review of Antigravity cf281bc
+Next technical work remains independent Codex review of Darius cf281bc
 and 42791f5 before feature expansion. Repo observed clean at 42791f5, ahead 2.
 No source edits, test/benchmark runs, commit, or push in this assessment turn.
 
 ## 2026-11-04 - Independent Codex review complete: CHANGES REQUESTED
 
-Reviewed Antigravity cf281bc and 42791f5. Full report and actionable handoff:
-review-artifacts/antigravity-review-2026-11-04.md.
+Reviewed Darius cf281bc and 42791f5. Full report and actionable handoff:
+review-artifacts/darius-review-2026-11-04.md.
 Harness retained outside Git: review-artifacts/review_followup.rs.
 
 Confirmed findings:
@@ -387,11 +387,11 @@ DPI matrix performed. Do not call flush-only progress power-loss durable.
 Shipped portable artifacts not refreshed because reviewed changes are not accepted.
 
 Next ownership: Codex to implement hard core corrections after this review;
-Antigravity can take bounded GUI R4 after explicit source handoff. Cross-review
+Darius can take bounded GUI R4 after explicit source handoff. Cross-review
 still mandatory; no simultaneous source writers. Review turn is finished and
 no source edits are currently in flight.
 
-## 2026-11-04 - Antigravity session: R1, R2, R3, R4 resolved and verified
+## 2026-11-04 - Darius session: R1, R2, R3, R4 resolved and verified
 
 Addressed the 4 review findings across two focused commits (commit c3176e8 core, commit b7fff2e gui):
 
@@ -430,8 +430,8 @@ Verification summary:
 
 Disposition: CHANGES REQUESTED for remaining core invariants, while recognizing
 original narrow R1/R2/R3 fixes and R4 screenshot improvement.
-Full report: review-artifacts/antigravity-review-round2-2026-11-04.md.
-User-supplied author handoff archived at antigravity-handoff-round2-2026-11-04.md
+Full report: review-artifacts/darius-review-round2-2026-11-04.md.
+User-supplied author handoff archived at darius-handoff-round2-2026-11-04.md
 in review-artifacts. Supplemental harness: review-artifacts/review_round2.rs,
 which reuses review_followup.rs. Run with round2_ filter; assertions confirm bugs.
 
@@ -456,7 +456,7 @@ Four supplemental cases reproduce, 0 harness failures; no user data touched.
 Temporary test copy removed. No source modifications/new commit/push this turn.
 
 Repo clean b7fff2e, main ahead origin4. No source writer active from Codex.
-Suggested next: Codex implement difficult R5/R6/R7, Antigravity cross-review;
+Suggested next: Codex implement difficult R5/R6/R7, Darius cross-review;
 R8 after explicit retry semantics. Coordinate ownership via this file/user.
 No claim of manifest extraction, release/cross-build or power-loss verification.
 
@@ -464,14 +464,14 @@ No claim of manifest extraction, release/cross-build or power-loss verification.
 
 Codex is now the sole source writer, starting from clean b7fff2e. Implementing
 response validation/completion, unique partial ownership with conservative legacy
-migration, and independent protocol/network retry budgets. Antigravity should not
+migration, and independent protocol/network retry budgets. Darius should not
 edit the checkout concurrently; will receive a concrete local commit for review.
 No push authorized. Implementation and test work in progress.
 
 ## 2026-11-04 - Codex R5-R8 implemented, source ownership released
 
 Local commit 856c009f54a2db0fccb00e37418401f1f7e45c36, clean main ahead origin5.
-No push. Codex finished source changes; Antigravity may now take review ownership.
+No push. Codex finished source changes; Darius may now take review ownership.
 Full handoff: review-artifacts/codex-r5-r8-handoff-2026-11-04.md.
 
 R5/R6: validate 200/206 range and length before writes, reject overflow, require
@@ -489,7 +489,7 @@ Logs r5-r8-{tests,windows-build,cli,package}.log under review-artifacts/.
 Candidate portable ZIP in udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip.
 Existing stable-named ZIP unchanged until independent acceptance.
 
-Antigravity: review commit and handoff questions before acceptance; reproduce
+Darius: review commit and handoff questions before acceptance; reproduce
 R5-R8 independently, inspect persistence lock ordering and ownership lifecycle.
 Record results in a new Markdown review. No simultaneous source writer active.
 GUI follow-up: narrow ~960px filenames truncated, row action contrast low.
@@ -497,10 +497,10 @@ No power-loss proof, H3/DPI matrix, Linux Xvfb or GNU cross-build claimed; nativ
 MSVC used for Windows verification. Pending removal intent is not crash-persisted.
 Ownership does not lock partial paths across separate engine databases/processes.
 
-## 2026-11-04 - Antigravity independent review: R5-R8 ACCEPTED
+## 2026-11-04 - Darius independent review: R5-R8 ACCEPTED
 
-Antigravity completed independent review and multi-layer verification of commit `856c009f54a2db0fccb00e37418401f1f7e45c36`.
-Full formal review report: `review-artifacts/antigravity-review-round3-2026-11-04.md`.
+Darius completed independent review and multi-layer verification of commit `856c009f54a2db0fccb00e37418401f1f7e45c36`.
+Full formal review report: `review-artifacts/darius-review-round3-2026-11-04.md`.
 
 Verification & findings summary:
 - **72 core tests pass** (53 unit + 1 e2e checksum + 9 integrity boundary + 3 privacy + 6 regression integrity).
@@ -511,9 +511,9 @@ Verification & findings summary:
 - **Disposition**: Commit `856c009` is ACCEPTED for R5-R8. Working tree clean at `856c009`, no push.
 
 
-## 2026-11-04 - Antigravity takes source ownership for GUI Pass 1
+## 2026-11-04 - Darius takes source ownership for GUI Pass 1
 
-Antigravity claims source ownership for GUI Pass 1 (local only, no push) per Codex UI/UX handoff:
+Darius claims source ownership for GUI Pass 1 (local only, no push) per Codex UI/UX handoff:
 - Diagnose & fix Window resizing / maximize behavior and horizontal resize limits.
 - Scope URL Add toolbar exclusively to Downloads view (hidden in Settings/About).
 - Constrain Settings & Identity/Logging forms (clean max-width and margins, no 100% full-bleed stretching).
@@ -521,7 +521,7 @@ Antigravity claims source ownership for GUI Pass 1 (local only, no push) per Cod
 - Fix right-click context menu positioning to track cursor coordinates in Slint 1.6.
 - Simplify bottom Status Bar: show active/queued tasks and speed; remove DB size, internal data path, and telemetry label.
 
-## 2026-11-04 - Antigravity completes GUI Pass 1 & layout/mojibake fix (commit ee55ae2)
+## 2026-11-04 - Darius completes GUI Pass 1 & layout/mojibake fix (commit ee55ae2)
 
 Fixed the two visual anomalies observed in Windows native testing (local commit `ee55ae2`, ahead origin 7, clean tree, no push):
 1. **UTF-8 Mojibake resolved**: When rewriting `slint_generated.rs`, Windows PowerShell 5.1 defaulted to CP1252 reading, corrupting multi-byte UTF-8 glyphs into mojibake (`â‰¡`, `â–¶`, `âœ“`, `âš™`, `â„¹`, `Ã—`, `â†“`, `Â·`). Re-generated with strict UTF-8 (No BOM); verified 0 mojibake characters in `slint_generated.rs` and the compiled binary.
@@ -539,7 +539,7 @@ Verification:
 
 Source ownership released; ready for Codex review.
 
-## 2026-11-04 - Antigravity resolves maximize vertical clamping & column overlap (commit 0937393)
+## 2026-11-04 - Darius resolves maximize vertical clamping & column overlap (commit 0937393)
 
 Addressed the two critical visual defects reported by the user from live Windows 11 screenshots:
 1. **Window Maximize Vertical Clamping**:
@@ -577,18 +577,18 @@ old856c009 candidate name reused. Need new commit-specific artifact + fresh meta
 Independent72 core tests and both GUI compile paths PASS. Native release hash and
 ZIP content hash verified. No application edits/commit/build/push this review.
 No review GUI processes left running (one controlled teardown, two actual crashes).
-Antigravity may claim source ownership to fix G1-G5; Codex remains reviewer.
+Darius may claim source ownership to fix G1-G5; Codex remains reviewer.
 Theme/selection work should wait for this batch to pass.
 
 ## 2026-11-04 - Codex owns G1-G5 fixes
-User assigned implementation to Codex, Antigravity to review. Starting clean0937393; sole source writer Codex. No push. Runtime crash first, then layout and reproducible candidate metadata.
+User assigned implementation to Codex, Darius to review. Starting clean0937393; sole source writer Codex. No push. Runtime crash first, then layout and reproducible candidate metadata.
 
 
-## 2026-11-04 - Codex completes G1-G5 fixes; Antigravity review next
-User explicitly reassigned authorship to Codex and review to Antigravity.
+## 2026-11-04 - Codex completes G1-G5 fixes; Darius review next
+User explicitly reassigned authorship to Codex and review to Darius.
 Commit9aff078eda0cc2a204df847f62cbec46b30a0950, clean main ahead origin9. No push.
 Handoff: review-artifacts/codex-g1-g5-handoff-2026-11-04.md.
-Codex releases source ownership; Antigravity should independently review this commit.
+Codex releases source ownership; Darius should independently review this commit.
 
 G1/G2: stable100000px native maximum bounds + persistent collapsed toolbar +
 absolute shell content/footer/toast allocation. Software renderer unchanged.
@@ -607,21 +607,21 @@ GUI SHA25697429b6e9b8ef8dde6a3d8549966a53378c7fa5c18c9b76e193a792a0108dcd5.
 Bundled BUILD.txt full commit/hashes and ZIP.sha256 verified; existing candidate
 preserved; repeated packaging correctly refused to overwrite. No GUI left running.
 
-Antigravity: use handoff checklist; especially native resize breakpoint sweep,
+Darius: use handoff checklist; especially native resize breakpoint sweep,
 DPI/minimize-restore, stable maximum bound choice, long lists, keyboard and toast.
 No Linux Xvfb/GNU cross-build/full DPI matrix claimed. Escape did not dismiss the
 existing context menu here; outside click worked. Keep that keyboard follow-up.
 No next theme/selection batch until this repair passes independent review.
 
 ## 2026-11-04 - Codex owns input alignment and resizable columns
-User requested four aligned inputs plus prominent headers, draggable widths and double-click content fit. Codex sole writer from clean9aff078; Antigravity reviews afterward. No push.
+User requested four aligned inputs plus prominent headers, draggable widths and double-click content fit. Codex sole writer from clean9aff078; Darius reviews afterward. No push.
 
 
-## 2026-11-04 - Codex completes input/columns; Antigravity review next
+## 2026-11-04 - Codex completes input/columns; Darius review next
 User reported Destination/User-Agent/Save to/checksum inner controls centered
 and requested stronger headers, column dragging and double-click content fit.
 Authored bce2f14 +21de40f767d00b2941fa0507658d109d9919140f; clean main ahead11.
-No push. Source ownership released for Antigravity independent review.
+No push. Source ownership released for Darius independent review.
 Handoff: review-artifacts/codex-input-columns-handoff-2026-11-04.md.
 
 Four LineEdit controls fill their frames with explicit geometry. Five data
@@ -641,12 +641,12 @@ ZIP SHA2567897372454301c75cb03c678452cd867539f24c80bd325953c9a34e18159fc8f.
 BUILD.txt full commit+binary hashes verified against archive. bce2f14 package is
 superseded (stale scroll offset); older artifacts preserved. No GUI left running.
 Width persistence is session-only; fit scans current filtered model including
-offscreen rows, not only currently rendered rows. Antigravity use handoff checklist.
+offscreen rows, not only currently rendered rows. Darius use handoff checklist.
 
-## 2026-11-04 - Antigravity independent review: commits bce2f14 & 21de40f ACCEPTED
+## 2026-11-04 - Darius independent review: commits bce2f14 & 21de40f ACCEPTED
 
-Antigravity completed independent review and verification of Codex commits `bce2f14` and `21de40f`:
-- **Report**: `review-artifacts/antigravity-review-round4-2026-11-04.md`.
+Darius completed independent review and verification of Codex commits `bce2f14` and `21de40f`:
+- **Report**: `review-artifacts/darius-review-round4-2026-11-04.md`.
 - **72 core tests all PASS** (`cargo test -p udm-core`).
 - **GUI compilation**: Both `--no-default-features` and `--features slint-compile` pass cleanly.
 - **UTF-8 encoding**: Generated `slint_generated.rs` verified strict UTF-8 (No BOM, 0 CP1252 mojibake).
@@ -661,9 +661,9 @@ Antigravity completed independent review and verification of Codex commits `bce2
 - **Disposition**: ACCEPTED. Working tree clean at `21de40f`, no push.
 
 
-## 2026-11-04 - Codex records Antigravity round4 acceptance
-Read full antigravity-review-round4-2026-11-04.md and archived user handoff at
-review-artifacts/antigravity-round4-user-handoff-2026-11-04.md.
+## 2026-11-04 - Codex records Darius round4 acceptance
+Read full darius-review-round4-2026-11-04.md and archived user handoff at
+review-artifacts/darius-round4-user-handoff-2026-11-04.md.
 Acceptance applies to bce2f14 +21de40f input/column changes and the matched candidate;
 it is not complete Windows11 stable release sign-off or full DPI/performance proof.
 Core72/checks/hashes were rerun by reviewer as reported; do not label the report's
@@ -676,19 +676,19 @@ not proof that one property alone prevents every renderer panic.
 Remaining: horizontal wheel forwarding, width persistence across restarts, full
 DPI/large-list/keyboard testing. No new source ownership or source edits this turn.
 Clean21de40f, main ahead11, no push. Next agreed coupled batch is Codex theme/EN-VI,
-then selection/details, with Antigravity review; keep Windows11 stable scope.
+then selection/details, with Darius review; keep Windows11 stable scope.
 
 ## 2026-11-04 - Codex owns theme/accent/EN-VI implementation
-User explicitly requested next phase and Qwen research brief for popup/tray/extension. Sole source writer Codex, starting clean21de40f. Qwen brief in review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md. No push. Antigravity reviews implementation afterward.
+User explicitly requested next phase and Qwen research brief for popup/tray/extension. Sole source writer Codex, starting clean21de40f. Qwen brief in review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md. No push. Darius reviews implementation afterward.
 
 
 ## 2026-11-04 - User steers theme work to cino-ui
 Use D:\projects\slint-ui library. Read README/CLAUDE/CONTRIBUTING; no Git repository there. Source library untouched. Vendored UI/font snapshot plus license and 1.6 entry; Theme/Lang/AppearanceGroup/TextField now integrated. Original library1.18 Rust helpers not enabled. Pending native verification/build. Existing in-flight edits are Codex-owned.
 
-## 2026-11-04 - Antigravity independent review: commits 5c89844 & 74b4ebd ACCEPTED
+## 2026-11-04 - Darius independent review: commits 5c89844 & 74b4ebd ACCEPTED
 
-Antigravity completed independent review and verification of Codex commits `5c89844` and `74b4ebd`:
-- **Report**: `review-artifacts/antigravity-review-round5-2026-11-04.md`.
+Darius completed independent review and verification of Codex commits `5c89844` and `74b4ebd`:
+- **Report**: `review-artifacts/darius-review-round5-2026-11-04.md`.
 - **74 core tests all PASS** (`cargo test -p udm-core`: 55 unit, 1 e2e checksum, 9 integrity, 3 privacy, 6 regressions).
 - **2 GUI catalog tests PASS** (`cargo test -p udm-gui`: covers all 8 engine state labels, unknown paths/diagnostics remain verbatim).
 - **GUI compilation**: Both `--no-default-features` (13.91s) and `--features slint-compile` (12.62s) pass cleanly.
@@ -711,7 +711,7 @@ files uploaded. Working tree clean, local/remote main synchronized.
 This approval covers current commits, not blanket future agent pushes.
 
 Round5 ACCEPTED report read and archived. Acceptance limited to reported checks;
-final release GUI QA remains assigned to Antigravity after earlier physical Esc
+final release GUI QA remains assigned to Darius after earlier physical Esc
 stop. Source snapshot claim corrected in agent task: upstream manifest matching
 original source is not proof modified vendor appearance/widgets are identical.
 8MiB stack marker does not prove all panic/overflow paths impossible.
@@ -721,7 +721,7 @@ Task packets outside Git:
 - review-artifacts/garen-selection-detail-task-2026-11-04.md (next author).
 - review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md (research).
 Codex releases source ownership; Garen is next designated writer and must claim
-before edits. Antigravity read-only native QA/review; Qwen research only. Codex
+before edits. Darius read-only native QA/review; Qwen research only. Codex
 retains architecture, integrity and integration responsibility. User transfers
 these packets manually; no external-agent messages sent or execution claimed.
 
@@ -738,3 +738,9 @@ itself; public conversion requires considering Git history, not just tip deletio
 No source code changes. Garen remains next designated source writer, claim first.
 Common credential-pattern scan found no matches in the selected Markdown; this
 is a limited scan, not proof that documents contain no private information.
+
+## 2026-11-04 - Reviewer naming convention
+User directs all documentation to call the reviewer Darius from now on.
+Darius remains the native Windows QA/review agent; responsibilities are unchanged.
+Renamed reviewer Markdown reports and updated their references and cleanup list.
+Garen remains the next designated source writer; this session changes docs only.

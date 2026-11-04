@@ -93,9 +93,9 @@ binary hashes and manifest together. Do not promote this ZIP to stable.
   workflow remain unverified because Settings crashes. No new release build was
   run; reviewed author-provided native release by matching its hash.
 - Source of supplied handoff archived as
-  `antigravity-gui-pass1-handoff-2026-11-04.md`.
+  `darius-gui-pass1-handoff-2026-11-04.md`.
 
-Antigravity should claim source ownership, address G1 first, then G2-G5 in focused
+Darius should claim source ownership, address G1 first, then G2-G5 in focused
 local commits, regenerate Slint by raw UTF-8-safe copy and repeat native scenarios.
 Codex will review the corrected implementation. Do not start the next coupled
 theme/selection batch until these regressions are resolved.

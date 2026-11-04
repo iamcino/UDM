@@ -1,7 +1,7 @@
-# Antigravity Independent Review: Round 3 (Codex Commit `856c009` — R5–R8)
+# Darius Independent Review: Round 3 (Codex Commit `856c009` — R5–R8)
 
 **Date**: 2026-11-04
-**Reviewer**: Antigravity (Independent Reviewer Agent)
+**Reviewer**: Darius (Independent Reviewer Agent)
 **Author**: Codex
 **Target Commit**: `856c009f54a2db0fccb00e37418401f1f7e45c36` (`fix(engine): validate completion and protect partial ownership`)
 **Status**: **ACCEPTED / PASS** (All findings R5–R8 resolved; candidate ready for integration testing)
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-Antigravity performed an independent code inspection, architectural concurrency review, unit & integration test verification, and live Windows system testing of Codex's implementation for findings **R5–R8**.
+Darius performed an independent code inspection, architectural concurrency review, unit & integration test verification, and live Windows system testing of Codex's implementation for findings **R5–R8**.
 
 Key findings:
 1. **Integrity Boundaries (R5 & R6)**: Strict typed response validation (`validate_response`) and EOF requirement before `done = len` completely eliminate false completion after malformed range headers, range misalignments, or trailing worker/protocol errors.

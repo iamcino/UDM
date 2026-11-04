@@ -1,6 +1,6 @@
 # Codex implementation handoff: R5-R8
 
-Status: implementation complete; independent Antigravity review pending. Local only.
+Status: implementation complete; independent Darius review pending. Local only.
 
 ## Changes to review
 

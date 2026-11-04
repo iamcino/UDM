@@ -1,6 +1,6 @@
 # Independent Review Report: Round 5 (cino-ui Theme & Runtime EN-VI Integration)
 
-- **Reviewer**: Antigravity (Independent Reviewer)
+- **Reviewer**: Darius (Independent Reviewer)
 - **Author**: Codex
 - **Evaluated Commits**: `5c89844` (*feat(gui): integrate cino-ui appearance and runtime EN-VI*) and `74b4ebd` (*test(gui): cover engine state labels in Vietnamese catalog*)
 - **Base Commit**: `21de40f`

@@ -9,12 +9,12 @@ of Git. The source/application licenses and ordinary public docs remain public-s
    [note_for_agents.md](note_for_agents.md). Check git status before editing.
 2. Read [agent dispatch](review-artifacts/agent-dispatch-2026-11-04.md).
    Garen is the next designated implementation writer and must claim ownership;
-   Antigravity reviews, Qwen researches, Codex coordinates/integrates. Only one
+   Darius reviews, Qwen researches, Codex coordinates/integrates. Only one
    source writer at a time. These documents do not prove an external agent started.
 3. Garen: [selection/detail task](review-artifacts/garen-selection-detail-task-2026-11-04.md).
    Qwen: [popup/tray/extension research](review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md).
 4. Latest accepted code baseline:74b4ebd. See
-   [round5 review](review-artifacts/antigravity-review-round5-2026-11-04.md) and
+   [round5 review](review-artifacts/darius-review-round5-2026-11-04.md) and
    [author handoff](review-artifacts/codex-cino-theme-handoff-2026-11-04.md).
    The final native GUI release QA remains an explicit task; acceptance of tests,
    hashes and source inspection is not complete stable-release sign-off.

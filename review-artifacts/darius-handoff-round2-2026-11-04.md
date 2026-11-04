@@ -1,5 +1,5 @@
 Analyzed note_for_agents.md:L1-386
-Analyzed antigravity-review-2026-11-04.md:L1-129
+Analyzed darius-review-2026-11-04.md:L1-129
 Analyzed review_followup.rs:L1-150
 Analyzed task.rs:L100-160
 Analyzed task.rs:L60-105
@@ -14,7 +14,7 @@ Analyzed mod.rs:L750-780
 Analyzed mod.rs:L1030-1080
 Analyzed note_for_agents.md:L1-100
 Analyzed note_for_agents.md:L280-386
-Analyzed antigravity-review-2026-11-04.md:L1-129
+Analyzed darius-review-2026-11-04.md:L1-129
 Analyzed review_followup.rs:L1-150
 Analyzed task.rs:L570-680
 Analyzed task.rs:L500-575
@@ -243,9 +243,9 @@ Ran check image size · Exited with code 1
 Ran check image size
 Ran get primary screen bounds
 Ran check exe timestamp
-Analyzed antigravity-review-2026-11-04.md:L129
-Analyzed antigravity-review-2026-11-04.md:L80-128
-Analyzed antigravity-review-2026-11-04.md:L40-79
+Analyzed darius-review-2026-11-04.md:L129
+Analyzed darius-review-2026-11-04.md:L80-128
+Analyzed darius-review-2026-11-04.md:L40-79
 Edited app.slint
 Analyzed downloads.slint:L130-285
 Analyzed downloads.slint:L350-413
@@ -441,7 +441,7 @@ Analyzed note_for_agents.md:L360-386
 Edited note_for_agents.md
 Ran final git status check
 
-Đã hoàn thành toàn bộ các yêu cầu từ user và khắc phục triệt để 4 finding từ báo cáo review độc lập của Codex ([`antigravity-review-2026-11-04.md`](file:///d:/projects/UDM/review-artifacts/antigravity-review-2026-11-04.md)), tuân thủ nghiêm ngặt quy ước tại [AGENTS.md](file:///d:/projects/UDM/AGENTS.md) và ghi nhận cập nhật vào [note_for_agents.md](file:///d:/projects/UDM/note_for_agents.md).
+Đã hoàn thành toàn bộ các yêu cầu từ user và khắc phục triệt để 4 finding từ báo cáo review độc lập của Codex ([`darius-review-2026-11-04.md`](file:///d:/projects/UDM/review-artifacts/darius-review-2026-11-04.md)), tuân thủ nghiêm ngặt quy ước tại [AGENTS.md](file:///d:/projects/UDM/AGENTS.md) và ghi nhận cập nhật vào [note_for_agents.md](file:///d:/projects/UDM/note_for_agents.md).
 
 ---
 
@@ -499,7 +499,7 @@ Ran final git status check
    - Đã tái tạo [`crates/gui/src/slint_generated.rs`](file:///d:/projects/UDM/udm/crates/gui/src/slint_generated.rs).
    - Kiểm tra thành công cả hai nhánh: `--features slint-compile` và `--no-default-features` (exit 0).
 3. **Nghiệm thu trực quan trên Windows 11 thực tế**:
-   - File ảnh chụp màn hình thực tế: [`screenshot-hover-verified.png`](file:///C:/Users/iamci/.gemini/antigravity/brain/d194ae5a-dd69-480a-91c3-79629a566b1d/screenshot-hover-verified.png).
+   - File ảnh chụp màn hình thực tế: [`screenshot-hover-verified.png`](file:///C:/Users/iamci/.gemini/darius/brain/d194ae5a-dd69-480a-91c3-79629a566b1d/screenshot-hover-verified.png).
    - Đã cập nhật ảnh deliverable tại [`udm-artifacts/preview-downloads-table.png`](file:///d:/projects/UDM/udm-artifacts/preview-downloads-table.png).
    - Cả 3 nút [Open], [Folder], [×] đều hiển thị rõ ràng, không bị che khuất hay đè lên nhau.
 4. **Trạng thái Git & Tài liệu**:

@@ -28,7 +28,7 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
   4. `dev-log.md` entry appended;
   5. `note_for_agents.md` updated (state, open items, requested verifications);
   6. working tree committed or explicitly left dirty with a reason.
-- Agents that can run real Windows (e.g. "antigravity") own §3 of
+- Agents that can run real Windows (e.g. "darius") own §3 of
   `note_for_agents.md`: execute the listed scenarios, append dated results,
   and fix only what they can verify — otherwise report back instead of
   guessing.

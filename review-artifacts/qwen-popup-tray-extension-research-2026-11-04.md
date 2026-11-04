@@ -1,7 +1,7 @@
 # Phiếu nghiên cứu Qwen — popup download, tray và browser extension
 
 Vai trò: researcher và người phản biện. Chỉ nghiên cứu, không code/patch, không
-thay repository. Codex chịu trách nhiệm quyết định và triển khai; Antigravity
+thay repository. Codex chịu trách nhiệm quyết định và triển khai; Darius
 review code. Người dùng chuyển tài liệu giữa các agent.
 
 UDM là companion nhẹ, nhanh, ổn định; Rust engine + Slint1.6 software renderer.

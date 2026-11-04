@@ -1,7 +1,7 @@
-# Codex GUI corrections: Antigravity review handoff
+# Codex GUI corrections: Darius review handoff
 
 Commit: 9aff078 (full hash in candidate BUILD.txt). Local only; no push.
-Starting point:0937393. Codex authored the changes; Antigravity reviews.
+Starting point:0937393. Codex authored the changes; Darius reviews.
 
 ## Implementation
 
@@ -55,7 +55,7 @@ metadata. Existing candidates are preserved.
   and footer fitting; final stable-bound release needs independent narrow checks.
 - No Linux/Xvfb or GNU cross-toolchain run in this Windows-native session.
 
-## Antigravity acceptance checklist
+## Darius acceptance checklist
 
 1. Independently reproduce old G1 on0937393 if needed; then repeatedly switch
    Downloads/Settings/About/Add on this candidate, restored and maximized. Include

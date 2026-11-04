@@ -92,7 +92,7 @@ Pixel-review of headless screenshots exposed Slint 1.6 layout traps:
 
 User's fresh log stopped exactly after `engine ready`, twice, **without any
 PANIC line** — a hard abort, not a panic. The Windows-side reviewer agent
-(antigravity) reproduced on real hardware and proved it: the Slint-generated
+(darius) reproduced on real hardware and proved it: the Slint-generated
 `AppWindow` struct is huge; initialising it overflows Windows' 1–2 MB main
 thread stack; the abort also left `quget.redb` half-written, which produced
 the follow-up `magic number mismatch` errors on every later start (their
@@ -122,7 +122,7 @@ scheduler, mirror failover. v2 candidates only — v1 ships the core manager.
 
 ## 2026-11-03 (evening, cont.): UDM rename lands, Windows post-mortem integrated
 
-- antigravity's real-Windows diagnosis confirmed and integrated: the silent
+- darius's real-Windows diagnosis confirmed and integrated: the silent
   death after "engine ready" was main-thread stack overflow (huge Slint
   AppWindow init vs 1-2 MB default stack; panic hook never runs, hence no
   PANIC line). build.rs now reserves 8 MB via /STACK (msvc) or
@@ -145,11 +145,11 @@ scheduler, mirror failover. v2 candidates only — v1 ships the core manager.
 
 ## 2026-11-03 (late night) - UDM rename lands, Windows silence explained, table finally fits
 
-- antigravity's real-Windows review integrated: the silent death after
+- darius's real-Windows review integrated: the silent death after
   "engine ready" was a MAIN-THREAD STACK OVERFLOW (huge Slint AppWindow struct
   vs 1-2 MB default stack; hard abort, so the panic hook never logs).
   build.rs now passes /STACK:8388608 (msvc) / -Wl,--stack,8388608 (gnu);
-  verified by antigravity's PE-patch experiment and shipped in the new zip.
+  verified by darius's PE-patch experiment and shipped in the new zip.
 - Corrupt-redb chain handled: store quarantines an unreadable database to
   `<name>.corrupt-<unixts>` and starts fresh with a WARN breadcrumb.
 - Project renamed to UDM / Usagi Download Manager (usagi branding: rabbit
@@ -222,7 +222,7 @@ scheduler, mirror failover. v2 candidates only — v1 ships the core manager.
 - **Paths download dir fallback**: updated `system_download_dir()` in `crates/core/src/paths.rs` to honor `UDM_DOWNLOAD_DIR` / `QUGET_DOWNLOAD_DIR` environment variables.
 - **Verification**: regenerated `crates/gui/src/slint_generated.rs`, verified compilation exit 0 with `--no-default-features` and `--features slint-compile`, took real Windows 11 screenshots (`screenshot-hover-verified.png`), and confirmed 60/60 tests pass. Local commit created; no push.
 
-## 2026-11-04 - Follow-up review of Antigravity c3176e8 and b7fff2e
+## 2026-11-04 - Follow-up review of Darius c3176e8 and b7fff2e
 - Independently passed 60 core tests and both GUI check paths; inspected supplied
   updated preview with visible row actions. Original narrow fixes verified.
 - Four extra cases exposed remaining core issues: worker errors overridden after
@@ -241,7 +241,7 @@ scheduler, mirror failover. v2 candidates only — v1 ships the core manager.
 - PASS 72 core tests (53 unit + 1 e2e + 9 boundary + 3 privacy + 6 regressions).
 - Native release CLI downloaded a 2,097,169-byte loopback payload, with expected
   SHA256 and an independent digest match. Logs retained in review-artifacts/.
-- Local focused commit only; no push. Antigravity cross-review pending. Windows
+- Local focused commit only; no push. Darius cross-review pending. Windows
   GUI final release build/smoke and candidate packaging in progress.
 
 Completion of 856c009 session: final native MSVC release build passed (8m40s).
@@ -250,13 +250,13 @@ shutdown clean. Candidate portable ZIP refreshed under udm-artifacts/review-cand
 with SHA256 metadata, license/privacy/portable marker; contents verified. Existing
 portable ZIP retained until independent review completes.
 
-## 2026-11-04 - Antigravity independent review & real-world verification (commit 856c009 accepted)
+## 2026-11-04 - Darius independent review & real-world verification (commit 856c009 accepted)
 
 - **Independent code inspection & verification**: reviewed R5–R8 changes in `engine/mod.rs` and `engine/task.rs`. All 72 core tests pass cleanly (`cargo test -p udm-core`). GUI builds pass on `--no-default-features` and `--features slint-compile`.
 - **Candidate package verification**: inspected `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` (SHA-256 `e8ee58c1c1232b10ec8859b394409a0c38a2a404ff8fc95f3111fbf0c6770a1e`). Verified PE headers (x64, 8 MiB stack reserve, Common-Controls 6.0 manifest, asInvoker).
 - **Live Windows download stress verification**: tested downloading real-world 1.59 GiB Proxmox VE 9.2-1 ISO installer (`proxmox-ve_9.2-1 (2).iso`, 1,706,178,560 bytes) across 8 segments. At 1.39 GiB, an HTTP 503 was intercepted, retried with exponential backoff, resumed across all 8 segments from 1.39 GiB, and completed. Downloaded file SHA-256 (`4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c`) matches the official vendor checksum bit-for-bit.
 - **UI status review**: verified user screenshot issues (empty file icon, misaligned storage bar, flickering DB status, missing actions, missing context menu) are fully resolved in the candidate build.
-- **Disposition**: Commit `856c009` is ACCEPTED for R5-R8. Formal review report written to `review-artifacts/antigravity-review-round3-2026-11-04.md`.
+- **Disposition**: Commit `856c009` is ACCEPTED for R5-R8. Formal review report written to `review-artifacts/darius-review-round3-2026-11-04.md`.
 
 ## 2026-11-04 - GUI Pass 1: Layout, Form, Contrast, and Status Hardening (commit f2fb346)
 
@@ -304,7 +304,7 @@ portable ZIP retained until independent review completes.
 - PASS72 core tests, Slint source check and regenerated-source check; debug native
   screenshots reviewed, Settings/About/Add/Downloads and maximize/restore passed.
 - Windows release build and final release smoke/package still in progress.
-- Local commit only; independent Antigravity review pending, no push.
+- Local commit only; independent Darius review pending, no push.
 
 G1-G5 completion: Windows release passed, final release Settings/maximize/About/
 Add/Downloads and toast/footer visually checked, clean shutdown/no panic.
@@ -312,7 +312,7 @@ Immutable candidate9aff078eda0c packaged with correct full commit+binary hashes,
 archived bytes verified, refusal to overwrite checked. Old candidate preserved.
 PE x64/8MiB stack/Common-Controls/asInvoker markers checked. Full handoff records
 limits (DPI/resize/minimize sweep and Escape popup dismissal remain for review).
-Source ownership released to Antigravity. Clean9aff078, no push.
+Source ownership released to Darius. Clean9aff078, no push.
 
 ## 2026-11-04 - Codex input alignment and resizable columns (bce2f14)
 - Fill four LineEdit frames (Destination/User-Agent/Save to/checksum), preserving bindings.
@@ -322,7 +322,7 @@ Source ownership released to Antigravity. Clean9aff078, no push.
   GUI session state; Actions remains reserved. No engine behaviour changes.
 - Native debug input alignment/Name drag/auto-fit visually verified.72 core tests
   and both Slint compile paths pass. Release/package verification in progress.
-- Local commit, no push; Antigravity review checklist prepared outside repo.
+- Local commit, no push; Darius review checklist prepared outside repo.
 
 Follow-up21de40f: release smoke found a stale horizontal scroll offset after
 maximize removed overflow. Fixed with an invalid-offset predicate and clamping
@@ -335,10 +335,10 @@ Input/column session complete at21de40f. Final native MSVC release passed10m21s;
 final release screenshots checked for Name fit, scroll-right/maximize clamp and
 all four aligned inputs. Clean shutdown/no panic; PE markers verified. Immutable
 21de40f767d0 candidate packaged with exact source/hash metadata and archive checks.
-Full handoff/limitations outside repo. Source ownership released to Antigravity;
+Full handoff/limitations outside repo. Source ownership released to Darius;
 clean main ahead11, no push. Intermediate bce2f14 candidate marked superseded.
 
-## 2026-11-04 - Antigravity independent review: commits bce2f14 & 21de40f accepted
+## 2026-11-04 - Darius independent review: commits bce2f14 & 21de40f accepted
 - Verified 72 core tests pass (`cargo test -p udm-core`).
 - Verified Slint dual compilation (`--features slint-compile` and `--no-default-features`).
 - Verified UTF-8 strictness (No BOM, 0 CP1252 mojibake) in `slint_generated.rs`.
@@ -351,7 +351,7 @@ clean main ahead11, no push. Intermediate bce2f14 candidate marked superseded.
   4. Double-click auto-fit accurately measures actual font metrics across the entire filtered model on demand (0 per-tick overhead).
   5. Horizontal scroll synchronization works cleanly; headers remain pinned vertically.
   6. Maximize scroll clamping in `21de40f` cleanly resets stale negative offsets.
-- Full formal report archived at `review-artifacts/antigravity-review-round4-2026-11-04.md`.
+- Full formal report archived at `review-artifacts/darius-review-round4-2026-11-04.md`.
 - Commits `bce2f14` and `21de40f` ACCEPTED. Working tree clean at `21de40f`, no push.
 
 
@@ -369,9 +369,9 @@ clean main ahead11, no push. Intermediate bce2f14 candidate marked superseded.
 - Native debug runtime theme/language/accent and cold restart checked. New CLI
   release loopback checksum passes. Final GUI release build/smoke/package pending.
 - Qwen popup/tray/extension brief prepared outside Git, updated for cino-ui reuse.
-- Local commit, no push. Independent Antigravity review required before acceptance.
+- Local commit, no push. Independent Darius review required before acceptance.
 
-## 2026-11-04 - Antigravity independent review: commits 5c89844 & 74b4ebd ACCEPTED
+## 2026-11-04 - Darius independent review: commits 5c89844 & 74b4ebd ACCEPTED
 - Independent review completed for Codex commits `5c89844` and `74b4ebd`.
 - Test verification:
   1. 74 core tests (`udm-core`) all PASS (55 unit, 1 checksum e2e, 9 integrity, 3 privacy, 6 regressions).
@@ -386,7 +386,7 @@ clean main ahead11, no push. Intermediate bce2f14 candidate marked superseded.
   1. Archive `udm-0.1.0-review-74b4ebdc9718-portable.zip` matches SHA-256 `32bc1c40c6fbbb1ff71af0588d653076db61d8fc6ac45a6096af10e9fdce039c`.
   2. Includes `CINO-UI-LICENSE.txt` and `BE-VIETNAM-PRO-OFL.txt`.
   3. `udm.exe` has 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
-- Report archived at `review-artifacts/antigravity-review-round5-2026-11-04.md`.
+- Report archived at `review-artifacts/darius-review-round5-2026-11-04.md`.
 - Disposition: ACCEPTED. Working tree clean at `74b4ebd`, no push.
 
 
@@ -396,7 +396,7 @@ clean main ahead11, no push. Intermediate bce2f14 candidate marked superseded.
 - Remote main verified at74b4ebdc9718977a1355db24de5ff1d8a969740a, identical to
   local HEAD; tree clean. No release/tag/artifact publication.
 - Prepared external Markdown packets: Garen selection/bulk/detail implementation,
-  Antigravity native QA and independent review, Qwen popup/tray/extension research.
+  Darius native QA and independent review, Qwen popup/tray/extension research.
 - Source ownership released; Garen must claim before writing. Codex retains
   architecture/integration; no source changes or new tests needed this session.
 
@@ -407,3 +407,6 @@ root onboarding instructions and an explicit pre-public cleanup manifest. Source
 licenses and ordinary public documentation stay unchanged. Canonical notes are
 repo-root versions while private; local outside copies must not overwrite newer
 agent edits. No application change or tests/build needed for this docs-only sync.
+
+## 2026-11-04 - Reviewer documentation name
+Use Darius consistently in agent instructions, reports and task packets. Renamed report paths and updated the private cleanup inventory. Documentation only; application tests/build not required.

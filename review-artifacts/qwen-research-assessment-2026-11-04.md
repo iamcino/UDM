@@ -65,7 +65,7 @@ hiện hành trong khi chưa có thay đổi yêu cầu.
 ## Đối chiếu local thực tế
 
 - Working tree sạch tại 42791f5, main ahead origin/main 2 commit; chưa push.
-- Antigravity ghi nhận engine cf281bc và GUI 42791f5 đã qua 57 tests và GUI checks.
+- Darius ghi nhận engine cf281bc và GUI 42791f5 đã qua 57 tests và GUI checks.
   Đó là báo cáo của tác giả, chưa thay thế review độc lập của Codex.
 - Lockfile: Tokio 1.54.1, reqwest 0.13.5, quinn 0.11.12, h3 0.0.8,
   redb 4.4.0, Slint 1.6.0. Cần dùng các phiên bản này khi đối chiếu khả năng API.
@@ -124,7 +124,7 @@ Không cần viết lại toàn bộ nghiên cứu; không code và không mở 
 
 ## Bước tiếp theo của Codex
 
-Ưu tiên review độc lập hai commit Antigravity trước khi thêm tính năng khác.
+Ưu tiên review độc lập hai commit Darius trước khi thêm tính năng khác.
 Đánh giá buffered recovery, response bounds (đặc biệt truncation bị coi như
 response hợp lệ), validator, lifecycle/remove, và GUI callbacks/context menu.
 Sau đó mới lập các thay đổi nhỏ để triển khai và gửi tác giả còn lại review.

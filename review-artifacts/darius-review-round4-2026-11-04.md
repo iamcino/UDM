@@ -1,6 +1,6 @@
 # Independent Review Report — Input Alignment & Resizable Columns
 
-**Reviewer**: Antigravity
+**Reviewer**: Darius
 **Author**: Codex
 **Commits Reviewed**: `bce2f14` + `21de40f` (on top of `9aff078`)
 **Target Candidate**: `udm-artifacts/review-candidate/udm-0.1.0-review-21de40f767d0-portable.zip`
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-Antigravity has independently verified commits `bce2f14` (*feat(gui): align form inputs and resize download columns*) and `21de40f` (*fix(gui): clamp table scroll after viewport changes*).
+Darius has independently verified commits `bce2f14` (*feat(gui): align form inputs and resize download columns*) and `21de40f` (*fix(gui): clamp table scroll after viewport changes*).
 
 The implementation cleanly resolves all visual and interaction defects reported by the user:
 1. **Four Misaligned Form Inputs**: Destination, User-Agent, Save to, and Expected Checksum now explicitly span `x: 0px; y: 0px; width: 100%; height: 100%` within their outer frames, eliminating the centered/shrunken appearance.

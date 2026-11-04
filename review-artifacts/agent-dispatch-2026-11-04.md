@@ -4,7 +4,7 @@ Người dùng cho phép push các commit hiện tại và đề nghị thử gi
 của Codex cho Garen. Đây là phiếu để người dùng chuyển cho từng agent; chưa có
 tin nhắn tự động nào được gửi cho agent bên ngoài.
 
-Baseline:74b4ebd, gồm cino-ui/theme/accent/EN-VI đã được Antigravity chấp nhận vòng5.
+Baseline:74b4ebd, gồm cino-ui/theme/accent/EN-VI đã được Darius chấp nhận vòng5.
 Codex đã push13 commit từ2b4f9f0 đến74b4ebd lên origin/main ngày2026-11-04.
 Không có tag/release hay ZIP được publish. Theo yêu cầu mới, phiếu và nhật ký được đưa lên repo private; phải gỡ trước khi public theo PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md.
 
@@ -12,10 +12,10 @@ Không có tag/release hay ZIP được publish. Theo yêu cầu mới, phiếu 
 
 - Đọc note_for_agents.md trước; kiểm tra git status và commit hiện tại.
 - Một agent ghi source tại một thời điểm. Garen là người được giao quyền tiếp
-  theo; phải claim trong note trước khi sửa. Antigravity/Qwen không sửa đồng thời.
+  theo; phải claim trong note trước khi sửa. Darius/Qwen không sửa đồng thời.
 - Các commit tiếp theo chỉ local. Lần cho phép push này áp dụng cho baseline đã
   nêu, không tự mở rộng thành quyền publish release hay push mọi thay đổi sau.
-- Garen code → Antigravity review độc lập → Codex kiểm tra tích hợp/điều phối.
+- Garen code → Darius review độc lập → Codex kiểm tra tích hợp/điều phối.
   Nếu đổi người code, ghi rõ người sở hữu source và người review trong Markdown.
 - Dùng cino-ui đã tích hợp. Không tự sửa thư viện gốc hoặc đổi Slint/runtime,
   framework hay quy tắc no-telemetry/no-admin/no-registry/services.
@@ -28,7 +28,7 @@ engine, scheduler, transport hoặc schema để thêm priority/referer/biểu �
 Nếu vướng giới hạn API cần thay engine, ghi proposal trước và tiếp tục phần GUI
 độc lập có thể hoàn tất. Không giả lập chức năng bằng dữ liệu mẫu trong sản phẩm.
 
-## Antigravity — QA native và review Garen
+## Darius — QA native và review Garen
 
 1. Kết quả vòng5 được ghi nhận cho tests/checks/hash và kiểm tra code/CLI đã nêu.
    Hoàn tất QA GUI release74b4ebd còn dang dở khi người dùng dừng Computer Use:
@@ -60,7 +60,7 @@ phân biệt điều đã xác minh với giả thuyết, tối đa5 quyết đ�
 
 Chịu trách nhiệm chính về kiến trúc, tính toàn vẹn dữ liệu, xử lý mâu thuẫn yêu
 cầu, đánh giá kết quả nghiên cứu, kiểm tra tích hợp và quyết định phạm vi sửa.
-Không làm source song song với Garen. Sau review của Antigravity, đối chiếu commit
+Không làm source song song với Garen. Sau review của Darius, đối chiếu commit
 và bằng chứng rồi chuẩn bị candidate; chỉ push/publish tiếp khi được yêu cầu.
 
 ## Đầu ra chung

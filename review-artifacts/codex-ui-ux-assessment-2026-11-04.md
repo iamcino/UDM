@@ -68,9 +68,9 @@ Repository checked clean at 856c009, ahead origin/main five commits; no push.
    stable. Per user instruction, do not start cross-platform expansion or new
    algorithm research before Windows 11 stable.
 
-Antigravity can implement bounded layout/toolbar/form/status work after source
+Darius can implement bounded layout/toolbar/form/status work after source
 ownership is claimed in note_for_agents.md; Codex reviews it. Codex owns the more
-coupled selection/model/theme work; Antigravity reviews that implementation.
+coupled selection/model/theme work; Darius reviews that implementation.
 This describes responsibility, not a message sent to another agent.
 
 Acceptance needs evidence: before/after screenshots at available window sizes and
@@ -80,7 +80,7 @@ invented numerical performance budget. Existing core regression gates remain.
 
 ## Review evidence caveat
 
-Antigravity round3 accepts R5-R8 and reports 72 tests and a live ISO checksum run.
+Darius round3 accepts R5-R8 and reports 72 tests and a live ISO checksum run.
 Retain those as reviewer-reported evidence. Some inspection prose does not match
 856c009: Error::Protocol, synced, scan_initial_partial_owners and
 process_pending_removals are not the implementation's identifiers; the 200 branch

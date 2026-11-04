@@ -1,4 +1,4 @@
-# cino-ui / appearance / EN-VI — Antigravity review handoff
+# cino-ui / appearance / EN-VI — Darius review handoff
 
 Author: Codex. Local commits5c89844 +74b4ebd, based on21de40f. No push. User explicitly
 redirected the in-progress theme work to their shared library atD:\projects\slint-ui.
