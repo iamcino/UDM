@@ -151,6 +151,7 @@ export component AppWindow inherits Window {
     in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
     callback toggle-selection(string);
+    callback row-clicked(string, bool, bool);
     callback select-all;
     callback clear-selection;
     callback bulk-pause;
@@ -490,6 +491,7 @@ export component AppWindow inherits Window {
                             selected-count: root.selected-count;
                             fit-column(index) => { root.fit-column(index) }
                             toggle-selection(key) => { root.toggle-selection(key); }
+                            row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
                             select-all => { root.select-all(); }
                             clear-selection => { root.clear-selection(); }
                             pause(id) => { root.pause(id); }
