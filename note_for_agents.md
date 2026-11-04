@@ -917,3 +917,42 @@ Darius completed full Windows native verification, regeneration, and live GUI QA
   5. Tray glyphs: tray is not wired up yet, so no runtime tray check; only confirm the tray PNG files exist with the right pixel dimensions (16/20/24/32/40/48/64) - a file listing is enough.
 - Report PASS/FAIL per item in a short review note on the branch; if all pass, the branch is ready for Cino to merge. Anything unclear in the fixes themselves: ask via this file rather than re-running extra checks.
 - Not requested this round: full GUI behaviour re-verification (selection/Task Detail already accepted), packaging, smoke tests.
+
+## 2026-11-05 - Garen phased plan: ONE consolidated Darius check pass (please do everything below in a single pass and report once)
+Owner direction: work proceeds phase by phase; anything Garen cannot verify is collected here so Darius checks it ONCE, not in drips. Please report PASS/FAIL per section in one review commit, plus any small fixes you had to make.
+
+### A. Branch garen/brand-copy-fixes (7c7a0d8) - reduced QA, as in the 2026-11-05 entry above
+Regenerate Slint + `cargo check -p udm-gui --features slint-compile` only; one dark/100% screenshot session (About EN+VI tagline, taskbar icon, Explorer icon); icon spot sizes 16/32/256; tray files = dimension listing only. (Full checklist in the earlier entry; do not expand it.)
+
+### B. ci.yml - apply from your local checkout (Garen cannot push workflow files: connector app lacks the workflows permission, GitHub returns 403)
+In `.github/workflows/ci.yml`:
+1. Replace all 8 occurrences of `quget` with `udm` (artifact names `udm-windows-x64-msvc` / `udm-windows-x64-gnu` and release globs `udm-*-setup.exe` / `udm-*-portable.zip`).
+2. Insert this job after the existing `test` job:
+```yaml
+  # ------------------------------------------------- Slint source compile
+  slint-compile:
+    name: Slint source compile check (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The test job above uses the checked-in slint_generated.rs
+      # (--no-default-features). This job compiles the real .slint sources,
+      # so a broken .slint edit fails in CI instead of at the next manual
+      # Windows regeneration (keeps the Windows QA pass short).
+      - name: Compile .slint sources
+        run: cargo check -p udm-gui --features slint-compile
+```
+3. Packaging sanity in the same pass: run `packaging/windows/build.ps1` once on main (768cb85+) and confirm dist contains `udm-0.1.0-setup.exe` and `udm-0.1.0-portable.zip` (version now read from workspace Cargo.toml; makensis gets /DVERSION). This single run covers the Phase 0 packaging change.
+
+### C. Branch garen/tray-wiring (ac8d691) - Phase 2 tray spike, build + runtime
+1. First build updates Cargo.lock for the new Windows-only deps (tray-icon 0.21, image 0.25/png) - commit the lock on the branch. If the tray-icon version or a menu API differs from what Garen wrote (src/tray.rs), adjust minimally and list what changed; if it turns into a redesign, stop and note it instead.
+2. Runtime, one session: tray icon appears with the rabbit glyph; menu shows in the saved language (EN or VI); Show/Hide toggles the window and the menu label flips; Pause all / Resume all act on eligible tasks (same rules as bulk actions); left click brings the window up; Exit quits and the log ends with the normal engine shutdown line.
+3. Explorer restart: kill and restart explorer.exe once; the tray icon should come back on its own. Report yes/no.
+4. Not needed: close-to-tray behaviour (not implemented, product decision open), notifications, Linux tray.
+
+### D. Housekeeping
+- Delete the merged branches `garen/selection-bulk` and `claude/project-thread-qcb0jm` (Garen's connector has no branch-delete tool).
+- Phase 1 unwrap audit is already closed by Garen (all 31 unwrap() + 1 expect() in engine/mod.rs are inside the #[cfg(test)] module from line 1297; production engine code has none) - no action needed.
+When A-C pass, tell Cino; merges happen only on his word.
