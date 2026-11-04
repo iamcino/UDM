@@ -403,6 +403,11 @@ export component DownloadsView inherits Rectangle {
     property <length> added-width: 130px;
     property <length> table-width: 48px + root.name-width + root.size-width
         + root.status-width + root.speed-width + root.added-width + 170px;
+    out property <bool> needs-scroll-clamp: scroll.viewport-x > 0px
+        || scroll.viewport-x < scroll.visible-width - scroll.viewport-width;
+    public function clamp-scroll() {
+        scroll.viewport-x = max(scroll.visible-width - scroll.viewport-width, min(scroll.viewport-x, 0px));
+    }
     width: 100%; height: 100%; vertical-stretch: 1;
     background: transparent;
 
