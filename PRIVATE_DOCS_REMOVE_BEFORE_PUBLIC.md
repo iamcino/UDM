@@ -46,6 +46,7 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/codex-r5-r8-handoff-2026-11-04.md`
 - `review-artifacts/codex-ui-ux-assessment-2026-11-04.md`
 - `review-artifacts/garen-selection-detail-task-2026-11-04.md`
+- `review-artifacts/garen-task-detail-handoff-2026-11-04.md`
 - `review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md`
 - `review-artifacts/qwen-research-assessment-2026-11-04.md`
 - `review-artifacts/qwen-research-brief-2026-11-04.md`
