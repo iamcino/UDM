@@ -40,6 +40,8 @@ Copy-Item (Join-Path $bin "udm.exe")     (Join-Path $dist "udm.exe")     -Force
 Copy-Item (Join-Path $bin "udm-cli.exe") (Join-Path $dist "udm-cli.exe") -Force
 Copy-Item (Join-Path $root "LICENSE")      (Join-Path $dist "LICENSE.txt")   -Force
 Copy-Item (Join-Path $root "docs\PRIVACY.md") (Join-Path $dist "PRIVACY.md") -Force
+Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\LICENSE") (Join-Path $dist "CINO-UI-LICENSE.txt") -Force
+Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\ui\fonts\OFL.txt") (Join-Path $dist "BE-VIETNAM-PRO-OFL.txt") -Force
 
 if (-not $SkipInstaller) {
     Write-Host "==> makensis"
@@ -57,6 +59,8 @@ Copy-Item (Join-Path $dist "udm.exe")     $portable
 Copy-Item (Join-Path $dist "udm-cli.exe") $portable
 Copy-Item (Join-Path $dist "LICENSE.txt")   $portable
 Copy-Item (Join-Path $dist "PRIVACY.md")    $portable
+Copy-Item (Join-Path $dist "CINO-UI-LICENSE.txt") $portable
+Copy-Item (Join-Path $dist "BE-VIETNAM-PRO-OFL.txt") $portable
 # The marker switches udm into portable mode: data lives beside the exe.
 New-Item -ItemType File -Force -Path (Join-Path $portable "udm.portable") | Out-Null
 Compress-Archive -Path $portable -DestinationPath (Join-Path $dist "udm-0.1.0-portable.zip") -Force

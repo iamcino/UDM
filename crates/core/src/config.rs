@@ -40,7 +40,9 @@ impl TransportPref {
             "prefer-http3" | "prefer-h3" | "h3" => Ok(TransportPref::PreferHttp3),
             "http3-only" | "h3-only" | "quic-only" => Ok(TransportPref::Http3Only),
             "no-http3" | "no-h3" | "http2" | "http1" => Ok(TransportPref::NoHttp3),
-            other => Err(Error::Other(format!("unknown transport preference `{other}`"))),
+            other => Err(Error::Other(format!(
+                "unknown transport preference `{other}`"
+            ))),
         }
     }
 
@@ -51,10 +53,7 @@ impl TransportPref {
 
     /// Should we dial QUIC before we have seen an `Alt-Svc` header?
     pub fn http3_eager(&self) -> bool {
-        matches!(
-            self,
-            TransportPref::PreferHttp3 | TransportPref::Http3Only
-        )
+        matches!(self, TransportPref::PreferHttp3 | TransportPref::Http3Only)
     }
 }
 
@@ -148,6 +147,10 @@ pub struct Settings {
     // --- ui ------------------------------------------------------------------
     /// "dark", "light" or "auto".
     pub theme: String,
+    /// Desktop language: "en" or "vi". Protocol/error diagnostics stay verbatim.
+    pub language: String,
+    /// Curated desktop accent: blue, green, orange, pink, or purple.
+    pub accent: String,
     /// tracing level written to the local log file.
     pub log_level: String,
 }
@@ -176,6 +179,8 @@ impl Default for Settings {
             delete_part_on_remove: true,
             keep_history_days: 0,
             theme: "dark".to_string(),
+            language: "en".to_string(),
+            accent: "blue".to_string(),
             log_level: "info".to_string(),
         }
     }
@@ -185,11 +190,18 @@ impl Settings {
     /// Clamp nonsense values into a sane range (also used after loading from
     /// disk, so a hand-edited database cannot make the engine misbehave).
     pub fn sanitize(&mut self) {
+        if !matches!(self.language.as_str(), "en" | "vi") {
+            self.language = "en".into();
+        }
+        if !matches!(
+            self.accent.as_str(),
+            "blue" | "green" | "orange" | "pink" | "purple"
+        ) {
+            self.accent = "blue".into();
+        }
         self.max_concurrent_tasks = self.max_concurrent_tasks.clamp(1, 32);
         self.segments_per_task = self.segments_per_task.clamp(1, 64);
-        self.min_segment_bytes = self
-            .min_segment_bytes
-            .clamp(64 * 1024, 1024 * 1024 * 1024);
+        self.min_segment_bytes = self.min_segment_bytes.clamp(64 * 1024, 1024 * 1024 * 1024);
         self.connect_timeout_secs = self.connect_timeout_secs.clamp(3, 300);
         self.stall_timeout_secs = self.stall_timeout_secs.clamp(5, 3600);
         self.max_retries = self.max_retries.clamp(0, 100);
@@ -281,7 +293,10 @@ impl Settings {
             }
             "transport_pref" => self.transport_pref = TransportPref::parse(value)?,
             "conflict_policy" => self.conflict_policy = ConflictPolicy::parse(value)?,
-            "http3_enabled" | "learn_alt_svc" | "use_system_proxy" | "verify_checksums"
+            "http3_enabled"
+            | "learn_alt_svc"
+            | "use_system_proxy"
+            | "verify_checksums"
             | "delete_part_on_remove" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
@@ -296,6 +311,8 @@ impl Settings {
             }
             "user_agent" => self.user_agent = value.to_string(),
             "theme" => self.theme = value.to_string(),
+            "language" => self.language = value.to_string(),
+            "accent" => self.accent = value.to_string(),
             "log_level" => self.log_level = value.to_string(),
             other => {
                 return Err(Error::Other(format!(
@@ -344,6 +361,39 @@ mod tests {
         // Guards against silently ignoring a renamed setting.
         let bad = br#"{"max_concurrent_tasks": 2, "telemetry_endpoint": "https://evil.example"}"#;
         assert!(Settings::from_json(bad).is_err());
+    }
+
+    #[test]
+    fn legacy_settings_gain_local_appearance_defaults() {
+        let settings = Settings::from_json(br#"{"theme":"light","segments_per_task":12}"#).unwrap();
+        assert_eq!(settings.theme, "light");
+        assert_eq!(settings.language, "en");
+        assert_eq!(settings.accent, "blue");
+        assert_eq!(settings.segments_per_task, 12);
+    }
+
+    #[test]
+    fn appearance_round_trip_and_invalid_values() {
+        let mut settings = Settings::default();
+        settings.apply_pair("language", "vi").unwrap();
+        settings.apply_pair("accent", "green").unwrap();
+        settings.apply_pair("theme", "light").unwrap();
+        let loaded = Settings::from_json(&settings.to_json().unwrap()).unwrap();
+        assert_eq!(
+            (
+                loaded.theme.as_str(),
+                loaded.language.as_str(),
+                loaded.accent.as_str()
+            ),
+            ("light", "vi", "green")
+        );
+        settings.language = "xx".into();
+        settings.accent = "invisible".into();
+        settings.sanitize();
+        assert_eq!(
+            (settings.language.as_str(), settings.accent.as_str()),
+            ("en", "blue")
+        );
     }
 
     #[test]

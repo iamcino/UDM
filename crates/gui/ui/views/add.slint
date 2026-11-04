@@ -1,3 +1,5 @@
+import { TextField } from "@cino-ui";
+import { I18n } from "../i18n.slint";
 // "Add" form: paste URLs, pick a destination, tune the task.
 
 import { Theme } from "../theme.slint";
@@ -26,7 +28,7 @@ export component AddView inherits Rectangle {
         padding: Theme.pad;
         spacing: 12px;
 
-        SectionTitle { label: "URLS - ONE PER LINE"; }
+        SectionTitle { label: I18n.tr("URLS - ONE PER LINE"); }
 
         Rectangle {
             vertical-stretch: 1;
@@ -54,7 +56,7 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 6px;
-                SectionTitle { label: "SAVE TO"; }
+                SectionTitle { label: I18n.tr("SAVE TO"); }
                 HorizontalLayout {
                     spacing: 6px;
                     Rectangle {
@@ -64,17 +66,17 @@ export component AddView inherits Rectangle {
                         border-radius: Theme.radius-sm;
                         border-width: 1px;
                         border-color: Theme.border;
-                        LineEdit {
+                        TextField {
                             x: 0px;
                             y: 0px;
                             width: 100%;
                             height: 100%;
                             text <=> root.dir;
-                            placeholder-text: "default (system Downloads folder)";
+                            placeholder: I18n.tr("default (system Downloads folder)");
                         }
                     }
                     ActionButton {
-                        label: "Browse...";
+                        label: I18n.tr("Browse...");
                         clicked => { root.pick-dir(); }
                     }
                 }
@@ -82,7 +84,7 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 width: 220px;
                 spacing: 6px;
-                SectionTitle { label: "CONNECTIONS"; }
+                SectionTitle { label: I18n.tr("CONNECTIONS"); }
                 HorizontalLayout {
                     height: 30px;
                     SpinBox {
@@ -99,30 +101,30 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 6px;
-                SectionTitle { label: "EXPECTED CHECKSUM (OPTIONAL)"; }
+                SectionTitle { label: I18n.tr("EXPECTED CHECKSUM (OPTIONAL)"); }
                 Rectangle {
                     height: 30px;
                     background: Theme.input-bg;
                     border-radius: Theme.radius-sm;
                     border-width: 1px;
                     border-color: Theme.border;
-                    LineEdit {
+                    TextField {
                         x: 0px;
                         y: 0px;
                         width: 100%;
                         height: 100%;
                         text <=> root.hash;
-                        placeholder-text: "sha256:9f86d081... or bare hex (md5/sha1/sha256/sha512/blake3)";
+                        placeholder: I18n.tr("sha256:9f86d081... or bare hex (md5/sha1/sha256/sha512/blake3)");
                     }
                 }
             }
             VerticalLayout {
                 width: 260px;
                 spacing: 6px;
-                SectionTitle { label: "TRANSPORT"; }
+                SectionTitle { label: I18n.tr("TRANSPORT"); }
                 ComboBox {
                     height: 30px;
-                    model: ["Auto - HTTP/3 when offered", "Prefer HTTP/3", "HTTP/3 only", "Never HTTP/3"];
+                    model: [I18n.tr("Auto - HTTP/3 when offered"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
                     current-index <=> root.transport-index;
                 }
             }
@@ -131,18 +133,18 @@ export component AddView inherits Rectangle {
         HorizontalLayout {
             spacing: 16px;
             CheckBox {
-                text: "Add paused (do not start now)";
+                text: I18n.tr("Add paused (do not start now)");
                 checked <=> root.paused;
             }
             HorizontalLayout { horizontal-stretch: 1; }
             hint := Text {
-                text: "Ctrl+V works in the URL box; the file is verified before it is renamed.";
+                text: I18n.tr("Ctrl+V works in the URL box; the file is verified before it is renamed.");
                 color: Theme.text-faint;
                 font-size: 11px;
                 vertical-alignment: center;
             }
             ActionButton {
-                label: "Add to queue";
+                label: I18n.tr("Add to queue");
                 primary: true;
                 clicked => { root.submitted(); }
             }

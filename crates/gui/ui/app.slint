@@ -1,3 +1,6 @@
+import { I18n } from "i18n.slint";
+import { Theme as CinoTheme, Lang } from "@cino-ui";
+export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
 component NavItem inherits Rectangle {
@@ -106,7 +109,7 @@ import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView } from "views/settings.slint";
 import { AboutView } from "views/about.slint";
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, Palette } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Usagi Download Manager";
@@ -126,6 +129,18 @@ export component AppWindow inherits Window {
 
     // 0 = downloads, 1 = add, 2 = settings, 3 = about
     in-out property <int> view: 0;
+    in-out property <int> theme-index <=> Theme.mode;
+    in-out property <int> accent-index <=> Theme.accent-index;
+    in-out property <int> language-index <=> I18n.language;
+    in-out property <ColorScheme> native-color-scheme <=> Palette.color-scheme;
+    public function apply-native-theme() {
+        CinoTheme.dark = root.theme-index == 0;
+        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Lang.english = root.language-index == 0;
+        root.native-color-scheme = root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    callback appearance-changed;
+    public pure function translate(key: string) -> string { return I18n.tr(key); }
     // downloads-list filter: 0 = all, 1 = active, 2 = completed, 3 = failed
     in-out property <int> library: 0;
     // substring filter on the file name, applied in Rust
@@ -198,6 +213,9 @@ export component AppWindow inherits Window {
     // Absolute shell bounds keep view-specific layout hints from resizing the
     // native window during a redraw. Only the content inside this shell flexes.
     Rectangle {
+        // A real painted surface invalidates the entire software-rendered frame
+        // when the palette changes, including transparent gaps between controls.
+        background: Theme.bg;
         width: 100%;
         height: 100%;
 
@@ -237,15 +255,15 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                         }
                         HorizontalLayout { horizontal-stretch: 1; }
-                        Pill { text: "private"; fg: Theme.ok; }
+                        Pill { text: I18n.tr("private"); fg: Theme.ok; }
                     }
 
                     Rectangle { height: 8px; }
 
-                    SidebarCaption { label: "LIBRARY"; }
+                    SidebarCaption { label: I18n.tr("LIBRARY"); }
                     NavItem {
                         glyph: "≡";
-                        label: "All Downloads";
+                        label: I18n.tr("All Downloads");
                         badge: root.status.active-count + root.status.queued-count
                             + root.status.paused-count + root.status.completed-count
                             + root.status.failed-count > 0
@@ -258,7 +276,7 @@ export component AppWindow inherits Window {
                     }
                     NavItem {
                         glyph: "▶";
-                        label: "Active";
+                        label: I18n.tr("Active");
                         badge: root.status.active-count + root.status.queued-count > 0
                             ? (root.status.active-count + root.status.queued-count) + "" : "";
                         active: root.view == 0 && root.library == 1;
@@ -266,35 +284,35 @@ export component AppWindow inherits Window {
                     }
                     NavItem {
                         glyph: "✓";
-                        label: "Completed";
+                        label: I18n.tr("Completed");
                         badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
                         active: root.view == 0 && root.library == 2;
                         clicked => { root.view = 0; root.library = 2; }
                     }
                     NavItem {
                         glyph: "!";
-                        label: "Failed";
+                        label: I18n.tr("Failed");
                         badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
                         active: root.view == 0 && root.library == 3;
                         clicked => { root.view = 0; root.library = 3; }
                     }
 
-                    SidebarCaption { label: "GENERAL"; }
+                    SidebarCaption { label: I18n.tr("GENERAL"); }
                     NavItem {
                         glyph: "+";
-                        label: "Add Download";
+                        label: I18n.tr("Add Download");
                         active: root.view == 1;
                         clicked => { root.view = 1; }
                     }
                     NavItem {
                         glyph: "⚙";
-                        label: "Settings";
+                        label: I18n.tr("Settings");
                         active: root.view == 2;
                         clicked => { root.view = 2; }
                     }
                     NavItem {
                         glyph: "ℹ";
-                        label: "About & Privacy";
+                        label: I18n.tr("About & Privacy");
                         active: root.view == 3;
                         clicked => { root.view = 3; }
                     }
@@ -310,7 +328,7 @@ export component AppWindow inherits Window {
                             padding: 10px;
                             spacing: 6px;
                             Text {
-                                text: "STORAGE";
+                                text: I18n.tr("STORAGE");
                                 color: Theme.text-faint;
                                 font-size: 10px;
                                 font-weight: 600;
@@ -344,7 +362,7 @@ export component AppWindow inherits Window {
                         spacing: 6px;
                         Text {
                             vertical-alignment: center;
-                            text: root.status.active-count + " active · " + root.status.queued-count + " queued";
+                            text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
                             color: Theme.text-faint;
                             font-size: 11px;
                             horizontal-stretch: 1;
@@ -394,11 +412,11 @@ export component AppWindow inherits Window {
                                 ToolbarField {
                                     field-width: max(root.width - 220px - 32px - 60px, 120px);
                                     text <=> root.add-urls;
-                                    placeholder: "Paste a URL and press Enter to download";
+                                    placeholder: I18n.tr("Paste a URL and press Enter to download");
                                     submit => { root.add-submitted(); }
                             }
                             ActionButton {
-                                label: "Add";
+                                label: I18n.tr("Add");
                                 primary: true;
                                 clicked => { root.add-submitted(); }
                             }
@@ -408,10 +426,10 @@ export component AppWindow inherits Window {
                                 ToolbarField {
                                     field-width: max(root.width - 220px - 32px - 120px, 120px);
                                     text <=> root.filter;
-                                    placeholder: "Filter downloads";
+                                    placeholder: I18n.tr("Filter downloads");
                             }
                             ActionButton {
-                                label: "Clear finished";
+                                label: I18n.tr("Clear finished");
                                 clicked => { root.clear-finished(); }
                             }
                             }
@@ -462,6 +480,10 @@ export component AppWindow inherits Window {
                             width: 100%;
                             height: 100%;
                             visible: root.view == 2;
+                            theme-index <=> root.theme-index;
+                            accent-index <=> root.accent-index;
+                            language-index <=> root.language-index;
+                            appearance-changed => { root.appearance-changed(); }
                             download-dir <=> root.set-download-dir;
                             max-tasks <=> root.set-max-tasks;
                             segments <=> root.set-segments;
@@ -497,7 +519,7 @@ export component AppWindow inherits Window {
             y: root.height - 61px;
             width: 100%;
             height: 32px;
-            background: root.toast-error ? #ff453a22 : #0a84ff22;
+            background: root.toast-error ? Theme.err.with-alpha(0.12) : Theme.accent-soft;
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
@@ -534,14 +556,14 @@ export component AppWindow inherits Window {
                 }
                 Text {
                     vertical-alignment: center;
-                    text: root.status.active-count + " active · " + root.status.queued-count + " queued";
+                    text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
                     color: Theme.text-dim;
                     font-size: 11px;
                 }
                 HorizontalLayout { horizontal-stretch: 1; }
                 if root.status.mode-text != "": Text {
                     vertical-alignment: center;
-                    text: root.status.mode-text;
+                    text: I18n.tr(root.status.mode-text);
                     color: Theme.text-faint;
                     font-size: 11px;
                 }

@@ -14,6 +14,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=assets");
+    println!("cargo:rerun-if-changed=vendor/cino-ui");
     println!("cargo:rerun-if-changed=../../packaging/windows");
     println!("cargo:rerun-if-env-changed=UDM_EMBED_RC");
 
@@ -22,6 +23,11 @@ fn main() {
         slint_build::compile_with_config(
             "ui/app.slint",
             slint_build::CompilerConfiguration::new()
+                .with_library_paths(std::collections::HashMap::from([(
+                    "cino-ui".into(),
+                    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("vendor/cino-ui/index-compat.slint"),
+                )]))
                 .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles)
                 .with_style("fluent".into()),
         )
@@ -39,7 +45,10 @@ fn main() {
              slint-compile (or run packaging/regenerate-slint.sh)"
         );
         println!("cargo:rerun-if-changed=src/slint_generated.rs");
-        println!("cargo:rustc-env=SLINT_INCLUDE_GENERATED={}", generated.display());
+        println!(
+            "cargo:rustc-env=SLINT_INCLUDE_GENERATED={}",
+            generated.display()
+        );
     }
 
     // In a build script, `#[cfg(target_os = ...)]` describes the HOST, so it
@@ -59,7 +68,10 @@ fn main() {
 }
 
 fn embed_windows_resources() {
-    if std::env::var("UDM_EMBED_RC").map(|v| v == "0").unwrap_or(false) {
+    if std::env::var("UDM_EMBED_RC")
+        .map(|v| v == "0")
+        .unwrap_or(false)
+    {
         println!("cargo:warning=UDM_EMBED_RC=0 - skipping manifest/icon embedding");
         return;
     }
@@ -70,7 +82,10 @@ fn embed_windows_resources() {
         .join("windows")
         .join("udm.rc");
     if !rc.exists() {
-        println!("cargo:warning={} not found - no manifest embedded", rc.display());
+        println!(
+            "cargo:warning={} not found - no manifest embedded",
+            rc.display()
+        );
         return;
     }
     // windres / rc.exe resolve bare resource names (ICON "icon.ico",
@@ -79,16 +94,19 @@ fn embed_windows_resources() {
     // locations explicitly so embedding works on Windows *and* when cross
     // compiling from Linux/macOS.
     let include_dirs = vec![
-        rc.parent().map(std::path::Path::to_path_buf).unwrap_or_default(),
+        rc.parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default(),
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"),
     ];
 
     // On Windows, windres or rc.exe might be located in toolchains
     // (w64devkit, msys64, or Windows SDK) not in PATH by default.
     if let Ok(current_path) = std::env::var("PATH") {
-        let has_rc = current_path
-            .split(';')
-            .any(|p| std::path::Path::new(p).join("rc.exe").exists() || std::path::Path::new(p).join("windres.exe").exists());
+        let has_rc = current_path.split(';').any(|p| {
+            std::path::Path::new(p).join("rc.exe").exists()
+                || std::path::Path::new(p).join("windres.exe").exists()
+        });
         if !has_rc {
             let known_dirs = [
                 r"C:\Soft\w64devkit\bin",
@@ -105,7 +123,9 @@ fn embed_windows_resources() {
                 }
             }
             if !found {
-                if let Ok(entries) = std::fs::read_dir(r"C:\Program Files (x86)\Windows Kits\10\bin") {
+                if let Ok(entries) =
+                    std::fs::read_dir(r"C:\Program Files (x86)\Windows Kits\10\bin")
+                {
                     let mut best_dir = None;
                     for entry in entries.flatten() {
                         let candidate = entry.path().join("x64");

@@ -30,10 +30,12 @@ cp "target/$TARGET/release/udm.exe"     dist/
 cp "target/$TARGET/release/udm-cli.exe" dist/
 cp LICENSE dist/LICENSE.txt
 cp docs/PRIVACY.md dist/
+cp crates/gui/vendor/cino-ui/LICENSE dist/CINO-UI-LICENSE.txt
+cp crates/gui/vendor/cino-ui/ui/fonts/OFL.txt dist/BE-VIETNAM-PRO-OFL.txt
 
 echo "==> portable zip"
 ( cd dist && rm -rf portable && mkdir portable \
-  && cp udm.exe udm-cli.exe LICENSE.txt PRIVACY.md portable/ \
+  && cp udm.exe udm-cli.exe LICENSE.txt PRIVACY.md CINO-UI-LICENSE.txt BE-VIETNAM-PRO-OFL.txt portable/ \
   && : > portable/udm.portable \
   && zip -qr udm-0.1.0-portable.zip portable )
 
