@@ -428,10 +428,11 @@ fn tray_poll(g: &Rc<Gui>) {
         None => return,
     };
     for action in actions {
+        tracing::info!(?action, "tray action handled");
         match action {
             TrayAction::Show => {
                 if let Some(ui) = g.ui.upgrade() {
-                    ui.window().show();
+                    let _ = ui.window().show();
                 }
                 if let Some(tray) = g.tray.borrow_mut().as_mut() {
                     tray.set_visible(true);
@@ -446,9 +447,9 @@ fn tray_poll(g: &Rc<Gui>) {
                     .unwrap_or(true);
                 if let Some(ui) = g.ui.upgrade() {
                     if visible {
-                        ui.window().hide();
+                        let _ = ui.window().hide();
                     } else {
-                        ui.window().show();
+                        let _ = ui.window().show();
                     }
                 }
                 if let Some(tray) = g.tray.borrow_mut().as_mut() {
@@ -457,7 +458,9 @@ fn tray_poll(g: &Rc<Gui>) {
             }
             TrayAction::PauseAll => all_act(g, true),
             TrayAction::ResumeAll => all_act(g, false),
-            TrayAction::Exit => slint::quit_event_loop(),
+            TrayAction::Exit => {
+                let _ = slint::quit_event_loop();
+            }
         }
     }
 }

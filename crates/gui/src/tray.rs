@@ -104,6 +104,7 @@ mod imp {
                 .with_icon(icon)
                 .build()
                 .ok()?;
+            tracing::info!(vi, "tray icon initialized");
             Some(Tray {
                 _icon: icon_handle,
                 show_hide,
