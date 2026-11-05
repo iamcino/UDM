@@ -1006,3 +1006,20 @@ Owner (Cino) chose option (b) of the verified Slint Royalty-free 2.0 section 2 a
 ## 2026-11-05 - Garen Phase 4: Release Gate QA handed to Darius (one pass, main cb63ca4)
 
 Phase 3 merged (PR #5, e1fff50), Slint attribution badge merged (PR #6, cb63ca4), all garen/* branches deleted - the repo has only main. At the owner's instruction, Garen hands Darius exactly one Release Gate QA pass on main @ cb63ca4: run packaging/windows/build.ps1, produce udm-0.1.0-setup.exe + udm-0.1.0-portable.zip, record SHA-256 + Authenticode signature status, and run clean-Windows installer + portable smoke tests (launch, EN/VI views incl. downloads columns, tray, one small download, no admin prompt), with a PE spot check on the packaged exe. Full checklist: review-artifacts/garen-release-gate-qa-handoff-2026-11-05.md (registered in the cleanup manifest). Darius reports once, on GitHub (report file + note entry). No tag, release, or visibility change in this step - those are the owner's after a PASS. Private-docs cleanup is not part of this pass; it still waits for the owner's external-backup confirmation.
+
+
+## 2026-11-05 - Darius: Phase 4 Release Gate QA results — ALL PASS (main cb63ca4)
+Executed one consolidated Release Gate QA pass on native Windows 11 (MSVC x86_64, rustc 1.99.1, NSIS makensis v11-Oct-2026.cvs).
+- **1. Baseline**: Confirmed clean tree on main, workspace version 0.1.0 in Cargo.toml.
+- **2. Packaging**: Ran `packaging/windows/build.ps1` end-to-end. Completed successfully without manual intervention.
+- **3. Artifacts**:
+  - `udm-0.1.0-setup.exe` (10,404,487 bytes) — SHA-256: `CA088895CB321DDF380ABA3B5AC8A06C0273732EAF49648E83A1B64F1CF97600`
+  - `udm-0.1.0-portable.zip` (13,716,434 bytes) — SHA-256: `4CB128D681753B035243D36EE55B123461FFDE63B4F986F3F902CE556E7B1095`
+  - `udm.exe` (23,353,344 bytes) — SHA-256: `2CA9F4E20CD69D8DFD1B01E96EACFE4B8F96757D801AE2A1BBF150EA1F2EAE8F`
+  - `udm-cli.exe` (8,961,536 bytes) — SHA-256: `76A33293B5162117FEBD1061AA2D8BE6F3C6F7929DAF2ED8D16DC8FD7ED9CBC4`
+- **4. Authenticode Signature**: Status is `NotSigned` for all binaries (no signing applied in this pass).
+- **5. Installer Smoke Test**: Silent install `/S` installed directly to `%LOCALAPPDATA%\Programs\udm` with no UAC / admin elevation. GUI launched cleanly; downloads view columns verified aligned with zero overlap; loopback HTTP download verified byte-for-byte; silent uninstall `/S` removed application cleanly.
+- **6. Portable Smoke Test**: Extracted portable zip into isolated test dir; `udm.portable` marker activated portable mode; data isolated under local `data/`; loopback download verified.
+- **7. PE Headers**: Inspected packaged `udm.exe`: 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker` verified.
+- **Report**: Full details in `review-artifacts/darius-release-gate-qa-2026-11-05.md`.
+- **Disposition**: ALL ITEMS PASS. Artifacts verified and ready for Cino's release/tag decision.

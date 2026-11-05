@@ -69,3 +69,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`
 - `review-artifacts/garen-roadmap-and-action-items-2026-11-05.md`
 - `review-artifacts/garen-release-gate-qa-handoff-2026-11-05.md`
+- `review-artifacts/darius-release-gate-qa-2026-11-05.md`

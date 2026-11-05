@@ -488,3 +488,18 @@ At the owner's instruction, Garen merged the two Darius-PASS branches from the c
   - Visual verification: Captured and inspected native Windows screenshots in EN and VI for both normal and maximized window modes. Zero text overlap ("chồng chữ"), zero column drift, full timestamps, complete action buttons.
 - Report: `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
 - Disposition: ALL CHECKS PASS. Candidate accepted and ready for owner's merge approval.
+
+
+## 2026-11-05 - Darius: Phase 4 Release Gate QA completed — ALL PASS
+- Pulled `main` at `ba27abc` (Phase 3 merged via PR #5, Slint attribution badge merged via PR #6).
+- Ran `packaging/windows/build.ps1` end-to-end on native Windows 11 with MSVC toolchain and NSIS 3 `makensis`.
+- Outputs generated in `dist/`:
+  - `udm-0.1.0-setup.exe` (10,404,487 bytes, SHA-256: `CA088895CB321DDF380ABA3B5AC8A06C0273732EAF49648E83A1B64F1CF97600`)
+  - `udm-0.1.0-portable.zip` (13,716,434 bytes, SHA-256: `4CB128D681753B035243D36EE55B123461FFDE63B4F986F3F902CE556E7B1095`)
+  - `udm.exe` (23,353,344 bytes) and `udm-cli.exe` (8,961,536 bytes)
+- Authenticode signature status: `NotSigned` across all binaries.
+- Installer smoke test: Silent `/S` per-user install to `%LOCALAPPDATA%\Programs\udm` without elevation. GUI launched, system tray verified, downloads view aligned, loopback download completed. Silent uninstall `/S` removed cleanly.
+- Portable smoke test: Clean extraction, isolated `data/` directory, no elevation.
+- Packaged PE headers: 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0, `asInvoker` verified.
+- Report: `review-artifacts/darius-release-gate-qa-2026-11-05.md`.
+- Disposition: ALL PASS. Release artifacts ready for owner tagging and publication.
