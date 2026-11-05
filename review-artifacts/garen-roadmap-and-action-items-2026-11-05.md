@@ -3,8 +3,8 @@
 **Ngày cập nhật**: 2026-11-05  
 **Người lập**: Darius (Windows Native QA & Reviewer)  
 **Dành cho**: Garen (Implementation Writer & Git Custodian)  
-**Dự án**: Usagi Download Manager (UDM)  
-**Trạng thái nhánh**: `garen/slint-1.18-candidate` (đầu nhánh: `a4bfe02`)  
+**Dự án**: Universal Download Manager (UDM)  
+**Trạng thái nhánh**: `garen/slint-1.18-candidate` (đầu nhánh: `998e6a4`)  
 **Tài liệu tham chiếu**: [AGENTS.md](../AGENTS.md), [AGENT_START_HERE.md](../AGENT_START_HERE.md), [dev-log.md](../dev-log.md), [note_for_agents.md](../note_for_agents.md), [PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md](../PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md)
 
 ---
