@@ -471,3 +471,6 @@ Archived latest feedback, recorded conditional migration planning disposition an
   - **Section D (Housekeeping & audits)**: Deleted merged remote and local branches `garen/selection-bulk` and `claude/project-thread-qcb0jm`. Engine unwrap audit confirmed: 0 unwraps in production code.
 - Report: `review-artifacts/darius-review-consolidated-phased-pass-2026-11-05.md`.
 - Disposition: ALL SECTIONS PASS. Branches ready for Cino's merge decision.
+
+## 2026-11-05 - Merges: brand copy fixes (PR #3) and tray wiring (PR #4) landed on main
+At the owner's instruction, Garen merged the two Darius-PASS branches from the consolidated phased pass: PR #3 garen/brand-copy-fixes (merge 45ffc5b) and PR #4 garen/tray-wiring (merge 5aae3b1, current main head). Clean merges, disjoint files. Main now carries the de-branded About copy, the restored FileDescription suffix, the fixed ci.yml (udm artifact names + Linux slint-compile job), single-source packaging version, and the working system tray (Show/Hide, Pause all, Resume all, Exit; EN/VI; Explorer-restart recovery verified by Darius). Phase 3 (Slint 1.18.1) remains an owner decision gate; Phase 4 untouched.

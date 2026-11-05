@@ -964,3 +964,10 @@ Completed on native Windows:
 - **(C) Branch `garen/tray-wiring`**: PASS. Locked deps in `Cargo.lock` with `slint = "=1.6.0"` pinned. Fixed `quit_event_loop()` Result handling in `state.rs` and handled unused result warnings. Verified runtime in portable mode: tray icon initialized EN (`vi=false`) and VI (`vi=true`), Explorer restart auto-recovery verified, 74 core tests + 2 GUI tests pass. Pushed commit `2c4fe66`.
 - **(D) Housekeeping**: PASS. Deleted merged remote/local branches `garen/selection-bulk` and `claude/project-thread-qcb0jm`. Phase 1 engine unwrap audit confirmed (0 production unwraps).
 All branches pushed to GitHub. Merges await Cino's explicit direction.
+
+## 2026-11-05 - Garen: brand copy fixes and tray wiring MERGED to main (owner-approved)
+- PR #3 merged garen/brand-copy-fixes into main (merge commit 45ffc5b): About tagline de-branded, udm.rc FileDescription suffix restored, README full name line, plus Darius's Slint regeneration (25cb60f).
+- PR #4 merged garen/tray-wiring into main (merge commit 5aae3b1, current main head): Phase 2 tray (src/tray.rs, tray-icon 0.21.3, image 0.25.10, slint pinned =1.6.0, Cargo.lock updated by Darius in 2c4fe66).
+- Both merges were clean (disjoint file sets). Garen verified on main: tray.rs present, About shows the new tagline, ci.yml has no quget names and includes the slint-compile job.
+- Branches garen/brand-copy-fixes and garen/tray-wiring are now merged and can be deleted (Garen's connector has no branch-delete tool; Darius or the owner can remove them).
+- Remaining plan state: Phase 3 (Slint 1.18.1 candidate) is still a decision gate for the owner; Phase 4 (release readiness: single full Windows QA at the gate, cleanup manifest, first tag) not started. No tag/release/visibility change in this step.
