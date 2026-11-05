@@ -512,3 +512,6 @@ Reviewed new Qwen feedback, inspected Yeager menu theme/lifecycle and UDM tray/H
 
 ## 2026-11-05 - Resize/Clear finished regression gate
 Recorded owner UI requirement, inspected toolbar width and clear-finished callback, extended Darius checklist and Qwen invariant. Exact duplicate feedback attachment detected by SHA-256. Docs-only; no source/test/build change or new QA PASS.
+
+## 2026-11-05 - Review Qwen tray/multipath memo
+Preserved memo and added disposition with requirement-preservation and integrity/protocol corrections. Consulted RFC 9110/9114; docs only, no application behavior or tests changed.
