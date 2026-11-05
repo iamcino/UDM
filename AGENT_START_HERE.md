@@ -69,3 +69,8 @@ approval after Phase 2 results. Phase 4: release readiness (single full
 Windows QA pass at the release gate only, cleanup-manifest execution,
 first tag). Per the owner, anything Garen cannot verify goes into ONE
 consolidated note entry for a single Darius check pass.
+
+## Latest owner scope — 2026-11-05, before release
+Owner requested more features/fixes before shipping. The earlier Release Gate PASS is historical baseline only. Read [new phased scope](review-artifacts/pre-release-expansion-plan-2026-11-05.md), [category task for Garen](review-artifacts/garen-category-subfolders-task-2026-11-05.md), [Qwen research](review-artifacts/qwen-browser-category-updater-research-2026-11-05.md), [release/updater contract](review-artifacts/app-release-installer-contract-2026-11-05.md), and [feature comparison](review-artifacts/download-manager-feature-comparison-2026-11-05.md). Codex owns U1 local source first, Darius reviews, Garen claims next after handoff; do not start concurrent source edits. No tag/release/public cleanup now.
+
+U1 implementation is committed locally as 0a41cca on fix/ui-alignment-copy-20261105. [Darius handoff](review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md) records candidate/test evidence and remaining native acceptance. Source is not on GitHub yet; do not assume a remote branch or begin conflicting GUI edits. Documentation is shared; source acceptance/integration remains pending.

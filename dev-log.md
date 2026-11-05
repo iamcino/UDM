@@ -503,3 +503,6 @@ At the owner's instruction, Garen merged the two Darius-PASS branches from the c
 - Packaged PE headers: 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0, `asInvoker` verified.
 - Report: `review-artifacts/darius-release-gate-qa-2026-11-05.md`.
 - Disposition: ALL PASS. Release artifacts ready for owner tagging and publication.
+
+## 2026-11-05 - New pre-release requirements and dispatch
+Captured owner feature/UI scope and clarified capture/exclusions plus Registry disclosure. Read supplied installer skill and updater skill, inspected local Yeager updater and current NSIS registration, checked official competitor/browser docs. Prepared isolated docs handoffs for Qwen/Garen/Darius coordination; no new feature implementation claimed by these packets, no release or signing authorized.

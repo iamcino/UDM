@@ -70,3 +70,10 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/garen-roadmap-and-action-items-2026-11-05.md`
 - `review-artifacts/garen-release-gate-qa-handoff-2026-11-05.md`
 - `review-artifacts/darius-release-gate-qa-2026-11-05.md`
+- `review-artifacts/app-release-installer-contract-2026-11-05.md`
+- `review-artifacts/app-release-installer-skill-snapshot-2026-11-05.md`
+- `review-artifacts/download-manager-feature-comparison-2026-11-05.md`
+- `review-artifacts/garen-category-subfolders-task-2026-11-05.md`
+- `review-artifacts/pre-release-expansion-plan-2026-11-05.md`
+- `review-artifacts/qwen-browser-category-updater-research-2026-11-05.md`
+- `review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md`

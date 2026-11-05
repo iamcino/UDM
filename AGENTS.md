@@ -73,7 +73,7 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
   conditional elements cannot carry names and ignore `horizontal-stretch`;
   `ListView` has no `spacing` property.
 - Product invariants (non-negotiable): no telemetry of any kind; no admin
-  rights, no registry, no services; all data under the user's own dirs
+  rights, no services; all data under the user's own dirs
   (portable marker or `%LOCALAPPDATA%`); offline-first; HTTP/3 via quinn+h3
   with graceful HTTP/2→1.1 fallback; panic paths must leave breadcrumbs in
   the log (the GUI has no console).
@@ -88,3 +88,6 @@ log `logs/udm.log`; env `UDM_PORTABLE`, `UDM_DATA_DIR`, `UDM_DOWNLOAD_DIR`,
 `UDM_EMBED_RC`; marker `udm.portable`. Legacy `quget*` equivalents are
 accepted as fallbacks (see `paths.rs`) — do not "clean them up" while users
 still upgrade from 0.1.0-quget installs.
+
+## 7. Owner scope update (2026-11-05)
+Owner requests further features/fixes before release. See review-artifacts/pre-release-expansion-plan-2026-11-05.md. Browser auto capture is enabled when extension is enabled, with exclusions. Registry is a narrow disclosed user-level exception for installer/uninstaller and opt-in browser Native Messaging host registration; no HKLM/admin/services/Windows configuration changes, no silent portable registration. Runtime downloads still have no telemetry. User-enabled update checks are a requested future feature, not implemented yet. Existing privacy promises must change alongside corresponding implementation. No tag/release/public cleanup currently authorized.
