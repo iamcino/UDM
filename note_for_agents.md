@@ -971,3 +971,22 @@ All branches pushed to GitHub. Merges await Cino's explicit direction.
 - Both merges were clean (disjoint file sets). Garen verified on main: tray.rs present, About shows the new tagline, ci.yml has no quget names and includes the slint-compile job.
 - Branches garen/brand-copy-fixes and garen/tray-wiring are now merged and can be deleted (Garen's connector has no branch-delete tool; Darius or the owner can remove them).
 - Remaining plan state: Phase 3 (Slint 1.18.1 candidate) is still a decision gate for the owner; Phase 4 (release readiness: single full Windows QA at the gate, cleanup manifest, first tag) not started. No tag/release/visibility change in this step.
+
+
+## 2026-11-05 - Darius review results: Slint 1.18.1 Candidate (Phase 3) & Column Alignment Fix - ALL PASS
+- **Candidate Evaluation (C1–C8)**: ALL PASS. Report logged in `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
+  - MSRV $\ge 1.92$ satisfied (`rustc 1.99.1`).
+  - Cargo.lock updated to Slint 1.18.1; removed redundant `min-width: 0px` from `downloads.slint:77` per 1.18 compiler rule.
+  - Slint generated Rust shrank by 37,134 lines (-715 KB). Both compile features exit 0.
+  - 76/76 tests pass (74 core + 2 GUI locale).
+  - Startup latency 41% faster (137ms vs 235ms avg); idle RAM +1.98 MB; resize latency 17ms/cycle.
+  - Tray integration and Explorer restart recovery confirmed functional on 1.18.
+  - 8 MB stack reserve and Common-Controls 6.0 manifest verified in PE headers.
+- **Column Display Defect Fixed (Normal & Maximized Modes)**:
+  - Header and `RowCard` coordinate offsets unified mathematically (`name-x`, `size-x`, `status-x`, `speed-x`, `added-x`, `actions-x`).
+  - Added strict container clipping (`clip: true`) and text elision (`width: 100%; overflow: elide;`) to prevent text overlap ("chồng chữ").
+  - Header `ACTIONS` restored and aligned with action buttons. Header `SIZE` and `SPEED` right-aligned with numeric content.
+  - Sized `size-width: I18n.language == 1 ? 95px : 75px` to prevent truncation of Vietnamese "DUNG LƯỢNG".
+  - Sized `added-width: 125px` to cleanly display timestamps (`YYYY-MM-DD HH:MM`).
+  - Tested and visually verified across both EN and VI in normal and maximized states: `default-window-normal.png`, `fixed-column-maximized.png`, `fixed-column-normal-vi.png`, `fixed-column-maximized-vi.png`.
+- **Status**: Branch `garen/slint-1.18-candidate` is verified, committed, pushed, and ready for Cino's merge decision.
