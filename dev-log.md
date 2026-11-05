@@ -503,3 +503,6 @@ At the owner's instruction, Garen merged the two Darius-PASS branches from the c
 - Packaged PE headers: 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0, `asInvoker` verified.
 - Report: `review-artifacts/darius-release-gate-qa-2026-11-05.md`.
 - Disposition: ALL PASS. Release artifacts ready for owner tagging and publication.
+
+## 2026-11-05 - U1 align UI and simplify status copy
+Fixed button/pill text centering, row action vertical position, detail header/state grouping and bounded key/value text. Removed private badge, sidebar duplicate totals/speed and technical install-mode footer; plain mode explanation remains in About. Corrected installer Registry disclosure EN/VI to match existing HKCU uninstall entry. Both Slint paths/regeneration, 74 core+2 GUI tests and native Windows build checked; own fixture UI visually reviewed. Independent Darius acceptance pending. No feature/engine or release changes.

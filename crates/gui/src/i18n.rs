@@ -3,7 +3,7 @@ pub fn vi(key: &str) -> &str {
     match key {
         "Enter at least one download URL" => "Nhập ít nhất một URL tải xuống",
         "Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands." => "Nhanh, tinh nghịch, mê kết nối — như một chú thỏ nhỏ,\nluôn bền bỉ vượt mọi chướng ngại để mỗi lượt tải đều về đích.",
-        "No analytics. No crash reporting. No usage statistics. No device or machine fingerprinting.\nNo automatic update checks, no bundled updater, no background beacon of any kind.\nNo registry writes, no services, no scheduled tasks, no administrator rights are ever requested.\nThe only network connections are the ones you create by adding a download." => "Không phân tích hành vi, báo cáo crash, thống kê sử dụng hay nhận dạng thiết bị.\nKhông tự kiểm tra cập nhật, không kèm updater hay kết nối nền.\nKhông ghi registry, tạo service hoặc tác vụ định kỳ; không yêu cầu quyền quản trị.\nChỉ kết nối mạng khi bạn thêm lượt tải.",
+        "No analytics, crash reporting, usage statistics or device fingerprinting.\nThis build has no automatic update checks or bundled updater.\nThe app needs no administrator rights, services or scheduled tasks.\nThe installer adds an entry for uninstalling UDM under your Windows account.\nNetwork connections are made for the downloads you add." => "Không phân tích hành vi, gửi báo cáo lỗi, thống kê sử dụng hay nhận dạng thiết bị.\nBản này chưa tự kiểm tra cập nhật và chưa có trình cập nhật tích hợp.\nỨng dụng không cần quyền quản trị, service hay tác vụ định kỳ.\nBộ cài tạo mục gỡ UDM trong tài khoản Windows của bạn.\nChỉ kết nối mạng để thực hiện các lượt tải bạn thêm.",
         "The dependency allow-list in deny.toml rejects telemetry and analytics crates at build time,\nand tests/no_telemetry.rs fails the build if one ever sneaks back in." => "Danh sách cho phép trong deny.toml chặn thư viện telemetry và phân tích hành vi.\nKiểm thử no_telemetry.rs bảo vệ quy tắc này khi build.",
         "Rust + Slint UI + redb storage.\nHTTP/3 over QUIC (quinn + h3), automatic fallback to HTTP/2 and HTTP/1.1 (reqwest).\nTLS via rustls with the ring provider and the operating system trust store." => "Rust + giao diện Slint + lưu trữ redb.\nHTTP/3 qua QUIC (quinn + h3), dự phòng HTTP/2 và HTTP/1.1 (reqwest).\nTLS dùng rustls, ring và kho chứng chỉ tin cậy của hệ điều hành.",
         "About & Privacy" => "Giới thiệu & riêng tư",
@@ -105,6 +105,8 @@ pub fn vi(key: &str) -> &str {
         "active" => "đang xử lý",
         "queued" => "đang chờ",
         "per-user install" => "cài đặt cá nhân",
+        "Installed for this Windows account" => "Đã cài cho tài khoản Windows này",
+        "Runs without installation" => "Chạy không cần cài đặt",
         "portable mode" => "chế độ portable",
         "QUIC ready" => "QUIC sẵn sàng",
         "QUIC unavailable" => "QUIC chưa sẵn sàng",

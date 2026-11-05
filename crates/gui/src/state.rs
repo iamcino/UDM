@@ -577,9 +577,9 @@ fn refresh(g: &Rc<Gui>) {
         speed_text: SharedString::from(util::human_speed(totals.active_speed)),
         db_text: prev_status.db_text,
         mode_text: SharedString::from(if paths.portable {
-            "portable mode"
+            "Runs without installation"
         } else {
-            "per-user install"
+            "Installed for this Windows account"
         }),
         data_dir_text: SharedString::from(util::display_path(&paths.root)),
         disk_text: prev_status.disk_text,

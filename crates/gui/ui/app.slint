@@ -258,16 +258,17 @@ export component AppWindow inherits Window {
                             source: @image-url("../assets/icon-256.png");
                             width: 26px;
                             height: 26px;
+                            y: 7px;
                         }
                         Text {
                             text: "UDM";
+                            height: 40px;
                             color: Theme.text;
                             font-size: 15px;
                             font-weight: 700;
                             vertical-alignment: center;
                         }
                         HorizontalLayout { horizontal-stretch: 1; }
-                        Pill { text: I18n.tr("private"); fg: Theme.ok; }
                     }
 
                     Rectangle { height: 8px; }
@@ -368,26 +369,6 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    // queue pulse
-                    HorizontalLayout {
-                        height: 30px;
-                        spacing: 6px;
-                        Text {
-                            vertical-alignment: center;
-                            text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
-                            color: Theme.text-faint;
-                            font-size: 11px;
-                            horizontal-stretch: 1;
-                            overflow: elide;
-                        }
-                        Text {
-                            vertical-alignment: center;
-                            text: root.status.speed-text;
-                            color: Theme.accent-hi;
-                            font-size: 11px;
-                            font-weight: 600;
-                        }
-                    }
                 }
             }
 
@@ -571,6 +552,7 @@ export component AppWindow inherits Window {
                             padding-bottom: 8px;
                             spacing: 6px;
                             HorizontalLayout {
+                                height: 28px;
                                 spacing: 8px;
                                 Text {
                                     horizontal-stretch: 1;
@@ -581,12 +563,17 @@ export component AppWindow inherits Window {
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
-                                Pill {
-                                    text: I18n.tr(root.detail.state-label);
-                                    fg: root.detail.state == "failed" ? Theme.err
+                                Rectangle {
+                                    width: detail-state.width;
+                                    height: 28px;
+                                    detail-state := Pill {
+                                        y: (parent.height - self.height) / 2;
+                                        text: I18n.tr(root.detail.state-label);
+                                        fg: root.detail.state == "failed" ? Theme.err
                                         : root.detail.state == "completed" ? Theme.ok
                                         : root.detail.state == "downloading" ? Theme.accent-hi
                                         : Theme.text-dim;
+                                    }
                                 }
                                 ActionButton {
                                     compact: true;
@@ -713,12 +700,6 @@ export component AppWindow inherits Window {
                     font-size: 11px;
                 }
                 HorizontalLayout { horizontal-stretch: 1; }
-                if root.status.mode-text != "": Text {
-                    vertical-alignment: center;
-                    text: I18n.tr(root.status.mode-text);
-                    color: Theme.text-faint;
-                    font-size: 11px;
-                }
             }
         }
     }
