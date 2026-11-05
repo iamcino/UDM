@@ -76,3 +76,6 @@ Owner requested more features/fixes before shipping. The earlier Release Gate PA
 U1 implementation is committed locally as 0a41cca on fix/ui-alignment-copy-20261105. [Darius handoff](review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md) records candidate/test evidence and remaining native acceptance. Source is not on GitHub yet; do not assume a remote branch or begin conflicting GUI edits. Documentation is shared; source acceptance/integration remains pending.
 
 Transfer [this single self-contained Qwen packet](review-artifacts/qwen-pre-release-research-packet-2026-11-05.md) to Qwen; it contains questions, category/release contracts, comparison and the provided skill so inaccessible repo links do not block the research.
+
+## Latest research scope extension — 2026-11-05
+Owner is collecting additions and waiting for Qwen before decisions. No new implementation start is authorized by this handoff. Read [feedback assessment](review-artifacts/codex-pre-release-feedback-assessment-2026-11-05.md) and transfer [tray/lifecycle/startup + multipath questions](review-artifacts/qwen-tray-multipath-addendum-2026-11-05.md). Existing U1 source stays local 0a41cca; do not assume a new source writer has begun.

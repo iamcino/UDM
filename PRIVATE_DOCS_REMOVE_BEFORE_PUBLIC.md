@@ -78,3 +78,6 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/qwen-browser-category-updater-research-2026-11-05.md`
 - `review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md`
 - `review-artifacts/qwen-pre-release-research-packet-2026-11-05.md`
+- `review-artifacts/qwen-pre-release-response-2026-11-05.md`
+- `review-artifacts/qwen-tray-multipath-addendum-2026-11-05.md`
+- `review-artifacts/codex-pre-release-feedback-assessment-2026-11-05.md`

@@ -506,3 +506,6 @@ At the owner's instruction, Garen merged the two Darius-PASS branches from the c
 
 ## 2026-11-05 - New pre-release requirements and dispatch
 Captured owner feature/UI scope and clarified capture/exclusions plus Registry disclosure. Read supplied installer skill and updater skill, inspected local Yeager updater and current NSIS registration, checked official competitor/browser docs. Prepared isolated docs handoffs for Qwen/Garen/Darius coordination; no new feature implementation claimed by these packets, no release or signing authorized.
+
+## 2026-11-05 - Tray and networking research extension
+Reviewed new Qwen feedback, inspected Yeager menu theme/lifecycle and UDM tray/H3 source, consulted RFCs and Windows logon registration docs. Supplied a focused research addendum. Docs only; no build/benchmark/new implementation or environment changes.
