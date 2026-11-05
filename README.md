@@ -139,3 +139,16 @@ and at runtime: with an empty queue, udm opens zero sockets.
 ## License
 
 MIT OR Apache-2.0 — see [LICENSE](LICENSE).
+
+The GUI is built with [Slint](https://slint.dev), used under the Slint
+Royalty-free License 2.0.
+
+<p align="center">
+  <a href="https://slint.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/icons/made-with-slint-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="assets/icons/made-with-slint-light.svg">
+      <img alt="Made with Slint" src="assets/icons/made-with-slint-light.svg" height="50">
+    </picture>
+  </a>
+</p>
