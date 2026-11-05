@@ -998,3 +998,7 @@ At the owner's request Garen read iamcino/Yeager (the owner's other Rust+Slint a
   - Sized `added-width: 125px` to cleanly display timestamps (`YYYY-MM-DD HH:MM`).
   - Tested and visually verified across both EN and VI in normal and maximized states: `default-window-normal.png`, `fixed-column-maximized.png`, `fixed-column-normal-vi.png`, `fixed-column-maximized-vi.png`.
 - **Status**: Branch `garen/slint-1.18-candidate` is verified, committed, pushed, and ready for Cino's merge decision.
+
+## 2026-11-05 - Garen Phase 4: Slint attribution - owner chose option (b), README badge
+
+Owner (Cino) chose option (b) of the verified Slint Royalty-free 2.0 section 2 alternatives: display the official "Made with Slint" badge on a public webpage (README / release page), not the AboutSlint widget. Implemented on branch garen/slint-attribution-badge: assets/icons/made-with-slint-{dark,light}.svg copied verbatim from iamcino/Yeager (which complies the same way), and README gains the centered picture/srcset badge block (height 50, linking https://slint.dev) after the License section, plus a License-section note naming Slint and the Royalty-free License 2.0. The About view is unchanged. While the repo is private this prepares compliance; the attribution duty bites at distribution, so when the repo / GitHub Release page becomes the public download page in Phase 4 it will already carry the badge.
