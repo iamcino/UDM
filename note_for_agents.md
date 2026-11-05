@@ -979,3 +979,22 @@ Housekeeping if still pending: branches garen/brand-copy-fixes and garen/tray-wi
 
 ## 2026-11-05 - Garen: Slint attribution requirement VERIFIED from Yeager (closes the license flag in the Phase 3 proposal)
 At the owner's request Garen read iamcino/Yeager (the owner's other Rust+Slint app, already on Slint 1.18) and its bundled `licenses/Slint-Royalty-free-2.0.md`. Royalty-free License 2.0, section 2: attribution is satisfied by EITHER (a) displaying the `AboutSlint` widget in an About screen/dialog reachable from the top-level menu (or the splash screen), OR (b) displaying the official Slint attribution badge on a public webpage, preferably the download page. Yeager complies via (b): README badge block using `assets/icons/made-with-slint-{dark,light}.svg` (picture/srcset per colour scheme, height 50, linking slint.dev), documented in its THIRD-PARTY-NOTICES.md. UDM currently satisfies NEITHER option: the About view has no AboutSlint widget and there is no public page yet (repo private, undistributed - the duty bites at distribution). Phase 4 must pick one: (a) is self-contained in the app and fits UDM's existing About view; (b) additionally covers the future public README/release page and can reuse Yeager's two SVG files verbatim. Garen has the badge SVGs and the license text in the UDM workspace scratch if needed.
+
+
+## 2026-11-05 - Darius review results: Slint 1.18.1 Candidate (Phase 3) & Column Alignment Fix - ALL PASS
+- **Candidate Evaluation (C1–C8)**: ALL PASS. Report logged in `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
+  - MSRV $\ge 1.92$ satisfied (`rustc 1.99.1`).
+  - Cargo.lock updated to Slint 1.18.1; removed redundant `min-width: 0px` from `downloads.slint:77` per 1.18 compiler rule.
+  - Slint generated Rust shrank by 37,134 lines (-715 KB). Both compile features exit 0.
+  - 76/76 tests pass (74 core + 2 GUI locale).
+  - Startup latency 41% faster (137ms vs 235ms avg); idle RAM +1.98 MB; resize latency 17ms/cycle.
+  - Tray integration and Explorer restart recovery confirmed functional on 1.18.
+  - 8 MB stack reserve and Common-Controls 6.0 manifest verified in PE headers.
+- **Column Display Defect Fixed (Normal & Maximized Modes)**:
+  - Header and `RowCard` coordinate offsets unified mathematically (`name-x`, `size-x`, `status-x`, `speed-x`, `added-x`, `actions-x`).
+  - Added strict container clipping (`clip: true`) and text elision (`width: 100%; overflow: elide;`) to prevent text overlap ("chồng chữ").
+  - Header `ACTIONS` restored and aligned with action buttons. Header `SIZE` and `SPEED` right-aligned with numeric content.
+  - Sized `size-width: I18n.language == 1 ? 95px : 75px` to prevent truncation of Vietnamese "DUNG LƯỢNG".
+  - Sized `added-width: 125px` to cleanly display timestamps (`YYYY-MM-DD HH:MM`).
+  - Tested and visually verified across both EN and VI in normal and maximized states: `default-window-normal.png`, `fixed-column-maximized.png`, `fixed-column-normal-vi.png`, `fixed-column-maximized-vi.png`.
+- **Status**: Branch `garen/slint-1.18-candidate` is verified, committed, pushed, and ready for Cino's merge decision.

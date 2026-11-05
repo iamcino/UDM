@@ -2,7 +2,7 @@
 
 This file defines how multiple agents (sandbox session agents, the
 Windows-side reviewer agent, future maintainers) collaborate on the UDM
-(Usagi Download Manager) codebase without stepping on each other.
+(Universal Download Manager) codebase without stepping on each other.
 User override (2026-11-04): temporarily track agent Markdown in the private repo. Read AGENT_START_HERE.md and PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md.
 
 ## 1. Sources of truth
@@ -77,9 +77,9 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
   (portable marker or `%LOCALAPPDATA%`); offline-first; HTTP/3 via quinn+h3
   with graceful HTTP/2→1.1 fallback; panic paths must leave breadcrumbs in
   the log (the GUI has no console).
-- Branding: product name **Usagi Download Manager (UDM)**; UI brand string
-  `usagi`; rabbit icon in `crates/gui/assets/`; tone = quick, lively,
-  greedy-for-connections, never gives up (Chiikawa's usagi spirit).
+- Branding: product name **Universal Download Manager (UDM)**; UI brand string
+  `UDM`; rabbit icon in `crates/gui/assets/`; tone = quick, lively,
+  greedy-for-connections, never gives up.
 
 ## 6. Naming map (post-rename)
 

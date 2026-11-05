@@ -474,3 +474,17 @@ Archived latest feedback, recorded conditional migration planning disposition an
 
 ## 2026-11-05 - Merges: brand copy fixes (PR #3) and tray wiring (PR #4) landed on main
 At the owner's instruction, Garen merged the two Darius-PASS branches from the consolidated phased pass: PR #3 garen/brand-copy-fixes (merge 45ffc5b) and PR #4 garen/tray-wiring (merge 5aae3b1, current main head). Clean merges, disjoint files. Main now carries the de-branded About copy, the restored FileDescription suffix, the fixed ci.yml (udm artifact names + Linux slint-compile job), single-source packaging version, and the working system tray (Show/Hide, Pause all, Resume all, Exit; EN/VI; Explorer-restart recovery verified by Darius). Phase 3 (Slint 1.18.1) remains an owner decision gate; Phase 4 untouched.
+
+
+## 2026-11-05 - Darius review of Slint 1.18.1 Candidate & Column Alignment Fix (Phase 3)
+- Evaluated candidate branch `garen/slint-1.18-candidate` across items C1–C8.
+- Resolved compiler 1.18 rule change: removed redundant `min-width: 0px` from `downloads.slint`.
+- Slint 1.18 regeneration (`crates/gui/src/slint_generated.rs`): generated lines shrank from ~102k to ~65k (-37,134 lines, -715 KB).
+- All 76 tests pass (74 core + 2 GUI locale). Both `--features slint-compile` and `--no-default-features` pass.
+- A/B Benchmarks: Startup latency dropped 41% (235ms -> 137ms), idle RAM essentially flat (+1.98 MB), loopback download identical.
+- Fixed user-reported column display bugs across normal and maximized states:
+  - Cause: Header used `HorizontalLayout` while rows used coordinate arithmetic; cells lacked clipping; `ACTIONS` header omitted; `added-width` truncated timestamps; "DUNG LƯỢNG" truncated in Vietnamese.
+  - Solution: Unified mathematical coordinate offsets (`name-x`, `size-x`, `status-x`, `speed-x`, `added-x`, `actions-x`) across header and `RowCard`. Added strict cell container clipping (`clip: true`) and `width: 100%; overflow: elide;`. Right-aligned numeric headers (`SIZE`, `SPEED`) and `ACTIONS`. Dynamic `size-width: I18n.language == 1 ? 95px : 75px` and `status-width: I18n.language == 1 ? 140px : 120px`.
+  - Visual verification: Captured and inspected native Windows screenshots in EN and VI for both normal and maximized window modes. Zero text overlap ("chồng chữ"), zero column drift, full timestamps, complete action buttons.
+- Report: `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
+- Disposition: ALL CHECKS PASS. Candidate accepted and ready for owner's merge approval.
