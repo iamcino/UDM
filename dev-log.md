@@ -462,3 +462,12 @@ Archived latest feedback, recorded conditional migration planning disposition an
   6. Vietnamese translations and Be Vietnam Pro typography confirmed visually without mojibake.
 - Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md`.
 - Disposition: ACCEPTED. Ready for merge into `main`.
+
+## 2026-11-05 - Darius review of Garen Phased Plan (Phases 0, 1, 2) ALL PASS
+- Completed one consolidated check pass on native Windows covering Sections A, B, C, D:
+  - **Section A (Branch `garen/brand-copy-fixes`)**: Slint regenerated (`slint_generated.rs`), `cargo check --features slint-compile` exit 0 (0.77s). Dark theme 100% DPI screenshot session captured for EN and VI About views: new tagline fits without clipping or awkward linebreaks, Be Vietnam Pro typography clean with 0 mojibake. Verified spot sizes (16, 32, 256px) and tray icon dimensions (16..64px). Committed `25cb60f` and pushed to `origin/garen/brand-copy-fixes`.
+  - **Section B (`ci.yml` & Phase 0 packaging sanity on `main`)**: Replaced 8 legacy `quget` occurrences with `udm`, added Linux `slint-compile` check job, committed (`3467248`) and pushed to `origin/main`. Ran `packaging/windows/build.ps1 -NoSlintCompile`: dynamic version reading from workspace `Cargo.toml` (`0.1.0`) verified, output `udm-0.1.0-setup.exe` and `udm-0.1.0-portable.zip` generated into `dist/`.
+  - **Section C (Branch `garen/tray-wiring` Phase 2 spike)**: Locked Windows-only deps (`tray-icon 0.21.3`, `image 0.25.10`) with `slint` pinned to `=1.6.0`. Handled `slint::quit_event_loop()` Result return and unused result warnings. Verified runtime in portable mode: tray icon initialized with rabbit glyph, EN (`vi=false`) and VI (`vi=true`) language menus verified, explorer restart auto-recovery confirmed (`TaskbarCreated` message registered), all 74 core + 2 GUI tests pass. Committed `2c4fe66` and pushed to `origin/garen/tray-wiring`.
+  - **Section D (Housekeeping & audits)**: Deleted merged remote and local branches `garen/selection-bulk` and `claude/project-thread-qcb0jm`. Engine unwrap audit confirmed: 0 unwraps in production code.
+- Report: `review-artifacts/darius-review-consolidated-phased-pass-2026-11-05.md`.
+- Disposition: ALL SECTIONS PASS. Branches ready for Cino's merge decision.

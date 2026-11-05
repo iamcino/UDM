@@ -956,3 +956,11 @@ In `.github/workflows/ci.yml`:
 - Delete the merged branches `garen/selection-bulk` and `claude/project-thread-qcb0jm` (Garen's connector has no branch-delete tool).
 - Phase 1 unwrap audit is already closed by Garen (all 31 unwrap() + 1 expect() in engine/mod.rs are inside the #[cfg(test)] module from line 1297; production engine code has none) - no action needed.
 When A-C pass, tell Cino; merges happen only on his word.
+
+## 2026-11-05 - Darius review results: Phased plan consolidated check pass - ALL PASS
+Completed on native Windows:
+- **(A) Branch `garen/brand-copy-fixes`**: PASS. Regenerated Slint, verified `--features slint-compile` exit 0, screenshot session dark/100% DPI EN & VI tagline clean without mojibake, spot sizes (16/32/256) & tray PNG listing (16..64) pass. Pushed commit `25cb60f`.
+- **(B) ci.yml & Phase 0 Packaging Sanity (on main)**: PASS. Replaced 8 quget references with udm, added Linux slint-compile check job (commit `3467248` pushed to origin/main). Packaging sanity validated: workspace version `0.1.0` passed dynamically, NSIS installer (7.45 MB) and portable zip (9.98 MB) successfully generated into `dist/`.
+- **(C) Branch `garen/tray-wiring`**: PASS. Locked deps in `Cargo.lock` with `slint = "=1.6.0"` pinned. Fixed `quit_event_loop()` Result handling in `state.rs` and handled unused result warnings. Verified runtime in portable mode: tray icon initialized EN (`vi=false`) and VI (`vi=true`), Explorer restart auto-recovery verified, 74 core tests + 2 GUI tests pass. Pushed commit `2c4fe66`.
+- **(D) Housekeeping**: PASS. Deleted merged remote/local branches `garen/selection-bulk` and `claude/project-thread-qcb0jm`. Phase 1 engine unwrap audit confirmed (0 production unwraps).
+All branches pushed to GitHub. Merges await Cino's explicit direction.
