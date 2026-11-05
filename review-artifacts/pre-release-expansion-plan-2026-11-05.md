@@ -66,3 +66,6 @@ Chưa xóa private notes, tạo tag, đổi visibility, ký hoặc publish trong
 Rà packaging/windows/installer.nsi cho thấy baseline NSIS đã ghi entry Uninstall dưới HKCU. U1 sửa lời hứa About/Privacy cho đúng hiện trạng; browser host Registry vẫn chưa tồn tại và chỉ được làm sau consent/disclosure. Không được mô tả baseline installer là hoàn toàn không Registry.
 
 Owner thêm acceptance gate: window resize/native border interactions và Clear finished không được mất/clipped/covered khi toolbar có selection/bulk actions, min-size, DPI, EN/VI hoặc detail panel mở. Xem checklist Darius U1; chưa có code hoặc PASS mới cho gate này.
+
+## Owner enables expanded Garen role
+Read agent-work-dispatch-windows-vm-2026-11-05.md for current responsibility map. Owner plans a Windows VM for Garen; after readiness evidence, Garen owns routine local builds/tests and more UI/category/tray/extension/packaging implementation. Codex retains critical engine/IPC/updater architecture and code, Darius independent review. Historical GitHub-only limitations are not permanent, but VM access is not yet verified. No source start/merge/release or defaults approval is inferred from this planning update.

@@ -515,3 +515,6 @@ Recorded owner UI requirement, inspected toolbar width and clear-finished callba
 
 ## 2026-11-05 - Review Qwen tray/multipath memo
 Preserved memo and added disposition with requirement-preservation and integrity/protocol corrections. Consulted RFC 9110/9114; docs only, no application behavior or tests changed.
+
+## 2026-11-05 - Expanded Garen responsibilities with planned VM
+Prepared capability-gated work division, VM readiness and first UI package; kept critical architecture/integrity responsibility and independent review explicit. Docs only; VM provision/testing not performed, no source or runtime changes.

@@ -1,5 +1,7 @@
 # Private agent workspace — start here
 
+Latest dispatch (2026-11-05): [expanded Garen Windows VM responsibilities](review-artifacts/agent-work-dispatch-windows-vm-2026-11-05.md) and [VM preflight / first task](review-artifacts/garen-windows-vm-preflight-2026-11-05.md). VM is planned, not yet verified. These override historical GitHub-only assumptions only after preflight. No new source execution or lifecycle default approval is implied.
+
 **Temporary internal documents. Remove before public distribution.**
 The user authorized uploading collaboration Markdown while this repository is
 private on2026-11-04. This supersedes older instructions to keep these files out
