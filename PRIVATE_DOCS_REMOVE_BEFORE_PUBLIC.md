@@ -85,3 +85,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/codex-tray-multipath-disposition-2026-11-05.md`
 - `review-artifacts/agent-work-dispatch-windows-vm-2026-11-05.md`
 - `review-artifacts/garen-windows-vm-preflight-2026-11-05.md`
+- `review-artifacts/garen-vm-readiness-2026-11-06.md`
