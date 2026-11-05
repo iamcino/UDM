@@ -13,6 +13,7 @@ component ColumnHeader inherits Rectangle {
     in property <string> label;
     in-out property <length> column-width;
     in property <length> minimum: 64px;
+    in property <TextHorizontalAlignment> text-align: left;
     callback fit() -> length;
     width: root.column-width;
     height: 34px;
@@ -22,6 +23,7 @@ component ColumnHeader inherits Rectangle {
         x: 8px; width: parent.width - 16px; height: 100%;
         text: root.label; color: Theme.text; font-size: 11px;
         font-weight: 600; vertical-alignment: center; overflow: elide;
+        horizontal-alignment: root.text-align;
     }
     Rectangle {
         x: parent.width - 1px; width: 1px; height: 100%;
@@ -32,8 +34,6 @@ component ColumnHeader inherits Rectangle {
         mouse-cursor: ew-resize;
         moved => {
             if self.pressed {
-                // The divider itself moves as the width changes; consume the
-                // delta relative to its moving pressed position on each event.
                 root.column-width = max(root.minimum, root.column-width + self.mouse-x - self.pressed-x);
             }
         }
@@ -68,13 +68,15 @@ component RowCard inherits Rectangle {
     in property <length> speed-width;
     in property <length> added-width;
     in property <length> actions-width;
-    property <length> size-x: 72px + root.name-width;
+
+    property <length> name-x: 64px;
+    property <length> size-x: root.name-x + root.name-width;
     property <length> status-x: root.size-x + root.size-width;
     property <length> speed-x: root.status-x + root.status-width;
     property <length> added-x: root.speed-x + root.speed-width;
     property <length> actions-x: root.added-x + root.added-width;
+
     width: root.row-width;
-    min-width: 0px;
     height: 56px;
     background: root.data.selected ? Theme.accent-soft : root.row-hot ? Theme.row-hover : transparent;
     border-radius: Theme.radius-sm;
@@ -156,10 +158,6 @@ component RowCard inherits Rectangle {
     hover := TouchArea {
         pointer-event(event) => {
             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                // Plain click = single select + anchor. Ctrl = toggle.
-                // Shift = range from anchor in displayed order (Rust side).
-                // Action buttons and the checkbox sit above this TouchArea,
-                // so clicks on them do not reach here.
                 root.request-focus();
                 root.row-clicked(root.data.key, event.modifiers.control, event.modifiers.shift);
             }
@@ -202,11 +200,11 @@ component RowCard inherits Rectangle {
 
     // category tile - crisp uppercase extension badge
     Rectangle {
-        x: 34px;
-        y: 11px;
-        width: 34px;
-        height: 34px;
-        border-radius: 8px;
+        x: 30px;
+        y: 12px;
+        width: 30px;
+        height: 32px;
+        border-radius: 6px;
         background: Theme.chip;
         Text {
             width: 100%;
@@ -220,204 +218,250 @@ component RowCard inherits Rectangle {
         }
     }
 
-    // name + meta line
-    VerticalLayout {
-        x: 80px;
-        width: root.name-width - 16px;
+    // name + meta line (strictly contained & clipped)
+    Rectangle {
+        x: root.name-x + 8px;
+        y: 0px;
+        width: max(0px, root.name-width - 16px);
         height: 100%;
-        spacing: 3px;
-        alignment: center;
-        Text {
-            text: root.data.name;
-            color: Theme.text;
-            font-size: 13px;
-            font-weight: 500;
-            overflow: elide;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            if root.data.transport != "?": Pill {
-                text: root.data.transport-label;
-                fg: root.data.transport == "H3" ? Theme.ok : Theme.text-dim;
-            }
-            if root.data.state == "downloading"
-                || root.data.state == "probing"
-                || root.data.state == "verifying": Text {
-                text: root.data.segments-text;
-                color: Theme.text-faint;
-                font-size: 10px;
-                vertical-alignment: center;
-            }
-            // Long hash/error strings elide instead of wrapping; when the
-            // window is narrower than the table's preferred width the
-            // stretch column absorbs the squeeze and `elide` clips them.
-            if root.data.error-text == "": Text {
-                horizontal-stretch: 1;
-                text: root.data.hash-text;
-                color: Theme.text-faint;
-                font-size: 10px;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-            if root.data.error-text != "": Text {
-                horizontal-stretch: 1;
-                text: root.data.error-text;
-                color: Theme.err;
-                font-size: 10px;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-        }
-    }
-
-    // size
-    VerticalLayout {
-        x: root.size-x + 8px;
-        width: root.size-width - 16px;
-        height: 100%;
-        alignment: center;
-        Text {
-            horizontal-alignment: right;
-            text: root.data.total-text;
-            color: Theme.text;
-            font-size: 12px;
-        }
-        Text {
-            visible: root.data.state != "completed";
-            horizontal-alignment: right;
-            text: root.data.received-text;
-            color: Theme.text-faint;
-            font-size: 10px;
-        }
-    }
-
-    // status + linear progress
-    VerticalLayout {
-        x: root.status-x + 8px;
-        width: root.status-width - 16px;
-        height: 100%;
-        alignment: center;
-        spacing: 5px;
-        HorizontalLayout {
-            spacing: 6px;
+        clip: true;
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            spacing: 3px;
+            alignment: center;
             Text {
-                text: I18n.tr(root.data.state-label);
-                color: root.data.state == "failed" ? Theme.err
-                    : root.data.state == "completed" ? Theme.ok
-                    : root.data.state == "downloading" ? Theme.accent-hi
-                    : root.data.state == "paused" ? Theme.warn
-                    : Theme.text-dim;
-                font-size: 11px;
+                width: 100%;
+                text: root.data.name;
+                color: Theme.text;
+                font-size: 13px;
                 font-weight: 500;
-                vertical-alignment: center;
+                overflow: elide;
             }
-            HorizontalLayout { horizontal-stretch: 1; }
+            HorizontalLayout {
+                width: 100%;
+                spacing: 8px;
+                if root.data.transport != "?": Pill {
+                    text: root.data.transport-label;
+                    fg: root.data.transport == "H3" ? Theme.ok : Theme.text-dim;
+                }
+                if root.data.state == "downloading"
+                    || root.data.state == "probing"
+                    || root.data.state == "verifying": Text {
+                    text: root.data.segments-text;
+                    color: Theme.text-faint;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                }
+                if root.data.error-text == "": Text {
+                    horizontal-stretch: 1;
+                    text: root.data.hash-text;
+                    color: Theme.text-faint;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.data.error-text != "": Text {
+                    horizontal-stretch: 1;
+                    text: root.data.error-text;
+                    color: Theme.err;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    // size (strictly contained & clipped, right aligned)
+    Rectangle {
+        x: root.size-x + 8px;
+        y: 0px;
+        width: max(0px, root.size-width - 16px);
+        height: 100%;
+        clip: true;
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: center;
             Text {
-                visible: root.data.percent >= 0;
-                text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
+                width: 100%;
+                horizontal-alignment: right;
+                text: root.data.total-text;
+                color: Theme.text;
+                font-size: 12px;
+                overflow: elide;
+            }
+            if root.data.state != "completed": Text {
+                width: 100%;
+                horizontal-alignment: right;
+                text: root.data.received-text;
                 color: Theme.text-faint;
                 font-size: 10px;
-                vertical-alignment: center;
+                overflow: elide;
             }
         }
-        ProgressBar {
-            fraction: root.data.percent;
-            failed: root.data.state == "failed";
-            done: root.data.state == "completed";
-            tint: root.data.state == "paused" ? Theme.warn : Theme.accent;
+    }
+
+    // status + linear progress (strictly contained & clipped)
+    Rectangle {
+        x: root.status-x + 8px;
+        y: 0px;
+        width: max(0px, root.status-width - 16px);
+        height: 100%;
+        clip: true;
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: center;
+            spacing: 5px;
+            HorizontalLayout {
+                width: 100%;
+                spacing: 6px;
+                Text {
+                    text: I18n.tr(root.data.state-label);
+                    color: root.data.state == "failed" ? Theme.err
+                        : root.data.state == "completed" ? Theme.ok
+                        : root.data.state == "downloading" ? Theme.accent-hi
+                        : root.data.state == "paused" ? Theme.warn
+                        : Theme.text-dim;
+                    font-size: 11px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                HorizontalLayout { horizontal-stretch: 1; }
+                if root.data.percent >= 0: Text {
+                    text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
+                    color: Theme.text-faint;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                }
+            }
+            ProgressBar {
+                width: 100%;
+                fraction: root.data.percent;
+                failed: root.data.state == "failed";
+                done: root.data.state == "completed";
+                tint: root.data.state == "paused" ? Theme.warn : Theme.accent;
+            }
         }
     }
 
-    // speed / eta
-    VerticalLayout {
+    // speed / eta (strictly contained & clipped, right aligned)
+    Rectangle {
         x: root.speed-x + 8px;
-        width: root.speed-width - 16px;
+        y: 0px;
+        width: max(0px, root.speed-width - 16px);
         height: 100%;
-        alignment: center;
-        Text {
-            horizontal-alignment: right;
-            text: root.data.speed-text;
-            color: root.data.state == "downloading" ? Theme.accent-hi : Theme.text-dim;
-            font-size: 11px;
-        }
-        Text {
-            horizontal-alignment: right;
-            text: root.data.eta-text;
-            color: Theme.text-faint;
-            font-size: 10px;
+        clip: true;
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: center;
+            Text {
+                width: 100%;
+                horizontal-alignment: right;
+                text: root.data.speed-text;
+                color: root.data.state == "downloading" ? Theme.accent-hi : Theme.text-dim;
+                font-size: 11px;
+                overflow: elide;
+            }
+            if root.data.eta-text != "": Text {
+                width: 100%;
+                horizontal-alignment: right;
+                text: root.data.eta-text;
+                color: Theme.text-faint;
+                font-size: 10px;
+                overflow: elide;
+            }
         }
     }
 
-    // added
-    VerticalLayout {
+    // added (strictly contained & clipped)
+    Rectangle {
         x: root.added-x + 8px;
-        width: root.added-width - 16px;
+        y: 0px;
+        width: max(0px, root.added-width - 16px);
         height: 100%;
-        alignment: center;
-        Text {
-            text: root.data.created-text;
-            color: Theme.text-faint;
-            font-size: 11px;
+        clip: true;
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: center;
+            Text {
+                width: 100%;
+                text: root.data.created-text;
+                color: Theme.text-faint;
+                font-size: 11px;
+                overflow: elide;
+            }
         }
     }
 
-    // actions - always laid out, quiet until the row is hovered
-    HorizontalLayout {
+    // actions - always laid out, quiet until the row is hovered (strictly contained & clipped)
+    Rectangle {
         x: root.actions-x + 8px;
-        width: root.actions-width - 16px;
+        y: 0px;
+        width: max(0px, root.actions-width - 16px);
         height: 100%;
-        alignment: end;
-        spacing: 4px;
-        opacity: root.row-hot ? 1.0 : 0.70;
-        animate opacity { duration: 120ms; }
-        open-b := ActionButton {
-            compact: true;
-            label: I18n.tr("Open");
-            shown: root.data.can-open-file;
-            tint: Theme.accent-hi;
-            clicked => { root.open-file(root.data.id); }
-        }
-        folder-b := ActionButton {
-            compact: true;
-            label: I18n.tr("Folder");
-            shown: root.data.can-open-folder;
-            tint: Theme.text;
-            clicked => { root.open-folder(root.data.id); }
-        }
-        pause-b := ActionButton {
-            compact: true;
-            label: I18n.tr("Pause");
-            shown: root.data.can-pause;
-            tint: Theme.warn;
-            clicked => { root.pause(root.data.id); }
-        }
-        resume-b := ActionButton {
-            compact: true;
-            label: I18n.tr("Resume");
-            shown: root.data.can-resume;
-            tint: Theme.ok;
-            clicked => { root.resume(root.data.id); }
-        }
-        retry-b := ActionButton {
-            compact: true;
-            label: I18n.tr("Retry");
-            shown: root.data.can-retry;
-            tint: Theme.accent-hi;
-            clicked => { root.retry(root.data.id); }
-        }
-        cancel-b := ActionButton {
-            compact: true;
-            label: I18n.tr("Cancel");
-            shown: root.data.can-cancel;
-            tint: Theme.err;
-            clicked => { root.cancel(root.data.id); }
-        }
-        remove-b := ActionButton {
-            compact: true;
-            label: "×";
-            shown: root.data.can-remove;
-            tint: Theme.err;
-            clicked => { root.remove(root.data.id); }
+        clip: true;
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: end;
+            spacing: 4px;
+            opacity: root.row-hot ? 1.0 : 0.70;
+            animate opacity { duration: 120ms; }
+            open-b := ActionButton {
+                compact: true;
+                label: I18n.tr("Open");
+                shown: root.data.can-open-file;
+                tint: Theme.accent-hi;
+                clicked => { root.open-file(root.data.id); }
+            }
+            folder-b := ActionButton {
+                compact: true;
+                label: I18n.tr("Folder");
+                shown: root.data.can-open-folder;
+                tint: Theme.text;
+                clicked => { root.open-folder(root.data.id); }
+            }
+            pause-b := ActionButton {
+                compact: true;
+                label: I18n.tr("Pause");
+                shown: root.data.can-pause;
+                tint: Theme.warn;
+                clicked => { root.pause(root.data.id); }
+            }
+            resume-b := ActionButton {
+                compact: true;
+                label: I18n.tr("Resume");
+                shown: root.data.can-resume;
+                tint: Theme.ok;
+                clicked => { root.resume(root.data.id); }
+            }
+            retry-b := ActionButton {
+                compact: true;
+                label: I18n.tr("Retry");
+                shown: root.data.can-retry;
+                tint: Theme.accent-hi;
+                clicked => { root.retry(root.data.id); }
+            }
+            cancel-b := ActionButton {
+                compact: true;
+                label: I18n.tr("Cancel");
+                shown: root.data.can-cancel;
+                tint: Theme.err;
+                clicked => { root.cancel(root.data.id); }
+            }
+            remove-b := ActionButton {
+                compact: true;
+                label: "×";
+                shown: root.data.can-remove;
+                tint: Theme.err;
+                clicked => { root.remove(root.data.id); }
+            }
         }
     }
 }
@@ -439,15 +483,24 @@ export component DownloadsView inherits Rectangle {
     callback copy-url(float);
     callback open-file(float);
     callback open-folder(float);
-    // Widths are GUI session state. They never mutate task records or polling.
-    property <length> name-width: max(root.width - 2 * Theme.pad - 72px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width, 100px);
-    property <length> size-width: 90px;
-    property <length> status-width: I18n.language == 1 ? 180px : 120px;
-    property <length> speed-width: 85px;
-    property <length> added-width: 130px;
-    property <length> actions-width: I18n.language == 1 ? 260px : 170px;
-    property <length> table-width: 72px + root.name-width + root.size-width
-        + root.status-width + root.speed-width + root.added-width + root.actions-width;
+
+    // Column widths: GUI session state. Tuned for zero horizontal overflow at standard 1040x640 window.
+    property <length> size-width: I18n.language == 1 ? 95px : 75px;
+    property <length> status-width: I18n.language == 1 ? 140px : 120px;
+    property <length> speed-width: 75px;
+    property <length> added-width: 125px;
+    property <length> actions-width: I18n.language == 1 ? 145px : 130px;
+    property <length> name-width: max(140px, root.width - 2 * Theme.pad - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width);
+
+    // Shared column coordinate offsets: mathematically guarantees header and rows never drift.
+    property <length> name-x: 64px;
+    property <length> size-x: root.name-x + root.name-width;
+    property <length> status-x: root.size-x + root.size-width;
+    property <length> speed-x: root.status-x + root.status-width;
+    property <length> added-x: root.speed-x + root.speed-width;
+    property <length> actions-x: root.added-x + root.added-width;
+    property <length> table-width: root.actions-x + root.actions-width;
+
     out property <bool> needs-scroll-clamp: scroll.viewport-x > 0px
         || scroll.viewport-x < scroll.visible-width - scroll.viewport-width;
     public function clamp-scroll() {
@@ -456,12 +509,6 @@ export component DownloadsView inherits Rectangle {
     width: 100%; height: 100%; vertical-stretch: 1;
     background: transparent;
 
-    // Keyboard shortcuts for the list only. This scope only receives keys
-    // when it has focus, which row clicks request via request-focus below.
-    // A TextInput in the toolbar keeps its own focus, so Ctrl+A while
-    // typing in a URL/filter field is NOT stolen by the list.
-    // NOTE for Windows compiler check (QA): Key.Escape is the current
-    // Slint Key namespace; if Slint 1.6 rejects it, use Keys.Escape.
     list-scope := FocusScope {
         width: 100%;
         height: 100%;
@@ -484,14 +531,23 @@ export component DownloadsView inherits Rectangle {
         height: parent.height - 16px;
         viewport-width: max(self.visible-width, root.table-width);
         viewport-height: self.visible-height;
+
         Rectangle {
             width: scroll.viewport-width;
             height: scroll.visible-height;
-            hdr := HorizontalLayout {
-                x: 0px; y: 0px; width: root.table-width; height: 34px;
-                spacing: 0px;
+
+            // Header bar container: covers entire scroll viewport width so background never ends abruptly
+            Rectangle {
+                x: 0px; y: 0px;
+                width: max(scroll.viewport-width, root.table-width);
+                height: 34px;
+                background: Theme.panel;
+                clip: true;
+
+                // Checkbox column header (0 to 64px)
                 Rectangle {
-                    width: 72px; background: Theme.panel;
+                    x: 0px; y: 0px;
+                    width: 64px; height: 100%;
                     Rectangle {
                         x: 8px; y: 7px; width: 18px; height: 18px;
                         border-radius: 4px; border-width: 1px;
@@ -516,23 +572,78 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                 }
-                ColumnHeader { label: I18n.tr("NAME"); minimum: 100px; column-width <=> root.name-width; fit => { root.fit-column(0) } }
-                ColumnHeader { label: I18n.tr("SIZE"); minimum: 80px; column-width <=> root.size-width; fit => { root.fit-column(1) } }
-                ColumnHeader { label: I18n.tr("STATUS"); minimum: 170px; column-width <=> root.status-width; fit => { root.fit-column(2) } }
-                ColumnHeader { label: I18n.tr("SPEED"); minimum: 80px; column-width <=> root.speed-width; fit => { root.fit-column(3) } }
-                ColumnHeader { label: I18n.tr("ADDED"); minimum: 100px; column-width <=> root.added-width; fit => { root.fit-column(4) } }
+
+                // NAME column header
+                ColumnHeader {
+                    x: root.name-x; y: 0px;
+                    label: I18n.tr("NAME");
+                    minimum: 120px;
+                    column-width <=> root.name-width;
+                    fit => { root.fit-column(0) }
+                }
+
+                // SIZE column header
+                ColumnHeader {
+                    x: root.size-x; y: 0px;
+                    label: I18n.tr("SIZE");
+                    minimum: I18n.language == 1 ? 85px : 65px;
+                    text-align: right;
+                    column-width <=> root.size-width;
+                    fit => { root.fit-column(1) }
+                }
+
+                // STATUS column header
+                ColumnHeader {
+                    x: root.status-x; y: 0px;
+                    label: I18n.tr("STATUS");
+                    minimum: 100px;
+                    column-width <=> root.status-width;
+                    fit => { root.fit-column(2) }
+                }
+
+                // SPEED column header
+                ColumnHeader {
+                    x: root.speed-x; y: 0px;
+                    label: I18n.tr("SPEED");
+                    minimum: 65px;
+                    text-align: right;
+                    column-width <=> root.speed-width;
+                    fit => { root.fit-column(3) }
+                }
+
+                // ADDED column header
+                ColumnHeader {
+                    x: root.added-x; y: 0px;
+                    label: I18n.tr("ADDED");
+                    minimum: 110px;
+                    column-width <=> root.added-width;
+                    fit => { root.fit-column(4) }
+                }
+
+                // ACTIONS column header
                 Rectangle {
-                    width: root.actions-width; background: Theme.panel;
-                    Text { x: 8px; height: 100%; text: I18n.tr("ACTIONS"); color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                    x: root.actions-x; y: 0px;
+                    width: root.actions-width; height: 100%;
+                    Text {
+                        x: 8px; width: parent.width - 16px; height: 100%;
+                        text: I18n.tr("ACTIONS");
+                        color: Theme.text;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                    }
                 }
             }
+
+            // Virtualized row list
             list := ListView {
                 x: 0px; y: 36px;
                 width: parent.width;
                 height: max(parent.height - 36px, 0px);
                 for row in root.tasks: RowCard {
                     data: row;
-                    row-width: list.width;
+                    row-width: max(list.width, root.table-width);
                     name-width: root.name-width;
                     size-width: root.size-width;
                     status-width: root.status-width;
@@ -553,6 +664,7 @@ export component DownloadsView inherits Rectangle {
                     request-focus => { list-scope.focus(); }
                 }
             }
+
             if root.tasks.length == 0: Text {
                 x: 16px; y: 60px;
                 text: I18n.tr("No downloads here. Paste a URL above or open Add Download.");
