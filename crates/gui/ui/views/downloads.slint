@@ -74,7 +74,6 @@ component RowCard inherits Rectangle {
     property <length> added-x: root.speed-x + root.speed-width;
     property <length> actions-x: root.added-x + root.added-width;
     width: root.row-width;
-    min-width: 0px;
     height: 56px;
     background: root.data.selected ? Theme.accent-soft : root.row-hot ? Theme.row-hover : transparent;
     border-radius: Theme.radius-sm;
