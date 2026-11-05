@@ -509,3 +509,6 @@ Captured owner feature/UI scope and clarified capture/exclusions plus Registry d
 
 ## 2026-11-05 - Tray and networking research extension
 Reviewed new Qwen feedback, inspected Yeager menu theme/lifecycle and UDM tray/H3 source, consulted RFCs and Windows logon registration docs. Supplied a focused research addendum. Docs only; no build/benchmark/new implementation or environment changes.
+
+## 2026-11-05 - Resize/Clear finished regression gate
+Recorded owner UI requirement, inspected toolbar width and clear-finished callback, extended Darius checklist and Qwen invariant. Exact duplicate feedback attachment detected by SHA-256. Docs-only; no source/test/build change or new QA PASS.

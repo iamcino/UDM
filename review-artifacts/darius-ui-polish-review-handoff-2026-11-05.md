@@ -57,3 +57,33 @@ PASS từ author debug screenshots. Nếu phải sửa code, claim source trư�
 sửa điều có thể verify. Garen C1 đợi handoff/ownership, không cùng sửa source.
 Báo cáo vào review-artifacts/, cleanup manifest, notes trên GitHub. Không merge,
 source push, tag/release/public nếu chưa có authorization tương ứng.
+
+## Owner acceptance gate — resize và Clear finished (2026-11-05)
+
+Bắt buộc giữ khả năng kéo giãn cả bốn cạnh/bốn góc, maximize/restore và Windows
+snap bình thường; không đổi chrome/no-frame làm mất resize hit area. Viền window,
+hairline/overlay/resize region không được phủ phần nhìn hoặc vùng click control.
+
+Clear finished phải luôn nhìn thấy đầy đủ và click/focus được trong Downloads,
+kể cả selected-count 0/1/n, bulk toolbar đang hiện/armed, cửa sổ ở min-size hiện
+khai báo 800×460 logical px, normal/maximized/restored, DPI 100/125/150/200% và
+EN/VI (Dọn lượt đã xong), dark/light. Không đổi nhãn thành icon không rõ nghĩa,
+không để nút ngoài client area, dưới clipping rectangle, border hay menu overlay.
+
+Source inspection của Codex thấy filter ToolbarField có width tính trước theo
+root.width nhưng không tính tổng bề rộng selected/bulk actions. Đây là risk về
+geometry, chưa là PASS/FAIL runtime. Khi được duyệt sửa, ưu tiên layout phân phối
+phần còn lại cho input, giữ min/preferred sizes cho actions; ở width nhỏ bố trí
+bulk actions thành hàng riêng thay vì cắt controls hoặc tăng window min-width
+để né lỗi. Giữ URL Add bar cùng nguyên tắc và không làm table scroll bị hỏng.
+
+Test thật: resize liên tục khi filter có text, chọn 0/1/n task, mở/đóng detail,
+armed bulk Remove, đổi EN/VI và DPI; đưa con trỏ sát viền để kiểm tra cursor và
+hit target, bấm Clear finished bằng pointer và keyboard. Xác nhận chỉ Completed
+bị remove(id,false), không xóa file trên đĩa hoặc task còn chạy/paused; behavior
+hiện tại từ state.rs được giữ. Dùng fixture riêng, không thử xóa list của user.
+
+Thu ảnh trước/sau, window/client bounds và DPI cho case FAIL; chưa chạy thì ghi
+NOT RUN. Source U1 0a41cca trước đó chưa sửa responsive toolbar này và không được
+coi author checks của U1 đã chứng minh gate này PASS. User đang chờ nghiên cứu,
+không tự bắt đầu thêm code chỉ vì checklist vừa được bổ sung.

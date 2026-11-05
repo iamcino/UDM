@@ -183,3 +183,6 @@ Một design memo A/B/C: bảng quyết định, popup/menu/lifecycle UX EN/VI, 
 + fallback/identity invariants, bounded budgets cần đo, threat/failure matrix và
 phân kỳ tối thiểu. Tối đa 3 quyết định owner cần chốt; không lặp toàn bộ nghiên
 cứu installer/category cũ, không code, không QA PASS giả, không publish.
+
+## Owner UI invariant bổ sung
+Mọi đề xuất window/tray/popup phải giữ native resize/maximize/restore và không làm control Clear finished mất, bị border/resize-hit-region đè hoặc ra ngoài vùng client, kể cả cửa sổ nhỏ và bulk selection active. Không cần nghiên cứu lại toolbar; đây là acceptance constraint cho design, Darius có checklist riêng. User chưa yêu cầu bắt đầu code.

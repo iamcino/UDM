@@ -64,3 +64,5 @@ Chưa xóa private notes, tạo tag, đổi visibility, ký hoặc publish trong
 
 ## Registry hiện có cần giải thích ngay
 Rà packaging/windows/installer.nsi cho thấy baseline NSIS đã ghi entry Uninstall dưới HKCU. U1 sửa lời hứa About/Privacy cho đúng hiện trạng; browser host Registry vẫn chưa tồn tại và chỉ được làm sau consent/disclosure. Không được mô tả baseline installer là hoàn toàn không Registry.
+
+Owner thêm acceptance gate: window resize/native border interactions và Clear finished không được mất/clipped/covered khi toolbar có selection/bulk actions, min-size, DPI, EN/VI hoặc detail panel mở. Xem checklist Darius U1; chưa có code hoặc PASS mới cho gate này.

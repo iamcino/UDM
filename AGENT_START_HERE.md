@@ -79,3 +79,5 @@ Transfer [this single self-contained Qwen packet](review-artifacts/qwen-pre-rele
 
 ## Latest research scope extension — 2026-11-05
 Owner is collecting additions and waiting for Qwen before decisions. No new implementation start is authorized by this handoff. Read [feedback assessment](review-artifacts/codex-pre-release-feedback-assessment-2026-11-05.md) and transfer [tray/lifecycle/startup + multipath questions](review-artifacts/qwen-tray-multipath-addendum-2026-11-05.md). Existing U1 source stays local 0a41cca; do not assume a new source writer has begun.
+
+Owner UI gate: preserve window resize and unobscured, fully clickable Clear finished at min/normal/maximized widths and with bulk selection. See the appended U1 Darius checklist. This gate is pending; prior U1 compile/visual checks do not mark it PASS.
