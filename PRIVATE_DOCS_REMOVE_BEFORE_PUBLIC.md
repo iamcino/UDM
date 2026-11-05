@@ -65,3 +65,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/qwen-slint-evidence-response-2026-11-04.md`
 - `review-artifacts/codex-slint-evidence-disposition-2026-11-04.md`
 - `review-artifacts/darius-review-consolidated-phased-pass-2026-11-05.md`
+- review-artifacts/garen-slint-1.18-candidate-2026-11-05.md (Garen, Phase 3 candidate proposal: upstream evidence, API inventory, feature sets, parity checklist, rollback)
