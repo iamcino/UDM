@@ -1080,3 +1080,6 @@ G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @
 - G1 closed: PR #7 merged to `main` @ `13be602` on the owner's instruction (2026-11-07). Darius CONDITIONAL PASS; the sole condition (5 U1 files pushed as Base64 text) was fixed at `ce64c64` and verified from the remote before merge. Report: `review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md`.
 - G2 (category auto-routing into subfolders) is next in Garen's queue. Per the dispatch, implementation waits for Zed's contract. Request filed: `review-artifacts/garen-g2-category-contract-request-2026-11-07.md` (registered in the cleanup manifest). Six decision points: decision point / `AddRequest` shape; explicit-vs-default `dest_dir`; final-filename timing and route lock; store persistence and migration; sanitized-name classification input; path-safety policy.
 - Next writer: Zed (contract), then Garen (G2 claim + implementation), then Darius (review).
+
+## 2026-11-07 - Zed closes G2 architecture decisions
+Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core owns route selection after probe and durably locks it before partial claim. Garen is next to claim G2 from current main. Darius reviews independently and Zed reviews route and partial ownership.
