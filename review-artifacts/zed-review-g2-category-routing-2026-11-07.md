@@ -23,3 +23,21 @@ Add the flagged store-failure fixture as a regression test for finding 1. Fail t
 ## Verification status
 
 Source review only. Garen reports Windows workspace tests 91/91 and release build exit 0 at this candidate. Zed did not rerun build, tests or failure injection. Darius's independent Windows GUI and junction verification remains pending. See [Garen's handoff](garen-g2-category-routing-handoff-2026-11-07.md) for the commands and candidate hash.
+
+## Re-review of `c666491` and `3f6912f`
+
+**Disposition: changes still requested.** The sustained save-failure retry bypass is addressed. The route lock still needs atomic publication and preservation of its original filename input on a failed save.
+
+1. **P1 — Keep the staged route out of the shared record until the save succeeds.** [Route mutation and rollback](https://github.com/iamcino/udm/blob/3f6912f/crates/core/src/engine/task.rs#L400-L425) · [Shared persistence and flush](https://github.com/iamcino/udm/blob/3f6912f/crates/core/src/engine/mod.rs#L468-L511). The worker still publishes Locked before acquiring the persistence mutex, and demotes it after the mutex has been released on error. A concurrent durable flush or command persist can save that candidate before the failed lock save or before the demotion. This can leave a persisted Locked record and a live Unpersisted record for the same task. Stage the candidate separately and serialize the save and publication with the persistence path. Preserve concurrent task state changes such as pause or cancel. On a failed save, leave the prior route, destination and filename intact.
+
+2. **P1 — Retry can classify a collision-adjusted filename.** [Filename selection and collision handling](https://github.com/iamcino/udm/blob/3f6912f/crates/core/src/engine/task.rs#L360-L425). Demotion restores root and rules but keeps the attempted destination and collision-suffixed filename. On the next probe, the nonempty name is treated as user input. With distinct rules for .tar.gz and .gz, a collision on archive.tar.gz can yield archive.tar (1).gz and make the next lock pick the .gz category. A failed commit can also freeze a probe-derived name as if it were explicit. Classify from the original sanitized name before collision handling, and add a failed-save fixture with a compound suffix and an existing final file. The staging fix above can address both findings together.
+
+3. **P2 — Route preparation still returns retryable errors.** [Path preparation](https://github.com/iamcino/udm/blob/3f6912f/crates/core/src/category.rs#L341-L379). Lock save failure now returns fatal Error::Route. Validation, canonicalization and directory creation can still propagate Other or Io through the route preparation boundary. Surface terminal preparation failures as routing errors with their path and cause. If another task wins category-directory creation, verify the existing directory before failing the task.
+
+### Corrections confirmed by source review
+
+- With persistence continuously failing, the worker now returns a fatal routing error, and the next attempt sees an unlocked route and tries the durable lock again. The fixture covers two failed attempts, absence of partial files and successful completion after clearing the fault. Its plain filename and continuous fault do not exercise the two P1 cases above.
+- The missing-root case verifies the deepest existing ancestor before creation and checks the resulting root afterward. The documented path-swap limitation still applies.
+- The worker preserves route metadata on cancel. Unlocked routes skip the pre-probe partial existence check and the reset path. No silent fallback to root or Other found on the explicit routing-error path.
+
+Garen reports 95/95 workspace tests and release build PASS. Reported candidate SHA-256: `6F185EBF47A1DB82B1D7CEF989956997480826E4E62387DE3892FB0F63577AE8`. Zed performed source review only. Darius retains independent Windows verification. Cino owns the merge decision.
