@@ -122,6 +122,18 @@ pub enum RouteState {
         category_id: String,
         root: String,
     },
+    /// The route was selected in memory but its durable write failed, so the
+    /// lock was never persisted (Zed G2 review, P1). Carries the same
+    /// snapshot as [`RouteState::Pending`]: a retry or resume must re-run
+    /// the lock — including a fresh durable persist — instead of trusting a
+    /// RAM-only `Locked`, and a task in this state owns no partial. Only a
+    /// successful persist moves a task out of this state into
+    /// [`RouteState::Locked`]; loading one from disk behaves exactly like
+    /// `Pending`.
+    Unpersisted {
+        root: String,
+        rules: Vec<crate::category::CategoryRule>,
+    },
 }
 
 impl Default for RouteState {
@@ -343,6 +355,17 @@ impl TaskRecord {
             .join(crate::util::part_filename(&self.filename))
     }
 
+    /// `true` while the task's category route is not durably locked
+    /// (pending, or selected in memory but never persisted). Such a task
+    /// owns no partial: nothing may open, reset, delete or recover a file at
+    /// its provisional path.
+    pub fn route_unlocked(&self) -> bool {
+        matches!(
+            self.route,
+            RouteState::Pending { .. } | RouteState::Unpersisted { .. }
+        )
+    }
+
     /// `0.0..=1.0`, or `None` when the size is unknown.
     pub fn fraction(&self, received: u64) -> Option<f64> {
         match self.total_size {
@@ -446,6 +469,24 @@ mod tests {
         let json = serde_json::to_string(&pending).unwrap();
         let back2: TaskRecord = serde_json::from_str(&json).unwrap();
         assert_eq!(back2.route, pending.route);
+        // Unpersisted round-trips too, and both unlocked states report as
+        // owning no partial.
+        let mut unpersisted = back2;
+        assert!(unpersisted.route_unlocked());
+        unpersisted.route = RouteState::Unpersisted {
+            root: "/tmp/dl".into(),
+            rules: Vec::new(),
+        };
+        assert!(unpersisted.route_unlocked());
+        let json = serde_json::to_string(&unpersisted).unwrap();
+        let back3: TaskRecord = serde_json::from_str(&json).unwrap();
+        assert_eq!(back3.route, unpersisted.route);
+        let mut locked = back3;
+        locked.route = RouteState::Locked {
+            category_id: "music".into(),
+            root: "/tmp/dl".into(),
+        };
+        assert!(!locked.route_unlocked());
     }
 
     #[test]

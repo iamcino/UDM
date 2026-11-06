@@ -216,6 +216,142 @@ fn settings_change_after_enqueue_does_not_reroute() {
     engine.shutdown();
 }
 
+/// Poll until `cond` holds for the task snapshot (or panic at the deadline).
+fn wait_until(engine: &Engine, id: u64, what: &str, cond: impl Fn(&udm_core::TaskSnapshot) -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        engine.drain_events(64);
+        let task = engine.task(id).unwrap();
+        if cond(&task) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}; state={:?} error={:?}",
+            task.state,
+            task.error
+        );
+        thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Zed G2 review, P1: if the durable write that locks the route fails, a
+/// retry must NOT trust the in-memory lock — it must re-run the lock and
+/// fail again while persistence keeps failing, and no `.part` may ever be
+/// claimed. Once writes work again the same task completes through the
+/// normal lock path.
+#[test]
+fn failed_route_lock_persist_cannot_be_bypassed_by_retry() {
+    let (_dir, root, engine) = fixture(true);
+    let payload = vec![0x66u8; 8192];
+    let port = serve(payload.clone(), None, 64);
+    // Arm the store to fail every save for the whole first phase. The exact
+    // number of engine saves is an implementation detail, so over-arm and
+    // clear the fault explicitly between phases.
+    let id = engine
+        .add(
+            AddRequest::new(format!("http://127.0.0.1:{port}/song.mp3"))
+                .start_paused(true),
+        )
+        .unwrap();
+    // Arm AFTER the enqueue persists: the fault targets the route-lock
+    // write (and everything after it), not the add itself.
+    engine.store().fail_next_saves(10_000);
+    engine.resume(id).unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
+    assert!(
+        task.error.as_deref().unwrap_or("").contains("routing"),
+        "unexpected error: {:?}",
+        task.error
+    );
+    // Persistence is STILL failing: a user retry must fail the same way,
+    // not slip past the lock and claim a partial.
+    engine.retry(id).unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
+    assert!(
+        task.error.as_deref().unwrap_or("").contains("routing"),
+        "retry error: {:?}",
+        task.error
+    );
+    // Zero partials anywhere under the download root after both attempts.
+    let mut stack = vec![root.clone()];
+    let mut partials = 0;
+    while let Some(dir) = stack.pop() {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.to_string_lossy().ends_with(".udm.part") {
+                    partials += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(partials, 0, "a partial was claimed despite the failed lock");
+    // Fault cleared: the same task now locks durably and completes.
+    engine.store().fail_next_saves(0);
+    engine.retry(id).unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Completed, "error: {:?}", task.error);
+    let landed = root.join("Music").join("song.mp3");
+    assert_eq!(std::fs::read(&landed).unwrap(), payload);
+    engine.shutdown();
+}
+
+/// Zed G2 review, P2 (first half): cancelling a task must NOT clear its
+/// routing metadata. The hazardous interleaving is cancel racing a live
+/// attempt: the supervisor marks the task Canceled, then the worker's stop
+/// handler writes the record again — under the old code that second write
+/// reset a locked route to `Legacy`, silently un-routing the task. The
+/// durable proof is at store level: after cancel plus a settle window in
+/// which the stop handler has run, the on-disk record still sits at the
+/// locked category destination (it was NOT reset to the provisional root).
+#[test]
+fn cancel_does_not_clear_a_locked_route() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("downloads");
+    // Downloads root pre-created with a decoy partial at the *provisional*
+    // root path — the path the task would claim if its route were lost.
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("song.mp3.udm.part"), b"decoy").unwrap();
+    // Big payload on a non-range server: one slow-ish stream, so the task
+    // is still Downloading when the cancel lands.
+    let payload = vec![0x77u8; 32 * 1024 * 1024];
+    let port = serve(payload, None, 4);
+    let engine = make_engine(dir.path(), true, None);
+    let id = engine
+        .add(AddRequest::new(format!("http://127.0.0.1:{port}/song.mp3")))
+        .unwrap();
+    wait_until(&engine, id, "downloading state", |t| {
+        t.state == TaskState::Downloading
+    });
+    engine.cancel(id).unwrap();
+    wait_until(&engine, id, "canceled state", |t| {
+        t.state == TaskState::Canceled
+    });
+    // Let the worker's stop handler run its final persist.
+    thread::sleep(Duration::from_millis(500));
+    let stored = engine.store().get_task(id).unwrap().unwrap();
+    assert_eq!(stored.state, TaskState::Canceled);
+    assert!(
+        !matches!(
+            stored.route,
+            udm_core::RouteState::Legacy | udm_core::RouteState::Pending { .. }
+        ),
+        "cancel cleared the routing metadata: {:?}",
+        stored.route
+    );
+    assert_eq!(
+        stored.dest_dir(),
+        root.join("Music"),
+        "stored destination fell back to the provisional root"
+    );
+    engine.shutdown();
+}
+
 #[test]
 fn auto_off_keeps_legacy_behaviour() {
     let (_dir, root, engine) = fixture(false);

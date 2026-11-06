@@ -173,12 +173,17 @@ async fn execute(
         } else {
             record.final_url.clone()
         };
+        // A task whose route is not durably locked owns no partial, so its
+        // provisional path is never even stat'ed here (Zed G2 review, P2):
+        // `part_exists` stays false and the remote-changed reset below can
+        // never act on it.
+        let part_exists = !record.route_unlocked() && record.part_path().exists();
         let previous = Previous {
             etag: record.etag.clone(),
             last_modified: record.last_modified.clone(),
             size: record.total_size,
             had_segments: !cell.segments.read().is_empty(),
-            part_exists: record.part_path().exists(),
+            part_exists,
         };
         (url, record.transport_pref, previous)
     };
@@ -191,10 +196,12 @@ async fn execute(
         });
     }
 
-    // G2: a task whose route is still pending owns no partial, so a changed
-    // remote has nothing to discard — and `reset_progress` must never act on
-    // a provisional path. The route locks below, before any partial exists.
-    let route_pending = matches!(cell.record.read().route, RouteState::Pending { .. });
+    // G2: a task whose route is not durably locked owns no partial, so a
+    // changed remote has nothing to discard — and `reset_progress` must
+    // never act on a provisional path. The route locks below, before any
+    // partial exists. `Unpersisted` (a previous attempt's lock write failed)
+    // takes the same path: the lock is re-run from the snapshot.
+    let route_pending = cell.record.read().route_unlocked();
 
     // Did the server swap the file under us?
     if !route_pending && previous.had_segments && previous.part_exists && remote_changed(&previous, &probe) {
@@ -351,8 +358,10 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     }
 
     let (root, rules) = match &cell.record.read().route {
-        RouteState::Pending { root, rules } => (PathBuf::from(root), rules.clone()),
-        _ => return Ok(()), // not pending anymore; nothing to lock
+        RouteState::Pending { root, rules } | RouteState::Unpersisted { root, rules } => {
+            (PathBuf::from(root), rules.clone())
+        }
+        _ => return Ok(()), // route already locked durably; nothing to do
     };
 
     let mut filename = {
@@ -400,7 +409,19 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     cell.dirty.store(true, Ordering::Relaxed);
     // The single durable write that fixes name, destination and route. If
     // it fails, execute() aborts before build_plan: no partial is claimed.
-    ctx.state.persist(cell, true)?;
+    // The in-memory route must then be DEMOTED back to an unlocked state
+    // (Zed G2 review, P1): leaving `Locked` in RAM would let a later retry
+    // or resume skip this persist entirely and open or preallocate the
+    // partial on a route that was never durably locked.
+    if let Err(e) = ctx.state.persist(cell, true) {
+        let mut record = cell.record.write();
+        record.route = RouteState::Unpersisted { root: util::display_path(&root), rules };
+        drop(record);
+        cell.dirty.store(true, Ordering::Relaxed);
+        return Err(Error::Route(format!(
+            "could not persist the locked category route: {e}"
+        )));
+    }
     Ok(())
 }
 
@@ -1049,13 +1070,14 @@ fn stopped(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
     if !record.state.is_terminal() || record.state == TaskState::Failed {
         record.state = state;
     }
-    // G2: a pending-route task that is canceled before its first probe has
-    // no destination to resume into; drop the pending snapshot so it can
-    // never be routed later. Paused keeps the snapshot (it resumes into the
-    // lock, per the contract's paused-enqueue case).
-    if state == TaskState::Canceled {
-        record.route = RouteState::Legacy;
-    }
+    // G2: cancelling a task must NOT clear its routing metadata (Zed G2
+    // review, P2). `Canceled` is resumable in this engine, and clearing
+    // the snapshot here would silently turn a resumed task into a legacy
+    // task routed by whatever the record's provisional fields happen to
+    // hold. The route metadata — pending snapshot or durable lock — is
+    // part of the task and survives cancel exactly like its destination.
+    // Paused likewise keeps it (it resumes into the lock, per the
+    // contract's paused-enqueue case).
     let final_state = record.state;
     drop(record);
     cell.speed.write().reset();
@@ -1114,6 +1136,20 @@ fn fail(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, error: &Error) {
 /// Throw away all partial progress for a task (used when the remote file
 /// changed or the server refuses to honour ranges).
 async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
+    // G2: a task whose route is not durably locked owns no partial; never
+    // touch its provisional path (Zed G2 review, P2). In-memory progress
+    // still resets so a fallback restart begins clean.
+    if cell.record.read().route_unlocked() {
+        *cell.segments.write() = Vec::new();
+        cell.received.store(0, Ordering::Relaxed);
+        cell.speed.write().reset();
+        cell.dirty.store(true, Ordering::Relaxed);
+        let mut record = cell.record.write();
+        record.total_size = None;
+        drop(record);
+        let _ = ctx.state.persist(cell, true);
+        return;
+    }
     let part = cell.record.read().part_path();
     *cell.segments.write() = Vec::new();
     cell.received.store(0, Ordering::Relaxed);
