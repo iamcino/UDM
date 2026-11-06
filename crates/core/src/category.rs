@@ -260,6 +260,24 @@ fn is_reparse(path: &Path) -> bool {
     }
 }
 
+/// The deepest existing ancestor of `dir` (or `dir` itself when it exists).
+///
+/// Used before any creation: the part of the path that already exists must
+/// verify as plain *before* `create_dir_all` is allowed to add components
+/// under it — otherwise a missing root beneath an existing junction would
+/// be created outside the intended tree before the junction is rejected.
+fn deepest_existing_ancestor(dir: &Path) -> PathBuf {
+    let mut current = dir.to_path_buf();
+    loop {
+        if current.exists() {
+            return current;
+        }
+        if !current.pop() {
+            return current;
+        }
+    }
+}
+
 /// Verify that `dir` is a plain local directory whose every component from
 /// the filesystem root down is free of reparse points, and that its real
 /// (canonical) location is exactly where the components say it is.
@@ -322,16 +340,24 @@ pub fn verify_plain_dir(dir: &Path) -> Result<PathBuf> {
 /// the verified destination directory to use for file operations.
 pub fn prepare_category_dir(root: &Path, folder: &str, filename: &str) -> Result<PathBuf> {
     validate_folder_name(folder)?;
-    // The root itself is the user's configured download folder: it may not
-    // exist yet (the engine creates destination folders on demand), but if
-    // it exists it must verify as a plain directory before anything is
-    // created inside it; after creation it must verify again.
-    if root.exists() {
-        verify_plain_dir(root)?;
-    } else {
-        std::fs::create_dir_all(root).map_err(|e| Error::io(root.to_path_buf(), e))?;
-        verify_plain_dir(root)?;
+    if !root.is_absolute() {
+        return Err(Error::Route(format!(
+            "download root {} is not absolute",
+            crate::paths::display(root)
+        )));
     }
+    // The root itself is the user's configured download folder: it may not
+    // exist yet (the engine creates destination folders on demand). Before
+    // ANY creation, the deepest existing ancestor must verify as plain —
+    // creating first and validating later would let a missing root beneath
+    // an existing junction materialise directories outside the intended
+    // tree before the junction is rejected (G2 review, P1). After
+    // creation the full root verifies again.
+    verify_plain_dir(&deepest_existing_ancestor(root))?;
+    if !root.exists() {
+        std::fs::create_dir_all(root).map_err(|e| Error::io(root.to_path_buf(), e))?;
+    }
+    verify_plain_dir(root)?;
     let dest = root.join(folder);
     if is_reparse(&dest) {
         return Err(Error::Route(format!(
@@ -433,6 +459,42 @@ mod tests {
         let p = preview_dest(root, Some("film.mkv"), &r).unwrap();
         assert_eq!(p, root.join("Videos").join("film.mkv"));
         assert!(preview_dest(root, None, &r).is_none());
+    }
+
+    #[test]
+    fn missing_root_is_created_under_a_plain_ancestor() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("a").join("b").join("downloads");
+        let dest = prepare_category_dir(&root, "Music", "x.mp3").unwrap();
+        assert_eq!(dest, dunce::simplified(&root).join("Music"));
+        assert!(dest.is_dir());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn missing_root_beneath_a_junction_is_refused_before_creation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        let link = tmp.path().join("link");
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                &link.to_string_lossy(),
+                &outside.to_string_lossy(),
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success(), "mklink /J failed");
+        // The configured root does not exist yet and sits *beneath* the
+        // junction: creation must be refused before anything appears
+        // outside the intended tree.
+        let root = link.join("downloads");
+        let err = prepare_category_dir(&root, "Music", "x.mp3").unwrap_err();
+        assert!(matches!(err, Error::Route(_)), "unexpected error: {err:?}");
+        assert!(!outside.join("downloads").exists());
     }
 
     #[test]

@@ -1166,13 +1166,10 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             filename,
         } => {
             if let Some(cell) = state.cell(id) {
-                // G2: a task whose category route is still pending has no
-                // locked destination to move yet; the manual Move operation
-                // is out of G2 scope for it.
-                let route_pending = matches!(
-                    cell.record.read().route,
-                    crate::store::records::RouteState::Pending { .. }
-                );
+                // G2: a task whose category route is not durably locked has
+                // no locked destination to move yet; the manual Move
+                // operation is out of G2 scope for it.
+                let route_pending = cell.record.read().route_unlocked();
                 if route_pending {
                     state.log(
                         LogLevel::Warn,

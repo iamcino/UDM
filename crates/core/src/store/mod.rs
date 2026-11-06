@@ -75,6 +75,12 @@ pub struct Store {
     /// In-memory mirror of the `Alt-Svc` table so transport selection never
     /// blocks on a read transaction.
     alt_svc_cache: Mutex<std::collections::HashMap<String, AltSvcEntry>>,
+    /// Fault injection for tests: while non-zero, `save` decrements it and
+    /// fails, so fixtures can prove behaviour when a durable write fails
+    /// (the G2 route-lock persist is the critical case). Armed only through
+    /// [`Store::fail_next_saves`], which integration tests use via the
+    /// engine handle; it is never armed in production paths.
+    fail_saves: std::sync::atomic::AtomicU32,
 }
 
 impl Store {
@@ -117,6 +123,7 @@ impl Store {
             db,
             path,
             alt_svc_cache: Mutex::new(Default::default()),
+            fail_saves: std::sync::atomic::AtomicU32::new(0),
         };
         store.migrate()?;
         store.load_alt_svc_cache()?;
@@ -211,12 +218,36 @@ impl Store {
     ///
     /// `segments` entries whose vector is empty are left untouched, so callers
     /// can update just the records.
+    /// Make the next `count` calls to [`Store::save`] fail as if the
+    /// durable write had failed, without touching the database. Exists for
+    /// failure-injection fixtures; never called by production code.
+    pub fn fail_next_saves(&self, count: u32) {
+        self.fail_saves
+            .store(count, std::sync::atomic::Ordering::SeqCst);
+    }
+
     pub fn save(
         &self,
         records: &[TaskRecord],
         segments: &[(u64, Vec<SegmentState>)],
         durable: bool,
     ) -> Result<()> {
+        let mut armed = self.fail_saves.load(std::sync::atomic::Ordering::SeqCst);
+        while armed > 0 {
+            match self.fail_saves.compare_exchange_weak(
+                armed,
+                armed - 1,
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+            ) {
+                Ok(_) => {
+                    return Err(Error::Storage(
+                        "injected save failure (test fault)".into(),
+                    ));
+                }
+                Err(actual) => armed = actual,
+            }
+        }
         if records.is_empty() && segments.is_empty() {
             return Ok(());
         }
