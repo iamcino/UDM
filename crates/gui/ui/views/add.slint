@@ -13,8 +13,19 @@ export component AddView inherits Rectangle {
     in-out property <int> segments;
     in-out property <int> transport-index;
     in-out property <bool> paused;
+    in property <string> preview;
     callback pick-dir;
     callback submitted;
+    callback dir-edited;
+    callback urls-edited;
+
+    // TextField/TextEdit have no `edited` callback in this Slint version:
+    // a changed-handler on the bound property is the change signal. Program
+    // writes (prefill, Browse, clearing after submit) re-fire it, but the
+    // Rust side treats only a non-empty value as explicit intent, and
+    // Browse sets the intent flag itself, so this stays correct.
+    changed dir => { root.dir-edited(); }
+    changed urls => { root.urls-edited(); }
 
     width: 100%;
     height: 100%;
@@ -94,6 +105,12 @@ export component AddView inherits Rectangle {
                     }
                 }
             }
+        }
+
+        if root.preview != "": Text {
+            text: root.preview;
+            color: Theme.text-faint;
+            font-size: 11px;
         }
 
         HorizontalLayout {
