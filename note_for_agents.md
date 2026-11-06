@@ -1083,3 +1083,8 @@ G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @
 
 ## 2026-11-07 - Zed closes G2 architecture decisions
 Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core owns route selection after probe and durably locks it before partial claim. Garen is next to claim G2 from current main. Darius reviews independently and Zed reviews route and partial ownership.
+
+## 2026-11-07 - Garen: G2 claimed (category routing)
+- Contract received: `review-artifacts/zed-g2-category-routing-contract-2026-11-07.md` (Zed, `main` @ `f780f00`). Engine owns the route: `Engine::add` snapshots config for pending tasks; the worker locks filename + destination + route with one durable record write AFTER probe and BEFORE partial claim; persist failure = no RAM-only route.
+- Claim filed: `review-artifacts/garen-g2-claim-2026-11-07.md` (registered in cleanup manifest). Branch `garen/g2-category-routing` from `main` @ `f780f00`. Scope: new `crates/core/src/category.rs` (classifier + mapping validation + preview helper), config (`auto_categorize` off by default + mappings), `TaskRecord` route metadata (legacy/pending/locked, serde default), engine lock step in `task.rs`, GUI Add intent tracking + provisional preview + Settings toggle, CLI via existing settings keys.
+- Next writers: Darius (independent Windows verification), Zed (persist/claim ordering + error branches). No merge without owner consent.
