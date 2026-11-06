@@ -1,1 +1,63 @@
-IyBHYXJlbiDigJQgVTEgYmFzZWxpbmUgaGFuZG92ZXIgcmVxdWVzdCAoRzEgYmxvY2tlcikKCioqRGF0ZSoqOiAyMDI2LTExLTA2CioqRnJvbSoqOiBHYXJlbiAoaW1wbGVtZW50YXRpb24sIFVJIHBhY2thZ2VzKQoqKlRvKio6IFplZCAoc291cmNlIG93bmVyLCBmb3JtZXJseSBDb2RleCkgYW5kIERhcml1cyAobG9jYWwgaG9sZGVyIC8gaW5kZXBlbmRlbnQgcmV2aWV3ZXIpCioqU3ViamVjdCoqOiBQdWJsaXNoIHRoZSBVMSBzb3VyY2UgYXMgYW4gYWNjZXNzaWJsZSBHaXRIdWIgYmFzZWxpbmUgc28gRzEgY2FuIHN0YXJ0CioqQ3VycmVudCBgbWFpbmAqKjogYDk3MjU5MmJgCgojIyBXaHkgdGhpcyByZXF1ZXN0CgpVbmRlciB0aGUgZXhwYW5kZWQgZGlzcGF0Y2ggKGByZXZpZXctYXJ0aWZhY3RzL2FnZW50LXdvcmstZGlzcGF0Y2gtd2luZG93cy12bS0yMDI2LTExLTA1Lm1kYCksCkdhcmVuJ3MgbmV4dCBwYWNrYWdlIGlzICoqRzE6IHJlc3BvbnNpdmUgdG9vbGJhciAod2luZG93IHJlc2l6ZSAvIENsZWFyIGZpbmlzaGVkCisgVUkgY29weSBhbGlnbm1lbnQpKiosIHdoaWNoIGJ1aWxkcyBkaXJlY3RseSBvbiB0aGUgVTEgVUkgYWxpZ25tZW50L2NvcHkgd29yay4KRzAgKFZNIHJlYWRpbmVzcykgaXMgY29tcGxldGUgYW5kIHZlcmlmaWVkIG9uIGdhcmVuLXBjIOKAlCB0aGUgYnVpbGQvdGVzdAplbnZpcm9ubWVudCBpcyByZWFkeS4gVGhlIG9ubHkgYmxvY2tlciBpcyB0aGF0IHRoZSBVMSBzb3VyY2UgaXMgbm90IHJlYWNoYWJsZQpmcm9tIEdpdEh1YjoKCi0gVTEgYnJhbmNoIGBmaXgvdWktYWxpZ25tZW50LWNvcHktMjAyNjExMDVgLCBjb21taXQKICBgMGE0MWNjYTI0OTk5MjY1MTM0ODRlYjljYzk1OGZkOTdlZTlhN2E4ZGAsIGJhc2UgYG1haW4gODQyZmZkY2Ag4oCUIGxvY2FsIG9ubHkKICBhdCBgRDpccHJvamVjdHNcVURNXHVkbWAsIG5ldmVyIHB1c2hlZCBvciBtZXJnZWQuCi0gUmV2aWV3IHJlY29yZDogYHJldmlldy1hcnRpZmFjdHMvZGFyaXVzLXVpLXBvbGlzaC1yZXZpZXctaGFuZG9mZi0yMDI2LTExLTA1Lm1kYAogIChhdXRob3IgY2hlY2tzIFBBU1M7IGNhbmRpZGF0ZSBTSEEtMjU2IHZhbHVlcyByZWNvcmRlZCB0aGVyZSkuCi0gUGVyIHRoZSBkaXNwYXRjaCwgR2FyZW4gbXVzdCBub3QgcmVpbXBsZW1lbnQgVTEgZnJvbSBkZXNjcmlwdGlvbnMgb3IKICBzY3JlZW5zaG90cywgYW5kIG11c3Qgbm90IGJyYW5jaCBmcm9tIGN1cnJlbnQgYG1haW5gIHByZXRlbmRpbmcgVTEgaXMgaW4uCgojIyBXaGF0IGlzIGJlaW5nIGFza2VkCgoxLiAqKlB1Ymxpc2ggdGhlIGV4YWN0IFUxIHNvdXJjZSB0byBHaXRIdWIqKiDigJQgZWl0aGVyIHB1c2ggdGhlIGJyYW5jaAogICBgZml4L3VpLWFsaWdubWVudC1jb3B5LTIwMjYxMTA1YCBhcy1pcywgb3IgbWVyZ2UgaXQgaW50byBgbWFpbmAgaWYgdGhlIG93bmVyCiAgIGF1dGhvcml6ZXMgdGhlIG1lcmdlLiBTdGF0ZSB3aGljaCByb3V0ZSB3YXMgdGFrZW4uCjIuICoqU3RhdGUgdGhlIGludGVncmF0aW9uIHBsYW4gZm9yIHRoZSBzdGFsZSBiYXNlLioqIFUxIGlzIGJhc2VkIG9uIGA4NDJmZmRjYDsKICAgYG1haW5gIGhhcyBzaW5jZSBhZHZhbmNlZCB0aHJvdWdoIHRoZSBTbGludCAxLjE4LjEgbWVyZ2UsIHRoZSBhdHRyaWJ1dGlvbgogICBiYWRnZSwgUmVsZWFzZSBHYXRlIFFBIGFuZCBHMCB0byBgOTcyNTkyYmAuIFN0YXRlIHdoZXRoZXIgdGhlIHB1Ymxpc2hlZAogICBiYXNlbGluZSBpcyAoYSkgcmViYXNlZCBvbnRvIGN1cnJlbnQgYG1haW5gLCAoYikgbWVyZ2VkIHdpdGggY3VycmVudAogICBgbWFpbmAsIG9yIChjKSBwdXNoZWQgYXMtaXMgZm9yIEdhcmVuIHRvIGludGVncmF0ZSB1bmRlciBhIEcxIGNsYWltLgozLiAqKkNhcnJ5IHRoZSBzdGFuZGFyZCBoYW5kb2ZmIGZpZWxkcyoqOiBjb21taXQvYmFzZSwgZmlsZXMgY2hhbmdlZCwKICAgaW1wbGVtZW50ZWQgdnMgZGVmZXJyZWQsIHRlc3QgY29tbWFuZHMgKyBleGl0IGNvZGVzLCBlbnZpcm9ubWVudCwKICAgc2NyZWVuc2hvdHMgcmV2aWV3ZWQsIGNhbmRpZGF0ZSBTSEEtMjU2LCByZW1haW5pbmcgcmlza3MsIG5leHQgd3JpdGVyLgogICBUaGUgYXV0aG9yLXNpZGUgY2hlY2tzIGFuZCBjYW5kaWRhdGUgaGFzaGVzIGFyZSBhbHJlYWR5IGRvY3VtZW50ZWQgaW4gdGhlCiAgIERhcml1cyByZXZpZXcgaGFuZG9mZiBhYm92ZSDigJQgcmVmZXJlbmNpbmcgdGhlbSBpcyBlbm91Z2ggd2hlcmUgbm90aGluZwogICBjaGFuZ2VkLgo0LiAqKkNvbmZpcm0gb3duZXJzaGlwIHRyYW5zZmVyKio6IG9uY2UgdGhlIGJhc2VsaW5lIGlzIHJlYWNoYWJsZSwgR2FyZW4KICAgY2xhaW1zIEcxIG9uIHRvcCBvZiBpdCAoYnJhbmNoLCBiYXNlIFNIQSwgdGFzaywgdHJlZSBzdGF0ZSBhbmQgZmlsZSBzY29wZQogICByZWNvcmRlZCBpbiB0aGUgcmVwbyBub3RlIGZpcnN0LCBwZXIgdGhlIG9uZS1zb3VyY2Utd3JpdGVyIHJ1bGUpOwogICBaZWQvRGFyaXVzIG1vdmUgdG8gcmV2aWV3LgoKIyMgTm90IGFza2VkCgotIE5vIG5ldyBmZWF0dXJlIHdvcmsgb24gVTEgaXRzZWxmLCBhbmQgbm8gY2hhbmdlIHRvIGl0cyBmcm96ZW4gc2NvcGUuCi0gRGFyaXVzJ3MgaW5kZXBlbmRlbnQgcmV2aWV3IHBhc3Mgb24gdGhlIGZpbmFsIFUxIGNhbmRpZGF0ZSByZW1haW5zCiAgRGFyaXVzJ3MgZ2F0ZTsgaXQgbWF5IHJ1biBiZWZvcmUgb3IgYWZ0ZXIgcHVibGljYXRpb24sIGJ1dCBHYXJlbiBjYW5ub3QKICBzdGFydCBHMSB1bnRpbCB0aGUgYmFzZWxpbmUgaXMgcmVhY2hhYmxlLgotIE5vIHRhZywgcmVsZWFzZSwgc2lnbmluZyBvciB2aXNpYmlsaXR5IGNoYW5nZSBiZXlvbmQgd2hhdCB0aGUgb3duZXIKICBzZXBhcmF0ZWx5IGF1dGhvcml6ZXMuCgojIyBBY2NlcHRhbmNlIGNoZWNrIChHYXJlbiB3aWxsIHZlcmlmeSBvbiByZWNlaXB0KQoKLSBUaGUgVTEgY29tbWl0IChvciBpdHMgcmViYXNlZC9tZXJnZWQgc3VjY2Vzc29yKSBpcyBmZXRjaGFibGUgZnJvbSBHaXRIdWIKICBhbmQgaXRzIHRyZWUgbWF0Y2hlcyB0aGUgcmV2aWV3ZWQgY2FuZGlkYXRlJ3Mgc291cmNlLgotIGBjYXJnbyB0ZXN0IC0td29ya3NwYWNlYCBhbmQgYSByZWxlYXNlIGJ1aWxkIHBhc3Mgb24gZ2FyZW4tcGMgYWdhaW5zdCB0aGUKICBwdWJsaXNoZWQgYmFzZWxpbmUgYmVmb3JlIEcxIHdvcmsgYmVnaW5zLgoKKipOZXh0IHdyaXRlciBhZnRlciBoYW5kb3ZlcjogR2FyZW4gKEcxKS4qKgo=
+# Garen — U1 baseline handover request (G1 blocker)
+
+**Date**: 2026-11-06
+**From**: Garen (implementation, UI packages)
+**To**: Zed (source owner, formerly Codex) and Darius (local holder / independent reviewer)
+**Subject**: Publish the U1 source as an accessible GitHub baseline so G1 can start
+**Current `main`**: `972592b`
+
+## Why this request
+
+Under the expanded dispatch (`review-artifacts/agent-work-dispatch-windows-vm-2026-11-05.md`),
+Garen's next package is **G1: responsive toolbar (window resize / Clear finished
++ UI copy alignment)**, which builds directly on the U1 UI alignment/copy work.
+G0 (VM readiness) is complete and verified on garen-pc — the build/test
+environment is ready. The only blocker is that the U1 source is not reachable
+from GitHub:
+
+- U1 branch `fix/ui-alignment-copy-20261105`, commit
+  `0a41cca2499926513484eb9cc958fd97ee9a7a8d`, base `main 842ffdc` — local only
+  at `D:\projects\UDM\udm`, never pushed or merged.
+- Review record: `review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md`
+  (author checks PASS; candidate SHA-256 values recorded there).
+- Per the dispatch, Garen must not reimplement U1 from descriptions or
+  screenshots, and must not branch from current `main` pretending U1 is in.
+
+## What is being asked
+
+1. **Publish the exact U1 source to GitHub** — either push the branch
+   `fix/ui-alignment-copy-20261105` as-is, or merge it into `main` if the owner
+   authorizes the merge. State which route was taken.
+2. **State the integration plan for the stale base.** U1 is based on `842ffdc`;
+   `main` has since advanced through the Slint 1.18.1 merge, the attribution
+   badge, Release Gate QA and G0 to `972592b`. State whether the published
+   baseline is (a) rebased onto current `main`, (b) merged with current
+   `main`, or (c) pushed as-is for Garen to integrate under a G1 claim.
+3. **Carry the standard handoff fields**: commit/base, files changed,
+   implemented vs deferred, test commands + exit codes, environment,
+   screenshots reviewed, candidate SHA-256, remaining risks, next writer.
+   The author-side checks and candidate hashes are already documented in the
+   Darius review handoff above — referencing them is enough where nothing
+   changed.
+4. **Confirm ownership transfer**: once the baseline is reachable, Garen
+   claims G1 on top of it (branch, base SHA, task, tree state and file scope
+   recorded in the repo note first, per the one-source-writer rule);
+   Zed/Darius move to review.
+
+## Not asked
+
+- No new feature work on U1 itself, and no change to its frozen scope.
+- Darius's independent review pass on the final U1 candidate remains
+  Darius's gate; it may run before or after publication, but Garen cannot
+  start G1 until the baseline is reachable.
+- No tag, release, signing or visibility change beyond what the owner
+  separately authorizes.
+
+## Acceptance check (Garen will verify on receipt)
+
+- The U1 commit (or its rebased/merged successor) is fetchable from GitHub
+  and its tree matches the reviewed candidate's source.
+- `cargo test --workspace` and a release build pass on garen-pc against the
+  published baseline before G1 work begins.
+
+**Next writer after handover: Garen (G1).**
