@@ -18,7 +18,7 @@ git branch -a --contains 0a41cca
 
 1. Đọc [AGENTS.md](../AGENTS.md), [điểm bắt đầu](../AGENT_START_HERE.md) và phần cuối [ghi chú bàn giao](../note_for_agents.md). Ghi chú mới nhất và trạng thái Git thực tế được ưu tiên hơn ảnh chụp tiến độ trong file này.
 2. Xác định ai đang giữ quyền sửa source. Mỗi lượt sửa có một người phụ trách, commit gốc và nhánh rõ ràng. Dùng tài liệu trên GitHub private để bàn giao giữa máy. Ghi các file Markdown nội bộ mới vào danh mục dọn trước public.
-3. Xác minh mốc U1 `0a41cca2499926513484eb9cc958fd97ee9a7a8d`. Tại thời điểm ghi hồ sơ, commit này chỉ có trên nhánh local `fix/ui-alignment-copy-20261105`. Nếu máy mới thiếu commit, lấy nhánh hoặc source bundle đã được bàn giao từ máy cũ. Candidate ZIP trong `udm-artifacts` là gói review, còn Garen cần source baseline để sửa G1.
+3. Xác minh mốc U1 `0a41cca2499926513484eb9cc958fd97ee9a7a8d`. Commit này có trên nhánh GitHub `fix/ui-alignment-copy-20261105`. Nếu máy mới thiếu commit, lấy nhánh hoặc source bundle đã được bàn giao từ máy cũ. Candidate ZIP trong `udm-artifacts` là gói review, còn Garen cần source baseline để sửa G1.
 4. Đọc [checklist U1](darius-ui-polish-review-handoff-2026-11-05.md) và [báo cáo VM G0](garen-vm-readiness-2026-11-06.md). Garen đã chứng minh build/test qua SSH. Darius còn cần kiểm chứng native GUI, nhất là kéo cửa sổ và **Clear finished** khi có bulk selection ở kích thước tối thiểu. Kiểm tra trạng thái bàn giao trước khi bắt đầu G1.
 5. Với thay đổi GUI, giữ kiểm tra hai đường compile Slint, regenerate file sinh khi sửa `.slint`, build MSVC và kiểm tra ảnh GUI. Với thay đổi engine, chạy core tests và ca tải CLI loopback có checksum. Báo riêng các ca PASS, FAIL và NOT RUN theo commit và môi trường.
 
@@ -28,7 +28,7 @@ git branch -a --contains 0a41cca
 - Giữ offline-first, không telemetry, quyền admin hoặc service. Phạm vi Registry đã chốt là HKCU có giải thích, giới hạn vào đăng ký gỡ cài đặt, native host tùy chọn và khởi động theo đăng nhập khi người dùng bật.
 - Giữ tray dark/light, tên file/trạng thái/tốc độ, khả năng resize và Clear finished. Các mặc định close/minimize/startup vẫn là đề xuất cần đối chiếu với quyết định mới nhất của Cino.
 - Browser handoff cần phục hồi bền vững khi mất ACK. Tải đa đường chỉ ghép các dải đã xác nhận cùng representation, bảo vệ quyền ghi .part khi chuyển đường. Updater cần xác thực publisher và phục hồi nếu thay file thất bại.
-- Lần đồng bộ này thuộc phạm vi tài liệu. Việc đẩy source U1, merge, ký, gắn tag hoặc phát hành theo quyết định riêng của chủ dự án.
+- Lần đồng bộ này thuộc phạm vi tài liệu. Chủ dự án đã cho phép đẩy nhánh U1. Merge, ký, gắn tag và phát hành theo quyết định riêng của chủ dự án.
 
 ## Repo và phối hợp
 
@@ -46,7 +46,7 @@ git branch -a --contains 0a41cca
 | `9aff078` | Ổn định vùng hiển thị, toolbar, footer/toast và Settings ở cửa sổ hẹp. Tạo script gói candidate theo commit, kiểm hash archive và bảo vệ gói cũ khỏi ghi đè. | Build Windows, smoke GUI và candidate theo commit được ghi trong bàn giao |
 | `bce2f14`, `21de40f` | Căn bốn ô nhập Destination, User-Agent, Save to và checksum. Đồng bộ bề rộng cột, kéo divider, double-click auto-fit, sửa lệch offset cuộn khi maximize. | Hai cách compile Slint, 72 test core, build Windows và gói portable. Darius chấp nhận |
 | `5c89844`, `74b4ebd` | Tích hợp cino-ui và Be Vietnam Pro qua adapter Slint 1.6. Lưu theme, accent và EN/VI, bổ sung kiểm thử catalog trạng thái engine. Chuẩn hóa đường dẫn asset sinh tự động và đóng gói giấy phép. | 74 test core và 2 test GUI, hai cách compile Slint. Darius chấp nhận |
-| `0a41cca` | Căn giữa nút thao tác và Task Detail, giới hạn text dài, bỏ badge private và thông tin tải lặp, chuyển mô tả kiểu cài đặt sang About. Giải thích entry gỡ cài đặt HKCU mà NSIS đã dùng. | 74 test core và 2 GUI PASS ngoài hạn chế loopback sandbox, build MSVC PASS, kiểm tra trực quan một phần trên fixture. Source local, gói review đã tạo, review độc lập và gate resize/Clear finished còn chờ |
+| `0a41cca` | Căn giữa nút thao tác và Task Detail, giới hạn text dài, bỏ badge private và thông tin tải lặp, chuyển mô tả kiểu cài đặt sang About. Giải thích entry gỡ cài đặt HKCU mà NSIS đã dùng. | 74 test core và 2 GUI PASS ngoài hạn chế loopback sandbox, build MSVC PASS, kiểm tra trực quan một phần trên fixture. Source trên nhánh GitHub, gói review đã tạo, review độc lập và gate resize/Clear finished còn chờ |
 
 ## Thiết kế và phản biện
 
@@ -59,7 +59,7 @@ git branch -a --contains 0a41cca
 
 ## Bàn giao hiện tại
 
-U1 `0a41cca` còn ở local và cần baseline Garen truy cập được sau bàn giao. Garen báo cáo G0 đã chạy build và 76 test trên VM Windows qua SSH. Kiểm chứng GUI và WAN UDP/H3 còn NOT RUN. Darius giữ review độc lập. Category, tray mở rộng, browser handoff, updater và tải đa đường đang ở các mức đặc tả hoặc phân công khác nhau.
+U1 `0a41cca` đã có trên nhánh GitHub `fix/ui-alignment-copy-20261105` để Garen lấy source bàn giao. Garen báo cáo G0 đã chạy build và 76 test trên VM Windows qua SSH. Kiểm chứng GUI và WAN UDP/H3 còn NOT RUN. Darius giữ review độc lập. Category, tray mở rộng, browser handoff, updater và tải đa đường đang ở các mức đặc tả hoặc phân công khác nhau.
 
 Selection/bulk và Task Detail do Garen triển khai. Các lượt Windows QA, ứng viên migration Slint và Release Gate đã có báo cáo riêng của Darius. Nhật ký và lịch sử Git lưu chi tiết các lượt do nhiều người thực hiện. Các báo cáo dùng tên Codex vẫn là hồ sơ lịch sử của Zed.
 
