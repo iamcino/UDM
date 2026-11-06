@@ -32,7 +32,7 @@ use crate::error::{Error, Result};
 use crate::hash::ExpectedHash;
 use crate::net::{AltSvcStore, NetStack};
 use crate::paths::Paths;
-use crate::store::records::{SegmentState, TaskRecord, TaskState, TransportKind};
+use crate::store::records::{RouteState, SegmentState, TaskRecord, TaskState, TransportKind};
 use crate::store::{Store, StoredTask};
 use crate::util;
 
@@ -797,12 +797,22 @@ impl Engine {
         let url = crate::net::stack::validate(&request.url)?.to_string();
         let settings = self.settings();
 
+        // G2: with an explicit destination (or auto-categorize off) the task
+        // takes today's path exactly. With auto on and no explicit
+        // destination, the record is anchored at the download root and the
+        // route stays pending: `Engine::add` snapshots the effective config
+        // (absolute root + validated rules) so later settings changes cannot
+        // reroute this task, and the worker locks the route after the probe,
+        // before any partial is claimed. No folder is created here.
+        let auto_route = request.dest_dir.is_none() && settings.auto_categorize;
         let dest_dir = request
             .dest_dir
             .clone()
             .unwrap_or_else(|| settings.download_dir());
-        fs::create_dir_all(&dest_dir)
-            .map_err(|e| Error::io(dunce::simplified(&dest_dir).to_path_buf(), e))?;
+        if !auto_route {
+            fs::create_dir_all(&dest_dir)
+                .map_err(|e| Error::io(dunce::simplified(&dest_dir).to_path_buf(), e))?;
+        }
 
         let id = self.store.next_task_id()?;
         let filename = request
@@ -812,6 +822,13 @@ impl Engine {
             .filter(|f| !f.is_empty());
 
         let mut record = TaskRecord::new(id, &url, &dest_dir, filename);
+        if auto_route {
+            let rules = crate::category::validate_categories(&settings.category_rules())?;
+            record.route = RouteState::Pending {
+                root: util::display_path(&dest_dir),
+                rules,
+            };
+        }
         record.expected_hash = request.expected_hash.clone();
         record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
@@ -1149,7 +1166,21 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             filename,
         } => {
             if let Some(cell) = state.cell(id) {
-                if cell.running.load(Ordering::Relaxed) {
+                // G2: a task whose category route is still pending has no
+                // locked destination to move yet; the manual Move operation
+                // is out of G2 scope for it.
+                let route_pending = matches!(
+                    cell.record.read().route,
+                    crate::store::records::RouteState::Pending { .. }
+                );
+                if route_pending {
+                    state.log(
+                        LogLevel::Warn,
+                        format!(
+                            "#{id} cannot be moved before its category route is locked"
+                        ),
+                    );
+                } else if cell.running.load(Ordering::Relaxed) {
                     state.log(
                         LogLevel::Warn,
                         format!("#{} is transferring; pause it before moving", id),
