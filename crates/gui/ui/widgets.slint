@@ -1,1 +1,166 @@
-Ly8gU21hbGwgcmV1c2FibGUgcGllY2VzLiBFdmVyeXRoaW5nIGlzIGhhbmQtcm9sbGVkIChubyBzdGQtd2lkZ2V0cykgZXhjZXB0IHRoZQovLyBmb3JtIGNvbnRyb2xzLCBzbyB0aGUgdmlzdWFsIGxhbmd1YWdlIHN0YXlzIGlkZW50aWNhbCBldmVyeXdoZXJlLgovLwovLyBTdHlsZSBydWxlcyAoQXBwbGUgSElHLCBhZGFwdGVkKToKLy8gICAqIGRlcHRoIGNvbWVzIGZyb20gYmFja2dyb3VuZCBsaWdodG5lc3MsIG5vdCBib3JkZXJzCi8vICAgKiBoYWlybGluZXMgKCNmZmZmZmYxNCkgb25seSB0byBzZXBhcmF0ZSBsYXJnZSByZWdpb25zCi8vICAgKiBvbmUgYWNjZW50IGNvbG91cjsgYnV0dG9ucyBhcmUgcXVpZXQgdW50aWwgaG92ZXJlZAovLyAgICogY29udHJvbHMgYXJlIGNvbXBhY3Q6IDI4LTMwcHggdGFsbCwgN3B4IHJhZGl1cwoKaW1wb3J0IHsgVGhlbWUgfSBmcm9tICJ0aGVtZS5zbGludCI7CgovLyBNdXRlZCBwaWxsLCBlLmcuIHRoZSB0cmFuc3BvcnQgYmFkZ2UgIkhUVFAvMyAoUVVJQykiLgpleHBvcnQgY29tcG9uZW50IFBpbGwgaW5oZXJpdHMgUmVjdGFuZ2xlIHsKICAgIGluIHByb3BlcnR5IDxzdHJpbmc+IHRleHQ7CiAgICBpbiBwcm9wZXJ0eSA8Y29sb3I+IGZnOiBUaGVtZS50ZXh0LWRpbTsKICAgIGluIHByb3BlcnR5IDxjb2xvcj4gYmc6IFRoZW1lLmNoaXA7CiAgICBoZWlnaHQ6IDE4cHg7CiAgICB3aWR0aDogcGlsbC10ZXh0LnByZWZlcnJlZC13aWR0aCArIDE0cHg7CiAgICBiYWNrZ3JvdW5kOiByb290LmJnOwogICAgYm9yZGVyLXJhZGl1czogOXB4OwogICAgY2xpcDogdHJ1ZTsKICAgIHBpbGwtdGV4dCA6PSBUZXh0IHsKICAgICAgICB3aWR0aDogMTAwJTsKICAgICAgICBoZWlnaHQ6IDEwMCU7CiAgICAgICAgaG9yaXpvbnRhbC1hbGlnbm1lbnQ6IGNlbnRlcjsKICAgICAgICB2ZXJ0aWNhbC1hbGlnbm1lbnQ6IGNlbnRlcjsKICAgICAgICB0ZXh0OiByb290LnRleHQ7CiAgICAgICAgY29sb3I6IHJvb3QuZmc7CiAgICAgICAgZm9udC1zaXplOiAxMHB4OwogICAgICAgIGZvbnQtd2VpZ2h0OiA2MDA7CiAgICB9Cn0KCi8vIE9mZi1zY3JlZW4gcnVsZXI6IG1lYXN1cmVzIGEgc3RyaW5nJ3MgcmVuZGVyZWQgd2lkdGggd2l0aG91dCBzaG93aW5nIGl0LgovLyBVc2VkIHRvIGdpdmUgdG9vbGJhciBidXR0b25zIGEgZmFpciwgbGFuZ3VhZ2UtYXdhcmUgc2hhcmUgb2YgdGhlIHJvdzoKLy8gYSBidXR0b24gbWF5IG5ldmVyIGNsYWltIG1vcmUgdGhhbiBpdHMgb3duIGxhYmVsIG5lZWRzLgpleHBvcnQgY29tcG9uZW50IE1lYXN1cmVkVGV4dCBpbmhlcml0cyBUZXh0IHsKICAgIHZpc2libGU6IGZhbHNlOwogICAgZm9udC1zaXplOiAxMnB4Owp9CgovLyBGbGF0IGJ1dHRvbjsgYHByaW1hcnlgIGdpdmVzIGl0IHRoZSBhY2NlbnQgZmlsbC4KZXhwb3J0IGNvbXBvbmVudCBBY3Rpb25CdXR0b24gaW5oZXJpdHMgUmVjdGFuZ2xlIHsKICAgIGluIHByb3BlcnR5IDxzdHJpbmc+IGxhYmVsOwogICAgaW4gcHJvcGVydHkgPGJvb2w+IGlzLWVuYWJsZWQ6IHRydWU7CiAgICBpbiBwcm9wZXJ0eSA8Ym9vbD4gcHJpbWFyeTogZmFsc2U7CiAgICBpbiBwcm9wZXJ0eSA8Y29sb3I+IHRpbnQ6IFRoZW1lLnRleHQtZGltOwogICAgaW4gcHJvcGVydHkgPGJvb2w+IGNvbXBhY3Q6IGZhbHNlOwogICAgLy8gYHNob3duYCBoaWRlcyB0aGUgYnV0dG9uICphbmQqIGNvbGxhcHNlcyBpdHMgbGF5b3V0IHNsb3QgKFNsaW50IGtlZXBzCiAgICAvLyBzcGFjZSBmb3IgYHZpc2libGU6IGZhbHNlYCBjaGlsZHJlbiwgd2hpY2ggd291bGQgc2NhdHRlciByb3cgYWN0aW9ucykuCiAgICBpbiBwcm9wZXJ0eSA8Ym9vbD4gc2hvd246IHRydWU7CiAgICBvdXQgcHJvcGVydHkgPGJvb2w+IGhvdmVyZWQ6IHRvdWNoLmhhcy1ob3ZlcjsKICAgIGNhbGxiYWNrIGNsaWNrZWQ7CiAgICB2aXNpYmxlOiByb290LnNob3duOwogICAgLy8gUHJlZmVycmVkIHdpZHRoIGlzIGxhYmVsLWRyaXZlbiwgY2xhbXBlZCBieSBtYXgtd2lkdGggKHRoZSBsYXlvdXQKICAgIC8vIG5lZ290aWF0ZXMgdGhlIGZpbmFsIHNpemU7IGFzc2lnbmluZyB3aWR0aDogZGlyZWN0bHkgd291bGQgZmlnaHQgaXQpLgogICAgcHJlZmVycmVkLXdpZHRoOiAhcm9vdC5zaG93biA/IDBweCA6IGxhYmVsLXRleHQucHJlZmVycmVkLXdpZHRoICsgKHJvb3QuY29tcGFjdCA/IDEycHggOiAyMnB4KTsKICAgIGhlaWdodDogcm9vdC5jb21wYWN0ID8gMjRweCA6IDI4cHg7CiAgICBiYWNrZ3JvdW5kOiAhcm9vdC5pcy1lbmFibGVkID8gdHJhbnNwYXJlbnQKICAgICAgICA6IHJvb3QucHJpbWFyeSA/ICh0b3VjaC5wcmVzc2VkID8gVGhlbWUuYWNjZW50IDogdG91Y2guaGFzLWhvdmVyID8gVGhlbWUuYWNjZW50LWhpIDogVGhlbWUuYWNjZW50KQogICAgICAgIDogdG91Y2gucHJlc3NlZCA/IFRoZW1lLnBhbmVsLWhpCiAgICAgICAgOiB0b3VjaC5oYXMtaG92ZXIgPyBUaGVtZS5wYW5lbC1oaQogICAgICAgIDogdHJhbnNwYXJlbnQ7CiAgICBib3JkZXItcmFkaXVzOiBUaGVtZS5yYWRpdXMtc207CiAgICBvcGFjaXR5OiByb290LmlzLWVuYWJsZWQgPyAxIDogMC4zNTsKICAgIGNsaXA6IHRydWU7CiAgICBsYWJlbC10ZXh0IDo9IFRleHQgewogICAgICAgIHdpZHRoOiAxMDAlOwogICAgICAgIGhlaWdodDogMTAwJTsKICAgICAgICBob3Jpem9udGFsLWFsaWdubWVudDogY2VudGVyOwogICAgICAgIHZlcnRpY2FsLWFsaWdubWVudDogY2VudGVyOwogICAgICAgIG92ZXJmbG93OiBlbGlkZTsKICAgICAgICB0ZXh0OiByb290LmxhYmVsOwogICAgICAgIGNvbG9yOiByb290LnByaW1hcnkgPyB3aGl0ZSA6IHRvdWNoLmhhcy1ob3ZlciA/IFRoZW1lLnRleHQgOiByb290LnRpbnQ7CiAgICAgICAgZm9udC1zaXplOiAxMnB4OwogICAgICAgIGZvbnQtd2VpZ2h0OiAocm9vdC5wcmltYXJ5IHx8IHRvdWNoLmhhcy1ob3ZlcikgPyA2MDAgOiA0MDA7CiAgICB9CiAgICB0b3VjaCA6PSBUb3VjaEFyZWEgewogICAgICAgIGVuYWJsZWQ6IHJvb3QuaXMtZW5hYmxlZDsKICAgICAgICBtb3VzZS1jdXJzb3I6IHBvaW50ZXI7CiAgICAgICAgY2xpY2tlZCA9PiB7IHJvb3QuY2xpY2tlZCgpOyB9CiAgICB9Cn0KCi8vIExpbmVhciBwcm9ncmVzcyBiYXIsIDRweCB0YWxsIHdpdGggMnB4IHJhZGl1cyAoSElHOiB0aGluLCBxdWlldCwgcm91bmRlZCkuCi8vIGBmcmFjdGlvbiA8IDBgIG1lYW5zICJzaXplIHVua25vd24iLgpleHBvcnQgY29tcG9uZW50IFByb2dyZXNzQmFyIGluaGVyaXRzIFJlY3RhbmdsZSB7CiAgICBpbiBwcm9wZXJ0eSA8ZmxvYXQ+IGZyYWN0aW9uOwogICAgaW4gcHJvcGVydHkgPGNvbG9yPiB0aW50OiBUaGVtZS5hY2NlbnQ7CiAgICBpbiBwcm9wZXJ0eSA8Ym9vbD4gZmFpbGVkOiBmYWxzZTsKICAgIGluIHByb3BlcnR5IDxib29sPiBkb25lOiBmYWxzZTsKICAgIGhlaWdodDogNHB4OwogICAgYmFja2dyb3VuZDogVGhlbWUudHJhY2s7CiAgICBib3JkZXItcmFkaXVzOiAycHg7CiAgICBjbGlwOiB0cnVlOwogICAgZmlsbC1iYXIgOj0gUmVjdGFuZ2xlIHsKICAgICAgICB4OiAwcHg7CiAgICAgICAgd2lkdGg6IHJvb3QuZnJhY3Rpb24gPCAwID8gcGFyZW50LndpZHRoICogMC4yMiA6IHBhcmVudC53aWR0aCAqIG1pbihtYXgocm9vdC5mcmFjdGlvbiwgMCksIDEpOwogICAgICAgIGhlaWdodDogcGFyZW50LmhlaWdodDsKICAgICAgICBib3JkZXItcmFkaXVzOiAycHg7CiAgICAgICAgYmFja2dyb3VuZDogcm9vdC5mYWlsZWQgPyBUaGVtZS5lcnIgOiByb290LmRvbmUgPyBUaGVtZS5vayA6IHJvb3QudGludDsKICAgICAgICBhbmltYXRlIHdpZHRoIHsgZHVyYXRpb246IDE4MG1zOyBlYXNpbmc6IGVhc2UtaW4tb3V0OyB9CiAgICB9Cn0KCi8vIFNpbmdsZSBpdGVtIGluIGEgY29udGV4dCBwb3B1cCBtZW51LgpleHBvcnQgY29tcG9uZW50IENvbnRleHRNZW51SXRlbSBpbmhlcml0cyBSZWN0YW5nbGUgewogICAgaW4gcHJvcGVydHkgPHN0cmluZz4gbGFiZWw7CiAgICBpbiBwcm9wZXJ0eSA8Ym9vbD4gaXMtZGFuZ2VyOiBmYWxzZTsKICAgIGluIHByb3BlcnR5IDxib29sPiBpcy1lbmFibGVkOiB0cnVlOwogICAgY2FsbGJhY2sgY2xpY2tlZDsKICAgIGhlaWdodDogMjZweDsKICAgIGJhY2tncm91bmQ6ICFyb290LmlzLWVuYWJsZWQgPyB0cmFuc3BhcmVudCA6IHRvdWNoLmhhcy1ob3ZlciA/IFRoZW1lLmNoaXAgOiB0cmFuc3BhcmVudDsKICAgIGJvcmRlci1yYWRpdXM6IFRoZW1lLnJhZGl1cy1zbTsKICAgIEhvcml6b250YWxMYXlvdXQgewogICAgICAgIHBhZGRpbmctbGVmdDogMTBweDsKICAgICAgICBwYWRkaW5nLXJpZ2h0OiAxMHB4OwogICAgICAgIFRleHQgewogICAgICAgICAgICB2ZXJ0aWNhbC1hbGlnbm1lbnQ6IGNlbnRlcjsKICAgICAgICAgICAgdGV4dDogcm9vdC5sYWJlbDsKICAgICAgICAgICAgZm9udC1zaXplOiAxMnB4OwogICAgICAgICAgICBjb2xvcjogIXJvb3QuaXMtZW5hYmxlZCA/IFRoZW1lLnRleHQtZmFpbnQKICAgICAgICAgICAgICAgIDogcm9vdC5pcy1kYW5nZXIgPyBUaGVtZS5lcnIKICAgICAgICAgICAgICAgIDogdG91Y2guaGFzLWhvdmVyID8gVGhlbWUudGV4dAogICAgICAgICAgICAgICAgOiBUaGVtZS50ZXh0LWRpbTsKICAgICAgICB9CiAgICB9CiAgICB0b3VjaCA6PSBUb3VjaEFyZWEgewogICAgICAgIGVuYWJsZWQ6IHJvb3QuaXMtZW5hYmxlZDsKICAgICAgICBtb3VzZS1jdXJzb3I6IHBvaW50ZXI7CiAgICAgICAgY2xpY2tlZCA9PiB7IHJvb3QuY2xpY2tlZCgpOyB9CiAgICB9Cn0KCi8vIFNlY3Rpb24gaGVhZGluZyBmb3IgdGhlIGZvcm1zLgpleHBvcnQgY29tcG9uZW50IFNlY3Rpb25UaXRsZSBpbmhlcml0cyBUZXh0IHsKICAgIHRleHQ6IHJvb3QubGFiZWw7CiAgICBpbiBwcm9wZXJ0eSA8c3RyaW5nPiBsYWJlbDsKICAgIGNvbG9yOiBUaGVtZS50ZXh0LWZhaW50OwogICAgZm9udC1zaXplOiAxMXB4OwogICAgZm9udC13ZWlnaHQ6IDYwMDsKICAgIGxldHRlci1zcGFjaW5nOiAwLjhweDsKfQoKLy8gS2V5L3ZhbHVlIGxpbmUgZm9yIHRoZSBBYm91dCB2aWV3LgpleHBvcnQgY29tcG9uZW50IEtleVZhbHVlIGluaGVyaXRzIEhvcml6b250YWxMYXlvdXQgewogICAgaW4gcHJvcGVydHkgPHN0cmluZz4ga2V5OwogICAgaW4gcHJvcGVydHkgPHN0cmluZz4gdmFsdWU7CiAgICBpbiBwcm9wZXJ0eSA8Y29sb3I+IHZhbHVlLWNvbG9yOiBUaGVtZS50ZXh0OwogICAgc3BhY2luZzogMTJweDsKICAgIGhlaWdodDogbWF4KGsucHJlZmVycmVkLWhlaWdodCwgdi5wcmVmZXJyZWQtaGVpZ2h0KSArIDRweDsKICAgIGsgOj0gVGV4dCB7CiAgICAgICAgd2lkdGg6IDE1MHB4OwogICAgICAgIHRleHQ6IHJvb3Qua2V5OwogICAgICAgIGNvbG9yOiBUaGVtZS50ZXh0LWZhaW50OwogICAgICAgIGZvbnQtc2l6ZTogMTJweDsKICAgIH0KICAgIHYgOj0gVGV4dCB7CiAgICAgICAgaG9yaXpvbnRhbC1zdHJldGNoOiAxOwogICAgICAgIG1pbi13aWR0aDogMHB4OwogICAgICAgIHRleHQ6IHJvb3QudmFsdWU7CiAgICAgICAgY29sb3I6IHJvb3QudmFsdWUtY29sb3I7CiAgICAgICAgZm9udC1zaXplOiAxMnB4OwogICAgICAgIG92ZXJmbG93OiBlbGlkZTsKICAgIH0KfQo=
+// Small reusable pieces. Everything is hand-rolled (no std-widgets) except the
+// form controls, so the visual language stays identical everywhere.
+//
+// Style rules (Apple HIG, adapted):
+//   * depth comes from background lightness, not borders
+//   * hairlines (#ffffff14) only to separate large regions
+//   * one accent colour; buttons are quiet until hovered
+//   * controls are compact: 28-30px tall, 7px radius
+
+import { Theme } from "theme.slint";
+
+// Muted pill, e.g. the transport badge "HTTP/3 (QUIC)".
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <color> fg: Theme.text-dim;
+    in property <color> bg: Theme.chip;
+    height: 18px;
+    width: pill-text.preferred-width + 14px;
+    background: root.bg;
+    border-radius: 9px;
+    clip: true;
+    pill-text := Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        color: root.fg;
+        font-size: 10px;
+        font-weight: 600;
+    }
+}
+
+// Off-screen ruler: measures a string's rendered width without showing it.
+// Used to give toolbar buttons a fair, language-aware share of the row:
+// a button may never claim more than its own label needs.
+export component MeasuredText inherits Text {
+    visible: false;
+    font-size: 12px;
+}
+
+// Flat button; `primary` gives it the accent fill.
+export component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> is-enabled: true;
+    in property <bool> primary: false;
+    in property <color> tint: Theme.text-dim;
+    in property <bool> compact: false;
+    // `shown` hides the button *and* collapses its layout slot (Slint keeps
+    // space for `visible: false` children, which would scatter row actions).
+    in property <bool> shown: true;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    visible: root.shown;
+    // Preferred width is label-driven, clamped by max-width (the layout
+    // negotiates the final size; assigning width: directly would fight it).
+    preferred-width: !root.shown ? 0px : label-text.preferred-width + (root.compact ? 12px : 22px);
+    height: root.compact ? 24px : 28px;
+    background: !root.is-enabled ? transparent
+        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent-hi : Theme.accent)
+        : touch.pressed ? Theme.panel-hi
+        : touch.has-hover ? Theme.panel-hi
+        : transparent;
+    border-radius: Theme.radius-sm;
+    opacity: root.is-enabled ? 1 : 0.35;
+    clip: true;
+    label-text := Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.label;
+        color: root.primary ? white : touch.has-hover ? Theme.text : root.tint;
+        font-size: 12px;
+        font-weight: (root.primary || touch.has-hover) ? 600 : 400;
+    }
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Linear progress bar, 4px tall with 2px radius (HIG: thin, quiet, rounded).
+// `fraction < 0` means "size unknown".
+export component ProgressBar inherits Rectangle {
+    in property <float> fraction;
+    in property <color> tint: Theme.accent;
+    in property <bool> failed: false;
+    in property <bool> done: false;
+    height: 4px;
+    background: Theme.track;
+    border-radius: 2px;
+    clip: true;
+    fill-bar := Rectangle {
+        x: 0px;
+        width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
+        height: parent.height;
+        border-radius: 2px;
+        background: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
+        animate width { duration: 180ms; easing: ease-in-out; }
+    }
+}
+
+// Single item in a context popup menu.
+export component ContextMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> is-danger: false;
+    in property <bool> is-enabled: true;
+    callback clicked;
+    height: 26px;
+    background: !root.is-enabled ? transparent : touch.has-hover ? Theme.chip : transparent;
+    border-radius: Theme.radius-sm;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            vertical-alignment: center;
+            text: root.label;
+            font-size: 12px;
+            color: !root.is-enabled ? Theme.text-faint
+                : root.is-danger ? Theme.err
+                : touch.has-hover ? Theme.text
+                : Theme.text-dim;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Section heading for the forms.
+export component SectionTitle inherits Text {
+    text: root.label;
+    in property <string> label;
+    color: Theme.text-faint;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+}
+
+// Key/value line for the About view.
+export component KeyValue inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> value;
+    in property <color> value-color: Theme.text;
+    spacing: 12px;
+    height: max(k.preferred-height, v.preferred-height) + 4px;
+    k := Text {
+        width: 150px;
+        text: root.key;
+        color: Theme.text-faint;
+        font-size: 12px;
+    }
+    v := Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        text: root.value;
+        color: root.value-color;
+        font-size: 12px;
+        overflow: elide;
+    }
+}
