@@ -203,6 +203,7 @@ export component AppWindow inherits Window {
     in-out property <int> add-segments: 8;
     in-out property <int> add-transport-index: 0;
     in-out property <bool> add-paused: false;
+    in-out property <string> add-preview;
 
     // settings form
     in-out property <string> set-download-dir;
@@ -213,6 +214,7 @@ export component AppWindow inherits Window {
     in-out property <bool> set-http3: true;
     in-out property <bool> set-proxy: true;
     in-out property <bool> set-verify: true;
+    in-out property <bool> set-auto-categorize: false;
     in-out property <string> set-user-agent;
     in-out property <int> set-log-index: 3;
 
@@ -232,6 +234,8 @@ export component AppWindow inherits Window {
     callback open-folder(float);
     callback add-submitted;
     callback add-pick-dir;
+    callback add-dir-edited;
+    callback add-urls-edited;
     callback settings-pick-dir;
     callback settings-saved;
     callback settings-reset;
@@ -517,6 +521,9 @@ export component AppWindow inherits Window {
                             segments <=> root.add-segments;
                             transport-index <=> root.add-transport-index;
                             paused <=> root.add-paused;
+                            preview: root.add-preview;
+                            dir-edited => { root.add-dir-edited(); }
+                            urls-edited => { root.add-urls-edited(); }
                             pick-dir => { root.add-pick-dir(); }
                             submitted => { root.add-submitted(); }
                         }
@@ -536,6 +543,7 @@ export component AppWindow inherits Window {
                             http3 <=> root.set-http3;
                             proxy <=> root.set-proxy;
                             verify <=> root.set-verify;
+                            auto-categorize <=> root.set-auto-categorize;
                             user-agent <=> root.set-user-agent;
                             log-index <=> root.set-log-index;
                             pick-dir => { root.settings-pick-dir(); }
