@@ -518,3 +518,6 @@ Preserved memo and added disposition with requirement-preservation and integrity
 
 ## 2026-11-05 - Expanded Garen responsibilities with planned VM
 Prepared capability-gated work division, VM readiness and first UI package; kept critical architecture/integrity responsibility and independent review explicit. Docs only; VM provision/testing not performed, no source or runtime changes.
+
+## 2026-11-06 - Record Zed contribution history
+Summarized source changes, verification, research and coordination. Recorded the owner's new agent name Zed.

@@ -87,3 +87,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/garen-windows-vm-preflight-2026-11-05.md`
 - `review-artifacts/garen-vm-readiness-2026-11-06.md`
 - `review-artifacts/darius-project-contributions-summary-2026-11-06.md`
+- `review-artifacts/zed-project-contributions-summary-2026-11-06.md`

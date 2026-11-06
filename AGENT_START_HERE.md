@@ -1,6 +1,6 @@
 # Private agent workspace — start here
 
-Latest dispatch (2026-11-05): [expanded Garen Windows VM responsibilities](review-artifacts/agent-work-dispatch-windows-vm-2026-11-05.md) and [VM preflight / first task](review-artifacts/garen-windows-vm-preflight-2026-11-05.md). VM is planned, not yet verified. These override historical GitHub-only assumptions only after preflight. No new source execution or lifecycle default approval is implied.
+Latest dispatch (2026-11-05): [expanded Garen Windows VM responsibilities](review-artifacts/agent-work-dispatch-windows-vm-2026-11-05.md) and [VM preflight / first task](review-artifacts/garen-windows-vm-preflight-2026-11-05.md). Garen completed build and test preflight on the Windows VM. GUI and WAN UDP/H3 checks remain pending. See [G0 report](review-artifacts/garen-vm-readiness-2026-11-06.md). No new source execution or lifecycle default approval is implied.
 
 **Temporary internal documents. Remove before public distribution.**
 The user authorized uploading collaboration Markdown while this repository is
@@ -11,7 +11,7 @@ of Git. The source/application licenses and ordinary public docs remain public-s
    [note_for_agents.md](note_for_agents.md). Check git status before editing.
 2. Read [agent dispatch](review-artifacts/agent-dispatch-2026-11-04.md).
    Garen is the next designated implementation writer and must claim ownership;
-   Darius reviews, Qwen researches, Codex coordinates/integrates. Only one
+   Darius reviews, Qwen researches, Zed coordinates and integrates. Only one
    source writer at a time. These documents do not prove an external agent started.
 3. Garen: [selection/detail task](review-artifacts/garen-selection-detail-task-2026-11-04.md) -
    COMPLETED and merged (PR #2, merge commit 3bc76a3; both parts Darius ACCEPTED).
@@ -85,3 +85,5 @@ Owner is collecting additions and waiting for Qwen before decisions. No new impl
 Owner UI gate: preserve window resize and unobscured, fully clickable Clear finished at min/normal/maximized widths and with bulk selection. See the appended U1 Darius checklist. This gate is pending; prior U1 compile/visual checks do not mark it PASS.
 
 Qwen tray/multipath memo received. Read [Codex disposition](review-artifacts/codex-tray-multipath-disposition-2026-11-05.md): sufficient for phased design, not verified implementation or owner acceptance of defaults. Keep requested dark/light menu and menu speed/status; no automatic deferral/removal. Resize/Clear finished gate remains pending. No new source start while owner collects decisions.
+
+Zed is the current name for Codex in historical handoffs. Read [Zed contribution summary](review-artifacts/zed-project-contributions-summary-2026-11-06.md).
