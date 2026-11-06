@@ -521,3 +521,6 @@ Prepared capability-gated work division, VM readiness and first UI package; kept
 
 ## 2026-11-06 - Record Zed contribution history
 Summarized source changes, verification, research and coordination. Recorded the owner's new agent name Zed.
+
+## 2026-11-06 - Darius review of G1 (responsive toolbar & Clear finished)
+Evaluated branch `garen/g1-responsive-toolbar` @ `73bef6e` (PR #7) on native Windows 11. Layout and pixel inspection at 800x460 minimum size with bulk selection PASS for both EN and VI: ToolbarField dynamically shrinks to floor 120px; Pause, Resume, Remove N, and Clear finished buttons remain fully visible and unclipped. The 16-character Vietnamese label 'Dọn lượt đã xong' renders completely without ellipsis. Direct click on 'Dọn lượt đã xong' removes completed tasks from UI and redb. Window resize (4 edges/corners) and Windows snap preserved. 8 MB stack reserve and CC6 manifest confirmed. Full test suite (76/76) PASS when files are decoded. Found blocking defect on GitHub: 5 cherry-picked files were committed as raw Base64 strings (i18n.rs, state.rs, about.slint, downloads.slint, PRIVACY.md). Garen must re-push decoded UTF-8 versions before PR #7 can be merged. Report: review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md.

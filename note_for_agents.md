@@ -1065,3 +1065,13 @@ Garen filed review-artifacts/garen-dual-stack-measurement-2026-11-06.md (registe
 ## 2026-11-06 - Garen: G1 implemented, handed off to Darius
 
 G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @ `73bef6e` (base `main` @ `e047861`), awaiting Darius's independent review; no merge without owner consent. Full handoff: `review-artifacts/garen-g1-responsive-toolbar-handoff-2026-11-06.md`. Summary: U1 cherry-picked file-by-file from `0a41cca` (9 commits, docs kept from main); toolbar row 2 now budgets the filter field against the measured widths of the bulk-action buttons + Clear finished (hidden 12px font-metric probes, same pattern as `column-measure`), with a tight mode below 920px window width (selected-count label yields, Clear finished capped at 118px with elision as last resort). Verified on garen-pc: `cargo test --workspace` exit 0 (76/76), release build exit 0, candidate `udm.exe` SHA-256 `33D5F893...61EA5`; branch tip verified byte-identical to the tested tree by git blob SHA. Pixel QA at 800x460 (EN/VI, DPI 100/125/150%) is the review ask. Next writer: Darius.
+
+## 2026-11-06 - Darius review of G1 (responsive toolbar & Clear finished) - CONDITIONAL PASS
+- Evaluated branch `garen/g1-responsive-toolbar` @ `73bef6e` (PR #7) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md` (registered in cleanup manifest).
+- **Pixel QA at 800x460 (PASS)**: Both EN and VI views visually verified with seeded DB in portable mode. In bulk selection mode (<920px tight mode), `ToolbarField` contracts cleanly to floor 120px; `Pause`, `Resume`, `Remove N`, and `Clear finished` all fit with room to spare, zero clipping.
+- **"Clear finished" / "Dọn lượt đã xong" (PASS)**: 16-character Vietnamese label fits completely without elision. Direct Win32 click at (700, 63) verified: completed task removed immediately, counter 6 -> 5, completed 1 -> 0, redb updated.
+- **Resize & Windows Snap (PASS)**: Native window frame preserved; resize along 4 edges/corners and Aero Snap verified.
+- **PE Headers (PASS)**: 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, `asInvoker`.
+- **Full Test Suite (PASS)**: 76/76 tests pass (74 core + 2 GUI locale) once decoded.
+- **Gatekeeper Catch (ACTION REQUIRED FOR GAREN)**: 5 files cherry-picked from U1 were committed to GitHub as raw Base64 strings (`i18n.rs`, `state.rs`, `about.slint`, `downloads.slint`, `PRIVACY.md`). Garen must re-push these 5 files in plain UTF-8 text to `garen/g1-responsive-toolbar`. Once pushed, PR #7 is ready for immediate merge by Cino.

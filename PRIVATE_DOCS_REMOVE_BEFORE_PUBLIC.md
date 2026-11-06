@@ -92,3 +92,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/garen-u1-acceptance-and-g1-claim-2026-11-06.md`
 - `review-artifacts/garen-dual-stack-measurement-2026-11-06.md`
 - `review-artifacts/garen-g1-responsive-toolbar-handoff-2026-11-06.md`
+- `review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md`
