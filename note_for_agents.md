@@ -1095,11 +1095,14 @@ Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core 
 - Darius: independent Windows verification (seeded-DB GUI checks of the Settings toggle + Add-form provisional preview EN/VI; junction case by hand). Zed: review persist/claim ordering + error branches. No merge without owner consent.
 
 ## 2026-11-07 - Darius review of G2 category routing (PR #8) — ALL PASS
-- Evaluated branch `garen/g2-category-routing` @ `f594db6` (PR #8) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Evaluated final candidate on branch `garen/g2-category-routing` @ `3f6912f` (PR #8, incl. Zed review corrections `c666491`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
 - Report: `review-artifacts/darius-review-g2-category-routing-2026-11-07.md` (registered in cleanup manifest).
 - **Settings Toggle & Persistence (PASS)**: Checkbox "Sort downloads into category subfolders" / "Tự phân loại vào thư mục con theo loại tệp" renders without clipping or mojibake. Persistence verified via CLI `udm-cli settings auto_categorize=true/false` and GUI Save into `udm.redb`. Default is `false`.
 - **Add Form Provisional Preview (PASS)**: Provisional destination string (`Provisional destination: ...\downloads\Archives` in EN, `Đích dự kiến: ...\downloads\Archives` in VI) dynamically computed via classifier when `auto_categorize` is true and no explicit destination is given. Clears immediately upon typing/browsing explicit destination (`add_dir_explicit`). Zero filesystem touches at preview time.
 - **NTFS Junction Escape Defense (PASS)**: Verified via `junction_escaping_root_fails_the_task` using real Windows `cmd /C mklink /J <root>\Music <outside>`. Task fails with fatal routing error (`Error::Route`); **0 bytes written outside root**.
-- **PE Headers & Product Invariants (PASS)**: SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
-- **Full Test Suite (PASS)**: 91/91 tests pass across the workspace (64 core lib, 1 e2e checksum, 6 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale).
+- **Pre-Creation Ancestor Validation (PASS)**: Missing download root beneath an existing NTFS junction is refused before any directories are created; zero external directories created.
+- **Durable Route Lock Demotion & Retry Invariant (PASS)**: Tested via store failure injection (`failed_route_lock_persist_cannot_be_bypassed_by_retry`): failed save demotes to `Unpersisted` and fails with `Error::Route`; cannot be bypassed by retry (0 partial files created); locks durably and succeeds once store fault clears.
+- **Cancel Preserves Locked Route (PASS)**: Stop handler final persist preserves locked category destination without reverting to provisional root.
+- **PE Headers & Product Invariants (PASS)**: Candidate `udm.exe` matches exact 23,795,200 bytes. SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
+- **Full Test Suite (PASS)**: **95/95 tests pass** across the workspace (66 core lib, 1 e2e checksum, 8 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale).
 - **Gatekeeper Verdict**: ALL PASS. Recommend PR #8 merge by Cino.

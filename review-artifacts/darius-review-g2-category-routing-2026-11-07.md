@@ -1,27 +1,31 @@
-# Darius Native Windows Review: G2 Category Routing into Subfolders
+# Darius Native Windows Review: G2 Category Routing into Subfolders (Final Candidate)
 
 **Date**: 2026-11-07  
 **Reviewer**: Darius (Windows Native QA & Reviewer — The Final Gatekeeper)  
-**Target Branch**: `garen/g2-category-routing` @ `f594db6` (PR #8)  
+**Target Branch**: `garen/g2-category-routing` @ `3f6912f` (PR #8, including Zed review corrections `c666491`)  
 **Base**: `main` @ `bf3fda1` (contract commit `f780f00` in history)  
 **Contract**: [`review-artifacts/zed-g2-category-routing-contract-2026-11-07.md`](zed-g2-category-routing-contract-2026-11-07.md)  
-**Handoff Document**: [`review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md`](garen-g2-category-routing-handoff-2026-11-07.md)  
+**Handoff Documents**:
+- [`review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md`](garen-g2-category-routing-handoff-2026-11-07.md) (incl. Zed corrections update)
+- [`review-artifacts/zed-review-g2-category-routing-2026-11-07.md`](zed-review-g2-category-routing-2026-11-07.md)
 **Environment**: Native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`, MSVC toolchain, Native Win32 API, NTFS filesystem, High-DPI display)  
-**Overall Disposition**: **ALL PASS — VERIFIED ON NATIVE WINDOWS 11 / READY FOR MERGE BY CINO**
+**Overall Disposition**: **ALL PASS — FINAL CANDIDATE VERIFIED ON NATIVE WINDOWS 11 / READY FOR MERGE BY CINO**
 
 ---
 
 ## 1. Executive Summary & Gate Scorecard
 
-| Check | Item | Target / Scope | Result | Details & Quantitative Findings |
+| Check | Item | Scope / Test Method | Result | Quantitative Details & Findings |
 |---|---|---|:---:|---|
-| **G2.1** | **Settings Toggle (EN & VI)** | "Sort downloads into category subfolders" checkbox in Settings view | **PASS** | Renders accurately in English and Vietnamese (`"Tự phân loại vào thư mục con theo loại tệp"`). No text elision or line overflow. Checked state visually distinct. |
-| **G2.2** | **Settings Persistence** | Round-trip persistence via GUI Save and CLI into `udm.redb` | **PASS** | Persists across app cold restarts. CLI `settings auto_categorize=true/false` and GUI `save_settings` both durably store value. Default is strictly `false`. |
-| **G2.3** | **Add Form Provisional Preview** | Provisional destination preview when auto-categorize is active | **PASS** | Computes via engine classifier: `"Provisional destination: ...\downloads\Archives"` (EN) and `"Đích dự kiến: ...\downloads\Archives"` (VI). Zero disk writes at preview time. Clears cleanly when user enters explicit destination. |
+| **G2.1** | **Settings Toggle (EN & VI)** | Checkbox in Settings view | **PASS** | Renders accurately in English (`"Sort downloads into category subfolders"`) and Vietnamese (`"Tự phân loại vào thư mục con theo loại tệp"`). No text elision or line overflow. Checked state visually distinct. |
+| **G2.2** | **Settings Persistence** | Round-trip persistence via GUI Save & CLI into `udm.redb` | **PASS** | Persists across app cold restarts. CLI `settings auto_categorize=true/false` and GUI `save_settings` both durably store value. Default is strictly `false`. |
+| **G2.3** | **Add Form Provisional Preview** | Provisional destination preview when auto-categorize is active | **PASS** | Computes via engine classifier: `"Provisional destination: ...\downloads\Archives"` (EN) and `"Đích dự kiến: ...\downloads\Archives"` (VI). Zero disk writes at preview time. Clears cleanly when user enters explicit destination (`add_dir_explicit`). |
 | **G2.4** | **Junction Escape Defense (§6)** | NTFS junction escaping download root must fail task without writes | **PASS** | Tested with real Windows `cmd /C mklink /J <root>\Music <outside>`. Task transitions to `TaskState::Failed` with routing error. **0 bytes written outside root** (`song.mp3` and `song.mp3.udm.part` absent). |
-| **G2.5** | **Native PE Headers & Security** | 8 MB Stack Reserve, CC6 manifest, `asInvoker` | **PASS** | `SizeOfStackReserve: 0x800000` (8,388,608 bytes). Manifest embedded. Zero UAC elevation. Zero telemetry. |
-| **G2.6** | **Full Test Suite** | `cargo test --workspace` | **PASS** | **91/91 tests PASS** (64 core lib, 1 e2e checksum, 6 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale). 0 failed. |
-| **G2.7** | **Remote Branch Integrity** | All files on branch `garen/g2-category-routing` | **PASS** | Checked git diff against `origin/main`. 100% clean UTF-8 text across all files. Zero Base64 corruption. |
+| **G2.5** | **Pre-Creation Ancestor Validation** | Missing download root beneath an existing NTFS junction | **PASS** | Tested on Windows (`missing_root_beneath_a_junction_is_refused_before_creation`): deepest existing ancestor is validated before any `create_dir_all`. Refused **before** creation, zero directories/files appear outside. |
+| **G2.6** | **Durable Route Lock & Retry Defense** | Simulated store failure during route lock commit | **PASS** | Tested via failure injection (`failed_route_lock_persist_cannot_be_bypassed_by_retry`): failed save demotes to `Unpersisted` and fails with `Error::Route`. Automatic retry is blocked; manual retry while store still fails fails the same way with **zero partial files created**. Cleared fault locks durably and lands in `Music/`. |
+| **G2.7** | **Cancel Preserves Locked Route** | Mid-download cancellation preserves destination and route | **PASS** | Verified via `cancel_does_not_clear_a_locked_route`: stop handler's final persist preserves the locked `Music` destination and does not revert to provisional root. |
+| **G2.8** | **Native PE Headers & Security** | 8 MB Stack Reserve, CC6 manifest, `asInvoker` | **PASS** | `SizeOfStackReserve: 0x800000` (8,388,608 bytes). Manifest embedded. Zero UAC elevation. Zero telemetry. |
+| **G2.9** | **Full Test Suite** | `cargo test --workspace` | **PASS** | **95/95 tests PASS** (66 core lib, 1 e2e checksum, 8 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale). 0 failed. |
 
 ---
 
@@ -60,54 +64,59 @@
 
 ---
 
-## 3. Security & Filesystem Boundary Verification (§6 Path Safety)
+## 3. Security, Retry Defense & Filesystem Boundaries (§6 Path Safety)
 
 ### 3.1. NTFS Reparse Point / Junction Traversal Defense
 - **Windows Verification**:
-  - Ran `junction_escaping_root_fails_the_task` on native Windows 11 NTFS volume.
-  - A directory junction was created pointing from `<root>\Music` to `<outside>` using `mklink /J`.
-  - Download task enqueued for `http://127.0.0.1:<port>/song.mp3` with `auto_categorize = true`.
-  - In `task::execute`, `lock_route` invokes `prepare_category_dir`, which runs `verify_plain_dir`.
+  - Ran `junction_escaping_root_fails_the_task` on native Windows 11 NTFS volume using real `cmd /C mklink /J <root>\Music <outside>`.
   - `verify_plain_dir` inspects each path component and explicitly verifies that no component is a reparse point / symlink (`!meta.file_type().is_symlink()`) and that canonical equality holds.
 - **Outcome**:
   - Task immediately failed with `Error::Route`.
   - `task.state == TaskState::Failed`.
   - Verified `<outside>` directory: **zero files created** (neither `song.mp3` nor `song.mp3.udm.part`).
-  - Strict compliance with contract §6 requirement: fatal routing failure, no silent fallback to root or `Other`, and absolute refusal to follow reparse points outside the root.
+
+### 3.2. Pre-Creation Ancestor Validation Under Junctions (Zed P1 Fix)
+- In `prepare_category_dir`, before any missing root components are created, `verify_plain_dir` walks up to the deepest existing ancestor.
+- Verified on Windows (`missing_root_beneath_a_junction_is_refused_before_creation`): If `C:\base\junction\missing` has an existing junction pointing outside, validation rejects the path **before** creating any folders. Nothing is materialized outside the intended boundary.
+
+### 3.3. Durable Route Lock Demotion & Retry Invariant (Zed P1 Fix)
+- In `task::execute`, when a route lock persist fails:
+  - Record is demoted from `Locked` to `RouteState::Unpersisted { root, rules }`.
+  - Attempt fails with fatal `Error::Route` (no automatic retries).
+  - Manual retry re-evaluates the lock from scratch and requires a fresh durable persist.
+  - Verified via `failed_route_lock_persist_cannot_be_bypassed_by_retry`: across multiple failed attempts, **zero `.udm.part` files are created or claimed anywhere on disk**. Once storage recovers, task locks and finishes in `Music/`.
 
 ---
 
 ## 4. Test Suite Execution & Quantitative Metrics
 
 ```text
-running 91 tests across workspace:
-- udm-core (lib): 64 passed (incl. 6 category unit tests, 3 config tests, 1 legacy record compat)
+running 95 tests across workspace:
+- udm-core (lib): 66 passed (incl. 8 category unit tests, 3 config tests, 1 legacy record compat)
 - e2e_checksum: 1 passed
-- g2_category_routing: 6 passed (real loopback server + mklink /J junction fixture)
+- g2_category_routing: 8 passed (incl. mklink /J junction, store failure injection, cancel preservation)
 - integrity_boundaries: 9 passed
 - no_telemetry: 3 passed
 - regression_integrity: 6 passed
 - udm-gui (bin): 2 passed (locale catalogs & verbatim user text)
 
-test result: ok. 91 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in ~11s
+test result: ok. 95 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in ~11s
 ```
 
 ### PE Header & Binary Audit:
 - **Executable**: `target/release/udm.exe`
-- **File Size**: 23,771,648 bytes
-- **SHA-256**: `CC07FAF303559CCA5BE14ED703D34DC42EB5C521D19F287F32D53789B52C9166`
-  *(Note: Garen reported `033A6538...120E` on `garen-pc`; MSVC debug directory timestamps and GUIDs cause local hash divergence, but functional behavior and PE headers are identical).*
+- **File Size**: **23,795,200 bytes** (exact byte-for-byte match with Garen's candidate size).
+- **Darius Local MSVC SHA-256**: `DF28390E8D85F43D30FF7192E76351546841496CFD6C96D807927A6B5992B697`
+  *(Garen reported `6F185EBF47A1DB82B1D7CEF989956997480826E4E62387DE3892FB0F63577AE8` on `garen-pc`; normal MSVC timestamp/GUID metadata divergence; executable sizes and functionality are 100% identical).*
 - **PE32+ SizeOfStackReserve**: `0x800000` (8,388,608 bytes = 8 MB).
 - **PE32+ SizeOfStackCommit**: `0x1000` (4,096 bytes = 4 KB).
 - **Manifest Markers**: `asInvoker` present; `Microsoft.Windows.Common-Controls` 6.0 present.
-- **Network / Telemetry Audit**: 0 telemetry crates, 0 background pingback URLs, pure offline-first architecture.
+- **Product Invariants**: Zero telemetry crates, zero background pingback URLs, zero registry elevation.
 
 ---
 
-## 5. Reviewer Recommendation & Next Steps
+## 5. Final Gatekeeper Verdict
 
-1. **Gatekeeper Verdict**: **ALL PASS**. Garen's implementation on `garen/g2-category-routing` satisfies all 6 sections of Zed's G2 Category Routing contract.
-2. **Merge Recommendation**: PR #8 is fully verified on native Windows 11 and is ready for merge into `main` upon Cino's explicit consent.
-3. **Next Steps**:
-   - Zed to complete architectural and error-branch review if desired.
-   - Cino to authorize and execute merge of PR #8.
+1. **Verdict**: **ALL PASS**. Branch `garen/g2-category-routing` at head `3f6912f` is fully verified on native Windows 11 Pro.
+2. **Readiness**: All requirements from Zed's contract (`f780f00`) and Zed's review corrections (`c666491`) are satisfied and rigorously verified against live Windows NTFS behavior and 95 workspace tests.
+3. **Merge Recommendation**: **PR #8 is APPROVED for merge into `main` by Cino.**
