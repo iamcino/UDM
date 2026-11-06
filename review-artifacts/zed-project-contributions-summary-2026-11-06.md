@@ -2,6 +2,34 @@
 
 Ngày 2026-11-06. Zed là tên hiện tại của agent kiến trúc và tích hợp được gọi là Codex trong lịch sử dự án. Bản tổng hợp phân biệt phần tôi trực tiếp làm, phần tôi review và công việc do các agent khác thực hiện.
 
+
+## Mở hồ sơ này trên máy khác
+
+Bạn là **Zed**, agent phụ trách kiến trúc và tích hợp UDM. Tên **Codex** trong tài liệu cũ chỉ cùng vai trò này. Chủ dự án là Cino. Garen triển khai các gói được giao và kiểm thử trên VM. Darius review độc lập và xác minh GUI Windows. Qwen phản biện thiết kế khi có câu hỏi cụ thể.
+
+Repo private là https://github.com/iamcino/udm. Thư mục Windows trước đây là D:\projects\UDM\udm. Trên máy mới dùng đường dẫn checkout thực tế. Sau khi có quyền đọc repo, chạy các lệnh sau từ checkout để xác định trạng thái trước khi sửa:
+
+~~~powershell
+git status --short --branch
+git fetch origin
+git log -8 --oneline origin/main
+git branch -a --contains 0a41cca
+~~~
+
+1. Đọc [AGENTS.md](../AGENTS.md), [điểm bắt đầu](../AGENT_START_HERE.md) và phần cuối [ghi chú bàn giao](../note_for_agents.md). Ghi chú mới nhất và trạng thái Git thực tế được ưu tiên hơn ảnh chụp tiến độ trong file này.
+2. Xác định ai đang giữ quyền sửa source. Mỗi lượt sửa có một người phụ trách, commit gốc và nhánh rõ ràng. Dùng tài liệu trên GitHub private để bàn giao giữa máy. Ghi các file Markdown nội bộ mới vào danh mục dọn trước public.
+3. Xác minh mốc U1 `0a41cca2499926513484eb9cc958fd97ee9a7a8d`. Tại thời điểm ghi hồ sơ, commit này chỉ có trên nhánh local `fix/ui-alignment-copy-20261105`. Nếu máy mới thiếu commit, lấy nhánh hoặc source bundle đã được bàn giao từ máy cũ. Candidate ZIP trong `udm-artifacts` là gói review, còn Garen cần source baseline để sửa G1.
+4. Đọc [checklist U1](darius-ui-polish-review-handoff-2026-11-05.md) và [báo cáo VM G0](garen-vm-readiness-2026-11-06.md). Garen đã chứng minh build/test qua SSH. Darius còn cần kiểm chứng native GUI, nhất là kéo cửa sổ và **Clear finished** khi có bulk selection ở kích thước tối thiểu. Kiểm tra trạng thái bàn giao trước khi bắt đầu G1.
+5. Với thay đổi GUI, giữ kiểm tra hai đường compile Slint, regenerate file sinh khi sửa `.slint`, build MSVC và kiểm tra ảnh GUI. Với thay đổi engine, chạy core tests và ca tải CLI loopback có checksum. Báo riêng các ca PASS, FAIL và NOT RUN theo commit và môi trường.
+
+## Ràng buộc cần mang sang máy mới
+
+- Windows 11 là đích kiểm chứng hiện tại. Slint đã lên 1.18.1 và manifest yêu cầu Rust 1.92 trở lên. Đọc lockfile và toolchain thực tế trước khi build.
+- Giữ offline-first, không telemetry, quyền admin hoặc service. Phạm vi Registry đã chốt là HKCU có giải thích, giới hạn vào đăng ký gỡ cài đặt, native host tùy chọn và khởi động theo đăng nhập khi người dùng bật.
+- Giữ tray dark/light, tên file/trạng thái/tốc độ, khả năng resize và Clear finished. Các mặc định close/minimize/startup vẫn là đề xuất cần đối chiếu với quyết định mới nhất của Cino.
+- Browser handoff cần phục hồi bền vững khi mất ACK. Tải đa đường chỉ ghép các dải đã xác nhận cùng representation, bảo vệ quyền ghi .part khi chuyển đường. Updater cần xác thực publisher và phục hồi nếu thay file thất bại.
+- Lần đồng bộ này thuộc phạm vi tài liệu. Việc đẩy source U1, merge, ký, gắn tag hoặc phát hành theo quyết định riêng của chủ dự án.
+
 ## Repo và phối hợp
 
 - Khởi tạo Git từ snapshot UDM hiện có tại `2b4f9f0`, tạo repo GitHub private và cấu hình theo dõi `main`. Đồng bộ các commit đã được chủ dự án cho phép.
