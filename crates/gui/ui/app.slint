@@ -146,6 +146,19 @@ export component AppWindow inherits Window {
     // substring filter on the file name, applied in Rust
     in-out property <string> filter;
 
+    // G1 responsive toolbar budget (row 2 of the toolbar): the row shares
+    // its width between the filter field and the action buttons. When a
+    // bulk selection is active the buttons are guaranteed their measured
+    // share first and the field takes what remains (floor 120px). Below
+    // 920px window width the row runs "tight": the selected-count label
+    // yields its space (Remove still names the count) and button labels
+    // are capped so EN and VI both fit at the 800px minimum window.
+    property <length> row2-avail: root.width - 220px - 32px;
+    property <bool> row2-tight: root.width < 920px;
+    property <length> row2-actions-w: root.selected-count > 0
+        ? min(pause-m.preferred-width + resume-m.preferred-width + remove-m.preferred-width + clear-measure.preferred-width + 88px, row2-avail - 152px)
+        : min(clear-measure.preferred-width + 22px, row2-avail - 152px);
+
     in property <[TaskRow]> tasks;
     in property <TaskDetail> detail;
     in-out property <bool> detail-visible: false;
@@ -170,9 +183,14 @@ export component AppWindow inherits Window {
     column-measure := Text {
         visible: false;
         text: root.measure-text;
-        font-size: root.measure-font-size * 1px;
-        font-weight: 500;
     }
+    // G1 font-metric probes for the toolbar action labels (12px), so row 2
+    // can budget each button exactly what its current-language label needs.
+    // Invisible and layout-free, same pattern as column-measure above.
+    pause-m := Text { visible: false; font-size: 12px; text: I18n.tr("Pause"); }
+    resume-m := Text { visible: false; font-size: 12px; text: I18n.tr("Resume"); }
+    remove-m := Text { visible: false; font-size: 12px; text: root.bulk-remove-armed ? I18n.tr("Confirm remove") + " " + root.selected-count + "?" : I18n.tr("Remove") + " " + root.selected-count; }
+    clear-measure := Text { visible: false; font-size: 12px; text: I18n.tr("Clear finished"); }
     in property <StatusInfo> status;
     in property <[EndpointRow]> endpoints;
     in property <string> version-text;
@@ -258,16 +276,17 @@ export component AppWindow inherits Window {
                             source: @image-url("../assets/icon-256.png");
                             width: 26px;
                             height: 26px;
+                            y: 7px;
                         }
                         Text {
                             text: "UDM";
+                            height: 40px;
                             color: Theme.text;
                             font-size: 15px;
                             font-weight: 700;
                             vertical-alignment: center;
                         }
                         HorizontalLayout { horizontal-stretch: 1; }
-                        Pill { text: I18n.tr("private"); fg: Theme.ok; }
                     }
 
                     Rectangle { height: 8px; }
@@ -368,26 +387,6 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    // queue pulse
-                    HorizontalLayout {
-                        height: 30px;
-                        spacing: 6px;
-                        Text {
-                            vertical-alignment: center;
-                            text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
-                            color: Theme.text-faint;
-                            font-size: 11px;
-                            horizontal-stretch: 1;
-                            overflow: elide;
-                        }
-                        Text {
-                            vertical-alignment: center;
-                            text: root.status.speed-text;
-                            color: Theme.accent-hi;
-                            font-size: 11px;
-                            font-weight: 600;
-                        }
-                    }
                 }
             }
 
@@ -436,11 +435,11 @@ export component AppWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 8px;
                                 ToolbarField {
-                                    field-width: max(root.width - 220px - 32px - 120px, 120px);
+                                    field-width: max(root.width - 220px - 32px - root.row2-actions-w - 24px, 120px);
                                     text <=> root.filter;
                                     placeholder: I18n.tr("Filter downloads");
                             }
-                            if root.selected-count > 0: Text {
+                            if root.selected-count > 0 && !row2-tight: Text {
                                 vertical-alignment: center;
                                 text: root.selected-count + " " + I18n.tr("selected");
                                 color: Theme.accent-hi;
@@ -469,6 +468,7 @@ export component AppWindow inherits Window {
                             }
                             ActionButton {
                                 label: I18n.tr("Clear finished");
+                                max-width: root.row2-tight ? 118px : 220px;
                                 clicked => { root.clear-finished(); }
                             }
                             }
@@ -571,6 +571,7 @@ export component AppWindow inherits Window {
                             padding-bottom: 8px;
                             spacing: 6px;
                             HorizontalLayout {
+                                height: 28px;
                                 spacing: 8px;
                                 Text {
                                     horizontal-stretch: 1;
@@ -581,12 +582,17 @@ export component AppWindow inherits Window {
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
-                                Pill {
-                                    text: I18n.tr(root.detail.state-label);
-                                    fg: root.detail.state == "failed" ? Theme.err
+                                Rectangle {
+                                    width: detail-state.width;
+                                    height: 28px;
+                                    detail-state := Pill {
+                                        y: (parent.height - self.height) / 2;
+                                        text: I18n.tr(root.detail.state-label);
+                                        fg: root.detail.state == "failed" ? Theme.err
                                         : root.detail.state == "completed" ? Theme.ok
                                         : root.detail.state == "downloading" ? Theme.accent-hi
                                         : Theme.text-dim;
+                                    }
                                 }
                                 ActionButton {
                                     compact: true;
@@ -713,12 +719,6 @@ export component AppWindow inherits Window {
                     font-size: 11px;
                 }
                 HorizontalLayout { horizontal-stretch: 1; }
-                if root.status.mode-text != "": Text {
-                    vertical-alignment: center;
-                    text: I18n.tr(root.status.mode-text);
-                    color: Theme.text-faint;
-                    font-size: 11px;
-                }
             }
         }
     }

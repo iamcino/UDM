@@ -86,3 +86,7 @@ stapling fetches beyond what rustls does inside your TLS handshake.
   there, from a `RequestSpec` built from your URL.
 
 _Last updated: 2026-11-03, applies to udm 0.1.x._
+
+## Installer registration
+
+The installer creates UDM's uninstall entry under your Windows account (HKCU), so you can remove the app from Windows Settings. Uninstall removes that entry and keeps your downloads and application data. The portable build does not register an installer entry. The app does not request administrator rights or create services or scheduled tasks.
