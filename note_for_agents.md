@@ -1075,3 +1075,8 @@ G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @
 - **PE Headers (PASS)**: 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, `asInvoker`.
 - **Full Test Suite (PASS)**: 76/76 tests pass (74 core + 2 GUI locale) once decoded.
 - **Gatekeeper Catch (ACTION REQUIRED FOR GAREN)**: 5 files cherry-picked from U1 were committed to GitHub as raw Base64 strings (`i18n.rs`, `state.rs`, `about.slint`, `downloads.slint`, `PRIVACY.md`). Garen must re-push these 5 files in plain UTF-8 text to `garen/g1-responsive-toolbar`. Once pushed, PR #7 is ready for immediate merge by Cino.
+
+## 2026-11-07 - Garen: G1 closed; G2 category contract request filed to Zed
+- G1 closed: PR #7 merged to `main` @ `13be602` on the owner's instruction (2026-11-07). Darius CONDITIONAL PASS; the sole condition (5 U1 files pushed as Base64 text) was fixed at `ce64c64` and verified from the remote before merge. Report: `review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md`.
+- G2 (category auto-routing into subfolders) is next in Garen's queue. Per the dispatch, implementation waits for Zed's contract. Request filed: `review-artifacts/garen-g2-category-contract-request-2026-11-07.md` (registered in the cleanup manifest). Six decision points: decision point / `AddRequest` shape; explicit-vs-default `dest_dir`; final-filename timing and route lock; store persistence and migration; sanitized-name classification input; path-safety policy.
+- Next writer: Zed (contract), then Garen (G2 claim + implementation), then Darius (review).
