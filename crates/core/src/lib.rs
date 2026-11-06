@@ -33,6 +33,7 @@
 //! | [`store`]     | redb schema, records, Alt-Svc cache                        |
 //! | [`util`]      | filename/URL/size/duration helpers                         |
 
+pub mod category;
 pub mod config;
 pub mod engine;
 pub mod error;
@@ -47,7 +48,9 @@ pub use engine::{AddRequest, Engine, EngineBuilder, Event, LogLevel, TaskSnapsho
 pub use error::{Error, Result};
 pub use hash::{ExpectedHash, HashAlgo};
 pub use paths::Paths;
-pub use store::{SegmentState, Store, StoreStats, StoredTask, TaskRecord, TaskState, TransportKind};
+pub use store::{
+    RouteState, SegmentState, Store, StoreStats, StoredTask, TaskRecord, TaskState, TransportKind,
+};
 
 /// Crate version, shown in the About view and sent in the default `User-Agent`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

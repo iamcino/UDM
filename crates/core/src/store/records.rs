@@ -94,6 +94,42 @@ impl TaskState {
     }
 }
 
+/// Category-routing state of a task (G2).
+///
+/// Records written before G2 have no route metadata and load as
+/// [`RouteState::Legacy`] — the task keeps its current behaviour forever and
+/// is never re-routed or moved. A task added while auto-categorize was on
+/// (and without an explicit destination) starts as
+/// [`RouteState::Pending`] carrying the frozen policy snapshot from enqueue
+/// time; the worker replaces it with [`RouteState::Locked`] in the same
+/// durable write that fixes the final filename and destination, before any
+/// partial file is claimed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", tag = "state")]
+pub enum RouteState {
+    /// Pre-G2 record, or routing not applicable (explicit destination /
+    /// auto off). Never re-routed.
+    Legacy,
+    /// Awaiting the worker's route lock. Carries the enqueue-time snapshot:
+    /// the absolute download root and the validated category rules, frozen so
+    /// later settings changes cannot reroute this task.
+    Pending {
+        root: String,
+        rules: Vec<crate::category::CategoryRule>,
+    },
+    /// Route locked before the partial was claimed.
+    Locked {
+        category_id: String,
+        root: String,
+    },
+}
+
+impl Default for RouteState {
+    fn default() -> Self {
+        RouteState::Legacy
+    }
+}
+
 /// Which protocol actually delivered the bytes (shown in the UI, useful to see
 /// whether HTTP/3 was negotiated).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,6 +292,11 @@ pub struct TaskRecord {
     pub note: String,
     /// Number of segments actually planned (may differ from the setting).
     pub segments_planned: u32,
+
+    /// Category-routing state (G2). Missing in pre-G2 records, which load as
+    /// [`RouteState::Legacy`].
+    #[serde(default)]
+    pub route: RouteState,
 }
 
 impl TaskRecord {
@@ -283,6 +324,7 @@ impl TaskRecord {
             transport_pref: TransportPref::Auto,
             note: String::new(),
             segments_planned: 1,
+            route: RouteState::Legacy,
         }
     }
 
@@ -380,6 +422,30 @@ mod tests {
             TransportKind::from_version_text("HTTP/1.1"),
             TransportKind::Http11
         );
+    }
+
+    #[test]
+    fn legacy_record_without_route_loads_as_legacy() {
+        // A pre-G2 record JSON has no `route` field at all.
+        let mut value = serde_json::to_value(TaskRecord::new(
+            3,
+            "https://x.example/f.zip",
+            Path::new("/tmp/dl"),
+            Some("f.zip".into()),
+        ))
+        .unwrap();
+        value.as_object_mut().unwrap().remove("route");
+        let back: TaskRecord = serde_json::from_value(value).unwrap();
+        assert_eq!(back.route, RouteState::Legacy);
+        // Pending and Locked round-trip distinctly (no empty-string sentinel).
+        let mut pending = back;
+        pending.route = RouteState::Pending {
+            root: "/tmp/dl".into(),
+            rules: Vec::new(),
+        };
+        let json = serde_json::to_string(&pending).unwrap();
+        let back2: TaskRecord = serde_json::from_str(&json).unwrap();
+        assert_eq!(back2.route, pending.route);
     }
 
     #[test]

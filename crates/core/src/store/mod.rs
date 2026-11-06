@@ -28,7 +28,9 @@ use crate::config::Settings;
 use crate::error::{Error, Result};
 use crate::net::AltSvcEntry;
 
-pub use records::{is_part_file, SegmentState, TaskRecord, TaskState, TransportKind, OPEN_ENDED};
+pub use records::{
+    is_part_file, RouteState, SegmentState, TaskRecord, TaskState, TransportKind, OPEN_ENDED,
+};
 
 /// Bumped when the on-disk layout changes incompatibly.
 pub const SCHEMA_VERSION: u32 = 1;
