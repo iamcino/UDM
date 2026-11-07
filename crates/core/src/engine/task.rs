@@ -1130,8 +1130,13 @@ fn stopped(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
         _ => TaskState::Paused,
     };
     let mut record = cell.record.write();
-    // A `Canceled`/`Completed` state set by the supervisor wins.
-    if !record.state.is_terminal() || record.state == TaskState::Failed {
+    // A `Canceled`/`Completed` state set by the supervisor wins. So does a
+    // resume or retry that arrived while this revoked run was still draining:
+    // `resume_task` already set `Queued`, and the next run is admitted once
+    // `running` clears. Overwriting it with `Paused` would lose the resume.
+    if record.state != TaskState::Queued
+        && (!record.state.is_terminal() || record.state == TaskState::Failed)
+    {
         record.state = state;
     }
     // G2: cancelling a task must NOT clear its routing metadata (G2
@@ -1305,6 +1310,50 @@ mod tests {
 
         mark_finished(&current, &cell, 0).unwrap();
         assert!(cell.segments.read()[0].finished);
+        engine.shutdown();
+    }
+
+    /// A resume that lands while the revoked run is still draining must
+    /// survive that run's own stop publication (garen-pc 2/20 race).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resume_during_drain_is_not_overwritten_by_stop() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let engine = EngineBuilder::new()
+            .paths(Paths {
+                root: root.into(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs/test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.into()),
+            })
+            .idle(true)
+            .build()
+            .unwrap();
+        let id = engine
+            .add(AddRequest::new("http://127.0.0.1:9/drain.bin").start_paused(true))
+            .unwrap();
+        let cell = engine.state.cell(id).unwrap();
+        let ctx = Arc::new(RunCtx { state: engine.state.clone(), settings: engine.settings(), generation: 0 });
+        // The revoked run is still draining, so no new run may be admitted.
+        cell.running.store(true, Ordering::SeqCst);
+        for reason in [stop_reason::PAUSE, stop_reason::CANCEL] {
+            // Pause/cancel revoked the run; resume_task then queued the task
+            // and reset the reason, all before the run drained.
+            cell.stop_reason.store(reason, Ordering::SeqCst);
+            cell.record.write().state = TaskState::Queued;
+            cell.stop_reason.store(stop_reason::NONE, Ordering::SeqCst);
+            stopped(&ctx, &cell);
+            assert_eq!(cell.state(), TaskState::Queued, "resume lost (reason {reason})");
+        }
+        // Without a resume, the stop is still published.
+        cell.record.write().state = TaskState::Downloading;
+        cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
+        stopped(&ctx, &cell);
+        assert_eq!(cell.state(), TaskState::Paused);
+        cell.running.store(false, Ordering::SeqCst);
         engine.shutdown();
     }
 }
