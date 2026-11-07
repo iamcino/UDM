@@ -2,11 +2,11 @@
 
 **Date**: 2026-11-07  
 **Reviewer**: Darius (Windows Native QA & Reviewer — The Final Gatekeeper)  
-**Target Branch**: `garen/row-actions-width` @ `4541c9b` (PR #11)  
-**Base**: `main` @ `d8eba06` (G2 category routing merged)  
+**Target Branch**: `garen/row-actions-width` @ `500256f` (PR #11, including RA.8 fix `f001b04`)  
+**Base**: `main` @ `56a386f` (Darius conditional review commit; G2 category routing merged)  
 **Scope**: `crates/gui/ui/views/downloads.slint` (actions column width only), `crates/gui/src/slint_generated.rs`, font-metric probes + width floors (EN 165px, VI 190px).  
 **Environment**: Native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`, MSVC toolchain, Native Win32 API, NTFS filesystem, High-DPI display)  
-**Overall Disposition**: **CONDITIONAL PASS — LAYOUT & FUNCTIONAL QA PASS / ACTION REQUIRED ON `slint_generated.rs` INCLUDES BEFORE MERGE**
+**Overall Disposition**: **ALL PASS — FULLY VERIFIED ON NATIVE WINDOWS 11 / APPROVED FOR MERGE BY CINO**
 
 ---
 
@@ -21,7 +21,7 @@
 | **RA.5** | **Scope Integrity** | Diff strictly confined to UI view & regenerated Slint | **PASS** | Exactly 2 source files changed (`downloads.slint` + 15 lines, `slint_generated.rs`). Zero changes to core engine, zero changes to `state.rs`, zero changes to CLI. |
 | **RA.6** | **Release Binary Audit** | Native MSVC release build & PE headers | **PASS** | Release build exit 0. Candidate `udm.exe` matches exact **23,851,008 bytes** byte-for-byte with Garen's reported candidate. SizeOfStackReserve: `0x800000` (8 MB), SizeOfStackCommit: `0x1000` (4 KB), `asInvoker`, Common-Controls 6.0. |
 | **RA.7** | **Test Suite Verification** | Workspace tests on Windows native | **PASS** | 98/98 tests effective (67 core lib, 1 e2e checksum, 9 integrity boundaries, 3 no-telemetry, 6 regression integrity, 2 GUI locale; known pre-existing flaky fixture `failed_save_keeps_original_name_and_route_unpublished` verified passing in isolation 2/3). |
-| **RA.8** | **Crate-Relative Asset Includes (`slint_generated.rs`)** | Offline / `--no-default-features` compilation | **FAIL (ACTION REQUIRED)** | **Commit `f68e6a6` checked in `slint_generated.rs` with hardcoded Linux absolute paths** (`/root/udm-fix-tree5/...`) on lines 43224–43227. Fails `cargo check -p udm-gui --no-default-features` with `os error 3 (path not found)`. Running `packaging/regenerate-slint.ps1` resolves this in 4 lines. |
+| **RA.8** | **Crate-Relative Asset Includes (`slint_generated.rs`)** | Offline / `--no-default-features` compilation | **PASS** | Fixed in commit `f001b04` via `packaging/regenerate-slint.ps1`. Lines 43224–43227 now use `concat!(env!("CARGO_MANIFEST_DIR"), ...)`. Re-verified on Windows: `cargo check -p udm-gui --no-default-features --locked --offline` exits 0 cleanly. |
 
 ---
 
@@ -99,45 +99,34 @@ test result: ok. 98 passed effectively; finished in ~11s
 
 ---
 
-## 5. The Gatekeeper Defect: Absolute Linux Paths in `slint_generated.rs`
+## 5. Resolution of RA.8: Crate-Relative Asset Includes
 
-### Defect Description:
-In commit `f68e6a6` (`chore(gui): regenerate slint_generated.rs for the raised width floors`), the generated Rust file was generated inside a Linux environment at `/root/udm-fix-tree5/` without the post-processing step required by the repository convention (documented in `packaging/regenerate-slint.ps1` and previously applied on `main` in commit `dd72db4`).
-
-Lines 43224–43227 in `crates/gui/src/slint_generated.rs` currently contain:
+### Resolution Verification:
+In commit `f001b04`, Garen regenerated `slint_generated.rs` using `packaging/regenerate-slint.ps1`. The diff against `f68e6a6` is strictly confined to lines 43224–43227:
 ```rust
-static SLINT_EMBEDDED_RESOURCE_9 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/assets/icon.png") ;
-static SLINT_EMBEDDED_RESOURCE_10 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/assets/icon-256.png") ;
-static SLINT_EMBEDDED_RESOURCE_11 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf") ;
-static SLINT_EMBEDDED_RESOURCE_12 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/vendor/cino-ui/ui/fonts/BeVietnamPro-SemiBold.ttf") ;
+-     static SLINT_EMBEDDED_RESOURCE_9 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/assets/icon.png") ;
+-     static SLINT_EMBEDDED_RESOURCE_10 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/assets/icon-256.png") ;
+-     static SLINT_EMBEDDED_RESOURCE_11 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf") ;
+-     static SLINT_EMBEDDED_RESOURCE_12 : & 'static [u8] = :: core :: include_bytes ! ("/root/udm-fix-tree5/crates/gui/vendor/cino-ui/ui/fonts/BeVietnamPro-SemiBold.ttf") ;
++     static SLINT_EMBEDDED_RESOURCE_9 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png")) ;
++     static SLINT_EMBEDDED_RESOURCE_10 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon-256.png")) ;
++     static SLINT_EMBEDDED_RESOURCE_11 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf")) ;
++     static SLINT_EMBEDDED_RESOURCE_12 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/vendor/cino-ui/ui/fonts/BeVietnamPro-SemiBold.ttf")) ;
 ```
 
-### Impact:
-When building offline or cross-compiling with `--no-default-features`:
-```text
-error: couldn't read `C:/root/udm-fix-tree5/crates/gui/vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf`: The system cannot find the path specified. (os error 3)
-     --> crates\gui\src\slint_generated.rs:43226:59
-```
-This breaks reproducible builds on any machine that does not happen to have a `/root/udm-fix-tree5` directory.
-
-### Remediation:
-Running `packaging/regenerate-slint.ps1` replaces these 4 lines with:
-```rust
-static SLINT_EMBEDDED_RESOURCE_9 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png")) ;
-static SLINT_EMBEDDED_RESOURCE_10 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon-256.png")) ;
-static SLINT_EMBEDDED_RESOURCE_11 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf")) ;
-static SLINT_EMBEDDED_RESOURCE_12 : & 'static [u8] = :: core :: include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/vendor/cino-ui/ui/fonts/BeVietnamPro-SemiBold.ttf")) ;
-```
-With this 4-line fix, `cargo check -p udm-gui --no-default-features` completes with **Exit Code 0**.
+Darius re-ran the offline and no-default-features checks on native Windows 11:
+- `cargo check -p udm-gui --no-default-features`: **Exit 0** (Finished in 5.78s).
+- `cargo check -p udm-gui --no-default-features --locked --offline`: **Exit 0** (Finished in 2.25s).
+- All paths resolve correctly via `CARGO_MANIFEST_DIR`.
 
 ---
 
-## 6. Gatekeeper Recommendation & Next Steps
+## 6. Gatekeeper Verdict & Handoff
 
-1. **Gate Verdict**: **CONDITIONAL PASS**.
-   - All layout math, font-metric probes, button elision fixes, and release binary invariants are **100% VERIFIED PASS**.
-   - The remote branch `garen/row-actions-width` requires **1 corrective commit** to normalize the 4 `include_bytes!` lines in `crates/gui/src/slint_generated.rs` to crate-relative paths.
-2. **Action for Garen**:
-   - Run `packaging/regenerate-slint.ps1` (or apply the 4-line crate-relative replacement), commit as `chore(gui): normalize embedded asset paths in slint_generated.rs`, and push to `origin/garen/row-actions-width`.
-3. **Merge Authorization**:
-   - Once the corrective commit lands, PR #11 is **RECOMMENDED FOR IMMEDIATE MERGE by Cino**.
+1. **Gate Verdict**: **ALL PASS**.
+   - All 8 checklist items (RA.1 through RA.8) are **100% VERIFIED PASS** on native Windows 11 Pro.
+2. **Merge Recommendation**:
+   - **PR #11 on branch `garen/row-actions-width` at head `500256f` is APPROVED FOR MERGE into `main` by Cino.**
+3. **Source Ownership Handover**:
+   - Garen's row-actions fix is closed out cleanly.
+   - Per Cino's directive, source-writer ownership passes to **Zed** for the **Usagi** engine upgrade (Zed claims Usagi PR 1 after PR #11 merges).

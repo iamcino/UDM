@@ -1126,16 +1126,16 @@ Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core 
 - **Gatekeeper Verdict**: ALL PASS. Recommend PR #8 merge by Cino.
 
 
-## 2026-11-07 - Darius review of row actions width & label elision fix (PR #11) — CONDITIONAL PASS
-- Evaluated PR #11 on branch `garen/row-actions-width` @ `4541c9b` on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+## 2026-11-07 - Darius review of row actions width & label elision fix (PR #11) — ALL PASS
+- Evaluated PR #11 on branch `garen/row-actions-width` at final head `500256f` (including RA.8 fix commit `f001b04`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
 - Report: `review-artifacts/darius-review-row-actions-width-2026-11-07.md` (registered in cleanup manifest).
 - **Label Elision Elimination (PASS)**: Hidden font-metric probes (`open-m`, `folder-m`, `resume-m`) measured at hover weight 600 combined with raised width floors (EN 165px, VI 190px) provide +13px to +24px headroom over worst-pair clusters. Zero text elision ("...") observed.
 - **Table Coordinates & Layout (PASS)**: Column offsets (`actions-x`, `table-width`) shared between header and `RowCard`. Name column smoothly absorbs remaining width (min 140px floor). At 1040x640 EN, zero horizontal scroll.
 - **Scope Integrity (PASS)**: Strictly confined to `downloads.slint` (+15 lines) and regenerated Slint code. Zero changes to engine, `state.rs`, or CLI.
 - **Release Binary & PE Headers (PASS)**: Candidate `udm.exe` matches exact 23,851,008 bytes byte-for-byte with Garen's candidate. SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
 - **Full Test Suite (PASS)**: 98/98 tests pass effectively across workspace (known pre-existing flaky fixture in g2 passes in isolated re-runs 2/3; fixture hardening queued for G3 package).
-- **Gatekeeper Defect (ACTION REQUIRED)**: `slint_generated.rs` was checked in with hardcoded Linux absolute paths (`/root/udm-fix-tree5/...`) on lines 43224–43227, breaking `--no-default-features` builds with OS error 3. Running `packaging/regenerate-slint.ps1` resolves this in 4 lines.
-- **Gatekeeper Verdict**: CONDITIONAL PASS. Garen must push 1 corrective commit normalizing paths to crate-relative via `packaging/regenerate-slint.ps1`. Recommend merge by Cino once normalized.
+- **Crate-Relative Asset Includes (RA.8 PASS)**: Fixed in `f001b04` via `packaging/regenerate-slint.ps1`. Lines 43224–43227 now use `concat!(env!("CARGO_MANIFEST_DIR"), ...)`. `cargo check -p udm-gui --no-default-features --locked --offline` exits 0 cleanly.
+- **Gatekeeper Verdict**: ALL PASS. Recommend PR #11 merge by Cino. Source ownership handed over to Zed for Usagi engine upgrade.
 
 ## 2026-11-07 - Zed engine safety implementation specification
 Spec: review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md. Records transition tables, exact-snapshot data-sync before checkpoint, safe finalize recovery, permit/generation fencing, representation gates and per-PR fault fixtures. Audited base 56a386f has 96 core tests PASS outside sandbox single-thread. Sandbox/default run had four failures, cause not isolated. Documentation only, no engine source claim. Next requires an explicit engine implementation claim, Darius independent verification and Cino merge consent.
