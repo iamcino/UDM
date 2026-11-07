@@ -72,3 +72,102 @@ fn e2e_download_with_checksum_verification() {
     engine.shutdown();
     server.join().unwrap();
 }
+
+#[test]
+fn active_requests_are_independent_of_finished_segments() {
+    use std::{io::Read, sync::{Arc, Condvar, Mutex}, time::Instant};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/parallel.bin", listener.local_addr().unwrap());
+    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let server_gate = gate.clone();
+    let server = thread::spawn(move || {
+        listener.set_nonblocking(true).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut workers = Vec::new();
+        for _ in 0..9 {
+            let (mut stream, _) = loop {
+                match listener.accept() {
+                    Ok(pair) => break pair,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(Instant::now() < deadline, "missing segment request");
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            };
+            let gate = server_gate.clone();
+            workers.push(thread::spawn(move || {
+                // Accepted sockets can inherit the listener's nonblocking mode
+                // on Windows. This worker deliberately uses blocking reads.
+                stream.set_nonblocking(false).unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                }
+                let request = String::from_utf8(request).unwrap();
+                if request.starts_with("HEAD ") {
+                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 524288\r\nAccept-Ranges: bytes\r\nETag: \"fixed\"\r\nConnection: close\r\n\r\n").unwrap();
+                    return;
+                }
+                let range = request.lines().find_map(|line| {
+                    line.to_ascii_lowercase().strip_prefix("range: bytes=").map(str::to_owned)
+                }).unwrap();
+                let (start, end) = range.split_once('-').unwrap();
+                let start: usize = start.parse().unwrap();
+                let end: usize = end.parse().unwrap();
+                let length = end - start + 1;
+                write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Length: {length}\r\nContent-Range: bytes {start}-{end}/524288\r\nETag: \"fixed\"\r\nConnection: close\r\n\r\n").unwrap();
+                stream.write_all(b"B").unwrap();
+                let (lock, ready) = &*gate;
+                let (released, timeout) = ready.wait_timeout_while(
+                    lock.lock().unwrap(), Duration::from_secs(20), |released| !*released,
+                ).unwrap();
+                assert!(*released && !timeout.timed_out(), "test did not release responses");
+                stream.write_all(&vec![b'B'; length - 1]).unwrap();
+            }));
+        }
+        for worker in workers { worker.join().unwrap(); }
+    });
+    let paths = Paths {
+        root: root.into(), db_file: root.join("test.redb"), log_file: root.join("logs/test.log"),
+        temp_dir: root.join("tmp"), default_download_dir: root.join("downloads"),
+        portable: true, exe_dir: Some(root.into()),
+    };
+    let engine = EngineBuilder::new().paths(paths).settings(Settings {
+        http3_enabled: false, use_system_proxy: false, segments_per_task: 8,
+        default_download_dir: root.join("downloads").to_string_lossy().into_owned(),
+        min_segment_bytes: 64 * 1024, ..Settings::default()
+    }).build().unwrap();
+    let id = engine.add(AddRequest::new(url)).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let task = engine.task(id).unwrap();
+        if task.active_requests == 8 && task.received >= 8 {
+            assert_eq!(task.segments_done, 0);
+            assert_eq!(task.segments_total, 8);
+            break;
+        }
+        assert!(Instant::now() < deadline, "requests never became active: {task:?}");
+        thread::sleep(Duration::from_millis(5));
+    }
+    *gate.0.lock().unwrap() = true;
+    gate.1.notify_all();
+    loop {
+        let task = engine.task(id).unwrap();
+        if task.state.is_terminal() {
+            assert_eq!(task.state, udm_core::TaskState::Completed, "{:?}", task.error);
+            assert_eq!((task.segments_done, task.segments_total, task.active_requests), (8, 8, 0));
+            assert_eq!(std::fs::read(task.final_path).unwrap(), vec![b'B'; 524288]);
+            break;
+        }
+        assert!(Instant::now() < deadline, "transfer did not complete");
+        thread::sleep(Duration::from_millis(5));
+    }
+    engine.shutdown();
+    server.join().unwrap();
+}

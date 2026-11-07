@@ -168,6 +168,7 @@ fn malformed_partial_headers_never_write_resume_data() {
         engine.resume(id).unwrap();
         let task = wait(&engine, id);
         assert_eq!(task.state, TaskState::Failed, "range={range}");
+        assert_eq!(task.active_requests, 0, "rejected response leaked activity");
         assert!(task
             .error
             .as_deref()
