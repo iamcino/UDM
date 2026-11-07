@@ -30069,7 +30069,13 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_preferred_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_min_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Open") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ({
+                     * & InnerI18n :: FIELD_OFFSETS . r#language () }
+                 . apply_pin (_self . globals () . global_I18n . as_ref ()) . get () as f64) , & (1f64 as f64)) {
+                     (sp :: SharedString :: from ("Mở")) as _ }
+                 else {
+                     _self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Open") as _) }
+                ) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_min_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
@@ -30095,7 +30101,13 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_preferred_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_min_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Folder") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ({
+                     * & InnerI18n :: FIELD_OFFSETS . r#language () }
+                 . apply_pin (_self . globals () . global_I18n . as_ref ()) . get () as f64) , & (1f64 as f64)) {
+                     (sp :: SharedString :: from ("Thư mục")) as _ }
+                 else {
+                     _self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Folder") as _) }
+                ) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_min_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
@@ -30121,7 +30133,13 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_preferred_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_min_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Resume") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ({
+                     * & InnerI18n :: FIELD_OFFSETS . r#language () }
+                 . apply_pin (_self . globals () . global_I18n . as_ref ()) . get () as f64) , & (1f64 as f64)) {
+                     (sp :: SharedString :: from ("Tiếp tục")) as _ }
+                 else {
+                     _self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Resume") as _) }
+                ) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_min_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
