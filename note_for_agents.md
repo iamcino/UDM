@@ -1345,3 +1345,29 @@ Overnight order from Cino, relayed by Garen: docs under the existing gates, no s
 
 ## 2026-11-08 - Viktor specs Usagi PR 4 representation and encoding gates (docs only)
 Same overnight order. Spec for Darius review and the Qwen rebuttal loop: `review-artifacts/viktor-usagi-pr4-representation-spec-2026-11-08.md` (registered in the cleanup manifest). Coverage advances only for a response matching `RepresentationBound` (strong ETag, final URL, length, identity encoding, header scope). No strong ETag means the next run discards the partial and starts at offset 0; Last-Modified does not bind. The unreachable 416 `done >= len` success arm is replaced by a classifier that never `mark_finished` and never finalizes. The state matrix is slice 4a and lands before any mismatch/416 publication. Recommendation: `stopped()` must not overwrite `Failed` (Cino decides). Not multi-path. Schema stays 2 unless Cino orders a bump. No source claim. Item 2 verification rows remain untouched.
+
+## 2026-11-08 - Darius independent design review of Viktor's overnight documents: ALL PASS
+Cino's overnight directive relayed by Garen. Darius evaluated both documents on local main:
+Report: `review-artifacts/darius-review-viktor-night-docs-2026-11-08.md` (registered in cleanup manifest).
+1. `review-artifacts/viktor-instrumentation-design-2026-11-08.md` (commit `0b7fd74`): ALL PASS (7/7 design gates; runtime NOT RUN).
+- D1.1 Counted object per protocol: pooled transport session on NetStack; hyper-util pool entry for H1/H2, quinn `stable_id()` in H3Pool. PASS.
+- D1.2 Use-axis: terminates at network terminal (body drop/EOF); tail flush is outside; `active_requests` unchanged. PASS.
+- D1.3 Axis separation: connecting/pooled/in-use/draining never summed; task rows never summed; no denominator. PASS.
+- D1.4 Completeness: `Ready` requires all enabled protocols `Known` or `Disabled`; no H3-only partial total; GUI shows no connection line until `Ready`. PASS.
+- D1.5 H3 single-flight: origin single-flight replaces racy double connect before any H3 metric is published. PASS.
+- D1.6 Dev-only test TLS trust: CA generated in test memory; production builders and OS cert store untouched. PASS.
+- D1.7 Stop rule: if pinned reqwest 0.13.5 / hyper-util 0.1.21 pool events cannot be observed cleanly, I4 stops and total stays Unavailable. PASS.
+2. `review-artifacts/viktor-usagi-pr4-representation-spec-2026-11-08.md` (commit `1a729f5`): ALL PASS (7/7 design gates; runtime NOT RUN).
+- D2.1 RepresentationBound tuple: strong ETag, final URL, length, identity encoding, header scope. Weak ETag and Last-Modified never bind and never sent as If-Range. PASS.
+- D2.2 No strong ETag restart: unbound partials (or legacy schema-2 rows) restart from offset 0 on next run. PASS.
+- D2.3 Schema version: remains 2 via `#[serde(default)]` optional field pattern. PASS.
+- D2.4 416 classifier: dead `done >= len` success arm deleted; classifier never marks finished and never finalizes on 416. PASS.
+- D2.5 State matrix: slice 4a precedes 4b; draining run preserves `Queued`, `Completed`, `Canceled`; `fail()` preserves them as well; supervisor `Pause` event bug fixed. PASS.
+- D2.6 `stopped()` vs `Failed`: recommendation that `stopped()` must not overwrite `Failed` approved from QA perspective. PASS.
+- D2.7 Single-path invariance: strictly single-path; no multi-path enablement, fences remain per-run. PASS.
+3. Open decisions for Cino at morning review:
+- Confirm recommendation that `stopped()` must not overwrite `Failed`.
+- Confirm restart-at-offset-0 cost for servers lacking strong ETag.
+- Confirm schema version 2 retention vs bump to 3.
+- Confirm N1 connection-budget bounded-resource half remains deferred.
+Qwen rebuttal loop on PR 4 spec remains open before slice 4b. No source code changed; no implementation claims opened.

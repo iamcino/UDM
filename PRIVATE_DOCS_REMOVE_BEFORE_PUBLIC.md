@@ -134,3 +134,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/viktor-usagi-pr3-qwen-disposition-2026-11-08.md`
 - `review-artifacts/viktor-instrumentation-design-2026-11-08.md`
 - `review-artifacts/viktor-usagi-pr4-representation-spec-2026-11-08.md`
+- `review-artifacts/darius-review-viktor-night-docs-2026-11-08.md`
