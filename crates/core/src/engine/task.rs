@@ -906,6 +906,12 @@ async fn finish(
 ) -> Result<Outcome> {
     // Optional integrity check before the file becomes visible under its final
     // name.
+    // Completion has an empty segment layout. Sync the full backing before
+    // rename so its final tail is not exempt from the progress ordering rule.
+    let file = tokio::fs::OpenOptions::new().write(true).open(&plan.part_path)
+        .await.map_err(|e| Error::io(plan.part_path.clone(), e))?;
+    file.sync_all().await.map_err(|e| Error::io(plan.part_path.clone(), e))?;
+    drop(file);
     let expected = cell.record.read().expected_hash.clone();
     if let Some(expected) = expected.filter(|_| ctx.settings.verify_checksums) {
         set_state(ctx, cell, TaskState::Verifying);
