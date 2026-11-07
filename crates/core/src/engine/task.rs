@@ -19,7 +19,7 @@ use crate::engine::{stop_reason, Event, LogLevel, SharedState, TaskCell};
 use crate::error::{Error, Result};
 use crate::hash;
 use crate::net::stack::{Opened, ProbeInfo, RequestSpec};
-use crate::store::records::{SegmentState, TaskState, OPEN_ENDED};
+use crate::store::records::{RouteState, SegmentState, TaskState, OPEN_ENDED};
 use crate::util;
 
 /// What the task runner is allowed to touch.
@@ -173,12 +173,17 @@ async fn execute(
         } else {
             record.final_url.clone()
         };
+        // A task whose route is not durably locked owns no partial, so its
+        // provisional path is never even stat'ed here (G2 review, P2):
+        // `part_exists` stays false and the remote-changed reset below can
+        // never act on it.
+        let part_exists = !record.route_unlocked() && record.part_path().exists();
         let previous = Previous {
             etag: record.etag.clone(),
             last_modified: record.last_modified.clone(),
             size: record.total_size,
             had_segments: !cell.segments.read().is_empty(),
-            part_exists: record.part_path().exists(),
+            part_exists,
         };
         (url, record.transport_pref, previous)
     };
@@ -191,8 +196,15 @@ async fn execute(
         });
     }
 
+    // G2: a task whose route is not durably locked owns no partial, so a
+    // changed remote has nothing to discard — and `reset_progress` must
+    // never act on a provisional path. The route locks below, before any
+    // partial exists. `Unpersisted` (a previous attempt's lock write failed)
+    // takes the same path: the lock is re-run from the snapshot.
+    let route_pending = cell.record.read().route_unlocked();
+
     // Did the server swap the file under us?
-    if previous.had_segments && previous.part_exists && remote_changed(&previous, &probe) {
+    if !route_pending && previous.had_segments && previous.part_exists && remote_changed(&previous, &probe) {
         ctx.state.log(
             LogLevel::Warn,
             format!(
@@ -205,7 +217,11 @@ async fn execute(
         reset_progress(ctx, cell).await;
     }
 
-    apply_probe(ctx, cell, &probe)?;
+    if route_pending {
+        lock_route(ctx, cell, &probe).await?;
+    } else {
+        apply_probe(ctx, cell, &probe)?;
+    }
     let plan = build_plan(ctx, cell, &probe).await?;
 
     // Nothing to do: an empty remote file.
@@ -314,6 +330,120 @@ fn apply_probe(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Re
     Ok(())
 }
 
+/// G2 route lock. Runs after a successful probe and before `build_plan`
+/// takes any path or opens/preallocates a partial (contract sections 1, 3,
+/// 6). Resolves the final filename (the record's user-supplied name wins,
+/// then the probe's Content-Disposition hint, then the post-redirect URL),
+/// classifies the ORIGINAL resolved name with the enqueue-time snapshot
+/// rules, verifies/creates the category folder, applies the existing
+/// collision policy, and durably publishes filename + destination + locked
+/// route. Only a successful durable write lets the task continue: there is
+/// no RAM-only route. Any failure is a clear, fatal task error — never a
+/// silent fall back to the root or to `Other`.
+async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<()> {
+    // Copy the probe metadata into the record (apply_probe's first half);
+    // filename selection below replaces its provisional logic entirely.
+    {
+        let mut record = cell.record.write();
+        record.final_url = probe.final_url.clone();
+        record.transport = Some(probe.transport);
+        record.accept_ranges = probe.accept_ranges;
+        record.etag = probe.etag.clone();
+        record.last_modified = probe.last_modified.clone();
+        record.content_type = probe.content_type.clone();
+        if probe.size.is_some() {
+            record.total_size = probe.size;
+        }
+        record.error = None;
+    }
+
+    let (root, rules) = match &cell.record.read().route {
+        RouteState::Pending { root, rules } | RouteState::Unpersisted { root, rules } => {
+            (PathBuf::from(root), rules.clone())
+        }
+        _ => return Ok(()), // route already locked durably; nothing to do
+    };
+
+    // The filename the route is classified from: the user's own name when
+    // present, otherwise the probe-derived one. Classification happens on
+    // THIS name, before any collision suffix exists (G2 re-review,
+    // P1): a collision-adjusted `archive.tar (1).gz` must still classify
+    // as `.tar.gz`, never re-classify as `.gz` on a later attempt.
+    let original_filename = {
+        let record = cell.record.read();
+        if record.filename.trim().is_empty() {
+            choose_filename(probe, &probe.final_url, cell.id)
+        } else {
+            record.filename.clone()
+        }
+    };
+
+    let rule = crate::category::classify(&original_filename, &rules).ok_or_else(|| {
+        Error::Route("no category rule matched and no `other` category exists".into())
+    })?;
+    let (category_id, folder) = (rule.id.clone(), rule.folder.clone());
+
+    let dest = crate::category::prepare_category_dir(&root, &folder, &original_filename)?;
+
+    // Collision handling at lock time, per the existing engine policy and
+    // inside the locked folder only. A name conflict is a terminal routing
+    // outcome, not a retryable failure (G2 re-review, P2).
+    let mut filename = original_filename.clone();
+    let candidate = dest.join(&filename);
+    if candidate.exists() {
+        match ctx.settings.conflict_policy {
+            ConflictPolicy::UniqueSuffix => {
+                let unique = util::unique_path(&dest, &filename);
+                filename = unique
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or(filename);
+            }
+            ConflictPolicy::Overwrite => {}
+            ConflictPolicy::Fail => {
+                return Err(Error::Route(format!(
+                    "destination already exists: {}",
+                    crate::paths::display(&candidate)
+                )))
+            }
+        }
+    }
+
+    // Publish the lock ATOMICALLY (G2 re-review, P1): the candidate is
+    // staged on a clone and saved under the persistence mutex, and only a
+    // successful save copies the staged fields into the live record — so
+    // no concurrent flush can durably write a speculative `Locked`, and a
+    // failed save leaves the live route, destination and filename exactly
+    // as they were (the ORIGINAL name included: a retry re-derives the
+    // route from it, never from a collision-adjusted or probe-frozen name).
+    let root_display = util::display_path(&root);
+    let dest_display = util::display_path(&dest);
+    ctx.state
+        .persist_staged(
+            cell,
+            |staged| {
+                staged.filename = filename.clone();
+                staged.dest_dir = dest_display.clone();
+                staged.route = RouteState::Locked {
+                    category_id: category_id.clone(),
+                    root: root_display.clone(),
+                };
+                Some(())
+            },
+            |live, staged| {
+                live.filename = staged.filename.clone();
+                live.dest_dir = staged.dest_dir.clone();
+                live.route = staged.route.clone();
+            },
+        )
+        .map_err(|e| {
+            Error::Route(format!(
+                "could not persist the locked category route: {e}"
+            ))
+        })?;
+    Ok(())
+}
+
 fn choose_filename(probe: &ProbeInfo, final_url: &str, id: u64) -> String {
     if let Some(hint) = &probe.filename_hint {
         if !hint.trim().is_empty() {
@@ -336,9 +466,34 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         let record = cell.record.read();
         (record.part_path(), record.final_path(), record.dest_dir())
     };
-    tokio::fs::create_dir_all(&dest_dir)
-        .await
-        .map_err(|e| Error::io(dest_dir.clone(), e))?;
+    // G2: a locked category route re-verifies its destination before the
+    // partial is opened — a folder swapped for a junction after the lock
+    // must fail here, not be written through. Legacy/explicit destinations
+    // keep the historical behaviour untouched.
+    let locked_root = match &cell.record.read().route {
+        RouteState::Locked { root, .. } => Some(PathBuf::from(root)),
+        _ => None,
+    };
+    if let Some(root) = locked_root {
+        let (folder, filename) = {
+            let record = cell.record.read();
+            (
+                record
+                    .dest_dir()
+                    .strip_prefix(&root)
+                    .ok()
+                    .and_then(|rel| rel.file_name())
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                record.filename.clone(),
+            )
+        };
+        crate::category::prepare_category_dir(&root, &folder, &filename)?;
+    } else {
+        tokio::fs::create_dir_all(&dest_dir)
+            .await
+            .map_err(|e| Error::io(dest_dir.clone(), e))?;
+    }
 
     let existing = cell.segments.read().clone();
     let reusable = !existing.is_empty()
@@ -806,6 +961,27 @@ async fn finish(
         );
     }
 
+    // G2: re-verify a locked category destination before the rename, and
+    // hold partial ownership until the rename and its persist complete
+    // (the persist below already precedes release_partial).
+    if let RouteState::Locked { root, .. } = &cell.record.read().route {
+        let root = PathBuf::from(root);
+        let (folder, filename) = {
+            let record = cell.record.read();
+            (
+                record
+                    .dest_dir()
+                    .strip_prefix(&root)
+                    .ok()
+                    .and_then(|rel| rel.file_name())
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                record.filename.clone(),
+            )
+        };
+        crate::category::prepare_category_dir(&root, &folder, &filename)?;
+    }
+
     // Rename into place.
     let mut final_path = plan.final_path.clone();
     if tokio::fs::try_exists(&final_path).await.unwrap_or(false) {
@@ -913,6 +1089,14 @@ fn stopped(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
     if !record.state.is_terminal() || record.state == TaskState::Failed {
         record.state = state;
     }
+    // G2: cancelling a task must NOT clear its routing metadata (G2
+    // review, P2). `Canceled` is resumable in this engine, and clearing
+    // the snapshot here would silently turn a resumed task into a legacy
+    // task routed by whatever the record's provisional fields happen to
+    // hold. The route metadata — pending snapshot or durable lock — is
+    // part of the task and survives cancel exactly like its destination.
+    // Paused likewise keeps it (it resumes into the lock, per the
+    // contract's paused-enqueue case).
     let final_state = record.state;
     drop(record);
     cell.speed.write().reset();
@@ -971,6 +1155,20 @@ fn fail(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, error: &Error) {
 /// Throw away all partial progress for a task (used when the remote file
 /// changed or the server refuses to honour ranges).
 async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
+    // G2: a task whose route is not durably locked owns no partial; never
+    // touch its provisional path (G2 review, P2). In-memory progress
+    // still resets so a fallback restart begins clean.
+    if cell.record.read().route_unlocked() {
+        *cell.segments.write() = Vec::new();
+        cell.received.store(0, Ordering::Relaxed);
+        cell.speed.write().reset();
+        cell.dirty.store(true, Ordering::Relaxed);
+        let mut record = cell.record.write();
+        record.total_size = None;
+        drop(record);
+        let _ = ctx.state.persist(cell, true);
+        return;
+    }
     let part = cell.record.read().part_path();
     *cell.segments.write() = Vec::new();
     cell.received.store(0, Ordering::Relaxed);
