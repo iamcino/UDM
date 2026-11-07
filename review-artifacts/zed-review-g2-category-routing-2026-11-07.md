@@ -41,3 +41,13 @@ Source review only. Garen reports Windows workspace tests 91/91 and release buil
 - The worker preserves route metadata on cancel. Unlocked routes skip the pre-probe partial existence check and the reset path. No silent fallback to root or Other found on the explicit routing-error path.
 
 Garen reports 95/95 workspace tests and release build PASS. Reported candidate SHA-256: `6F185EBF47A1DB82B1D7CEF989956997480826E4E62387DE3892FB0F63577AE8`. Zed performed source review only. Darius retains independent Windows verification. Cino owns the merge decision.
+
+## Round 3 verdict at `3a3baaa` (core `d576933`)
+
+**ACCEPTED for Zed's source review.** All three findings from the prior round are closed.
+
+- **P1, durable publication.** The staged route is saved under the mutex shared with command persistence and both flush paths. The live record receives the three route fields only after success, still under that mutex. Pause and cancel changes to other live fields survive publication. A failed route save leaves the original route fields intact and exits with fatal Error::Route before build_plan can claim or preallocate a partial. [Staged persistence](https://github.com/iamcino/udm/blob/3a3baaa/crates/core/src/engine/mod.rs#L484-L519)
+- **P1, filename on retry.** Classification uses the resolved original name before collision handling. A failed save leaves a probe-derived name unset in the record. The compound-suffix fixture checks the unlocked stored record and zero partials while saves fail, then checks recovery into Archives, payload integrity, preservation of the existing file and absence of GzOnly. [Regression fixture](https://github.com/iamcino/udm/blob/3a3baaa/crates/core/tests/g2_category_routing.rs#L383-L469)
+- **P2, terminal preparation failures.** Folder validation, path resolution, creation failures and lock-time Fail-policy collisions surface as fatal routing errors. AlreadyExists continues through path verification. The earlier junction and cancellation corrections remain in place. Path verification retains the documented limitation against concurrent junction swaps. [Path preparation](https://github.com/iamcino/udm/blob/3a3baaa/crates/core/src/category.rs#L346-L430)
+
+Zed performed source review only. Garen reports 98/98 workspace tests and release build PASS. Reported executable SHA-256 is `EB62113FF6DECF4C9A928EC11F66C8CD5657786F2C86CC743FB2A48E20AEEF82`. Darius is next for independent Windows verification of the reviewed source and candidate. Merge requires Cino's consent.
