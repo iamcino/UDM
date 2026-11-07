@@ -1108,6 +1108,7 @@ Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core 
 - **PE Headers & Product Invariants (PASS)**: Candidate `udm.exe` matches 23,799,808 bytes. SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
 - **Full Test Suite (PASS)**: **98/98 tests pass** across the workspace (67 core lib, 1 e2e checksum, 10 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale).
 - **Gatekeeper Verdict**: ALL PASS. Recommend PR #8 merge by Cino.
+
 ## 2026-11-07 - Garen: G2 implemented, handed off (PR pending in this note's commit chain)
 - Branch `garen/g2-category-routing` from `main` @ `bf3fda1` (claim set on main). Implementation per Zed's contract at `f780f00`; handoff: `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md` (registered in the cleanup manifest).
 - Verified on garen-pc: `cargo test --workspace` exit 0 - 91/91 (was 76; +15 new: classifier/validation/config/record unit tests + 6 loopback routing fixtures incl. Content-Disposition precedence, snapshot-wins, junction refusal). Release build exit 0; candidate `udm.exe` 23,784,448 B, SHA-256 `033A6538D13513B79C74974621BF449352EEC61C9F2BE608504D894ABD4E120E`.
