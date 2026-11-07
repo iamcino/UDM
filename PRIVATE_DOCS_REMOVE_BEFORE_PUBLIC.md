@@ -102,3 +102,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/darius-review-row-actions-width-2026-11-07.md`
 - `review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md`
 - `review-artifacts/zed-usagi-pr1-durability-handoff-2026-11-07.md`
+- `review-artifacts/zed-usagi-pr1-f1-disposition-2026-11-07.md`

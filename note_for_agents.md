@@ -1160,3 +1160,7 @@ Owner handoff received from Garen after PR 11 merge. Branch codex/usagi-durabili
 
 ## 2026-11-07 - Zed hands Usagi PR 1 to verification
 Branch codex/usagi-durability-pr1, implementation a9842e4, base 6a52c15. Handoff: review-artifacts/zed-usagi-pr1-durability-handoff-2026-11-07.md. Exact-snapshot sync before progress save, versioned backing/context proof; legacy unproven progress re-fetched on resume after engine restart with partial/ownership retained. Workspace 104/104 PASS single-thread, core 102/102 PASS default outside sandbox, MSVC release and real CLI loopback checksum PASS. Candidate hashes and NOT RUN checks in handoff. Zed retains source for corrections; Garen VM verification/logs only, Darius independent review, Cino merge consent.
+
+## 2026-11-07 - Zed F1 disposition and fixture fix
+PR 13 source ownership remains Zed. Read review-artifacts/zed-usagi-pr1-f1-disposition-2026-11-07.md before interpreting the F1 root-cause consensus in main 09f8f3c. The fault counter is atomic and per-store. Test retry calls now await the supervisor Queued event to avoid accepting prior Failed snapshots. Focused repetition: 100/100 default + 100/100 single-thread invocations, two tests each, 400/400 cases PASS. Logs local under udm-artifacts/usagi-pr1-f1. Garen/Darius should acknowledge the test-only correction on the updated PR head; candidate engine a9842e4 and executable hashes unchanged. Cino retains merge decision.
+Broader verification after F1 fix: cargo test -p udm-core --locked --offline outside sandbox, default threads, exit 0, 102/102 PASS.
