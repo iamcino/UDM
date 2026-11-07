@@ -321,7 +321,12 @@ pub fn verify_plain_dir(dir: &Path) -> Result<PathBuf> {
             }
         }
     }
-    let real = std::fs::canonicalize(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
+    let real = std::fs::canonicalize(dir).map_err(|e| {
+        Error::Route(format!(
+            "could not resolve download root {}: {e}",
+            crate::paths::display(dir)
+        ))
+    })?;
     if dunce::simplified(&real) != dunce::simplified(dir) {
         return Err(Error::Route(format!(
             "download root {} resolves to {}; category routing refuses redirected roots",
@@ -339,7 +344,17 @@ pub fn verify_plain_dir(dir: &Path) -> Result<PathBuf> {
 /// partial/final file, and re-verifies the folder after creation. Returns
 /// the verified destination directory to use for file operations.
 pub fn prepare_category_dir(root: &Path, folder: &str, filename: &str) -> Result<PathBuf> {
-    validate_folder_name(folder)?;
+    // Every failure at this boundary is a terminal routing error carrying
+    // its path and cause (G2 re-review, P2): the folder validation and
+    // every filesystem/canonicalization failure below are normalized into
+    // `Error::Route` here, so nothing preparation-related can slip into the
+    // worker's retry path as a bare `Other`/`Io`.
+    validate_folder_name(folder).map_err(|e| {
+        Error::Route(format!(
+            "invalid category folder `{folder}` for download root {}: {e}",
+            crate::paths::display(root)
+        ))
+    })?;
     if !root.is_absolute() {
         return Err(Error::Route(format!(
             "download root {} is not absolute",
@@ -355,7 +370,19 @@ pub fn prepare_category_dir(root: &Path, folder: &str, filename: &str) -> Result
     // creation the full root verifies again.
     verify_plain_dir(&deepest_existing_ancestor(root))?;
     if !root.exists() {
-        std::fs::create_dir_all(root).map_err(|e| Error::io(root.to_path_buf(), e))?;
+        match std::fs::create_dir_all(root) {
+            Ok(()) => {}
+            // Another task may have created the root concurrently; the
+            // full verification right below decides whether what exists is
+            // acceptable — AlreadyExists is not a failure on its own.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => {
+                return Err(Error::Route(format!(
+                    "could not create download root {}: {e}",
+                    crate::paths::display(root)
+                )))
+            }
+        }
     }
     verify_plain_dir(root)?;
     let dest = root.join(folder);
@@ -366,7 +393,19 @@ pub fn prepare_category_dir(root: &Path, folder: &str, filename: &str) -> Result
         )));
     }
     if !dest.exists() {
-        std::fs::create_dir(&dest).map_err(|e| Error::io(dest.clone(), e))?;
+        match std::fs::create_dir(&dest) {
+            Ok(()) => {}
+            // A concurrent task may have won creation of the same category
+            // folder; fall through to the existence/type/reparse checks
+            // below and the final verification instead of failing outright.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => {
+                return Err(Error::Route(format!(
+                    "could not create category folder {}: {e}",
+                    crate::paths::display(&dest)
+                )))
+            }
+        }
     }
     if !dest.is_dir() {
         return Err(Error::Route(format!(
@@ -495,6 +534,25 @@ mod tests {
         let err = prepare_category_dir(&root, "Music", "x.mp3").unwrap_err();
         assert!(matches!(err, Error::Route(_)), "unexpected error: {err:?}");
         assert!(!outside.join("downloads").exists());
+    }
+
+    #[test]
+    fn preparation_failures_are_terminal_route_errors() {
+        // G2 re-review, P2: nothing at the preparation boundary may
+        // surface as a retryable `Other`/`Io` — validation, canonicalize
+        // and create failures all normalize to `Error::Route`.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("downloads");
+        // Invalid folder name (validation used to return `Error::Other`).
+        let err = prepare_category_dir(&root, "a/b", "x.mp3").unwrap_err();
+        assert!(matches!(err, Error::Route(_)), "folder validation: {err:?}");
+        assert!(err.is_fatal(), "route errors must be fatal: {err:?}");
+        // Root collides with an existing *file*: canonicalize/creation
+        // fails, and that failure is a routing error too.
+        let file_root = tmp.path().join("not-a-dir");
+        std::fs::write(&file_root, b"x").unwrap();
+        let err = prepare_category_dir(&file_root, "Music", "x.mp3").unwrap_err();
+        assert!(matches!(err, Error::Route(_)), "file-as-root: {err:?}");
     }
 
     #[test]

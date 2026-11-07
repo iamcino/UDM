@@ -481,6 +481,43 @@ impl SharedState {
             })
     }
 
+    /// Atomically publish a staged record mutation (G2 route lock, contributor
+    /// re-review round 3, P1).
+    ///
+    /// `stage` receives a clone of the live record and returns the candidate
+    /// to persist, or `None` to abort without touching anything. The
+    /// candidate is saved while holding the persistence mutex — the same
+    /// mutex [`SharedState::persist`], [`SharedState::flush_dirty`] and
+    /// [`SharedState::flush_all`] hold for their whole snapshot+save — so no
+    /// concurrent flush or command persist can observe or durably write the
+    /// candidate before its own save has succeeded. Only after the save
+    /// returns Ok are the staged fields copied back into the live record,
+    /// still under the mutex: concurrent changes to *other* fields (a pause
+    /// or cancel landing mid-lock) survive, because publication copies only
+    /// the fields named in `apply`. On a failed save the live record keeps
+    /// its prior route, destination and filename untouched.
+    pub fn persist_staged(
+        &self,
+        cell: &TaskCell,
+        stage: impl FnOnce(&mut TaskRecord) -> Option<()>,
+        apply: impl FnOnce(&mut TaskRecord, &TaskRecord),
+    ) -> Result<()> {
+        let _persistence = self.persistence.lock();
+        if self.cell(cell.id).is_none() {
+            return Ok(());
+        }
+        let mut candidate = cell.record.read().clone();
+        if stage(&mut candidate).is_none() {
+            return Ok(());
+        }
+        let segments = cell.segments.read().clone();
+        self.store.save(&[candidate.clone()], &[(cell.id, segments)], true)?;
+        let mut live = cell.record.write();
+        apply(&mut live, &candidate);
+        cell.dirty.store(false, Ordering::Relaxed);
+        Ok(())
+    }
+
     /// Flush every dirty task.
     ///
     /// The commit is durable on purpose: redb's `Durability::None` keeps data

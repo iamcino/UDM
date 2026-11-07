@@ -130,6 +130,13 @@ pub enum RouteState {
     /// successful persist moves a task out of this state into
     /// [`RouteState::Locked`]; loading one from disk behaves exactly like
     /// `Pending`.
+    ///
+    /// Round 2 published this state into the live record after a failed
+    /// save; round 3 instead stages the candidate outside the shared record
+    /// and publishes it atomically under the persistence mutex (see
+    /// `SharedState::persist_staged`), so the live record never carries a
+    /// speculative route at all. The variant is kept for records already
+    /// written by the round-2 build.
     Unpersisted {
         root: String,
         rules: Vec<crate::category::CategoryRule>,
