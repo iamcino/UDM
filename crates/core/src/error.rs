@@ -86,6 +86,11 @@ pub enum Error {
     #[error("task was cancelled")]
     Cancelled,
 
+    /// A worker, checkpoint or finalize attempt belongs to a run of the task
+    /// that has been superseded. It must not touch the task's current life.
+    #[error("superseded task run (generation {stale}, current {current})")]
+    StaleGeneration { stale: u64, current: u64 },
+
     #[error("destination already exists: {0}")]
     Conflict(PathBuf),
 
