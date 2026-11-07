@@ -1217,3 +1217,15 @@ Read Garen report on garen/usagi-pr2-vm-verification and Darius report at main 2
 
 ## 2026-11-07 - Owner authorizes PR 15 merge with follow-up test plan
 Cino explicitly requests merge including a power-loss/Windows namespace durability and large-file hash latency test plan. Plan: review-artifacts/usagi-pr2-powerloss-latency-test-plan-2026-11-07.md. Zed supplies a separately versioned harness, Garen runs controlled disposable VM and latency cases, Darius verifies independently. Physical power loss, namespace durability and large-file latency remain PLANNED/unverified. Capture the merged SHA when execution begins. Documentation-only addition; crates tree still matches reviewed 29730af. No PR 3 source claim made by this plan.
+
+
+## 2026-11-07 - Darius review of Usagi verification harness & pilot (PR #17) — ALL PASS
+- Evaluated draft PR #17 on branch `codex/usagi-verification-harness` @ `a7749c8` (source `e5e1192`, base `b88b247` via `7bd54a8`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-usagi-verification-harness-2026-11-07.md` (registered in cleanup manifest).
+- **Test-Only Isolation (PASS)**: `finalize_campaign_tests.rs` is gated behind `#[cfg(test)]`. Shipping `udm.exe` and `udm-cli.exe` contain zero `UDM_CAMPAIGN` strings or test-control hooks.
+- **Process Crash Cuts & Recovery (PASS)**: 5 cut boundaries (`Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded`) verified; 25/25 cuts passed across 5 release runs of `campaign_process_cuts_recover_twice` with double-recovery identity and hash matching.
+- **PowerShell Harness (PASS)**: `run-finalize-campaign.ps1` verified on native Windows: setup -> Renamed exit 86 -> recovery PASS with visible JSON event relay and idempotence.
+- **Socket Mode Fix (PASS)**: Win32 accepted socket non-blocking inheritance resolved via explicit `stream.set_nonblocking(false)` and read timeout in `7bd54a8`.
+- **Test Suite & Build (PASS)**: `cargo test -p udm-core` 120 passed + 1 ignored, `cargo test --workspace` 122 passed + 1 ignored. MSVC release test actor matches Zed's packaged candidate SHA-256 (`F7A4A495E0CC...`). Shipping `udm.exe` retains 8 MB stack reserve (`0x800000`), `asInvoker`, Common-Controls 6.0, zero telemetry.
+- **Scope & Remaining Items**: Process crashes verified; Garen-PC VM power-off avoided per Cino's simulation approval. Extended matrix (4/16 GiB), real H2/H3 metrics, and large-file latency remain open in overall plan.
+- **Gatekeeper Verdict**: ALL PASS. Recommend PR #17 merge by Cino.
