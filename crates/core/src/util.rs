@@ -348,36 +348,42 @@ pub fn plan_segments(total: u64, count: u32, min_size: u64) -> Vec<(u64, u64)> {
         return vec![(0, 0)];
     }
     let count = count.clamp(1, 64) as u64;
-    let mut size = total / count;
-    if size < min_size.max(1) {
-        let n = (total / min_size.max(1)).clamp(1, count);
-        size = total / n.max(1);
-    }
-    if size == 0 {
-        return vec![(0, total - 1)];
-    }
-    let mut out = Vec::new();
+    let count = (total / min_size.max(1)).clamp(1, count);
+    let size = total / count;
+    let mut out = Vec::with_capacity(count as usize);
     let mut start = 0u64;
-    while start < total {
-        let end = if start + size >= total {
+    for index in 0..count {
+        // Keep the remainder in the last planned range rather than creating
+        // an extra worker (e.g. 65 bytes / 8 previously produced 9 segments).
+        let end = if index + 1 == count {
             total - 1
         } else {
             start + size - 1
         };
         out.push((start, end));
-        if end >= total - 1 {
-            break;
-        }
         start = end + 1;
-    }
-    if out.is_empty() {
-        out.push((0, total - 1));
     }
     out
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn remainder_does_not_create_an_extra_segment() {
+        for (total, requested, minimum, expected) in [
+            (65, 8, 1, 8),
+            (u64::MAX, 64, 1, 64),
+            (500, 8, 128, 3),
+        ] {
+            let ranges = super::plan_segments(total, requested, minimum);
+            assert_eq!(ranges.len(), expected);
+            assert_eq!(ranges.first().unwrap().0, 0);
+            assert_eq!(ranges.last().unwrap().1, total - 1);
+            for pair in ranges.windows(2) {
+                assert_eq!(pair[0].1 + 1, pair[1].0);
+            }
+        }
+    }
     use super::*;
 
     #[test]

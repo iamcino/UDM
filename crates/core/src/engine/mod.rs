@@ -18,7 +18,7 @@ pub(crate) mod task;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -115,6 +115,9 @@ pub struct TaskSnapshot {
     pub eta_secs: f64,
     pub segments_done: u32,
     pub segments_total: u32,
+    /// Open segment response bodies, excluding probes. H2/H3 can multiplex
+    /// these requests on one connection, so this is not a socket count.
+    pub active_requests: u32,
     pub error: Option<String>,
     pub transport: Option<TransportKind>,
     pub created_at: i64,
@@ -219,6 +222,7 @@ pub(crate) struct TaskCell {
     pub segments: RwLock<Vec<SegmentState>>,
     /// Bytes on disk for this task (sum of segment progress).
     pub received: AtomicU64,
+    pub(super) active_requests: AtomicU32,
     pub speed: RwLock<SpeedMeter>,
     pub cancel: RwLock<CancellationToken>,
     pub stop_reason: AtomicU8,
@@ -257,6 +261,7 @@ impl TaskCell {
             record: RwLock::new(record),
             segments: RwLock::new(segments),
             received: AtomicU64::new(received),
+            active_requests: AtomicU32::new(0),
             speed: RwLock::new(SpeedMeter::default()),
             cancel: RwLock::new(CancellationToken::new()),
             stop_reason: AtomicU8::new(stop_reason::NONE),
@@ -286,8 +291,16 @@ impl TaskCell {
         } else {
             0.0
         };
-        let segments_done = segments.iter().filter(|s| s.is_done()).count() as u32;
-        let segments_total = segments.len().max(1) as u32;
+        let segments_total = if segments.is_empty() {
+            record.segments_planned.max(1)
+        } else {
+            segments.len() as u32
+        };
+        let segments_done = if record.state == TaskState::Completed {
+            segments_total
+        } else {
+            segments.iter().filter(|s| s.is_done()).count() as u32
+        };
         let fraction = record.fraction(received);
         let remaining = record.total_size.map(|t| t.saturating_sub(received));
         let eta_secs = match (record.state, remaining) {
@@ -312,6 +325,7 @@ impl TaskCell {
             eta_secs,
             segments_done,
             segments_total,
+            active_requests: self.active_requests.load(Ordering::Relaxed),
             error: record.error.clone(),
             transport: record.transport,
             created_at: record.created_at,
