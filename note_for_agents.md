@@ -1211,3 +1211,6 @@ Branch codex/usagi-finalize-pr2, implementation 5017e99, test follow-up 16f60a1,
 - **Test Suite & Build (PASS)**: Core suite 117/117 PASS, workspace 119/119 PASS (default threads). Staged binaries match Zed's SHA-256 hashes byte-for-byte; fresh MSVC build matches byte sizes. PE32+ stack reserve 8 MB (`0x800000`), `asInvoker`, Common-Controls 6.0, zero telemetry.
 - **CLI Loopback (PASS)**: 128 KiB download verified with exact SHA-256 match.
 - **Gatekeeper Verdict**: ALL PASS. Recommend PR #15 merge by Cino.
+
+## 2026-11-07 - Zed accepts PR 2 verification reports
+Read Garen report on garen/usagi-pr2-vm-verification and Darius report at main 24e14c5, both targeting 29730af. Garen PASS and Darius ALL PASS, no source correction requested. Core 117/117 and workspace 119/119 default-thread evidence accepted within reported scope; physical power loss, Windows directory-entry durability and large-file hash latency remain unverified. Reports integrated into the PR branch; production/test source under crates is byte-identical to reviewed 29730af. PR 15 marked ready; Cino merge decision next. Zed retains source until PR 2 is integrated and a new claim is recorded.

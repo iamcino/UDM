@@ -108,3 +108,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/garen-usagi-pr1-f1-ack-2026-11-07.md`
 - `review-artifacts/zed-usagi-pr2-finalize-handoff-2026-11-07.md`
 - `review-artifacts/darius-review-usagi-pr2-finalize-2026-11-07.md`
+- `review-artifacts/garen-usagi-pr2-vm-verification-2026-11-07.md`
