@@ -1371,3 +1371,13 @@ Report: `review-artifacts/darius-review-viktor-night-docs-2026-11-08.md` (regist
 - Confirm schema version 2 retention vs bump to 3.
 - Confirm N1 connection-budget bounded-resource half remains deferred.
 Qwen rebuttal loop on PR 4 spec remains open before slice 4b. No source code changed; no implementation claims opened.
+
+## 2026-11-08 - Darius independent review of campaign actor knobs (b5ca299): ALL PASS
+Cino's overnight auto-approval order relayed by Garen. Darius evaluated commit `b5ca299` on local main:
+Report: `review-artifacts/darius-review-campaign-knobs-2026-11-08.md` (registered in cleanup manifest).
+1. Scope & Isolation (PASS): Diff touches strictly `crates/core/src/finalize_campaign_tests.rs` (+130, -9). Module remains `#[cfg(test)]`; campaign actor remains `#[ignore]`. Fresh release rebuild (`udm.exe` 23,937,536 B, `udm-cli.exe` 9,209,856 B) contains zero `UDM_CAMPAIGN` strings or hooks.
+2. Default Behavior Unchanged (PASS): With knobs unset, release regression `campaign_process_cuts_recover_twice` passed 5/5 cuts (`Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded`) with exit 86, idempotent double-recovery, and payload SHA-256 `95140f1fc2c37dc6d586a2c50a701be86dc4e4ae1b0ab95b688d5705482caa6d`.
+3. Knob Strictness (PASS): 13 invalid tokens (`""`, lowercase `overwrite`, `uniquesuffix`, `fail`, `blake3`, `sha256`, `wrong`, `wrongsha256`, unknown tokens `InvalidPolicy`, `Ignore`, `MD5`, `Sha512`) all panicked with exit 101 and specific `unknown UDM_CAMPAIGN_*` errors. No silent defaulting.
+4. Reporting & Name Resolution (PASS): `complete()` failure (tested under `Fail` policy with existing destination) prints structured `FinalizeRejected` with conflict error and exits 0 instead of panicking. `UniqueSuffix` successfully resolves and emits `FinalizeComplete` with `payload (1).bin` and cleanly recovers. Corrupted digests (`Wrong`, `WrongSha256`) fail recovery to `TaskState::Failed`.
+5. Suite Health (PASS): `cargo test -p udm-core` 127 passed, 1 ignored (`campaign_actor`), 0 failed, exit code 0.
+Verdict: ALL PASS (5/5 gates). Working tree clean on local main; no push (Garen relays).
