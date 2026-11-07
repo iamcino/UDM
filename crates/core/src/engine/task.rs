@@ -40,6 +40,23 @@ struct Plan {
     pref: TransportPref,
 }
 
+/// Count response lifetimes, including error/cancel exits, rather than derive
+/// live activity from persisted completion milestones.
+struct ActiveRequest(Arc<TaskCell>);
+
+impl ActiveRequest {
+    fn new(cell: &Arc<TaskCell>) -> Self {
+        cell.active_requests.fetch_add(1, Ordering::Relaxed);
+        Self(cell.clone())
+    }
+}
+
+impl Drop for ActiveRequest {
+    fn drop(&mut self) {
+        self.0.active_requests.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 #[derive(Debug, PartialEq)]
 enum Outcome {
     Finished,
@@ -683,6 +700,7 @@ async fn run_segment(
         .with_if_range(plan.validator.clone());
 
     let mut opened = ctx.state.net.open(&spec, plan.pref).await?;
+    let active_request = ActiveRequest::new(&cell);
 
     if opened.is_range_not_satisfiable() {
         // The server says the range does not exist: either the file is already
@@ -786,6 +804,7 @@ async fn run_segment(
 
     drop(file);
     opened.body.abort();
+    drop(active_request);
 
     if token.is_cancelled() {
         return Ok(());
