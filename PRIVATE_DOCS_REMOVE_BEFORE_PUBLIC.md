@@ -115,3 +115,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/qwen-transport-counters-response-2026-11-07.md`
 - `review-artifacts/qwen-transport-counters-revised-contract-2026-11-07.md`
 - `review-artifacts/zed-transport-counters-disposition-2026-11-07.md`
+- `review-artifacts/udm-usagi-integrated-implementation-plan-2026-11-07.md`
