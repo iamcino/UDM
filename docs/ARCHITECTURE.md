@@ -1,4 +1,8 @@
-# udm — Architecture Document
+# Universal Download Manager (UDM) — Architecture
+
+**Usagi** is the name of UDM's core engine after the engine safety upgrade.
+The current implementation is packaged as `udm-core` under `crates/core`.
+The desktop application and CLI remain `udm` and `udm-cli`.
 
 How the system is put together. Companion documents: `DESIGN.md` (product &
 UI language), `ENGINE.md` (download pipeline in depth), `BUILD.md` (building

@@ -1,5 +1,19 @@
 # UDM engine safety implementation spec
 
+## Product and engine naming
+
+Owner decision 2026-11-07. The software is **Universal Download Manager (UDM)**.
+Use **UDM** in prose and `udm` for applicable technical identifiers. Its desktop
+binary is `udm` and CLI binary is `udm-cli`. After this upgrade the core engine
+is **Usagi**, with `usagi` as its technical name.
+
+The audited implementation below is the current `udm-core` package. Plan its
+technical rename as an explicit migration item alongside the engine upgrade,
+covering Cargo dependencies, imports, build/test commands, CI and documentation.
+Record the final package and API mapping in the implementation handoff. Software
+documentation must distinguish Universal Download Manager (UDM) from its Usagi
+core engine and describe whether a referenced implementation is current or planned.
+
 Zed, 2026-11-07. Baseline audited at main 56a386f. Owner-approved design direction from the architecture discussion. This document defines implementation and acceptance work. Source ownership must be claimed in note_for_agents.md before implementation. Zed owns critical engine architecture and integration, Darius owns independent Windows verification, and Cino owns merge decisions.
 
 ## Contract

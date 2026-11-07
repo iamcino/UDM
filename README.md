@@ -2,6 +2,10 @@
 
 **UDM — Universal Download Manager.**
 
+The application is **Universal Download Manager (UDM)**, with desktop binary
+`udm` and command-line binary `udm-cli`. Its upgraded core engine will be named
+**Usagi**. The current core package is `udm-core`.
+
 A download manager for Windows 11 (and Linux) written in Rust, with a Slint
 GUI and a [redb](https://github.com/cberner/redb) database. It speaks
 **HTTP/3 over QUIC** (`quinn` + `h3`), falls back to HTTP/2 and HTTP/1.1

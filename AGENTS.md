@@ -83,6 +83,12 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
 
 ## 6. Naming map (post-rename)
 
+Owner naming update 2026-11-07: product **Universal Download Manager (UDM)**,
+short form **UDM** (or `udm` in technical identifiers), desktop binary `udm`,
+CLI binary `udm-cli`. The upgraded core engine is **Usagi** (`usagi` in technical
+identifiers). Use these names in software documentation. The current package
+is still `udm-core`; coordinate its technical rename with the engine upgrade.
+
 crates `udm-core`, `udm-gui`, `udm-cli`; bins `udm`, `udm-cli`; db `udm.redb`;
 log `logs/udm.log`; env `UDM_PORTABLE`, `UDM_DATA_DIR`, `UDM_DOWNLOAD_DIR`,
 `UDM_EMBED_RC`; marker `udm.portable`. Legacy `quget*` equivalents are

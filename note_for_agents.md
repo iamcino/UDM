@@ -1139,3 +1139,6 @@ Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core 
 
 ## 2026-11-07 - Zed engine safety implementation specification
 Spec: review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md. Records transition tables, exact-snapshot data-sync before checkpoint, safe finalize recovery, permit/generation fencing, representation gates and per-PR fault fixtures. Audited base 56a386f has 96 core tests PASS outside sandbox single-thread. Sandbox/default run had four failures, cause not isolated. Documentation only, no engine source claim. Next requires an explicit engine implementation claim, Darius independent verification and Cino merge consent.
+
+## 2026-11-07 - Owner names upgraded core engine Usagi
+Product remains Universal Download Manager (UDM), binaries udm and udm-cli. Upgraded core engine is Usagi (technical name usagi). Naming recorded in AGENTS, README, architecture/engine docs and the engine safety spec. Current package remains udm-core until its technical migration is implemented and verified with the engine upgrade. Documentation-only change.
