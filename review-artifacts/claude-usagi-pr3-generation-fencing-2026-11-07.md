@@ -4,7 +4,7 @@
 **Author**: Claude (Usagi architecture role; claim in `note_for_agents.md`)
 **Branch**: `claude/usagi-pr3-fencing`, base `main` @ `c04a469`
 **Authority**: `zed-engine-safety-implementation-spec-2026-11-07.md` (PR 3 row and state table), PR 1/PR 2 deferred lists, finding F1 in `claude-review-transfer-counters-13b4a9b-2026-11-07.md`. Cino approved implementing PR 3 with the F1 fix on 2026-11-07 (project thread).
-**Status**: READY FOR VERIFICATION. The Qwen rebuttal pass is still **PENDING**: Qwen is waiting for quota, so this design has not been challenged yet, and it should be before merge.
+**Status**: READY FOR VERIFICATION (revised after the garen-pc run, see §8). The Qwen rebuttal pass is still **PENDING**: Qwen is waiting for quota, so this design has not been challenged yet, and it should be before merge.
 
 ## 1. Reconciling the spec with the code as merged
 
@@ -81,3 +81,24 @@ Environment: Linux container, rustc 1.97.0, x86_64-unknown-linux-gnu. This is **
 ## 7. Next
 
 Garen/Claude on garen-pc: `cargo test --workspace --locked` with default threads, a release build, a CLI loopback SHA-256 check, and the new fixtures 20× for flake evidence. Then a Darius gate: fence placement against §2, the drain invariant, and Windows pause/cancel/remove/shutdown on a held server. Cino merges.
+
+## 8. Native Windows run on garen-pc (head `486a444`) and the fix it led to
+
+Run by Claude over Remote Control in a separate clone, `C:\projects\UDM-pr3-verify`. `C:\projects\UDM` and `udm-artifacts` were not touched. Toolchain: rustc/cargo 1.99.1 MSVC, Windows 11.
+
+| Step | Result |
+|---|---|
+| `cargo test --workspace --locked` (default threads) | **PASS**, exit 0: core lib 92 + 1 ignored, e2e 2, g2 10, generation_fencing 4, integrity 9, telemetry 3, regression 6, GUI 2 |
+| `generation_fencing` ×20 | **FAIL 18/20**: runs 3 and 14 exited 101 |
+| `cargo build --workspace --release --locked` | **PASS**: `udm.exe` 23937536 B, SHA-256 `988fdc4f…e101c`; `udm-cli.exe` 9209856 B, SHA-256 `faaefe6d…2d48b` (built from `486a444`) |
+| Release CLI loopback, 8 MiB random file, `--hash sha256:…` over a local PowerShell HttpListener with Range support | **PASS**: exit 0, size and SHA-256 `0917eb3d…47d3b` match |
+
+Passing-run timings: pause drained in 5.1–16.3 ms, cancel in 5.1–11.3 ms, header-held pause → resume → completed in 51.7–119.5 ms, remove reaped in 142.7–185.0 ms. Run 3 also showed one drain/reap of about 1.2 s, still inside the 5 s bound.
+
+**Root cause of the two failures (F2, pre-existing, not a flake).** Both runs that failed call `resume` right after the revoked run's requests reach zero, while that run is still draining: `running` is still set and `stopped()` has not published yet. `resume_task` sets `Queued`, then the draining run's `stopped()` overwrote `Queued` with `Paused`. The resume was lost and the task never restarted. That fits both failing waits: "resumed run completed" (run 3) and "second run holding" (run 14). The race is older than this PR. Before F1 it was much harder to hit, because the drain took up to `stall_timeout`.
+
+**Fix.** `stopped()` no longer overwrites `Queued`. A resume or retry that arrives during drain wins, and the next run is admitted once `running` clears. A terminal state set by the supervisor still wins as before.
+
+**Deterministic regression test.** `engine::task::tests::resume_during_drain_is_not_overwritten_by_stop` holds `running` to model the drain, queues the task, then publishes the stop. It **fails on `486a444`** (state `Paused`) and passes with the fix. On Linux, `cargo test -p udm-core --locked` exits 0 with 124 passed + 1 ignored, and `generation_fencing` passes 20/20. The original 2/20 did not reproduce on Linux in 40 runs, which is why the deterministic test is the oracle.
+
+**Still needed:** a rerun on garen-pc at the new head: workspace tests plus `generation_fencing` ×20 (or more), then the Darius gate.
