@@ -1,14 +1,14 @@
 # Darius Native Windows Review: Usagi PR 1 Durability Primitive (PR #13)
 
 **Date**: 2026-11-07  
-**Reviewer**: Darius (Windows Native QA & Reviewer — The Final Gatekeeper)  
-**Target Branch**: `codex/usagi-durability-pr1` @ `f736e97` (PR #13, implementation commit `a9842e4`)  
-**Base**: `main` @ `6a52c15` (PR #11 merged)  
+**Reviewer**: Darius (Windows Native QA & Reviewer -- The Final Gatekeeper)  
+**Target Branch**: `codex/usagi-durability-pr1` @ `7dd94ed` (PR #13, implementation commit `a9842e4`, fixture fix commit `7dd94ed`)  
 **Contract / Spec**: [`review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md`](zed-engine-safety-implementation-spec-2026-11-07.md)  
 **Handoff Document**: [`review-artifacts/zed-usagi-pr1-durability-handoff-2026-11-07.md`](zed-usagi-pr1-durability-handoff-2026-11-07.md)  
 **VM Verification Report**: [`review-artifacts/garen-usagi-pr1-vm-verification-2026-11-07.md`](garen-usagi-pr1-vm-verification-2026-11-07.md) (Garen @ `fb03d59`)  
+**F1 Disposition & Fix**: [`review-artifacts/zed-usagi-pr1-f1-disposition-2026-11-07.md`](zed-usagi-pr1-f1-disposition-2026-11-07.md) (Zed @ `7dd94ed`)  
 **Environment**: Native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`, MSVC toolchain, Win32 API, NTFS filesystem, High-DPI display)  
-**Overall Disposition**: **ALL PASS — FULLY VERIFIED ON NATIVE WINDOWS 11 / PR #13 APPROVED FOR MERGE BY CINO**
+**Overall Disposition**: **ALL PASS -- FULLY VERIFIED ON NATIVE WINDOWS 11 / PR #13 APPROVED FOR MERGE BY CINO**
 
 ---
 
@@ -95,9 +95,10 @@ SHA256: F0FAFC19AC8CAA22636B4A78D0E61FBA127DE30CD63413386909145ACE8BD988 (100% b
 
 ---
 
-## 4. Test Suite Execution Metrics & Parallel Flake Corroboration (Finding F1)
+## 4. Test Suite Execution Metrics & F1 Disposition Verification
 
-### 4.1. Single-Thread Deterministic Workspace Suite
+### 4.1. Workspace Test Suite (Default Multithreaded Execution)
+At updated PR head `7dd94ed`, `cargo test --workspace` executes fully clean under default parallel threads:
 ```text
 running 104 tests across workspace:
 - udm-core (lib): 73 passed (+6 new durability unit tests)
@@ -108,21 +109,22 @@ running 104 tests across workspace:
 - regression_integrity: 6 passed
 - udm-gui (bin): 2 passed (locale catalogs & verbatim user text)
 
-test result: ok. 104 passed; 0 failed; 0 ignored; finished in ~17s
+test result: ok. 104 passed; 0 failed; 0 ignored; finished in ~15s
 ```
 
-### 4.2. Finding F1 Corroboration: Default-Thread Parallel Test Flake
-In line with Garen's VM verification findings ([`review-artifacts/garen-usagi-pr1-vm-verification-2026-11-07.md`](garen-usagi-pr1-vm-verification-2026-11-07.md)), Darius analyzed and reproduced the test failure observed during default-thread parallel execution (`cargo test -p udm-core`):
-- **Observed Behavior**: `failed_save_keeps_original_name_and_route_unpublished` (and intermittently `failed_route_lock_persist_cannot_be_bypassed_by_retry`) trips with `expected Completed, got Failed: injected save failure (test fault)`.
-- **Root Cause & Exposure**:
-  1. `Store::fail_next_saves` is an unsynchronized, global countdown counter within the test store.
-  2. In PR #13, `flush_dirty` and `flush_all` now **re-arm `dirty` on each record in the batch upon save failure**, retrying persistently rather than dropping errors silently.
-  3. Under parallel test execution, background engine flushes trigger retries that race against and exhaust the injected failure counter before the test assertions complete.
-- **Independent Verification**:
-  - Isolated execution of the test binary (`cargo test -p udm-core --test g2_category_routing`) passes **10/10 PASS**.
-  - Isolated individual execution of each test passes **100% PASS**.
-  - All 6 new durability fault tests in PR #13 (`durability.rs`) execute deterministically and pass without flaking.
-- **Conclusion**: This is a test harness fixture defect, NOT an engine durability regression. It is already slated for architectural resolution via phase-scoped fault injection in the upcoming G3 package. Darius, Garen, and Zed concur that PR #13's durability invariants remain fully verified and uncompromised.
+### 4.2. Finding F1 Resolution & Root Cause Correction
+Zed's disposition ([`review-artifacts/zed-usagi-pr1-f1-disposition-2026-11-07.md`](zed-usagi-pr1-f1-disposition-2026-11-07.md)) and Darius's native Windows verification at `7dd94ed` establish the true causal mechanism:
+- **Root Cause Clarification**:
+  1. `Store::fail_next_saves` uses `AtomicU32` with `SeqCst` and `compare_exchange_weak`. The counter is instance-private to each `Store`, NOT an unsynchronized global counter across test processes.
+  2. The actual race condition was asynchronous command handling vs. polling: `Engine::retry()` queues a `Command::Retry` and returns immediately. Prior to commit `7dd94ed`, `wait_terminal()` accepted any terminal state; calling it immediately after `retry()` permitted the test loop to observe the previous attempt's stale `TaskState::Failed` before the engine supervisor popped and acknowledged the retry command.
+- **Fixture Fix (`7dd94ed`)**:
+  - Implemented `retry_and_wait(&engine, id)` helper in `crates/core/tests/g2_category_routing.rs`.
+  - Helper drains prior events, enqueues retry, waits for `Event::TaskStateChanged { state: TaskState::Queued }` for that specific task, and only then awaits the terminal outcome.
+- **Native Verification**:
+  - Core suite default threads (`cargo test -p udm-core`): **102/102 PASS**.
+  - Focused repetition stress test (`g2_category_routing failed_`): **20/20 PASS** (40 total test executions with 0 failures).
+  - Full workspace suite default threads (`cargo test --workspace`): **104/104 PASS**.
+  - Engine implementation (`crates/core/src`) and candidate binaries remain byte-for-byte identical to `a9842e4`.
 
 ---
 

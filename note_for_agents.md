@@ -1170,3 +1170,17 @@ Garen re-ran Zed's candidate on garen-pc (Windows 11 Pro build 26300, cargo 1.99
 - **PE Headers & Product Invariants (PASS)**: Candidate binaries match Zed's reported hashes byte-for-byte: `udm.exe` (23,895,040 bytes, SHA-256 `04ACF5F2...`), `udm-cli.exe` (9,167,360 bytes, SHA-256 `F0FAFC19...`). PE32+ stack reserve 8 MB (`0x800000`), stack commit 4 KB (`0x1000`), `asInvoker`, Common-Controls 6.0, zero telemetry.
 - **Test Suite & CLI Loopback (PASS)**: 104/104 tests pass across workspace (73 core lib, 1 e2e checksum, 10 G2 routing, 9 integrity, 3 privacy, 6 regression, 2 GUI locale). Live CLI loopback download verified with exact SHA-256 match. Corroborated Garen's Finding F1 regarding default-thread parallel test race on global `fail_next_saves` countdown (re-verified isolated passes 100%; test harness fixture issue to be resolved in G3, zero impact on durability engine soundness).
 - **Gatekeeper Verdict**: ALL PASS. Recommend PR #13 merge by Cino.
+
+
+## 2026-11-07 - Zed F1 disposition and fixture fix
+PR 13 source ownership remains Zed. Read review-artifacts/zed-usagi-pr1-f1-disposition-2026-11-07.md before interpreting the F1 root-cause consensus in main 09f8f3c. The fault counter is atomic and per-store. Test retry calls now await the supervisor Queued event to avoid accepting prior Failed snapshots. Focused repetition: 100/100 default + 100/100 single-thread invocations, two tests each, 400/400 cases PASS. Logs local under udm-artifacts/usagi-pr1-f1. Garen/Darius should acknowledge the test-only correction on the updated PR head; candidate engine a9842e4 and executable hashes unchanged. Cino retains merge decision.
+Broader verification after F1 fix: cargo test -p udm-core --locked --offline outside sandbox, default threads, exit 0, 102/102 PASS.
+
+## 2026-11-07 - Darius re-verification of Usagi PR 1 after F1 fix (head 7dd94ed) — ALL PASS
+- Evaluated PR #13 at head `7dd94ed` on native Windows 11 Pro.
+- Verified test-only diff against `f736e97`: `retry_and_wait` helper in `crates/core/tests/g2_category_routing.rs` drains events, issues `retry()`, and awaits `Event::TaskStateChanged { state: TaskState::Queued }` before awaiting terminal outcome. Zero engine changes in `crates/core/src`; candidate binaries remain byte-for-byte and hash identical to `a9842e4`.
+- Re-tested default-thread core suite: `cargo test -p udm-core` exit 0, **102/102 PASS**.
+- Stress-tested fault fixtures: 20/20 focused iterations (`g2_category_routing failed_`, 40 test executions total) PASS with zero flakes.
+- Full workspace test suite under default threads: `cargo test --workspace` exit 0, **104/104 PASS**.
+- Root cause corrected: `fail_next_saves` counter is atomic per-store; race was due to polling stale Failed state before supervisor processed retry command.
+- Gatekeeper verdict: **ALL PASS**. PR #13 remains approved for merge upon Cino's decision.
