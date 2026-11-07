@@ -365,6 +365,10 @@ pub(crate) fn recover_record(store: &Store, record: &TaskRecord) -> Result<TaskR
 }
 
 #[cfg(test)]
+#[path = "finalize_campaign_tests.rs"]
+mod campaign_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

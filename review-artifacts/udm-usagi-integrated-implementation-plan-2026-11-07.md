@@ -1,11 +1,19 @@
 # UDM / Usagi — kế hoạch triển khai và kiểm chứng tích hợp
 
-Ngày: 2026-11-07. **Trạng thái: ĐỀ XUẤT, CHỜ CINO DUYỆT.**
+Ngày: 2026-11-07. **Trạng thái: CINO ĐÃ DUYỆT; ĐANG TRIỂN KHAI.**
+
+Owner override cùng ngày: chỉ có VM Garen-PC đang dùng. Cino chấp nhận kiểm
+thử giả lập thay forced VM-off. Phạm vi nghiệm thu power failure hiện hành là
+fault injection / abrupt process exit / kill actor, không tắt Garen-PC. Các
+đoạn VM/hardware bên dưới mô tả cấp bằng chứng có thể mở rộng trong tương lai,
+không còn là gate bắt buộc của đợt này. Không suy PASS giả lập thành chứng minh
+mất điện host/storage thật. Toàn mục đóng khi các gate trong phạm vi đã sửa
+đạt và review độc lập hoàn tất; không chỉ khi một test đơn lẻ PASS.
 
 Phần mềm: Universal Download Manager (UDM), ứng dụng `udm`, `udm-cli`;
 core engine: Usagi. Tài liệu này gộp chỉ số transport và chiến dịch kiểm thử
 power failure / Windows namespace durability / hash latency. Chưa triển khai
-phase mới và không tự cho phép merge, bật multi-path hay cắt điện máy thật.
+multi-path hay cắt điện máy thật; merge vẫn cần quyết định của Cino.
 
 ## 1. Baseline và phạm vi
 
@@ -45,7 +53,7 @@ Không gọi draft PR hoặc test PASS là quyền merge.
 | 0 — Chốt baseline và contract | Inventory nguồn metric, request/connection lifetime, sync/commit/rename hooks, baseline môi trường; bảng API đúng version; đề xuất UI | Không còn đồng nhất segment/request/connection; liệt kê rõ khả dụng/unknown; xác nhận clone và host-control khả dụng |
 | 1 — Đóng bản sửa GUI hiện tại | Review `13b4a9b`, sửa tên metric/nhãn theo lifecycle thực tế; regression planner; EN/VI QA | Segment tiến độ riêng; không gọi response count là connection/thuần network receiving; terminal/cancel/error trả gauge đúng; Darius/Garen kiểm chứng candidate |
 | 2 — Harness dùng chung và pilot | Loopback TLS H2/H3 + ground truth; test-only cut hooks PR 2; manifest dữ liệu; pilot hash 1 GiB | Test CA tách production; cut xác định, không sleep race; log ngoài guest; có raw pilot và baseline throughput |
-| 3 — Kiểm chứng durability hiện tại | Process cuts trước, forced VM-off sau; replay recovery hai lần không mạng | Mỗi cut được chấm riêng safety/durability/idempotence; không có false Completed; finding mất data/namespace đã được xử lý hoặc giới hạn claim rõ ràng |
+| 3 — Kiểm chứng durability giả lập | Fault injection, process cuts và held-boundary process kill; replay recovery hai lần không mạng | Mỗi cut được chấm riêng safety/recoverability/idempotence; không có false Completed; không gán bảo đảm VM/hardware power-loss cho giả lập |
 | 4 — Instrument connection thật | Registry/identity, request association, lifecycle/use axes cho H1/H2/H3; snapshot coverage và completeness; PR nhỏ theo transport | Ground truth server khớp; shared connection đếm một lần; không biến missing/lock contention thành zero; không đổi trust/behavior ngoài phạm vi |
 | 5 — GUI chính thức và đo file lớn | Global connection metric, per-task segment detail; mixed protocols; latency 4/16 GiB khi đủ chỗ; cancellation/recovery UX | EN/VI min/normal/max fit; không mẫu số giả; đúng Completed/Verifying/Recovering; budget có dữ liệu và được Cino duyệt trước khi chấm performance PASS |
 | 6 — Review tổng hợp / nghiệm thu | Darius kiểm chứng độc lập, Garen hậu merge từng gói; báo cáo giới hạn còn lại và gate kế tiếp | Cino duyệt kết quả/merge; mọi NOT RUN hiện rõ; không công bố multi-path-ready từ các test này |
@@ -190,13 +198,12 @@ NOT RUN, người tiếp theo. Source thay đổi thì build/test lại trên SH
 gắn PASS của candidate cũ cho binary mới. Các gói có thể gộp tài liệu, không
 gộp source rộng chỉ để giảm số PR.
 
-## 9. Nội dung xin Cino duyệt
+## 9. Quyết định duyệt và điều chỉnh phạm vi
 
 - Duyệt phạm vi và thứ tự Phase 0–6; Zed viết source/harness, Garen VM QA,
   Darius review độc lập; chưa bắt đầu Usagi PR 3 hoặc bật multi-path.
-- Duyệt test CA tách production và forced VM-off **chỉ trên clone bỏ được**
-  sau preflight. Nếu thiếu host control, chờ bổ sung; không coi thời gian chờ
-  là phê duyệt và không reset môi trường đang dùng.
+- Duyệt test CA tách production. Theo override mới nhất, dùng test giả lập;
+  không forced-off Garen-PC, không cần clone/hypervisor để chạy phase hiện hành.
 - Duyệt UI mục tiêu: connection thật global, chưa có `/max`, unknown hiện rõ;
   budget performance quyết sau pilot; refactor client lớn và physical power-cut
   đưa thành quyết định cụ thể riêng.
