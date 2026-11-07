@@ -84,6 +84,11 @@ pub(crate) fn prepare(
     sync: impl FnOnce(&File) -> io::Result<()>,
 ) -> Result<()> {
     record.progress_checkpoint = None;
+    // A prepared finalize intent owns recovery after rename. Do not recreate a
+    // progress receipt from its now-missing partial or overwrite that intent.
+    if record.finalization.is_some() {
+        return Ok(());
+    }
     if !segments.iter().any(|s| s.done > 0 || s.finished) {
         return Ok(());
     }

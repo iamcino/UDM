@@ -271,6 +271,9 @@ impl SegmentState {
 /// Everything udm remembers about one download.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TaskRecord {
+    /// Durable local transaction retained across rename/completion crash gaps.
+    #[serde(default)]
+    pub finalization: Option<crate::finalize::FinalizeIntent>,
     /// Proof that the stored segment snapshot followed a successful data sync.
     /// Absent on legacy records. Never infer this proof from legacy progress.
     #[serde(default)]
@@ -332,6 +335,7 @@ impl TaskRecord {
 
     pub fn new(id: u64, url: &str, dest_dir: &Path, filename: Option<String>) -> Self {
         TaskRecord {
+            finalization: None,
             progress_checkpoint: None,
             id,
             url: url.to_string(),

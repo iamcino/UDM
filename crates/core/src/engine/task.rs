@@ -164,6 +164,11 @@ async fn execute(
     cell: &Arc<TaskCell>,
     token: &CancellationToken,
 ) -> Result<Outcome> {
+    if cell.record.read().finalization.is_some() {
+        let part = cell.record.read().part_path();
+        let final_path = ctx.state.recover_finalization(cell)?;
+        return completed(ctx, cell, &part, &final_path);
+    }
     set_state(ctx, cell, TaskState::Probing);
 
     let (request_url, pref, previous) = {
@@ -988,54 +993,42 @@ async fn finish(
         crate::category::prepare_category_dir(&root, &folder, &filename)?;
     }
 
-    // Rename into place.
-    let mut final_path = plan.final_path.clone();
-    if tokio::fs::try_exists(&final_path).await.unwrap_or(false) {
-        match ctx.settings.conflict_policy {
-            ConflictPolicy::Overwrite => {
-                tokio::fs::remove_file(&final_path)
-                    .await
-                    .map_err(|e| Error::io(final_path.clone(), e))?;
-            }
-            ConflictPolicy::UniqueSuffix => {
-                let unique = util::unique_path(
-                    final_path.parent().unwrap_or(&plan.final_path),
-                    &final_path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default(),
-                );
-                final_path = unique;
-            }
-            ConflictPolicy::Fail => return Err(Error::Conflict(final_path)),
+    // A locally recorded content digest lets recovery verify a rename whose
+    // completion commit was interrupted, even when user checksums are optional.
+    let verified = if ctx.settings.verify_checksums {
+        cell.record.read().expected_hash.clone()
+    } else {
+        None
+    };
+    let content = match verified {
+        Some(expected) => expected,
+        None => {
+            set_state(ctx, cell, TaskState::Verifying);
+            let digest = hash::hash_file(
+                &plan.part_path, crate::hash::HashAlgo::Blake3,
+                Some(cell.verify_progress.clone()), Some(token.clone()),
+            ).await;
+            cell.verify_progress.store(0, Ordering::Relaxed);
+            crate::hash::ExpectedHash::new(crate::hash::HashAlgo::Blake3, digest?)?
         }
+    };
+    if token.is_cancelled() {
+        return Ok(Outcome::Stopped);
     }
-    tokio::fs::rename(&plan.part_path, &final_path)
-        .await
-        .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+    let final_path = ctx.state.finalize_file(
+        cell, &plan.part_path, &plan.final_path, content, ctx.settings.conflict_policy,
+    )?;
+    completed(ctx, cell, &plan.part_path, &final_path)
+}
 
-    let now = util::now_millis();
-    {
-        let mut record = cell.record.write();
-        record.state = TaskState::Completed;
-        record.finished_at = Some(now);
-        record.error = None;
-        record.attempts = 0;
-        if let Some(total) = plan.total {
-            record.total_size = Some(total);
-        }
-        if final_path != plan.final_path {
-            if let Some(name) = final_path.file_name() {
-                record.filename = name.to_string_lossy().to_string();
-            }
-        }
-    }
-    *cell.segments.write() = Vec::new();
-    if let Some(total) = plan.total {
+fn completed(
+    ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, part: &std::path::Path,
+    final_path: &std::path::Path,
+) -> Result<Outcome> {
+    if let Some(total) = cell.record.read().total_size {
         cell.received.store(total, Ordering::Relaxed);
     }
-    ctx.state.persist(cell, true)?;
-    ctx.state.release_partial(cell.id, &plan.part_path);
+    ctx.state.release_partial(cell.id, part);
     ctx.state.emit(Event::TaskStateChanged {
         id: cell.id,
         state: TaskState::Completed,
