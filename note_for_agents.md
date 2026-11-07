@@ -1223,3 +1223,6 @@ Branch codex/gui-transfer-counters, clean base b88b247. Owner screenshot shows 0
 
 ## 2026-11-07 - Transfer counter clarification and focused Qwen packet
 Owner contrasts HTTP/2 0/8 at 51 percent with HTTP/1.1 8/9 at 95 percent and asks to include HTTP/3. Both old labels use completed segment count. Separate planner remainder defect can produce N+1 ranges; util.rs and its count regression test are added to this bug-fix scope. Qwen packet: review-artifacts/qwen-transport-counters-research-packet-2026-11-07.md, self-contained source/version excerpts and API/test questions. Current runtime request guard is protocol-independent; H2/H3 runtime verification remains pending.
+
+## 2026-11-07 - Transfer counters ready for verification
+Implementation 13b4a9b on codex/gui-transfer-counters. Handoff review-artifacts/zed-transfer-counters-handoff-2026-11-07.md. Workspace 121/121 PASS, release MSVC and CLI loopback SHA256 PASS, native EN/H1 GUI visually checked with 8 requests and 0/8 done, then 0 requests and 8/8 done. Actual H2/H3 counter validation and VI visual checks NOT RUN. Qwen packet contains exact dependency/source context for socket/stream/path metrics. Zed holds source, Garen VM validation, Darius independent review and Cino merge approval.
