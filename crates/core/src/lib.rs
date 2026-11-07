@@ -36,6 +36,7 @@
 pub mod category;
 pub mod config;
 pub(crate) mod durability;
+pub(crate) mod finalize;
 pub mod engine;
 pub mod error;
 pub mod hash;

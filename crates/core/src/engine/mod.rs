@@ -505,6 +505,45 @@ impl SharedState {
         }
     }
 
+    pub(super) fn finalize_file(
+        &self,
+        cell: &TaskCell,
+        source: &Path,
+        target: &Path,
+        content: ExpectedHash,
+        policy: crate::config::ConflictPolicy,
+    ) -> Result<PathBuf> {
+        let _persistence = self.persistence.lock();
+        if self.cell(cell.id).is_none() {
+            return Err(Error::NotFound(cell.id));
+        }
+        if cell.token().is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let mut record = cell.record.write();
+        let mut segments = cell.segments.write();
+        let file = cell.checkpoint_file.lock();
+        let held = file.as_ref()
+            .ok_or_else(|| Error::Finalize("no claimed backing handle".into()))?;
+        crate::finalize::complete(
+            &self.store, &mut record, &mut segments,
+            source, target, policy, content, held, |_| Ok(()),
+        ).map_err(|e| Error::Finalize(e.to_string()))
+    }
+
+    pub(super) fn recover_finalization(&self, cell: &TaskCell) -> Result<PathBuf> {
+        let _persistence = self.persistence.lock();
+        let mut live = cell.record.write();
+        let recovered = crate::finalize::recover_record(&self.store, &live)?;
+        *live = recovered;
+        if live.state != TaskState::Completed {
+            return Err(Error::Finalize(live.error.clone()
+                .unwrap_or_else(|| "unresolved transaction".into())));
+        }
+        cell.segments.write().clear();
+        Ok(live.final_path())
+    }
+
     /// Atomically publish a staged record mutation (G2 route lock, Zed
     /// re-review round 3, P1).
     ///
@@ -709,6 +748,7 @@ impl EngineBuilder {
         paths.ensure_dirs()?;
 
         let store = Arc::new(Store::open(&paths.db_file)?);
+        store.recover_finalizations()?;
         // A crash or a hard power-off must never lead to silent auto-resume.
         let recovered = store.recover_interrupted()?;
         if recovered > 0 {
@@ -1254,7 +1294,11 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 // no locked destination to move yet; the manual Move
                 // operation is out of G2 scope for it.
                 let route_pending = cell.record.read().route_unlocked();
-                if route_pending {
+                let finalize_pending = cell.record.read().finalization.as_ref()
+                    .is_some_and(crate::finalize::FinalizeIntent::pending);
+                if finalize_pending {
+                    state.log(LogLevel::Warn, format!("#{id} must resolve its finalization before moving"));
+                } else if route_pending {
                     state.log(
                         LogLevel::Warn,
                         format!(
@@ -1276,6 +1320,9 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                         {
                             let mut record = cell.record.write();
                             record.dest_dir = util::display_path(&dest_dir);
+                            // A manual destination change does not inherit proof
+                            // for an earlier artifact in a different directory.
+                            record.finalization = None;
                             if let Some(name) = filename {
                                 record.filename = util::sanitize_filename(&name);
                             }

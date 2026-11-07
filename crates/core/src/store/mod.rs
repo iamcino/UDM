@@ -32,8 +32,9 @@ pub use records::{
     is_part_file, RouteState, SegmentState, TaskRecord, TaskState, TransportKind, OPEN_ENDED,
 };
 
-/// Bumped when the on-disk layout changes incompatibly.
-pub const SCHEMA_VERSION: u32 = 1;
+/// Version 2 prevents older engines from ignoring a pending finalize intent.
+/// Existing v1 tables/records are retained when the schema marker is upgraded.
+pub const SCHEMA_VERSION: u32 = 2;
 
 const TASKS: TableDefinition<u64, &[u8]> = TableDefinition::new("tasks.v1");
 const SEGMENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("segments.v1");
@@ -137,6 +138,12 @@ impl Store {
     /// Database file size in bytes.
     pub fn file_size(&self) -> u64 {
         fs::metadata(&self.path).map(|m| m.len()).unwrap_or(0)
+    }
+
+    /// Reconcile durable local finalization intents before displaying task
+    /// status. This performs no network requests and preserves ambiguous files.
+    pub fn recover_finalizations(&self) -> Result<()> {
+        crate::finalize::recover(self)
     }
 
     // ---------------------------------------------------------------- schema
@@ -564,6 +571,35 @@ fn map_commit(e: impl std::fmt::Display) -> Error {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn v1_upgrade_preserves_tasks_and_future_schema_is_refused() {
+        use super::*;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("schema.redb");
+        let store = Store::open(&path).unwrap();
+        let record = TaskRecord::new(1, "https://example.test/file", dir.path(), Some("file".into()));
+        store.save(&[record.clone()], &[(1, vec![SegmentState::new(0, 0, 7)])], true).unwrap();
+        let transaction = store.db.begin_write().unwrap();
+        {
+            let mut meta = transaction.open_table(META).unwrap();
+            meta.insert(SCHEMA_KEY, 1u32.to_le_bytes().as_slice()).unwrap();
+        }
+        transaction.commit().unwrap();
+        drop(store);
+        let upgraded = Store::open(&path).unwrap();
+        assert_eq!(upgraded.get_task(1).unwrap().unwrap().url, record.url);
+        assert_eq!(upgraded.get_segments(1).unwrap().len(), 1);
+        let transaction = upgraded.db.begin_write().unwrap();
+        {
+            let mut meta = transaction.open_table(META).unwrap();
+            assert_eq!(meta.get(SCHEMA_KEY).unwrap().unwrap().value(), &2u32.to_le_bytes());
+            meta.insert(SCHEMA_KEY, 3u32.to_le_bytes().as_slice()).unwrap();
+        }
+        transaction.commit().unwrap();
+        drop(upgraded);
+        assert!(matches!(Store::open(&path), Err(Error::Storage(message)) if message.contains("newer than this build")));
+    }
+
     use super::*;
     use crate::net::AltSvcStore;
     use crate::util;
