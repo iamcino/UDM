@@ -125,6 +125,7 @@ fn wait(engine: &Engine, id: u64) -> TaskSnapshot {
 fn seed(root: &Path, url: &str, copies: usize) -> Vec<u64> {
     let downloads = root.join("downloads");
     fs::create_dir_all(&downloads).unwrap();
+    fs::write(downloads.join("file.bin.udm.part"), b"ABCD\0\0\0\0").unwrap();
     let store = Store::open(root.join("test.redb")).unwrap();
     let mut ids = Vec::new();
     for _ in 0..copies {
@@ -134,10 +135,11 @@ fn seed(root: &Path, url: &str, copies: usize) -> Vec<u64> {
         record.total_size = Some(8);
         let mut segment = SegmentState::new(0, 0, 7);
         segment.done = 4;
+        let file = fs::OpenOptions::new().write(true).open(record.part_path()).unwrap();
+        record.prepare_progress_checkpoint(&[segment], &file).unwrap();
         store.save(&[record], &[(id, vec![segment])], true).unwrap();
         ids.push(id);
     }
-    fs::write(downloads.join("file.bin.udm.part"), b"ABCD\0\0\0\0").unwrap();
     ids
 }
 
