@@ -808,7 +808,11 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         speed_text: SharedString::from(speed),
         eta_text: SharedString::from(eta),
         transport_label: SharedString::from(transport_label),
-        segments_text: SharedString::from(format!("{}/{}", s.segments_done, s.segments_total)),
+        segments_text: SharedString::from(format!(
+            "{}/{} {} · {} {}", s.segments_done, s.segments_total,
+            if vietnamese { "xong" } else { "done" }, s.active_requests,
+            if vietnamese { "yêu cầu" } else { "req" },
+        )),
         url: SharedString::from(s.url.clone()),
         dest_dir: SharedString::from(s.dest_dir.clone()),
         final_path: SharedString::from(s.final_path.clone()),
@@ -911,10 +915,9 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
         transport: SharedString::from(transport),
         transport_label: SharedString::from(transport_label),
         segments_text: SharedString::from(format!(
-            "{}/{} {}",
-            s.segments_done,
-            s.segments_total,
-            if vietnamese { "kết nối" } else { "conn" }
+            "{} {}",
+            s.active_requests,
+            if vietnamese { "yêu cầu" } else { "req" }
         )),
         error_text: SharedString::from(s.error.clone().unwrap_or_default()),
         path_text: SharedString::from(s.final_path.clone()),

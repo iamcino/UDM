@@ -1220,3 +1220,6 @@ Cino explicitly requests merge including a power-loss/Windows namespace durabili
 
 ## 2026-11-07 - Zed claims transfer-counter correction
 Branch codex/gui-transfer-counters, clean base b88b247. Owner screenshot shows 0/8 conn during active transfer. Source uses completed segments/total under a connection label. Scope: runtime active segment request counter, truthful GUI row/detail labels, terminal segment snapshots, focused regression tests and handoff. No Slint layout/source change planned. Zed holds source; Garen VM validation and Darius independent review; Cino merge consent. PR 3 remains unclaimed.
+
+## 2026-11-07 - Transfer counter clarification and focused Qwen packet
+Owner contrasts HTTP/2 0/8 at 51 percent with HTTP/1.1 8/9 at 95 percent and asks to include HTTP/3. Both old labels use completed segment count. Separate planner remainder defect can produce N+1 ranges; util.rs and its count regression test are added to this bug-fix scope. Qwen packet: review-artifacts/qwen-transport-counters-research-packet-2026-11-07.md, self-contained source/version excerpts and API/test questions. Current runtime request guard is protocol-independent; H2/H3 runtime verification remains pending.
