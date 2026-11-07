@@ -23760,7 +23760,7 @@ mod slint_generatedAppWindow {
                      (145f64) as _ }
                  else {
                      130f64 }
-                 as sp :: Coord) . max ((((((((((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord)) . clone ()) as f64) + (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) + ((56f64) as f64)) as sp :: Coord) as sp :: Coord)) as _) ;
+                 as sp :: Coord) . max ((((((((((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_preferred_width ()) . apply_pin (_self) . get () . get () as sp :: Coord)) . clone ()) as f64) + (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) + ((62f64) as f64)) as sp :: Coord) as sp :: Coord)) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_downloads_449_actions_x ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerAppWindow :: FIELD_OFFSETS . r#root_362_downloads_449_added_x ()) . apply_pin (_self) . get () . get ()) as f64) + (((InnerAppWindow :: FIELD_OFFSETS . r#columnheader_471 () + InnerColumnHeader_root_16 :: FIELD_OFFSETS . r#root_16_column_width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _) ;
@@ -30062,6 +30062,9 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set ({
+                 (((600f64) as i32)) as i32 }
+            ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_preferred_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_open_m_451_min_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
                  }
@@ -30085,6 +30088,9 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set ({
+                 (((600f64) as i32)) as i32 }
+            ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_preferred_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_folder_m_453_min_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
                  }
@@ -30107,6 +30113,9 @@ mod slint_generatedAppWindow {
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
+            ) ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set ({
+                 (((600f64) as i32)) as i32 }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#resume_m_455 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_preferred_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) . max ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_resume_m_455_min_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord)) as _) ;
@@ -30310,6 +30319,9 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#columnheader_467 () + InnerColumnHeader_root_16 :: FIELD_OFFSETS . r#root_16_y ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (0f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_7 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#columnheader_468 () + InnerColumnHeader_root_16 :: FIELD_OFFSETS . r#root_16_column_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ({
                      * & InnerI18n :: FIELD_OFFSETS . r#language () }
@@ -30331,9 +30343,6 @@ mod slint_generatedAppWindow {
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#columnheader_468 () + InnerColumnHeader_root_16 :: FIELD_OFFSETS . r#root_16_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("SIZE") as _)) as _) ;
                  }
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_7 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#columnheader_468 () + InnerColumnHeader_root_16 :: FIELD_OFFSETS . r#root_16_minimum ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ({
                      * & InnerI18n :: FIELD_OFFSETS . r#language () }
@@ -31157,6 +31166,9 @@ mod slint_generatedAppWindow {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: Linear as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_8 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_animated_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#icon_515 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
                      let r#image_implicit_size = sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_2 . into () , sp :: Slice :: from_slice (b"svg")) . size () ;
@@ -31177,9 +31189,6 @@ mod slint_generatedAppWindow {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_8 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_516 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_vertical_bar_508_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (1f64) as _ }
@@ -31792,6 +31801,9 @@ mod slint_generatedAppWindow {
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#combobox_566 () + InnerComboBox_root_212 :: FIELD_OFFSETS . r#root_212_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((260f64 as sp :: Coord) . max ((160f64 as sp :: Coord) . max (((InnerAppWindow :: FIELD_OFFSETS . r#combobox_566 () + InnerComboBox_root_212 :: FIELD_OFFSETS . r#root_212_layout_215_layoutinfo_h ()) . apply_pin (_self) . get ()) . r#min as sp :: Coord) as sp :: Coord) as sp :: Coord)) as _) ;
                  }
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_9 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#combobox_566 () + InnerComboBox_root_212 :: FIELD_OFFSETS . r#root_212_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_empty_564_layout_cache ()) . apply_pin (_self) . get () [2usize] as sp :: Coord)) as _) ;
                  }
@@ -31801,9 +31813,6 @@ mod slint_generatedAppWindow {
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#checkbox_568 () + InnerCheckBox_root_264 :: FIELD_OFFSETS . r#root_264_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((InnerAppWindow :: FIELD_OFFSETS . r#root_362_empty_535_layout_cache ()) . apply_pin (_self) . get () [11usize] as sp :: Coord) . max ((18f64 as sp :: Coord) . max (((InnerAppWindow :: FIELD_OFFSETS . r#checkbox_568 () + InnerCheckBox_root_264 :: FIELD_OFFSETS . r#root_264_layout_265_layoutinfo_v ()) . apply_pin (_self) . get ()) . r#min as sp :: Coord) as sp :: Coord) as sp :: Coord)) as _) ;
                  }
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_9 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#checkbox_568 () + InnerCheckBox_root_264 :: FIELD_OFFSETS . r#root_264_text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Add paused (do not start now)") as _)) as _) ;
                  }
@@ -32345,6 +32354,9 @@ mod slint_generatedAppWindow {
                      * & InnerTheme_820 :: FIELD_OFFSETS . r#label2 () }
                  . apply_pin (_self . globals () . global_Theme_820 . as_ref ()) . get ())) as _) ;
                  }
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_10 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_611 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
@@ -32354,9 +32366,6 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#text_611 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . set ({
                  (sp :: SharedString :: from ("HTTP/3 (QUIC)")) as sp :: SharedString }
             ) ;
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_10 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_611 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (280f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
@@ -33023,6 +33032,9 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#icon_Opacity_655 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_11 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_animated_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#icon_656 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_down_scroll_button_654_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
@@ -33055,9 +33067,6 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#icon_656 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
                  (sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_1 . into () , sp :: Slice :: from_slice (b"svg"))) as sp :: Image }
             ) ;
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_11 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_animated_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#icon_656 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_down_scroll_button_654_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (4f64) as _ }
@@ -33532,6 +33541,9 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_691 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_12 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_691 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
@@ -33546,9 +33558,6 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#no_ep_visibility_692 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_12 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#no_ep_693 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
                      * & InnerTheme_820 :: FIELD_OFFSETS . r#label2 () }
@@ -34295,6 +34304,9 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#label_text_743 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_13 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#label_text_743 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerAppWindow :: FIELD_OFFSETS . r#touch_744 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      (600f64) as _ }
@@ -34308,9 +34320,6 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#label_text_743 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextHorizontalAlignment :: r#Center) as sp :: r#TextHorizontalAlignment }
             ) ;
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_13 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#label_text_743 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
@@ -34859,6 +34868,9 @@ mod slint_generatedAppWindow {
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#keyvalue_781 () + InnerKeyValue_root_340 :: FIELD_OFFSETS . r#root_340_key ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Progress") as _)) as _) ;
                  }
+             :: core :: result :: Result :: Ok (()) }
+         # [inline (never)] fn init_chunk_14 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#keyvalue_781 () + InnerKeyValue_root_340 :: FIELD_OFFSETS . r#root_340_value ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let r#tmp_root_362_detail = (InnerAppWindow :: FIELD_OFFSETS . r#root_362_detail ()) . apply_pin (_self) . get () ;
@@ -34875,9 +34887,6 @@ mod slint_generatedAppWindow {
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#keyvalue_781 () + InnerKeyValue_root_340 :: FIELD_OFFSETS . r#root_340_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerAppWindow :: FIELD_OFFSETS . r#root_362_empty_780_layout_cache ()) . apply_pin (_self) . get () [0usize] as sp :: Coord)) as _) ;
                  }
-             :: core :: result :: Result :: Ok (()) }
-         # [inline (never)] fn init_chunk_14 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#keyvalue_782 () + InnerKeyValue_root_340 :: FIELD_OFFSETS . r#root_340_key ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("URL") as _)) as _) ;
                  }
@@ -35177,12 +35186,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_visibility_371 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_visibility_371 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_15 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#clear_measure_372 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#image_378 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#image_378 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
@@ -35308,12 +35317,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#text_395 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_395 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_395 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#text_395 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_396 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_396 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_16 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#text_395 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_396 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_396 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_396 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_397 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_397 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
@@ -35439,12 +35448,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#open_m_451 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_17 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_visibility_452 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#folder_m_453 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
@@ -35570,12 +35579,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_508 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_18 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_507 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_508 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_508 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_508 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#vertical_bar_clip_509 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
@@ -35701,12 +35710,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#label_text_551 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#label_text_551 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#label_text_551 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#touch_552 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#touch_552 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_554 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_19 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#touch_552 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#touch_552 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_554 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_554 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_554 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_554 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
@@ -35832,12 +35841,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#spinbox_592 () + InnerSpinBox_root_196 :: FIELD_OFFSETS . r#root_196_x ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_20 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#text_590 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#spinbox_592 () + InnerSpinBox_root_196 :: FIELD_OFFSETS . r#root_196_x ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_594 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_594 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_594 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
@@ -35963,12 +35972,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_622 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143_x ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_21 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#text_624 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_625 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_625 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#textfield_626 () + InnerTextField_root_184 :: FIELD_OFFSETS . r#root_184_height ()) . apply_pin (_self) . set_constant () ;
@@ -36094,12 +36103,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_666 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_666 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_667 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_667 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_667 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#_clip_668 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_22 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_667 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_667 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#_clip_668 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_668 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_668 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_668 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
@@ -36225,12 +36234,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_23 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#sectiontitle_689 () + InnerSectionTitle_root_143 :: FIELD_OFFSETS . r#root_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
@@ -36356,12 +36365,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_24 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_734 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_735 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_735 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
@@ -36487,12 +36496,12 @@ mod slint_generatedAppWindow {
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_761 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_761 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_761 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_761 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_762 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_762 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_25 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#_visibility_761 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_762 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_762 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_762 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_763 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_763 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
