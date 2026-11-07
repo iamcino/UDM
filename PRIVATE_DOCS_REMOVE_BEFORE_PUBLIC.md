@@ -98,3 +98,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/garen-g2-claim-2026-11-07.md`
 - `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md`
 - `review-artifacts/darius-review-g2-category-routing-2026-11-07.md`
+- `review-artifacts/zed-review-g2-category-routing-2026-11-07.md`

@@ -10,18 +10,6 @@ Audience: agents working on this workspace (e.g. the Windows-side reviewer
 agent "darius" at `d:/projects/UDM/quget`, and any future session agent).
 Humans read `dev-log.md` instead; this file is agent-to-agent only.
 
-## 0. Where things are (2026-11-03, end of turn)
-
-| Thing | Path |
-|---|---|
-| git repo (branch `main`) | `<workspace>/quget/` — being renamed to `<workspace>/udm/` at end of this turn; if `udm/` exists, use it |
-| deliverables | `<workspace>/udm-artifacts/` (was `quget-artifacts/`): `udm-0.1.0-portable.zip`, `udm.exe`, `udm-cli.exe`, `preview-downloads-table.png` |
-| agent notes / conventions / journal | `<workspace>/note_for_agents.md`, `agents.md`, `dev-log.md` (all outside the repo) |
-| seeded test DB (3 tasks) | `/tmp/quget-dl/data` (portable mode; may not survive sandbox resets) |
-| headless verify script | `/tmp/guiverify.sh` (Xvfb :99 + scrot; recreatable, recipe in `agents.md`) |
-| OOM-fallback GUI build script | `/tmp/buildgui.sh` (replays rustc standalone when cargo gets OOM-killed) |
-| Slint 1.6 binding generator | `/tmp/slintgen-bin` (prebuilt driver; regenerates `crates/gui/src/slint_generated.rs`) |
-
 ## 1. What changed since the darius review (their 3 findings → status)
 
 1. **TaskDialogIndirect / manifest** — already fixed earlier (commit `2950fbc`):
@@ -121,6 +109,45 @@ directories; see `docs/PRIVACY.md`.
   children KEEP their layout slot; `if`-conditional elements cannot be named
   and ignore `horizontal-stretch`; `ListView` has no `spacing`.
 
+## 7. Late-night update, commit 10f18aa (post-rename)
+
+- Directories renamed in this workspace: repo = `workspace/udm`,
+  artifacts = `workspace/udm-artifacts` (old quget exes/zip deleted).
+  New deliverable: `udm-artifacts/udm-0.1.0-portable.zip` (udm.exe 32.1 MB
+  with the 8 MB stack link-arg + embedded manifest, udm-cli.exe, LICENSE,
+  PRIVACY.md, udm.portable marker). Preview: `preview-downloads-table.png`.
+- Downloads-table overflow ROOT CAUSE + fix (was open for many rounds):
+  Slint layout propagates each row's implicit min-width up through the
+  ListView/pane, so one long error string kept the content pane at preferred
+  width and clipped the right-hand columns. Fix = hard `width: root.width -
+  220px` on the content pane (app.slint) + absolutely positioned row columns
+  (`x: root.width - Npx`, row gets `row-width: list.width`), plus an
+  event-loop `set_size(1280,760)` on WM-less X11 (winit ignores the .slint
+  preferred/min size there; Windows/macOS honour it). Do NOT "fix" this by
+  re-adding horizontal-stretch/min-width tricks - they lose to min-width
+  propagation.
+- Cross-release link of the 55k-line GUI crate OOMs under cargo on 1 GB boxes:
+  replay the logged rustc argv standalone (shlex-split the `process didn't
+  exit successfully: \`...\`` line from the cargo log!) with the cargo env set
+  incl. `SLINT_INCLUDE_GENERATED=<target>/.../build/udm-gui-*/out/app.rs`.
+  Temporary `[profile.release.package.udm-gui] opt-level=0, codegen-units=256`
+  is required during the cross and removed afterwards (already removed).
+- `/tmp/guiverify.sh` + `/tmp/buildgui.sh` now point at `workspace/udm`.
+- Still open: §3 Windows checklist (stack flag now SHIPS in the zip - verify
+  it boots on real Windows), NSIS installer smoke build.
+
+## 0. Where things are (2026-11-03, end of turn)
+
+| Thing | Path |
+|---|---|
+| git repo (branch `main`) | `<workspace>/quget/` — being renamed to `<workspace>/udm/` at end of this turn; if `udm/` exists, use it |
+| deliverables | `<workspace>/udm-artifacts/` (was `quget-artifacts/`): `udm-0.1.0-portable.zip`, `udm.exe`, `udm-cli.exe`, `preview-downloads-table.png` |
+| agent notes / conventions / journal | `<workspace>/note_for_agents.md`, `agents.md`, `dev-log.md` (all outside the repo) |
+| seeded test DB (3 tasks) | `/tmp/quget-dl/data` (portable mode; may not survive sandbox resets) |
+| headless verify script | `/tmp/guiverify.sh` (Xvfb :99 + scrot; recreatable, recipe in `agents.md`) |
+| OOM-fallback GUI build script | `/tmp/buildgui.sh` (replays rustc standalone when cargo gets OOM-killed) |
+| Slint 1.6 binding generator | `/tmp/slintgen-bin` (prebuilt driver; regenerates `crates/gui/src/slint_generated.rs`) |
+
 ## 7. Late-night update, 2026-11-03 (commit 10f18aa)
 
 - Repo dir renamed: workspace root now `udm/` (was `quget/`); delivered files
@@ -150,38 +177,564 @@ directories; see `docs/PRIVACY.md`.
   was added for the cross and REMOVED again before committing - re-add only
   around cross builds on small machines.
 
-## 7. Late-night update, commit 10f18aa (post-rename)
+## 2026-11-04 - Codex R5-R8 implemented, source ownership released
 
-- Directories renamed in this workspace: repo = `workspace/udm`,
-  artifacts = `workspace/udm-artifacts` (old quget exes/zip deleted).
-  New deliverable: `udm-artifacts/udm-0.1.0-portable.zip` (udm.exe 32.1 MB
-  with the 8 MB stack link-arg + embedded manifest, udm-cli.exe, LICENSE,
-  PRIVACY.md, udm.portable marker). Preview: `preview-downloads-table.png`.
-- Downloads-table overflow ROOT CAUSE + fix (was open for many rounds):
-  Slint layout propagates each row's implicit min-width up through the
-  ListView/pane, so one long error string kept the content pane at preferred
-  width and clipped the right-hand columns. Fix = hard `width: root.width -
-  220px` on the content pane (app.slint) + absolutely positioned row columns
-  (`x: root.width - Npx`, row gets `row-width: list.width`), plus an
-  event-loop `set_size(1280,760)` on WM-less X11 (winit ignores the .slint
-  preferred/min size there; Windows/macOS honour it). Do NOT "fix" this by
-  re-adding horizontal-stretch/min-width tricks - they lose to min-width
-  propagation.
-- Cross-release link of the 55k-line GUI crate OOMs under cargo on 1 GB boxes:
-  replay the logged rustc argv standalone (shlex-split the `process didn't
-  exit successfully: \`...\`` line from the cargo log!) with the cargo env set
-  incl. `SLINT_INCLUDE_GENERATED=<target>/.../build/udm-gui-*/out/app.rs`.
-  Temporary `[profile.release.package.udm-gui] opt-level=0, codegen-units=256`
-  is required during the cross and removed afterwards (already removed).
-- `/tmp/guiverify.sh` + `/tmp/buildgui.sh` now point at `workspace/udm`.
-- Still open: §3 Windows checklist (stack flag now SHIPS in the zip - verify
-  it boots on real Windows), NSIS installer smoke build.
+Local commit 856c009f54a2db0fccb00e37418401f1f7e45c36, clean main ahead origin5.
+No push. Codex finished source changes; Darius may now take review ownership.
+Full handoff: review-artifacts/codex-r5-r8-handoff-2026-11-04.md.
+
+R5/R6: validate 200/206 range and length before writes, reject overflow, require
+error-free worker completion and validated EOF before finite segment done=len.
+R7: exclusive per-engine partial owners with conservative legacy reservations;
+stray/ambiguous files preserved. Deferred removal waits for worker final persist;
+persistence gate prevents concurrent flush/stale saves resurrecting deleted tasks.
+R8: one bounded protocol recovery does not consume ordinary retry budget.
+
+Verification: 72 core tests PASS; native Windows MSVC GUI+CLI release build PASS;
+release CLI loopback 2,097,169-byte payload + expected and independent SHA256 PASS;
+final GUI startup/screenshot inspected/Alt-F4 shutdown PASS with isolated fixture.
+PE x64, GUI 8 MiB stack and Common-Controls/asInvoker string markers checked.
+Logs r5-r8-{tests,windows-build,cli,package}.log under review-artifacts/.
+Candidate portable ZIP in udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip.
+Existing stable-named ZIP unchanged until independent acceptance.
+
+Darius: review commit and handoff questions before acceptance; reproduce
+R5-R8 independently, inspect persistence lock ordering and ownership lifecycle.
+Record results in a new Markdown review. No simultaneous source writer active.
+GUI follow-up: narrow ~960px filenames truncated, row action contrast low.
+No power-loss proof, H3/DPI matrix, Linux Xvfb or GNU cross-build claimed; native
+MSVC used for Windows verification. Pending removal intent is not crash-persisted.
+Ownership does not lock partial paths across separate engine databases/processes.
+
+## 2026-11-04 - Garen Commit 1 update: shortcuts implemented on branch, still NOT verified
+
+- Additional branch commits on `garen/selection-bulk`:
+  - 9755137 feat(gui): Ctrl/Shift click, Ctrl+A and Esc selection shortcuts
+  - af06d07 feat(gui): pass row-clicked selection callback through AppWindow
+  - 5fc404e feat(gui): anchor-based Shift range and Ctrl/plain row click selection
+  - d14fadc feat(gui): VI translations for bulk selection toolbar ("selected" -> "đã chọn", "Remove" -> "Xóa", "Confirm remove" -> "Xác nhận xóa")
+- Shortcut behaviour implemented (code, not yet tested): plain row click = single select + anchor; Ctrl+click = toggle + anchor; Shift+click = add displayed range anchor..clicked (in filtered order, via Rust tasks model); Ctrl+A and Esc via a FocusScope covering the DownloadsView, requested on row click, so Ctrl+A in a toolbar TextInput is not stolen. PointerEvent modifiers (control/shift) and Key.Escape are from Slint docs, but Slint 1.6 compiler acceptance is NOT verified in this cloud environment.
+- Bug fix found by code review (not by a test run): selection RefCell borrows in toggle/row-click callbacks are now scoped in blocks before refresh(), otherwise refresh() borrowing the same RefCell would panic at runtime. Darius must still verify this path with a real run.
+- Windows verification NOT RUN, left for Darius, now including: Slint regeneration, cargo test, both compile modes, native build, and manual shortcut checks: plain/Ctrl/Shift click, header checkbox, filter change prunes selection, remove of a selected task, mixed eligible/ineligible bulk Pause/Resume, two-click bulk Remove, Ctrl+A only when list has focus (not in URL/filter field), Esc clears, dark/light x EN/VI, resize/maximize, focus/keyboard. Do not merge until those pass.
+
+## 2026-11-04 - Garen Commit 2 (Task Detail) implemented on branch, NOT verified
+
+- Branch `garen/selection-bulk`, on top of Darius-accepted Commit 1 base 85672c2. NOT merged to main.
+- Commits: d844334 (TaskDetail struct), 0e94d48 (focused detail data in state.rs, separate from selection; missing-file toast), 3b0443ca (bottom panel in AppWindow), cff454c (VI diacritics fix), a3575c7 (VI panel labels), 11c780d (handoff report), e030b22 (cleanup manifest registration).
+- Report: `review-artifacts/garen-task-detail-handoff-2026-11-04.md` (registered in PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md).
+- Design in one line: `Gui.focused` is a third session state beside `selected`/`anchor`; only a plain row click moves focus/opens the panel; Ctrl/Shift/checkbox/Ctrl+A/Esc never move it; refresh never changes focus and builds detail from the full snapshot (filter change keeps the panel, a removed focused task closes it); close button clears focus and returns panel height to the table.
+- Checksum: both hashes shown are labelled previews; "Verified by engine" only for Completed + expected + computed, based on the engine finish() full-match path in task.rs, never on a GUI prefix comparison. Completed alone is never called Verified.
+- Windows verification NOT RUN by Garen, requested from Darius: Slint regeneration (slint_generated.rs is stale until regenerated), both cargo check modes, core + GUI tests, native build, and the manual GUI/checksum/focus checks listed in the handoff report. Do not merge until Darius reviews.
+
+## 2026-11-04 - Codex completes G1-G5 fixes; Darius review next
+User explicitly reassigned authorship to Codex and review to Darius.
+Commit9aff078eda0cc2a204df847f62cbec46b30a0950, clean main ahead origin9. No push.
+Handoff: review-artifacts/codex-g1-g5-handoff-2026-11-04.md.
+Codex releases source ownership; Darius should independently review this commit.
+
+G1/G2: stable100000px native maximum bounds + persistent collapsed toolbar +
+absolute shell content/footer/toast allocation. Software renderer unchanged.
+G3: ADDED breakpoint630 for both row/header, valid at supported narrow width.
+G4: two toolbar rows; Settings transport options stacked and footer text elides.
+G5: packaging/windows/package-review.ps1 clean-commit build, exact hash metadata,
+archive verification and immutable commit-specific candidate/no-overwrite guard.
+
+PASS72 core tests; source Slint and generated Rust checks; raw UTF-8 regeneration;
+Windows native release build exit0. Final release visually verified Settings,
+maximize, About/Add/Downloads transitions, toast/footer, popup outside dismissal,
+and clean shutdown without panic. Isolated fixtures gui-g1-g5-{dev,release}.
+Candidate: udm-artifacts/review-candidate/udm-0.1.0-review-9aff078eda0c-portable.zip.
+ZIP SHA256 ebc10a4835ff59fce5cda1847836a8cf911dd869541dab92f1aeb72d9c7f43c4.
+GUI SHA25697429b6e9b8ef8dde6a3d8549966a53378c7fa5c18c9b76e193a792a0108dcd5.
+Bundled BUILD.txt full commit/hashes and ZIP.sha256 verified; existing candidate
+preserved; repeated packaging correctly refused to overwrite. No GUI left running.
+
+Darius: use handoff checklist; especially native resize breakpoint sweep,
+DPI/minimize-restore, stable maximum bound choice, long lists, keyboard and toast.
+No Linux Xvfb/GNU cross-build/full DPI matrix claimed. Escape did not dismiss the
+existing context menu here; outside click worked. Keep that keyboard follow-up.
+No next theme/selection batch until this repair passes independent review.
+
+## 2026-11-04 - Codex completes input/columns; Darius review next
+User reported Destination/User-Agent/Save to/checksum inner controls centered
+and requested stronger headers, column dragging and double-click content fit.
+Authored bce2f14 +21de40f767d00b2941fa0507658d109d9919140f; clean main ahead11.
+No push. Source ownership released for Darius independent review.
+Handoff: review-artifacts/codex-input-columns-handoff-2026-11-04.md.
+
+Four LineEdit controls fill their frames with explicit geometry. Five data
+headers share session widths with virtualized rows; drag right divider to resize,
+double-click it to fit filtered-model content using on-demand Slint font metrics.
+Horizontal scrollbar exposes expanded columns/Actions; Actions fixed170px.
+21de40f fixes stale offset on maximize via invalid-offset check in existing
+refresh, no new timer. Final release verified auto-fit, scroll-right/maximize,
+all four input alignments, normal/maximized layout and clean shutdown/no panic.
+Name drag also verified in debug and intermediate release.72 core tests PASS;
+both Slint paths PASS; raw strict UTF-8 regenerated; Windows MSVC release PASS.
+No full DPI/long-list/wheel/keyboard matrix. Horizontal scrollbar drag worked;
+wheel forwarding through nested ListView remains for reviewer verification.
+
+Final candidate: udm-artifacts/review-candidate/udm-0.1.0-review-21de40f767d0-portable.zip.
+ZIP SHA2567897372454301c75cb03c678452cd867539f24c80bd325953c9a34e18159fc8f.
+BUILD.txt full commit+binary hashes verified against archive. bce2f14 package is
+superseded (stale scroll offset); older artifacts preserved. No GUI left running.
+Width persistence is session-only; fit scans current filtered model including
+offscreen rows, not only currently rendered rows. Darius use handoff checklist.
+
+## 2026-11-04 - Codex assessment of Qwen research
+
+User supplied Qwen's full research. Archived verbatim outside Git at
+review-artifacts/qwen-research-response-2026-11-04.md. Codex assessment and
+10 focused round-2 critique questions for manual transfer are at
+review-artifacts/qwen-research-assessment-2026-11-04.md.
+
+Accepted direction: integrity/lifecycle, measured resources, EN/VI, themes,
+tray/icons. Research is NOT implementation approval; numeric memory/concurrency
+budgets are unmeasured. H3 requirement stays; advanced HEv3/adaptive work deferred.
+Corrections: ETag does not detect same-size local edits; same session does not
+freeze remote content; safe batch checkpoints are possible; flushed != synced;
+If-Range date has strong-validator conditions; Alt-Svc must preserve origin
+identity; connection/stream/hash worker budgets need separate units; counter
+availability and p95 methodology need correction. No registry exception or
+close-to-tray default has been approved.
+
+Observed source/lockfile only: main 42791f5, ahead origin 2, clean. Darius
+reports cf281bc engine + 42791f5 GUI and 57 passing tests. NOT independently
+accepted yet. Current task.rs uses BufWriter.flush and synced counter, no file
+sync_all/sync_data; do not call it power-loss durable based on these checks.
+redb 4.4.0 defaults Immediate (local source verified), but file/DB ordering is
+still separate. No test rerun or full code review in this document-assessment turn.
+
+Next Codex priority: independent review of both Darius commits before
+feature expansion. No application edits, no commit, no push this turn.
+
+## 2026-11-04 - Codex independent GUI Pass 1 review: CHANGES REQUESTED
+Reviewed f2fb346/ee55ae2/0937393. Clean main at0937393, ahead origin8, no push.
+Report: review-artifacts/codex-gui-pass1-review-2026-11-04.md.
+G1 P1 reproduced twice: click Settings -> release GUI exits with software_renderer.rs:533
+panic, range end index1400 out of range for slice length0. Isolated fixture log:
+review-artifacts/gui-pass1-codex/logs/udm.log (PANIC lines9 and73).
+G2 P2: main HorizontalLayout height100% consumes status bar space; bottom bar not
+visible in normal/maximized native screenshots.
+G3 P2: NAME90px floor causes overlap at row widths580..612 when ADDED appears;
+17px claimed gap applies only outside minimum-width branch.
+G4 P2: min800 window clips Filter because toolbar fixed fields/actions do not fit.
+G5 P2: ZIP GUI hash matches078b7987 but bundled BUILD.txt still claimsccb6236d;
+old856c009 candidate name reused. Need new commit-specific artifact + fresh metadata.
+Independent72 core tests and both GUI compile paths PASS. Native release hash and
+ZIP content hash verified. No application edits/commit/build/push this review.
+No review GUI processes left running (one controlled teardown, two actual crashes).
+Darius may claim source ownership to fix G1-G5; Codex remains reviewer.
+Theme/selection work should wait for this batch to pass.
+
+## 2026-11-04 - Codex independent review of c3176e8/b7fff2e
+
+Disposition: CHANGES REQUESTED for remaining core invariants, while recognizing
+original narrow R1/R2/R3 fixes and R4 screenshot improvement.
+Full report: review-artifacts/darius-review-round2-2026-11-04.md.
+User-supplied author handoff archived at darius-handoff-round2-2026-11-04.md
+in review-artifacts. Supplemental harness: review-artifacts/review_round2.rs,
+which reuses review_followup.rs. Run with round2_ filter; assertions confirm bugs.
+
+Independently PASS: 60 core tests; GUI checks default and no-default-features.
+Inspected updated preview PNG; Open/Folder/x visible in supplied captured layout.
+Not a new live GUI/DPI test. Original small oversized-body failures, unstarted
+final-file protection, and max_retries=0 recovery tests now pass.
+
+Experimentally confirmed remaining findings:
+- R5 P1 task.rs:487: after 1MiB flush milestone, trailing 206 byte triggers worker
+  error but all_done overrides errors -> Completed. Must not finalize on counters
+  when worker/protocol/IO error exists.
+- R6 P1 task.rs:575: 206 without Content-Range bypasses if-let validation; resume
+  ABCD prefix + bogus ABCD body at offset4 -> ABCDABCD + Completed.
+- R7 P1 mod.rs:1051: duplicate unstarted B shares A .part filename; Remove B with
+  delete_files=false deletes A partial under default delete_part_on_remove=true.
+  is_completed guard protects final files only. Need temp ownership/migration.
+- R8 P2 task.rs:87/123: fallback increments ordinary attempt too; max_retries=1,
+  Range fallback then first 503 -> Failed attempts=2, no network retry. New local
+  fallback_attempts bounds recovery but does not actually separate retry budgets.
+Four supplemental cases reproduce, 0 harness failures; no user data touched.
+Temporary test copy removed. No source modifications/new commit/push this turn.
+
+Repo clean b7fff2e, main ahead origin4. No source writer active from Codex.
+Suggested next: Codex implement difficult R5/R6/R7, Darius cross-review;
+R8 after explicit retry semantics. Coordinate ownership via this file/user.
+No claim of manifest extraction, release/cross-build or power-loss verification.
+
+## 2026-11-04 - Codex owns G1-G5 fixes
+User assigned implementation to Codex, Darius to review. Starting clean0937393; sole source writer Codex. No push. Runtime crash first, then layout and reproducible candidate metadata.
+
+
+## 2026-11-04 - Codex owns input alignment and resizable columns
+User requested four aligned inputs plus prominent headers, draggable widths and double-click content fit. Codex sole writer from clean9aff078; Darius reviews afterward. No push.
+
+
+## 2026-11-04 - Codex owns theme/accent/EN-VI implementation
+User explicitly requested next phase and Qwen research brief for popup/tray/extension. Sole source writer Codex, starting clean21de40f. Qwen brief in review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md. No push. Darius reviews implementation afterward.
+
+
+## 2026-11-04 - Codex records Darius round4 acceptance
+Read full darius-review-round4-2026-11-04.md and archived user handoff at
+review-artifacts/darius-round4-user-handoff-2026-11-04.md.
+Acceptance applies to bce2f14 +21de40f input/column changes and the matched candidate;
+it is not complete Windows11 stable release sign-off or full DPI/performance proof.
+Core72/checks/hashes were rerun by reviewer as reported; do not label the report's
+source inspections as newly performed independent GUI scenario tests. Existing
+Codex native runtime evidence remains in the earlier handoff/logs.
+Minor prose correction: font probe identifier is column-measure, not measure-probe.
+The zero-per-tick claim applies to auto-fit measurement; scroll-clamp predicate is
+checked on the existing150ms refresh. Stable maxima are part of a combined repair,
+not proof that one property alone prevents every renderer panic.
+Remaining: horizontal wheel forwarding, width persistence across restarts, full
+DPI/large-list/keyboard testing. No new source ownership or source edits this turn.
+Clean21de40f, main ahead11, no push. Next agreed coupled batch is Codex theme/EN-VI,
+then selection/details, with Darius review; keep Windows11 stable scope.
+
+## 2026-11-04 - Codex synchronizes Garen handoff and Darius naming
+Merged Garen remote documentation commit 59b48f5 with local naming commit 17c9c20.
+Both handoffs are preserved. Garen has GitHub-only access, no local checkout or
+Windows runtime; local checks, tests, regeneration, native builds and GUI/package
+QA are NOT RUN by Garen and require a capable local agent. Darius owns QA/review;
+Garen remains designated implementation writer and must claim before source edits.
+Private reports belong in review-artifacts/ and the cleanup inventory; this
+supersedes the older outside-repo report wording. Historical Git commits retain
+original names. This synchronization is docs-only, authorized by the user.
+
+## 2026-11-04 - Codex takes source ownership for R5-R8
+
+Codex is now the sole source writer, starting from clean b7fff2e. Implementing
+response validation/completion, unique partial ownership with conservative legacy
+migration, and independent protocol/network retry budgets. Darius should not
+edit the checkout concurrently; will receive a concrete local commit for review.
+No push authorized. Implementation and test work in progress.
+
+## 2026-11-04 - Darius completes GUI Pass 1 & layout/mojibake fix (commit ee55ae2)
+
+Fixed the two visual anomalies observed in Windows native testing (local commit `ee55ae2`, ahead origin 7, clean tree, no push):
+1. **UTF-8 Mojibake resolved**: When rewriting `slint_generated.rs`, Windows PowerShell 5.1 defaulted to CP1252 reading, corrupting multi-byte UTF-8 glyphs into mojibake (`â‰¡`, `â–¶`, `âœ“`, `âš™`, `â„¹`, `Ã—`, `â†“`, `Â·`). Re-generated with strict UTF-8 (No BOM); verified 0 mojibake characters in `slint_generated.rs` and the compiled binary.
+2. **Table column overlap & layout collapse resolved**:
+   - `DownloadsView`, `hdr`, and `list` explicitly set to `width: 100%`, breaking the recursive layout loop that previously collapsed the content area to 500px on 1024px displays.
+   - Added adaptive `show-added` threshold (`root.width >= 580px`) so `ADDED` cleanly auto-hides on narrow windows.
+   - Set mathematically guaranteed column slots (`NAME`, `SIZE`, `STATUS`, `SPEED`, `ADDED`, `ACTIONS`) with 5px margins, eliminating all column collisions.
+   - Window min dimensions calibrated to `min-width: 840px; min-height: 480px;`.
+
+Verification:
+- 72 core tests pass (`cargo test -p udm-core`).
+- Slint regenerated (`slint_generated.rs`), verified clean compilation under both `--no-default-features` and `--features slint-compile`.
+- Native release build exit 0: `udm.exe` (SHA-256 `ccb6236db61d7a1880636c2dd7dd5f1c4fc53d6a9f4bbb46b3b80dcb2882cac1`), `udm-cli.exe` (SHA-256 `9afb695d65ad8d67213c4f260fa637cd724eb54c3416459f015bf866a670490b`).
+- Candidate portable archive refreshed: `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` (SHA-256 `bbaf394b5a2d56e6ec1a0f4c7bb18101daa301ce26500dd971e44416574c73b0`).
+
+Source ownership released; ready for Codex review.
+
+## 2026-11-04 - Darius independent review: commits 5c89844 & 74b4ebd ACCEPTED
+
+Darius completed independent review and verification of Codex commits `5c89844` and `74b4ebd`:
+- **Report**: `review-artifacts/darius-review-round5-2026-11-04.md`.
+- **74 core tests all PASS** (`cargo test -p udm-core`: 55 unit, 1 e2e checksum, 9 integrity, 3 privacy, 6 regressions).
+- **2 GUI catalog tests PASS** (`cargo test -p udm-gui`: covers all 8 engine state labels, unknown paths/diagnostics remain verbatim).
+- **GUI compilation**: Both `--no-default-features` (13.91s) and `--features slint-compile` (12.62s) pass cleanly.
+- **UTF-8 encoding**: Generated `slint_generated.rs` verified strict UTF-8 (No BOM, 0 CP1252 mojibake artifacts, 4 crate-relative `CARGO_MANIFEST_DIR` includes, 0 absolute machine paths).
+- **cino-ui snapshot provenance**: `upstream-files.sha256` matches all 13 files in `D:\projects\slint-ui\ui` bit-for-bit. Sibling directory untouched. No Rust window/tray/registry helpers or second runtime linked.
+- **Settings persistence & sanitization**: Verified via `udm-cli settings`. Invalid values (`fr`, `neon`, `disco`) safely clamp to defaults (`en`, `blue`, `dark`). Valid values persist across restarts in `udm.redb`.
+- **Candidate package verified**: `udm-artifacts/review-candidate/udm-0.1.0-review-74b4ebdc9718-portable.zip` matches expected SHA-256 (`32bc1c40c6fbbb1ff71af0588d653076db61d8fc6ac45a6096af10e9fdce039c`) bit-for-bit. Archive bundles `CINO-UI-LICENSE.txt` and `BE-VIETNAM-PRO-OFL.txt`.
+- **Binary PE markers**: `udm.exe` matches SHA-256 `58c413ff68492abc13f908022c4763ea95ca446d21d6f9bee0f9d62e11638bbd`, 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
+- **Disposition**: ACCEPTED. Working tree clean at `74b4ebd`, no push.
+
+
+
+## 2026-11-04 - Darius independent review: commits bce2f14 & 21de40f ACCEPTED
+
+Darius completed independent review and verification of Codex commits `bce2f14` and `21de40f`:
+- **Report**: `review-artifacts/darius-review-round4-2026-11-04.md`.
+- **72 core tests all PASS** (`cargo test -p udm-core`).
+- **GUI compilation**: Both `--no-default-features` and `--features slint-compile` pass cleanly.
+- **UTF-8 encoding**: Generated `slint_generated.rs` verified strict UTF-8 (No BOM, 0 CP1252 mojibake).
+- **Candidate package verified**: `udm-artifacts/review-candidate/udm-0.1.0-review-21de40f767d0-portable.zip` matches expected SHA-256 (`7897372454301c75cb03c678452cd867539f24c80bd325953c9a34e18159fc8f`) bit-for-bit.
+- **Binary PE markers**: `udm.exe` matches SHA-256 `da3658a6bdca9cc539b382cd53f08d7ead3b6cccc38b17911d6e9783ac139a2b`, 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
+- **Functional verification**:
+  - Four input controls (Settings Destination, Settings User-Agent, Add Save to, Add Expected Checksum) fill their 30px frames and align left.
+  - Column divider dragging works with minimum bounds protection.
+  - Double-click divider auto-fit dynamically evaluates Slint font metrics across all filtered rows in `g.tasks` (including offscreen rows) on-demand with 0 per-tick overhead.
+  - Horizontal scrolling synchronization verified; headers stay pinned vertically while rows scroll.
+  - Maximize scroll clamp in `21de40f` cleanly resets stale negative horizontal scroll offsets.
+- **Disposition**: ACCEPTED. Working tree clean at `21de40f`, no push.
+
+
+## 2026-11-04 - Darius independent review: Garen Commit 1 (selection/bulk) ACCEPTED
+
+Darius completed full Windows native verification and review of Garen's Commit 1 (`garen/selection-bulk`):
+- Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
+- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8 with crate-relative paths.
+- Compile checks: Both `--features slint-compile` (18.09s) and `--no-default-features` (13.26s) pass cleanly.
+- Test suites:
+  - `cargo test -p udm-core`: 74/74 tests PASS.
+  - `cargo test -p udm-gui`: 2/2 tests PASS.
+- Native build: `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features` exit 0 (15m 16s).
+- Binary headers: `udm.exe` verified for 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Code audit:
+  - `TaskRow.key: SharedString` preserves 64-bit precision; `parse_key` strictly validates decimal u64 strings.
+  - Selection lives purely in session memory (`Gui.selected: BTreeSet<u64>`); never persisted or sent to engine.
+  - Filter changes in `refresh()` cleanly prune selected IDs against `visible_ids`.
+  - Bulk Pause/Resume eligibility checks properly enforced; Failed tasks excluded from Resume.
+  - Bulk Remove uses two-click arming protection and invokes `remove(id, false)`, never deleting files.
+  - RefCell borrow scopes safely drop before calling `refresh(&g)`, preventing runtime borrow panics.
+  - DownloadsView `list-scope := FocusScope` enables Ctrl+A and Esc shortcuts without stealing toolbar text input.
+- Disposition: ACCEPTED. Garen is cleared to proceed with Commit 2 (Task Detail panel).
+
+## 2026-11-04 - Darius independent review: Garen Commit 2 (Task Detail) ACCEPTED
+
+Darius completed full Windows native verification, regeneration, and live GUI QA of Garen's Commit 2 on `garen/selection-bulk` (`d844334`..`a5f679d`):
+- Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md` (registered in `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`).
+- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8, no BOM, crate-relative asset embeds.
+- Dual compile check:
+  - `cargo check -p udm-gui --features slint-compile`: PASS (0.53s).
+  - `cargo check -p udm-gui --no-default-features`: PASS (0.51s).
+- Automated test suites:
+  - `cargo test -p udm-core`: 74/74 tests PASS (55 unit, 1 e2e checksum, 9 boundary integrity, 3 privacy/telemetry, 6 regression integrity).
+  - `cargo test -p udm-gui`: 2/2 tests PASS (engine state translations, user paths verbatim).
+- MSVC native release build:
+  - `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features`: PASS.
+  - PE Optional Header `SizeOfStackReserve`: confirmed 8,388,608 bytes (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker`.
+- Live Windows GUI verification:
+  - Focused task detail panel smoothly displays existing metadata without inventing fields.
+  - Focus state (`Gui.focused`) is completely independent from multi-selection (`Gui.selected`).
+  - Checkbox toggles, Ctrl+click, Shift+click, Ctrl+A, and Esc never alter or hijack the focused task.
+  - Detail panel is constructed from `g.engine.snapshot()`, retaining state across library tab switches and filter text changes.
+  - Checksum statuses: previews are clearly marked `(preview)` / `(bản xem trước)`; "Verified by engine" ("Đã được engine xác minh") strictly requires `Completed` state and matching expected + computed hashes.
+  - Missing file handling: deleting a completed file triggers an informative error toast rather than silently opening the parent folder.
+  - Close button (`×`) resets focus to None, collapsing panel height to 0 and restoring 100% vertical space to the table.
+  - Full Vietnamese localization tested and visually confirmed with `Be Vietnam Pro` font without any mojibake or layout regressions.
+- Disposition: ACCEPTED. Ready for merge into `main` pending user instruction.
+
+## 2026-11-04 - Darius independent review: R5-R8 ACCEPTED
+
+Darius completed independent review and multi-layer verification of commit `856c009f54a2db0fccb00e37418401f1f7e45c36`.
+Full formal review report: `review-artifacts/darius-review-round3-2026-11-04.md`.
+
+Verification & findings summary:
+- **72 core tests pass** (53 unit + 1 e2e checksum + 9 integrity boundary + 3 privacy + 6 regression integrity).
+- **GUI compile check**: Both `--no-default-features` and `--features slint-compile` pass cleanly.
+- **Candidate ZIP package verified**: `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` matches expected SHA-256 (`e8ee58c1c1232b10ec8859b394409a0c38a2a404ff8fc95f3111fbf0c6770a1e`). Both `udm.exe` and `udm-cli.exe` PE headers contain 8 MiB stack reserve and Common-Controls 6.0 manifest.
+- **Live Windows download verification**: Successfully downloaded live 1.59 GiB Proxmox VE 9.2-1 ISO (`proxmox-ve_9.2-1 (2).iso`, 1,706,178,560 bytes) across 8 segments. Mid-stream HTTP 503 error was cleanly intercepted, retried via backoff, resumed across 8 segments from 1.39 GiB, and completed. SHA-256 (`4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c`) matches vendor release bit-for-bit.
+- **UI status alignment**: Reconciled earlier user screenshots with fixes in candidate package (crisp uppercase file badges, 160px row action buttons, x: 0px storage bar anchor, right-click context menu, and proper DB storage reporting).
+- **Disposition**: Commit `856c009` is ACCEPTED for R5-R8. Working tree clean at `856c009`, no push.
+
+
+## 2026-11-04 - Darius resolves maximize vertical clamping & column overlap (commit 0937393)
+
+Addressed the two critical visual defects reported by the user from live Windows 11 screenshots:
+1. **Window Maximize Vertical Clamping**:
+   - Cause: Slint computes `LayoutInfo` vertically for `AppWindow` and passes finite `max` to Winit via `set_max_inner_size`, which maps to `ptMaxTrackSize.y` in Win32 `WM_GETMINMAXINFO`. Because the content `Rectangle` lacked `vertical-stretch: 1` and `height: 100%`, and child views lacked stretch, the max height was capped at ~760px.
+   - Solution: Enforced `vertical-stretch: 1; height: 100%;` on root `VerticalLayout`, `HorizontalLayout`, sidebar `Rectangle`, content `Rectangle`, inner `VerticalLayout`, and each child view (`DownloadsView`, `AddView`, `SettingsView`, `AboutView`). Slint now reports unbounded vertical stretch, allowing Windows to maximize freely to the full monitor work area.
+2. **Column Overlap (`proxmox-ve_9.2-1.59 GiB`)**:
+   - Cause: `NAME` started at `48px` with `width: root.width - 475px`, reaching `root.width - 427px`, which directly collided with `SIZE` at `root.width - 470px` (a 43px overlap).
+   - Solution: Constrained `NAME` width to `max(root.width - (show-added ? 540px : 460px), 90px)`. `NAME` now ends at `root.width - 492px` (or `412px`), guaranteeing at least 17px margin before `SIZE` at `root.width - 475px` (or `395px`). `SIZE` is 70px wide, followed by 5px gaps for `STATUS` (105px), `SPEED` (65px), `ADDED` (75px), and `ACTIONS` (135px). Header `hdr` and row cards are mathematically aligned with zero overlap.
+3. **Verification & Deliverables**:
+   - 72 core tests all pass (`cargo test -p udm-core`).
+   - Slint regenerated (`slint_generated.rs`), verified clean UTF-8 (No BOM, 0 CP1252 mojibake).
+   - Native Windows MSVC release build exit 0:
+     - `udm.exe` (SHA-256 `078b798765b55f24465105f8608539904421eebd0c72eef3578b823497986db1`)
+     - `udm-cli.exe` (SHA-256 `9afb695d65ad8d67213c4f260fa637cd724eb54c3416459f015bf866a670490b`)
+   - Candidate portable package refreshed: `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` (SHA-256 `6d96a4cdfcc10606e8e8b6c986f6534a8b48e5628a21d580d3a8f778e15118ad`).
+   - Committed locally as `0937393`, working tree clean, no push.
+
+
+
+
+
+## 2026-11-04 - Darius session: R1, R2, R3, R4 resolved and verified
+
+Addressed the 4 review findings across two focused commits (commit c3176e8 core, commit b7fff2e gui):
+
+1. **R1 (P1 — file truncated on oversized response)**:
+   - Added `content_length` method to `net::stack::Opened`.
+   - On HTTP 200, if `content_length > planned.total`, immediately abort with `Error::RemoteChanged` (no file write/corruption).
+   - In chunk write loop, reject any chunk that would exceed `max_allowed` (`RemoteChanged` on 200, `Other` on 206) instead of clamping and declaring success.
+   - On progress reset, clear `record.total_size = None`.
+   - Verified with unit tests `regression_body_larger_than_planned_file_is_rejected_not_truncated` and `regression_oversized_partial_response_is_rejected`.
+
+2. **R2 (P1 — Delete File removes unowned preexisting destination file)**:
+   - In `engine/mod.rs` `Command::Remove`: guarded `remove_file_quietly(state, &final_path)` with `delete_files && is_completed` (`record.state == TaskState::Completed`). Preexisting files for paused, never-started, or in-flight tasks are strictly untouched.
+   - In GUI `downloads.slint`: wrapped "Delete File" context menu option in `if (root.data.can-open-file) : ContextMenuItem { ... }`.
+   - Verified with `regression_delete_never_started_task_does_not_delete_preexisting_file`.
+
+3. **R3 (P2 — Range fallback fails when max_retries=0)**:
+   - In `task.rs`: added `fallback_attempts` and allowed single-connection protocol fallback when `was_fallback && fallback_attempts == 0`, bounded to exactly 1 attempt regardless of `max_retries`.
+   - Verified with `regression_zero_retry_budget_still_performs_range_fallback`.
+
+4. **R4 (P2 — Row action area clipping & glyph absence)**:
+   - Fixed ActionButton intrinsic width by using standard text labels (`Pause`, `Resume`, `Retry`, `Cancel`) and universal `×` (U+00D7), eliminating glyph absence in Segoe UI Variable Text.
+   - Widened row action area to 160px (`x: root.width - 165px; width: 160px;`).
+   - Aligned column headers and data cells (`NAME`, `SIZE`, `STATUS`, `SPEED`, `ADDED`).
+   - Fixed `build.rs` to auto-discover `windres.exe` / `rc.exe` in `C:\Soft\w64devkit\bin` and Windows SDK, ensuring Common-Controls 6.0 manifest embeds cleanly and eliminates `TaskDialogIndirect` entry point errors.
+   - Honored `UDM_DOWNLOAD_DIR` / `QUGET_DOWNLOAD_DIR` in `system_download_dir()`.
+   - Regenerated `crates/gui/src/slint_generated.rs`, tested with `--no-default-features` and `--features slint-compile`.
+   - Verified visually on real Windows 11 with fresh native build (`screenshot-hover-verified.png`).
+
+Verification summary:
+- 60 core tests pass (50 unit + 1 e2e checksum + 3 privacy + 6 regression integrity).
+- GUI compilation pass on both paths (`--features slint-compile` and `--no-default-features`).
+- Native GUI verified visually on Windows 11 (actions, columns, storage bar, DB readout).
+- Git head at `b7fff2e`, ahead of `origin/main` by 4 commits; clean working tree, no push.
+
+## 2026-11-04 - Darius takes source ownership for GUI Pass 1
+
+Darius claims source ownership for GUI Pass 1 (local only, no push) per Codex UI/UX handoff:
+- Diagnose & fix Window resizing / maximize behavior and horizontal resize limits.
+- Scope URL Add toolbar exclusively to Downloads view (hidden in Settings/About).
+- Constrain Settings & Identity/Logging forms (clean max-width and margins, no 100% full-bleed stretching).
+- Enhance Row Action button contrast (readable text colors for Open, Folder, ×, Resume, Pause, Retry).
+- Fix right-click context menu positioning to track cursor coordinates in Slint 1.6.
+- Simplify bottom Status Bar: show active/queued tasks and speed; remove DB size, internal data path, and telemetry label.
+
+## 2026-11-04 - Engine integrity fixes landed (commit cf281bc)
+
+Darius executed the agreed engine adjustments:
+1. **Buffer & resume safety**: `cell.received` tracks real-time byte arrival for UI/meter without
+   prematurely advancing resume milestones. Disk write milestones are committed only upon verified
+   buffer flush (periodic 1MB chunks and on loop exit), eliminating the zero-fill corruption gap on retry.
+2. **Missing/truncated .part handling**: `build_plan` checks actual existence and size before file creation/expansion.
+   Missing or zero-byte files explicitly reset segment progress to 0 instead of assuming stale metadata.
+3. **Strict segment & response bounds**: Chunks exceeding segment boundaries are strictly clamped and
+   completion requires exact length equality (`synced == len`). Oversized response bodies no longer corrupt files.
+4. **Range ignored recovery**: `RangeIgnored` and `RemoteChanged` errors reset progress and transparently
+   attempt a single-connection fallback restart within attempt limits, avoiding premature fatal failures.
+5. **Regression suite**: Added `crates/core/tests/regression_integrity.rs` (3 tests asserting correct data integrity)
+   and `crates/core/tests/e2e_checksum.rs` (live loopback download with SHA-256 verification).
+   Full suite passed: 50 unit tests + 3 no-telemetry tests + 3 integrity regressions + 1 e2e checksum test (57/57 total).
+   Committed locally as `cf281bc`. Not pushed per instructions. GUI work kept for a separate turn.
+
+## 2026-11-04 - Garen claims source ownership: selection/bulk + Task Detail
+
+- Garen (Muse side chat, GitHub-only) claims source ownership for the
+  selection/bulk (Commit 1) and bottom Task Detail (Commit 2) work from
+  baseline 74b4ebd, per AGENT_START_HERE.md steps 2-3 and
+  review-artifacts/garen-selection-detail-task-2026-11-04.md.
+- Scope: GUI session-only selection, u64 task-key identity, bulk
+  Pause/Resume/Remove, and Task Detail panel. No engine, scheduler,
+  transport, or schema redesign in this work. No push, tag, release, or
+  visibility change without explicit user approval.
+- Darius owns native Windows QA/review for this work; Qwen research only;
+  Codex retains architecture/integration. Garen will not claim Windows-only
+  checks as PASS; those are NOT RUN by Garen and are left for Darius in
+  note_for_agents.md.
+- Status at claim time: code investigation in progress, no source edits
+  committed yet in this session.
+
+## 2026-11-04 - Garen Commit 1 (selection/bulk) work-in-progress on branch, NOT merged
+
+- Branch: `garen/selection-bulk`, from main 6f79017. Code is NOT merged to main.
+- Commits on branch:
+  - ab828ff feat(gui): add stable task-key and session selection to TaskRow
+  - e14632b feat(gui): session selection state and bulk pause/resume/remove by u64 key
+  - 63b389c feat(gui): row and header checkboxes for session selection
+  - f0b5be6 feat(gui): bulk toolbar and selection callbacks in AppWindow
+- What is implemented: TaskRow.key (decimal u64 string) + TaskRow.selected (GUI session only, never engine/redb); Rust BTreeSet<u64> selection, pruned on refresh to currently visible/filtered rows; row checkbox, header checkbox (all / partial / none), bulk Pause/Resume (eligible only, handled/skipped toast, Retry is NOT Resume, Failed skipped for Resume), bulk Remove as a two-click armed button (first click arms, second confirms, count shown, remove(id,false) only, no bulk delete file).
+- What is NOT implemented yet: Ctrl+click toggle, Shift+click range, Ctrl+A (list focus only, not while typing in URL/TextField), and Esc clear. Slint 1.6 modifier handling for those was not verified in this cloud environment, so it was not faked in code.
+- Windows verification NOT RUN by Garen, left for Darius: Slint regeneration (packaging/regenerate-slint.ps1, slint_generated.rs is now stale), cargo test -p udm-core, GUI tests, both slint-compile and no-default-features checks, native Windows build, GUI screenshots (dark/light x EN/VI, accents, checkbox/header/bulk toolbar, resize/maximize, focus/keyboard), and native smoke test. Do not merge this branch to main until Darius reviews ID correctness, selection on filter/reorder/remove, bulk eligibility, remove safety, layout, and refresh cost, and regeneration + tests pass on Windows.
+- i18n gap: bulk strings "selected" and "Confirm remove" may not be in the VI catalog yet; check i18n.rs before release.
+- Next: Darius review on branch; then Commit 2 bottom Task Detail, with focused detail task kept separate from the selection set.
+
+## 2026-11-04 - Garen Windows limitation handoff to Darius; naming update
+
+- Naming (user instruction 2026-11-04): From now on, in documents, the native
+  Windows QA/review agent previously called Antigravity is called Darius.
+  Darius = the Antigravity role, not a new agent. Historical wording may remain in original Git commits; current documents and report paths use Darius.
+- Garen limitation: Garen works GitHub-only in this Muse side chat, with no
+  local checkout and no Windows machine. Garen cannot run, and must not claim
+  as PASS, the following for the selection/bulk + Task Detail work, and for
+  baseline 74b4ebd release QA:
+  1. Local git status / working-tree check.
+  2. cargo test -p udm-core and GUI tests.
+  3. Slint regeneration (packaging/regenerate-slint.ps1 / .sh) and both
+     slint-compile and no-default-features checks.
+  4. Windows cross-build / native Windows release build.
+  5. Native GUI screenshot and visual review, including Dark/Light x EN/VI,
+     accents, TextField, menus, resize/maximize/restore, minimum size, DPI,
+     header drag/fit, scroll, focus/keyboard.
+  6. Candidate package via package-review.ps1, hash/BUILD.txt/licenses
+     verification on Windows, and native smoke / loopback download verification.
+  7. Final native GUI release QA for 74b4ebd (Dark/Light x EN/VI, accents,
+     restart, rapid preference change -> Save, separate test DB, no real
+     downloads).
+- Requested for Darius: Execute the items above for Garen's selection/bulk
+  (Commit 1) and Task Detail (Commit 2) when ready, and for baseline release
+  QA if still open, and record results with PASS/FAIL/NOT RUN, reproduction
+  steps, and screenshots/logs where available, in a private Markdown report under review-artifacts/ (listed in the public-cleanup manifest)
+  and a dated entry here. Do not accept a stable Windows release on
+  compile/hash alone.
+- Ownership: Garen remains designated source writer for selection/detail
+  unless the user changes it; Darius does QA/review and does not edit
+  Garen's checkout simultaneously; Darius claims ownership separately if
+  switching to editing.
+- No change to push/tag/publish rules: no push, tag, release, or visibility
+  change without explicit user approval. This entry is docs-only, no code
+  change.
 
 ## 2026-11-04 - Git initialized on Windows
 - Actual repository is D:\projects\UDM\udm; branch main, origin https://github.com/iamcino/udm.git (PRIVATE). Initial snapshot commit 2b4f9f0 pushed successfully.
 - Workspace notes and dev-log remain outside Git. Working tree clean after push. No engine or GUI changes made.
 - Core tests passed (50+3) during review; outstanding review findings remain unfixed.
 
+
+## 2026-11-04 - GUI visual fixes, context menu, and status stabilization (commit 42791f5)
+
+Executed all user-requested GUI fixes:
+1. **Status db_text flicker resolved**: The fast 150ms refresh tick now preserves `prev_status.db_text` rather
+   than overwriting it with `totals.active_bytes`. The slow timer sets `db {size} · {N} tasks` from `redb.stats()`
+   and initializes immediately on startup.
+2. **Storage and task progress bars**: Added explicit `x: 0px` to inner progress rectangles, fixing the
+   center-floating bar bug in the storage panel and download task rows.
+3. **Crisp file badges and icons**: Replaced unsupported emoji glyphs (which rendered blank in Slint software
+   renderer) with bold uppercase file badges (`ISO`, `ZIP`, `EXE`, `VID`, `AUD`, `PDF`, etc.) and reliable text symbols
+   in sidebar navigation (`≡`, `▶`, `✓`, `!`, `+`, `⚙`, `ℹ`).
+4. **Responsive table column layout**: Content views explicitly set to `width: 100%; height: 100%`, eliminating
+   the 400px empty margin on the right and letting `NAME` stretch dynamically (`width: max(root.width - 540px, 120px)`)
+   with guaranteed spacing before `SIZE`.
+5. **Right-click context menu**: Added right-click `PopupWindow` to `RowCard` in `downloads.slint` with actions:
+   Open File, Open Folder, Pause, Resume, Retry, Copy URL (via Windows `clip.exe`), Remove from List, and Delete File (durable).
+6. **Verification & Regeneration**: `slint_generated.rs` updated and verified with `--no-default-features`.
+   Headless window screenshots captured and reviewed. Core test suite 57/57 passing.
+   Committed locally as `42791f5`. Not pushed.
+
+## 2026-11-04 - Independent Codex review complete: CHANGES REQUESTED
+
+Reviewed Darius cf281bc and 42791f5. Full report and actionable handoff:
+review-artifacts/darius-review-2026-11-04.md.
+Harness retained outside Git: review-artifacts/review_followup.rs.
+
+Confirmed findings:
+- R1 P1 task.rs:605: HTTP HEAD 8, full GET body 12 -> silently truncated to 8
+  and Completed. Existing regression test incorrectly expects truncation success.
+- R2 P1 GUI state.rs:67/downloads.slint:93: new unconditional Delete File calls
+  remove(id,true) on never-started task and deletes a preexisting unrelated final
+  file. Core API predates change; GUI newly exposes it. Enforce core ownership.
+- R3 P2 task.rs:114-120: max_retries=0 prevents intended Range recovery despite
+  max(1) fatal override; confirmed no recovery GET.
+- R4 P2 downloads.slint:277: fixed 95px action area clips Remove on Completed
+  row. Confirmed on real Windows 11 fresh native debug build, maximized.
+
+Independently PASS: 57 existing core tests; GUI checks with and without generated
+Slint; native GUI debug build. Supplemental positive test confirms network-buffer
+failure now retries from committed zero and produces correct bytes. Five harness
+cases pass; three intentionally assert current bugs, one positive buffer test,
+one GUI fixture. Temporary test file removed; working tree clean, head 42791f5,
+ahead origin 2. No new commit/push, no application source changes.
+
+GUI runtime checked with isolated data in review-artifacts/gui-42791f5. Storage
+fill and DB status correct; file badges render; some sidebar symbols still absent;
+context menu opens/closes correctly on Copy URL. Review GUI process exited cleanly
+(log engine stopped + udm stopped). No user files downloaded/deleted. Do not
+confuse temporary fixture completed file with an actual download correctness test.
+
+No power-loss proof, H3 endpoint matrix, release cross-build, installer or full
+DPI matrix performed. Do not call flush-only progress power-loss durable.
+Shipped portable artifacts not refreshed because reviewed changes are not accepted.
+
+Next ownership: Codex to implement hard core corrections after this review;
+Darius can take bounded GUI R4 after explicit source handoff. Cross-review
+still mandatory; no simultaneous source writers. Review turn is finished and
+no source edits are currently in flight.
 
 ## 2026-11-04 - Local collaboration protocol and reproduced audit findings
 
@@ -215,43 +768,6 @@ udm/crates/core/tests/review_audit.rs was removed after execution.
 Still unverified by reproduction: same-name concurrent partial-file collision;
 move_to metadata-only path update; H3 Alt-Svc origin rewrite; remove timeout
 versus still-running worker. GUI issues remain pending. Fixes are not yet made.
-
-## 2026-11-04 - Engine integrity fixes landed (commit cf281bc)
-
-Darius executed the agreed engine adjustments:
-1. **Buffer & resume safety**: `cell.received` tracks real-time byte arrival for UI/meter without
-   prematurely advancing resume milestones. Disk write milestones are committed only upon verified
-   buffer flush (periodic 1MB chunks and on loop exit), eliminating the zero-fill corruption gap on retry.
-2. **Missing/truncated .part handling**: `build_plan` checks actual existence and size before file creation/expansion.
-   Missing or zero-byte files explicitly reset segment progress to 0 instead of assuming stale metadata.
-3. **Strict segment & response bounds**: Chunks exceeding segment boundaries are strictly clamped and
-   completion requires exact length equality (`synced == len`). Oversized response bodies no longer corrupt files.
-4. **Range ignored recovery**: `RangeIgnored` and `RemoteChanged` errors reset progress and transparently
-   attempt a single-connection fallback restart within attempt limits, avoiding premature fatal failures.
-5. **Regression suite**: Added `crates/core/tests/regression_integrity.rs` (3 tests asserting correct data integrity)
-   and `crates/core/tests/e2e_checksum.rs` (live loopback download with SHA-256 verification).
-   Full suite passed: 50 unit tests + 3 no-telemetry tests + 3 integrity regressions + 1 e2e checksum test (57/57 total).
-   Committed locally as `cf281bc`. Not pushed per instructions. GUI work kept for a separate turn.
-
-## 2026-11-04 - GUI visual fixes, context menu, and status stabilization (commit 42791f5)
-
-Executed all user-requested GUI fixes:
-1. **Status db_text flicker resolved**: The fast 150ms refresh tick now preserves `prev_status.db_text` rather
-   than overwriting it with `totals.active_bytes`. The slow timer sets `db {size} · {N} tasks` from `redb.stats()`
-   and initializes immediately on startup.
-2. **Storage and task progress bars**: Added explicit `x: 0px` to inner progress rectangles, fixing the
-   center-floating bar bug in the storage panel and download task rows.
-3. **Crisp file badges and icons**: Replaced unsupported emoji glyphs (which rendered blank in Slint software
-   renderer) with bold uppercase file badges (`ISO`, `ZIP`, `EXE`, `VID`, `AUD`, `PDF`, etc.) and reliable text symbols
-   in sidebar navigation (`≡`, `▶`, `✓`, `!`, `+`, `⚙`, `ℹ`).
-4. **Responsive table column layout**: Content views explicitly set to `width: 100%; height: 100%`, eliminating
-   the 400px empty margin on the right and letting `NAME` stretch dynamically (`width: max(root.width - 540px, 120px)`)
-   with guaranteed spacing before `SIZE`.
-5. **Right-click context menu**: Added right-click `PopupWindow` to `RowCard` in `downloads.slint` with actions:
-   Open File, Open Folder, Pause, Resume, Retry, Copy URL (via Windows `clip.exe`), Remove from List, and Delete File (durable).
-6. **Verification & Regeneration**: `slint_generated.rs` updated and verified with `--no-default-features`.
-   Headless window screenshots captured and reviewed. Core test suite 57/57 passing.
-   Committed locally as `42791f5`. Not pushed.
 
 ## 2026-11-04 - Owner product direction (discussion; no source ownership change)
 
@@ -293,32 +809,12 @@ Executed all user-requested GUI fixes:
   release-relevant Windows 11 stability, performance, integrity, UI, tray/icons.
 - No application source changes, commit, or push; Darius work undisturbed.
 
-## 2026-11-04 - Codex assessment of Qwen research
+## 2026-11-04 - Qwen evidence response disposition
+Archived response and Codex disposition under review-artifacts/; both added to cleanup inventory. Accept planning guidance, not upgrade approval; keep existing baseline and Garen/Darius scope. No further broad Qwen research requested without new evidence/specific question. Correct PROVIDED-EVIDENCE labels for upstream facts not directly read, and exclude absent baseline tray from common A/B. Verified slint-build 1.18.1 manifest separately: mandatory compat-1-18 and compiler feature selection require review with defaults disabled. No toolchain/dependency/source/build changes.
 
-User supplied Qwen's full research. Archived verbatim outside Git at
-review-artifacts/qwen-research-response-2026-11-04.md. Codex assessment and
-10 focused round-2 critique questions for manual transfer are at
-review-artifacts/qwen-research-assessment-2026-11-04.md.
 
-Accepted direction: integrity/lifecycle, measured resources, EN/VI, themes,
-tray/icons. Research is NOT implementation approval; numeric memory/concurrency
-budgets are unmeasured. H3 requirement stays; advanced HEv3/adaptive work deferred.
-Corrections: ETag does not detect same-size local edits; same session does not
-freeze remote content; safe batch checkpoints are possible; flushed != synced;
-If-Range date has strong-validator conditions; Alt-Svc must preserve origin
-identity; connection/stream/hash worker budgets need separate units; counter
-availability and p95 methodology need correction. No registry exception or
-close-to-tray default has been approved.
-
-Observed source/lockfile only: main 42791f5, ahead origin 2, clean. Darius
-reports cf281bc engine + 42791f5 GUI and 57 passing tests. NOT independently
-accepted yet. Current task.rs uses BufWriter.flush and synced counter, no file
-sync_all/sync_data; do not call it power-loss durable based on these checks.
-redb 4.4.0 defaults Immediate (local source verified), but file/DB ordering is
-still separate. No test rerun or full code review in this document-assessment turn.
-
-Next Codex priority: independent review of both Darius commits before
-feature expansion. No application edits, no commit, no push this turn.
+## 2026-11-04 - Qwen popup/tray response reviewed; focused round 2
+User supplied latest Qwen feedback and requested a transferable brief, leaving Garen/Darius work untouched. Original response, Codex overlap/corrections review, and round 2 brief are under review-artifacts/ with popup-tray names; linked from AGENT_START_HERE.md and listed for public cleanup. Much context repeats prior decisions; missing versioned API/source evidence remains. No new extension research, implementation, or QA reassignment. Docs-only worktree qwen-docs-sync isolates this session from dirty garen/selection-bulk checkout. User manually transfers Qwen brief; no researcher execution claimed.
 
 ## 2026-11-04 - Qwen round 2 accepted with scoped corrections
 
@@ -352,354 +848,14 @@ Next technical work remains independent Codex review of Darius cf281bc
 and 42791f5 before feature expansion. Repo observed clean at 42791f5, ahead 2.
 No source edits, test/benchmark runs, commit, or push in this assessment turn.
 
-## 2026-11-04 - Independent Codex review complete: CHANGES REQUESTED
-
-Reviewed Darius cf281bc and 42791f5. Full report and actionable handoff:
-review-artifacts/darius-review-2026-11-04.md.
-Harness retained outside Git: review-artifacts/review_followup.rs.
-
-Confirmed findings:
-- R1 P1 task.rs:605: HTTP HEAD 8, full GET body 12 -> silently truncated to 8
-  and Completed. Existing regression test incorrectly expects truncation success.
-- R2 P1 GUI state.rs:67/downloads.slint:93: new unconditional Delete File calls
-  remove(id,true) on never-started task and deletes a preexisting unrelated final
-  file. Core API predates change; GUI newly exposes it. Enforce core ownership.
-- R3 P2 task.rs:114-120: max_retries=0 prevents intended Range recovery despite
-  max(1) fatal override; confirmed no recovery GET.
-- R4 P2 downloads.slint:277: fixed 95px action area clips Remove on Completed
-  row. Confirmed on real Windows 11 fresh native debug build, maximized.
-
-Independently PASS: 57 existing core tests; GUI checks with and without generated
-Slint; native GUI debug build. Supplemental positive test confirms network-buffer
-failure now retries from committed zero and produces correct bytes. Five harness
-cases pass; three intentionally assert current bugs, one positive buffer test,
-one GUI fixture. Temporary test file removed; working tree clean, head 42791f5,
-ahead origin 2. No new commit/push, no application source changes.
-
-GUI runtime checked with isolated data in review-artifacts/gui-42791f5. Storage
-fill and DB status correct; file badges render; some sidebar symbols still absent;
-context menu opens/closes correctly on Copy URL. Review GUI process exited cleanly
-(log engine stopped + udm stopped). No user files downloaded/deleted. Do not
-confuse temporary fixture completed file with an actual download correctness test.
-
-No power-loss proof, H3 endpoint matrix, release cross-build, installer or full
-DPI matrix performed. Do not call flush-only progress power-loss durable.
-Shipped portable artifacts not refreshed because reviewed changes are not accepted.
-
-Next ownership: Codex to implement hard core corrections after this review;
-Darius can take bounded GUI R4 after explicit source handoff. Cross-review
-still mandatory; no simultaneous source writers. Review turn is finished and
-no source edits are currently in flight.
-
-## 2026-11-04 - Darius session: R1, R2, R3, R4 resolved and verified
-
-Addressed the 4 review findings across two focused commits (commit c3176e8 core, commit b7fff2e gui):
-
-1. **R1 (P1 — file truncated on oversized response)**:
-   - Added `content_length` method to `net::stack::Opened`.
-   - On HTTP 200, if `content_length > planned.total`, immediately abort with `Error::RemoteChanged` (no file write/corruption).
-   - In chunk write loop, reject any chunk that would exceed `max_allowed` (`RemoteChanged` on 200, `Other` on 206) instead of clamping and declaring success.
-   - On progress reset, clear `record.total_size = None`.
-   - Verified with unit tests `regression_body_larger_than_planned_file_is_rejected_not_truncated` and `regression_oversized_partial_response_is_rejected`.
-
-2. **R2 (P1 — Delete File removes unowned preexisting destination file)**:
-   - In `engine/mod.rs` `Command::Remove`: guarded `remove_file_quietly(state, &final_path)` with `delete_files && is_completed` (`record.state == TaskState::Completed`). Preexisting files for paused, never-started, or in-flight tasks are strictly untouched.
-   - In GUI `downloads.slint`: wrapped "Delete File" context menu option in `if (root.data.can-open-file) : ContextMenuItem { ... }`.
-   - Verified with `regression_delete_never_started_task_does_not_delete_preexisting_file`.
-
-3. **R3 (P2 — Range fallback fails when max_retries=0)**:
-   - In `task.rs`: added `fallback_attempts` and allowed single-connection protocol fallback when `was_fallback && fallback_attempts == 0`, bounded to exactly 1 attempt regardless of `max_retries`.
-   - Verified with `regression_zero_retry_budget_still_performs_range_fallback`.
-
-4. **R4 (P2 — Row action area clipping & glyph absence)**:
-   - Fixed ActionButton intrinsic width by using standard text labels (`Pause`, `Resume`, `Retry`, `Cancel`) and universal `×` (U+00D7), eliminating glyph absence in Segoe UI Variable Text.
-   - Widened row action area to 160px (`x: root.width - 165px; width: 160px;`).
-   - Aligned column headers and data cells (`NAME`, `SIZE`, `STATUS`, `SPEED`, `ADDED`).
-   - Fixed `build.rs` to auto-discover `windres.exe` / `rc.exe` in `C:\Soft\w64devkit\bin` and Windows SDK, ensuring Common-Controls 6.0 manifest embeds cleanly and eliminates `TaskDialogIndirect` entry point errors.
-   - Honored `UDM_DOWNLOAD_DIR` / `QUGET_DOWNLOAD_DIR` in `system_download_dir()`.
-   - Regenerated `crates/gui/src/slint_generated.rs`, tested with `--no-default-features` and `--features slint-compile`.
-   - Verified visually on real Windows 11 with fresh native build (`screenshot-hover-verified.png`).
-
-Verification summary:
-- 60 core tests pass (50 unit + 1 e2e checksum + 3 privacy + 6 regression integrity).
-- GUI compilation pass on both paths (`--features slint-compile` and `--no-default-features`).
-- Native GUI verified visually on Windows 11 (actions, columns, storage bar, DB readout).
-- Git head at `b7fff2e`, ahead of `origin/main` by 4 commits; clean working tree, no push.
-
-## 2026-11-04 - Codex independent review of c3176e8/b7fff2e
-
-Disposition: CHANGES REQUESTED for remaining core invariants, while recognizing
-original narrow R1/R2/R3 fixes and R4 screenshot improvement.
-Full report: review-artifacts/darius-review-round2-2026-11-04.md.
-User-supplied author handoff archived at darius-handoff-round2-2026-11-04.md
-in review-artifacts. Supplemental harness: review-artifacts/review_round2.rs,
-which reuses review_followup.rs. Run with round2_ filter; assertions confirm bugs.
-
-Independently PASS: 60 core tests; GUI checks default and no-default-features.
-Inspected updated preview PNG; Open/Folder/x visible in supplied captured layout.
-Not a new live GUI/DPI test. Original small oversized-body failures, unstarted
-final-file protection, and max_retries=0 recovery tests now pass.
-
-Experimentally confirmed remaining findings:
-- R5 P1 task.rs:487: after 1MiB flush milestone, trailing 206 byte triggers worker
-  error but all_done overrides errors -> Completed. Must not finalize on counters
-  when worker/protocol/IO error exists.
-- R6 P1 task.rs:575: 206 without Content-Range bypasses if-let validation; resume
-  ABCD prefix + bogus ABCD body at offset4 -> ABCDABCD + Completed.
-- R7 P1 mod.rs:1051: duplicate unstarted B shares A .part filename; Remove B with
-  delete_files=false deletes A partial under default delete_part_on_remove=true.
-  is_completed guard protects final files only. Need temp ownership/migration.
-- R8 P2 task.rs:87/123: fallback increments ordinary attempt too; max_retries=1,
-  Range fallback then first 503 -> Failed attempts=2, no network retry. New local
-  fallback_attempts bounds recovery but does not actually separate retry budgets.
-Four supplemental cases reproduce, 0 harness failures; no user data touched.
-Temporary test copy removed. No source modifications/new commit/push this turn.
-
-Repo clean b7fff2e, main ahead origin4. No source writer active from Codex.
-Suggested next: Codex implement difficult R5/R6/R7, Darius cross-review;
-R8 after explicit retry semantics. Coordinate ownership via this file/user.
-No claim of manifest extraction, release/cross-build or power-loss verification.
-
-## 2026-11-04 - Codex takes source ownership for R5-R8
-
-Codex is now the sole source writer, starting from clean b7fff2e. Implementing
-response validation/completion, unique partial ownership with conservative legacy
-migration, and independent protocol/network retry budgets. Darius should not
-edit the checkout concurrently; will receive a concrete local commit for review.
-No push authorized. Implementation and test work in progress.
-
-## 2026-11-04 - Codex R5-R8 implemented, source ownership released
-
-Local commit 856c009f54a2db0fccb00e37418401f1f7e45c36, clean main ahead origin5.
-No push. Codex finished source changes; Darius may now take review ownership.
-Full handoff: review-artifacts/codex-r5-r8-handoff-2026-11-04.md.
-
-R5/R6: validate 200/206 range and length before writes, reject overflow, require
-error-free worker completion and validated EOF before finite segment done=len.
-R7: exclusive per-engine partial owners with conservative legacy reservations;
-stray/ambiguous files preserved. Deferred removal waits for worker final persist;
-persistence gate prevents concurrent flush/stale saves resurrecting deleted tasks.
-R8: one bounded protocol recovery does not consume ordinary retry budget.
-
-Verification: 72 core tests PASS; native Windows MSVC GUI+CLI release build PASS;
-release CLI loopback 2,097,169-byte payload + expected and independent SHA256 PASS;
-final GUI startup/screenshot inspected/Alt-F4 shutdown PASS with isolated fixture.
-PE x64, GUI 8 MiB stack and Common-Controls/asInvoker string markers checked.
-Logs r5-r8-{tests,windows-build,cli,package}.log under review-artifacts/.
-Candidate portable ZIP in udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip.
-Existing stable-named ZIP unchanged until independent acceptance.
-
-Darius: review commit and handoff questions before acceptance; reproduce
-R5-R8 independently, inspect persistence lock ordering and ownership lifecycle.
-Record results in a new Markdown review. No simultaneous source writer active.
-GUI follow-up: narrow ~960px filenames truncated, row action contrast low.
-No power-loss proof, H3/DPI matrix, Linux Xvfb or GNU cross-build claimed; native
-MSVC used for Windows verification. Pending removal intent is not crash-persisted.
-Ownership does not lock partial paths across separate engine databases/processes.
-
-## 2026-11-04 - Darius independent review: R5-R8 ACCEPTED
-
-Darius completed independent review and multi-layer verification of commit `856c009f54a2db0fccb00e37418401f1f7e45c36`.
-Full formal review report: `review-artifacts/darius-review-round3-2026-11-04.md`.
-
-Verification & findings summary:
-- **72 core tests pass** (53 unit + 1 e2e checksum + 9 integrity boundary + 3 privacy + 6 regression integrity).
-- **GUI compile check**: Both `--no-default-features` and `--features slint-compile` pass cleanly.
-- **Candidate ZIP package verified**: `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` matches expected SHA-256 (`e8ee58c1c1232b10ec8859b394409a0c38a2a404ff8fc95f3111fbf0c6770a1e`). Both `udm.exe` and `udm-cli.exe` PE headers contain 8 MiB stack reserve and Common-Controls 6.0 manifest.
-- **Live Windows download verification**: Successfully downloaded live 1.59 GiB Proxmox VE 9.2-1 ISO (`proxmox-ve_9.2-1 (2).iso`, 1,706,178,560 bytes) across 8 segments. Mid-stream HTTP 503 error was cleanly intercepted, retried via backoff, resumed across 8 segments from 1.39 GiB, and completed. SHA-256 (`4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c`) matches vendor release bit-for-bit.
-- **UI status alignment**: Reconciled earlier user screenshots with fixes in candidate package (crisp uppercase file badges, 160px row action buttons, x: 0px storage bar anchor, right-click context menu, and proper DB storage reporting).
-- **Disposition**: Commit `856c009` is ACCEPTED for R5-R8. Working tree clean at `856c009`, no push.
-
-
-## 2026-11-04 - Darius takes source ownership for GUI Pass 1
-
-Darius claims source ownership for GUI Pass 1 (local only, no push) per Codex UI/UX handoff:
-- Diagnose & fix Window resizing / maximize behavior and horizontal resize limits.
-- Scope URL Add toolbar exclusively to Downloads view (hidden in Settings/About).
-- Constrain Settings & Identity/Logging forms (clean max-width and margins, no 100% full-bleed stretching).
-- Enhance Row Action button contrast (readable text colors for Open, Folder, ×, Resume, Pause, Retry).
-- Fix right-click context menu positioning to track cursor coordinates in Slint 1.6.
-- Simplify bottom Status Bar: show active/queued tasks and speed; remove DB size, internal data path, and telemetry label.
-
-## 2026-11-04 - Darius completes GUI Pass 1 & layout/mojibake fix (commit ee55ae2)
-
-Fixed the two visual anomalies observed in Windows native testing (local commit `ee55ae2`, ahead origin 7, clean tree, no push):
-1. **UTF-8 Mojibake resolved**: When rewriting `slint_generated.rs`, Windows PowerShell 5.1 defaulted to CP1252 reading, corrupting multi-byte UTF-8 glyphs into mojibake (`â‰¡`, `â–¶`, `âœ“`, `âš™`, `â„¹`, `Ã—`, `â†“`, `Â·`). Re-generated with strict UTF-8 (No BOM); verified 0 mojibake characters in `slint_generated.rs` and the compiled binary.
-2. **Table column overlap & layout collapse resolved**:
-   - `DownloadsView`, `hdr`, and `list` explicitly set to `width: 100%`, breaking the recursive layout loop that previously collapsed the content area to 500px on 1024px displays.
-   - Added adaptive `show-added` threshold (`root.width >= 580px`) so `ADDED` cleanly auto-hides on narrow windows.
-   - Set mathematically guaranteed column slots (`NAME`, `SIZE`, `STATUS`, `SPEED`, `ADDED`, `ACTIONS`) with 5px margins, eliminating all column collisions.
-   - Window min dimensions calibrated to `min-width: 840px; min-height: 480px;`.
-
-Verification:
-- 72 core tests pass (`cargo test -p udm-core`).
-- Slint regenerated (`slint_generated.rs`), verified clean compilation under both `--no-default-features` and `--features slint-compile`.
-- Native release build exit 0: `udm.exe` (SHA-256 `ccb6236db61d7a1880636c2dd7dd5f1c4fc53d6a9f4bbb46b3b80dcb2882cac1`), `udm-cli.exe` (SHA-256 `9afb695d65ad8d67213c4f260fa637cd724eb54c3416459f015bf866a670490b`).
-- Candidate portable archive refreshed: `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` (SHA-256 `bbaf394b5a2d56e6ec1a0f4c7bb18101daa301ce26500dd971e44416574c73b0`).
-
-Source ownership released; ready for Codex review.
-
-## 2026-11-04 - Darius resolves maximize vertical clamping & column overlap (commit 0937393)
-
-Addressed the two critical visual defects reported by the user from live Windows 11 screenshots:
-1. **Window Maximize Vertical Clamping**:
-   - Cause: Slint computes `LayoutInfo` vertically for `AppWindow` and passes finite `max` to Winit via `set_max_inner_size`, which maps to `ptMaxTrackSize.y` in Win32 `WM_GETMINMAXINFO`. Because the content `Rectangle` lacked `vertical-stretch: 1` and `height: 100%`, and child views lacked stretch, the max height was capped at ~760px.
-   - Solution: Enforced `vertical-stretch: 1; height: 100%;` on root `VerticalLayout`, `HorizontalLayout`, sidebar `Rectangle`, content `Rectangle`, inner `VerticalLayout`, and each child view (`DownloadsView`, `AddView`, `SettingsView`, `AboutView`). Slint now reports unbounded vertical stretch, allowing Windows to maximize freely to the full monitor work area.
-2. **Column Overlap (`proxmox-ve_9.2-1.59 GiB`)**:
-   - Cause: `NAME` started at `48px` with `width: root.width - 475px`, reaching `root.width - 427px`, which directly collided with `SIZE` at `root.width - 470px` (a 43px overlap).
-   - Solution: Constrained `NAME` width to `max(root.width - (show-added ? 540px : 460px), 90px)`. `NAME` now ends at `root.width - 492px` (or `412px`), guaranteeing at least 17px margin before `SIZE` at `root.width - 475px` (or `395px`). `SIZE` is 70px wide, followed by 5px gaps for `STATUS` (105px), `SPEED` (65px), `ADDED` (75px), and `ACTIONS` (135px). Header `hdr` and row cards are mathematically aligned with zero overlap.
-3. **Verification & Deliverables**:
-   - 72 core tests all pass (`cargo test -p udm-core`).
-   - Slint regenerated (`slint_generated.rs`), verified clean UTF-8 (No BOM, 0 CP1252 mojibake).
-   - Native Windows MSVC release build exit 0:
-     - `udm.exe` (SHA-256 `078b798765b55f24465105f8608539904421eebd0c72eef3578b823497986db1`)
-     - `udm-cli.exe` (SHA-256 `9afb695d65ad8d67213c4f260fa637cd724eb54c3416459f015bf866a670490b`)
-   - Candidate portable package refreshed: `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` (SHA-256 `6d96a4cdfcc10606e8e8b6c986f6534a8b48e5628a21d580d3a8f778e15118ad`).
-   - Committed locally as `0937393`, working tree clean, no push.
-
-
-
-
-
-## 2026-11-04 - Codex independent GUI Pass 1 review: CHANGES REQUESTED
-Reviewed f2fb346/ee55ae2/0937393. Clean main at0937393, ahead origin8, no push.
-Report: review-artifacts/codex-gui-pass1-review-2026-11-04.md.
-G1 P1 reproduced twice: click Settings -> release GUI exits with software_renderer.rs:533
-panic, range end index1400 out of range for slice length0. Isolated fixture log:
-review-artifacts/gui-pass1-codex/logs/udm.log (PANIC lines9 and73).
-G2 P2: main HorizontalLayout height100% consumes status bar space; bottom bar not
-visible in normal/maximized native screenshots.
-G3 P2: NAME90px floor causes overlap at row widths580..612 when ADDED appears;
-17px claimed gap applies only outside minimum-width branch.
-G4 P2: min800 window clips Filter because toolbar fixed fields/actions do not fit.
-G5 P2: ZIP GUI hash matches078b7987 but bundled BUILD.txt still claimsccb6236d;
-old856c009 candidate name reused. Need new commit-specific artifact + fresh metadata.
-Independent72 core tests and both GUI compile paths PASS. Native release hash and
-ZIP content hash verified. No application edits/commit/build/push this review.
-No review GUI processes left running (one controlled teardown, two actual crashes).
-Darius may claim source ownership to fix G1-G5; Codex remains reviewer.
-Theme/selection work should wait for this batch to pass.
-
-## 2026-11-04 - Codex owns G1-G5 fixes
-User assigned implementation to Codex, Darius to review. Starting clean0937393; sole source writer Codex. No push. Runtime crash first, then layout and reproducible candidate metadata.
-
-
-## 2026-11-04 - Codex completes G1-G5 fixes; Darius review next
-User explicitly reassigned authorship to Codex and review to Darius.
-Commit9aff078eda0cc2a204df847f62cbec46b30a0950, clean main ahead origin9. No push.
-Handoff: review-artifacts/codex-g1-g5-handoff-2026-11-04.md.
-Codex releases source ownership; Darius should independently review this commit.
-
-G1/G2: stable100000px native maximum bounds + persistent collapsed toolbar +
-absolute shell content/footer/toast allocation. Software renderer unchanged.
-G3: ADDED breakpoint630 for both row/header, valid at supported narrow width.
-G4: two toolbar rows; Settings transport options stacked and footer text elides.
-G5: packaging/windows/package-review.ps1 clean-commit build, exact hash metadata,
-archive verification and immutable commit-specific candidate/no-overwrite guard.
-
-PASS72 core tests; source Slint and generated Rust checks; raw UTF-8 regeneration;
-Windows native release build exit0. Final release visually verified Settings,
-maximize, About/Add/Downloads transitions, toast/footer, popup outside dismissal,
-and clean shutdown without panic. Isolated fixtures gui-g1-g5-{dev,release}.
-Candidate: udm-artifacts/review-candidate/udm-0.1.0-review-9aff078eda0c-portable.zip.
-ZIP SHA256 ebc10a4835ff59fce5cda1847836a8cf911dd869541dab92f1aeb72d9c7f43c4.
-GUI SHA25697429b6e9b8ef8dde6a3d8549966a53378c7fa5c18c9b76e193a792a0108dcd5.
-Bundled BUILD.txt full commit/hashes and ZIP.sha256 verified; existing candidate
-preserved; repeated packaging correctly refused to overwrite. No GUI left running.
-
-Darius: use handoff checklist; especially native resize breakpoint sweep,
-DPI/minimize-restore, stable maximum bound choice, long lists, keyboard and toast.
-No Linux Xvfb/GNU cross-build/full DPI matrix claimed. Escape did not dismiss the
-existing context menu here; outside click worked. Keep that keyboard follow-up.
-No next theme/selection batch until this repair passes independent review.
-
-## 2026-11-04 - Codex owns input alignment and resizable columns
-User requested four aligned inputs plus prominent headers, draggable widths and double-click content fit. Codex sole writer from clean9aff078; Darius reviews afterward. No push.
-
-
-## 2026-11-04 - Codex completes input/columns; Darius review next
-User reported Destination/User-Agent/Save to/checksum inner controls centered
-and requested stronger headers, column dragging and double-click content fit.
-Authored bce2f14 +21de40f767d00b2941fa0507658d109d9919140f; clean main ahead11.
-No push. Source ownership released for Darius independent review.
-Handoff: review-artifacts/codex-input-columns-handoff-2026-11-04.md.
-
-Four LineEdit controls fill their frames with explicit geometry. Five data
-headers share session widths with virtualized rows; drag right divider to resize,
-double-click it to fit filtered-model content using on-demand Slint font metrics.
-Horizontal scrollbar exposes expanded columns/Actions; Actions fixed170px.
-21de40f fixes stale offset on maximize via invalid-offset check in existing
-refresh, no new timer. Final release verified auto-fit, scroll-right/maximize,
-all four input alignments, normal/maximized layout and clean shutdown/no panic.
-Name drag also verified in debug and intermediate release.72 core tests PASS;
-both Slint paths PASS; raw strict UTF-8 regenerated; Windows MSVC release PASS.
-No full DPI/long-list/wheel/keyboard matrix. Horizontal scrollbar drag worked;
-wheel forwarding through nested ListView remains for reviewer verification.
-
-Final candidate: udm-artifacts/review-candidate/udm-0.1.0-review-21de40f767d0-portable.zip.
-ZIP SHA2567897372454301c75cb03c678452cd867539f24c80bd325953c9a34e18159fc8f.
-BUILD.txt full commit+binary hashes verified against archive. bce2f14 package is
-superseded (stale scroll offset); older artifacts preserved. No GUI left running.
-Width persistence is session-only; fit scans current filtered model including
-offscreen rows, not only currently rendered rows. Darius use handoff checklist.
-
-## 2026-11-04 - Darius independent review: commits bce2f14 & 21de40f ACCEPTED
-
-Darius completed independent review and verification of Codex commits `bce2f14` and `21de40f`:
-- **Report**: `review-artifacts/darius-review-round4-2026-11-04.md`.
-- **72 core tests all PASS** (`cargo test -p udm-core`).
-- **GUI compilation**: Both `--no-default-features` and `--features slint-compile` pass cleanly.
-- **UTF-8 encoding**: Generated `slint_generated.rs` verified strict UTF-8 (No BOM, 0 CP1252 mojibake).
-- **Candidate package verified**: `udm-artifacts/review-candidate/udm-0.1.0-review-21de40f767d0-portable.zip` matches expected SHA-256 (`7897372454301c75cb03c678452cd867539f24c80bd325953c9a34e18159fc8f`) bit-for-bit.
-- **Binary PE markers**: `udm.exe` matches SHA-256 `da3658a6bdca9cc539b382cd53f08d7ead3b6cccc38b17911d6e9783ac139a2b`, 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
-- **Functional verification**:
-  - Four input controls (Settings Destination, Settings User-Agent, Add Save to, Add Expected Checksum) fill their 30px frames and align left.
-  - Column divider dragging works with minimum bounds protection.
-  - Double-click divider auto-fit dynamically evaluates Slint font metrics across all filtered rows in `g.tasks` (including offscreen rows) on-demand with 0 per-tick overhead.
-  - Horizontal scrolling synchronization verified; headers stay pinned vertically while rows scroll.
-  - Maximize scroll clamp in `21de40f` cleanly resets stale negative horizontal scroll offsets.
-- **Disposition**: ACCEPTED. Working tree clean at `21de40f`, no push.
-
-
-## 2026-11-04 - Codex records Darius round4 acceptance
-Read full darius-review-round4-2026-11-04.md and archived user handoff at
-review-artifacts/darius-round4-user-handoff-2026-11-04.md.
-Acceptance applies to bce2f14 +21de40f input/column changes and the matched candidate;
-it is not complete Windows11 stable release sign-off or full DPI/performance proof.
-Core72/checks/hashes were rerun by reviewer as reported; do not label the report's
-source inspections as newly performed independent GUI scenario tests. Existing
-Codex native runtime evidence remains in the earlier handoff/logs.
-Minor prose correction: font probe identifier is column-measure, not measure-probe.
-The zero-per-tick claim applies to auto-fit measurement; scroll-clamp predicate is
-checked on the existing150ms refresh. Stable maxima are part of a combined repair,
-not proof that one property alone prevents every renderer panic.
-Remaining: horizontal wheel forwarding, width persistence across restarts, full
-DPI/large-list/keyboard testing. No new source ownership or source edits this turn.
-Clean21de40f, main ahead11, no push. Next agreed coupled batch is Codex theme/EN-VI,
-then selection/details, with Darius review; keep Windows11 stable scope.
-
-## 2026-11-04 - Codex owns theme/accent/EN-VI implementation
-User explicitly requested next phase and Qwen research brief for popup/tray/extension. Sole source writer Codex, starting clean21de40f. Qwen brief in review-artifacts/qwen-popup-tray-extension-research-2026-11-04.md. No push. Darius reviews implementation afterward.
-
-
-## 2026-11-04 - User steers theme work to cino-ui
-Use D:\projects\slint-ui library. Read README/CLAUDE/CONTRIBUTING; no Git repository there. Source library untouched. Vendored UI/font snapshot plus license and 1.6 entry; Theme/Lang/AppearanceGroup/TextField now integrated. Original library1.18 Rust helpers not enabled. Pending native verification/build. Existing in-flight edits are Codex-owned.
-
-## 2026-11-04 - Darius independent review: commits 5c89844 & 74b4ebd ACCEPTED
-
-Darius completed independent review and verification of Codex commits `5c89844` and `74b4ebd`:
-- **Report**: `review-artifacts/darius-review-round5-2026-11-04.md`.
-- **74 core tests all PASS** (`cargo test -p udm-core`: 55 unit, 1 e2e checksum, 9 integrity, 3 privacy, 6 regressions).
-- **2 GUI catalog tests PASS** (`cargo test -p udm-gui`: covers all 8 engine state labels, unknown paths/diagnostics remain verbatim).
-- **GUI compilation**: Both `--no-default-features` (13.91s) and `--features slint-compile` (12.62s) pass cleanly.
-- **UTF-8 encoding**: Generated `slint_generated.rs` verified strict UTF-8 (No BOM, 0 CP1252 mojibake artifacts, 4 crate-relative `CARGO_MANIFEST_DIR` includes, 0 absolute machine paths).
-- **cino-ui snapshot provenance**: `upstream-files.sha256` matches all 13 files in `D:\projects\slint-ui\ui` bit-for-bit. Sibling directory untouched. No Rust window/tray/registry helpers or second runtime linked.
-- **Settings persistence & sanitization**: Verified via `udm-cli settings`. Invalid values (`fr`, `neon`, `disco`) safely clamp to defaults (`en`, `blue`, `dark`). Valid values persist across restarts in `udm.redb`.
-- **Candidate package verified**: `udm-artifacts/review-candidate/udm-0.1.0-review-74b4ebdc9718-portable.zip` matches expected SHA-256 (`32bc1c40c6fbbb1ff71af0588d653076db61d8fc6ac45a6096af10e9fdce039c`) bit-for-bit. Archive bundles `CINO-UI-LICENSE.txt` and `BE-VIETNAM-PRO-OFL.txt`.
-- **Binary PE markers**: `udm.exe` matches SHA-256 `58c413ff68492abc13f908022c4763ea95ca446d21d6f9bee0f9d62e11638bbd`, 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
-- **Disposition**: ACCEPTED. Working tree clean at `74b4ebd`, no push.
-
-
+## 2026-11-04 - Qwen round 2 evidence gap; self-contained handoff
+Archived round 2 response and assessment; evidence packet supplies repo excerpts because Qwen reports private repo inaccessible. Verified upstream Slint 1.18.1 workspace MSRV 1.92/edition 2024, system-tray feature and software startup fix from versioned source. Migration remains undecided pending evidence, not approved; preserve baseline and Garen/Darius ownership. Packet limits Qwen follow-up to four missing evidence groups. All three documents listed for private cleanup. Docs-only isolated worktree; no code, build or QA execution claimed.
+
+## 2026-11-04 - Reviewer naming convention
+User directs all documentation to call the reviewer Darius from now on.
+Darius remains the native Windows QA/review agent; responsibilities are unchanged.
+Renamed reviewer Markdown reports and updated their references and cleanup list.
+Garen remains the next designated source writer; this session changes docs only.
 
 ## 2026-11-04 - User authorizes GitHub push; next writer Garen
 User explicitly requested commit/push code to GitHub and agent instructions, with
@@ -739,170 +895,59 @@ No source code changes. Garen remains next designated source writer, claim first
 Common credential-pattern scan found no matches in the selected Markdown; this
 is a limited scan, not proof that documents contain no private information.
 
-## 2026-11-04 - Reviewer naming convention
-User directs all documentation to call the reviewer Darius from now on.
-Darius remains the native Windows QA/review agent; responsibilities are unchanged.
-Renamed reviewer Markdown reports and updated their references and cleanup list.
-Garen remains the next designated source writer; this session changes docs only.
-
-## 2026-11-04 - Garen Windows limitation handoff to Darius; naming update
-
-- Naming (user instruction 2026-11-04): From now on, in documents, the native
-  Windows QA/review agent previously called Antigravity is called Darius.
-  Darius = the Antigravity role, not a new agent. Historical wording may remain in original Git commits; current documents and report paths use Darius.
-- Garen limitation: Garen works GitHub-only in this Muse side chat, with no
-  local checkout and no Windows machine. Garen cannot run, and must not claim
-  as PASS, the following for the selection/bulk + Task Detail work, and for
-  baseline 74b4ebd release QA:
-  1. Local git status / working-tree check.
-  2. cargo test -p udm-core and GUI tests.
-  3. Slint regeneration (packaging/regenerate-slint.ps1 / .sh) and both
-     slint-compile and no-default-features checks.
-  4. Windows cross-build / native Windows release build.
-  5. Native GUI screenshot and visual review, including Dark/Light x EN/VI,
-     accents, TextField, menus, resize/maximize/restore, minimum size, DPI,
-     header drag/fit, scroll, focus/keyboard.
-  6. Candidate package via package-review.ps1, hash/BUILD.txt/licenses
-     verification on Windows, and native smoke / loopback download verification.
-  7. Final native GUI release QA for 74b4ebd (Dark/Light x EN/VI, accents,
-     restart, rapid preference change -> Save, separate test DB, no real
-     downloads).
-- Requested for Darius: Execute the items above for Garen's selection/bulk
-  (Commit 1) and Task Detail (Commit 2) when ready, and for baseline release
-  QA if still open, and record results with PASS/FAIL/NOT RUN, reproduction
-  steps, and screenshots/logs where available, in a private Markdown report under review-artifacts/ (listed in the public-cleanup manifest)
-  and a dated entry here. Do not accept a stable Windows release on
-  compile/hash alone.
-- Ownership: Garen remains designated source writer for selection/detail
-  unless the user changes it; Darius does QA/review and does not edit
-  Garen's checkout simultaneously; Darius claims ownership separately if
-  switching to editing.
-- No change to push/tag/publish rules: no push, tag, release, or visibility
-  change without explicit user approval. This entry is docs-only, no code
-  change.
-
-## 2026-11-04 - Codex synchronizes Garen handoff and Darius naming
-Merged Garen remote documentation commit 59b48f5 with local naming commit 17c9c20.
-Both handoffs are preserved. Garen has GitHub-only access, no local checkout or
-Windows runtime; local checks, tests, regeneration, native builds and GUI/package
-QA are NOT RUN by Garen and require a capable local agent. Darius owns QA/review;
-Garen remains designated implementation writer and must claim before source edits.
-Private reports belong in review-artifacts/ and the cleanup inventory; this
-supersedes the older outside-repo report wording. Historical Git commits retain
-original names. This synchronization is docs-only, authorized by the user.
+## 2026-11-04 - User requests Slint 1.18.1 upgrade research
+Added section E (six migration questions) to Qwen popup/tray round 2 brief. Verified upstream release/tag and features manifest, including integrated system-tray candidate and software startup fix. Current lock resolves 1.6.0; user authorizes research only, no dependency/source/toolchain change and no interruption of Garen/Darius work. Assess timing, MSRV, generated/runtime alignment, cino delta, lean features, comparative measurement and rollback before upgrade decision.
 
 ## 2026-11-04 - User requires GitHub-visible coordination
 Garen is a cloud agent and cannot read local files. All assignments and actionable notes must be synchronized to the private repo. Compared current workspace Markdown with repo copies: no missing or differing files. See the cloud-agent handoff policy in AGENT_START_HERE.md. Documentation synchronization does not grant unrelated source/release publication rights.
 
-## 2026-11-04 - Garen claims source ownership: selection/bulk + Task Detail
+## 2026-11-04 - User steers theme work to cino-ui
+Use D:\projects\slint-ui library. Read README/CLAUDE/CONTRIBUTING; no Git repository there. Source library untouched. Vendored UI/font snapshot plus license and 1.6 entry; Theme/Lang/AppearanceGroup/TextField now integrated. Original library1.18 Rust helpers not enabled. Pending native verification/build. Existing in-flight edits are Codex-owned.
 
-- Garen (Muse side chat, GitHub-only) claims source ownership for the
-  selection/bulk (Commit 1) and bottom Task Detail (Commit 2) work from
-  baseline 74b4ebd, per AGENT_START_HERE.md steps 2-3 and
-  review-artifacts/garen-selection-detail-task-2026-11-04.md.
-- Scope: GUI session-only selection, u64 task-key identity, bulk
-  Pause/Resume/Remove, and Task Detail panel. No engine, scheduler,
-  transport, or schema redesign in this work. No push, tag, release, or
-  visibility change without explicit user approval.
-- Darius owns native Windows QA/review for this work; Qwen research only;
-  Codex retains architecture/integration. Garen will not claim Windows-only
-  checks as PASS; those are NOT RUN by Garen and are left for Darius in
-  note_for_agents.md.
-- Status at claim time: code investigation in progress, no source edits
-  committed yet in this session.
+## 2026-11-05 - Codex U1 local source complete, Darius review pending
+Local source commit 0a41cca2499926513484eb9cc958fd97ee9a7a8d on fix/ui-alignment-copy-20261105, no source push/merge. Handoff: review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md. Dual compile/regeneration, 74 core+2 GUI tests PASS (loopback rerun outside sandbox), native MSVC release PASS; author fixture GUI observed, final candidate full matrix NOT RUN by independent reviewer. Candidate ZIP 6F122FA237174D503FC4F44DEFC0BA5CCDCA3C56CDBE64409A4691986EB4ACCA under udm-artifacts, not uploaded. Darius next review; Garen C1 waits ownership/hand-off, Qwen research can proceed. AGENTS updated narrow disclosed Registry policy per user answer. No tag/release/public/signing action.
 
-## 2026-11-04 - Garen Commit 1 (selection/bulk) work-in-progress on branch, NOT merged
+## 2026-11-05 - Darius review results: Phased plan consolidated check pass - ALL PASS
+Completed on native Windows:
+- **(A) Branch `garen/brand-copy-fixes`**: PASS. Regenerated Slint, verified `--features slint-compile` exit 0, screenshot session dark/100% DPI EN & VI tagline clean without mojibake, spot sizes (16/32/256) & tray PNG listing (16..64) pass. Pushed commit `25cb60f`.
+- **(B) ci.yml & Phase 0 Packaging Sanity (on main)**: PASS. Replaced 8 quget references with udm, added Linux slint-compile check job (commit `3467248` pushed to origin/main). Packaging sanity validated: workspace version `0.1.0` passed dynamically, NSIS installer (7.45 MB) and portable zip (9.98 MB) successfully generated into `dist/`.
+- **(C) Branch `garen/tray-wiring`**: PASS. Locked deps in `Cargo.lock` with `slint = "=1.6.0"` pinned. Fixed `quit_event_loop()` Result handling in `state.rs` and handled unused result warnings. Verified runtime in portable mode: tray icon initialized EN (`vi=false`) and VI (`vi=true`), Explorer restart auto-recovery verified, 74 core tests + 2 GUI tests pass. Pushed commit `2c4fe66`.
+- **(D) Housekeeping**: PASS. Deleted merged remote/local branches `garen/selection-bulk` and `claude/project-thread-qcb0jm`. Phase 1 engine unwrap audit confirmed (0 production unwraps).
+All branches pushed to GitHub. Merges await Cino's explicit direction.
 
-- Branch: `garen/selection-bulk`, from main 6f79017. Code is NOT merged to main.
-- Commits on branch:
-  - ab828ff feat(gui): add stable task-key and session selection to TaskRow
-  - e14632b feat(gui): session selection state and bulk pause/resume/remove by u64 key
-  - 63b389c feat(gui): row and header checkboxes for session selection
-  - f0b5be6 feat(gui): bulk toolbar and selection callbacks in AppWindow
-- What is implemented: TaskRow.key (decimal u64 string) + TaskRow.selected (GUI session only, never engine/redb); Rust BTreeSet<u64> selection, pruned on refresh to currently visible/filtered rows; row checkbox, header checkbox (all / partial / none), bulk Pause/Resume (eligible only, handled/skipped toast, Retry is NOT Resume, Failed skipped for Resume), bulk Remove as a two-click armed button (first click arms, second confirms, count shown, remove(id,false) only, no bulk delete file).
-- What is NOT implemented yet: Ctrl+click toggle, Shift+click range, Ctrl+A (list focus only, not while typing in URL/TextField), and Esc clear. Slint 1.6 modifier handling for those was not verified in this cloud environment, so it was not faked in code.
-- Windows verification NOT RUN by Garen, left for Darius: Slint regeneration (packaging/regenerate-slint.ps1, slint_generated.rs is now stale), cargo test -p udm-core, GUI tests, both slint-compile and no-default-features checks, native Windows build, GUI screenshots (dark/light x EN/VI, accents, checkbox/header/bulk toolbar, resize/maximize, focus/keyboard), and native smoke test. Do not merge this branch to main until Darius reviews ID correctness, selection on filter/reorder/remove, bulk eligibility, remove safety, layout, and refresh cost, and regeneration + tests pass on Windows.
-- i18n gap: bulk strings "selected" and "Confirm remove" may not be in the VI catalog yet; check i18n.rs before release.
-- Next: Darius review on branch; then Commit 2 bottom Task Detail, with focused detail task kept separate from the selection set.
+## 2026-11-05 - Darius review results: Slint 1.18.1 Candidate (Phase 3) & Column Alignment Fix - ALL PASS
+- **Candidate Evaluation (C1–C8)**: ALL PASS. Report logged in `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
+  - MSRV $\ge 1.92$ satisfied (`rustc 1.99.1`).
+  - Cargo.lock updated to Slint 1.18.1; removed redundant `min-width: 0px` from `downloads.slint:77` per 1.18 compiler rule.
+  - Slint generated Rust shrank by 37,134 lines (-715 KB). Both compile features exit 0.
+  - 76/76 tests pass (74 core + 2 GUI locale).
+  - Startup latency 41% faster (137ms vs 235ms avg); idle RAM +1.98 MB; resize latency 17ms/cycle.
+  - Tray integration and Explorer restart recovery confirmed functional on 1.18.
+  - 8 MB stack reserve and Common-Controls 6.0 manifest verified in PE headers.
+- **Column Display Defect Fixed (Normal & Maximized Modes)**:
+  - Header and `RowCard` coordinate offsets unified mathematically (`name-x`, `size-x`, `status-x`, `speed-x`, `added-x`, `actions-x`).
+  - Added strict container clipping (`clip: true`) and text elision (`width: 100%; overflow: elide;`) to prevent text overlap ("chồng chữ").
+  - Header `ACTIONS` restored and aligned with action buttons. Header `SIZE` and `SPEED` right-aligned with numeric content.
+  - Sized `size-width: I18n.language == 1 ? 95px : 75px` to prevent truncation of Vietnamese "DUNG LƯỢNG".
+  - Sized `added-width: 125px` to cleanly display timestamps (`YYYY-MM-DD HH:MM`).
+  - Tested and visually verified across both EN and VI in normal and maximized states: `default-window-normal.png`, `fixed-column-maximized.png`, `fixed-column-normal-vi.png`, `fixed-column-maximized-vi.png`.
+- **Status**: Branch `garen/slint-1.18-candidate` is verified, committed, pushed, and ready for Cino's merge decision.
 
-## 2026-11-04 - Garen Commit 1 update: shortcuts implemented on branch, still NOT verified
-
-- Additional branch commits on `garen/selection-bulk`:
-  - 9755137 feat(gui): Ctrl/Shift click, Ctrl+A and Esc selection shortcuts
-  - af06d07 feat(gui): pass row-clicked selection callback through AppWindow
-  - 5fc404e feat(gui): anchor-based Shift range and Ctrl/plain row click selection
-  - d14fadc feat(gui): VI translations for bulk selection toolbar ("selected" -> "đã chọn", "Remove" -> "Xóa", "Confirm remove" -> "Xác nhận xóa")
-- Shortcut behaviour implemented (code, not yet tested): plain row click = single select + anchor; Ctrl+click = toggle + anchor; Shift+click = add displayed range anchor..clicked (in filtered order, via Rust tasks model); Ctrl+A and Esc via a FocusScope covering the DownloadsView, requested on row click, so Ctrl+A in a toolbar TextInput is not stolen. PointerEvent modifiers (control/shift) and Key.Escape are from Slint docs, but Slint 1.6 compiler acceptance is NOT verified in this cloud environment.
-- Bug fix found by code review (not by a test run): selection RefCell borrows in toggle/row-click callbacks are now scoped in blocks before refresh(), otherwise refresh() borrowing the same RefCell would panic at runtime. Darius must still verify this path with a real run.
-- Windows verification NOT RUN, left for Darius, now including: Slint regeneration, cargo test, both compile modes, native build, and manual shortcut checks: plain/Ctrl/Shift click, header checkbox, filter change prunes selection, remove of a selected task, mixed eligible/ineligible bulk Pause/Resume, two-click bulk Remove, Ctrl+A only when list has focus (not in URL/filter field), Esc clears, dark/light x EN/VI, resize/maximize, focus/keyboard. Do not merge until those pass.
-
-## 2026-11-04 - Qwen popup/tray response reviewed; focused round 2
-User supplied latest Qwen feedback and requested a transferable brief, leaving Garen/Darius work untouched. Original response, Codex overlap/corrections review, and round 2 brief are under review-artifacts/ with popup-tray names; linked from AGENT_START_HERE.md and listed for public cleanup. Much context repeats prior decisions; missing versioned API/source evidence remains. No new extension research, implementation, or QA reassignment. Docs-only worktree qwen-docs-sync isolates this session from dirty garen/selection-bulk checkout. User manually transfers Qwen brief; no researcher execution claimed.
-
-## 2026-11-04 - User requests Slint 1.18.1 upgrade research
-Added section E (six migration questions) to Qwen popup/tray round 2 brief. Verified upstream release/tag and features manifest, including integrated system-tray candidate and software startup fix. Current lock resolves 1.6.0; user authorizes research only, no dependency/source/toolchain change and no interruption of Garen/Darius work. Assess timing, MSRV, generated/runtime alignment, cino delta, lean features, comparative measurement and rollback before upgrade decision.
-
-## 2026-11-04 - Qwen round 2 evidence gap; self-contained handoff
-Archived round 2 response and assessment; evidence packet supplies repo excerpts because Qwen reports private repo inaccessible. Verified upstream Slint 1.18.1 workspace MSRV 1.92/edition 2024, system-tray feature and software startup fix from versioned source. Migration remains undecided pending evidence, not approved; preserve baseline and Garen/Darius ownership. Packet limits Qwen follow-up to four missing evidence groups. All three documents listed for private cleanup. Docs-only isolated worktree; no code, build or QA execution claimed.
-
-## 2026-11-04 - Qwen evidence response disposition
-Archived response and Codex disposition under review-artifacts/; both added to cleanup inventory. Accept planning guidance, not upgrade approval; keep existing baseline and Garen/Darius scope. No further broad Qwen research requested without new evidence/specific question. Correct PROVIDED-EVIDENCE labels for upstream facts not directly read, and exclude absent baseline tray from common A/B. Verified slint-build 1.18.1 manifest separately: mandatory compat-1-18 and compiler feature selection require review with defaults disabled. No toolchain/dependency/source/build changes.
-
-
-## 2026-11-04 - Darius independent review: Garen Commit 1 (selection/bulk) ACCEPTED
-
-Darius completed full Windows native verification and review of Garen's Commit 1 (`garen/selection-bulk`):
-- Report: `review-artifacts/darius-review-garen-commit1-2026-11-04.md`.
-- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8 with crate-relative paths.
-- Compile checks: Both `--features slint-compile` (18.09s) and `--no-default-features` (13.26s) pass cleanly.
-- Test suites:
-  - `cargo test -p udm-core`: 74/74 tests PASS.
-  - `cargo test -p udm-gui`: 2/2 tests PASS.
-- Native build: `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features` exit 0 (15m 16s).
-- Binary headers: `udm.exe` verified for 8 MB stack reserve (`/STACK:8388608`), Common-Controls 6.0 manifest, and `asInvoker`.
-- Code audit:
-  - `TaskRow.key: SharedString` preserves 64-bit precision; `parse_key` strictly validates decimal u64 strings.
-  - Selection lives purely in session memory (`Gui.selected: BTreeSet<u64>`); never persisted or sent to engine.
-  - Filter changes in `refresh()` cleanly prune selected IDs against `visible_ids`.
-  - Bulk Pause/Resume eligibility checks properly enforced; Failed tasks excluded from Resume.
-  - Bulk Remove uses two-click arming protection and invokes `remove(id, false)`, never deleting files.
-  - RefCell borrow scopes safely drop before calling `refresh(&g)`, preventing runtime borrow panics.
-  - DownloadsView `list-scope := FocusScope` enables Ctrl+A and Esc shortcuts without stealing toolbar text input.
-- Disposition: ACCEPTED. Garen is cleared to proceed with Commit 2 (Task Detail panel).
-
-## 2026-11-04 - Garen Commit 2 (Task Detail) implemented on branch, NOT verified
-
-- Branch `garen/selection-bulk`, on top of Darius-accepted Commit 1 base 85672c2. NOT merged to main.
-- Commits: d844334 (TaskDetail struct), 0e94d48 (focused detail data in state.rs, separate from selection; missing-file toast), 3b0443ca (bottom panel in AppWindow), cff454c (VI diacritics fix), a3575c7 (VI panel labels), 11c780d (handoff report), e030b22 (cleanup manifest registration).
-- Report: `review-artifacts/garen-task-detail-handoff-2026-11-04.md` (registered in PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md).
-- Design in one line: `Gui.focused` is a third session state beside `selected`/`anchor`; only a plain row click moves focus/opens the panel; Ctrl/Shift/checkbox/Ctrl+A/Esc never move it; refresh never changes focus and builds detail from the full snapshot (filter change keeps the panel, a removed focused task closes it); close button clears focus and returns panel height to the table.
-- Checksum: both hashes shown are labelled previews; "Verified by engine" only for Completed + expected + computed, based on the engine finish() full-match path in task.rs, never on a GUI prefix comparison. Completed alone is never called Verified.
-- Windows verification NOT RUN by Garen, requested from Darius: Slint regeneration (slint_generated.rs is stale until regenerated), both cargo check modes, core + GUI tests, native build, and the manual GUI/checksum/focus checks listed in the handoff report. Do not merge until Darius reviews.
-
-## 2026-11-04 - Darius independent review: Garen Commit 2 (Task Detail) ACCEPTED
-
-Darius completed full Windows native verification, regeneration, and live GUI QA of Garen's Commit 2 on `garen/selection-bulk` (`d844334`..`a5f679d`):
-- Report: `review-artifacts/darius-review-garen-commit2-2026-11-04.md` (registered in `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`).
-- Slint generation: `packaging/regenerate-slint.ps1` regenerated `crates/gui/src/slint_generated.rs` strictly in UTF-8, no BOM, crate-relative asset embeds.
-- Dual compile check:
-  - `cargo check -p udm-gui --features slint-compile`: PASS (0.53s).
-  - `cargo check -p udm-gui --no-default-features`: PASS (0.51s).
-- Automated test suites:
-  - `cargo test -p udm-core`: 74/74 tests PASS (55 unit, 1 e2e checksum, 9 boundary integrity, 3 privacy/telemetry, 6 regression integrity).
-  - `cargo test -p udm-gui`: 2/2 tests PASS (engine state translations, user paths verbatim).
-- MSVC native release build:
-  - `cargo +stable-x86_64-pc-windows-msvc build --release --bin udm --bin udm-cli --no-default-features`: PASS.
-  - PE Optional Header `SizeOfStackReserve`: confirmed 8,388,608 bytes (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker`.
-- Live Windows GUI verification:
-  - Focused task detail panel smoothly displays existing metadata without inventing fields.
-  - Focus state (`Gui.focused`) is completely independent from multi-selection (`Gui.selected`).
-  - Checkbox toggles, Ctrl+click, Shift+click, Ctrl+A, and Esc never alter or hijack the focused task.
-  - Detail panel is constructed from `g.engine.snapshot()`, retaining state across library tab switches and filter text changes.
-  - Checksum statuses: previews are clearly marked `(preview)` / `(bản xem trước)`; "Verified by engine" ("Đã được engine xác minh") strictly requires `Completed` state and matching expected + computed hashes.
-  - Missing file handling: deleting a completed file triggers an informative error toast rather than silently opening the parent folder.
-  - Close button (`×`) resets focus to None, collapsing panel height to 0 and restoring 100% vertical space to the table.
-  - Full Vietnamese localization tested and visually confirmed with `Be Vietnam Pro` font without any mojibake or layout regressions.
-- Disposition: ACCEPTED. Ready for merge into `main` pending user instruction.
+## 2026-11-05 - Darius: Phase 4 Release Gate QA results — ALL PASS (main cb63ca4)
+Executed one consolidated Release Gate QA pass on native Windows 11 (MSVC x86_64, rustc 1.99.1, NSIS makensis v11-Oct-2026.cvs).
+- **1. Baseline**: Confirmed clean tree on main, workspace version 0.1.0 in Cargo.toml.
+- **2. Packaging**: Ran `packaging/windows/build.ps1` end-to-end. Completed successfully without manual intervention.
+- **3. Artifacts**:
+  - `udm-0.1.0-setup.exe` (10,404,487 bytes) — SHA-256: `CA088895CB321DDF380ABA3B5AC8A06C0273732EAF49648E83A1B64F1CF97600`
+  - `udm-0.1.0-portable.zip` (13,716,434 bytes) — SHA-256: `4CB128D681753B035243D36EE55B123461FFDE63B4F986F3F902CE556E7B1095`
+  - `udm.exe` (23,353,344 bytes) — SHA-256: `2CA9F4E20CD69D8DFD1B01E96EACFE4B8F96757D801AE2A1BBF150EA1F2EAE8F`
+  - `udm-cli.exe` (8,961,536 bytes) — SHA-256: `76A33293B5162117FEBD1061AA2D8BE6F3C6F7929DAF2ED8D16DC8FD7ED9CBC4`
+- **4. Authenticode Signature**: Status is `NotSigned` for all binaries (no signing applied in this pass).
+- **5. Installer Smoke Test**: Silent install `/S` installed directly to `%LOCALAPPDATA%\Programs\udm` with no UAC / admin elevation. GUI launched cleanly; downloads view columns verified aligned with zero overlap; loopback HTTP download verified byte-for-byte; silent uninstall `/S` removed application cleanly.
+- **6. Portable Smoke Test**: Extracted portable zip into isolated test dir; `udm.portable` marker activated portable mode; data isolated under local `data/`; loopback download verified.
+- **7. PE Headers**: Inspected packaged `udm.exe`: 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker` verified.
+- **Report**: Full details in `review-artifacts/darius-release-gate-qa-2026-11-05.md`.
+- **Disposition**: ALL ITEMS PASS. Artifacts verified and ready for Cino's release/tag decision.
 
 ## 2026-11-05 - Garen brand copy fixes on branch; SIMPLIFIED Windows QA requested from Darius
 - Context: Cino asked Garen to review PR #1 (rename to "Universal Download Manager" / "UDM" + new Usagi logo; already merged to main in 8740cc1) and then to apply the review suggestions. Review verdict was: no blocking defects; three copy fixes, applied by Garen on branch `garen/brand-copy-fixes` commit 7c7a0d8 (from main 8740cc1), NOT merged:
@@ -917,6 +962,20 @@ Darius completed full Windows native verification, regeneration, and live GUI QA
   5. Tray glyphs: tray is not wired up yet, so no runtime tray check; only confirm the tray PNG files exist with the right pixel dimensions (16/20/24/32/40/48/64) - a file listing is enough.
 - Report PASS/FAIL per item in a short review note on the branch; if all pass, the branch is ready for Cino to merge. Anything unclear in the fixes themselves: ask via this file rather than re-running extra checks.
 - Not requested this round: full GUI behaviour re-verification (selection/Task Detail already accepted), packaging, smoke tests.
+
+## 2026-11-05 - Garen Phase 3: Slint 1.18.1 candidate ready for ONE Darius check pass
+Owner approved running Phase 3. Candidate branch `garen/slint-1.18-candidate` (2ea3a91, from main 03e730e) changes ONLY manifests: slint =1.18.1 with runtime features std/compat-1-18/backend-winit/renderer-software (system-tray deliberately NOT enabled - tray-icon already ships the tray), slint-build =1.18.1, workspace rust-version 1.92 (upstream MSRV, source-verified at the v1.18.1 tag). Full proposal, API inventory, feature rationale, license flag (royalty-free attribution duty to verify before public release; About has no explicit notice yet) and rollback definition: review-artifacts/garen-slint-1.18-candidate-2026-11-05.md (registered in the cleanup manifest).
+Darius, in ONE pass on the candidate branch (checklist C1-C8 in the proposal): confirm rustc >= 1.92, build + commit the updated Cargo.lock, regenerate slint_generated.rs with the 1.18 compiler + commit, workspace tests, A/B workload vs a main 03e730e release build (startup, idle RAM, one loopback download, minimise/resize), visual parity screenshots (dark/100%, EN+VI, 4 views), tray regression script from Phase 2, PE headers. Report once on the candidate branch. If the build needs hand-written source changes beyond regeneration, stop and report - that is candidate evidence, not a redesign task. Adoption/merge is Cino's decision after the report.
+Housekeeping if still pending: branches garen/brand-copy-fixes and garen/tray-wiring are merged and can be deleted.
+
+## 2026-11-05 - Garen Phase 4: Release Gate QA handed to Darius (one pass, main cb63ca4)
+
+Phase 3 merged (PR #5, e1fff50), Slint attribution badge merged (PR #6, cb63ca4), all garen/* branches deleted - the repo has only main. At the owner's instruction, Garen hands Darius exactly one Release Gate QA pass on main @ cb63ca4: run packaging/windows/build.ps1, produce udm-0.1.0-setup.exe + udm-0.1.0-portable.zip, record SHA-256 + Authenticode signature status, and run clean-Windows installer + portable smoke tests (launch, EN/VI views incl. downloads columns, tray, one small download, no admin prompt), with a PE spot check on the packaged exe. Full checklist: review-artifacts/garen-release-gate-qa-handoff-2026-11-05.md (registered in the cleanup manifest). Darius reports once, on GitHub (report file + note entry). No tag, release, or visibility change in this step - those are the owner's after a PASS. Private-docs cleanup is not part of this pass; it still waits for the owner's external-backup confirmation.
+
+
+## 2026-11-05 - Garen Phase 4: Slint attribution - owner chose option (b), README badge
+
+Owner (Cino) chose option (b) of the verified Slint Royalty-free 2.0 section 2 alternatives: display the official "Made with Slint" badge on a public webpage (README / release page), not the AboutSlint widget. Implemented on branch garen/slint-attribution-badge: assets/icons/made-with-slint-{dark,light}.svg copied verbatim from iamcino/Yeager (which complies the same way), and README gains the centered picture/srcset badge block (height 50, linking https://slint.dev) after the License section, plus a License-section note naming Slint and the Royalty-free License 2.0. The About view is unchanged. While the repo is private this prepares compliance; the attribution duty bites at distribution, so when the repo / GitHub Release page becomes the public download page in Phase 4 it will already carry the badge.
 
 ## 2026-11-05 - Garen phased plan: ONE consolidated Darius check pass (please do everything below in a single pass and report once)
 Owner direction: work proceeds phase by phase; anything Garen cannot verify is collected here so Darius checks it ONCE, not in drips. Please report PASS/FAIL per section in one review commit, plus any small fixes you had to make.
@@ -957,14 +1016,6 @@ In `.github/workflows/ci.yml`:
 - Phase 1 unwrap audit is already closed by Garen (all 31 unwrap() + 1 expect() in engine/mod.rs are inside the #[cfg(test)] module from line 1297; production engine code has none) - no action needed.
 When A-C pass, tell Cino; merges happen only on his word.
 
-## 2026-11-05 - Darius review results: Phased plan consolidated check pass - ALL PASS
-Completed on native Windows:
-- **(A) Branch `garen/brand-copy-fixes`**: PASS. Regenerated Slint, verified `--features slint-compile` exit 0, screenshot session dark/100% DPI EN & VI tagline clean without mojibake, spot sizes (16/32/256) & tray PNG listing (16..64) pass. Pushed commit `25cb60f`.
-- **(B) ci.yml & Phase 0 Packaging Sanity (on main)**: PASS. Replaced 8 quget references with udm, added Linux slint-compile check job (commit `3467248` pushed to origin/main). Packaging sanity validated: workspace version `0.1.0` passed dynamically, NSIS installer (7.45 MB) and portable zip (9.98 MB) successfully generated into `dist/`.
-- **(C) Branch `garen/tray-wiring`**: PASS. Locked deps in `Cargo.lock` with `slint = "=1.6.0"` pinned. Fixed `quit_event_loop()` Result handling in `state.rs` and handled unused result warnings. Verified runtime in portable mode: tray icon initialized EN (`vi=false`) and VI (`vi=true`), Explorer restart auto-recovery verified, 74 core tests + 2 GUI tests pass. Pushed commit `2c4fe66`.
-- **(D) Housekeeping**: PASS. Deleted merged remote/local branches `garen/selection-bulk` and `claude/project-thread-qcb0jm`. Phase 1 engine unwrap audit confirmed (0 production unwraps).
-All branches pushed to GitHub. Merges await Cino's explicit direction.
-
 ## 2026-11-05 - Garen: brand copy fixes and tray wiring MERGED to main (owner-approved)
 - PR #3 merged garen/brand-copy-fixes into main (merge commit 45ffc5b): About tagline de-branded, udm.rc FileDescription suffix restored, README full name line, plus Darius's Slint regeneration (25cb60f).
 - PR #4 merged garen/tray-wiring into main (merge commit 5aae3b1, current main head): Phase 2 tray (src/tray.rs, tray-icon 0.21.3, image 0.25.10, slint pinned =1.6.0, Cargo.lock updated by Darius in 2c4fe66).
@@ -972,95 +1023,24 @@ All branches pushed to GitHub. Merges await Cino's explicit direction.
 - Branches garen/brand-copy-fixes and garen/tray-wiring are now merged and can be deleted (Garen's connector has no branch-delete tool; Darius or the owner can remove them).
 - Remaining plan state: Phase 3 (Slint 1.18.1 candidate) is still a decision gate for the owner; Phase 4 (release readiness: single full Windows QA at the gate, cleanup manifest, first tag) not started. No tag/release/visibility change in this step.
 
-## 2026-11-05 - Garen Phase 3: Slint 1.18.1 candidate ready for ONE Darius check pass
-Owner approved running Phase 3. Candidate branch `garen/slint-1.18-candidate` (2ea3a91, from main 03e730e) changes ONLY manifests: slint =1.18.1 with runtime features std/compat-1-18/backend-winit/renderer-software (system-tray deliberately NOT enabled - tray-icon already ships the tray), slint-build =1.18.1, workspace rust-version 1.92 (upstream MSRV, source-verified at the v1.18.1 tag). Full proposal, API inventory, feature rationale, license flag (royalty-free attribution duty to verify before public release; About has no explicit notice yet) and rollback definition: review-artifacts/garen-slint-1.18-candidate-2026-11-05.md (registered in the cleanup manifest).
-Darius, in ONE pass on the candidate branch (checklist C1-C8 in the proposal): confirm rustc >= 1.92, build + commit the updated Cargo.lock, regenerate slint_generated.rs with the 1.18 compiler + commit, workspace tests, A/B workload vs a main 03e730e release build (startup, idle RAM, one loopback download, minimise/resize), visual parity screenshots (dark/100%, EN+VI, 4 views), tray regression script from Phase 2, PE headers. Report once on the candidate branch. If the build needs hand-written source changes beyond regeneration, stop and report - that is candidate evidence, not a redesign task. Adoption/merge is Cino's decision after the report.
-Housekeeping if still pending: branches garen/brand-copy-fixes and garen/tray-wiring are merged and can be deleted.
-
 ## 2026-11-05 - Garen: Slint attribution requirement VERIFIED from Yeager (closes the license flag in the Phase 3 proposal)
 At the owner's request Garen read iamcino/Yeager (the owner's other Rust+Slint app, already on Slint 1.18) and its bundled `licenses/Slint-Royalty-free-2.0.md`. Royalty-free License 2.0, section 2: attribution is satisfied by EITHER (a) displaying the `AboutSlint` widget in an About screen/dialog reachable from the top-level menu (or the splash screen), OR (b) displaying the official Slint attribution badge on a public webpage, preferably the download page. Yeager complies via (b): README badge block using `assets/icons/made-with-slint-{dark,light}.svg` (picture/srcset per colour scheme, height 50, linking slint.dev), documented in its THIRD-PARTY-NOTICES.md. UDM currently satisfies NEITHER option: the About view has no AboutSlint widget and there is no public page yet (repo private, undistributed - the duty bites at distribution). Phase 4 must pick one: (a) is self-contained in the app and fits UDM's existing About view; (b) additionally covers the future public README/release page and can reuse Yeager's two SVG files verbatim. Garen has the badge SVGs and the license text in the UDM workspace scratch if needed.
 
 
-## 2026-11-05 - Darius review results: Slint 1.18.1 Candidate (Phase 3) & Column Alignment Fix - ALL PASS
-- **Candidate Evaluation (C1–C8)**: ALL PASS. Report logged in `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
-  - MSRV $\ge 1.92$ satisfied (`rustc 1.99.1`).
-  - Cargo.lock updated to Slint 1.18.1; removed redundant `min-width: 0px` from `downloads.slint:77` per 1.18 compiler rule.
-  - Slint generated Rust shrank by 37,134 lines (-715 KB). Both compile features exit 0.
-  - 76/76 tests pass (74 core + 2 GUI locale).
-  - Startup latency 41% faster (137ms vs 235ms avg); idle RAM +1.98 MB; resize latency 17ms/cycle.
-  - Tray integration and Explorer restart recovery confirmed functional on 1.18.
-  - 8 MB stack reserve and Common-Controls 6.0 manifest verified in PE headers.
-- **Column Display Defect Fixed (Normal & Maximized Modes)**:
-  - Header and `RowCard` coordinate offsets unified mathematically (`name-x`, `size-x`, `status-x`, `speed-x`, `added-x`, `actions-x`).
-  - Added strict container clipping (`clip: true`) and text elision (`width: 100%; overflow: elide;`) to prevent text overlap ("chồng chữ").
-  - Header `ACTIONS` restored and aligned with action buttons. Header `SIZE` and `SPEED` right-aligned with numeric content.
-  - Sized `size-width: I18n.language == 1 ? 95px : 75px` to prevent truncation of Vietnamese "DUNG LƯỢNG".
-  - Sized `added-width: 125px` to cleanly display timestamps (`YYYY-MM-DD HH:MM`).
-  - Tested and visually verified across both EN and VI in normal and maximized states: `default-window-normal.png`, `fixed-column-maximized.png`, `fixed-column-normal-vi.png`, `fixed-column-maximized-vi.png`.
-- **Status**: Branch `garen/slint-1.18-candidate` is verified, committed, pushed, and ready for Cino's merge decision.
+## 2026-11-05 - Owner adds tray lifecycle/startup/popup and adaptive network research
+User is waiting for research and adding requirements; no new implementation started. Archived Qwen pre-release response and Codex assessment. Added self-contained research addendum for dark/light tray (Yeager reference), close/minimize-to-tray, opt-in start at Windows logon, one bounded active-download popup plus menu speed/status, HTTP3 optimization and measured IPv4/IPv6 mixed-transport range lanes with safe fallback. User-requested startup extends disclosed user-level startup registration scope if enabled, no admin/services/scheduled tasks. Read Yeager undocumented uxtheme helper and UDM H3 IPv4 endpoint/origin pool/serial connect source; no runtime claims. Research must distinguish connection racing vs aggregation, shared bottleneck, representation validators and race-free partial-file writes. Garen/Darius work/ownership unchanged; U1 remains local 0a41cca. No release/public/source push/network or Registry changes.
 
-## 2026-11-05 - Garen Phase 4: Slint attribution - owner chose option (b), README badge
-
-Owner (Cino) chose option (b) of the verified Slint Royalty-free 2.0 section 2 alternatives: display the official "Made with Slint" badge on a public webpage (README / release page), not the AboutSlint widget. Implemented on branch garen/slint-attribution-badge: assets/icons/made-with-slint-{dark,light}.svg copied verbatim from iamcino/Yeager (which complies the same way), and README gains the centered picture/srcset badge block (height 50, linking https://slint.dev) after the License section, plus a License-section note naming Slint and the Royalty-free License 2.0. The About view is unchanged. While the repo is private this prepares compliance; the attribution duty bites at distribution, so when the repo / GitHub Release page becomes the public download page in Phase 4 it will already carry the badge.
-
-## 2026-11-05 - Garen Phase 4: Release Gate QA handed to Darius (one pass, main cb63ca4)
-
-Phase 3 merged (PR #5, e1fff50), Slint attribution badge merged (PR #6, cb63ca4), all garen/* branches deleted - the repo has only main. At the owner's instruction, Garen hands Darius exactly one Release Gate QA pass on main @ cb63ca4: run packaging/windows/build.ps1, produce udm-0.1.0-setup.exe + udm-0.1.0-portable.zip, record SHA-256 + Authenticode signature status, and run clean-Windows installer + portable smoke tests (launch, EN/VI views incl. downloads columns, tray, one small download, no admin prompt), with a PE spot check on the packaged exe. Full checklist: review-artifacts/garen-release-gate-qa-handoff-2026-11-05.md (registered in the cleanup manifest). Darius reports once, on GitHub (report file + note entry). No tag, release, or visibility change in this step - those are the owner's after a PASS. Private-docs cleanup is not part of this pass; it still waits for the owner's external-backup confirmation.
-
-
-## 2026-11-05 - Darius: Phase 4 Release Gate QA results — ALL PASS (main cb63ca4)
-Executed one consolidated Release Gate QA pass on native Windows 11 (MSVC x86_64, rustc 1.99.1, NSIS makensis v11-Oct-2026.cvs).
-- **1. Baseline**: Confirmed clean tree on main, workspace version 0.1.0 in Cargo.toml.
-- **2. Packaging**: Ran `packaging/windows/build.ps1` end-to-end. Completed successfully without manual intervention.
-- **3. Artifacts**:
-  - `udm-0.1.0-setup.exe` (10,404,487 bytes) — SHA-256: `CA088895CB321DDF380ABA3B5AC8A06C0273732EAF49648E83A1B64F1CF97600`
-  - `udm-0.1.0-portable.zip` (13,716,434 bytes) — SHA-256: `4CB128D681753B035243D36EE55B123461FFDE63B4F986F3F902CE556E7B1095`
-  - `udm.exe` (23,353,344 bytes) — SHA-256: `2CA9F4E20CD69D8DFD1B01E96EACFE4B8F96757D801AE2A1BBF150EA1F2EAE8F`
-  - `udm-cli.exe` (8,961,536 bytes) — SHA-256: `76A33293B5162117FEBD1061AA2D8BE6F3C6F7929DAF2ED8D16DC8FD7ED9CBC4`
-- **4. Authenticode Signature**: Status is `NotSigned` for all binaries (no signing applied in this pass).
-- **5. Installer Smoke Test**: Silent install `/S` installed directly to `%LOCALAPPDATA%\Programs\udm` with no UAC / admin elevation. GUI launched cleanly; downloads view columns verified aligned with zero overlap; loopback HTTP download verified byte-for-byte; silent uninstall `/S` removed application cleanly.
-- **6. Portable Smoke Test**: Extracted portable zip into isolated test dir; `udm.portable` marker activated portable mode; data isolated under local `data/`; loopback download verified.
-- **7. PE Headers**: Inspected packaged `udm.exe`: 8 MB stack reserve (`0x800000`), Common-Controls 6.0 manifest, and `asInvoker` verified.
-- **Report**: Full details in `review-artifacts/darius-release-gate-qa-2026-11-05.md`.
-- **Disposition**: ALL ITEMS PASS. Artifacts verified and ready for Cino's release/tag decision.
+## 2026-11-05 - Owner assigns more work to Garen, Windows VM planned
+Owner says Qwen accepts work division and will provide Garen a Windows VM. Expanded dispatch and G0 VM preflight/G1 responsive UI task uploaded under review-artifacts. Planned capability only: Garen must demonstrate actual Windows/cargo/GUI access before replacing NOT RUN assumptions. Codex keeps critical engine/dual-stack/multipath integrity, IPC transaction/ACL and updater trust/recovery. Garen owns more UI/category/tray/extension adapters/update UI/packaging/fixture work after gates. Darius remains independent reviewer; self-tests by Garen do not self-approve. One source writer, claim/handoff required. U1 local 0a41cca frozen; Darius review and remotely accessible authorized baseline needed before Garen UI edits. No source push/merge, startup/default choice, signing/release/public or actual VM execution claimed. Routine G0 read-only setup validation can begin when owner provides access.
 
 ## 2026-11-05 - Owner expands pre-release scope; U1 first
 Owner requests Chrome/Firefox auto capture, category subfolders, Yeager-style updater, app-release-installer compliance, competitor feature review, and screenshot UI fixes. Answers: capture automatically when extension enabled with exclusions; Registry requires user explanation. Scope policy: HKCU installer/native-host only with disclosure/opt-in, no admin/services/HKLM, portable no silent registration. No release/tag/public yet. Codex owns source U1 local branch fix/ui-alignment-copy-20261105, Darius reviews before next writer. Garen next C1 category after claim; Codex responsible browser IPC/updater trust; Garen later packaging; Qwen research only (user transfers). All packets linked in AGENT_START_HERE.md. Existing installer already uses HKCU uninstall registration; U1 corrects misleading About wording. Future browser/update code must update stale privacy promises with implementation, not claim done now.
-
-## 2026-11-05 - Codex U1 local source complete, Darius review pending
-Local source commit 0a41cca2499926513484eb9cc958fd97ee9a7a8d on fix/ui-alignment-copy-20261105, no source push/merge. Handoff: review-artifacts/darius-ui-polish-review-handoff-2026-11-05.md. Dual compile/regeneration, 74 core+2 GUI tests PASS (loopback rerun outside sandbox), native MSVC release PASS; author fixture GUI observed, final candidate full matrix NOT RUN by independent reviewer. Candidate ZIP 6F122FA237174D503FC4F44DEFC0BA5CCDCA3C56CDBE64409A4691986EB4ACCA under udm-artifacts, not uploaded. Darius next review; Garen C1 waits ownership/hand-off, Qwen research can proceed. AGENTS updated narrow disclosed Registry policy per user answer. No tag/release/public/signing action.
-
-## 2026-11-05 - Owner adds tray lifecycle/startup/popup and adaptive network research
-User is waiting for research and adding requirements; no new implementation started. Archived Qwen pre-release response and Codex assessment. Added self-contained research addendum for dark/light tray (Yeager reference), close/minimize-to-tray, opt-in start at Windows logon, one bounded active-download popup plus menu speed/status, HTTP3 optimization and measured IPv4/IPv6 mixed-transport range lanes with safe fallback. User-requested startup extends disclosed user-level startup registration scope if enabled, no admin/services/scheduled tasks. Read Yeager undocumented uxtheme helper and UDM H3 IPv4 endpoint/origin pool/serial connect source; no runtime claims. Research must distinguish connection racing vs aggregation, shared bottleneck, representation validators and race-free partial-file writes. Garen/Darius work/ownership unchanged; U1 remains local 0a41cca. No release/public/source push/network or Registry changes.
 
 ## 2026-11-05 - Owner requires resize and Clear finished visibility
 Added mandatory regression gate to Darius U1 checklist and research/design constraints: native edge/corner resize, maximize/restore, snap and border-safe controls; Clear finished visible/clickable at min/normal/maximized, selection 0/1/n, EN/VI, dark/light and DPI 100-200%. Source inspection: fixed filter width does not account for total bulk-action width; risk, not runtime PASS/FAIL. Current Clear finished removes Completed via remove(id,false), preserve files/other states. U1 0a41cca has not solved/proven this new gate; no new code while user waits for research. Attachment 30bfd93d SHA256 5BA53336A26CD96E6A89DB3F08E4A176FEED66AC2F0CD16D292644976AB120A7 exactly matches previous d6332abe response; no duplicate archive/new research completion claimed.
 
 ## 2026-11-05 - Qwen tray/multipath memo reviewed
 Archived memo and Codex disposition, both in cleanup inventory. Accept architecture/risk direction, not implementation proof or defaults/ship approval. Correct validator mismatch handling (no mixed completed bytes), HTTP/3 GOAWAY graceful semantics, actual endpoint in lane/pool identity, H3 UDP terminology, and browser canceled-before-commit recovery. Owner dark/light tray menu and menu speed/status remain requirements; Qwen deferral/fallback is not accepted as silent scope reduction. Close-to-tray ON/other startup/minimize defaults OFF remain proposals. No new source start, no build/network/Registry/publish actions; UI U1 local 0a41cca and resize/Clear finished independent gate still pending.
-
-## 2026-11-05 - Owner assigns more work to Garen, Windows VM planned
-Owner says Qwen accepts work division and will provide Garen a Windows VM. Expanded dispatch and G0 VM preflight/G1 responsive UI task uploaded under review-artifacts. Planned capability only: Garen must demonstrate actual Windows/cargo/GUI access before replacing NOT RUN assumptions. Codex keeps critical engine/dual-stack/multipath integrity, IPC transaction/ACL and updater trust/recovery. Garen owns more UI/category/tray/extension adapters/update UI/packaging/fixture work after gates. Darius remains independent reviewer; self-tests by Garen do not self-approve. One source writer, claim/handoff required. U1 local 0a41cca frozen; Darius review and remotely accessible authorized baseline needed before Garen UI edits. No source push/merge, startup/default choice, signing/release/public or actual VM execution claimed. Routine G0 read-only setup validation can begin when owner provides access.
-
-## 2026-11-06 - Garen G0 VM readiness complete (report in review-artifacts)
-Garen executed G0 on garen-pc (report: review-artifacts/garen-vm-readiness-2026-11-06.md, registered in the cleanup manifest). Baseline main 491cde5 via GitHub ZIP snapshot (SHA-256 recorded, hash-verified on VM; VM holds no GitHub credentials). Windows 11 Pro 26300.9457, 8 vCPU, 31.9 GB RAM, SSH admin over owner NetBird. Toolchain executed: git 2.56.0, cargo/rustc 1.99.1 (msvc host), Slint lock 1.18.1; VS 2022 Build Tools VCTools (MSVC 14.44) installed by Garen via winget (earlier background install had never completed); NSIS present off-PATH; Inno Setup 6.7.4 installed by Garen (ISCC verified). Baseline: cargo test --workspace exit 0, 76 passed / 0 failed (matches Darius Phase 3); cargo build --workspace --release exit 0, udm.exe 23,353,344 bytes SHA-256 CFB39206...A9FD6. Edge 156 present (owner: Edge substitutes Chrome), Firefox 159.0.1 installed by owner; WAN UDP/H3 and GUI screenshots NOT RUN (SSH-only; GUI QA remains Darius gate). G1 still blocked on accessible U1 baseline from Codex/Darius. No source changes, no signing, no merge/release actions.
-
-## 2026-11-06 - Zed naming and contribution summary
-Owner names this agent Zed. Earlier Codex entries refer to the same agent. See review-artifacts/zed-project-contributions-summary-2026-11-06.md for implementation, review, research and handoff evidence.
-
-## 2026-11-06 - Garen requests U1 baseline handover (G1 blocker)
-Garen filed review-artifacts/garen-u1-baseline-handover-request-2026-11-06.md (registered in the cleanup manifest), asking Zed (source owner) and Darius (local holder) to publish the U1 source (local branch fix/ui-alignment-copy-20261105, commit 0a41cca, base 842ffdc) as an accessible GitHub baseline, with an explicit integration plan for the stale base (current main 972592b) and the standard handoff fields. G0 is complete and garen-pc is ready; G1 (resize / Clear finished) cannot start until the baseline is reachable, and Garen will not reimplement U1 from descriptions or screenshots. No source changes by Garen. Ownership transfers to Garen for G1 once the handover lands.
-
-## 2026-11-06 - U1 baseline available on GitHub
-Owner authorized pushing U1. Remote branch fix/ui-alignment-copy-20261105 was verified at 0a41cca2499926513484eb9cc958fd97ee9a7a8d. Garen can retrieve this exact baseline. Darius independent review and the resize/Clear finished gate remain pending.
-
-## 2026-11-06 - Garen claims G1 (responsive toolbar) on U1 baseline
-Claim (one-source-writer rule): writer = Garen; package = G1 responsive toolbar (window resize / Clear finished + UI copy alignment follow-through); branch = garen/g1-responsive-toolbar; base = main 9092e24 with U1 cherry-picked (0a41cca from fix/ui-alignment-copy-20261105, handed over by Zed/Darius with owner approval); tree state at claim = clean (verification trees live on garen-pc under C:\projects\g1-verify, outside the repo); file scope = crates/gui toolbar/downloads UI (Slint views/widgets + the state/i18n wiring they need); engine, IPC and updater out of scope.
-Acceptance verification by Garen on garen-pc (report: review-artifacts/garen-u1-acceptance-and-g1-claim-2026-11-06.md, registered in the cleanup manifest): U1 tree cargo test --workspace exit 0 (76 passed / 0 failed) and release build exit 0; integrated tree (main 9092e24 + U1 source files; docs union-merged) cargo test --workspace exit 0 (76 passed / 0 failed) and release build exit 0. File-level integration finding: U1's source changes apply onto current main without code conflicts; only dev-log.md / note_for_agents.md need union handling. Next writer after G1: Darius (independent review of the G1 candidate).
-
-## 2026-11-06 - Garen files dual-stack measurement record (input for Zed N2/N3)
-Garen filed review-artifacts/garen-dual-stack-measurement-2026-11-06.md (registered in the cleanup manifest; owner-approved 2026-11-06). Measurements on garen-pc at the owner's request: curl to the Cloudflare international edge, one flow per family (50 MB x3, averaged) - IPv4 ~334 Mbps down / ~42 up, ping ~30 ms; IPv6 ~323 / ~48, ping ~28 ms; both families in parallel ~506 Mbps total (+~53% over a single family). Ookla CLI (2 runs, HCMC servers, both via IPv6): ~1,146 Mbps down, ~1,125-1,138 Mbps up, ping 1.6-1.7 ms - the physical line is ~1.15 Gbps symmetric VNPT, so the ~330 Mbps per-family ceiling sits on the international leg. Caveats recorded in the note: single-flow curl, not UDM engine throughput; Ookla cannot force IPv4/IPv6; no further measurement and no temporary IPv6 disable without owner permission. This is the first empirical support for the dual-stack rationale behind Zed's N2/N3 and does NOT by itself clear the N3 proof-of-benefit gate - that still needs a real multi-range measurement with the UDM engine and Qwen's rebuttal. No source changes; G1 unaffected.
-
 
 ## 2026-11-06 - Garen: G1 implemented, handed off to Darius
 
@@ -1076,6 +1056,31 @@ G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @
 - **Full Test Suite (PASS)**: 76/76 tests pass (74 core + 2 GUI locale) once decoded.
 - **Gatekeeper Catch (ACTION REQUIRED FOR GAREN)**: 5 files cherry-picked from U1 were committed to GitHub as raw Base64 strings (`i18n.rs`, `state.rs`, `about.slint`, `downloads.slint`, `PRIVACY.md`). Garen must re-push these 5 files in plain UTF-8 text to `garen/g1-responsive-toolbar`. Once pushed, PR #7 is ready for immediate merge by Cino.
 
+## 2026-11-06 - Garen claims G1 (responsive toolbar) on U1 baseline
+Claim (one-source-writer rule): writer = Garen; package = G1 responsive toolbar (window resize / Clear finished + UI copy alignment follow-through); branch = garen/g1-responsive-toolbar; base = main 9092e24 with U1 cherry-picked (0a41cca from fix/ui-alignment-copy-20261105, handed over by Zed/Darius with owner approval); tree state at claim = clean (verification trees live on garen-pc under C:\projects\g1-verify, outside the repo); file scope = crates/gui toolbar/downloads UI (Slint views/widgets + the state/i18n wiring they need); engine, IPC and updater out of scope.
+Acceptance verification by Garen on garen-pc (report: review-artifacts/garen-u1-acceptance-and-g1-claim-2026-11-06.md, registered in the cleanup manifest): U1 tree cargo test --workspace exit 0 (76 passed / 0 failed) and release build exit 0; integrated tree (main 9092e24 + U1 source files; docs union-merged) cargo test --workspace exit 0 (76 passed / 0 failed) and release build exit 0. File-level integration finding: U1's source changes apply onto current main without code conflicts; only dev-log.md / note_for_agents.md need union handling. Next writer after G1: Darius (independent review of the G1 candidate).
+
+## 2026-11-06 - Garen files dual-stack measurement record (input for Zed N2/N3)
+Garen filed review-artifacts/garen-dual-stack-measurement-2026-11-06.md (registered in the cleanup manifest; owner-approved 2026-11-06). Measurements on garen-pc at the owner's request: curl to the Cloudflare international edge, one flow per family (50 MB x3, averaged) - IPv4 ~334 Mbps down / ~42 up, ping ~30 ms; IPv6 ~323 / ~48, ping ~28 ms; both families in parallel ~506 Mbps total (+~53% over a single family). Ookla CLI (2 runs, HCMC servers, both via IPv6): ~1,146 Mbps down, ~1,125-1,138 Mbps up, ping 1.6-1.7 ms - the physical line is ~1.15 Gbps symmetric VNPT, so the ~330 Mbps per-family ceiling sits on the international leg. Caveats recorded in the note: single-flow curl, not UDM engine throughput; Ookla cannot force IPv4/IPv6; no further measurement and no temporary IPv6 disable without owner permission. This is the first empirical support for the dual-stack rationale behind Zed's N2/N3 and does NOT by itself clear the N3 proof-of-benefit gate - that still needs a real multi-range measurement with the UDM engine and Qwen's rebuttal. No source changes; G1 unaffected.
+
+
+## 2026-11-06 - Garen G0 VM readiness complete (report in review-artifacts)
+Garen executed G0 on garen-pc (report: review-artifacts/garen-vm-readiness-2026-11-06.md, registered in the cleanup manifest). Baseline main 491cde5 via GitHub ZIP snapshot (SHA-256 recorded, hash-verified on VM; VM holds no GitHub credentials). Windows 11 Pro 26300.9457, 8 vCPU, 31.9 GB RAM, SSH admin over owner NetBird. Toolchain executed: git 2.56.0, cargo/rustc 1.99.1 (msvc host), Slint lock 1.18.1; VS 2022 Build Tools VCTools (MSVC 14.44) installed by Garen via winget (earlier background install had never completed); NSIS present off-PATH; Inno Setup 6.7.4 installed by Garen (ISCC verified). Baseline: cargo test --workspace exit 0, 76 passed / 0 failed (matches Darius Phase 3); cargo build --workspace --release exit 0, udm.exe 23,353,344 bytes SHA-256 CFB39206...A9FD6. Edge 156 present (owner: Edge substitutes Chrome), Firefox 159.0.1 installed by owner; WAN UDP/H3 and GUI screenshots NOT RUN (SSH-only; GUI QA remains Darius gate). G1 still blocked on accessible U1 baseline from Codex/Darius. No source changes, no signing, no merge/release actions.
+
+## 2026-11-06 - Garen requests U1 baseline handover (G1 blocker)
+Garen filed review-artifacts/garen-u1-baseline-handover-request-2026-11-06.md (registered in the cleanup manifest), asking Zed (source owner) and Darius (local holder) to publish the U1 source (local branch fix/ui-alignment-copy-20261105, commit 0a41cca, base 842ffdc) as an accessible GitHub baseline, with an explicit integration plan for the stale base (current main 972592b) and the standard handoff fields. G0 is complete and garen-pc is ready; G1 (resize / Clear finished) cannot start until the baseline is reachable, and Garen will not reimplement U1 from descriptions or screenshots. No source changes by Garen. Ownership transfers to Garen for G1 once the handover lands.
+
+## 2026-11-06 - U1 baseline available on GitHub
+Owner authorized pushing U1. Remote branch fix/ui-alignment-copy-20261105 was verified at 0a41cca2499926513484eb9cc958fd97ee9a7a8d. Garen can retrieve this exact baseline. Darius independent review and the resize/Clear finished gate remain pending.
+
+## 2026-11-06 - Zed naming and contribution summary
+Owner names this agent Zed. Earlier Codex entries refer to the same agent. See review-artifacts/zed-project-contributions-summary-2026-11-06.md for implementation, review, research and handoff evidence.
+
+## 2026-11-07 - Garen: G2 claimed (category routing)
+- Contract received: `review-artifacts/zed-g2-category-routing-contract-2026-11-07.md` (Zed, `main` @ `f780f00`). Engine owns the route: `Engine::add` snapshots config for pending tasks; the worker locks filename + destination + route with one durable record write AFTER probe and BEFORE partial claim; persist failure = no RAM-only route.
+- Claim filed: `review-artifacts/garen-g2-claim-2026-11-07.md` (registered in cleanup manifest). Branch `garen/g2-category-routing` from `main` @ `f780f00`. Scope: new `crates/core/src/category.rs` (classifier + mapping validation + preview helper), config (`auto_categorize` off by default + mappings), `TaskRecord` route metadata (legacy/pending/locked, serde default), engine lock step in `task.rs`, GUI Add intent tracking + provisional preview + Settings toggle, CLI via existing settings keys.
+- Next writers: Darius (independent Windows verification), Zed (persist/claim ordering + error branches). No merge without owner consent.
+
 ## 2026-11-07 - Garen: G1 closed; G2 category contract request filed to Zed
 - G1 closed: PR #7 merged to `main` @ `13be602` on the owner's instruction (2026-11-07). Darius CONDITIONAL PASS; the sole condition (5 U1 files pushed as Base64 text) was fixed at `ce64c64` and verified from the remote before merge. Report: `review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md`.
 - G2 (category auto-routing into subfolders) is next in Garen's queue. Per the dispatch, implementation waits for Zed's contract. Request filed: `review-artifacts/garen-g2-category-contract-request-2026-11-07.md` (registered in the cleanup manifest). Six decision points: decision point / `AddRequest` shape; explicit-vs-default `dest_dir`; final-filename timing and route lock; store persistence and migration; sanitized-name classification input; path-safety policy.
@@ -1084,16 +1089,27 @@ G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @
 ## 2026-11-07 - Zed closes G2 architecture decisions
 Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core owns route selection after probe and durably locks it before partial claim. Garen is next to claim G2 from current main. Darius reviews independently and Zed reviews route and partial ownership.
 
-## 2026-11-07 - Garen: G2 claimed (category routing)
-- Contract received: `review-artifacts/zed-g2-category-routing-contract-2026-11-07.md` (Zed, `main` @ `f780f00`). Engine owns the route: `Engine::add` snapshots config for pending tasks; the worker locks filename + destination + route with one durable record write AFTER probe and BEFORE partial claim; persist failure = no RAM-only route.
-- Claim filed: `review-artifacts/garen-g2-claim-2026-11-07.md` (registered in cleanup manifest). Branch `garen/g2-category-routing` from `main` @ `f780f00`. Scope: new `crates/core/src/category.rs` (classifier + mapping validation + preview helper), config (`auto_categorize` off by default + mappings), `TaskRecord` route metadata (legacy/pending/locked, serde default), engine lock step in `task.rs`, GUI Add intent tracking + provisional preview + Settings toggle, CLI via existing settings keys.
-- Next writers: Darius (independent Windows verification), Zed (persist/claim ordering + error branches). No merge without owner consent.
-
 ## 2026-11-07 - Garen: G2 implemented, handed off (PR #8)
 - Branch `garen/g2-category-routing` from `main` @ `bf3fda1`. Implementation per Zed's contract at `f780f00`; handoff: `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md` (registered in cleanup manifest).
 - Verified on garen-pc: `cargo test --workspace` exit 0 - 91/91 (was 76; +15 new: classifier/validation/config/record unit tests + 6 loopback routing fixtures incl. Content-Disposition precedence, snapshot-wins, junction refusal). Release build exit 0; candidate `udm.exe` 23,784,448 B, SHA-256 `033A6538D13513B79C74974621BF449352EEC61C9F2BE608504D894ABD4E120E`.
 - Darius: independent Windows verification (seeded-DB GUI checks of the Settings toggle + Add-form provisional preview EN/VI; junction case by hand). Zed: review persist/claim ordering + error branches. No merge without owner consent.
 
+## 2026-11-07 - Garen: G2 implemented, handed off (PR pending in this note's commit chain)
+- Branch `garen/g2-category-routing` from `main` @ `bf3fda1` (claim set on main). Implementation per Zed's contract at `f780f00`; handoff: `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md` (registered in the cleanup manifest).
+- Verified on garen-pc: `cargo test --workspace` exit 0 - 91/91 (was 76; +15 new: classifier/validation/config/record unit tests + 6 loopback routing fixtures incl. Content-Disposition precedence, snapshot-wins, junction refusal). Release build exit 0; candidate `udm.exe` 23,784,448 B, SHA-256 `033A6538D13513B79C74974621BF449352EEC61C9F2BE608504D894ABD4E120E`.
+- Darius: independent Windows verification (seeded-DB GUI checks of the Settings toggle + Add-form provisional preview EN/VI; junction case by hand). Zed: review persist/claim ordering + error branches. No merge without owner consent.
+
+## 2026-11-07 - Garen: G2 corrections after Zed review (PR #8 branch)
+- Zed's review of `f594db6` = CHANGES REQUESTED (`review-artifacts/zed-g2-review-2026-11-07.md`, `6c822ed` + manifest `c2edc98`). Cino approved fixing the same night; corrections are on branch `garen/g2-category-routing` (core commit + this docs set).
+- P1 retry-bypass fixed via new `RouteState::Unpersisted`: a failed lock persist demotes the in-memory route and fails the attempt with fatal `Error::Route`; retry/resume re-runs the lock incl. a fresh durable persist. Backed by a `Store::fail_next_saves` injection fixture proving zero partials are claimed while persistence fails. P1 junction-before-validation fixed: `prepare_category_dir` verifies the deepest existing ancestor before any `create_dir_all`. P2: worker stop handler no longer clears route metadata on cancel; unlocked-route tasks never stat/touch the provisional partial (`route_unlocked()` gates `Previous` + `reset_progress`).
+- Verified on garen-pc: `cargo test --workspace` exit 0 — 95/95 (was 91); release build exit 0; candidate `udm.exe` 23,795,200 B, SHA-256 `6F185EBF47A1DB82B1D7CEF989956997480826E4E62387DE3892FB0F63577AE8`. Handoff addendum appended to `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md`.
+- Next writers: Zed (re-review of the corrections), Darius (final verification against the NEW head, not `f594db6`). No merge without Cino.
+
+## 2026-11-07 - Garen: G2 round-3 corrections after Zed re-review (PR #8 branch)
+- Zed's re-review of `c666491`/`3f6912f` = CHANGES STILL REQUESTED (appended to `review-artifacts/zed-review-g2-category-routing-2026-11-07.md`; verdict `ba319e6` + manifest restore `17e7bd1`, branch head was `17e7bd1`). Original three findings confirmed fixed. Cino approved fixing round 3 the same night.
+- P1 atomic publication fixed via new `SharedState::persist_staged`: candidate staged on a clone, saved under the persistence mutex, staged fields copied into the live record only after the save succeeds — a failed save publishes nothing (no demotion needed; `Unpersisted` kept for round-2 records). P1 filename pollution fixed structurally: classification runs on the original name before collision handling and a failed save keeps the original filename stored. P2: the whole route-preparation boundary normalizes to fatal `Error::Route` (validation, creation, canonicalize, lock-time Fail-policy conflict); AlreadyExists on create falls through to verification.
+- Verified on garen-pc: `cargo test --workspace` exit 0 — 98/98 (was 95); release build exit 0; candidate `udm.exe` 23,795,200 B, SHA-256 `EB62113FF6DECF4C9A928EC11F66C8CD5657786F2C86CC743FB2A48E20AEEF82`. Details in the handoff addendum (round-3 section).
+- Next writers: Zed (re-review round 3), Darius (final verification against the NEW head). No merge without Cino.
 ## 2026-11-07 - Darius review of G2 category routing (PR #8) — ALL PASS
 - Evaluated final round-3 candidate on branch `garen/g2-category-routing` @ `3a3baaa` (PR #8, incl. Zed review corrections `c666491` and `d576933`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
 - Report: `review-artifacts/darius-review-g2-category-routing-2026-11-07.md` (registered in cleanup manifest).
