@@ -99,6 +99,9 @@ fn active_requests_are_independent_of_finished_segments() {
             };
             let gate = server_gate.clone();
             workers.push(thread::spawn(move || {
+                // Accepted sockets can inherit the listener's nonblocking mode
+                // on Windows. This worker deliberately uses blocking reads.
+                stream.set_nonblocking(false).unwrap();
                 stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
                 let mut request = Vec::new();
                 while !request.ends_with(b"\r\n\r\n") {
