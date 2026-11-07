@@ -1217,3 +1217,6 @@ Read Garen report on garen/usagi-pr2-vm-verification and Darius report at main 2
 
 ## 2026-11-07 - Owner authorizes PR 15 merge with follow-up test plan
 Cino explicitly requests merge including a power-loss/Windows namespace durability and large-file hash latency test plan. Plan: review-artifacts/usagi-pr2-powerloss-latency-test-plan-2026-11-07.md. Zed supplies a separately versioned harness, Garen runs controlled disposable VM and latency cases, Darius verifies independently. Physical power loss, namespace durability and large-file latency remain PLANNED/unverified. Capture the merged SHA when execution begins. Documentation-only addition; crates tree still matches reviewed 29730af. No PR 3 source claim made by this plan.
+
+## 2026-11-07 - Zed claims transfer-counter correction
+Branch codex/gui-transfer-counters, clean base b88b247. Owner screenshot shows 0/8 conn during active transfer. Source uses completed segments/total under a connection label. Scope: runtime active segment request counter, truthful GUI row/detail labels, terminal segment snapshots, focused regression tests and handoff. No Slint layout/source change planned. Zed holds source; Garen VM validation and Darius independent review; Cino merge consent. PR 3 remains unclaimed.
