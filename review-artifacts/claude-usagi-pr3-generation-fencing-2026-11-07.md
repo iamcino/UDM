@@ -101,4 +101,12 @@ Passing-run timings: pause drained in 5.1–16.3 ms, cancel in 5.1–11.3 ms, he
 
 **Deterministic regression test.** `engine::task::tests::resume_during_drain_is_not_overwritten_by_stop` holds `running` to model the drain, queues the task, then publishes the stop. It **fails on `486a444`** (state `Paused`) and passes with the fix. On Linux, `cargo test -p udm-core --locked` exits 0 with 124 passed + 1 ignored, and `generation_fencing` passes 20/20. The original 2/20 did not reproduce on Linux in 40 runs, which is why the deterministic test is the oracle.
 
-**Still needed:** a rerun on garen-pc at the new head: workspace tests plus `generation_fencing` ×20 (or more), then the Darius gate.
+### Rerun on garen-pc at `b2a48c9`
+
+| Step | Result |
+|---|---|
+| `cargo test --workspace --locked` | **PASS**, exit 0: core lib 93 + 1 ignored, e2e 2, g2 10, generation_fencing 4, integrity 9, telemetry 3, regression 6, GUI 2 |
+| `resume_during_drain_is_not_overwritten_by_stop` | **PASS** |
+| `generation_fencing` ×40, default threads, `RUST_BACKTRACE=1` | **PASS 40/40**. Min/max: pause drained 5.1/67.0 ms, cancel drained 5.1/11.5 ms, header-held pause→resume→completed 49.7/120.7 ms, remove reaped 87.7/184.2 ms |
+
+The release binaries were not rebuilt at `b2a48c9`. The only change after `486a444` is to `stopped()` plus a test, and the `486a444` release build and CLI loopback PASS stand as recorded above. Next: Darius gate, then the Qwen rebuttal when quota returns. Cino merges.

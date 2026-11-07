@@ -1291,3 +1291,6 @@ Design and handoff: `review-artifacts/claude-usagi-pr3-generation-fencing-2026-1
 
 ## 2026-11-07 - Usagi PR 3: garen-pc run and fix for the resume-during-drain race (F2)
 garen-pc at 486a444 (rustc 1.99.1 MSVC): workspace tests PASS; release build PASS (udm.exe 23937536 B 988fdc4f..., udm-cli.exe 9209856 B faaefe6d...); release CLI 8 MiB SHA-256 loopback PASS; `generation_fencing` x20 FAIL 18/20. Root cause: a resume during drain was overwritten by the draining run's `stopped()` (Queued -> Paused). This race predates PR 3. Fixed so that `stopped()` keeps Queued. The new deterministic unit test fails on 486a444 and passes after the fix. Linux core 124 passed + 1 ignored, fencing 20/20. Next: rerun on garen-pc at the new head, then the Darius gate. Details in the handoff, §8.
+
+## 2026-11-07 - Usagi PR 3 garen-pc rerun at b2a48c9: PASS
+Workspace tests exit 0 (core lib 93 + 1 ignored). The resume-during-drain test passes. `generation_fencing` x40 passes 40/40; the worst timing is remove reaped in 184 ms. Ready for the Darius gate; the Qwen rebuttal is pending quota. Cino merges.
