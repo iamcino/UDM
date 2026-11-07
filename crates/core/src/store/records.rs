@@ -271,6 +271,10 @@ impl SegmentState {
 /// Everything udm remembers about one download.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TaskRecord {
+    /// Proof that the stored segment snapshot followed a successful data sync.
+    /// Absent on legacy records. Never infer this proof from legacy progress.
+    #[serde(default)]
+    pub progress_checkpoint: Option<crate::durability::ProgressCheckpoint>,
     pub id: u64,
     /// URL as typed by the user.
     pub url: String,
@@ -319,8 +323,16 @@ pub struct TaskRecord {
 }
 
 impl TaskRecord {
+    /// Synchronize the claimed backing file for this exact segment snapshot.
+    /// Persist this record and the same segments together in a durable Store
+    /// transaction. This receipt alone does not mean the DB commit succeeded.
+    pub fn prepare_progress_checkpoint(&mut self, segments: &[SegmentState], file: &std::fs::File) -> crate::Result<()> {
+        crate::durability::prepare(self, segments, Some(file), std::fs::File::sync_all)
+    }
+
     pub fn new(id: u64, url: &str, dest_dir: &Path, filename: Option<String>) -> Self {
         TaskRecord {
+            progress_checkpoint: None,
             id,
             url: url.to_string(),
             final_url: url.to_string(),

@@ -80,7 +80,7 @@ Slint UI codegen: by default (`slint-compile` feature) `udm-gui` compiles
 `crates/gui/src/slint_generated.rs` instead — `build-windows.sh` already does
 this, `build.ps1` has a `-NoSlintCompile` switch. After editing any `.slint`
 file, regenerate it with `packaging/regenerate-slint.sh` (Slint is pinned to
-1.6.0).
+1.18.1 for both the runtime and build compiler).
 
 The installer (`packaging/windows/installer.nsi`) is per-user
 (`RequestExecutionLevel user`, installs to `$LOCALAPPDATA\Programs\udm`),

@@ -226,6 +226,8 @@ pub(crate) struct TaskCell {
     pub dirty: AtomicBool,
     pub verify_progress: Arc<AtomicU64>,
     pub handle: RwLock<Option<tokio::task::JoinHandle<()>>>,
+    /// Held from claim so syncing cannot silently follow a replaced pathname.
+    checkpoint_file: Mutex<Option<fs::File>>,
 }
 
 impl std::fmt::Debug for TaskCell {
@@ -240,6 +242,11 @@ impl std::fmt::Debug for TaskCell {
 
 impl TaskCell {
     fn new(record: TaskRecord, segments: Vec<SegmentState>) -> Arc<Self> {
+        let checkpoint_file = if record.progress_checkpoint.is_some() {
+            fs::OpenOptions::new().write(true).open(record.part_path()).ok()
+        } else {
+            None
+        };
         let received: u64 = if record.state == TaskState::Completed {
             record.total_size.unwrap_or(0)
         } else {
@@ -257,6 +264,7 @@ impl TaskCell {
             dirty: AtomicBool::new(false),
             verify_progress: Arc::new(AtomicU64::new(0)),
             handle: RwLock::new(None),
+            checkpoint_file: Mutex::new(checkpoint_file),
         })
     }
 
@@ -378,6 +386,9 @@ impl SharedState {
             }
         };
         let len = file.metadata().map_err(|e| Error::io(path, e))?.len();
+        if let Some(cell) = self.cell(id) {
+            *cell.checkpoint_file.lock() = Some(file.try_clone().map_err(|e| Error::io(path, e))?);
+        }
         owners.insert(key, Some(id));
         Ok((file, len))
     }
@@ -470,15 +481,28 @@ impl SharedState {
         if self.cell(cell.id).is_none() {
             return Ok(());
         }
-        let record = cell.record.read().clone();
-        let segments = cell.segments.read().clone();
         cell.dirty.store(false, Ordering::Relaxed);
-        self.store
-            .save(&[record], &[(cell.id, segments)], durable)
+        let mut record = cell.record.read().clone();
+        let segments = cell.segments.read().clone();
+        self.prepare_checkpoint(cell, &mut record, &segments)
+            .and_then(|()| self.store.save(&[record], &[(cell.id, segments)], durable))
             .map_err(|e| {
                 cell.dirty.store(true, Ordering::Relaxed);
                 e
             })
+    }
+
+    fn prepare_checkpoint(
+        &self,
+        cell: &TaskCell,
+        record: &mut TaskRecord,
+        segments: &[SegmentState],
+    ) -> Result<()> {
+        let file = cell.checkpoint_file.lock();
+        match file.as_ref() {
+            Some(file) => record.prepare_progress_checkpoint(segments, file),
+            None => crate::durability::prepare(record, segments, None, fs::File::sync_all),
+        }
     }
 
     /// Atomically publish a staged record mutation (G2 route lock, Zed
@@ -510,11 +534,16 @@ impl SharedState {
         if stage(&mut candidate).is_none() {
             return Ok(());
         }
+        cell.dirty.store(false, Ordering::Relaxed);
         let segments = cell.segments.read().clone();
-        self.store.save(&[candidate.clone()], &[(cell.id, segments)], true)?;
+        let saved = self.prepare_checkpoint(cell, &mut candidate, &segments)
+            .and_then(|()| self.store.save(&[candidate.clone()], &[(cell.id, segments)], true));
+        if let Err(error) = saved {
+            cell.dirty.store(true, Ordering::Relaxed);
+            return Err(error);
+        }
         let mut live = cell.record.write();
         apply(&mut live, &candidate);
-        cell.dirty.store(false, Ordering::Relaxed);
         Ok(())
     }
 
@@ -537,20 +566,27 @@ impl SharedState {
         if dirty.is_empty() {
             return;
         }
-        let records: Vec<TaskRecord> = dirty.iter().map(|c| c.record.read().clone()).collect();
+        for cell in &dirty {
+            cell.dirty.store(false, Ordering::Relaxed);
+        }
+        let mut records: Vec<TaskRecord> = dirty.iter().map(|c| c.record.read().clone()).collect();
         let segments: Vec<(u64, Vec<SegmentState>)> = dirty
             .iter()
             .map(|c| (c.id, c.segments.read().clone()))
             .collect();
         let total_done: u64 = segments.iter().flat_map(|(_, s)| s).map(|s| s.done).sum();
-        match self.store.save(&records, &segments, true) {
+        let prepared = dirty.iter().zip(records.iter_mut()).zip(segments.iter())
+            .try_for_each(|((cell, record), (_, snapshot))| self.prepare_checkpoint(cell, record, snapshot));
+        match prepared.and_then(|()| self.store.save(&records, &segments, true)) {
             Ok(()) => {
                 tracing::trace!(tasks = dirty.len(), total_done, "progress flushed");
-                for cell in &dirty {
-                    cell.dirty.store(false, Ordering::Relaxed);
-                }
             }
-            Err(e) => tracing::warn!("progress flush failed: {e}"),
+            Err(e) => {
+                for cell in &dirty {
+                    cell.dirty.store(true, Ordering::Relaxed);
+                }
+                tracing::warn!("progress flush failed: {e}");
+            }
         }
     }
 
@@ -558,16 +594,22 @@ impl SharedState {
     pub fn flush_all(&self) {
         let _persistence = self.persistence.lock();
         let cells: Vec<Arc<TaskCell>> = self.cells.read().values().cloned().collect();
-        let records: Vec<TaskRecord> = cells.iter().map(|c| c.record.read().clone()).collect();
+        for cell in &cells {
+            cell.dirty.store(false, Ordering::Relaxed);
+        }
+        let mut records: Vec<TaskRecord> = cells.iter().map(|c| c.record.read().clone()).collect();
         let segments: Vec<(u64, Vec<SegmentState>)> = cells
             .iter()
             .map(|c| (c.id, c.segments.read().clone()))
             .collect();
-        if let Err(e) = self.store.save(&records, &segments, true) {
+        let prepared = cells.iter().zip(records.iter_mut()).zip(segments.iter())
+            .try_for_each(|((cell, record), (_, snapshot))| self.prepare_checkpoint(cell, record, snapshot));
+        if let Err(e) = prepared.and_then(|()| self.store.save(&records, &segments, true)) {
+            for cell in &cells {
+                cell.dirty.store(true, Ordering::Relaxed);
+            }
             tracing::error!("final flush failed: {e}");
-        }
-        for cell in &cells {
-            cell.dirty.store(false, Ordering::Relaxed);
+            return;
         }
     }
 }
@@ -723,7 +765,7 @@ impl EngineBuilder {
         {
             let mut cells = state.cells.write();
             let mut order = state.order.write();
-            for StoredTask { record, segments } in store.list_tasks()? {
+            for StoredTask { mut record, mut segments } in store.list_tasks()? {
                 let id = record.id;
                 if !segments.is_empty()
                     && !record.filename.is_empty()
@@ -736,6 +778,11 @@ impl EngineBuilder {
                         .entry(key)
                         .and_modify(|owner| *owner = None)
                         .or_insert(Some(id));
+                }
+                if record.state != TaskState::Completed {
+                    if crate::durability::recover(&mut record, &mut segments) {
+                        state.log(LogLevel::Warn, format!("#{id} unproven progress will be re-fetched; partial retained"));
+                    }
                 }
                 let cell = TaskCell::new(record, segments);
                 cells.insert(id, cell.clone());
