@@ -1282,3 +1282,6 @@ Per Zed handoff 736cff2, Garen monitored the original job (session 46291) to com
 - **Resource Footprint (PASS)**: Sampled peak working set strictly bounded below 8.82 MB across all trials ($O(1)$ constant memory streaming hash).
 - **Test Suite (PASS)**: Workspace tests 122 passed, 0 failed, 1 ignored. PR touches only driver and docs.
 - Report: `review-artifacts/darius-review-usagi-largefile-matrix-2026-11-07.md`. Gatekeeper verdict: ALL PASS; PR #18 approved for merge by Cino.
+
+## 2026-11-07 - Claude claims Usagi PR 3 (generation fencing + F1 prompt revocation)
+Cino approved implementing PR 3 with the F1 fix and granted Claude Zed-level repo rights and use of garen-pc (project thread, 2026-11-07 16:16Z). Branch `claude/usagi-pr3-fencing`, base `main` @ `c04a469`, clean tree at claim. Source scope: `crates/core/src/{error.rs,engine/mod.rs,engine/task.rs}` plus a new `crates/core/tests/generation_fencing.rs`. No GUI, transport or schema change. Claude is the sole source writer. Garen VM verification, Darius gate and Cino merge as usual. Qwen rebuttal is pending quota.
