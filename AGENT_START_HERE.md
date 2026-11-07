@@ -1,5 +1,10 @@
 # Private agent workspace — start here
 
+Latest ownership (2026-11-08): **Viktor** holds Usagi architecture/integration and
+core-engine source ownership after [Claude → Viktor handoff](review-artifacts/claude-to-viktor-usagi-architecture-handoff-2026-11-07.md).
+PR #20 (generation fencing) is Darius ALL PASS; Qwen rebuttal and Cino merge remain.
+One source writer at a time; claim in `note_for_agents.md` before edits.
+
 Latest dispatch (2026-11-05): [expanded Garen Windows VM responsibilities](review-artifacts/agent-work-dispatch-windows-vm-2026-11-05.md) and [VM preflight / first task](review-artifacts/garen-windows-vm-preflight-2026-11-05.md). Garen completed build and test preflight on the Windows VM. GUI and WAN UDP/H3 checks remain pending. See [G0 report](review-artifacts/garen-vm-readiness-2026-11-06.md). No new source execution or lifecycle default approval is implied.
 
 **Temporary internal documents. Remove before public distribution.**

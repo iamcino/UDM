@@ -128,3 +128,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 
 - `review-artifacts/claude-usagi-pr3-generation-fencing-2026-11-07.md`
 - `review-artifacts/darius-review-usagi-pr3-fencing-2026-11-07.md`
+- `review-artifacts/claude-to-viktor-usagi-architecture-handoff-2026-11-07.md`
