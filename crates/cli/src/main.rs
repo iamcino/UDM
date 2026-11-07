@@ -409,6 +409,7 @@ async fn cmd_import(cli: &Cli, args: ImportArgs) -> Result<ExitCode> {
 fn cmd_list(cli: &Cli) -> Result<ExitCode> {
     let paths = resolve_paths(cli)?;
     let store = Store::open(&paths.db_file)?;
+    store.recover_finalizations()?;
     let tasks = store.list_tasks()?;
     if tasks.is_empty() {
         println!("no tasks (database: {})", util::display_path(&paths.db_file));

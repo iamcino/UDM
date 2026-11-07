@@ -1195,3 +1195,4 @@ Garen confirms Zed's F1 disposition and corrects his own report: the fault count
 
 ## 2026-11-07 - Zed claims Usagi PR 2
 Source handoff from Garen confirmed after PR 14 merge. Branch codex/usagi-finalize-pr2, clean base cdea8958e38ed507728228b5ce19977ac19a649d. Zed holds source. Scope: core finalize/recovery module, engine task/mod, store journal/records as needed, focused fault tests, dev-log/private handoff/manifest. Implement durable finalize intent, preserve existing destination on replacement failure, recover rename-before-completion idempotently, and keep completion publication after durable record. Garen VM tests/logs only; Darius independent review; Cino merge consent. No GUI/network scheduler/permit generation-manager/package rename in this package.
+PR 2 scope clarification: cmd_list in crates/cli/src/main.rs invokes the same Store recovery entry point before displaying state, since it reads Store directly rather than constructing EngineBuilder.
