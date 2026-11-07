@@ -39,6 +39,9 @@ url = { workspace = true }
 [dev-dependencies]
 tempfile = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1.11"
+
 [lints.rust]
 unsafe_code = "deny"
 missing_debug_implementations = "warn"

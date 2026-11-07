@@ -124,6 +124,27 @@ fn wait_terminal(engine: &Engine, id: u64) -> udm_core::TaskSnapshot {
     }
 }
 
+fn retry_and_wait(engine: &Engine, id: u64) -> udm_core::TaskSnapshot {
+    // retry() enqueues a command. The previous Failed snapshot remains visible
+    // until the supervisor processes it. Observe that command's Queued event
+    // before accepting another terminal snapshot, even if the new run finishes
+    // too quickly to observe a non-terminal state by polling.
+    while !engine.drain_events(256).is_empty() {}
+    engine.retry(id).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        if engine.drain_events(256).iter().any(|event| matches!(
+            event,
+            udm_core::Event::TaskStateChanged { id: event_id, state: TaskState::Queued }
+                if *event_id == id
+        )) {
+            return wait_terminal(engine, id);
+        }
+        assert!(std::time::Instant::now() < deadline, "retry command was not acknowledged for {id}");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
 fn fixture(auto: bool) -> (tempfile::TempDir, PathBuf, Engine) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("downloads");
@@ -279,8 +300,7 @@ fn failed_route_lock_persist_cannot_be_bypassed_by_retry() {
     );
     // Persistence is STILL failing: a user retry must fail the same way,
     // not slip past the lock and claim a partial.
-    engine.retry(id).unwrap();
-    let task = wait_terminal(&engine, id);
+    let task = retry_and_wait(&engine, id);
     assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
     assert!(
         task.error.as_deref().unwrap_or("").contains("routing"),
@@ -295,8 +315,7 @@ fn failed_route_lock_persist_cannot_be_bypassed_by_retry() {
     );
     // Fault cleared: the same task now locks durably and completes.
     engine.store().fail_next_saves(0);
-    engine.retry(id).unwrap();
-    let task = wait_terminal(&engine, id);
+    let task = retry_and_wait(&engine, id);
     assert_eq!(task.state, TaskState::Completed, "error: {:?}", task.error);
     let landed = root.join("Music").join("song.mp3");
     assert_eq!(std::fs::read(&landed).unwrap(), payload);
@@ -436,8 +455,7 @@ fn failed_save_keeps_original_name_and_route_unpublished() {
     );
     assert_eq!(count_partials(&root), 0, "a partial was claimed");
     // A retry while persistence still fails fails identically.
-    engine.retry(id).unwrap();
-    let task = wait_terminal(&engine, id);
+    let task = retry_and_wait(&engine, id);
     assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
     let stored = engine.store().get_task(id).unwrap().unwrap();
     assert_eq!(stored.filename, "");
@@ -446,8 +464,7 @@ fn failed_save_keeps_original_name_and_route_unpublished() {
     // Archives), applies the collision suffix inside that folder only,
     // and completes. The pre-existing file is untouched.
     engine.store().fail_next_saves(0);
-    engine.retry(id).unwrap();
-    let task = wait_terminal(&engine, id);
+    let task = retry_and_wait(&engine, id);
     assert_eq!(task.state, TaskState::Completed, "error: {:?}", task.error);
     let landed = PathBuf::from(&task.final_path);
     assert_eq!(landed.parent().unwrap(), archives.as_path());
