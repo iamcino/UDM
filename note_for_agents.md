@@ -1199,3 +1199,15 @@ PR 2 scope clarification: cmd_list in crates/cli/src/main.rs invokes the same St
 
 ## 2026-11-07 - Zed hands Usagi PR 2 to verification
 Branch codex/usagi-finalize-pr2, implementation 5017e99, test follow-up 16f60a1, base cdea895. Handoff review-artifacts/zed-usagi-pr2-finalize-handoff-2026-11-07.md includes candidate hashes, scope and durability limits. Durable Prepared/Committed intent, native same-directory replacement, startup/CLI-list/retry reconciliation, schema 2 downgrade guard. Final core 117/117 and workspace 119/119 PASS default threads; native MSVC release, four abrupt child cuts and real CLI loopback/missing-restored artifact checks PASS. Physical power loss, Windows directory-entry durability, GUI QA and Linux cross-build NOT RUN. Zed holds source for corrections; Garen VM verification only, Darius independent review, Cino merge consent.
+
+## 2026-11-07 - Darius review of Usagi PR 2 safe finalize & recovery (PR #15) — ALL PASS
+- Evaluated draft PR #15 on branch `codex/usagi-finalize-pr2` @ `29730af` (implementation `5017e99`, test cuts `16f60a1`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-usagi-pr2-finalize-2026-11-07.md` (registered in cleanup manifest).
+- **Publication Ordering (PASS)**: Durable `Prepared` intent committed to redb before rename; `Completed` committed before live record update or completion events emitted.
+- **Native Replacement (PASS)**: Direct `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING)` on NTFS without prior delete. Destination preserved on sharing violation during source rename.
+- **Crash Cut Recovery (PASS)**: 4 child process crash cuts (`exit(86)` bypassing Rust destructors) tested; all 4 cuts cleanly recover to `Completed` on reopen.
+- **Schema 2 Backward Invariant (PASS)**: Schema upgraded to 2; older PR 1 binary rejects schema-2 DB with exit code 1.
+- **Reconciliation Invariant (PASS)**: Startup, explicit retry, and `udm-cli list` verify/reconcile intents. Missing file reports `Failed`; restored file reconciles back to `Completed`.
+- **Test Suite & Build (PASS)**: Core suite 117/117 PASS, workspace 119/119 PASS (default threads). Staged binaries match Zed's SHA-256 hashes byte-for-byte; fresh MSVC build matches byte sizes. PE32+ stack reserve 8 MB (`0x800000`), `asInvoker`, Common-Controls 6.0, zero telemetry.
+- **CLI Loopback (PASS)**: 128 KiB download verified with exact SHA-256 match.
+- **Gatekeeper Verdict**: ALL PASS. Recommend PR #15 merge by Cino.
