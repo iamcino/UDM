@@ -1244,3 +1244,16 @@ Source e5e1192 on codex/usagi-verification-harness, stacked base 7bd54a8 / PR 16
 
 ## 2026-11-07 - Zed reconciles parallel local harness session
 Latest remote a7749c8 and owner simulation-only decision take precedence. See review-artifacts/zed-harness-reconciliation-2026-11-07.md. Canonical shared actor remains e5e1192 on codex/usagi-verification-harness; Garen reproduces, Darius independently reviews, Cino merges. Separate local prototype 19db230 is not pushed or proposed for merge and introduces no second shared source claim. Supplemental local 1 GiB matrix passed on that prototype only; it does not verify e5e1192. No VM power-off is requested. Zed's existing source ownership remains unchanged.
+## 2026-11-07 - Darius review of Usagi verification harness & pilot (PR #17) — ALL PASS
+- Evaluated draft PR #17 on branch `codex/usagi-verification-harness` @ `a7749c8` (source `e5e1192`, base `b88b247` via `7bd54a8`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-usagi-verification-harness-2026-11-07.md` (registered in cleanup manifest).
+- **Test-Only Isolation (PASS)**: `finalize_campaign_tests.rs` is gated behind `#[cfg(test)]`. Shipping `udm.exe` and `udm-cli.exe` contain zero `UDM_CAMPAIGN` strings or test-control hooks.
+- **Process Crash Cuts & Recovery (PASS)**: 5 cut boundaries (`Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded`) verified; 25/25 cuts passed across 5 release runs of `campaign_process_cuts_recover_twice` with double-recovery identity and hash matching.
+- **PowerShell Harness (PASS)**: `run-finalize-campaign.ps1` verified on native Windows: setup -> Renamed exit 86 -> recovery PASS with visible JSON event relay and idempotence.
+- **Socket Mode Fix (PASS)**: Win32 accepted socket non-blocking inheritance resolved via explicit `stream.set_nonblocking(false)` and read timeout in `7bd54a8`.
+- **Test Suite & Build (PASS)**: `cargo test -p udm-core` 120 passed + 1 ignored, `cargo test --workspace` 122 passed + 1 ignored. MSVC release test actor matches Zed's packaged candidate SHA-256 (`F7A4A495E0CC...`). Shipping `udm.exe` retains 8 MB stack reserve (`0x800000`), `asInvoker`, Common-Controls 6.0, zero telemetry.
+- **Scope & Remaining Items**: Process crashes verified; Garen-PC VM power-off avoided per Cino's simulation approval. Extended matrix (4/16 GiB), real H2/H3 metrics, and large-file latency remain open in overall plan.
+- **Gatekeeper Verdict**: ALL PASS. Recommend PR #17 merge by Cino.
+
+## 2026-11-07 - Cino authorizes PR 16 then PR 17 integration
+Cino explicitly approves merging the stack and proceeding. Darius review at 43a0208 covers the canonical PR 17 actor and socket fixture correction; it does not independently sign off the counter change 13b4a9b. Zed reviewed the counter/planner diff and its declared interim semantics; the merge proceeds with Cino aware of this review gap, not by relabeling V1.3 as counter approval. Main review records are preserved by resolving append-only Markdown conflicts; production/test source remains byte-identical to PR 16 head 7bd54a8. Real connection instrumentation, H2/H3 evidence, VI visual QA and extended latency matrix remain open. No multi-path readiness claim.
