@@ -86,6 +86,18 @@ fn seed(root: &Path, url: &str) -> u64 {
     id
 }
 
+fn seed_checkpointed(root: &Path, url: &str) -> u64 {
+    let id = seed(root, url);
+    let store = Store::open(root.join("test.redb")).unwrap();
+    let mut task = store.get_task(id).unwrap().unwrap();
+    let segments = store.get_segments(id).unwrap();
+    std::fs::write(task.part_path(), b"ABCD\0\0\0\0").unwrap();
+    let file = std::fs::OpenOptions::new().write(true).open(task.part_path()).unwrap();
+    task.prepare_progress_checkpoint(&segments, &file).unwrap();
+    store.save(&[task], &[(id, segments)], true).unwrap();
+    id
+}
+
 #[test]
 fn regression_missing_part_resets_progress_to_zero() {
     let dir = tempfile::tempdir().unwrap();
@@ -156,8 +168,7 @@ fn regression_range_ignored_falls_back_to_single_connection_and_completes() {
             }
         }
     });
-    let id = seed(dir.path(), &url);
-    std::fs::write(dir.path().join("downloads/file.bin.udm.part"), b"ABCD\0\0\0\0").unwrap();
+    let id = seed_checkpointed(dir.path(), &url);
     let engine = engine(dir.path());
     engine.resume(id).unwrap();
     let task = wait(&engine, id);
@@ -304,8 +315,7 @@ fn regression_zero_retry_budget_still_performs_range_fallback() {
         }
     });
 
-    let id = seed(dir.path(), &url);
-    std::fs::write(dir.path().join("downloads/file.bin.udm.part"), b"ABCD\0\0\0\0").unwrap();
+    let id = seed_checkpointed(dir.path(), &url);
     // max_retries = 0: must still execute the 1 bounded single-connection recovery!
     let engine = engine_with_retries(dir.path(), 0);
     engine.resume(id).unwrap();
