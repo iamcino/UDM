@@ -223,6 +223,13 @@ pub(crate) struct TaskCell {
     /// Bytes on disk for this task (sum of segment progress).
     pub received: AtomicU64,
     pub(super) active_requests: AtomicU32,
+    /// Runtime run generation (Usagi PR 3). `spawn_task` advances it once per
+    /// granted run, and only after the previous run has drained (`running`).
+    /// Coverage, partial claim and finalize writes carry the generation of
+    /// the run that produced them and are refused once it is superseded.
+    /// Not persisted: a process exit ends every write of its runs, and
+    /// recovery trusts only durable checkpoints (PR 1).
+    pub(super) generation: AtomicU64,
     pub speed: RwLock<SpeedMeter>,
     pub cancel: RwLock<CancellationToken>,
     pub stop_reason: AtomicU8,
@@ -262,6 +269,7 @@ impl TaskCell {
             segments: RwLock::new(segments),
             received: AtomicU64::new(received),
             active_requests: AtomicU32::new(0),
+            generation: AtomicU64::new(0),
             speed: RwLock::new(SpeedMeter::default()),
             cancel: RwLock::new(CancellationToken::new()),
             stop_reason: AtomicU8::new(stop_reason::NONE),
@@ -271,6 +279,18 @@ impl TaskCell {
             handle: RwLock::new(None),
             checkpoint_file: Mutex::new(checkpoint_file),
         })
+    }
+
+    /// Refuse work from a superseded run. Call it while holding the segments
+    /// write lock: `spawn_task` bumps the generation under that same lock, so
+    /// the check and the guarded write cannot straddle a bump.
+    pub(crate) fn fence(&self, generation: u64) -> Result<()> {
+        let current = self.generation.load(Ordering::Acquire);
+        if current == generation {
+            Ok(())
+        } else {
+            Err(Error::StaleGeneration { stale: generation, current })
+        }
     }
 
     pub(crate) fn token(&self) -> CancellationToken {
@@ -368,9 +388,17 @@ impl std::fmt::Debug for SharedState {
 }
 
 impl SharedState {
-    fn open_partial(&self, id: u64, path: &Path) -> Result<(fs::File, u64)> {
+    fn open_partial(&self, id: u64, generation: u64, path: &Path) -> Result<(fs::File, u64)> {
         let key = partial_key(path);
         let mut owners = self.partial_owners.lock();
+        // A superseded run must not swap the checkpoint handle of the
+        // current run, nor claim a partial on its behalf. Hold the segments
+        // lock across the claim so the fence cannot straddle a bump.
+        let cell = self.cell(id);
+        let _coverage = cell.as_ref().map(|cell| cell.segments.read());
+        if let Some(cell) = &cell {
+            cell.fence(generation)?;
+        }
         let file = match owners.get(&key) {
             Some(Some(owner)) if *owner == id => {
                 match fs::OpenOptions::new().write(true).open(path) {
@@ -400,7 +428,7 @@ impl SharedState {
             }
         };
         let len = file.metadata().map_err(|e| Error::io(path, e))?.len();
-        if let Some(cell) = self.cell(id) {
+        if let Some(cell) = &cell {
             *cell.checkpoint_file.lock() = Some(file.try_clone().map_err(|e| Error::io(path, e))?);
         }
         owners.insert(key, Some(id));
@@ -522,6 +550,7 @@ impl SharedState {
     pub(super) fn finalize_file(
         &self,
         cell: &TaskCell,
+        generation: u64,
         source: &Path,
         target: &Path,
         content: ExpectedHash,
@@ -536,6 +565,10 @@ impl SharedState {
         }
         let mut record = cell.record.write();
         let mut segments = cell.segments.write();
+        // Fence under the persistence mutex and the segments lock, before
+        // the Prepared intent: a superseded run can neither journal nor
+        // publish a completion.
+        cell.fence(generation)?;
         let file = cell.checkpoint_file.lock();
         let held = file.as_ref()
             .ok_or_else(|| Error::Finalize("no claimed backing handle".into()))?;
@@ -545,8 +578,9 @@ impl SharedState {
         ).map_err(|e| Error::Finalize(e.to_string()))
     }
 
-    pub(super) fn recover_finalization(&self, cell: &TaskCell) -> Result<PathBuf> {
+    pub(super) fn recover_finalization(&self, cell: &TaskCell, generation: u64) -> Result<PathBuf> {
         let _persistence = self.persistence.lock();
+        cell.fence(generation)?;
         let mut live = cell.record.write();
         let recovered = crate::finalize::recover_record(&self.store, &live)?;
         *live = recovered;
@@ -1062,6 +1096,18 @@ impl Engine {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
+        // A run that has not drained by now is quarantined: it is never
+        // regranted (the process is exiting) and its in-flight writes are
+        // not trusted beyond what the flush below checkpoints from synced data.
+        for cell in self.state.cells.read().values() {
+            if cell.running.load(Ordering::Acquire) {
+                tracing::warn!(
+                    "#{} run generation {} did not drain before shutdown",
+                    cell.id,
+                    cell.generation.load(Ordering::Acquire)
+                );
+            }
+        }
         self.state.flush_all();
         if let Some(runtime) = self.runtime.write().take() {
             // Dropping a tokio Runtime from inside another runtime's async
@@ -1217,6 +1263,14 @@ fn spawn_task(state: &Arc<SharedState>, id: u64) {
     if cell.running.swap(true, Ordering::SeqCst) {
         return; // already running
     }
+    // Grant a new run generation only now that `running` was clear: every
+    // worker of the previous run has been joined (drained) by `transfer`.
+    // Bump under the segments lock, which every fenced coverage write holds,
+    // so a fence check and the write it guards cannot straddle the bump.
+    let generation = {
+        let _coverage = cell.segments.write();
+        cell.generation.fetch_add(1, Ordering::AcqRel) + 1
+    };
     let token = CancellationToken::new();
     *cell.cancel.write() = token.clone();
     cell.stop_reason.store(stop_reason::NONE, Ordering::SeqCst);
@@ -1225,6 +1279,7 @@ fn spawn_task(state: &Arc<SharedState>, id: u64) {
     let ctx = Arc::new(task::RunCtx {
         state: state.clone(),
         settings: state.settings(),
+        generation,
     });
     let handle = tokio::spawn(task::run(ctx, id, token));
     *cell.handle.write() = Some(handle);
@@ -1586,12 +1641,54 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let engine = make_engine(dir.path());
         let path = dir.path().join("downloads/shared.udm.part");
-        let (file, _) = engine.state.open_partial(1, &path).unwrap();
+        let (file, _) = engine.state.open_partial(1, 0, &path).unwrap();
         assert!(matches!(
-            engine.state.open_partial(2, &path),
+            engine.state.open_partial(2, 0, &path),
             Err(Error::Conflict(_))
         ));
         drop(file);
+        engine.shutdown();
+    }
+
+    /// Usagi PR 3: a superseded run can neither claim the partial (swapping
+    /// the current checkpoint handle) nor journal or recover a finalize.
+    #[test]
+    fn superseded_generation_is_refused_at_claim_and_finalize() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let id = engine
+            .add(AddRequest::new("http://127.0.0.1:9/fenced.bin").start_paused(true))
+            .unwrap();
+        let cell = engine.state.cell(id).unwrap();
+        let part = dir.path().join("downloads/fenced.bin.udm.part");
+        cell.record.write().filename = "fenced.bin".into();
+        cell.record.write().dest_dir = util::display_path(&dir.path().join("downloads"));
+
+        // Current generation is 0; a run granted generation 1 supersedes it.
+        cell.generation.store(1, Ordering::Release);
+        let stale = engine.state.open_partial(id, 0, &part);
+        assert!(matches!(stale, Err(Error::StaleGeneration { stale: 0, current: 1 })));
+        assert!(cell.checkpoint_file.lock().is_none(), "stale claim installed a handle");
+        assert!(!engine.state.owns_partial(id, &part), "stale claim took ownership");
+        assert!(!part.exists(), "stale claim created the backing");
+
+        let (mut held, _) = engine.state.open_partial(id, 1, &part).unwrap();
+        std::io::Write::write_all(&mut held, b"current").unwrap();
+        held.sync_all().unwrap();
+        cell.generation.store(2, Ordering::Release);
+        let target = dir.path().join("downloads/fenced.bin");
+        let refused = engine.state.finalize_file(
+            &cell, 1, &part, &target, ExpectedHash::parse(&format!("blake3:{}", blake3::hash(b"current").to_hex())).unwrap(),
+            crate::config::ConflictPolicy::default(),
+        );
+        assert!(matches!(refused, Err(Error::StaleGeneration { stale: 1, current: 2 })), "{refused:?}");
+        assert!(cell.record.read().finalization.is_none(), "stale finalize journaled an intent");
+        assert!(part.exists() && !target.exists(), "stale finalize renamed the backing");
+        assert!(matches!(
+            engine.state.recover_finalization(&cell, 1),
+            Err(Error::StaleGeneration { .. })
+        ));
+        drop(held);
         engine.shutdown();
     }
 

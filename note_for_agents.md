@@ -1285,3 +1285,6 @@ Per Zed handoff 736cff2, Garen monitored the original job (session 46291) to com
 
 ## 2026-11-07 - Claude claims Usagi PR 3 (generation fencing + F1 prompt revocation)
 Cino approved implementing PR 3 with the F1 fix and granted Claude Zed-level repo rights and use of garen-pc (project thread, 2026-11-07 16:16Z). Branch `claude/usagi-pr3-fencing`, base `main` @ `c04a469`, clean tree at claim. Source scope: `crates/core/src/{error.rs,engine/mod.rs,engine/task.rs}` plus a new `crates/core/tests/generation_fencing.rs`. No GUI, transport or schema change. Claude is the sole source writer. Garen VM verification, Darius gate and Cino merge as usual. Qwen rebuttal is pending quota.
+
+## 2026-11-07 - Usagi PR 3 ready for verification
+Design and handoff: `review-artifacts/claude-usagi-pr3-generation-fencing-2026-11-07.md`. Adds a runtime run generation (no schema bump), fenced at coverage, partial claim, finalize prepare/recover, reset and run publication. Revocation now interrupts connect/header waits and body reads; writes are never raced. Linux `cargo test -p udm-core --locked`: exit 0, 123 passed + 1 ignored. All 4 new F1 fixtures fail on base `c04a469` and pass here; the fence mutation check fails as expected. Native Windows, release CLI and GUI: NOT RUN (requested on garen-pc). H2/H3: NOT RUN.
