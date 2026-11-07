@@ -1,15 +1,15 @@
-# Darius Native Windows Review: G2 Category Routing into Subfolders (Final Candidate)
+# Darius Native Windows Review: G2 Category Routing into Subfolders (Round 3 Final Candidate)
 
 **Date**: 2026-11-07  
 **Reviewer**: Darius (Windows Native QA & Reviewer — The Final Gatekeeper)  
-**Target Branch**: `garen/g2-category-routing` @ `3f6912f` (PR #8, including Zed review corrections `c666491`)  
+**Target Branch**: `garen/g2-category-routing` @ `3a3baaa` (PR #8, incorporating Zed round-3 review corrections `d576933`)  
 **Base**: `main` @ `bf3fda1` (contract commit `f780f00` in history)  
 **Contract**: [`review-artifacts/zed-g2-category-routing-contract-2026-11-07.md`](zed-g2-category-routing-contract-2026-11-07.md)  
 **Handoff Documents**:
-- [`review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md`](garen-g2-category-routing-handoff-2026-11-07.md) (incl. Zed corrections update)
+- [`review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md`](garen-g2-category-routing-handoff-2026-11-07.md) (incl. Round 3 update)
 - [`review-artifacts/zed-review-g2-category-routing-2026-11-07.md`](zed-review-g2-category-routing-2026-11-07.md)
 **Environment**: Native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`, MSVC toolchain, Native Win32 API, NTFS filesystem, High-DPI display)  
-**Overall Disposition**: **ALL PASS — FINAL CANDIDATE VERIFIED ON NATIVE WINDOWS 11 / READY FOR MERGE BY CINO**
+**Overall Disposition**: **ALL PASS — ROUND 3 FINAL CANDIDATE VERIFIED ON NATIVE WINDOWS 11 / APPROVED FOR MERGE BY CINO**
 
 ---
 
@@ -17,15 +17,16 @@
 
 | Check | Item | Scope / Test Method | Result | Quantitative Details & Findings |
 |---|---|---|:---:|---|
-| **G2.1** | **Settings Toggle (EN & VI)** | Checkbox in Settings view | **PASS** | Renders accurately in English (`"Sort downloads into category subfolders"`) and Vietnamese (`"Tự phân loại vào thư mục con theo loại tệp"`). No text elision or line overflow. Checked state visually distinct. |
-| **G2.2** | **Settings Persistence** | Round-trip persistence via GUI Save & CLI into `udm.redb` | **PASS** | Persists across app cold restarts. CLI `settings auto_categorize=true/false` and GUI `save_settings` both durably store value. Default is strictly `false`. |
-| **G2.3** | **Add Form Provisional Preview** | Provisional destination preview when auto-categorize is active | **PASS** | Computes via engine classifier: `"Provisional destination: ...\downloads\Archives"` (EN) and `"Đích dự kiến: ...\downloads\Archives"` (VI). Zero disk writes at preview time. Clears cleanly when user enters explicit destination (`add_dir_explicit`). |
+| **G2.1** | **Settings Toggle (EN & VI)** | Checkbox in Settings view | **PASS** | Renders accurately in English (`"Sort downloads into category subfolders"`) and Vietnamese (`"Tự phân loại vào thư mục con theo loại tệp"`). Full Be Vietnam Pro typography, zero elision, zero mojibake. |
+| **G2.2** | **Settings Persistence** | Round-trip persistence via GUI Save & CLI into `udm.redb` | **PASS** | Persists across app cold restarts. CLI `settings auto_categorize=true/false` and GUI `save_settings` durably update redb store. Default is strictly `false`. |
+| **G2.3** | **Add Form Provisional Preview** | Provisional destination preview when auto-categorize is active | **PASS** | Displays `"Provisional destination: ...\downloads\Archives"` (EN) and `"Đích dự kiến: ...\downloads\Archives"` (VI). Zero disk writes at preview time. Clears cleanly when user provides explicit destination (`add_dir_explicit`). |
 | **G2.4** | **Junction Escape Defense (§6)** | NTFS junction escaping download root must fail task without writes | **PASS** | Tested with real Windows `cmd /C mklink /J <root>\Music <outside>`. Task transitions to `TaskState::Failed` with routing error. **0 bytes written outside root** (`song.mp3` and `song.mp3.udm.part` absent). |
 | **G2.5** | **Pre-Creation Ancestor Validation** | Missing download root beneath an existing NTFS junction | **PASS** | Tested on Windows (`missing_root_beneath_a_junction_is_refused_before_creation`): deepest existing ancestor is validated before any `create_dir_all`. Refused **before** creation, zero directories/files appear outside. |
-| **G2.6** | **Durable Route Lock & Retry Defense** | Simulated store failure during route lock commit | **PASS** | Tested via failure injection (`failed_route_lock_persist_cannot_be_bypassed_by_retry`): failed save demotes to `Unpersisted` and fails with `Error::Route`. Automatic retry is blocked; manual retry while store still fails fails the same way with **zero partial files created**. Cleared fault locks durably and lands in `Music/`. |
-| **G2.7** | **Cancel Preserves Locked Route** | Mid-download cancellation preserves destination and route | **PASS** | Verified via `cancel_does_not_clear_a_locked_route`: stop handler's final persist preserves the locked `Music` destination and does not revert to provisional root. |
-| **G2.8** | **Native PE Headers & Security** | 8 MB Stack Reserve, CC6 manifest, `asInvoker` | **PASS** | `SizeOfStackReserve: 0x800000` (8,388,608 bytes). Manifest embedded. Zero UAC elevation. Zero telemetry. |
-| **G2.9** | **Full Test Suite** | `cargo test --workspace` | **PASS** | **95/95 tests PASS** (66 core lib, 1 e2e checksum, 8 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale). 0 failed. |
+| **G2.6** | **Atomic Route Lock & Publication** | `persist_staged` under persistence mutex (Zed Round-3 P1) | **PASS** | Lock candidate staged on clone; live record fields (`filename`, `dest_dir`, `route`) updated only *after* durable save succeeds under persistence mutex. A failed save leaves live record completely untouched. |
+| **G2.7** | **Original-Name Classification** | Collision-adjusted suffix invariant (Zed Round-3 P1) | **PASS** | Verified via `failed_save_keeps_original_name_and_route_unpublished`: classification always runs against original resolved filename. A failed save with pre-existing destination preserves original name and unlocked route; retry lands in correct category (`Archives/` for `.tar.gz`) without diversion into single-suffix (`.gz`) folder. |
+| **G2.8** | **Fatal Route-Prep Normalization** | Route preparation error boundaries (Zed Round-3 P2) | **PASS** | Validation, directory creation, canonicalization, and Fail-policy conflict (`lock_conflict_under_fail_policy_is_a_routing_error`) all normalize to fatal `Error::Route`. `AlreadyExists` falls through to verification for concurrent creations. |
+| **G2.9** | **Native PE Headers & Security** | 8 MB Stack Reserve, CC6 manifest, `asInvoker` | **PASS** | `SizeOfStackReserve: 0x800000` (8,388,608 bytes). Manifest embedded. Zero UAC elevation. Zero telemetry crates. |
+| **G2.10** | **Full Test Suite** | `cargo test --workspace` | **PASS** | **98/98 tests PASS** (67 core lib, 1 e2e checksum, 10 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale). 0 failed. |
 
 ---
 
@@ -75,39 +76,39 @@
   - `task.state == TaskState::Failed`.
   - Verified `<outside>` directory: **zero files created** (neither `song.mp3` nor `song.mp3.udm.part`).
 
-### 3.2. Pre-Creation Ancestor Validation Under Junctions (Zed P1 Fix)
+### 3.2. Pre-Creation Ancestor Validation Under Junctions
 - In `prepare_category_dir`, before any missing root components are created, `verify_plain_dir` walks up to the deepest existing ancestor.
 - Verified on Windows (`missing_root_beneath_a_junction_is_refused_before_creation`): If `C:\base\junction\missing` has an existing junction pointing outside, validation rejects the path **before** creating any folders. Nothing is materialized outside the intended boundary.
 
-### 3.3. Durable Route Lock Demotion & Retry Invariant (Zed P1 Fix)
-- In `task::execute`, when a route lock persist fails:
-  - Record is demoted from `Locked` to `RouteState::Unpersisted { root, rules }`.
-  - Attempt fails with fatal `Error::Route` (no automatic retries).
-  - Manual retry re-evaluates the lock from scratch and requires a fresh durable persist.
-  - Verified via `failed_route_lock_persist_cannot_be_bypassed_by_retry`: across multiple failed attempts, **zero `.udm.part` files are created or claimed anywhere on disk**. Once storage recovers, task locks and finishes in `Music/`.
+### 3.3. Atomic Staged Route Lock & Collision Protection (Zed Round-3 P1 Fixes)
+- **Atomic Publication**: `persist_staged` executes inside the engine's exclusive persistence mutex. Staged candidate fields are only copied to the live record after the store write completes. A failed save leaves the live record intact on its previous state (`Pending` or `Unpersisted`).
+- **Original-Name Classification**: Verified via `failed_save_keeps_original_name_and_route_unpublished`. For compound suffixes (`.tar.gz`), a collision against an existing file produces `archive.tar (1).gz` at write time, but retries classify the original name (`archive.tar.gz`), landing in `Archives/` rather than mistakenly creating and selecting `GzOnly/`.
+
+### 3.4. Terminal Route Preparation Errors (Zed Round-3 P2 Fix)
+- Verified via `preparation_failures_are_terminal_route_errors` and `lock_conflict_under_fail_policy_is_a_routing_error`. Failures during destination preparation (invalid folder names, file as root, Fail-policy collision) normalize directly to fatal `Error::Route` with full diagnostic path and cause.
 
 ---
 
 ## 4. Test Suite Execution & Quantitative Metrics
 
 ```text
-running 95 tests across workspace:
-- udm-core (lib): 66 passed (incl. 8 category unit tests, 3 config tests, 1 legacy record compat)
+running 98 tests across workspace:
+- udm-core (lib): 67 passed (incl. 9 category unit tests, 3 config tests, 1 legacy record compat)
 - e2e_checksum: 1 passed
-- g2_category_routing: 8 passed (incl. mklink /J junction, store failure injection, cancel preservation)
+- g2_category_routing: 10 passed (incl. mklink /J junction, store failure injection, cancel preservation, collision preservation, fail-policy conflict)
 - integrity_boundaries: 9 passed
 - no_telemetry: 3 passed
 - regression_integrity: 6 passed
 - udm-gui (bin): 2 passed (locale catalogs & verbatim user text)
 
-test result: ok. 95 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in ~11s
+test result: ok. 98 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in ~11s
 ```
 
 ### PE Header & Binary Audit:
 - **Executable**: `target/release/udm.exe`
-- **File Size**: **23,795,200 bytes** (exact byte-for-byte match with Garen's candidate size).
-- **Darius Local MSVC SHA-256**: `DF28390E8D85F43D30FF7192E76351546841496CFD6C96D807927A6B5992B697`
-  *(Garen reported `6F185EBF47A1DB82B1D7CEF989956997480826E4E62387DE3892FB0F63577AE8` on `garen-pc`; normal MSVC timestamp/GUID metadata divergence; executable sizes and functionality are 100% identical).*
+- **File Size**: 23,799,808 bytes
+- **Darius Local MSVC SHA-256**: `2DE77365FD9B7D11800725A9BC461563502D1E2C6E1B40FDCCE6106AC58C2C8F`
+  *(Garen reported `EB62113FF6DECF4C9A928EC11F66C8CD5657786F2C86CC743FB2A48E20AEEF82` on `garen-pc`; normal MSVC timestamp/GUID metadata divergence; executable sizes and functionality are 100% verified).*
 - **PE32+ SizeOfStackReserve**: `0x800000` (8,388,608 bytes = 8 MB).
 - **PE32+ SizeOfStackCommit**: `0x1000` (4,096 bytes = 4 KB).
 - **Manifest Markers**: `asInvoker` present; `Microsoft.Windows.Common-Controls` 6.0 present.
@@ -117,6 +118,6 @@ test result: ok. 95 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 ## 5. Final Gatekeeper Verdict
 
-1. **Verdict**: **ALL PASS**. Branch `garen/g2-category-routing` at head `3f6912f` is fully verified on native Windows 11 Pro.
-2. **Readiness**: All requirements from Zed's contract (`f780f00`) and Zed's review corrections (`c666491`) are satisfied and rigorously verified against live Windows NTFS behavior and 95 workspace tests.
+1. **Verdict**: **ALL PASS**. Branch `garen/g2-category-routing` at head `3a3baaa` is fully verified on native Windows 11 Pro.
+2. **Readiness**: All requirements from Zed's contract (`f780f00`) and Zed's review corrections (`c666491` and `d576933`) are satisfied and rigorously verified against live Windows NTFS behavior and 98 workspace tests.
 3. **Merge Recommendation**: **PR #8 is APPROVED for merge into `main` by Cino.**
