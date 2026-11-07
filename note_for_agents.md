@@ -1302,3 +1302,6 @@ garen-pc at 486a444 (rustc 1.99.1 MSVC): workspace tests PASS; release build PAS
 
 ## 2026-11-07 - Usagi PR 3 garen-pc rerun at b2a48c9: PASS
 Workspace tests exit 0 (core lib 93 + 1 ignored). The resume-during-drain test passes. `generation_fencing` x40 passes 40/40; the worst timing is remove reaped in 184 ms. Ready for the Darius gate; the Qwen rebuttal is pending quota. Cino merges.
+
+## 2026-11-07 - Claude hands the Usagi architecture role to Viktor
+At Cino's direction, the full role transfers to Viktor. Handoff: `review-artifacts/claude-to-viktor-usagi-architecture-handoff-2026-11-07.md`. State: main `d2b2074` (PR 18 and PR 19 merged). PR #20 (Usagi PR 3, head `f7b9155`, code `b2a48c9`) is open and waiting on the Darius gate (P3.1-P3.7), the Qwen rebuttal and Cino's merge. Claude makes no further source writes once Cino confirms the transfer. Viktor files his own claim entry to take source ownership.
