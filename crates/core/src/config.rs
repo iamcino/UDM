@@ -107,6 +107,12 @@ pub struct Settings {
     // --- destinations --------------------------------------------------------
     /// Empty means "the system Downloads folder".
     pub default_download_dir: String,
+    /// G2: route new downloads into per-category subfolders of the download
+    /// root. Off by default, and existing configs load with it off.
+    pub auto_categorize: bool,
+    /// G2: category rules (id, folder, suffixes). `None` means the built-in
+    /// defaults from `category::default_categories()`.
+    pub categories: Option<Vec<crate::category::CategoryRule>>,
 
     // --- transport -----------------------------------------------------------
     pub transport_pref: TransportPref,
@@ -162,6 +168,8 @@ impl Default for Settings {
             segments_per_task: 8,
             min_segment_bytes: 2 * 1024 * 1024,
             default_download_dir: String::new(),
+            auto_categorize: false,
+            categories: None,
             transport_pref: TransportPref::Auto,
             http3_enabled: true,
             learn_alt_svc: true,
@@ -221,11 +229,28 @@ impl Settings {
         ) {
             self.log_level = "info".to_string();
         }
+        // G2: a stored rule set that no longer validates (hand-edited db,
+        // a rule the contract now rejects) must not break every download:
+        // drop it back to the built-in defaults rather than failing loads.
+        if let Some(rules) = &self.categories {
+            if crate::category::validate_categories(rules).is_err() {
+                self.categories = None;
+            }
+        }
         if !self.http3_enabled {
             self.transport_pref = TransportPref::NoHttp3;
         }
         if self.transport_pref == TransportPref::NoHttp3 {
             self.learn_alt_svc = false;
+        }
+    }
+
+    /// The effective G2 category rules: the user's stored set when present
+    /// (already validated by `sanitize`), otherwise the built-in defaults.
+    pub fn category_rules(&self) -> Vec<crate::category::CategoryRule> {
+        match &self.categories {
+            Some(rules) => rules.clone(),
+            None => crate::category::default_categories(),
         }
     }
 
@@ -297,7 +322,8 @@ impl Settings {
             | "learn_alt_svc"
             | "use_system_proxy"
             | "verify_checksums"
-            | "delete_part_on_remove" => {
+            | "delete_part_on_remove"
+            | "auto_categorize" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
                 match key {
@@ -306,8 +332,20 @@ impl Settings {
                     "use_system_proxy" => self.use_system_proxy = b,
                     "verify_checksums" => self.verify_checksums = b,
                     "delete_part_on_remove" => self.delete_part_on_remove = b,
+                    "auto_categorize" => self.auto_categorize = b,
                     _ => unreachable!(),
                 }
+            }
+            "categories" => {
+                // The whole rule set as JSON (same shape as stored). It is
+                // validated strictly: an invalid set is rejected, never
+                // sanitised into different routing.
+                let rules: Vec<crate::category::CategoryRule> =
+                    serde_json::from_str(value).map_err(|e| {
+                        Error::Other(format!("`categories` is not valid JSON: {e}"))
+                    })?;
+                crate::category::validate_categories(&rules)?;
+                self.categories = Some(rules);
             }
             "user_agent" => self.user_agent = value.to_string(),
             "theme" => self.theme = value.to_string(),
@@ -394,6 +432,38 @@ mod tests {
             (settings.language.as_str(), settings.accent.as_str()),
             ("en", "blue")
         );
+    }
+
+    #[test]
+    fn legacy_settings_default_auto_categorize_off() {
+        // A pre-G2 settings JSON has neither G2 field.
+        let s = Settings::from_json(br#"{"theme":"dark"}"#).unwrap();
+        assert!(!s.auto_categorize);
+        assert!(s.categories.is_none());
+        assert_eq!(s.category_rules().len(), 8);
+    }
+
+    #[test]
+    fn categories_apply_pair_validates() {
+        let mut s = Settings::default();
+        s.apply_pair("auto_categorize", "true").unwrap();
+        assert!(s.auto_categorize);
+        let good = r#"[{"id":"docs","folder":"Docs","suffixes":[".pdf"]}]"#;
+        s.apply_pair("categories", good).unwrap();
+        assert_eq!(s.category_rules()[0].folder, "Docs");
+        // Traversal folder + duplicate suffix are rejected, not sanitised.
+        let bad = r#"[{"id":"x","folder":"..","suffixes":[".pdf"]}]"#;
+        assert!(s.apply_pair("categories", bad).is_err());
+        let dup = r#"[{"id":"a","folder":"A","suffixes":[".pdf"]},{"id":"b","folder":"B","suffixes":[".PDF"]}]"#;
+        assert!(s.apply_pair("categories", dup).is_err());
+        // An invalid stored set falls back to defaults on sanitize.
+        s.categories = Some(vec![crate::category::CategoryRule {
+            id: "x".into(),
+            folder: "..".into(),
+            suffixes: vec![],
+        }]);
+        s.sanitize();
+        assert!(s.categories.is_none());
     }
 
     #[test]

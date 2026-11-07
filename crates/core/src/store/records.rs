@@ -94,6 +94,61 @@ impl TaskState {
     }
 }
 
+/// Category-routing state of a task (G2).
+///
+/// Records written before G2 have no route metadata and load as
+/// [`RouteState::Legacy`] — the task keeps its current behaviour forever and
+/// is never re-routed or moved. A task added while auto-categorize was on
+/// (and without an explicit destination) starts as
+/// [`RouteState::Pending`] carrying the frozen policy snapshot from enqueue
+/// time; the worker replaces it with [`RouteState::Locked`] in the same
+/// durable write that fixes the final filename and destination, before any
+/// partial file is claimed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", tag = "state")]
+pub enum RouteState {
+    /// Pre-G2 record, or routing not applicable (explicit destination /
+    /// auto off). Never re-routed.
+    Legacy,
+    /// Awaiting the worker's route lock. Carries the enqueue-time snapshot:
+    /// the absolute download root and the validated category rules, frozen so
+    /// later settings changes cannot reroute this task.
+    Pending {
+        root: String,
+        rules: Vec<crate::category::CategoryRule>,
+    },
+    /// Route locked before the partial was claimed.
+    Locked {
+        category_id: String,
+        root: String,
+    },
+    /// The route was selected in memory but its durable write failed, so the
+    /// lock was never persisted (G2 review, P1). Carries the same
+    /// snapshot as [`RouteState::Pending`]: a retry or resume must re-run
+    /// the lock — including a fresh durable persist — instead of trusting a
+    /// RAM-only `Locked`, and a task in this state owns no partial. Only a
+    /// successful persist moves a task out of this state into
+    /// [`RouteState::Locked`]; loading one from disk behaves exactly like
+    /// `Pending`.
+    ///
+    /// Round 2 published this state into the live record after a failed
+    /// save; round 3 instead stages the candidate outside the shared record
+    /// and publishes it atomically under the persistence mutex (see
+    /// `SharedState::persist_staged`), so the live record never carries a
+    /// speculative route at all. The variant is kept for records already
+    /// written by the round-2 build.
+    Unpersisted {
+        root: String,
+        rules: Vec<crate::category::CategoryRule>,
+    },
+}
+
+impl Default for RouteState {
+    fn default() -> Self {
+        RouteState::Legacy
+    }
+}
+
 /// Which protocol actually delivered the bytes (shown in the UI, useful to see
 /// whether HTTP/3 was negotiated).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,6 +311,11 @@ pub struct TaskRecord {
     pub note: String,
     /// Number of segments actually planned (may differ from the setting).
     pub segments_planned: u32,
+
+    /// Category-routing state (G2). Missing in pre-G2 records, which load as
+    /// [`RouteState::Legacy`].
+    #[serde(default)]
+    pub route: RouteState,
 }
 
 impl TaskRecord {
@@ -283,6 +343,7 @@ impl TaskRecord {
             transport_pref: TransportPref::Auto,
             note: String::new(),
             segments_planned: 1,
+            route: RouteState::Legacy,
         }
     }
 
@@ -299,6 +360,17 @@ impl TaskRecord {
     pub fn part_path(&self) -> PathBuf {
         self.dest_dir()
             .join(crate::util::part_filename(&self.filename))
+    }
+
+    /// `true` while the task's category route is not durably locked
+    /// (pending, or selected in memory but never persisted). Such a task
+    /// owns no partial: nothing may open, reset, delete or recover a file at
+    /// its provisional path.
+    pub fn route_unlocked(&self) -> bool {
+        matches!(
+            self.route,
+            RouteState::Pending { .. } | RouteState::Unpersisted { .. }
+        )
     }
 
     /// `0.0..=1.0`, or `None` when the size is unknown.
@@ -380,6 +452,48 @@ mod tests {
             TransportKind::from_version_text("HTTP/1.1"),
             TransportKind::Http11
         );
+    }
+
+    #[test]
+    fn legacy_record_without_route_loads_as_legacy() {
+        // A pre-G2 record JSON has no `route` field at all.
+        let mut value = serde_json::to_value(TaskRecord::new(
+            3,
+            "https://x.example/f.zip",
+            Path::new("/tmp/dl"),
+            Some("f.zip".into()),
+        ))
+        .unwrap();
+        value.as_object_mut().unwrap().remove("route");
+        let back: TaskRecord = serde_json::from_value(value).unwrap();
+        assert_eq!(back.route, RouteState::Legacy);
+        // Pending and Locked round-trip distinctly (no empty-string sentinel).
+        let mut pending = back;
+        pending.route = RouteState::Pending {
+            root: "/tmp/dl".into(),
+            rules: Vec::new(),
+        };
+        let json = serde_json::to_string(&pending).unwrap();
+        let back2: TaskRecord = serde_json::from_str(&json).unwrap();
+        assert_eq!(back2.route, pending.route);
+        // Unpersisted round-trips too, and both unlocked states report as
+        // owning no partial.
+        let mut unpersisted = back2;
+        assert!(unpersisted.route_unlocked());
+        unpersisted.route = RouteState::Unpersisted {
+            root: "/tmp/dl".into(),
+            rules: Vec::new(),
+        };
+        assert!(unpersisted.route_unlocked());
+        let json = serde_json::to_string(&unpersisted).unwrap();
+        let back3: TaskRecord = serde_json::from_str(&json).unwrap();
+        assert_eq!(back3.route, unpersisted.route);
+        let mut locked = back3;
+        locked.route = RouteState::Locked {
+            category_id: "music".into(),
+            root: "/tmp/dl".into(),
+        };
+        assert!(!locked.route_unlocked());
     }
 
     #[test]

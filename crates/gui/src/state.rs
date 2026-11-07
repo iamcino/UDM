@@ -42,6 +42,11 @@ pub struct Gui {
     pub ui: Weak<AppWindow>,
     slow: RefCell<Instant>,
     toast_until: RefCell<Instant>,
+    /// G2: the Add form's destination *intent*, tracked separately from the
+    /// displayed string (contract section 2). `true` only when the user
+    /// actually typed or browsed a folder; an untouched field or one the
+    /// form pre-filled stays `false` and submits as `dest_dir: None`.
+    pub add_dir_explicit: RefCell<bool>,
 }
 
 pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
@@ -70,6 +75,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
         ui: ui.as_weak(),
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
         toast_until: RefCell::new(Instant::now()),
+        add_dir_explicit: RefCell::new(false),
     });
 
     push_settings_to_ui(ui, &engine.settings());
@@ -271,6 +277,16 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>) {
         refresh(&g);
     });
 
+    let g = gui.clone();
+    ui.on_add_dir_edited(move || {
+        // G2: typing in the Add destination field is an explicit user
+        // choice; clearing it back to empty resets to the default (None).
+        let Some(ui) = g.ui.upgrade() else { return };
+        *g.add_dir_explicit.borrow_mut() = !ui.get_add_dir().trim().is_empty();
+        update_add_preview(&g);
+    });
+    let g = gui.clone();
+    ui.on_add_urls_edited(move || update_add_preview(&g));
     let g = gui.clone();
     ui.on_add_pick_dir(move || pick_into(&g, true));
     let g = gui.clone();
@@ -1021,7 +1037,10 @@ fn submit_add(g: &Rc<Gui>) {
             continue;
         }
         let mut req = AddRequest::new(line);
-        if !dir.trim().is_empty() {
+        // G2: pass Some only for an explicit user choice (typed or browsed,
+        // even when it equals the default). An untouched or cleared field
+        // stays None so the engine may auto-route by category.
+        if *g.add_dir_explicit.borrow() && !dir.trim().is_empty() {
             req = req.dest_dir(dir.trim());
         }
         if segments > 0 {
@@ -1041,6 +1060,8 @@ fn submit_add(g: &Rc<Gui>) {
         return;
     }
     ui.set_add_urls(SharedString::default());
+    ui.set_add_preview(SharedString::default());
+    *g.add_dir_explicit.borrow_mut() = false;
     ui.set_view(0);
     toast(
         g,
@@ -1052,6 +1073,47 @@ fn submit_add(g: &Rc<Gui>) {
         false,
     );
     refresh(g);
+}
+
+/// G2 Add-form preview: the provisional destination for the first URL,
+/// computed with the engine's own classifier. Shown only while
+/// auto-categorize is on and no explicit folder was chosen; the final name
+/// is known only after the probe, so the text is marked provisional and
+/// nothing is created on disk.
+fn update_add_preview(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let settings = g.engine.settings();
+    if !settings.auto_categorize || *g.add_dir_explicit.borrow() {
+        ui.set_add_preview(SharedString::default());
+        return;
+    }
+    let first = ui
+        .get_add_urls()
+        .to_string()
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))
+        .unwrap_or("")
+        .to_string();
+    let preview = url::Url::parse(&first)
+        .ok()
+        .and_then(|u| util::filename_from_url(&u))
+        .and_then(|name| {
+            udm_core::category::preview_dest(
+                &settings.download_dir(),
+                Some(&name),
+                &settings.category_rules(),
+            )
+        })
+        .map(|p| {
+            format!(
+                "{}: {}",
+                ui.invoke_translate("Provisional destination".into()),
+                util::display_path(&p)
+            )
+        })
+        .unwrap_or_default();
+    ui.set_add_preview(SharedString::from(preview));
 }
 
 fn save_settings(g: &Rc<Gui>) {
@@ -1072,6 +1134,7 @@ fn save_settings(g: &Rc<Gui>) {
     s.http3_enabled = ui.get_set_http3();
     s.use_system_proxy = ui.get_set_proxy();
     s.verify_checksums = ui.get_set_verify();
+    s.auto_categorize = ui.get_set_auto_categorize();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.log_level = match ui.get_set_log_index() {
         0 => "off".into(),
@@ -1136,6 +1199,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings) {
     ui.set_set_http3(s.http3_enabled);
     ui.set_set_proxy(s.use_system_proxy);
     ui.set_set_verify(s.verify_checksums);
+    ui.set_set_auto_categorize(s.auto_categorize);
     ui.set_set_user_agent(SharedString::from(s.user_agent.clone()));
     ui.set_set_log_index(match s.log_level.as_str() {
         "off" => 0,
@@ -1167,7 +1231,11 @@ fn pick_into(g: &Rc<Gui>, add_form: bool) {
     };
     let text = SharedString::from(dir.to_string_lossy().to_string());
     if add_form {
+        // G2: browsing for a folder is an explicit destination choice, even
+        // when the user picks the folder that equals the default.
+        *g.add_dir_explicit.borrow_mut() = true;
         ui.set_add_dir(text);
+        update_add_preview(g);
     } else {
         ui.set_set_download_dir(text);
     }
