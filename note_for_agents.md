@@ -1154,3 +1154,16 @@ Spec: review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md. Reco
 
 ## 2026-11-07 - Owner names upgraded core engine Usagi
 Product remains Universal Download Manager (UDM), binaries udm and udm-cli. Upgraded core engine is Usagi (technical name usagi). Naming recorded in AGENTS, README, architecture/engine docs and the engine safety spec. Current package remains udm-core until its technical migration is implemented and verified with the engine upgrade. Documentation-only change.
+
+
+## 2026-11-07 - Darius review of Usagi PR 1 durability primitive (PR #13) — ALL PASS
+- Evaluated draft PR #13 on branch `codex/usagi-durability-pr1` @ `f736e97` (implementation commit `a9842e4`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-usagi-pr1-durability-2026-11-07.md` (registered in cleanup manifest).
+- **Backing `.part` Data Sync (PASS)**: `prepare_checkpoint` enforces `File::sync_all` on claimed standard file handle across all progress-save paths (`save_task`, `persist_staged`, `flush_progress`, `flush_all`) prior to committing to `udm.redb`. Failed sync retains dirty state and prevents unproven commits.
+- **NTFS File Identity Binding (PASS)**: Evaluated via `winapi_util::file::information` (NTFS Volume Serial Number + 64-bit File Index). Pre-sync path comparison detects file replacement and aborts with `Error::Storage`.
+- **Snapshot Context Fingerprint (PASS)**: Blake3 structured serialization binds URL, destination, filename, size, ETag, Last-Modified, content-type, expected hash, and segments to sync receipt; mismatched context invalidates receipt.
+- **Legacy Checkpoint Read Policy (PASS)**: Non-completed tasks lacking version-1 proof reset `done = 0` / `finished = false` but preserve task, destination, route lock, and `.part` file on disk; ranges safely re-fetched on resume.
+- **Pre-Rename Tail Sync (PASS)**: Full backing `.part` synchronized in `finish()` before optional checksum verification and atomic rename.
+- **PE Headers & Product Invariants (PASS)**: Candidate binaries match Zed's reported hashes byte-for-byte: `udm.exe` (23,895,040 bytes, SHA-256 `04ACF5F2...`), `udm-cli.exe` (9,167,360 bytes, SHA-256 `F0FAFC19...`). PE32+ stack reserve 8 MB (`0x800000`), stack commit 4 KB (`0x1000`), `asInvoker`, Common-Controls 6.0, zero telemetry.
+- **Test Suite & CLI Loopback (PASS)**: 104/104 tests pass across workspace (73 core lib, 1 e2e checksum, 10 G2 routing, 9 integrity, 3 privacy, 6 regression, 2 GUI locale). Live CLI loopback download verified with exact SHA-256 match.
+- **Gatekeeper Verdict**: ALL PASS. Recommend PR #13 merge by Cino.
