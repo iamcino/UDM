@@ -499,9 +499,9 @@ export component DownloadsView inherits Rectangle {
     // spacing and the row's 16px inner inset. Floored at the previous fixed
     // widths so short labels never shrink the column. (Fixed widths elided
     // the labels: "O.../Fol..." in EN, found by pixel QA 2026-11-07.)
-    open-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Open"); }
-    folder-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Folder"); }
-    resume-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Resume"); }
+    open-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Mở" : I18n.tr("Open"); }
+    folder-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Thư mục" : I18n.tr("Folder"); }
+    resume-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Tiếp tục" : I18n.tr("Resume"); }
     property <length> actions-width: max(I18n.language == 1 ? 145px : 130px,
         max(open-m.preferred-width, resume-m.preferred-width) + folder-m.preferred-width + 62px);
     property <length> name-width: max(140px, root.width - 2 * Theme.pad - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width);
