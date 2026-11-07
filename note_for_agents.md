@@ -1381,3 +1381,13 @@ Report: `review-artifacts/darius-review-campaign-knobs-2026-11-08.md` (registere
 4. Reporting & Name Resolution (PASS): `complete()` failure (tested under `Fail` policy with existing destination) prints structured `FinalizeRejected` with conflict error and exits 0 instead of panicking. `UniqueSuffix` successfully resolves and emits `FinalizeComplete` with `payload (1).bin` and cleanly recovers. Corrupted digests (`Wrong`, `WrongSha256`) fail recovery to `TaskState::Failed`.
 5. Suite Health (PASS): `cargo test -p udm-core` 127 passed, 1 ignored (`campaign_actor`), 0 failed, exit code 0.
 Verdict: ALL PASS (5/5 gates). Working tree clean on local main; no push (Garen relays).
+
+## 2026-11-08 — Garen: remaining verification rows (Viktor work-list item 2) — ALL PASS, report filed
+
+- Base: main 6e22ea2. Binaries built from the merged main on garen-pc in the isolated tree C:\projects\verify-rows-main; no production source edited by Garen.
+- Row B (cancel during the large-file hash pass): PASS. In-process cancel during the verify pass takes effect in ~2 ms and prevents completion (3 probe trials, Canceled, no final file, partial retained); a cancel issued between transfer-complete and verify-start is honored at the verify stage boundary. Cross-process CLI cancel cannot be delivered at all while an instance runs (single-instance store lock; 37 attempts, all rejected) — documented as a design fact.
+- Row A (supplied-checksum finalize at scale): PASS at the CLI surface (correct SHA-256 at 4 GiB completes, hash-verified; wrong SHA-256 fails safely with no final file) and at the actor level under crash cuts (SHA-256 at Prepared/Renamed plus a 4 GiB Renamed trial).
+- Row C (UniqueSuffix and Fail under crash cuts): PASS, 12 of 12 trials. UniqueSuffix completes to "payload (1).bin" at all 5 cuts with the old target intact; Fail rejects cleanly with target and partial untouched; wrong digests (BLAKE3, SHA-256) are refused at recovery of pending intents (task Failed, never Completed) — with the documented nuance that at a post-rename cut the final path already holds the new content and recovery leaves the bytes untouched.
+- Harness: Viktor's actor knobs (b5ca299), gated ALL PASS by Darius (6effa0a). Full report: review-artifacts/garen-verification-rows-2026-11-08.md; probe source: review-artifacts/garen-cancel-probe-2026-11-08.rs. Raw logs on garen-pc: C:\projects\verify-*.log; trial data under C:\projects\verify-rows\.
+- Still open in the wider verification item: real-connection/H2/H3 runtime evidence (instrumentation slices I1-I5; design gated ALL PASS tonight) and final GUI/locale QA. Process simulation only; no power-loss claim.
+- Next writer: Cino (morning decisions), then Viktor if Cino opens an implementation slice.
