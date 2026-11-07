@@ -92,6 +92,9 @@ pub enum Error {
     #[error("category routing failed: {0}")]
     Route(String),
 
+    #[error("finalization requires recovery: {0}")]
+    Finalize(String),
+
     #[error("operation not allowed in state `{0}`")]
     BadState(String),
 
@@ -137,6 +140,7 @@ impl Error {
                 | Error::ChecksumMismatch { .. }
                 | Error::Conflict(_)
                 | Error::Route(_)
+                  | Error::Finalize(_)
                 | Error::Unsupported(_)
         ) || matches!(self, Error::HttpStatus { status, .. } if (400..500).contains(status) && !matches!(status, 408 | 425 | 429))
     }
