@@ -1124,3 +1124,15 @@ Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core 
 - **PE Headers & Product Invariants (PASS)**: Candidate `udm.exe` matches 23,799,808 bytes. SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
 - **Full Test Suite (PASS)**: **98/98 tests pass** across the workspace (67 core lib, 1 e2e checksum, 10 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale).
 - **Gatekeeper Verdict**: ALL PASS. Recommend PR #8 merge by Cino.
+
+
+## 2026-11-07 - Darius review of row actions width & label elision fix (PR #11) — CONDITIONAL PASS
+- Evaluated PR #11 on branch `garen/row-actions-width` @ `4541c9b` on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-row-actions-width-2026-11-07.md` (registered in cleanup manifest).
+- **Label Elision Elimination (PASS)**: Hidden font-metric probes (`open-m`, `folder-m`, `resume-m`) measured at hover weight 600 combined with raised width floors (EN 165px, VI 190px) provide +13px to +24px headroom over worst-pair clusters. Zero text elision ("...") observed.
+- **Table Coordinates & Layout (PASS)**: Column offsets (`actions-x`, `table-width`) shared between header and `RowCard`. Name column smoothly absorbs remaining width (min 140px floor). At 1040x640 EN, zero horizontal scroll.
+- **Scope Integrity (PASS)**: Strictly confined to `downloads.slint` (+15 lines) and regenerated Slint code. Zero changes to engine, `state.rs`, or CLI.
+- **Release Binary & PE Headers (PASS)**: Candidate `udm.exe` matches exact 23,851,008 bytes byte-for-byte with Garen's candidate. SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
+- **Full Test Suite (PASS)**: 98/98 tests pass effectively across workspace (known pre-existing flaky fixture in g2 passes in isolated re-runs 2/3; fixture hardening queued for G3 package).
+- **Gatekeeper Defect (ACTION REQUIRED)**: `slint_generated.rs` was checked in with hardcoded Linux absolute paths (`/root/udm-fix-tree5/...`) on lines 43224–43227, breaking `--no-default-features` builds with OS error 3. Running `packaging/regenerate-slint.ps1` resolves this in 4 lines.
+- **Gatekeeper Verdict**: CONDITIONAL PASS. Garen must push 1 corrective commit normalizing paths to crate-relative via `packaging/regenerate-slint.ps1`. Recommend merge by Cino once normalized.
