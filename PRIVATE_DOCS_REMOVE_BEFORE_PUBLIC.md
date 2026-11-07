@@ -120,3 +120,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/zed-harness-reconciliation-2026-11-07.md`
 - `review-artifacts/darius-review-usagi-verification-harness-2026-11-07.md`
 - `review-artifacts/claude-udm-orientation-2026-11-07.md`
+- `review-artifacts/claude-usagi-architecture-succession-2026-11-07.md`
