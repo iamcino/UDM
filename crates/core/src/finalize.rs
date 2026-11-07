@@ -700,6 +700,77 @@ mod tests {
         assert_eq!(fs::read(record.part_path()).unwrap(), b"new-data");
     }
 
+    // Child entry point for the crash driver below. Exit skips Rust destructors,
+    // including Store::drop, so this exercises redb reopen after abrupt exit.
+    #[test]
+    fn finalize_cut_child() {
+        let Ok(cut) = std::env::var("UDM_TEST_FINALIZE_CUT") else {
+            return;
+        };
+        let root = PathBuf::from(std::env::var_os("UDM_TEST_FINALIZE_ROOT").unwrap());
+        let store = Store::open(root.join("state.redb")).unwrap();
+        let mut record = store.get_task(1).unwrap().unwrap();
+        let mut segments = store.get_segments(1).unwrap();
+        let file = open_regular(&record.part_path(), true).unwrap();
+        let digest = ExpectedHash::new(
+            hash::HashAlgo::Blake3,
+            blake3::hash(b"new-data").to_hex().to_string(),
+        )
+        .unwrap();
+        run(&store, &mut record, &mut segments, &file, digest, |step| {
+            if format!("{step:?}") == cut {
+                std::process::exit(86);
+            }
+            Ok(())
+        })
+        .unwrap();
+        panic!("requested crash boundary was never reached");
+    }
+
+    #[test]
+    fn abrupt_child_exit_recovers_all_finalize_boundaries() {
+        for cut in [
+            Step::Prepared,
+            Step::Renamed,
+            Step::MetadataSynced,
+            Step::BeforeCompletion,
+        ] {
+            let (dir, store, record, _segments, file, _digest) = fixture();
+            drop(store);
+            drop(file);
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child
+                .args([
+                    "--exact",
+                    "finalize::tests::finalize_cut_child",
+                    "--nocapture",
+                ])
+                .env("UDM_TEST_FINALIZE_CUT", format!("{cut:?}"))
+                .env("UDM_TEST_FINALIZE_ROOT", dir.path());
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                child.creation_flags(0x08000000);
+            }
+            let output = child.output().unwrap();
+            assert_eq!(
+                output.status.code(),
+                Some(86),
+                "{cut:?}: {} {}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let store = Store::open(dir.path().join("state.redb")).unwrap();
+            store.recover_finalizations().unwrap();
+            assert_eq!(
+                store.get_task(1).unwrap().unwrap().state,
+                TaskState::Completed,
+                "{cut:?}"
+            );
+            assert_eq!(fs::read(record.final_path()).unwrap(), b"new-data");
+        }
+    }
+
     #[cfg(windows)]
     #[test]
     fn sharing_violation_on_source_rename_preserves_old_destination() {
