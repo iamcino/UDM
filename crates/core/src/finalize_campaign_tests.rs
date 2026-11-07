@@ -1,4 +1,11 @@
 //! Opt-in, test-binary-only actor. No crash controls or trust overrides ship.
+//!
+//! Optional knobs, exact spelling, unset means the reviewed row:
+//! `UDM_CAMPAIGN_POLICY` = `Overwrite` (default) | `UniqueSuffix` | `Fail`
+//! `UDM_CAMPAIGN_HASH` = `Blake3` (default) | `Sha256` | `Wrong` | `WrongSha256`
+//! `complete` errors print `FinalizeRejected` (with `error`) and return.
+//! They are not an unwrap panic. `FinalizeComplete.final_path` is the path
+//! `complete` actually published, which `UniqueSuffix` changes.
 use super::*;
 use std::io::Write;
 use std::time::Instant;
@@ -114,10 +121,100 @@ fn boundary(step: &str, cut: &str, mode: &str, started: Instant) {
     }
 }
 
+fn campaign_policy() -> ConflictPolicy {
+    // Settings default to UniqueSuffix. The reviewed campaign rows hard-coded
+    // Overwrite, so a missing knob has to keep that row.
+    match std::env::var("UDM_CAMPAIGN_POLICY") {
+        Err(std::env::VarError::NotPresent) => ConflictPolicy::Overwrite,
+        Err(error) => panic!("UDM_CAMPAIGN_POLICY is not unicode: {error}"),
+        Ok(value) => match value.as_str() {
+            "Overwrite" => ConflictPolicy::Overwrite,
+            "UniqueSuffix" => ConflictPolicy::UniqueSuffix,
+            "Fail" => ConflictPolicy::Fail,
+            other => panic!(
+                "unknown UDM_CAMPAIGN_POLICY {other:?}; expected Overwrite, UniqueSuffix, or Fail"
+            ),
+        },
+    }
+}
+
+fn policy_name(policy: ConflictPolicy) -> &'static str {
+    match policy {
+        ConflictPolicy::Overwrite => "Overwrite",
+        ConflictPolicy::UniqueSuffix => "UniqueSuffix",
+        ConflictPolicy::Fail => "Fail",
+    }
+}
+
+/// Last hex digit flipped. The length stays legal for `ExpectedHash::new`,
+/// and the value cannot match the manifest digest recovery checks.
+fn corrupt_digest(hex: &str) -> String {
+    assert!(
+        !hex.is_empty() && hex.chars().all(|c| c.is_ascii_hexdigit()),
+        "manifest digest is not hex"
+    );
+    let mut out = hex.to_string();
+    let last = out.pop().unwrap();
+    out.push(if last == '0' { '1' } else { '0' });
+    assert_ne!(out, hex);
+    out
+}
+
+struct CampaignHash {
+    name: &'static str,
+    content: ExpectedHash,
+}
+
+fn campaign_hash(manifest: &Manifest) -> CampaignHash {
+    let value = match std::env::var("UDM_CAMPAIGN_HASH") {
+        Err(std::env::VarError::NotPresent) => "Blake3".to_string(),
+        Err(error) => panic!("UDM_CAMPAIGN_HASH is not unicode: {error}"),
+        Ok(value) => value,
+    };
+    let (name, algo, hex) = match value.as_str() {
+        "Blake3" => (
+            "Blake3",
+            hash::HashAlgo::Blake3,
+            manifest.new_blake3.clone(),
+        ),
+        "Sha256" => (
+            "Sha256",
+            hash::HashAlgo::Sha256,
+            manifest.new_sha256.clone(),
+        ),
+        // `Wrong` corrupts the default algorithm. `WrongSha256` is the negative
+        // supplied-SHA-256 row; one exclusive knob cannot say both.
+        "Wrong" => (
+            "Wrong",
+            hash::HashAlgo::Blake3,
+            corrupt_digest(&manifest.new_blake3),
+        ),
+        "WrongSha256" => (
+            "WrongSha256",
+            hash::HashAlgo::Sha256,
+            corrupt_digest(&manifest.new_sha256),
+        ),
+        other => panic!(
+            "unknown UDM_CAMPAIGN_HASH {other:?}; expected Blake3, Sha256, Wrong, or WrongSha256"
+        ),
+    };
+    CampaignHash {
+        name,
+        content: ExpectedHash::new(algo, hex).expect("campaign digest length"),
+    }
+}
+
+fn emit_campaign(value: serde_json::Value) {
+    println!("UDM_CAMPAIGN {value}");
+    std::io::stdout().flush().unwrap();
+}
+
 fn run_trial(root: &Path, cut: &str, mode: &str) {
     assert!(CUTS.contains(&cut));
     assert!(matches!(mode, "exit" | "hold"));
     let m = manifest(root);
+    let policy = campaign_policy();
+    let selected = campaign_hash(&m);
     let store = Store::open(root.join("state.redb")).unwrap();
     let mut record = store.get_task(1).unwrap().unwrap();
     assert!(
@@ -136,26 +233,47 @@ fn run_trial(root: &Path, cut: &str, mode: &str) {
         m.new_blake3
     );
     boundary("IntegrityVerified", cut, mode, started);
-    let content = ExpectedHash::new(hash::HashAlgo::Blake3, m.new_blake3).unwrap();
     let source = record.part_path();
     let target = record.final_path();
-    complete(
+    match complete(
         &store,
         &mut record,
         &mut segments,
         &source,
         &target,
-        ConflictPolicy::Overwrite,
-        content,
+        policy,
+        selected.content,
         &file,
         |step| {
             boundary(&format!("{step:?}"), cut, mode, started);
             Ok(())
         },
-    )
-    .unwrap();
-    boundary("CompletionRecorded", cut, mode, started);
-    panic!("cut was not reached");
+    ) {
+        Ok(final_path) => {
+            // Printed before the CompletionRecorded cut: that cut exits 86
+            // inside `boundary` and would otherwise hide the resolved path.
+            emit_campaign(serde_json::json!({
+                "event": "FinalizeComplete",
+                "cut": cut,
+                "elapsed_us": started.elapsed().as_micros(),
+                "policy": policy_name(policy),
+                "hash": selected.name,
+                "final_path": final_path.display().to_string(),
+            }));
+            boundary("CompletionRecorded", cut, mode, started);
+            panic!("cut was not reached");
+        }
+        Err(error) => {
+            emit_campaign(serde_json::json!({
+                "event": "FinalizeRejected",
+                "cut": cut,
+                "elapsed_us": started.elapsed().as_micros(),
+                "policy": policy_name(policy),
+                "hash": selected.name,
+                "error": error.to_string(),
+            }));
+        }
+    }
 }
 
 fn recover_trial(root: &Path) {
@@ -227,7 +345,10 @@ fn campaign_process_cuts_recover_twice() {
             .env("UDM_CAMPAIGN_ROOT", &root)
             .env("UDM_CAMPAIGN_ACTION", "run")
             .env("UDM_CAMPAIGN_CUT", cut)
-            .env("UDM_CAMPAIGN_MODE", "exit");
+            .env("UDM_CAMPAIGN_MODE", "exit")
+            // Default-row proof. A driver shell may already hold the knobs.
+            .env_remove("UDM_CAMPAIGN_POLICY")
+            .env_remove("UDM_CAMPAIGN_HASH");
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
