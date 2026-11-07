@@ -490,7 +490,20 @@ export component DownloadsView inherits Rectangle {
     property <length> status-width: I18n.language == 1 ? 140px : 120px;
     property <length> speed-width: 75px;
     property <length> added-width: 125px;
-    property <length> actions-width: I18n.language == 1 ? 145px : 130px;
+    // Row actions column: sized from hidden 12px font-metric probes of the
+    // action labels in the current language (same pattern as the G1 toolbar
+    // budget in app.slint). A row shows at most two labelled buttons plus
+    // the x button; the widest pairs are Open+Folder (EN) and the
+    // Resume+Folder pair in VI, so the budget takes the widest labelled
+    // pair + the x button (12px label + 12px compact padding), 2 x 4px
+    // spacing and the row's 16px inner inset. Floored at the previous fixed
+    // widths so short labels never shrink the column. (Fixed widths elided
+    // the labels: "O.../Fol..." in EN, found by pixel QA 2026-11-07.)
+    open-m := Text { visible: false; font-size: 12px; text: I18n.tr("Open"); }
+    folder-m := Text { visible: false; font-size: 12px; text: I18n.tr("Folder"); }
+    resume-m := Text { visible: false; font-size: 12px; text: I18n.tr("Resume"); }
+    property <length> actions-width: max(I18n.language == 1 ? 145px : 130px,
+        max(open-m.preferred-width, resume-m.preferred-width) + folder-m.preferred-width + 56px);
     property <length> name-width: max(140px, root.width - 2 * Theme.pad - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width);
 
     // Shared column coordinate offsets: mathematically guarantees header and rows never drift.
