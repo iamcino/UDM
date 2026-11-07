@@ -17,6 +17,9 @@ jobs:
   # ------------------------------------------------------------------ tests
   test:
     name: Tests + compile checks (Linux)
+    # Skipped while the repo is private (no Actions minutes); runs again
+    # automatically once the repo is public. Local/VM gates remain required.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +35,9 @@ jobs:
   # ------------------------------------------------- Slint source compile
   slint-compile:
     name: Slint source compile check (Linux)
+    # Skipped while the repo is private (no Actions minutes); runs again
+    # automatically once the repo is public. Local/VM gates remain required.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +53,9 @@ jobs:
   # ------------------------------------------------- native Windows build
   windows-msvc:
     name: Windows build + installer (MSVC)
+    # Skipped while the repo is private (no Actions minutes); runs again
+    # automatically once the repo is public. Local/VM gates remain required.
+    if: ${{ !github.event.repository.private }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +77,9 @@ jobs:
   # --------------------------------------------- cross-build from Linux
   windows-gnu:
     name: Windows cross-build (GNU, from Linux)
+    # Skipped while the repo is private (no Actions minutes); runs again
+    # automatically once the repo is public. Local/VM gates remain required.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
