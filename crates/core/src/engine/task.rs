@@ -26,6 +26,8 @@ use crate::util;
 pub(super) struct RunCtx {
     pub state: Arc<SharedState>,
     pub settings: Settings,
+    /// The run generation granted by `spawn_task` (Usagi PR 3).
+    pub generation: u64,
 }
 
 /// Everything a segment worker needs, computed once per attempt.
@@ -90,7 +92,14 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
             stopped(&ctx, &cell);
             return;
         }
-        match execute(&ctx, &cell, &token).await {
+        let result = execute(&ctx, &cell, &token).await;
+        // A superseded run publishes nothing: no state, error or retry. Its
+        // coverage and finalize writes were already refused by the fences.
+        if let Err(stale) = cell.fence(ctx.generation) {
+            tracing::warn!("#{id}: {stale}; exiting without publishing");
+            return;
+        }
+        match result {
             Ok(Outcome::Finished) => return,
             Ok(Outcome::Stopped) => {
                 stopped(&ctx, &cell);
@@ -183,7 +192,7 @@ async fn execute(
 ) -> Result<Outcome> {
     if cell.record.read().finalization.is_some() {
         let part = cell.record.read().part_path();
-        let final_path = ctx.state.recover_finalization(cell)?;
+        let final_path = ctx.state.recover_finalization(cell, ctx.generation)?;
         return completed(ctx, cell, &part, &final_path);
     }
     set_state(ctx, cell, TaskState::Probing);
@@ -547,7 +556,7 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // Check if the partial file already exists and inspect its actual size
     // BEFORE creating or expanding it. If the file is missing but segments
     // claim progress, the partial file was deleted and progress must reset.
-    let (file, initial_disk_len) = ctx.state.open_partial(cell.id, &part_path)?;
+    let (file, initial_disk_len) = ctx.state.open_partial(cell.id, ctx.generation, &part_path)?;
     let file = tokio::fs::File::from_std(file);
 
     // If the partial file is missing or empty while we thought we had data,
@@ -587,7 +596,11 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         }
     }
 
-    *cell.segments.write() = segments;
+    {
+        let mut coverage = cell.segments.write();
+        cell.fence(ctx.generation)?;
+        *coverage = segments;
+    }
     let received: u64 = cell.segments.read().iter().map(|s| s.done).sum();
     cell.received.store(received, Ordering::Relaxed);
     cell.record.write().segments_planned = cell.segments.read().len() as u32;
@@ -679,8 +692,7 @@ async fn run_segment(
         Some(end.saturating_sub(start) + 1)
     };
     if length == Some(0) || (length.is_some() && done >= length.unwrap()) {
-        mark_finished(&cell, index);
-        return Ok(());
+        return mark_finished(&ctx, &cell, index);
     }
 
     let file = tokio::fs::OpenOptions::new()
@@ -699,15 +711,20 @@ async fn run_segment(
         .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
         .with_if_range(plan.validator.clone());
 
-    let mut opened = ctx.state.net.open(&spec, plan.pref).await?;
+    // Revocation (pause/cancel/remove/shutdown) must not wait for connect or
+    // response headers. Dropping an unopened request touches no file.
+    let mut opened = tokio::select! {
+        biased;
+        _ = token.cancelled() => return Ok(()),
+        opened = ctx.state.net.open(&spec, plan.pref) => opened?,
+    };
     let active_request = ActiveRequest::new(&cell);
 
     if opened.is_range_not_satisfiable() {
         // The server says the range does not exist: either the file is already
         // complete, or it shrank. Treat a fully-written segment as done.
         if length.is_some_and(|len| done >= len) {
-            mark_finished(&cell, index);
-            return Ok(());
+            return mark_finished(&ctx, &cell, index);
         }
         return Err(Error::RangeNotSatisfiable);
     }
@@ -735,11 +752,18 @@ async fn run_segment(
         if token.is_cancelled() {
             break;
         }
-        let chunk = tokio::time::timeout(stall, opened.body.chunk())
-            .await
-            .map_err(|_| Error::Stall {
-                secs: stall.as_secs(),
-            })??;
+        // Only the network read races revocation (F1). File writes below are
+        // never raced or dropped mid-flight: a write that was submitted is
+        // awaited to completion, so draining a revoked run leaves no unknown
+        // write behind it.
+        let chunk = tokio::select! {
+            biased;
+            _ = token.cancelled() => break,
+            chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
+                .map_err(|_| Error::Stall {
+                    secs: stall.as_secs(),
+                })??,
+        };
         let Some(chunk) = chunk else { break };
         if chunk.is_empty() {
             continue;
@@ -758,6 +782,9 @@ async fn run_segment(
             break;
         }
 
+        // Narrow defense: a superseded run writes no further bytes. Overlap is
+        // already excluded by drain-before-regrant (`running`).
+        cell.fence(ctx.generation)?;
         file.write_all(to_write)
             .await
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
@@ -777,6 +804,7 @@ async fn run_segment(
             buffered_bytes = 0;
             {
                 let mut segments = cell.segments.write();
+                cell.fence(ctx.generation)?;
                 if let Some(seg) = segments.get_mut(index) {
                     // Withhold the final byte from resume checkpoints until EOF
                     // is validated, even when the last buffer was already flushed.
@@ -795,6 +823,7 @@ async fn run_segment(
         flushed += buffered_bytes as u64;
         {
             let mut segments = cell.segments.write();
+            cell.fence(ctx.generation)?;
             if let Some(seg) = segments.get_mut(index) {
                 seg.done = length.map_or(flushed, |len| flushed.min(len.saturating_sub(1)));
             }
@@ -817,10 +846,7 @@ async fn run_segment(
     }
 
     match length {
-        Some(len) if flushed == len => {
-            mark_finished(&cell, index);
-            Ok(())
-        }
+        Some(len) if flushed == len => mark_finished(&ctx, &cell, index),
         Some(len) if flushed < len => Err(Error::Other(format!(
             "segment {index} ended early ({flushed} of {len} bytes)",
         ))),
@@ -829,8 +855,7 @@ async fn run_segment(
         ))),
         None => {
             // Open-ended: the server closed the stream, so this is the whole file.
-            mark_finished(&cell, index);
-            Ok(())
+            mark_finished(&ctx, &cell, index)
         }
     }
 }
@@ -907,8 +932,9 @@ fn validate_response(opened: &Opened, plan: &Plan, offset: u64, end: u64) -> Res
     }
 }
 
-fn mark_finished(cell: &Arc<TaskCell>, index: usize) {
+fn mark_finished(ctx: &RunCtx, cell: &Arc<TaskCell>, index: usize) -> Result<()> {
     let mut segments = cell.segments.write();
+    cell.fence(ctx.generation)?;
     if let Some(seg) = segments.get_mut(index) {
         if let Some(len) = seg.len() {
             seg.done = len;
@@ -916,6 +942,7 @@ fn mark_finished(cell: &Arc<TaskCell>, index: usize) {
         seg.finished = true;
     }
     cell.dirty.store(true, Ordering::Relaxed);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,7 +1062,7 @@ async fn finish(
         return Ok(Outcome::Stopped);
     }
     let final_path = ctx.state.finalize_file(
-        cell, &plan.part_path, &plan.final_path, content, ctx.settings.conflict_policy,
+        cell, ctx.generation, &plan.part_path, &plan.final_path, content, ctx.settings.conflict_policy,
     )?;
     completed(ctx, cell, &plan.part_path, &final_path)
 }
@@ -1176,6 +1203,15 @@ async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
     // G2: a task whose route is not durably locked owns no partial; never
     // touch its provisional path (G2 review, P2). In-memory progress
     // still resets so a fallback restart begins clean.
+    {
+        // A superseded run must not reset, or delete, the current run's data.
+        let coverage = cell.segments.read();
+        if let Err(stale) = cell.fence(ctx.generation) {
+            tracing::warn!("#{}: {stale}; progress reset refused", cell.id);
+            return;
+        }
+        drop(coverage);
+    }
     if cell.record.read().route_unlocked() {
         *cell.segments.write() = Vec::new();
         cell.received.store(0, Ordering::Relaxed);
@@ -1219,5 +1255,56 @@ fn filename_of(cell: &Arc<TaskCell>) -> String {
         record.url.clone()
     } else {
         record.filename.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{AddRequest, EngineBuilder};
+    use crate::paths::Paths;
+
+    /// Usagi PR 3: segment coverage from a superseded run is refused, and a
+    /// stale run cannot reset (or delete) the current run's progress.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn superseded_generation_cannot_cover_or_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let engine = EngineBuilder::new()
+            .paths(Paths {
+                root: root.into(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs/test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.into()),
+            })
+            .idle(true)
+            .build()
+            .unwrap();
+        let id = engine
+            .add(AddRequest::new("http://127.0.0.1:9/fenced.bin").start_paused(true))
+            .unwrap();
+        let cell = engine.state.cell(id).unwrap();
+        *cell.segments.write() = vec![SegmentState::new(0, 0, 9), SegmentState::new(1, 10, 19)];
+        cell.segments.write()[1].done = 4;
+        cell.generation.store(3, Ordering::Release);
+        let stale = RunCtx { state: engine.state.clone(), settings: engine.settings(), generation: 2 };
+        let current = RunCtx { state: engine.state.clone(), settings: engine.settings(), generation: 3 };
+
+        assert!(matches!(
+            mark_finished(&stale, &cell, 0),
+            Err(Error::StaleGeneration { stale: 2, current: 3 })
+        ));
+        assert!(!cell.segments.read()[0].finished, "stale run published coverage");
+        let stale = Arc::new(stale);
+        reset_progress(&stale, &cell).await;
+        assert_eq!(cell.segments.read().len(), 2, "stale run reset current progress");
+        assert_eq!(cell.segments.read()[1].done, 4);
+
+        mark_finished(&current, &cell, 0).unwrap();
+        assert!(cell.segments.read()[0].finished);
+        engine.shutdown();
     }
 }
