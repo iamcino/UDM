@@ -1154,3 +1154,6 @@ Spec: review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md. Reco
 
 ## 2026-11-07 - Owner names upgraded core engine Usagi
 Product remains Universal Download Manager (UDM), binaries udm and udm-cli. Upgraded core engine is Usagi (technical name usagi). Naming recorded in AGENTS, README, architecture/engine docs and the engine safety spec. Current package remains udm-core until its technical migration is implemented and verified with the engine upgrade. Documentation-only change.
+
+## 2026-11-07 - Zed claims Usagi PR 1
+Owner handoff received from Garen after PR 11 merge. Branch codex/usagi-durability-pr1, base 6a52c1573edde10b6dab911cd894b09a0c23d521, clean tree at claim. Zed holds source ownership. Scope: crates/core/src/engine/{mod,task}.rs, store/{mod,records}.rs, a core durability helper if needed, focused core tests and private handoff/log/manifest. Implement exact-snapshot data sync before progress checkpoint and conservative legacy checkpoint read policy. No GUI, transport scheduler, finalize journal or package rename in this PR. Garen runs candidate VM tests/logs without source edits. Darius independent review, Cino merge consent.
