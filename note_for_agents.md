@@ -1084,6 +1084,30 @@ G1 (responsive toolbar) is implemented on branch `garen/g1-responsive-toolbar` @
 ## 2026-11-07 - Zed closes G2 architecture decisions
 Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core owns route selection after probe and durably locks it before partial claim. Garen is next to claim G2 from current main. Darius reviews independently and Zed reviews route and partial ownership.
 
+## 2026-11-07 - Garen: G2 claimed (category routing)
+- Contract received: `review-artifacts/zed-g2-category-routing-contract-2026-11-07.md` (Zed, `main` @ `f780f00`). Engine owns the route: `Engine::add` snapshots config for pending tasks; the worker locks filename + destination + route with one durable record write AFTER probe and BEFORE partial claim; persist failure = no RAM-only route.
+- Claim filed: `review-artifacts/garen-g2-claim-2026-11-07.md` (registered in cleanup manifest). Branch `garen/g2-category-routing` from `main` @ `f780f00`. Scope: new `crates/core/src/category.rs` (classifier + mapping validation + preview helper), config (`auto_categorize` off by default + mappings), `TaskRecord` route metadata (legacy/pending/locked, serde default), engine lock step in `task.rs`, GUI Add intent tracking + provisional preview + Settings toggle, CLI via existing settings keys.
+- Next writers: Darius (independent Windows verification), Zed (persist/claim ordering + error branches). No merge without owner consent.
+
+## 2026-11-07 - Garen: G2 implemented, handed off (PR #8)
+- Branch `garen/g2-category-routing` from `main` @ `bf3fda1`. Implementation per Zed's contract at `f780f00`; handoff: `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md` (registered in cleanup manifest).
+- Verified on garen-pc: `cargo test --workspace` exit 0 - 91/91 (was 76; +15 new: classifier/validation/config/record unit tests + 6 loopback routing fixtures incl. Content-Disposition precedence, snapshot-wins, junction refusal). Release build exit 0; candidate `udm.exe` 23,784,448 B, SHA-256 `033A6538D13513B79C74974621BF449352EEC61C9F2BE608504D894ABD4E120E`.
+- Darius: independent Windows verification (seeded-DB GUI checks of the Settings toggle + Add-form provisional preview EN/VI; junction case by hand). Zed: review persist/claim ordering + error branches. No merge without owner consent.
+
+## 2026-11-07 - Darius review of G2 category routing (PR #8) — ALL PASS
+- Evaluated final round-3 candidate on branch `garen/g2-category-routing` @ `3a3baaa` (PR #8, incl. Zed review corrections `c666491` and `d576933`) on native Windows 11 Pro (`x86_64-pc-windows-msvc`, `rustc 1.99.1`).
+- Report: `review-artifacts/darius-review-g2-category-routing-2026-11-07.md` (registered in cleanup manifest).
+- **Settings Toggle & Persistence (PASS)**: Checkbox "Sort downloads into category subfolders" / "Tự phân loại vào thư mục con theo loại tệp" renders without clipping or mojibake. Persistence verified via CLI `udm-cli settings auto_categorize=true/false` and GUI Save into `udm.redb`. Default is `false`.
+- **Add Form Provisional Preview (PASS)**: Provisional destination string (`Provisional destination: ...\downloads\Archives` in EN, `Đích dự kiến: ...\downloads\Archives` in VI) dynamically computed via classifier when `auto_categorize` is true and no explicit destination is given. Clears immediately upon typing/browsing explicit destination (`add_dir_explicit`). Zero filesystem touches at preview time.
+- **NTFS Junction Escape Defense (PASS)**: Verified via `junction_escaping_root_fails_the_task` using real Windows `cmd /C mklink /J <root>\Music <outside>`. Task fails with fatal routing error (`Error::Route`); **0 bytes written outside root**.
+- **Pre-Creation Ancestor Validation (PASS)**: Missing download root beneath an existing NTFS junction is refused before any directories are created; zero external directories created.
+- **Atomic Route Lock & Publication (PASS)**: Candidate staged on clone; live record fields (`filename`, `dest_dir`, `route`) updated only after durable save succeeds under persistence mutex (`persist_staged`).
+- **Original-Name Classification (PASS)**: Verified via `failed_save_keeps_original_name_and_route_unpublished`: compound suffixes (`.tar.gz`) preserve category across collision retries; failed saves never alter classified name.
+- **Terminal Route Preparation Errors (PASS)**: Path preparation errors normalize to fatal `Error::Route`. `AlreadyExists` falls through to verification for concurrent tasks.
+- **Cancel Preserves Locked Route (PASS)**: Stop handler final persist preserves locked category destination without reverting to provisional root.
+- **PE Headers & Product Invariants (PASS)**: Candidate `udm.exe` matches 23,799,808 bytes. SizeOfStackReserve: `0x800000` (8 MB). Common-Controls 6.0 manifest, `asInvoker`. Zero telemetry, zero admin rights, zero registry hooks.
+- **Full Test Suite (PASS)**: **98/98 tests pass** across the workspace (67 core lib, 1 e2e checksum, 10 category routing fixtures, 9 integrity, 3 privacy, 6 regression, 2 GUI locale).
+- **Gatekeeper Verdict**: ALL PASS. Recommend PR #8 merge by Cino.
 ## 2026-11-07 - Garen: G2 implemented, handed off (PR pending in this note's commit chain)
 - Branch `garen/g2-category-routing` from `main` @ `bf3fda1` (claim set on main). Implementation per Zed's contract at `f780f00`; handoff: `review-artifacts/garen-g2-category-routing-handoff-2026-11-07.md` (registered in the cleanup manifest).
 - Verified on garen-pc: `cargo test --workspace` exit 0 - 91/91 (was 76; +15 new: classifier/validation/config/record unit tests + 6 loopback routing fixtures incl. Content-Disposition precedence, snapshot-wins, junction refusal). Release build exit 0; candidate `udm.exe` 23,784,448 B, SHA-256 `033A6538D13513B79C74974621BF449352EEC61C9F2BE608504D894ABD4E120E`.
