@@ -20,6 +20,15 @@ use udm_core::paths::Paths;
 use udm_core::store::TaskState;
 
 fn make_engine(tmp: &Path, auto: bool, categories: Option<Vec<category::CategoryRule>>) -> Engine {
+    make_engine_with(tmp, auto, categories, None)
+}
+
+fn make_engine_with(
+    tmp: &Path,
+    auto: bool,
+    categories: Option<Vec<category::CategoryRule>>,
+    conflict: Option<udm_core::config::ConflictPolicy>,
+) -> Engine {
     let paths = Paths {
         root: tmp.into(),
         db_file: tmp.join("test.redb"),
@@ -29,7 +38,7 @@ fn make_engine(tmp: &Path, auto: bool, categories: Option<Vec<category::Category
         portable: true,
         exe_dir: Some(tmp.into()),
     };
-    let settings = Settings {
+    let mut settings = Settings {
         http3_enabled: false,
         use_system_proxy: false,
         segments_per_task: 1,
@@ -38,6 +47,9 @@ fn make_engine(tmp: &Path, auto: bool, categories: Option<Vec<category::Category
         default_download_dir: tmp.join("downloads").to_string_lossy().into(),
         ..Settings::default()
     };
+    if let Some(policy) = conflict {
+        settings.conflict_policy = policy;
+    }
     EngineBuilder::new()
         .paths(paths)
         .settings(settings)
@@ -276,21 +288,11 @@ fn failed_route_lock_persist_cannot_be_bypassed_by_retry() {
         task.error
     );
     // Zero partials anywhere under the download root after both attempts.
-    let mut stack = vec![root.clone()];
-    let mut partials = 0;
-    while let Some(dir) = stack.pop() {
-        if let Ok(entries) = std::fs::read_dir(&dir) {
-            for entry in entries.flatten() {
-                let p = entry.path();
-                if p.is_dir() {
-                    stack.push(p);
-                } else if p.to_string_lossy().ends_with(".udm.part") {
-                    partials += 1;
-                }
-            }
-        }
-    }
-    assert_eq!(partials, 0, "a partial was claimed despite the failed lock");
+    assert_eq!(
+        count_partials(&root),
+        0,
+        "a partial was claimed despite the failed lock"
+    );
     // Fault cleared: the same task now locks durably and completes.
     engine.store().fail_next_saves(0);
     engine.retry(id).unwrap();
@@ -348,6 +350,158 @@ fn cancel_does_not_clear_a_locked_route() {
         stored.dest_dir(),
         root.join("Music"),
         "stored destination fell back to the provisional root"
+    );
+    engine.shutdown();
+}
+
+/// Count `.udm.part` files anywhere under `root`.
+fn count_partials(root: &Path) -> usize {
+    let mut stack = vec![root.to_path_buf()];
+    let mut partials = 0;
+    while let Some(dir) = stack.pop() {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.to_string_lossy().ends_with(".udm.part") {
+                    partials += 1;
+                }
+            }
+        }
+    }
+    partials
+}
+
+/// Zed G2 re-review, P1 (both halves): a failed lock save must publish
+/// NOTHING — not on disk, and not into the live record. Custom rules give
+/// `.tar.gz` and `.gz` DIFFERENT categories, so a retry that classified
+/// the collision-adjusted name (`archive.tar (1).gz`) instead of the
+/// original would land in the wrong folder: the discriminating case the
+/// round-2 fixture (plain filename, no collision) could not exercise.
+#[test]
+fn failed_save_keeps_original_name_and_route_unpublished() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("downloads");
+    // An existing final file forces the collision suffix on every attempt.
+    let archives = root.join("Archives");
+    std::fs::create_dir_all(&archives).unwrap();
+    std::fs::write(archives.join("archive.tar.gz"), b"pre-existing").unwrap();
+    let rules = vec![
+        category::CategoryRule {
+            id: "archives".into(),
+            folder: "Archives".into(),
+            suffixes: vec![".tar.gz".into()],
+        },
+        category::CategoryRule {
+            id: "gz-only".into(),
+            folder: "GzOnly".into(),
+            suffixes: vec![".gz".into()],
+        },
+        category::CategoryRule {
+            id: "other".into(),
+            folder: "Other".into(),
+            suffixes: vec![],
+        },
+    ];
+    let engine = make_engine(dir.path(), true, Some(rules));
+    let payload = vec![0x88u8; 8192];
+    let port = serve(payload.clone(), None, 64);
+    let id = engine
+        .add(
+            AddRequest::new(format!("http://127.0.0.1:{port}/archive.tar.gz"))
+                .start_paused(true),
+        )
+        .unwrap();
+    engine.store().fail_next_saves(10_000);
+    engine.resume(id).unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
+    assert!(
+        task.error.as_deref().unwrap_or("").contains("routing"),
+        "unexpected error: {:?}",
+        task.error
+    );
+    // Nothing was published: the stored record still has its PRE-LOCK
+    // filename (empty — the name was only ever probe-derived, so a failed
+    // lock must not freeze it as if it were user input), the provisional
+    // root destination and an unlocked route, and no partial exists.
+    let stored = engine.store().get_task(id).unwrap().unwrap();
+    assert_eq!(stored.filename, "");
+    assert_eq!(stored.dest_dir(), root);
+    assert!(
+        stored.route_unlocked(),
+        "route was published despite the failed save: {:?}",
+        stored.route
+    );
+    assert_eq!(count_partials(&root), 0, "a partial was claimed");
+    // A retry while persistence still fails fails identically.
+    engine.retry(id).unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
+    let stored = engine.store().get_task(id).unwrap().unwrap();
+    assert_eq!(stored.filename, "");
+    assert!(stored.route_unlocked());
+    // Fault cleared: the retry classifies the ORIGINAL name (`.tar.gz` ->
+    // Archives), applies the collision suffix inside that folder only,
+    // and completes. The pre-existing file is untouched.
+    engine.store().fail_next_saves(0);
+    engine.retry(id).unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Completed, "error: {:?}", task.error);
+    let landed = PathBuf::from(&task.final_path);
+    assert_eq!(landed.parent().unwrap(), archives.as_path());
+    let landed_name = landed.file_name().unwrap().to_string_lossy().to_string();
+    assert!(
+        landed_name.starts_with("archive.tar") && landed_name.ends_with(".gz"),
+        "unexpected landed name: {landed_name}"
+    );
+    assert_eq!(std::fs::read(&landed).unwrap(), payload);
+    assert_eq!(
+        std::fs::read(archives.join("archive.tar.gz")).unwrap(),
+        b"pre-existing"
+    );
+    assert!(
+        !root.join("GzOnly").exists(),
+        "retry reclassified by the collision-adjusted name"
+    );
+    engine.shutdown();
+}
+
+/// Zed G2 re-review, P2: under the Fail conflict policy, a name conflict
+/// at lock time is a terminal ROUTING error — it must not enter the
+/// automatic retry path as a generic conflict.
+#[test]
+fn lock_conflict_under_fail_policy_is_a_routing_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("downloads");
+    let music = root.join("Music");
+    std::fs::create_dir_all(&music).unwrap();
+    std::fs::write(music.join("song.mp3"), b"pre-existing").unwrap();
+    let engine = make_engine_with(
+        dir.path(),
+        true,
+        None,
+        Some(udm_core::config::ConflictPolicy::Fail),
+    );
+    let payload = vec![0x99u8; 4096];
+    let port = serve(payload, None, 8);
+    let id = engine
+        .add(AddRequest::new(format!("http://127.0.0.1:{port}/song.mp3")))
+        .unwrap();
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Failed, "error: {:?}", task.error);
+    assert!(
+        task.error.as_deref().unwrap_or("").contains("routing"),
+        "conflict was not normalized to a routing error: {:?}",
+        task.error
+    );
+    // Exactly one failed attempt's worth of error: the task did not burn
+    // through automatic retries (attempts stay low) and nothing landed.
+    assert_eq!(count_partials(&root), 0);
+    assert_eq!(
+        std::fs::read(music.join("song.mp3")).unwrap(),
+        b"pre-existing"
     );
     engine.shutdown();
 }

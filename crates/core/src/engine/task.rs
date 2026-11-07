@@ -334,12 +334,12 @@ fn apply_probe(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Re
 /// takes any path or opens/preallocates a partial (contract sections 1, 3,
 /// 6). Resolves the final filename (the record's user-supplied name wins,
 /// then the probe's Content-Disposition hint, then the post-redirect URL),
-/// classifies the sanitized name with the enqueue-time snapshot rules,
-/// verifies/creates the category folder, applies the existing collision
-/// policy, and persists filename + destination + locked route in ONE
-/// durable record write. Only a successful persist lets the task continue:
-/// there is no RAM-only route. Any failure is a clear, fatal task error —
-/// never a silent fall back to the root or to `Other`.
+/// classifies the ORIGINAL resolved name with the enqueue-time snapshot
+/// rules, verifies/creates the category folder, applies the existing
+/// collision policy, and durably publishes filename + destination + locked
+/// route. Only a successful durable write lets the task continue: there is
+/// no RAM-only route. Any failure is a clear, fatal task error — never a
+/// silent fall back to the root or to `Other`.
 async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<()> {
     // Copy the probe metadata into the record (apply_probe's first half);
     // filename selection below replaces its provisional logic entirely.
@@ -364,7 +364,12 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         _ => return Ok(()), // route already locked durably; nothing to do
     };
 
-    let mut filename = {
+    // The filename the route is classified from: the user's own name when
+    // present, otherwise the probe-derived one. Classification happens on
+    // THIS name, before any collision suffix exists (Zed G2 re-review,
+    // P1): a collision-adjusted `archive.tar (1).gz` must still classify
+    // as `.tar.gz`, never re-classify as `.gz` on a later attempt.
+    let original_filename = {
         let record = cell.record.read();
         if record.filename.trim().is_empty() {
             choose_filename(probe, &probe.final_url, cell.id)
@@ -373,15 +378,17 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         }
     };
 
-    let rule = crate::category::classify(&filename, &rules).ok_or_else(|| {
+    let rule = crate::category::classify(&original_filename, &rules).ok_or_else(|| {
         Error::Route("no category rule matched and no `other` category exists".into())
     })?;
     let (category_id, folder) = (rule.id.clone(), rule.folder.clone());
 
-    let dest = crate::category::prepare_category_dir(&root, &folder, &filename)?;
+    let dest = crate::category::prepare_category_dir(&root, &folder, &original_filename)?;
 
     // Collision handling at lock time, per the existing engine policy and
-    // inside the locked folder only.
+    // inside the locked folder only. A name conflict is a terminal routing
+    // outcome, not a retryable failure (Zed G2 re-review, P2).
+    let mut filename = original_filename.clone();
     let candidate = dest.join(&filename);
     if candidate.exists() {
         match ctx.settings.conflict_policy {
@@ -393,35 +400,47 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
                     .unwrap_or(filename);
             }
             ConflictPolicy::Overwrite => {}
-            ConflictPolicy::Fail => return Err(Error::Conflict(candidate)),
+            ConflictPolicy::Fail => {
+                return Err(Error::Route(format!(
+                    "destination already exists: {}",
+                    crate::paths::display(&candidate)
+                )))
+            }
         }
     }
 
-    {
-        let mut record = cell.record.write();
-        record.filename = filename;
-        record.dest_dir = util::display_path(&dest);
-        record.route = RouteState::Locked {
-            category_id,
-            root: util::display_path(&root),
-        };
-    }
-    cell.dirty.store(true, Ordering::Relaxed);
-    // The single durable write that fixes name, destination and route. If
-    // it fails, execute() aborts before build_plan: no partial is claimed.
-    // The in-memory route must then be DEMOTED back to an unlocked state
-    // (Zed G2 review, P1): leaving `Locked` in RAM would let a later retry
-    // or resume skip this persist entirely and open or preallocate the
-    // partial on a route that was never durably locked.
-    if let Err(e) = ctx.state.persist(cell, true) {
-        let mut record = cell.record.write();
-        record.route = RouteState::Unpersisted { root: util::display_path(&root), rules };
-        drop(record);
-        cell.dirty.store(true, Ordering::Relaxed);
-        return Err(Error::Route(format!(
-            "could not persist the locked category route: {e}"
-        )));
-    }
+    // Publish the lock ATOMICALLY (Zed G2 re-review, P1): the candidate is
+    // staged on a clone and saved under the persistence mutex, and only a
+    // successful save copies the staged fields into the live record — so
+    // no concurrent flush can durably write a speculative `Locked`, and a
+    // failed save leaves the live route, destination and filename exactly
+    // as they were (the ORIGINAL name included: a retry re-derives the
+    // route from it, never from a collision-adjusted or probe-frozen name).
+    let root_display = util::display_path(&root);
+    let dest_display = util::display_path(&dest);
+    ctx.state
+        .persist_staged(
+            cell,
+            |staged| {
+                staged.filename = filename.clone();
+                staged.dest_dir = dest_display.clone();
+                staged.route = RouteState::Locked {
+                    category_id: category_id.clone(),
+                    root: root_display.clone(),
+                };
+                Some(())
+            },
+            |live, staged| {
+                live.filename = staged.filename.clone();
+                live.dest_dir = staged.dest_dir.clone();
+                live.route = staged.route.clone();
+            },
+        )
+        .map_err(|e| {
+            Error::Route(format!(
+                "could not persist the locked category route: {e}"
+            ))
+        })?;
     Ok(())
 }
 
