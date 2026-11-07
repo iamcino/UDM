@@ -16,6 +16,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> http3;
     in-out property <bool> proxy;
     in-out property <bool> verify;
+    in-out property <bool> auto-categorize;
     in-out property <string> user-agent;
     in-out property <int> log-index;
     callback pick-dir;
@@ -101,6 +102,10 @@ export component SettingsView inherits Rectangle {
                             }
                         }
                         ActionButton { label: I18n.tr("Browse..."); clicked => { root.pick-dir(); } }
+                    }
+                    CheckBox {
+                        text: I18n.tr("Sort downloads into category subfolders");
+                        checked <=> root.auto-categorize;
                     }
 
                     SectionTitle { label: I18n.tr("TRANSPORT"); }
