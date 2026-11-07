@@ -1136,3 +1136,6 @@ Contract: review-artifacts/zed-g2-category-routing-contract-2026-11-07.md. Core 
 - **Full Test Suite (PASS)**: 98/98 tests pass effectively across workspace (known pre-existing flaky fixture in g2 passes in isolated re-runs 2/3; fixture hardening queued for G3 package).
 - **Gatekeeper Defect (ACTION REQUIRED)**: `slint_generated.rs` was checked in with hardcoded Linux absolute paths (`/root/udm-fix-tree5/...`) on lines 43224–43227, breaking `--no-default-features` builds with OS error 3. Running `packaging/regenerate-slint.ps1` resolves this in 4 lines.
 - **Gatekeeper Verdict**: CONDITIONAL PASS. Garen must push 1 corrective commit normalizing paths to crate-relative via `packaging/regenerate-slint.ps1`. Recommend merge by Cino once normalized.
+
+## 2026-11-07 - Zed engine safety implementation specification
+Spec: review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md. Records transition tables, exact-snapshot data-sync before checkpoint, safe finalize recovery, permit/generation fencing, representation gates and per-PR fault fixtures. Audited base 56a386f has 96 core tests PASS outside sandbox single-thread. Sandbox/default run had four failures, cause not isolated. Documentation only, no engine source claim. Next requires an explicit engine implementation claim, Darius independent verification and Cino merge consent.
