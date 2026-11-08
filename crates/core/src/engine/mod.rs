@@ -909,6 +909,52 @@ fn partial_key(path: &Path) -> PathBuf {
     key
 }
 
+/// States `udm-cli watch` resumes on its own.
+///
+/// `Failed` is excluded. Explicit retry is the way out of a failure.
+/// [`Engine::resume`] on a `Failed` task stays available to that caller.
+pub fn watch_resumes(state: TaskState) -> bool {
+    !state.is_terminal()
+}
+
+/// Why the oracle says a draining run stopped. Production commands do not
+/// construct this.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub enum OracleStop {
+    None,
+    Pause,
+    Cancel,
+    Shutdown,
+    Remove,
+}
+
+/// One draining-run publication, applied by [`Engine::oracle_apply_exit`].
+///
+/// The integration oracle cannot see `pub(crate)` task state. This is the
+/// real `publish_exit`, not a second copy of the matrix. Production commands
+/// do not call it.
+#[doc(hidden)]
+#[derive(Clone, Debug)]
+pub struct OracleExit {
+    pub run_generation: u64,
+    pub current_generation: u64,
+    pub prior: TaskState,
+    pub prior_error: Option<String>,
+    pub stop: OracleStop,
+    /// `Some` is a definitive error. `None` is a clean stop.
+    pub definitive: Option<String>,
+}
+
+/// Post-wake ownership predicate used by the retry loop.
+///
+/// `token_cancelled` is the cancel token, `generation_ok` is `TaskCell::fence`,
+/// and `state` is the record, in that order.
+#[doc(hidden)]
+pub fn oracle_owns_attempt(token_cancelled: bool, generation_ok: bool, state: TaskState) -> bool {
+    task::owns_attempt(token_cancelled, generation_ok, state)
+}
+
 impl Engine {
     /// Convenience: discover paths and start.
     pub fn start() -> Result<Engine> {
@@ -1154,6 +1200,44 @@ impl Engine {
         }
         Ok(())
     }
+
+    /// Apply one draining-run publication to `id`. See [`OracleExit`].
+    #[doc(hidden)]
+    pub fn oracle_apply_exit(&self, id: u64, exit: OracleExit) -> Result<TaskSnapshot> {
+        let cell = self.state.cell(id).ok_or(Error::NotFound(id))?;
+        // A draining run holds `running`. Keeping it set stops the supervisor
+        // from admitting the task in the middle of the publication.
+        let was_running = cell.running.swap(true, Ordering::SeqCst);
+        cell.generation.store(exit.current_generation, Ordering::Release);
+        {
+            let mut record = cell.record.write();
+            record.state = exit.prior;
+            record.error = exit.prior_error;
+        }
+        let reason = match exit.stop {
+            OracleStop::None => stop_reason::NONE,
+            OracleStop::Pause => stop_reason::PAUSE,
+            OracleStop::Cancel => stop_reason::CANCEL,
+            OracleStop::Shutdown => stop_reason::SHUTDOWN,
+            OracleStop::Remove => stop_reason::REMOVE,
+        };
+        cell.stop_reason.store(reason, Ordering::SeqCst);
+        let ctx = Arc::new(task::RunCtx {
+            state: self.state.clone(),
+            settings: self.settings(),
+            generation: exit.run_generation,
+        });
+        if let Some(text) = exit.definitive {
+            let error = Error::Other(text);
+            task::publish_exit(&ctx, &cell, task::ExitKind::Definitive(&error));
+        } else {
+            task::publish_exit(&ctx, &cell, task::ExitKind::Clean);
+        }
+        if !was_running {
+            cell.running.store(false, Ordering::SeqCst);
+        }
+        Ok(cell.snapshot())
+    }
 }
 
 impl Drop for Engine {
@@ -1329,18 +1413,19 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                     cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
                     cell.token().cancel();
                 }
-                let mut record = cell.record.write();
-                if !record.state.is_terminal() {
-                    record.state = TaskState::Paused;
-                    record.error = None;
-                }
-                drop(record);
+                let stored = {
+                    let mut record = cell.record.write();
+                    if !record.state.is_terminal() {
+                        record.state = TaskState::Paused;
+                        record.error = None;
+                    }
+                    record.state
+                };
                 cell.dirty.store(true, Ordering::Relaxed);
                 let _ = state.persist(&cell, true);
-                state.emit(Event::TaskStateChanged {
-                    id,
-                    state: TaskState::Paused,
-                });
+                // The event is the state just stored. A terminal task is left
+                // alone, so a Failed row must not be announced as Paused.
+                state.emit(Event::TaskStateChanged { id, state: stored });
                 state.emit(Event::QueueChanged);
             }
         }
@@ -1348,19 +1433,22 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         Command::Retry(id) => resume_task(state, id, true),
         Command::Cancel(id) => {
             if let Some(cell) = state.cell(id) {
-                cell.stop_reason
-                    .store(stop_reason::CANCEL, Ordering::SeqCst);
-                cell.token().cancel();
-                {
-                    let mut record = cell.record.write();
-                    record.state = TaskState::Canceled;
+                // Completed stays completed, and its files stay. Cancel of
+                // Failed, Paused, Queued, and the active states is unchanged.
+                if cell.state() != TaskState::Completed {
+                    cell.stop_reason.store(stop_reason::CANCEL, Ordering::SeqCst);
+                    cell.token().cancel();
+                    {
+                        let mut record = cell.record.write();
+                        record.state = TaskState::Canceled;
+                    }
+                    let _ = state.persist(&cell, true);
+                    state.emit(Event::TaskStateChanged {
+                        id,
+                        state: TaskState::Canceled,
+                    });
+                    state.emit(Event::QueueChanged);
                 }
-                let _ = state.persist(&cell, true);
-                state.emit(Event::TaskStateChanged {
-                    id,
-                    state: TaskState::Canceled,
-                });
-                state.emit(Event::QueueChanged);
             }
         }
         Command::Remove(id, delete_files) => {

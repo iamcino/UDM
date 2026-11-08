@@ -1574,3 +1574,29 @@ A draining run publishes only into `Probing`, `Downloading`, or `Verifying`. Und
 EXCLUDED, not edited on this branch: Zed's IPC freeze, which Cino may authorize in parallel. Branch `zed/ipc-handoff-freeze`, same base `ef26492dc7f7dee0db091347fa39343aac4d681a`. Files: `review-artifacts/zed-ipc-handoff-freeze-2026-11-08.md` (new), an append-only claim and result in this note, and one registration line in `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`. The two packages share only the append-only notes. This claim does not edit the freeze document or the cleanup manifest.
 
 Out of scope, and closed: `RepresentationBound`, `If-Range` and any validator change, the 416 classifier, `persist_epoch`, `representation_restarts`, a schema bump, slice 4b, and any GUI work. Viktor is the sole source writer for the files in scope. Darius reviews the oracle on Windows. No push.
+
+## 2026-11-08 - Viktor: Usagi PR 4 slice 4a ready for review
+
+Branch `viktor/usagi-pr4-4a`. Base `main` `ef26492dc7f7dee0db091347fa39343aac4d681a`. Claim `715ad6a09c5efedd523fe5003c135427f67bc82c`. This entry is the implementation commit.
+
+`stopped()` and `fail()` both call `publish_exit`. Under the record lock the order is: a stale generation publishes nothing; `Queued`, `Completed`, and `Canceled` stay; `Failed` stays; `CANCEL` or `REMOVE` publishes `Canceled`; a definitive error (`Error::is_fatal`, or the next attempt would pass `max_retries`) publishes `Failed` and keeps `record.error`; `PAUSE`, `SHUTDOWN`, or a clean stop publishes `Paused`. Success still goes through `completed()`. Leaving `Queued` logs the discarded error at warning and does not write `record.error`. The existing 200 ms admit tick is the pickup. No second scheduler. A retryable error rechecks the cancel token, `TaskCell::fence`, then the record, before the sleep and again after it, and returns without `fail()` and without another request when the run no longer owns the task. `RemoteChanged` / `RangeIgnored` fallback also refuses a run that has lost the task.
+
+Oracle is `crates/core/tests/state_matrix.rs` (10 tests). The unit test `resume_during_drain_is_not_overwritten_by_stop` also keeps `Failed` on pause and leaves `Queued` when `fail()` arrives after a resume.
+
+- Step 1, stale generation: row "stale generation writes nothing".
+- Step 2, Queued / Completed / Canceled: rows "queued survives a definitive error", "queued survives a clean stop", "completed survives fail", "canceled survives fail". `queued_survives_draining_failure_and_is_admitted` also waits for the admit tick, checks the discard warning, and checks the finished bytes.
+- Step 3, Failed sticky: rows "failed stays failed under pause" and "failed stays failed under shutdown", plus the unit test.
+- Step 4, CANCEL / REMOVE: rows "cancel wins over a definitive error" and "remove wins over a definitive error". `cancel_during_retry_sleep_does_not_open_another_request` ends `Canceled`. `cancel_of_failed_still_cancels` still cancels `Failed`.
+- Step 5, definitive error over pause or shutdown: rows "pause does not hide a definitive error", "shutdown does not hide a definitive error", "verifying plus a definitive error fails". `definitive_error_after_pause_is_stored` pauses a held probe, then releases a 404, and the stored state is `Failed`.
+- Step 6, pause / shutdown / clean stop: rows "pause of an owned run publishes paused", "shutdown of an owned run publishes paused", "clean stop publishes paused".
+- Step 7, success: `cancel_of_completed_leaves_the_file` and `queued_survives_draining_failure_and_is_admitted` both reach `Completed` with the body. `completed()` was not rewritten.
+- Pause event: `pause_of_failed_emits_the_stored_state`. The next `TaskStateChanged` is `Failed`.
+- Post-wake recheck: `owns_attempt_matches_the_post_wake_recheck` (a cancelled token never owns, a stale generation never owns, and a live token owns only `Probing`, `Downloading`, and `Verifying`). `cancel_during_retry_sleep_does_not_open_another_request` holds the request count across the backoff. `owned_retry_after_sleep_opens_another_request` sleeps, then opens another request.
+- watch / Failed: `watch_resumes_excludes_failed` checks the predicate, a live snapshot, and that `Engine::resume` on `Failed` still emits `Queued`. `cmd_watch` calls `watch_resumes`.
+- Cancel on Completed: `cancel_of_completed_leaves_the_file`. No `Canceled` event, and the file bytes stay.
+
+Deviation: `crates/core/tests` links the library without `cfg(test)`, so the oracle reaches the real `publish_exit` through `#[doc(hidden)]` `Engine::oracle_apply_exit`, `OracleExit`, `OracleStop`, and `oracle_owns_attempt`. Those are not product commands. The seam holds `running` for the call so the supervisor cannot admit in the middle of the publication. The GUI and the CLI do not call them.
+
+`cargo test -p udm-core --locked --offline` exit 0: 162 passed, 0 failed, 1 ignored (`campaign_actor`). An earlier attempt in this session exited 101 because `cancel_drops_in_use_without_waiting_out_stall_timeout` timed out waiting for the request to reach the network; that test then passed in 0.09s, and the suite above includes it green. `cargo test --workspace --locked --offline` exit 0: 164 passed, 0 failed, 1 ignored. The only warnings are the pre-existing Slint `viewport-*` deprecations. CLI, on the binary built from this tree: `udm-cli --data-dir <temp> --log error get http://127.0.0.1:<port>/payload.bin -d <temp> -o payload.bin --hash sha256:75eab23a323a6537fd3776306b7970916b7871ad193d42f7bb23eef8799e8b0c --transport no-h3 -s 1 -q` exit 0, 65536 bytes, digest matches.
+
+Schema stays 2. Still closed: `RepresentationBound`, `If-Range`, the 416 classifier, `persist_epoch`, `representation_restarts`, slice 4b, and the GUI. Zed's IPC freeze file list stays excluded. No push. Darius reviews.
