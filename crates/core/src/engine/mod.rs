@@ -230,6 +230,12 @@ pub(crate) struct TaskCell {
     /// Not persisted: a process exit ends every write of its runs, and
     /// recovery trusts only durable checkpoints (PR 1).
     pub(super) generation: AtomicU64,
+    /// Snapshot fence for the representation bound and the segment vector.
+    /// Not the run generation, and not stored. Writers of the bound, the
+    /// restart counter, `etag`, `final_url`, `total_size`, or the segment
+    /// vector bump it with `Release` while they still hold both data locks
+    /// (record first). Savers retry when it moves.
+    pub(super) persist_epoch: AtomicU64,
     pub speed: RwLock<SpeedMeter>,
     pub cancel: RwLock<CancellationToken>,
     pub stop_reason: AtomicU8,
@@ -270,6 +276,7 @@ impl TaskCell {
             received: AtomicU64::new(received),
             active_requests: AtomicU32::new(0),
             generation: AtomicU64::new(0),
+            persist_epoch: AtomicU64::new(0),
             speed: RwLock::new(SpeedMeter::default()),
             cancel: RwLock::new(CancellationToken::new()),
             stop_reason: AtomicU8::new(stop_reason::NONE),
@@ -291,6 +298,12 @@ impl TaskCell {
         } else {
             Err(Error::StaleGeneration { stale: generation, current })
         }
+    }
+
+    /// Caller holds the record lock and the segments lock, record first.
+    pub(crate) fn bump_persist_epoch(&self) {
+        self.persist_epoch.fetch_add(1, Ordering::Release);
+        self.dirty.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn token(&self) -> CancellationToken {
@@ -518,20 +531,26 @@ impl SharedState {
     }
 
     /// Write one task's record + segments to redb.
+    ///
+    /// Supervisor commands use this. A running task uses [`Self::persist_owned`]
+    /// so a stale generation saves nothing.
     pub fn persist(&self, cell: &TaskCell, durable: bool) -> Result<()> {
+        self.persist_owned(cell, durable, None)
+    }
+
+    /// Like [`Self::persist`]. `generation` is the run that is saving. A stale
+    /// generation saves nothing and does not clear `dirty`.
+    pub(super) fn persist_owned(
+        &self,
+        cell: &TaskCell,
+        durable: bool,
+        generation: Option<u64>,
+    ) -> Result<()> {
         let _persistence = self.persistence.lock();
         if self.cell(cell.id).is_none() {
             return Ok(());
         }
-        cell.dirty.store(false, Ordering::Relaxed);
-        let mut record = cell.record.read().clone();
-        let segments = cell.segments.read().clone();
-        self.prepare_checkpoint(cell, &mut record, &segments)
-            .and_then(|()| self.store.save(&[record], &[(cell.id, segments)], durable))
-            .map_err(|e| {
-                cell.dirty.store(true, Ordering::Relaxed);
-                e
-            })
+        self.save_locked(&[cell], durable, generation)
     }
 
     fn prepare_checkpoint(
@@ -544,6 +563,62 @@ impl SharedState {
         match file.as_ref() {
             Some(file) => record.prepare_progress_checkpoint(segments, file),
             None => crate::durability::prepare(record, segments, None, fs::File::sync_all),
+        }
+    }
+
+    /// Save one consistent epoch of each cell. If the epoch moves during the
+    /// write, the newer pair is saved before this returns. A stale run
+    /// (`generation` does not match) saves nothing.
+    fn save_locked(&self, cells: &[&TaskCell], durable: bool, generation: Option<u64>) -> Result<()> {
+        if cells.is_empty() {
+            return Ok(());
+        }
+        loop {
+            let mut ready = Vec::with_capacity(cells.len());
+            for cell in cells {
+                match snapshot_for_save(cell, generation) {
+                    Shot::Stale => {
+                        if cells.len() == 1 {
+                            return Ok(());
+                        }
+                    }
+                    Shot::Ready(snap) => ready.push(snap),
+                }
+            }
+            if ready.is_empty() {
+                return Ok(());
+            }
+            for snap in &ready {
+                snap.cell.dirty.store(false, Ordering::Relaxed);
+            }
+            let mut records = Vec::with_capacity(ready.len());
+            let mut segments = Vec::with_capacity(ready.len());
+            for snap in &ready {
+                let mut record = snap.record.clone();
+                if let Err(error) = self.prepare_checkpoint(snap.cell, &mut record, &snap.segments) {
+                    for snap in &ready {
+                        snap.cell.dirty.store(true, Ordering::Relaxed);
+                    }
+                    return Err(error);
+                }
+                records.push(record);
+                segments.push((snap.cell.id, snap.segments.clone()));
+            }
+            if let Err(error) = self.store.save(&records, &segments, durable) {
+                for snap in &ready {
+                    snap.cell.dirty.store(true, Ordering::Relaxed);
+                }
+                return Err(error);
+            }
+            let moved = ready.iter().any(|snap| {
+                snap.cell.persist_epoch.load(Ordering::Acquire) != snap.epoch
+            });
+            if !moved {
+                return Ok(());
+            }
+            for snap in &ready {
+                snap.cell.dirty.store(true, Ordering::Relaxed);
+            }
         }
     }
 
@@ -572,24 +647,37 @@ impl SharedState {
         let file = cell.checkpoint_file.lock();
         let held = file.as_ref()
             .ok_or_else(|| Error::Finalize("no claimed backing handle".into()))?;
-        crate::finalize::complete(
+        let finalized = crate::finalize::complete(
             &self.store, &mut record, &mut segments,
             source, target, policy, content, held, |_| Ok(()),
-        ).map_err(|e| Error::Finalize(e.to_string()))
+        ).map_err(|e| Error::Finalize(e.to_string()));
+        // `complete` writes `total_size` and clears the segment vector while
+        // both locks are held. The epoch bump is the pair a later saver clones.
+        cell.bump_persist_epoch();
+        finalized
     }
 
     pub(super) fn recover_finalization(&self, cell: &TaskCell, generation: u64) -> Result<PathBuf> {
         let _persistence = self.persistence.lock();
-        cell.fence(generation)?;
         let mut live = cell.record.write();
+        let mut segments = cell.segments.write();
+        cell.fence(generation)?;
         let recovered = crate::finalize::recover_record(&self.store, &live)?;
         *live = recovered;
-        if live.state != TaskState::Completed {
-            return Err(Error::Finalize(live.error.clone()
-                .unwrap_or_else(|| "unresolved transaction".into())));
+        let completed = live.state == TaskState::Completed;
+        if completed {
+            segments.clear();
         }
-        cell.segments.write().clear();
-        Ok(live.final_path())
+        let failure = if completed {
+            None
+        } else {
+            Some(live.error.clone().unwrap_or_else(|| "unresolved transaction".into()))
+        };
+        cell.bump_persist_epoch();
+        match failure {
+            Some(message) => Err(Error::Finalize(message)),
+            None => Ok(live.final_path()),
+        }
     }
 
     /// Atomically publish a staged record mutation (G2 route lock, Zed
@@ -610,28 +698,49 @@ impl SharedState {
     pub fn persist_staged(
         &self,
         cell: &TaskCell,
-        stage: impl FnOnce(&mut TaskRecord) -> Option<()>,
-        apply: impl FnOnce(&mut TaskRecord, &TaskRecord),
+        generation: Option<u64>,
+        stage: impl Fn(&mut TaskRecord) -> Option<()>,
+        apply: impl Fn(&mut TaskRecord, &TaskRecord),
     ) -> Result<()> {
         let _persistence = self.persistence.lock();
         if self.cell(cell.id).is_none() {
             return Ok(());
         }
-        let mut candidate = cell.record.read().clone();
-        if stage(&mut candidate).is_none() {
+        loop {
+            let snap = match snapshot_for_save(cell, generation) {
+                Shot::Stale => {
+                    return match generation {
+                        Some(generation) => cell.fence(generation).map(|_| ()),
+                        None => Ok(()),
+                    };
+                }
+                Shot::Ready(snap) => snap,
+            };
+            let mut candidate = snap.record.clone();
+            if stage(&mut candidate).is_none() {
+                return Ok(());
+            }
+            cell.dirty.store(false, Ordering::Relaxed);
+            if let Err(error) = self.prepare_checkpoint(cell, &mut candidate, &snap.segments) {
+                cell.dirty.store(true, Ordering::Relaxed);
+                return Err(error);
+            }
+            if let Err(error) = self
+                .store
+                .save(&[candidate.clone()], &[(cell.id, snap.segments.clone())], true)
+            {
+                cell.dirty.store(true, Ordering::Relaxed);
+                return Err(error);
+            }
+            if cell.persist_epoch.load(Ordering::Acquire) != snap.epoch {
+                cell.dirty.store(true, Ordering::Relaxed);
+                continue;
+            }
+            let mut live = cell.record.write();
+            let _segments = cell.segments.read();
+            apply(&mut live, &candidate);
             return Ok(());
         }
-        cell.dirty.store(false, Ordering::Relaxed);
-        let segments = cell.segments.read().clone();
-        let saved = self.prepare_checkpoint(cell, &mut candidate, &segments)
-            .and_then(|()| self.store.save(&[candidate.clone()], &[(cell.id, segments)], true));
-        if let Err(error) = saved {
-            cell.dirty.store(true, Ordering::Relaxed);
-            return Err(error);
-        }
-        let mut live = cell.record.write();
-        apply(&mut live, &candidate);
-        Ok(())
     }
 
     /// Flush every dirty task.
@@ -653,25 +762,16 @@ impl SharedState {
         if dirty.is_empty() {
             return;
         }
-        for cell in &dirty {
-            cell.dirty.store(false, Ordering::Relaxed);
-        }
-        let mut records: Vec<TaskRecord> = dirty.iter().map(|c| c.record.read().clone()).collect();
-        let segments: Vec<(u64, Vec<SegmentState>)> = dirty
+        let refs: Vec<&TaskCell> = dirty.iter().map(|cell| cell.as_ref()).collect();
+        let total_done: u64 = refs
             .iter()
-            .map(|c| (c.id, c.segments.read().clone()))
-            .collect();
-        let total_done: u64 = segments.iter().flat_map(|(_, s)| s).map(|s| s.done).sum();
-        let prepared = dirty.iter().zip(records.iter_mut()).zip(segments.iter())
-            .try_for_each(|((cell, record), (_, snapshot))| self.prepare_checkpoint(cell, record, snapshot));
-        match prepared.and_then(|()| self.store.save(&records, &segments, true)) {
+            .map(|cell| cell.segments.read().iter().map(|segment| segment.done).sum::<u64>())
+            .sum();
+        match self.save_locked(&refs, true, None) {
             Ok(()) => {
                 tracing::trace!(tasks = dirty.len(), total_done, "progress flushed");
             }
             Err(e) => {
-                for cell in &dirty {
-                    cell.dirty.store(true, Ordering::Relaxed);
-                }
                 tracing::warn!("progress flush failed: {e}");
             }
         }
@@ -681,22 +781,50 @@ impl SharedState {
     pub fn flush_all(&self) {
         let _persistence = self.persistence.lock();
         let cells: Vec<Arc<TaskCell>> = self.cells.read().values().cloned().collect();
-        for cell in &cells {
-            cell.dirty.store(false, Ordering::Relaxed);
-        }
-        let mut records: Vec<TaskRecord> = cells.iter().map(|c| c.record.read().clone()).collect();
-        let segments: Vec<(u64, Vec<SegmentState>)> = cells
-            .iter()
-            .map(|c| (c.id, c.segments.read().clone()))
-            .collect();
-        let prepared = cells.iter().zip(records.iter_mut()).zip(segments.iter())
-            .try_for_each(|((cell, record), (_, snapshot))| self.prepare_checkpoint(cell, record, snapshot));
-        if let Err(e) = prepared.and_then(|()| self.store.save(&records, &segments, true)) {
-            for cell in &cells {
-                cell.dirty.store(true, Ordering::Relaxed);
-            }
+        let refs: Vec<&TaskCell> = cells.iter().map(|cell| cell.as_ref()).collect();
+        if let Err(e) = self.save_locked(&refs, true, None) {
             tracing::error!("final flush failed: {e}");
-            return;
+        }
+    }
+}
+
+struct Snap<'a> {
+    cell: &'a TaskCell,
+    record: TaskRecord,
+    segments: Vec<SegmentState>,
+    epoch: u64,
+}
+
+enum Shot<'a> {
+    Stale,
+    Ready(Snap<'a>),
+}
+
+/// Clone the record and the segments under both locks. If `persist_epoch`
+/// moves, the pair is discarded and the read is repeated. A run whose
+/// generation is stale saves nothing.
+fn snapshot_for_save(cell: &TaskCell, generation: Option<u64>) -> Shot<'_> {
+    loop {
+        let epoch = cell.persist_epoch.load(Ordering::Acquire);
+        let record_guard = cell.record.read();
+        let segments_guard = cell.segments.read();
+        if let Some(generation) = generation {
+            if cell.fence(generation).is_err() {
+                return Shot::Stale;
+            }
+        }
+        let record = record_guard.clone();
+        let segments = segments_guard.clone();
+        let after = cell.persist_epoch.load(Ordering::Acquire);
+        drop(segments_guard);
+        drop(record_guard);
+        if epoch == after {
+            return Shot::Ready(Snap {
+                cell,
+                record,
+                segments,
+                epoch,
+            });
         }
     }
 }
@@ -1548,9 +1676,13 @@ fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
     let Some(cell) = state.cell(id) else { return };
     let accepted = {
         let mut record = cell.record.write();
+        let _segments = cell.segments.write();
         if record.state.is_resumable() || record.state == TaskState::Failed {
             if reset_attempts {
+                // Same write as the attempt budget. Resume does not touch it.
                 record.attempts = 0;
+                record.representation_restarts = 0;
+                cell.bump_persist_epoch();
             }
             record.error = None;
             record.state = TaskState::Queued;

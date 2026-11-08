@@ -37,9 +37,15 @@ struct Plan {
     part_path: PathBuf,
     final_path: PathBuf,
     total: Option<u64>,
-    /// `If-Range` validator (ETag or Last-Modified).
-    validator: Option<String>,
+    /// Strong ETag sent as `If-Range`, or nothing. Never `Last-Modified`,
+    /// never a weak tag.
+    if_range: Option<String>,
     pref: TransportPref,
+    /// Bound this plan may acknowledge. `None` is the single-segment path.
+    bound: Option<crate::store::records::RepresentationBound>,
+    /// Coverage is bound only for GET. Segment workers set this because
+    /// they open the request with [`RequestSpec::get`].
+    method_get: bool,
 }
 
 /// Count response lifetimes, including error/cancel exits, rather than derive
@@ -68,10 +74,6 @@ enum Outcome {
 /// What we remembered before probing, used to detect a changed remote file.
 #[derive(Clone, Debug, Default)]
 struct Previous {
-    etag: Option<String>,
-    last_modified: Option<String>,
-    size: Option<u64>,
-    had_segments: bool,
     part_exists: bool,
 }
 
@@ -82,7 +84,6 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
         return;
     };
     let mut attempt = cell.record.read().attempts;
-    let mut fallback_attempts: u32 = 0;
     if attempt == 0 {
         cell.record.write().started_at = Some(util::now_millis());
     }
@@ -106,37 +107,32 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 return;
             }
             Err(e) => {
-                // A changed file or a server that ignores Range is not a
-                // network hiccup: throw away what we have and restart with a
-                // single connection. A run that no longer owns the task must
-                // not open that restart.
-                let was_fallback = matches!(e, Error::RemoteChanged | Error::RangeIgnored);
-                let allow_fallback = was_fallback
-                    && fallback_attempts == 0
-                    && !attempt_relinquished(&ctx, &cell, &token);
-                if allow_fallback {
-                    fallback_attempts += 1;
-                    reset_progress(&ctx, &cell).await;
-                    let mut record = cell.record.write();
-                    record.accept_ranges = false;
-                    record.segments_planned = 1;
-                    record.etag = None;
-                    record.last_modified = None;
-                    drop(record);
-                    ctx.state.log(
-                        LogLevel::Warn,
-                        format!(
-                            "#{} {}: {} - restarting with a single connection",
-                            id,
-                            filename_of(&cell),
-                            e.short()
-                        ),
-                    );
-                    // Recovery is a bounded protocol restart, not a failed network
-                    // retry. Keep the configured network budget intact, including
-                    // across a pause/restart where `attempts` is persisted.
-                    cell.dirty.store(true, Ordering::Relaxed);
-                    continue;
+                // A representation mismatch is not a network hiccup and does
+                // not consume `attempts`. The budget is `representation_restarts`
+                // on the task: one restart, then Failed. Pause, resume, watch,
+                // and this loop do not put it back to zero.
+                let was_representation = matches!(e, Error::RemoteChanged | Error::RangeIgnored);
+                if was_representation && !attempt_relinquished(&ctx, &cell, &token) {
+                    let restarts = cell.record.read().representation_restarts;
+                    if restarts == 0 {
+                        if let Err(clear_error) = reset_progress(&ctx, &cell, true).await {
+                            if matches!(clear_error, Error::StaleGeneration { .. }) {
+                                return;
+                            }
+                            fail(&ctx, &cell, &clear_error);
+                            return;
+                        }
+                        ctx.state.log(
+                            LogLevel::Warn,
+                            format!(
+                                "#{} {}: {} - restarting from offset 0",
+                                id,
+                                filename_of(&cell),
+                                e.short()
+                            ),
+                        );
+                        continue;
+                    }
                 }
 
                 let next_attempt = attempt.saturating_add(1);
@@ -228,13 +224,7 @@ async fn execute(
         // `part_exists` stays false and the remote-changed reset below can
         // never act on it.
         let part_exists = !record.route_unlocked() && record.part_path().exists();
-        let previous = Previous {
-            etag: record.etag.clone(),
-            last_modified: record.last_modified.clone(),
-            size: record.total_size,
-            had_segments: !cell.segments.read().is_empty(),
-            part_exists,
-        };
+        let previous = Previous { part_exists };
         (url, record.transport_pref, previous)
     };
 
@@ -253,25 +243,17 @@ async fn execute(
     // takes the same path: the lock is re-run from the snapshot.
     let route_pending = cell.record.read().route_unlocked();
 
-    // Did the server swap the file under us?
-    if !route_pending && previous.had_segments && previous.part_exists && remote_changed(&previous, &probe) {
-        ctx.state.log(
-            LogLevel::Warn,
-            format!(
-                "#{} {}: the remote file changed; discarding {} of partial data",
-                cell.id,
-                filename_of(cell),
-                util::human_bytes(cell.received.load(Ordering::Relaxed) as f64)
-            ),
-        );
-        reset_progress(ctx, cell).await;
+    if !crate::net::content_coding_is_identity(crate::net::content_encoding(&probe.headers).as_deref())
+    {
+        return Err(Error::UnsupportedCoding);
     }
 
     if route_pending {
         lock_route(ctx, cell, &probe).await?;
     } else {
-        apply_probe(ctx, cell, &probe)?;
+        apply_probe_hints(ctx, cell, &probe)?;
     }
+    reconcile_representation(ctx, cell, &probe, &previous).await?;
     let plan = build_plan(ctx, cell, &probe).await?;
 
     // Nothing to do: an empty remote file.
@@ -306,43 +288,19 @@ async fn execute(
     finish(ctx, cell, &plan, token).await
 }
 
-fn remote_changed(previous: &Previous, probe: &ProbeInfo) -> bool {
-    if previous.size.is_some() && probe.size.is_some() && previous.size != probe.size {
-        return true;
-    }
-    match (&previous.etag, &probe.etag) {
-        (Some(old), Some(new)) => return !etag_equal(old, new),
-        _ => {}
-    }
-    match (&previous.last_modified, &probe.last_modified) {
-        (Some(old), Some(new)) => return old != new,
-        _ => {}
-    }
-    false
-}
-
-/// `"abc"` and `W/"abc"` are the same entity for our purposes only if both are
-/// weak or both strong; to stay conservative we compare verbatim.
-fn etag_equal(a: &str, b: &str) -> bool {
-    a.trim() == b.trim()
-}
-
-/// Copy probe results into the record (and pick a filename if we do not have
-/// one yet).
-fn apply_probe(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<()> {
+/// Copy non-identity probe hints and pick a filename. `final_url`, `etag`,
+/// and `total_size` are written later, in the same critical section as the
+/// representation decision, so a flush cannot pair a new validator with the
+/// previous progress.
+fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<()> {
     let id = cell.id;
     let mut filename_resolved = false;
     {
         let mut record = cell.record.write();
-        record.final_url = probe.final_url.clone();
         record.transport = Some(probe.transport);
         record.accept_ranges = probe.accept_ranges;
-        record.etag = probe.etag.clone();
         record.last_modified = probe.last_modified.clone();
         record.content_type = probe.content_type.clone();
-        if probe.size.is_some() {
-            record.total_size = probe.size;
-        }
         if record.filename.trim().is_empty() {
             record.filename = choose_filename(probe, &probe.final_url, id);
             filename_resolved = true;
@@ -391,19 +349,13 @@ fn apply_probe(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Re
 /// no RAM-only route. Any failure is a clear, fatal task error — never a
 /// silent fall back to the root or to `Other`.
 async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<()> {
-    // Copy the probe metadata into the record (apply_probe's first half);
-    // filename selection below replaces its provisional logic entirely.
+    // Hints only. Identity fields wait for `reconcile_representation`.
     {
         let mut record = cell.record.write();
-        record.final_url = probe.final_url.clone();
         record.transport = Some(probe.transport);
         record.accept_ranges = probe.accept_ranges;
-        record.etag = probe.etag.clone();
         record.last_modified = probe.last_modified.clone();
         record.content_type = probe.content_type.clone();
-        if probe.size.is_some() {
-            record.total_size = probe.size;
-        }
         record.error = None;
     }
 
@@ -471,6 +423,7 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     ctx.state
         .persist_staged(
             cell,
+            Some(ctx.generation),
             |staged| {
                 staged.filename = filename.clone();
                 staged.dest_dir = dest_display.clone();
@@ -545,8 +498,18 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
             .map_err(|e| Error::io(dest_dir.clone(), e))?;
     }
 
-    let existing = cell.segments.read().clone();
-    let reusable = !existing.is_empty()
+    let (existing, bound) = {
+        let record = cell.record.read();
+        (cell.segments.read().clone(), record.representation_bound.clone())
+    };
+    // Multi-segment planning is allowed only after a full bound exists, and
+    // only before those segments receive bytes (a reusable layout already
+    // passed that gate on the run that created it). No strong ETag, a weak
+    // tag, a bad Vary, or a non-identity coding all stay on one segment.
+    // `segments_planned` is ignored on that path.
+    let bound_ready = bound.is_some();
+    let reusable = bound_ready
+        && !existing.is_empty()
         && match total {
             Some(total) => {
                 existing.first().map(|s| s.start) == Some(0)
@@ -557,6 +520,12 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
 
     let mut segments = if reusable {
         existing
+    } else if !bound_ready {
+        match total {
+            Some(total) if total > 0 => vec![SegmentState::new(0, 0, total.saturating_sub(1))],
+            Some(_) => vec![SegmentState::new(0, 0, 0)],
+            None => vec![SegmentState::new(0, 0, OPEN_ENDED)],
+        }
     } else {
         let count = cell.record.read().segments_planned.max(1);
         match total {
@@ -615,24 +584,32 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         }
     }
 
-    {
+    let pref = {
+        let mut record = cell.record.write();
         let mut coverage = cell.segments.write();
         cell.fence(ctx.generation)?;
         *coverage = segments;
-    }
+        record.segments_planned = coverage.len() as u32;
+        cell.bump_persist_epoch();
+        record.transport_pref
+    };
     let received: u64 = cell.segments.read().iter().map(|s| s.done).sum();
     cell.received.store(received, Ordering::Relaxed);
-    cell.record.write().segments_planned = cell.segments.read().len() as u32;
-    cell.dirty.store(true, Ordering::Relaxed);
-    ctx.state.persist(cell, true)?;
+    ctx.state.persist_owned(cell, true, Some(ctx.generation))?;
 
+    let bound = cell.record.read().representation_bound.clone();
     Ok(Plan {
         request_url: probe.final_url.clone(),
         part_path,
         final_path,
-        total,
-        validator: probe.validator(),
-        pref: cell.record.read().transport_pref,
+        total: match &bound {
+            Some(bound) => bound.total_size,
+            None => total,
+        },
+        if_range: bound.as_ref().map(|bound| bound.strong_etag.clone()),
+        pref,
+        bound,
+        method_get: true,
     })
 }
 
@@ -694,7 +671,7 @@ async fn transfer(
 async fn run_segment(
     ctx: Arc<RunCtx>,
     cell: Arc<TaskCell>,
-    plan: Plan,
+    mut plan: Plan,
     token: CancellationToken,
     index: usize,
 ) -> Result<()> {
@@ -710,7 +687,13 @@ async fn run_segment(
     } else {
         Some(end.saturating_sub(start) + 1)
     };
-    if length == Some(0) || (length.is_some() && done >= length.unwrap()) {
+    // The local length check used to finish the segment before any request.
+    // That skip is legal only when a bound exists and still matches this
+    // plan. Unbound progress, and a bound that does not match, must not
+    // mark the segment finished. They open the request so a 416 can be
+    // classified instead of treated as success.
+    let locally_complete = length.is_some_and(|len| len == 0 || done >= len);
+    if locally_complete && plan_bound_matches(&cell, &plan) {
         return mark_finished(&ctx, &cell, index);
     }
 
@@ -728,7 +711,7 @@ async fn run_segment(
 
     let spec = RequestSpec::get(&plan.request_url)
         .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
-        .with_if_range(plan.validator.clone());
+        .with_if_range(plan.if_range.clone());
 
     // Revocation (pause/cancel/remove/shutdown) must not wait for connect or
     // response headers. Dropping an unopened request touches no file.
@@ -739,13 +722,26 @@ async fn run_segment(
     };
     let active_request = ActiveRequest::new(&cell);
 
+    if !crate::net::content_coding_is_identity(
+        crate::net::content_encoding(&opened.headers).as_deref(),
+    ) {
+        opened.body.end_network();
+        return Err(Error::UnsupportedCoding);
+    }
     if opened.is_range_not_satisfiable() {
-        // The server says the range does not exist: either the file is already
-        // complete, or it shrank. Treat a fully-written segment as done.
-        if length.is_some_and(|len| done >= len) {
-            return mark_finished(&ctx, &cell, index);
-        }
-        return Err(Error::RangeNotSatisfiable);
+        let class = classify_416(
+            usable_416_total(&opened),
+            cell.record.read().representation_bound.as_ref(),
+            done,
+            length,
+            plan_bound_matches(&cell, &plan),
+        );
+        opened.body.end_network();
+        // 416 never adds coverage and never calls `mark_finished`.
+        return match class {
+            RangeClass::Mismatch => Err(Error::RemoteChanged),
+            RangeClass::NotSatisfiable => Err(Error::RangeNotSatisfiable),
+        };
     }
     if !opened.is_success() {
         return Err(Error::HttpStatus {
@@ -754,6 +750,7 @@ async fn run_segment(
         });
     }
     let response_length = validate_response(&opened, &plan, offset, end)?;
+    confirm_segment_representation(&ctx, &cell, &mut plan, &opened)?;
 
     // Record which transport is actually delivering this task's bytes.
     {
@@ -827,16 +824,7 @@ async fn run_segment(
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
             flushed += buffered_bytes as u64;
             buffered_bytes = 0;
-            {
-                let mut segments = cell.segments.write();
-                cell.fence(ctx.generation)?;
-                if let Some(seg) = segments.get_mut(index) {
-                    // Withhold the final byte from resume checkpoints until EOF
-                    // is validated, even when the last buffer was already flushed.
-                    seg.done = length.map_or(flushed, |len| flushed.min(len.saturating_sub(1)));
-                }
-            }
-            cell.dirty.store(true, Ordering::Relaxed);
+            note_flushed_progress(&ctx, &cell, index, flushed, length)?;
         }
     }
 
@@ -860,14 +848,7 @@ async fn run_segment(
             .await
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
         flushed += buffered_bytes as u64;
-        {
-            let mut segments = cell.segments.write();
-            cell.fence(ctx.generation)?;
-            if let Some(seg) = segments.get_mut(index) {
-                seg.done = length.map_or(flushed, |len| flushed.min(len.saturating_sub(1)));
-            }
-        }
-        cell.dirty.store(true, Ordering::Relaxed);
+        note_flushed_progress(&ctx, &cell, index, flushed, length)?;
     }
 
     drop(file);
@@ -886,6 +867,9 @@ async fn run_segment(
         )));
     }
 
+    if !bound_still_current(&cell, &plan) {
+        return Err(Error::RemoteChanged);
+    }
     match length {
         Some(len) if flushed == len => mark_finished(&ctx, &cell, index),
         Some(len) if flushed < len => Err(Error::Other(format!(
@@ -974,6 +958,7 @@ fn validate_response(opened: &Opened, plan: &Plan, offset: u64, end: u64) -> Res
 }
 
 fn mark_finished(ctx: &RunCtx, cell: &Arc<TaskCell>, index: usize) -> Result<()> {
+    let _record = cell.record.read();
     let mut segments = cell.segments.write();
     cell.fence(ctx.generation)?;
     if let Some(seg) = segments.get_mut(index) {
@@ -982,8 +967,351 @@ fn mark_finished(ctx: &RunCtx, cell: &Arc<TaskCell>, index: usize) -> Result<()>
         }
         seg.finished = true;
     }
-    cell.dirty.store(true, Ordering::Relaxed);
+    cell.bump_persist_epoch();
     Ok(())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum RangeClass {
+    /// Section 2 restart. Coverage stays where it was. `finish` is not called.
+    Mismatch,
+    /// Not a representation restart.
+    NotSatisfiable,
+}
+
+/// One function for every 416. It has no success arm: `done >= len` is not
+/// `mark_finished`.
+fn classify_416(
+    observed_total: Option<u64>,
+    bound: Option<&crate::store::records::RepresentationBound>,
+    done: u64,
+    len: Option<u64>,
+    bound_matches_plan: bool,
+) -> RangeClass {
+    if let (Some(total), Some(bound)) = (observed_total, bound) {
+        // `None` is an identity. A present total that is not that same
+        // `Some(n)` contradicts the bound, including `None` versus `Some`.
+        if bound.total_size != Some(total) {
+            return RangeClass::Mismatch;
+        }
+    }
+    let locally_complete = len.is_some_and(|len| done >= len);
+    if locally_complete && !bound_matches_plan {
+        return RangeClass::Mismatch;
+    }
+    RangeClass::NotSatisfiable
+}
+
+fn usable_416_total(opened: &Opened) -> Option<u64> {
+    let header = opened.header(&http::header::CONTENT_RANGE)?;
+    let (_, _, total) = util::parse_content_range(&header)?;
+    total
+}
+
+fn plan_bound_matches(cell: &TaskCell, plan: &Plan) -> bool {
+    plan.bound.is_some() && cell.record.read().representation_bound == plan.bound
+}
+
+fn bound_still_current(cell: &TaskCell, plan: &Plan) -> bool {
+    cell.record.read().representation_bound == plan.bound
+}
+
+fn segments_flushed(cell: &TaskCell) -> bool {
+    cell.segments
+        .read()
+        .iter()
+        .any(|segment| segment.done > 0 || segment.finished)
+}
+
+fn note_flushed_progress(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+    index: usize,
+    flushed: u64,
+    length: Option<u64>,
+) -> Result<()> {
+    let _record = cell.record.read();
+    let mut segments = cell.segments.write();
+    cell.fence(ctx.generation)?;
+    if let Some(segment) = segments.get_mut(index) {
+        // Withhold the final byte from resume checkpoints until EOF is
+        // validated, even when the last buffer was already flushed.
+        segment.done = length.map_or(flushed, |len| flushed.min(len.saturating_sub(1)));
+    }
+    cell.bump_persist_epoch();
+    Ok(())
+}
+
+fn url_for_log(url: &str) -> String {
+    match Url::parse(url) {
+        Ok(mut parsed) => {
+            parsed.set_query(None);
+            parsed.set_fragment(None);
+            parsed.to_string()
+        }
+        Err(_) => match url.split(['?', '#']).next() {
+            Some(head) => head.to_string(),
+            None => url.to_string(),
+        },
+    }
+}
+
+fn etag_difference(stored: &str, observed: &str) -> &'static str {
+    if crate::net::is_weak_etag(stored) || crate::net::is_weak_etag(observed) {
+        return "weak-prefix difference";
+    }
+    let stored_body = stored.trim().trim_matches('"');
+    let observed_body = observed.trim().trim_matches('"');
+    if stored_body == observed_body && stored != observed {
+        return "quote-only difference";
+    }
+    "verbatim difference"
+}
+
+fn bindable_bound(probe: &ProbeInfo) -> Option<crate::store::records::RepresentationBound> {
+    if !crate::net::content_coding_is_identity(crate::net::content_encoding(&probe.headers).as_deref())
+    {
+        return None;
+    }
+    if !crate::net::vary_allows_none_scope(crate::net::vary(&probe.headers).as_deref()) {
+        return None;
+    }
+    let strong = crate::net::strong_etag(probe.etag.as_deref()?)?;
+    Some(crate::store::records::RepresentationBound::none_scope(
+        probe.final_url.clone(),
+        strong,
+        probe.size,
+    ))
+}
+
+enum BoundCompare {
+    Same,
+    Upgrade(u64),
+    Mismatch(&'static str),
+}
+
+fn compare_bound(
+    bound: &crate::store::records::RepresentationBound,
+    probe: &ProbeInfo,
+    flushed: bool,
+) -> BoundCompare {
+    if bound.header_scope != crate::store::records::HEADER_SCOPE_NONE
+        || !crate::net::vary_allows_none_scope(crate::net::vary(&probe.headers).as_deref())
+    {
+        return BoundCompare::Mismatch("header scope");
+    }
+    if bound.final_url != probe.final_url {
+        return BoundCompare::Mismatch("final_url");
+    }
+    match probe.etag.as_deref() {
+        Some(raw) => match crate::net::strong_etag(raw) {
+            Some(strong) if strong == bound.strong_etag => {}
+            _ => return BoundCompare::Mismatch(etag_difference(&bound.strong_etag, raw)),
+        },
+        None => return BoundCompare::Mismatch("verbatim difference"),
+    }
+    match (bound.total_size, probe.size) {
+        (Some(expected), Some(actual)) if expected == actual => BoundCompare::Same,
+        (Some(_), Some(_)) => BoundCompare::Mismatch("length"),
+        (None, None) => BoundCompare::Same,
+        (None, Some(size)) if !flushed => BoundCompare::Upgrade(size),
+        (None, Some(_)) => BoundCompare::Mismatch("length"),
+        (Some(_), None) => BoundCompare::Mismatch("length"),
+    }
+}
+
+fn commit_identity(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+    probe: &ProbeInfo,
+    new_bound: Option<crate::store::records::RepresentationBound>,
+) -> Result<()> {
+    let mut record = cell.record.write();
+    let segments = cell.segments.write();
+    cell.fence(ctx.generation)?;
+    let flushed = segments.iter().any(|segment| segment.done > 0 || segment.finished);
+    if let Some(bound) = &new_bound {
+        let existing = record.representation_bound.clone();
+        if existing.is_none() && flushed {
+            return Err(Error::RemoteChanged);
+        }
+        if let Some(existing) = &existing {
+            if existing.total_size.is_none() && bound.total_size.is_some() && flushed {
+                return Err(Error::RemoteChanged);
+            }
+        }
+        record.representation_bound = Some(bound.clone());
+    }
+    record.final_url = probe.final_url.clone();
+    record.etag = probe.etag.clone();
+    record.last_modified = probe.last_modified.clone();
+    record.accept_ranges = probe.accept_ranges;
+    record.transport = Some(probe.transport);
+    record.content_type = probe.content_type.clone();
+    if let Some(size) = probe.size {
+        record.total_size = Some(size);
+    } else if new_bound.as_ref().and_then(|bound| bound.total_size).is_some() {
+        record.total_size = new_bound.as_ref().and_then(|bound| bound.total_size);
+    }
+    record.error = None;
+    cell.bump_persist_epoch();
+    Ok(())
+}
+
+async fn reconcile_representation(
+    ctx: &Arc<RunCtx>,
+    cell: &Arc<TaskCell>,
+    probe: &ProbeInfo,
+    previous: &Previous,
+) -> Result<()> {
+    if !crate::net::content_coding_is_identity(crate::net::content_encoding(&probe.headers).as_deref())
+    {
+        return Err(Error::UnsupportedCoding);
+    }
+    let bound = cell.record.read().representation_bound.clone();
+    if bound.is_none() && segments_flushed(cell) {
+        ctx.state.log(
+            LogLevel::Warn,
+            format!(
+                "#{} {}: discarding unbound progress{}; a stored validator is not a bound",
+                cell.id,
+                filename_of(cell),
+                if previous.part_exists {
+                    " and the partial"
+                } else {
+                    ""
+                }
+            ),
+        );
+        // Legacy and unbound bytes restart from offset 0. This is not the
+        // representation-mismatch budget: the next run of an origin with no
+        // strong ETag discards again instead of failing the task.
+        reset_progress(ctx, cell, false).await?;
+    }
+
+    let flushed = segments_flushed(cell);
+    let bound = cell.record.read().representation_bound.clone();
+    match bound {
+        Some(bound) => match compare_bound(&bound, probe, flushed) {
+            BoundCompare::Same => commit_identity(ctx, cell, probe, None),
+            BoundCompare::Upgrade(size) => {
+                let mut updated = bound;
+                updated.total_size = Some(size);
+                commit_identity(ctx, cell, probe, Some(updated))
+            }
+            BoundCompare::Mismatch(note) => {
+                tracing::warn!(
+                    difference = note,
+                    url = %url_for_log(&probe.final_url),
+                    "representation mismatch"
+                );
+                Err(Error::RemoteChanged)
+            }
+        },
+        None => {
+            if let Some(bound) = bindable_bound(probe) {
+                commit_identity(ctx, cell, probe, Some(bound))
+            } else {
+                commit_identity(ctx, cell, probe, None)
+            }
+        }
+    }
+}
+
+fn confirm_segment_representation(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+    plan: &mut Plan,
+    opened: &Opened,
+) -> Result<()> {
+    if !plan.method_get {
+        return Err(Error::InvalidResponse(
+            "coverage is bound only for GET".into(),
+        ));
+    }
+    let live = cell.record.read().representation_bound.clone();
+    let Some(bound) = live else {
+        if plan.bound.is_some() {
+            return Err(Error::RemoteChanged);
+        }
+        return Ok(());
+    };
+    if plan.bound.is_some() && plan.bound.as_ref() != Some(&bound) {
+        return Err(Error::RemoteChanged);
+    }
+    if opened.final_url != bound.final_url {
+        tracing::warn!(
+            url = %url_for_log(&opened.final_url),
+            "representation final_url mismatch"
+        );
+        return Err(Error::RemoteChanged);
+    }
+    if bound.header_scope != crate::store::records::HEADER_SCOPE_NONE
+        || !crate::net::vary_allows_none_scope(crate::net::vary(&opened.headers).as_deref())
+    {
+        tracing::warn!("representation header scope mismatch");
+        return Err(Error::RemoteChanged);
+    }
+    match crate::net::etag(&opened.headers).as_deref() {
+        Some(raw) => match crate::net::strong_etag(raw) {
+            Some(strong) if strong == bound.strong_etag => {}
+            _ => {
+                tracing::warn!(
+                    difference = etag_difference(&bound.strong_etag, raw),
+                    "representation validator mismatch"
+                );
+                return Err(Error::RemoteChanged);
+            }
+        },
+        None => {
+            tracing::warn!("representation validator missing on the segment response");
+            return Err(Error::RemoteChanged);
+        }
+    }
+    let declared = match opened.status {
+        206 => opened.content_range().and_then(|(_, _, total)| total),
+        200 => opened.content_length(),
+        _ => None,
+    };
+    match (bound.total_size, declared) {
+        (None, Some(size)) => {
+            let updated = {
+                let mut record = cell.record.write();
+                let segments = cell.segments.write();
+                cell.fence(ctx.generation)?;
+                if segments
+                    .iter()
+                    .any(|segment| segment.done > 0 || segment.finished)
+                {
+                    return Err(Error::RemoteChanged);
+                }
+                let Some(mut live) = record.representation_bound.clone() else {
+                    return Err(Error::RemoteChanged);
+                };
+                if live.total_size.is_none() {
+                    live.total_size = Some(size);
+                    record.total_size = Some(size);
+                    record.representation_bound = Some(live.clone());
+                    cell.bump_persist_epoch();
+                }
+                live
+            };
+            plan.bound = Some(updated);
+            plan.total = updated_total(plan);
+            ctx.state
+                .persist_owned(cell, true, Some(ctx.generation))?;
+        }
+        (Some(expected), Some(actual)) if expected != actual => {
+            tracing::warn!("representation length mismatch");
+            return Err(Error::RemoteChanged);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn updated_total(plan: &Plan) -> Option<u64> {
+    plan.bound.as_ref().and_then(|bound| bound.total_size)
 }
 
 // ---------------------------------------------------------------------------
@@ -1155,7 +1483,7 @@ fn set_state(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState) {
         ctx.state
             .emit(Event::TaskStateChanged { id: cell.id, state });
         let durable = state.is_terminal() || state == TaskState::Downloading;
-        if let Err(e) = ctx.state.persist(cell, durable) {
+        if let Err(e) = ctx.state.persist_owned(cell, durable, Some(ctx.generation)) {
             ctx.state.log(
                 LogLevel::Error,
                 format!("#{} cannot persist state: {e}", cell.id),
@@ -1293,7 +1621,7 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
 fn announce_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState, failed: Option<String>) {
     cell.speed.write().reset();
     cell.dirty.store(true, Ordering::Relaxed);
-    if let Err(e) = ctx.state.persist(cell, true) {
+    if let Err(e) = ctx.state.persist_owned(cell, true, Some(ctx.generation)) {
         let what = if failed.is_some() { "failure" } else { "state" };
         ctx.state.log(
             LogLevel::Error,
@@ -1320,56 +1648,54 @@ fn announce_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState, fail
     ctx.state.emit(Event::QueueChanged);
 }
 
-/// Throw away all partial progress for a task (used when the remote file
-/// changed or the server refuses to honour ranges).
-async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
+/// Throw away partial progress. The cleared bound, validator, segments, and
+/// size are one mutation and are durable before the partial file is deleted.
+/// `spend_restart` records the one task-level representation restart.
+async fn reset_progress(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, spend_restart: bool) -> Result<()> {
     // G2: a task whose route is not durably locked owns no partial; never
     // touch its provisional path (Zed G2 review, P2). In-memory progress
     // still resets so a fallback restart begins clean.
+    let route_unlocked = cell.record.read().route_unlocked();
+    let part = cell.record.read().part_path();
     {
+        let mut record = cell.record.write();
+        let mut segments = cell.segments.write();
         // A superseded run must not reset, or delete, the current run's data.
-        let coverage = cell.segments.read();
         if let Err(stale) = cell.fence(ctx.generation) {
             tracing::warn!("#{}: {stale}; progress reset refused", cell.id);
-            return;
+            return Err(stale);
         }
-        drop(coverage);
-    }
-    if cell.record.read().route_unlocked() {
-        *cell.segments.write() = Vec::new();
+        record.representation_bound = None;
+        record.etag = None;
+        record.last_modified = None;
+        record.total_size = None;
+        record.accept_ranges = false;
+        record.segments_planned = 1;
+        if spend_restart {
+            record.representation_restarts = record.representation_restarts.saturating_add(1);
+        }
+        *segments = Vec::new();
         cell.received.store(0, Ordering::Relaxed);
         cell.speed.write().reset();
-        cell.dirty.store(true, Ordering::Relaxed);
-        let mut record = cell.record.write();
-        record.total_size = None;
-        drop(record);
-        let _ = ctx.state.persist(cell, true);
-        return;
+        cell.bump_persist_epoch();
     }
-    let part = cell.record.read().part_path();
-    *cell.segments.write() = Vec::new();
-    cell.received.store(0, Ordering::Relaxed);
-    cell.speed.write().reset();
-    cell.dirty.store(true, Ordering::Relaxed);
-    if ctx.state.owns_partial(cell.id, &part) {
-        if let Err(e) = tokio::fs::remove_file(&part).await {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                ctx.state.log(
-                    LogLevel::Warn,
-                    format!(
-                        "#{} cannot delete {}: {e}",
-                        cell.id,
-                        util::display_path(&part)
-                    ),
-                );
-            }
+    ctx.state.persist_owned(cell, true, Some(ctx.generation))?;
+    if route_unlocked || !ctx.state.owns_partial(cell.id, &part) {
+        return Ok(());
+    }
+    if let Err(e) = tokio::fs::remove_file(&part).await {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            ctx.state.log(
+                LogLevel::Warn,
+                format!(
+                    "#{} cannot delete {}: {e}",
+                    cell.id,
+                    util::display_path(&part)
+                ),
+            );
         }
     }
-    {
-        let mut record = cell.record.write();
-        record.total_size = None;
-    }
-    let _ = ctx.state.persist(cell, true);
+    Ok(())
 }
 
 fn filename_of(cell: &Arc<TaskCell>) -> String {
@@ -1422,7 +1748,11 @@ mod tests {
         ));
         assert!(!cell.segments.read()[0].finished, "stale run published coverage");
         let stale = Arc::new(stale);
-        reset_progress(&stale, &cell).await;
+        let refused = reset_progress(&stale, &cell, false).await;
+        assert!(
+            matches!(refused, Err(Error::StaleGeneration { stale: 2, current: 3 })),
+            "stale reset must be refused, got {refused:?}"
+        );
         assert_eq!(cell.segments.read().len(), 2, "stale run reset current progress");
         assert_eq!(cell.segments.read()[1].done, 4);
 
@@ -1491,3 +1821,7 @@ mod tests {
         engine.shutdown();
     }
 }
+
+#[cfg(test)]
+#[path = "representation_tests.rs"]
+mod representation_tests;

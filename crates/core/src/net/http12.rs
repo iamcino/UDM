@@ -25,6 +25,28 @@ pub struct Http12Client {
 
 impl Http12Client {
     pub fn new(settings: &NetSettings) -> Result<Self> {
+        Self::build(settings, &[])
+    }
+
+    /// Rebuild with new settings (called when the user edits them).
+    ///
+    /// A root installed by [`Self::install_extra_root_der`] is not kept.
+    /// Settings changes go back to the operating-system trust store alone.
+    pub fn rebuild(&mut self, settings: &NetSettings) -> Result<()> {
+        *self = Http12Client::new(settings)?;
+        Ok(())
+    }
+
+    /// Trust one extra DER root in addition to the operating-system store.
+    ///
+    /// Production never calls this. It does not write the OS trust store.
+    /// The QUIC pool is a separate client and is not changed here.
+    pub fn install_extra_root_der(&mut self, settings: &NetSettings, der: &[u8]) -> Result<()> {
+        *self = Self::build(settings, &[der])?;
+        Ok(())
+    }
+
+    fn build(settings: &NetSettings, extra_roots: &[&[u8]]) -> Result<Self> {
         crate::net::tls::install_default_provider();
 
         let mut headers = HeaderMap::new();
@@ -52,17 +74,17 @@ impl Http12Client {
         if !settings.use_system_proxy {
             builder = builder.no_proxy();
         }
+        for der in extra_roots {
+            let cert = reqwest::Certificate::from_der(der).map_err(|e| {
+                Error::Tls(format!("cannot load the extra trust anchor ({e})"))
+            })?;
+            builder = builder.add_root_certificate(cert);
+        }
 
         let client = builder.build().map_err(|e| {
             Error::Tls(format!("cannot initialise the HTTP client ({e}); check the OS trust store"))
         })?;
         Ok(Http12Client { client })
-    }
-
-    /// Rebuild with new settings (called when the user edits them).
-    pub fn rebuild(&mut self, settings: &NetSettings) -> Result<()> {
-        *self = Http12Client::new(settings)?;
-        Ok(())
     }
 
     /// Issue a request. Redirects are followed by reqwest; `Response::url()`
