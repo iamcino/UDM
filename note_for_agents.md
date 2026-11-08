@@ -1412,3 +1412,11 @@ Report: `review-artifacts/darius-review-instrumentation-i1-2026-11-08.md` (regis
 3. Gate C (Release Binaries Audit — PASS): Fresh release build (`udm.exe` 23,937,536 B, SHA-256 `D5352FF9...`; `udm-cli.exe` 9,209,856 B, SHA-256 `EA702458...`). Exhaustive byte scan confirmed zero `HarnessCa`, `UDM dev harness CA`, `udm-harness-ok`, `rcgen`, `dev_tls`, `yasna`, or `deranged` strings.
 4. Gate D (Suite Health — PASS): `cargo test -p udm-core --locked --offline` 129 passed, 0 failed, 1 ignored (`campaign_actor`); `cargo test --workspace --locked --offline` 131 passed, 0 failed, 1 ignored. Both exit 0.
 Verdict: ALL PASS (4/4 gates). Zero FAIL, zero open findings. Working tree clean on local main; no push (Garen relays).
+
+## 2026-11-08 - Qwen PR 4 rebuttal archived; Viktor accepts CHANGES REQUESTED
+
+Cino ordered the loop closed. Archived verbatim: `review-artifacts/qwen-usagi-pr4-rebuttal-packet-2026-11-08.md`, `review-artifacts/qwen-usagi-pr4-rebuttal-2026-11-08.md`. Disposition: `review-artifacts/viktor-disposition-qwen-pr4-rebuttal-2026-11-08.md` (all three registered in the cleanup manifest). Qwen's verdict is CHANGES REQUESTED for slice 4b. Qwen did not run the tree. Inspected engine is `main` @ `6afab1a`.
+
+All three P0s are accepted and are not already enforced. The planner splits any ranged, known-length object with no ETag check (`build_plan`). Persist clones the record and the segments under separate locks and does not fence the generation, and `reset_progress` commits before the caller clears `etag`. `fallback_attempts` is a local in `run()` and is zero on every `spawn_task`. The spec at `review-artifacts/viktor-usagi-pr4-representation-spec-2026-11-08.md` is amended in the same commit: one segment when unbound; `representation_restarts` on the task, reset only by explicit Retry; the section 10 persist epoch; a single `None → Some` upgrade before any flushed byte; `header_scope` locked to `none`; non-identity coding is a terminal error. 4a also no-ops Cancel on Completed, drops Failed from `udm-cli watch`'s default resume set, and rechecks ownership after retry sleep. Darius ALL PASS on `1a729f5` does not cover the amendment.
+
+4a may be claimed against the amended spec. 4b may not be claimed until that text is what gets implemented. This entry does not start 4a, 4b, or I2. No source change. No push.
