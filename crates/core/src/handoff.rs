@@ -24,6 +24,15 @@
 //! pairing handshake that establishes the caller identity used here, and
 //! the `udm-host` bridge. Caller identity is therefore an input to every
 //! operation, never a field of the request payload (freeze §6).
+//!
+//! Concurrency: every coordinator operation - including materialization and
+//! the open-time recovery pass - runs under the coordinator's single lock,
+//! and materialization is only ever invoked with that lock held. The marker
+//! lookup-then-Add sequence therefore cannot interleave inside the one
+//! coordinator a data instance is allowed to have (freeze: one coordinator
+//! per user/data-directory instance), so at most one engine task is ever
+//! created per transaction. The only writer of the marker is
+//! [`EngineAdapter::add_handoff_task`], called solely by the coordinator.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -252,6 +261,7 @@ pub trait HandoffStore: Send {
 
 /// In-memory store for tests and transport prototyping. Not durable;
 /// never used by the production coordinator.
+#[derive(Debug)]
 pub struct MemoryStore {
     records: Vec<HandoffRecord>,
 }
@@ -288,6 +298,7 @@ impl HandoffStore for MemoryStore {
 /// it, rename over the live file — the PR 2 finalize-journal
 /// discipline). Records are few and small; a full rewrite per
 /// transition is the honest cost of never journaling a partial state.
+#[derive(Debug)]
 pub struct FileStore {
     path: PathBuf,
 }
@@ -352,6 +363,7 @@ pub trait HandoffClock: Send + Sync {
 }
 
 /// Wall clock.
+#[derive(Debug)]
 pub struct SystemClock;
 
 impl HandoffClock for SystemClock {
@@ -375,6 +387,12 @@ pub trait EnginePort: Send + Sync {
 /// [`EnginePort`] over the real [`Engine`].
 pub struct EngineAdapter {
     engine: Arc<Engine>,
+}
+
+impl std::fmt::Debug for EngineAdapter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EngineAdapter").finish_non_exhaustive()
+    }
 }
 
 impl EngineAdapter {
@@ -404,12 +422,19 @@ impl EnginePort for EngineAdapter {
 /// Coordinator configuration. `lease` is required: the freeze (§5)
 /// reserves its production value to the owner, so this library ships
 /// no default and never renews a deadline implicitly.
+#[derive(Debug)]
 pub struct CoordinatorConfig {
     pub lease: Duration,
     /// Authenticated caller identities the transport may present
     /// (design handoff §3). Anything else is refused before any
     /// record is read or written.
     pub allowed_callers: Vec<String>,
+}
+
+impl std::fmt::Debug for Coordinator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Coordinator").finish_non_exhaustive()
+    }
 }
 
 struct Inner {
