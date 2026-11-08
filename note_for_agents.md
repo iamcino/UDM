@@ -1749,3 +1749,43 @@ Report: `review-artifacts/darius-review-pr5-slice-5a-2026-11-08.md` (registered 
 5. Gate (e) (Independent Re-Verification — PASS): Full workspace test suite exit 0 (205 passed, 0 failed, 1 ignored); core suite exit 0 (203 passed, 0 failed, 1 ignored). The 7 chain tests ran across 5 consecutive batches on Windows 11 with 100% determinism (5/5 clean passes, avg ~4.05s). CLI loopback end-to-end download (`target\debug\udm-cli.exe`): 65,536 bytes verified, exact SHA-256 match `fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3`, exit code 0.
 6. Gate (f) (Slicing Judgment & Permit Registry — PASS / ACCEPTED): Slicing 5a (process-kill crash recovery) and 5b (live-worker network/I/O faults) is sound. Viktor's statement that outstanding-permit chains require an explicit permit registry—new production behavior deferred by PR 3 that must not be added in a test PR—is confirmed correct. Recommends Owner ratification; permit registry design belongs to Zed as a separate architectural item if ever required.
 Verdict: ALL PASS (6/6 gates; 0 blockers). Slice 5a verified and cleared for merge by Cino. Tree on main; branch `viktor/usagi-pr5-5a` remains local and unmerged; clean tree on main; no push.
+
+## 2026-11-08 - Viktor claims Usagi PR 5 slice 5b
+
+Claim (one-source-writer rule): writer = Viktor; package = Usagi PR 5 slice 5b, the live-worker half of the fault-injection chains from `review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md` (PR 5 row and the fault-harness section) and from the slice 5a claim. Branch = `viktor/usagi-pr5-5b`; base = `main` `3b08694eb8f45cb8e92c4ff6f1a54a3dc0bf678e` (`3b08694`, the PR 5a merge); tree state at claim = clean. Viktor is the sole source writer.
+
+This is a verification package. Chains run through the real download worker (`spawn_task` → `run` → `execute` → `run_segment` / `finish`), not the campaign actor. A planted durable prefix is only the prior checkpoint the worker resumes. The fault itself is a loopback response or one of the seams below. If a chain exposes a real engine defect, that chain stops, the evidence stays in the ready note, and production behaviour is not patched in this package. Harness corrections stay in scope. Faults are process simulation and harness injection only. This machine is not powered off.
+
+Binding rulings, not reopened: outstanding-permit chains are closed. PR 3 has no permit registry and this package adds none. In-place target identity is designed behaviour. A representation mismatch found at recovery after `Prepared` stays the 5a result (fail closed, `representation_restarts` not spent). A mismatch on a live run follows the amended PR 4 restart rules (one restart, then `Failed`; explicit Retry is the only zero). `SCHEMA_VERSION` stays 2. No multi-path, no IPC, no updater, no GUI, no rename. No push. Darius reviews when Garen relays.
+
+`Store::fail_next_saves` is not the store-failure seam. It fails the next `Store::save` from the start of `save`, so a probing persist would consume it before the checkpoint commit of an advanced snapshot. `Store::arm_save_observer` is not used. It is one-shot and fires on the first save, which is not the clear or the advanced checkpoint.
+
+Seams, declared before any of this slice's tests. All of them are unarmed in production. An empty slot keeps the current call.
+
+1. `Engine::arm_worker_fault` and `Engine::worker_faults_fired` (`#[doc(hidden)]`, same status as `Engine::oracle_apply_exit`: test fixtures only). One slot on `SharedState`, consumed when it fires. `worker_faults_fired` counts firings so a chain can prove the injection ran.
+2. `WorkerFault::ShortWrite { accept: u64 }` — taken only by `run_segment` when it opens the partial. The armed file is `BufWriter<FaultFile>`. The first inner `poll_write` accepts at most `accept` bytes via the real file, and the following inner write returns `ErrorKind::UnexpectedEof` (`injected short write`). Unarmed segments stay `BufWriter<tokio::fs::File>` with no wrapper and no extra allocation.
+3. `WorkerFault::StorageFull` — same wrap. The next inner write returns `ErrorKind::StorageFull` (`injected ENOSPC`) and writes nothing.
+4. `WorkerFault::CheckpointSync { min_done: u64 }` — in `SharedState::prepare_checkpoint`, a snapshot whose segment `done` sum is `>= min_done` uses `durability::prepare` with a failing sync closure (`injected disk sync failure`) instead of `File::sync_all`, and the slot is consumed. A snapshot under `min_done` keeps `prepare_progress_checkpoint` (`File::sync_all`) and leaves the slot armed. This is so the probing and downloading persists of a planted prefix do not eat the fault.
+5. `WorkerFault::CheckpointStore { min_done: u64 }` — in `SharedState::save_locked`, after `prepare_checkpoint` has returned `Ok` for a snapshot whose `done` sum is `>= min_done`, the saver returns `Error::Storage("injected save failure (test fault)")` and does not call `Store::save`. The sync of that snapshot has already run. A snapshot under `min_done` is saved as usual and the slot stays armed.
+6. `WorkerFault::FinishSync` — the next `finish` pre-rename `sync_all` returns `Error::io` (`injected disk sync failure`) and does not hash or rename. Unarmed, `finish` calls `sync_all` as it does now.
+
+No other production seam is declared. 416, encoding, and live representation changes are loopback responses through the existing HTTP stack, not new engine hooks. The checkpoint-sync and checkpoint-store chains use a loopback 206 whose body is shorter than `Content-Length`, so the worker flushes an advanced `done` and then takes the existing early-end error into `fail` → `persist_owned`. That short body is the trigger, not a fifth I/O seam.
+
+File scope: `crates/core/src/engine/mod.rs` (the slot, the arm, the checkpoint-sync branch, the checkpoint-store branch); `crates/core/src/engine/task.rs` (the armed segment writer and the finish-sync branch); `crates/core/tests/live_worker_chains.rs` (new); `dev-log.md`; this note. No production function changes beyond those branches. They are no-ops while the slot is empty.
+
+Chains this claim will run, each through the live worker, each checked against the durable store (and a second `EngineBuilder` open where the row says reopen):
+
+| Chain | Injection | Invariant |
+|---|---|---|
+| 416 total contradicts the bound | Loopback `416` with a usable total that is not the bound, then the new representation | One `representation_restarts`, `attempts` not required (`max_retries = 0` still completes), 416 adds no coverage, final is only the new bytes, reopen does not resurrect the prefix |
+| 416 with no usable total (`bytes */*`) | Loopback, planted checkpoint | `Failed` `RangeNotSatisfiable`, restarts stay 0, prior `done` and prefix bytes remain, no final |
+| 416 total matches, segment still short | Loopback `bytes */<bound total>` | Not a restart. `Failed`, restarts stay 0, prior coverage remains, no final |
+| 416 mismatch with the budget already spent | Loopback, `representation_restarts = 1` | `Failed`, counter stays 1, no second restart, prior partial kept, no final |
+| Encoding mismatch on the segment response | HEAD identity, GET `Content-Encoding: gzip`, planted checkpoint | `Failed` `UnsupportedCoding`, restarts stay 0, one attempt, prior coverage remains, gzip body is not coverage and is not finalized |
+| Live representation mismatch | HEAD strong ETag changes | One restart, final is only the new bytes, reopen stays completed on that bound and does not resurrect the prefix |
+| Second live mismatch | Same, budget already 1 | `Failed`, counter stays 1, no body GET, prior partial kept, no final |
+| Short write | `ShortWrite` | `Failed`, restarts stay 0, durable `done` stays the planted prefix, no final |
+| ENOSPC | `StorageFull` | Same, and the partial does not grow |
+| Checkpoint sync | `CheckpointSync` after a flushed advanced `done` | The failing prepare does not promote that `done`. Store keeps the planted checkpoint. No final. A later successful sync of conclusive bytes is not this failure |
+| Checkpoint store | `CheckpointStore` after a successful prepare of an advanced `done` | The skipped `Store::save` does not promote that `done`. Store keeps the planted checkpoint. No final |
+| Finish sync | `FinishSync` on a full body | No hash publication, no rename, not `Completed`, restarts stay 0, no final file |
