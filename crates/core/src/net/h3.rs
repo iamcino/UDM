@@ -577,11 +577,44 @@ fn draining_refusal(stable_id: usize) -> Error {
 
 /// GOAWAY, or the server reset a stream it will not accept after GOAWAY.
 ///
-/// `h3` 0.0.8 marks those variants `non_exhaustive`, so this crate cannot
-/// match them. The `Display` text is the signal the crate actually publishes.
+/// A visible [`h3::error::Code`] is compared by value. h3 0.0.8 allows that
+/// on `RemoteTerminate` and `StreamError`: the variants are `non_exhaustive`
+/// struct variants, so the pattern ends in `..` and reads `code`. Their
+/// `Display` text is not consulted.
+///
+/// Two shapes still have no typed read from this crate. `RemoteClosing` is a
+/// unit variant marked `non_exhaustive` unless
+/// `i-implement-a-third-party-backend-and-opt-into-breaking-changes` is
+/// enabled, and it is not. `ConnectionError` (and `ConnectionError::Remote`)
+/// are `non_exhaustive` tuple variants, which rustc treats as private, so the
+/// application code inside a connection close cannot be read either.
+/// `is_h3_no_error` does not name either case. Quinn `close_reason` stays
+/// `None` across a GOAWAY: the QUIC connection is still open. What remains is
+/// `Display` text. `RemoteClosing` is the whole sentence "Remote is closing
+/// the connection". A connection close that carries the rejected code is
+/// "Connection error: Remote error: ApplicationClose: H3_REQUEST_REJECTED",
+/// and only the code name is visible from here.
+/// `pinned_h3_goaway_refusal_display_strings` captures both full messages
+/// from h3 0.0.8 and fails if either one changes.
 fn peer_refused_new_request(err: &h3::error::StreamError) -> bool {
+    if visible_request_rejected(err) {
+        return true;
+    }
     let text = err.to_string();
     text.contains("Remote is closing the connection") || text.contains("H3_REQUEST_REJECTED")
+}
+
+/// `H3_REQUEST_REJECTED` on a variant whose `code` field is public.
+///
+/// False when the variant cannot be named, or when it carries a different
+/// code. The caller then uses the pinned `Display` text.
+fn visible_request_rejected(err: &h3::error::StreamError) -> bool {
+    const REJECTED: h3::error::Code = h3::error::Code::H3_REQUEST_REJECTED;
+    match err {
+        h3::error::StreamError::RemoteTerminate { code, .. }
+        | h3::error::StreamError::StreamError { code, .. } => *code == REJECTED,
+        _ => false,
+    }
 }
 
 async fn await_shared(
