@@ -2021,4 +2021,82 @@ mod tests {
         );
         first.shutdown();
     }
+
+    /// Usagi PR 5 slice 5a. A superseded generation must not journal a finalize.
+    /// The process then dies so the parent can reopen the trial. With no env
+    /// this returns immediately and the suite does not need a trial root.
+    #[test]
+    fn stale_generation_exits_without_a_journal() {
+        let Ok(root) = std::env::var("UDM_CAMPAIGN_ROOT") else {
+            return;
+        };
+        if std::env::var("UDM_CAMPAIGN_ACTION").ok().as_deref() != Some("stale") {
+            return;
+        }
+        let root = PathBuf::from(root);
+        let paths = Paths {
+            root: root.clone(),
+            db_file: root.join("state.redb"),
+            log_file: root.join("logs").join("udm.log"),
+            temp_dir: root.join("tmp"),
+            default_download_dir: root.clone(),
+            portable: true,
+            exe_dir: Some(root),
+        };
+        let engine = EngineBuilder::new()
+            .paths(paths)
+            .idle(true)
+            .settings(Settings {
+                http3_enabled: false,
+                use_system_proxy: false,
+                ..Settings::default()
+            })
+            .build()
+            .unwrap();
+        let cell = engine.state.cell(1).expect("campaign task");
+        let (part, target, before) = {
+            let record = cell.record.read();
+            let target = record.final_path();
+            let before = fs::read(&target).unwrap();
+            (record.part_path(), target, before)
+        };
+        // Generation 2 is the current run. Generation 1 is the one the kill
+        // must not allow to publish.
+        cell.generation.store(2, Ordering::Release);
+        let refused = engine.state.finalize_file(
+            &cell,
+            1,
+            &part,
+            &target,
+            ExpectedHash::parse(&format!("blake3:{}", blake3::hash(b"stale").to_hex())).unwrap(),
+            crate::config::ConflictPolicy::Overwrite,
+        );
+        assert!(
+            matches!(
+                refused,
+                Err(Error::StaleGeneration {
+                    stale: 1,
+                    current: 2
+                })
+            ),
+            "{refused:?}"
+        );
+        assert!(
+            cell.record.read().finalization.is_none(),
+            "stale finalize journaled an intent"
+        );
+        assert_eq!(fs::read(&target).unwrap(), before, "stale finalize renamed");
+        println!(
+            "UDM_CAMPAIGN {}",
+            serde_json::json!({
+                "event": "StaleGenerationRefused",
+                "stale": 1,
+                "current": 2,
+            })
+        );
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+        // Exit skips destructors, including a shutdown flush. The refusal
+        // above must already be the durable state.
+        std::process::exit(86);
+    }
 }
