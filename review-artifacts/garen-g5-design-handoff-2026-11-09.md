@@ -235,3 +235,20 @@ No pipe, host binary, registry writes, GUI changes, Slint changes,
 updater or rename work. No telemetry (the coordinator logs nothing off
 the machine; journal contents stay in the user data directory). No
 schema bump, no new redb table. SCHEMA_VERSION remains 2.
+
+## Slice 2 addendum (2026-11-09, branch garen/g5-handoff-transport)
+
+- **Wire status erratum:** the reply `status` strings are the kebab-case
+  serde forms of `HandoffStatus` - `prepared`, `committed`, `aborted`,
+  `expired`, `not-found`, `conflict`, `recovery-required`, plus the
+  transport-produced `unavailable`. Section 2 above wrote two of them with
+  underscores; the coordinator's serialization is the single source of
+  truth and G4 implements against these forms.
+- **Serialization guarantee (answering Shen's condition on the slice 1
+  invariant read):** every coordinator operation, including materialization
+  and the open-time recovery pass, runs under the coordinator's single
+  lock, and materialization is only ever invoked with that lock held. The
+  marker lookup-then-Add sequence cannot interleave inside the one
+  coordinator a data instance may have, so at-most-one-task holds against
+  concurrent commits as well as sequential crash recovery. Locked by the
+  gate test `concurrent_duplicate_commits_add_exactly_once`.
