@@ -9,7 +9,7 @@
 #![allow(dead_code)]
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -193,6 +193,116 @@ impl HarnessCa {
         })
     }
 
+    /// Bind `127.0.0.1:0` and serve `payload` over HTTP/3.
+    ///
+    /// When `hold_body` is set, a GET's headers go out immediately and the
+    /// body waits for [`FileQuic::release_bodies`]. HEAD does not wait.
+    pub async fn spawn_h3_file(
+        &self,
+        payload: Vec<u8>,
+        hold_body: bool,
+    ) -> Result<FileQuic, String> {
+        let endpoint = quinn::Endpoint::server(
+            self.quic_server_config()?,
+            SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+        )
+        .map_err(|e| format!("quic bind: {e}"))?;
+        let addr = endpoint
+            .local_addr()
+            .map_err(|e| format!("quic address: {e}"))?;
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(AtomicUsize::new(0));
+        let goaway_applied = Arc::new(AtomicBool::new(false));
+        let payload = Arc::new(payload);
+        let (release, _release_rx) = tokio::sync::watch::channel(!hold_body);
+        let (goaway, _goaway_rx) = tokio::sync::watch::channel(false);
+        let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+        let endpoint_task = endpoint.clone();
+        let accepted_task = Arc::clone(&accepted);
+        let requests_task = Arc::clone(&requests);
+        let applied_task = Arc::clone(&goaway_applied);
+        let release_task = release.clone();
+        let goaway_task = goaway.clone();
+        let join = tokio::spawn(async move {
+            loop {
+                let incoming = tokio::select! {
+                    biased;
+                    changed = shutdown_rx.changed() => {
+                        if changed.is_err() || *shutdown_rx.borrow() {
+                            break;
+                        }
+                        continue;
+                    }
+                    incoming = endpoint_task.accept() => incoming,
+                };
+                let Some(incoming) = incoming else {
+                    break;
+                };
+                let accepted_task = Arc::clone(&accepted_task);
+                let requests_task = Arc::clone(&requests_task);
+                let applied_task = Arc::clone(&applied_task);
+                let payload = Arc::clone(&payload);
+                let release_rx = release_task.subscribe();
+                let mut goaway_rx = goaway_task.subscribe();
+                let mut shutdown_conn = shutdown_rx.clone();
+                tokio::spawn(async move {
+                    let conn = match incoming.await {
+                        Ok(conn) => conn,
+                        Err(_) => return,
+                    };
+                    accepted_task.fetch_add(1, Ordering::SeqCst);
+                    let mut h3_conn = match h3::server::builder()
+                        .build(h3_quinn::Connection::new(conn))
+                        .await
+                    {
+                        Ok(conn) => conn,
+                        Err(_) => return,
+                    };
+                    loop {
+                        tokio::select! {
+                            biased;
+                            changed = shutdown_conn.changed() => {
+                                if changed.is_err() || *shutdown_conn.borrow() {
+                                    break;
+                                }
+                            }
+                            changed = goaway_rx.changed() => {
+                                if changed.is_ok() && *goaway_rx.borrow() {
+                                    let _ = h3_conn.shutdown(0).await;
+                                    applied_task.store(true, Ordering::SeqCst);
+                                }
+                            }
+                            incoming = h3_conn.accept() => {
+                                match incoming {
+                                    Ok(Some(resolver)) => {
+                                        requests_task.fetch_add(1, Ordering::SeqCst);
+                                        let payload = Arc::clone(&payload);
+                                        let release_rx = release_rx.clone();
+                                        tokio::spawn(async move {
+                                            let _ = answer_h3_file(resolver, &payload, release_rx).await;
+                                        });
+                                    }
+                                    Ok(None) | Err(_) => break,
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        Ok(FileQuic {
+            addr,
+            accepted,
+            requests,
+            release,
+            goaway,
+            goaway_applied,
+            endpoint,
+            shutdown: shutdown_tx,
+            join,
+        })
+    }
+
     fn tls13_client(&self, alpn: Vec<Vec<u8>>) -> Result<ClientConfig, String> {
         let mut roots = RootCertStore::empty();
         roots
@@ -360,6 +470,67 @@ impl QuicHarness {
     }
 }
 
+/// HTTP/3 file server for the I3 use-axis proofs.
+///
+/// `hold_body` sends response headers and then waits. HEAD never waits, so a
+/// probe can finish while segment bodies stay on the network. `goaway` asks
+/// the accepted connection to send GOAWAY and accept no further request.
+pub struct FileQuic {
+    pub addr: SocketAddr,
+    accepted: Arc<AtomicUsize>,
+    requests: Arc<AtomicUsize>,
+    release: tokio::sync::watch::Sender<bool>,
+    goaway: tokio::sync::watch::Sender<bool>,
+    goaway_applied: Arc<AtomicBool>,
+    endpoint: quinn::Endpoint,
+    shutdown: tokio::sync::watch::Sender<bool>,
+    join: tokio::task::JoinHandle<()>,
+}
+
+impl std::fmt::Debug for FileQuic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileQuic")
+            .field("addr", &self.addr)
+            .field("accepted", &self.accepted())
+            .field("requests", &self.requests())
+            .finish_non_exhaustive()
+    }
+}
+
+impl FileQuic {
+    pub fn accepted(&self) -> usize {
+        self.accepted.load(Ordering::SeqCst)
+    }
+
+    pub fn requests(&self) -> usize {
+        self.requests.load(Ordering::SeqCst)
+    }
+
+    /// Let held GET bodies finish.
+    pub fn release_bodies(&self) {
+        let _ = self.release.send(true);
+    }
+
+    /// Send GOAWAY on the accepted connection and wait until that call returns.
+    pub async fn goaway(&self) -> Result<(), String> {
+        let _ = self.goaway.send(true);
+        for _ in 0..100 {
+            if self.goaway_applied.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Err("server did not apply GOAWAY".to_string())
+    }
+
+    pub async fn shutdown(self) {
+        let _ = self.shutdown.send(true);
+        self.endpoint
+            .close(quinn::VarInt::from_u32(0), b"harness shutdown");
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.join).await;
+    }
+}
+
 async fn serve_h3(conn: quinn::Connection, requests: &AtomicUsize) -> Result<(), String> {
     let mut h3_conn = h3::server::builder()
         .build(h3_quinn::Connection::new(conn))
@@ -401,6 +572,87 @@ async fn answer_h3(
         .map_err(|e| format!("send body: {e}"))?;
     stream.finish().await.map_err(|e| format!("finish: {e}"))?;
     Ok(())
+}
+
+async fn answer_h3_file(
+    resolver: h3::server::RequestResolver<h3_quinn::Connection, bytes::Bytes>,
+    payload: &[u8],
+    release: tokio::sync::watch::Receiver<bool>,
+) -> Result<(), String> {
+    let (request, mut stream) = resolver
+        .resolve_request()
+        .await
+        .map_err(|e| format!("request: {e}"))?;
+    let part = ranged_body(&request, payload);
+    let (status, body, content_range) = match &part {
+        Some((start, end, body)) => (
+            http::StatusCode::PARTIAL_CONTENT,
+            *body,
+            Some(format!("bytes {start}-{end}/{}", payload.len())),
+        ),
+        None => (http::StatusCode::OK, payload, None),
+    };
+    let mut builder = http::Response::builder()
+        .status(status)
+        .header(http::header::CONTENT_LENGTH, body.len())
+        .header(http::header::ACCEPT_RANGES, "bytes")
+        .header(http::header::ETAG, "\"fixed\"");
+    if let Some(content_range) = content_range {
+        builder = builder.header(http::header::CONTENT_RANGE, content_range);
+    }
+    let response = builder.body(()).map_err(|e| format!("response: {e}"))?;
+    stream
+        .send_response(response)
+        .await
+        .map_err(|e| format!("send response: {e}"))?;
+    if request.method() == http::Method::HEAD {
+        stream
+            .finish()
+            .await
+            .map_err(|e| format!("finish head: {e}"))?;
+        return Ok(());
+    }
+    wait_for_body_release(release).await;
+    let mut offset = 0;
+    while offset < body.len() {
+        let end = (offset + 16 * 1024).min(body.len());
+        stream
+            .send_data(bytes::Bytes::copy_from_slice(&body[offset..end]))
+            .await
+            .map_err(|e| format!("send body: {e}"))?;
+        offset = end;
+    }
+    stream.finish().await.map_err(|e| format!("finish: {e}"))?;
+    Ok(())
+}
+
+fn ranged_body<'a>(request: &http::Request<()>, payload: &'a [u8]) -> Option<(u64, u64, &'a [u8])> {
+    let header = request.headers().get(http::header::RANGE)?.to_str().ok()?;
+    let (start, end) = parse_byte_range(header, payload.len())?;
+    Some((start, end, &payload[start as usize..=end as usize]))
+}
+
+fn parse_byte_range(header: &str, len: usize) -> Option<(u64, u64)> {
+    let rest = header.trim().strip_prefix("bytes=")?;
+    let (start, end) = rest.split_once('-')?;
+    let start: u64 = start.trim().parse().ok()?;
+    let end = if end.trim().is_empty() {
+        len.saturating_sub(1) as u64
+    } else {
+        end.trim().parse().ok()?
+    };
+    if start > end || end as usize >= len {
+        return None;
+    }
+    Some((start, end))
+}
+
+async fn wait_for_body_release(mut release: tokio::sync::watch::Receiver<bool>) {
+    while !*release.borrow() {
+        if release.changed().await.is_err() {
+            return;
+        }
+    }
 }
 
 fn install_provider() {

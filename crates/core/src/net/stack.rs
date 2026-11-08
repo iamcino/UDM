@@ -2,6 +2,7 @@
 //! range", with HTTP/3 attempted first when we know (or are told) that the
 //! origin supports it, and automatic fallback to HTTP/2 or HTTP/1.1.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,6 +12,7 @@ use futures_util::StreamExt;
 use http::header::{HeaderMap, HeaderName, LOCATION};
 use http::Method;
 use parking_lot::RwLock;
+use tokio::sync::watch;
 use url::Url;
 
 use crate::config::{Settings, TransportPref};
@@ -188,13 +190,19 @@ impl Body {
 
     /// Abandon the transfer (frees the connection for reuse where possible).
     pub fn abort(&mut self) {
-        match self {
+        self.end_network();
+    }
+
+    /// Drop the response body. This is the network terminal for the connection
+    /// use-axis: HTTP/3 in-use ends here, before any local tail flush the
+    /// caller still has to do. `ActiveRequest` is a different lifetime.
+    pub fn end_network(&mut self) {
+        match std::mem::replace(self, Body::Empty) {
             Body::Empty => {}
             Body::H12(_) => {
                 // Dropping the stream cancels the hyper body.
-                *self = Body::Empty;
             }
-            Body::H3(response) => response.abort(),
+            Body::H3(mut response) => response.abort(),
         }
     }
 
@@ -256,6 +264,50 @@ struct Inner {
     h3: RwLock<Option<Arc<H3Pool>>>,
     alt_svc: Arc<dyn AltSvcStore>,
     settings: RwLock<NetSettings>,
+    /// Armed only by tests. `None` means the tail flush is not held.
+    tail_flush: RwLock<Option<Arc<TailFlushGate>>>,
+}
+
+/// Holds the segment tail flush after the response body has been dropped.
+///
+/// The connection use-axis has already ended. `ActiveRequest` stays until the
+/// flush is released. Production leaves this unset, so the wait does not run.
+#[derive(Debug)]
+pub struct TailFlushGate {
+    entered: AtomicBool,
+    release: watch::Sender<bool>,
+    wait: watch::Receiver<bool>,
+}
+
+impl TailFlushGate {
+    fn new() -> Arc<Self> {
+        let (release, wait) = watch::channel(false);
+        Arc::new(Self {
+            entered: AtomicBool::new(false),
+            release,
+            wait,
+        })
+    }
+
+    /// `true` once a worker has dropped the body and is waiting to flush.
+    pub fn entered(&self) -> bool {
+        self.entered.load(Ordering::SeqCst)
+    }
+
+    /// Let the waiting worker flush.
+    pub fn release(&self) {
+        let _ = self.release.send(true);
+    }
+
+    pub(crate) async fn wait_for_release(&self) {
+        self.entered.store(true, Ordering::SeqCst);
+        let mut wait = self.wait.clone();
+        while !*wait.borrow() {
+            if wait.changed().await.is_err() {
+                return;
+            }
+        }
+    }
 }
 
 /// Owns the two transports and the HTTP/3 knowledge base.
@@ -300,6 +352,7 @@ impl NetStack {
                 h3: RwLock::new(h3),
                 alt_svc,
                 settings: RwLock::new(net_settings),
+                tail_flush: RwLock::new(None),
             }),
         })
     }
@@ -315,6 +368,30 @@ impl NetStack {
     /// Is the QUIC stack usable in this process?
     pub fn http3_available(&self) -> bool {
         self.inner.h3.read().is_some()
+    }
+
+    /// Replace the HTTP/3 pool.
+    ///
+    /// [`NetStack::new`] still builds its pool with [`H3Pool::new`] (the
+    /// operating-system trust store). A dev test installs a pool it already
+    /// built. This function does not know that pool's trust anchors.
+    pub fn install_h3_pool(&self, pool: Arc<H3Pool>) {
+        *self.inner.h3.write() = Some(pool);
+    }
+
+    /// Hold the next tail flush until [`TailFlushGate::release`].
+    ///
+    /// The worker drops the response body before it waits, so a test can
+    /// observe in-use `0` while `active_requests` is still positive.
+    /// Production does not call this.
+    pub fn arm_tail_flush_gate(&self) -> Arc<TailFlushGate> {
+        let gate = TailFlushGate::new();
+        *self.inner.tail_flush.write() = Some(Arc::clone(&gate));
+        gate
+    }
+
+    pub(crate) fn tail_flush_gate(&self) -> Option<Arc<TailFlushGate>> {
+        self.inner.tail_flush.read().clone()
     }
 
     /// Process-wide connection census.
@@ -441,10 +518,7 @@ impl NetStack {
             drop(response);
 
             if !(200..300).contains(&status) {
-                return Err(Error::HttpStatus {
-                    status,
-                    url: final_url,
-                });
+                return Err(Error::HttpStatus { status, url: final_url });
             }
             let mut probe = ProbeInfo::from_headers(
                 &headers,
