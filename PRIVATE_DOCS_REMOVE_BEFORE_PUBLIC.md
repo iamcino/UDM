@@ -148,3 +148,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/zed-ipc-handoff-freeze-2026-11-08.md`
 - `review-artifacts/darius-review-pr4-slice-4a-2026-11-08.md`
 - `review-artifacts/darius-review-ipc-handoff-freeze-2026-11-08.md`
+- `review-artifacts/darius-review-pr4-slice-4b-2026-11-08.md`
