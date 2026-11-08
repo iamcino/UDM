@@ -106,15 +106,14 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 return;
             }
             Err(e) => {
-                if token.is_cancelled() {
-                    stopped(&ctx, &cell);
-                    return;
-                }
                 // A changed file or a server that ignores Range is not a
                 // network hiccup: throw away what we have and restart with a
-                // single connection.
+                // single connection. A run that no longer owns the task must
+                // not open that restart.
                 let was_fallback = matches!(e, Error::RemoteChanged | Error::RangeIgnored);
-                let allow_fallback = was_fallback && fallback_attempts == 0;
+                let allow_fallback = was_fallback
+                    && fallback_attempts == 0
+                    && !attempt_relinquished(&ctx, &cell, &token);
                 if allow_fallback {
                     fallback_attempts += 1;
                     reset_progress(&ctx, &cell).await;
@@ -140,12 +139,28 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                     continue;
                 }
 
-                attempt = attempt.saturating_add(1);
-                cell.record.write().attempts = attempt;
-                if e.is_fatal() || attempt > ctx.settings.max_retries {
+                let next_attempt = attempt.saturating_add(1);
+                // Fatal errors, and a retryable error whose budget is spent,
+                // are definitive. Pause or shutdown must not drop them:
+                // publication step 5 wins over step 6. Cancel still wins
+                // inside `publish_exit`.
+                let definitive = e.is_fatal() || next_attempt > ctx.settings.max_retries;
+                if definitive {
+                    attempt = next_attempt;
+                    cell.record.write().attempts = attempt;
                     fail(&ctx, &cell, &e);
                     return;
                 }
+                // A retry that will sleep is not a publication. Read the
+                // token, the generation, and the record before sleeping, and
+                // again after the sleep returns, before `execute` opens
+                // another request. A lost task returns without `fail()`.
+                if attempt_relinquished(&ctx, &cell, &token) {
+                    publish_exit(&ctx, &cell, ExitKind::Discarded(&e));
+                    return;
+                }
+                attempt = next_attempt;
+                cell.record.write().attempts = attempt;
                 let delay =
                     util::backoff(attempt, Duration::from_millis(700), Duration::from_secs(30));
                 ctx.state.log(
@@ -163,7 +178,11 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 cell.dirty.store(true, Ordering::Relaxed);
                 tokio::select! {
                     _ = tokio::time::sleep(delay) => {}
-                    _ = token.cancelled() => { stopped(&ctx, &cell); return }
+                    _ = token.cancelled() => {}
+                }
+                if attempt_relinquished(&ctx, &cell, &token) {
+                    publish_exit(&ctx, &cell, ExitKind::Discarded(&e));
+                    return;
                 }
             }
         }
@@ -1145,22 +1164,107 @@ fn set_state(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState) {
     }
 }
 
+/// What a draining run is trying to publish. A retry that will sleep is not
+/// one of these: that path returns without calling [`publish_exit`].
+#[derive(Debug)]
+pub(super) enum ExitKind<'a> {
+    /// Pause, shutdown, or a clean stop. No error is stored.
+    Clean,
+    /// Representation budget, unsupported coding, a non-restart 416, any
+    /// error already classified fatal, or a retryable error whose attempt
+    /// budget is exhausted. Slice 4a has the last two; the first three arrive
+    /// with slice 4b and publish through this same arm.
+    Definitive(&'a Error),
+    /// A retryable error dropped because this run lost the task before the
+    /// next attempt. Not stored as `Failed`.
+    Discarded(&'a Error),
+}
+
+/// A draining run may open another request only while it still owns the task.
+///
+/// Callers read in this order: the cancel token, `TaskCell::fence`, then the
+/// record. The booleans are the results of those reads.
+pub(super) fn owns_attempt(token_cancelled: bool, generation_ok: bool, state: TaskState) -> bool {
+    if token_cancelled {
+        return false;
+    }
+    if !generation_ok {
+        return false;
+    }
+    matches!(
+        state,
+        TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+    )
+}
+
+fn attempt_relinquished(ctx: &RunCtx, cell: &TaskCell, token: &CancellationToken) -> bool {
+    let token_cancelled = token.is_cancelled();
+    let generation_ok = cell.fence(ctx.generation).is_ok();
+    let state = cell.record.read().state;
+    !owns_attempt(token_cancelled, generation_ok, state)
+}
+
 fn stopped(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
+    publish_exit(ctx, cell, ExitKind::Clean);
+}
+
+fn fail(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, error: &Error) {
+    publish_exit(ctx, cell, ExitKind::Definitive(error));
+}
+
+/// Publish the outcome of a current-generation run, under the record lock.
+///
+/// Order (amended PR 4 spec, section 5; Cino: `Failed` is sticky):
+/// 1. A stale generation publishes nothing.
+/// 2. `Queued`, `Completed`, and `Canceled` stay as they are.
+/// 3. `Failed` stays as it is.
+/// 4. `CANCEL` or `REMOVE` publishes `Canceled`.
+/// 5. A definitive error publishes `Failed` and keeps `record.error`.
+/// 6. `PAUSE`, `SHUTDOWN`, or a clean stop publishes `Paused`.
+///
+/// Success does not come through here. `completed()` publishes it, and
+/// `finalize_file` already refuses a stale generation.
+pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKind<'_>) {
     let reason = cell.stop_reason.load(Ordering::SeqCst);
-    let state = match reason {
-        stop_reason::CANCEL | stop_reason::REMOVE => TaskState::Canceled,
-        _ => TaskState::Paused,
+    let definitive = match &kind {
+        ExitKind::Definitive(error) => Some(error.short()),
+        ExitKind::Clean | ExitKind::Discarded(_) => None,
+    };
+    let discarded = match &kind {
+        ExitKind::Definitive(error) | ExitKind::Discarded(error) => Some(error.short()),
+        ExitKind::Clean => None,
     };
     let mut record = cell.record.write();
-    // A `Canceled`/`Completed` state set by the supervisor wins. So does a
-    // resume or retry that arrived while this revoked run was still draining:
-    // `resume_task` already set `Queued`, and the next run is admitted once
-    // `running` clears. Overwriting it with `Paused` would lose the resume.
-    if record.state != TaskState::Queued
-        && (!record.state.is_terminal() || record.state == TaskState::Failed)
-    {
-        record.state = state;
+    // 1.
+    if cell.generation.load(Ordering::Acquire) != ctx.generation {
+        let current = cell.generation.load(Ordering::Acquire);
+        drop(record);
+        tracing::warn!(
+            "#{}: superseded task run (generation {}, current {current}); exiting without publishing",
+            cell.id,
+            ctx.generation
+        );
+        return;
     }
+    let prior = record.state;
+    // 2 and 3. The draining run does not own these.
+    if matches!(
+        prior,
+        TaskState::Queued | TaskState::Completed | TaskState::Canceled | TaskState::Failed
+    ) {
+        drop(record);
+        if prior == TaskState::Queued {
+            if let Some(text) = discarded {
+                ctx.state.log(
+                    LogLevel::Warn,
+                    format!("#{} discarded error while state is queued: {text}", cell.id),
+                );
+            }
+        }
+        announce_exit(ctx, cell, prior, None);
+        return;
+    }
+    // 4, then 5, then 6.
     // G2: cancelling a task must NOT clear its routing metadata (Zed G2
     // review, P2). `Canceled` is resumable in this engine, and clearing
     // the snapshot here would silently turn a resumed task into a legacy
@@ -1169,59 +1273,51 @@ fn stopped(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>) {
     // part of the task and survives cancel exactly like its destination.
     // Paused likewise keeps it (it resumes into the lock, per the
     // contract's paused-enqueue case).
+    let failed = if reason == stop_reason::CANCEL || reason == stop_reason::REMOVE {
+        record.state = TaskState::Canceled;
+        None
+    } else if let Some(text) = definitive {
+        record.state = TaskState::Failed;
+        record.error = Some(text.clone());
+        record.finished_at = Some(util::now_millis());
+        Some(text)
+    } else {
+        record.state = TaskState::Paused;
+        None
+    };
     let final_state = record.state;
     drop(record);
-    cell.speed.write().reset();
-    cell.dirty.store(true, Ordering::Relaxed);
-    if let Err(e) = ctx.state.persist(cell, true) {
-        ctx.state.log(
-            LogLevel::Error,
-            format!("#{} cannot persist state: {e}", cell.id),
-        );
-    }
-    ctx.state.emit(Event::TaskStateChanged {
-        id: cell.id,
-        state: final_state,
-    });
-    ctx.state.emit(Event::QueueChanged);
-    let resumed_from = util::human_bytes(cell.received.load(Ordering::Relaxed) as f64);
-    ctx.state.log(
-        LogLevel::Info,
-        format!(
-            "#{} {} ({resumed_from} kept for resume)",
-            cell.id,
-            final_state.label()
-        ),
-    );
+    announce_exit(ctx, cell, final_state, failed);
 }
 
-fn fail(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, error: &Error) {
-    let mut record = cell.record.write();
-    record.state = TaskState::Failed;
-    record.error = Some(error.short());
-    record.finished_at = Some(util::now_millis());
-    drop(record);
+fn announce_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState, failed: Option<String>) {
     cell.speed.write().reset();
     cell.dirty.store(true, Ordering::Relaxed);
     if let Err(e) = ctx.state.persist(cell, true) {
+        let what = if failed.is_some() { "failure" } else { "state" };
         ctx.state.log(
             LogLevel::Error,
-            format!("#{} cannot persist failure: {e}", cell.id),
+            format!("#{} cannot persist {what}: {e}", cell.id),
         );
     }
-    ctx.state.emit(Event::TaskStateChanged {
-        id: cell.id,
-        state: TaskState::Failed,
-    });
-    ctx.state.emit(Event::TaskFailed {
-        id: cell.id,
-        error: error.short(),
-    });
+    ctx.state.emit(Event::TaskStateChanged { id: cell.id, state });
+    if let Some(error) = failed {
+        ctx.state.emit(Event::TaskFailed {
+            id: cell.id,
+            error: error.clone(),
+        });
+        ctx.state.log(
+            LogLevel::Error,
+            format!("#{} {}: {error}", cell.id, filename_of(cell)),
+        );
+    } else {
+        let resumed_from = util::human_bytes(cell.received.load(Ordering::Relaxed) as f64);
+        ctx.state.log(
+            LogLevel::Info,
+            format!("#{} {} ({resumed_from} kept for resume)", cell.id, state.label()),
+        );
+    }
     ctx.state.emit(Event::QueueChanged);
-    ctx.state.log(
-        LogLevel::Error,
-        format!("#{} {}: {}", cell.id, filename_of(cell), error.short()),
-    );
 }
 
 /// Throw away all partial progress for a task (used when the remote file
@@ -1375,6 +1471,22 @@ mod tests {
         cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
         stopped(&ctx, &cell);
         assert_eq!(cell.state(), TaskState::Paused);
+        // Cino: Failed is sticky. A pause publication must not hide it, and
+        // fail() must not take a task that a resume already re-queued.
+        {
+            let mut record = cell.record.write();
+            record.state = TaskState::Failed;
+            record.error = Some("kept".into());
+        }
+        cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
+        stopped(&ctx, &cell);
+        assert_eq!(cell.state(), TaskState::Failed);
+        assert_eq!(cell.record.read().error.as_deref(), Some("kept"));
+        cell.record.write().state = TaskState::Queued;
+        cell.record.write().error = None;
+        fail(&ctx, &cell, &Error::Other("dropped".into()));
+        assert_eq!(cell.state(), TaskState::Queued);
+        assert!(cell.record.read().error.is_none());
         cell.running.store(false, Ordering::SeqCst);
         engine.shutdown();
     }

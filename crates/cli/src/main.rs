@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use udm_core::config::{Settings, TransportPref};
-use udm_core::engine::{Engine, EngineBuilder, Event, LogLevel, TaskSnapshot};
+use udm_core::engine::{watch_resumes, Engine, EngineBuilder, Event, LogLevel, TaskSnapshot};
 use udm_core::error::Result;
 use udm_core::hash::ExpectedHash;
 use udm_core::net::stack::NetStack;
@@ -463,7 +463,7 @@ async fn cmd_watch(cli: &Cli) -> Result<ExitCode> {
     let ids: Vec<u64> = engine
         .snapshot()
         .iter()
-        .filter(|s| !s.state.is_terminal() || s.state == TaskState::Failed)
+        .filter(|s| watch_resumes(s.state))
         .map(|s| s.id)
         .collect();
     for id in &ids {
