@@ -63,6 +63,25 @@ fn intent() -> Value {
     })
 }
 
+/// Connect once the server thread has created the first pipe instance.
+/// (The production client deliberately fails fast on a missing pipe -
+/// that is how the host produces `unavailable` - so the wait lives here.)
+fn connect_when_ready(name: &str) -> PipeClient {
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        match PipeClient::connect(name) {
+            Ok(c) => return c,
+            Err(e) => {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "pipe never appeared: {e}"
+                );
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+}
+
 #[test]
 fn pipe_pairs_dispatches_and_isolates_callers() {
     let engine = Arc::new(FakeEngine::default());
@@ -87,17 +106,17 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
     let name = pipe_name().unwrap();
 
     // A caller with the wrong secret is refused at pairing.
-    let mut bad = PipeClient::connect(&name).unwrap();
+    let mut bad = connect_when_ready(&name);
     assert_eq!(bad.pair("wrong-secret", ALICE).unwrap(), false);
     drop(bad);
 
     // A caller not on the allow-list is refused even with the secret.
-    let mut stranger = PipeClient::connect(&name).unwrap();
+    let mut stranger = connect_when_ready(&name);
     assert_eq!(stranger.pair(SECRET, "chrome:mallory-ext").unwrap(), false);
     drop(stranger);
 
     // Alice: prepare -> commit -> query over the wire.
-    let mut alice = PipeClient::connect(&name).unwrap();
+    let mut alice = connect_when_ready(&name);
     assert_eq!(alice.pair(SECRET, ALICE).unwrap(), true);
     let prepared = alice
         .request(&json!({"v": 1, "op": "prepare", "tx": "tx-pipe", "intent": intent()}))
@@ -118,7 +137,7 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
     drop(alice);
 
     // Bob cannot see Alice's transaction: the namespace is (caller, tx).
-    let mut bob = PipeClient::connect(&name).unwrap();
+    let mut bob = connect_when_ready(&name);
     assert_eq!(bob.pair(SECRET, BOB).unwrap(), true);
     let blind = bob
         .request(&json!({"v": 1, "op": "query", "tx": "tx-pipe"}))
@@ -127,7 +146,7 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
     drop(bob);
 
     // A bad wire version is rejected without mutation.
-    let mut alice2 = PipeClient::connect(&name).unwrap();
+    let mut alice2 = connect_when_ready(&name);
     assert_eq!(alice2.pair(SECRET, ALICE).unwrap(), true);
     let rejected = alice2
         .request(&json!({"v": 2, "op": "prepare", "tx": "tx-v2", "intent": intent()}))
