@@ -1714,3 +1714,27 @@ Slice 5b is not this claim. It is the live-worker chains: 416, encoding mismatch
 File scope: `crates/core/src/finalize_campaign_tests.rs` (actor action `chain` and the chain tests); `crates/core/src/engine/mod.rs` only inside `#[cfg(test)] mod tests` (the stale-generation child); `dev-log.md`; this note. No production seam is declared. No production function changes. `SCHEMA_VERSION` stays 2. No multi-path, no IPC, no updater, no GUI, no rename. No push. Darius reviews when Garen relays.
 
 If a chain fails on a real engine defect, that chain stops, the evidence stays in the ready note, and production behaviour is not patched in this package. Test-harness corrections stay in scope.
+
+## 2026-11-08 - Viktor: Usagi PR 5 slice 5a ready for review
+
+Branch `viktor/usagi-pr5-5a`. Base `main` `463a0b14499836d6c15db90554847df723dbc51a` (`463a0b1`). Claim `752ae320f1332737bc7c471e06decd140a8e6437`. This entry is the implementation commit. Not pushed. Darius reviews when Garen relays.
+
+No production function changed. The new child sits in `engine::tests` and returns immediately unless `UDM_CAMPAIGN_ACTION=stale`. `SCHEMA_VERSION` stays 2. No multi-path, IPC, updater, GUI, or rename. No defect finding: every chain in this slice held. Slice 5b is still open (live-worker faults, and the outstanding-permit chains, which would be new production behaviour).
+
+The parent opens the trial with `EngineBuilder` (idle, HTTP/3 off). That runs finalize recovery, then interrupted-to-paused, then the durability check. A second open must match the first. Faults are `process::exit(86)` only.
+
+| Chain | Fault order | Mechanisms | Invariant that held |
+|---|---|---|---|
+| `chain_verified_volatile_kill_does_not_resurrect` | Hash and bound set only in the child, one unsynced extra byte, exit before any save | Durability, representation | Paused, coverage 0, hash and bound absent, old final untouched, partial retained |
+| `chain_checkpointed_unchecked_waits_for_the_hash_policy` | Durable checkpoint with `finished=false` and no computed hash, exit, then `UDM_CAMPAIGN_HASH` | Durability, finalize journal, campaign hash knob | Restart keeps the full coverage and stays paused. `Wrong` does not rename. `Blake3` completes once. Second open matches, checkpoint is gone, bound remains |
+| `chain_prepare_crash_adopts_once_per_phase` | Checkpoint and bound, then exit at `Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded` | Durability, finalize journal, representation bound | Each cut adopts once. Final is the new payload only. No leftover partial, no checkpoint, bound kept, `CompletionRecorded` is the duplicate-completion case |
+| `chain_representation_change_after_prepared_kill_keeps_both_files` | Exit at `Prepared`, then change the stored etag and bound | Finalize context, representation bound | Failed. Old final and new partial both kept. Restarts stay 0 |
+| `chain_unrelated_final_after_prepared_kill_is_not_adopted` | Exit at `Prepared`, move the tracked final aside, write a new file at that path | Finalize identity | Failed. Unrelated bytes kept. Original `old-campaign-target` kept. Partial kept |
+| `chain_replaced_backing_after_checkpoint_kill_drops_coverage` | Checkpoint, exit, rename the partial aside, write a new file at the part path | Durability file identity | Paused, coverage 0, old final untouched, original backing still the payload, second open still at 0 |
+| `chain_stale_generation_kill_leaves_no_journal` | Generation 2 is current. Generation 1 calls `finalize_file`, then exit 86 | Generation fence, finalize | `StaleGeneration { stale: 1, current: 2 }`. No journal, no rename, restart stays paused with the old final |
+
+Harness correction, not a product change: the unrelated-final chain first truncated `payload.bin` in place. That run came back `Completed`. `fs::write` on an existing file keeps the NTFS file index, and the journal is allowed to overwrite that same file. The chain now moves the tracked file aside and writes a new one, which is the identity check the single-fault finalize test already uses. After that correction the chain fails closed and keeps both files.
+
+The hash knob is applied by the campaign actor before `complete`. It is not the download worker. A live 416, encoding, representation-restart, short-write, ENOSPC, sync-failure, or store-failure chain through that worker is slice 5b. So is revoke → timeout → late completion, and drain → quarantine → old late write: those need a permit registry, and this package does not add one.
+
+`cargo test -p udm-core --locked --offline -- --test-threads=8` exit 0: 203 passed, 0 failed, 1 ignored (`campaign_actor`). `cargo test --workspace --locked --offline -- --test-threads=8` exit 0: 205 passed, 0 failed, 1 ignored. The only warnings are the pre-existing Slint `viewport-*` deprecations. CLI, debug `udm-cli` from this tree: `udm-cli --data-dir <temp> --log error get http://127.0.0.1:<port>/payload.bin -d <temp> -o payload.bin --hash sha256:fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3 --transport no-h3 -s 1 -q` exit 0, 65536 bytes of `0x42`, digest matches. The server log was one HEAD and one `Range: bytes=0-65535`.
