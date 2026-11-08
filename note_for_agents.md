@@ -1692,3 +1692,25 @@ Report: `review-artifacts/darius-review-pr4-slice-4b-2026-11-08.md` (registered 
 6. Gate (f) (Independent Re-Verification — PASS): Workspace suite exit 0 (197 passed, 0 failed, 1 ignored); core suite exit 0 (195 passed, 0 failed, 1 ignored); 4a state_matrix (10/10 green). Stress test `held_body_eight_streams_are_one_active_connection` 5/5 consecutive passes (0.22s, 0.15s, 0.17s, 0.18s, 0.14s; avg ~0.17s). Loopback CLI end-to-end download (`target\release\udm-cli.exe`): 65,536 bytes verified, exact SHA-256 match `fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3`, exit code 0.
 7. Gate (g) (Scope Discipline — PASS): `SCHEMA_VERSION` remains 2; no schema migration added; no GUI, IPC, updater, or rename changes; no multi-path; `generation` and `persist_epoch` remain memory-only `AtomicU64`.
 Verdict: ALL PASS (7/7 gates; 0 blockers). Slice 4b verified and cleared for merge by Cino. Tree on main; branch `viktor/usagi-pr4-4b` remains local and unmerged; clean tree on main; no push.
+
+## 2026-11-08 - Viktor claims Usagi PR 5 slice 5a
+
+Claim (one-source-writer rule): writer = Viktor; package = Usagi PR 5 slice 5a, the first fault-injection chain slice from `review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md` (PR 5 row and the fault-harness section). Branch = `viktor/usagi-pr5-5a`; base = `main` `463a0b14499836d6c15db90554847df723dbc51a` (`463a0b1`, the PR 4b merge); tree state at claim = clean. Viktor is the sole source writer.
+
+Slicing decision: the spec's combined chains are not one reviewable diff. Slice 5a is the process-kill composer over the mechanisms PRs 1-4 already merged. A child dies with `process::exit(86)` at a campaign cut. The parent then opens the trial through `EngineBuilder` (finalize recovery, interrupted-to-paused, durability recover) and checks the composed invariants: no spliced file, no resurrected validator or progress, no lost or duplicated finalize, honest terminal state. Faults are process simulation only. This machine is not powered off.
+
+Chains in this slice, in order:
+
+1. Verified+Volatile, then kill. A hash and a representation bound exist only in the child. Nothing is synced into a checkpoint and nothing is committed. Restart must not complete, must not revive the hash or the bound, and must leave the old final untouched.
+2. Checkpointed+Unchecked, then kill, then the campaign hash knob. The durable checkpoint has coverage and no computed hash. Restart keeps that coverage and stays paused. `UDM_CAMPAIGN_HASH=Wrong` must not rename. `Blake3` finalizes once. A second open is the same task.
+3. Checkpoint plus representation bound, then kill at each finalize phase (`Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded`). Engine startup adopts once. The new bytes are the whole final, the checkpoint is not a second progress, the bound is not a resumed validator, and the second open matches the first. `CompletionRecorded` is the duplicate-completion case.
+4. Kill at `Prepared`, then change the stored etag and bound. Restart fails the task and keeps both files.
+5. Kill at `Prepared`, then replace the destination with an unrelated file. Restart fails the task and keeps that file and the partial.
+6. Checkpoint, kill, then replace the partial with a distinct backing. Restart drops coverage. The old final stays. A second open still has no coverage.
+7. Stale generation calls `finalize_file`, which must refuse, then the child exits. Restart has no journal and no rename.
+
+Slice 5b is not this claim. It is the live-worker chains: 416, encoding mismatch, representation restart, short write, ENOSPC, sync failure, and store failure, through a loopback download. It is also the spec's outstanding-permit chains (revoke, then timeout, then a valid late completion, then sync, checkpoint, and restart; drain failure, then quarantine, then a distinct backing, then an old late write). A permit registry would be new production behaviour. PR 3 deferred it. This package does not add it. The process-kill stand-in for "a write that was not committed is not coverage" is chain 1 and chain 6.
+
+File scope: `crates/core/src/finalize_campaign_tests.rs` (actor action `chain` and the chain tests); `crates/core/src/engine/mod.rs` only inside `#[cfg(test)] mod tests` (the stale-generation child); `dev-log.md`; this note. No production seam is declared. No production function changes. `SCHEMA_VERSION` stays 2. No multi-path, no IPC, no updater, no GUI, no rename. No push. Darius reviews when Garen relays.
+
+If a chain fails on a real engine defect, that chain stops, the evidence stays in the ready note, and production behaviour is not patched in this package. Test-harness corrections stay in scope.
