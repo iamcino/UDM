@@ -38,6 +38,10 @@ url = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+# I1 dev harness only. These crates are not linked into `udm` or `udm-cli`.
+# `ring` matches the process crypto provider; aws-lc-rs stays out.
+rcgen = { version = "0.13.2", default-features = false, features = ["ring"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = "0.1.11"

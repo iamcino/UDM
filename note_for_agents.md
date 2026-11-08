@@ -1390,6 +1390,20 @@ Verdict: ALL PASS (5/5 gates). Working tree clean on local main; no push (Garen 
 4. Schema: stays 2. No bump to 3; older schema-2 binaries are not locked out by this work.
 5. PR 4 sequencing unchanged: the Qwen rebuttal loop must be archived before slice 4b merges; slice 4a lands before 4b.
 
+## 2026-11-08 - Viktor claims instrumentation slice I1
+
+Claim (one-source-writer rule): writer = Viktor; package = instrumentation slice I1, the dev-only rustls harness from the accepted design `0b7fd74` section 7 and section 9; branch = `viktor/instrumentation-i1`; base = `main` `4e7b2fd250cf3ddcc87e01069572a19cb558026e`; tree state at claim = clean; file scope = `crates/core/Cargo.toml` (dev-dependencies only), `Cargo.lock`, `crates/core/tests/common/mod.rs`, `crates/core/tests/common/dev_tls.rs`, `crates/core/tests/dev_tls_harness.rs`, and this note. The harness generates its CA in the test process and builds its own rustls client and server configs. Tests lock two facts: a production `Http12Client` rejects the harness server, and the harness client accepts it; `HarnessCa` stays out of `tls::client_config`, `Http12Client::new`, and `H3Pool::new`. Out of scope: gauges, the GUI, any edit to those three production builders, slices I2–I5, PR 4, and any connection cap or denominator. Viktor is the sole source writer. Darius reviews when the slice lands. No push.
+
+## 2026-11-08 - Viktor: instrumentation I1 ready for review
+
+Branch `viktor/instrumentation-i1`. Dev-only `HarnessCa` lives in `crates/core/tests/common/dev_tls.rs` and is compiled only into the test binary. The CA is generated in the test process and is not installed into the OS trust store. A production `Http12Client` fails the handshake (`Error::Connect`). reqwest's Display drops the rustls source, so the certificate wording is locked on the same `use_rustls_tls` stack and on unmodified `tls::client_config`; both reject, and the harness client receives the marker. `HarnessCa` is absent from `tls::client_config`, `Http12Client::new`, and `H3Pool::new`. No gauges, no GUI, no connection cap, no I2–I5, no PR 4. Production behavior is unchanged, so there is no dev-log entry.
+
+Tests, `--locked --offline`, exit 0:
+- `cargo test -p udm-core`: 129 passed, 0 failed, 1 ignored (`campaign_actor`).
+- `cargo test --workspace`: 131 passed, 0 failed, 1 ignored.
+
+Left for I2: H3 single-flight, `stable_id` at insert, the internal H3 gauge (`Known` or `Unknown`) with the engine snapshot still `Unavailable`, and the parallel-miss / eight-stream / failed-handshake / lock-contention tests. I1's listener is TCP HTTP/1.1; I2 still has to build a QUIC server certificate from this CA. Darius reviews. No push.
+
 ## 2026-11-08 - Darius independent review of instrumentation slice I1 (4309f35): ALL PASS
 Independent Windows native QA review of Viktor's instrumentation slice I1 on branch `viktor/instrumentation-i1` (claim `1f1267d`, implementation `4309f35`, base `main` `4e7b2fd`).
 Report: `review-artifacts/darius-review-instrumentation-i1-2026-11-08.md` (registered in cleanup manifest).
@@ -1398,4 +1412,3 @@ Report: `review-artifacts/darius-review-instrumentation-i1-2026-11-08.md` (regis
 3. Gate C (Release Binaries Audit — PASS): Fresh release build (`udm.exe` 23,937,536 B, SHA-256 `D5352FF9...`; `udm-cli.exe` 9,209,856 B, SHA-256 `EA702458...`). Exhaustive byte scan confirmed zero `HarnessCa`, `UDM dev harness CA`, `udm-harness-ok`, `rcgen`, `dev_tls`, `yasna`, or `deranged` strings.
 4. Gate D (Suite Health — PASS): `cargo test -p udm-core --locked --offline` 129 passed, 0 failed, 1 ignored (`campaign_actor`); `cargo test --workspace --locked --offline` 131 passed, 0 failed, 1 ignored. Both exit 0.
 Verdict: ALL PASS (4/4 gates). Zero FAIL, zero open findings. Working tree clean on local main; no push (Garen relays).
-
