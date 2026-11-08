@@ -1389,3 +1389,13 @@ Verdict: ALL PASS (5/5 gates). Working tree clean on local main; no push (Garen 
 3. Resume cost: CONFIRMED. Without a strong ETag, coverage cannot bind; the next run discards the partial and restarts at offset 0.
 4. Schema: stays 2. No bump to 3; older schema-2 binaries are not locked out by this work.
 5. PR 4 sequencing unchanged: the Qwen rebuttal loop must be archived before slice 4b merges; slice 4a lands before 4b.
+
+## 2026-11-08 - Darius independent review of instrumentation slice I1 (4309f35): ALL PASS
+Independent Windows native QA review of Viktor's instrumentation slice I1 on branch `viktor/instrumentation-i1` (claim `1f1267d`, implementation `4309f35`, base `main` `4e7b2fd`).
+Report: `review-artifacts/darius-review-instrumentation-i1-2026-11-08.md` (registered in cleanup manifest).
+1. Gate A (Scope & Isolation — PASS): Diff touches strictly 6 files (+563, -0). Zero production `.rs` files changed; only `[dev-dependencies]` added in `crates/core/Cargo.toml` (`rcgen` 0.13.2, `tokio-rustls` 0.26.6 with ring).
+2. Gate B (Security Invariant — PASS): Dev-only `HarnessCa` generated in-memory in test process; zero writes to disk, registry, or OS/user trust store. `cargo test --test dev_tls_harness` PASS (harness client accepts and receives `HARNESS_MARKER`; production `Http12Client` fails handshake with `Error::Connect` due to certificate rejection). Full tree audit of `crates/core/src` confirmed 0 occurrences of `HarnessCa`; absent from `tls::client_config`, `Http12Client::new`, and `H3Pool::new`.
+3. Gate C (Release Binaries Audit — PASS): Fresh release build (`udm.exe` 23,937,536 B, SHA-256 `D5352FF9...`; `udm-cli.exe` 9,209,856 B, SHA-256 `EA702458...`). Exhaustive byte scan confirmed zero `HarnessCa`, `UDM dev harness CA`, `udm-harness-ok`, `rcgen`, `dev_tls`, `yasna`, or `deranged` strings.
+4. Gate D (Suite Health — PASS): `cargo test -p udm-core --locked --offline` 129 passed, 0 failed, 1 ignored (`campaign_actor`); `cargo test --workspace --locked --offline` 131 passed, 0 failed, 1 ignored. Both exit 0.
+Verdict: ALL PASS (4/4 gates). Zero FAIL, zero open findings. Working tree clean on local main; no push (Garen relays).
+
