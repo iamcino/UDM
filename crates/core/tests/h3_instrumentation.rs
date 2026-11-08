@@ -9,6 +9,7 @@
 #[path = "common/mod.rs"]
 mod common;
 
+use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -342,6 +343,72 @@ fn cancel_drops_in_use_without_waiting_out_stall_timeout() -> Result<(), String>
     }
     engine.shutdown();
     rt.block_on(server.shutdown());
+    Ok(())
+}
+
+/// QA I3-1. Abort and drop both call `finish_network(true)` while
+/// h3-quinn 0.0.10 still has the quinn recv half inside the pending read.
+/// `stop_sending` unwraps that empty slot. Tokio would catch the panic on a
+/// worker, so the hook is what fails the test if the unwrap comes back,
+/// including a `catch_unwind` wrapped around the call.
+#[tokio::test]
+async fn abort_or_drop_during_pending_chunk_read_does_not_panic() -> Result<(), String> {
+    let ca = HarnessCa::generate()?;
+    let server = ca.spawn_h3_file(vec![b'P'; 64 * 1024], true).await?;
+    let pool = harness_pool(&ca, Duration::from_secs(5))?;
+    let url = origin_url(server.addr);
+
+    let mut aborted = accepted_response(&pool, &url).await?;
+    let mut dropped = accepted_response(&pool, &url).await?;
+    // One poll that returns Pending is the bug's precondition: h3-quinn has
+    // moved the recv half into the read future, and dropping this future does
+    // not put it back. A read that already finished would not panic.
+    park_pending_chunk(&mut aborted)?;
+    park_pending_chunk(&mut dropped)?;
+    if pool.in_use_requests() != Some(2) {
+        return Err(format!(
+            "in-use {:?}, want 2 while both reads are pending",
+            pool.in_use_requests()
+        ));
+    }
+
+    let record = PanicRecord::install();
+    let abort_panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        aborted.abort();
+    }));
+    let in_use_after_abort = pool.in_use_requests();
+    let drop_panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        drop(dropped);
+    }));
+    drop(aborted);
+    let in_use_after_drop = pool.in_use_requests();
+    let seen = record.into_recorded();
+
+    let mut failures = Vec::new();
+    if let Err(payload) = abort_panic {
+        failures.push(format!("abort panicked: {}", panic_payload(payload)));
+    }
+    if let Err(payload) = drop_panic {
+        failures.push(format!("drop panicked: {}", panic_payload(payload)));
+    }
+    if !seen.is_empty() {
+        failures.push(format!("panic hook recorded: {seen:?}"));
+    }
+    if in_use_after_abort != Some(1) {
+        failures.push(format!(
+            "abort left in-use {in_use_after_abort:?}, want 1 (the response that is only dropped)"
+        ));
+    }
+    if in_use_after_drop != Some(0) {
+        failures.push(format!(
+            "in-use after both terminals was {in_use_after_drop:?}, want 0"
+        ));
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("; "));
+    }
+
+    server.shutdown().await;
     Ok(())
 }
 
@@ -798,6 +865,102 @@ async fn join_fetches(pool: &Arc<H3Pool>, url: &str, n: usize) -> Result<Vec<usi
         ids.push(join.await.map_err(|e| format!("task: {e}"))??);
     }
     Ok(ids)
+}
+
+async fn accepted_response(
+    pool: &H3Pool,
+    url: &str,
+) -> Result<udm_core::net::h3::H3Response, String> {
+    let response =
+        tokio::time::timeout(Duration::from_secs(8), pool.request(&RequestSpec::get(url)))
+            .await
+            .map_err(|_| "request timed out".to_string())?
+            .map_err(|e| format!("request: {e}"))?;
+    if response.status.as_u16() != 200 {
+        return Err(format!("status {}", response.status));
+    }
+    Ok(response)
+}
+
+/// Poll the body once. `Pending` means the quinn recv half is inside h3-quinn's
+/// read future. The future is then dropped, which is the cancel shape, and
+/// that drop does not restore the half.
+fn park_pending_chunk(response: &mut udm_core::net::h3::H3Response) -> Result<(), String> {
+    let mut chunk = std::pin::pin!(response.chunk());
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    match chunk.as_mut().poll(&mut cx) {
+        std::task::Poll::Pending => Ok(()),
+        std::task::Poll::Ready(result) => Err(format!(
+            "chunk read finished while the server held the body ({result:?}); h3-quinn would not still own the recv half"
+        )),
+    }
+}
+
+/// Process-wide for the critical section only. Restores the previous hook on
+/// drop, including when the assertion fails. Records every panic so a
+/// `catch_unwind` inside `stop_sending` still fails this test: the hook runs
+/// before the unwind is caught.
+struct PanicRecord {
+    seen: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    previous: std::sync::Arc<
+        std::sync::Mutex<
+            Option<Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync + 'static>>,
+        >,
+    >,
+}
+
+impl PanicRecord {
+    fn install() -> Self {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let previous = std::sync::Arc::new(std::sync::Mutex::new(Some(std::panic::take_hook())));
+        let seen_hook = std::sync::Arc::clone(&seen);
+        let previous_hook = std::sync::Arc::clone(&previous);
+        std::panic::set_hook(Box::new(move |info| {
+            let line = match info.location() {
+                Some(location) => format!("{info} ({location})"),
+                None => format!("{info}"),
+            };
+            if let Ok(mut seen) = seen_hook.lock() {
+                seen.push(line);
+            }
+            if let Ok(guard) = previous_hook.lock() {
+                if let Some(prev) = guard.as_ref() {
+                    prev(info);
+                }
+            }
+        }));
+        Self { seen, previous }
+    }
+
+    fn into_recorded(self) -> Vec<String> {
+        let recorded = self
+            .seen
+            .lock()
+            .map(|seen| seen.clone())
+            .unwrap_or_default();
+        drop(self);
+        recorded
+    }
+}
+
+impl Drop for PanicRecord {
+    fn drop(&mut self) {
+        if let Ok(mut slot) = self.previous.lock() {
+            if let Some(prev) = slot.take() {
+                std::panic::set_hook(prev);
+            }
+        }
+    }
+}
+
+fn panic_payload(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(message) = payload.downcast_ref::<&str>() {
+        return (*message).to_string();
+    }
+    if let Some(message) = payload.downcast_ref::<String>() {
+        return message.clone();
+    }
+    "non-string panic payload".to_string()
 }
 
 async fn fetch(pool: &H3Pool, url: &str) -> Result<usize, String> {

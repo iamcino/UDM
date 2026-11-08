@@ -383,6 +383,7 @@ impl H3Pool {
             stream,
             use_guard,
             network_done: false,
+            body_read_pending: false,
         })
     }
 
@@ -606,6 +607,12 @@ pub struct H3Response {
     /// Set once the response has reached a network terminal, so a later drop
     /// does not send a second STOP_SENDING after a clean EOF.
     network_done: bool,
+    /// `recv_data` has been polled and has not returned.
+    ///
+    /// Dropping that future does not clear this. h3-quinn 0.0.10 leaves the
+    /// quinn recv half inside the read until the read finishes, so a later
+    /// `stop_sending` would unwrap `None`.
+    body_read_pending: bool,
 }
 
 impl std::fmt::Debug for H3Response {
@@ -622,8 +629,14 @@ impl H3Response {
     ///
     /// `None` and a read error are network terminals: in-use ends here, even
     /// if the caller still holds this response across a later local flush.
+    ///
+    /// `body_read_pending` is cleared only after `recv_data` returns. Cancel
+    /// drops this future at the await, and the flag stays set on purpose.
     pub async fn chunk(&mut self) -> Result<Option<Bytes>> {
-        match self.stream.recv_data().await {
+        self.body_read_pending = true;
+        let read = self.stream.recv_data().await;
+        self.body_read_pending = false;
+        match read {
             Ok(Some(mut buf)) => {
                 let len = buf.remaining();
                 if len == 0 {
@@ -637,6 +650,8 @@ impl H3Response {
                 Ok(None)
             }
             Err(e) => {
+                // The read has returned, so the quinn recv half is back in
+                // place and `stop_sending` is the H3_NO_ERROR path below.
                 self.finish_network(true);
                 Err(Error::Http3(format!("HTTP/3 body read failed: {e}")))
             }
@@ -653,7 +668,15 @@ impl H3Response {
     fn finish_network(&mut self, stop_sending: bool) {
         if !self.network_done {
             self.network_done = true;
-            if stop_sending {
+            // h3-quinn 0.0.10 takes the quinn recv half out of its slot for the
+            // whole pending read (`poll_data`) and `stop_sending` unwraps that
+            // slot. `catch_unwind` would still run the panic hook and print
+            // the unwrap. The half lives in this response: dropping `stream`
+            // drops it, and `quinn::RecvStream`'s Drop sends STOP_SENDING(0).
+            // Skip the explicit call only while the read owns the half. A half
+            // that is still in place (no body read yet, or a read that already
+            // returned) still gets STOP_SENDING(H3_NO_ERROR), 0x100, not 0.
+            if stop_sending && !self.body_read_pending {
                 self.stream.stop_sending(h3::error::Code::H3_NO_ERROR);
             }
         }
@@ -664,7 +687,9 @@ impl H3Response {
 impl Drop for H3Response {
     fn drop(&mut self) {
         // Cancel and drop are network terminals too. A clean EOF has already
-        // set `network_done`, so this does not reset a finished stream.
+        // set `network_done`, so this does not reset a finished stream. A
+        // pending body read skips the explicit STOP_SENDING inside
+        // `finish_network`; dropping `stream` is what releases the quinn half.
         self.finish_network(true);
     }
 }
