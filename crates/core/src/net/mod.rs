@@ -2,12 +2,14 @@
 //! (reqwest), plus the shared header parsing both paths need.
 
 pub mod altsvc;
+pub mod gauge;
 pub mod h3;
 pub mod http12;
 pub mod stack;
 pub mod tls;
 
 pub use altsvc::{AltSvcEntry, AltSvcStore, MemAltSvc};
+pub use gauge::{EngineConnections, ProtocolGauge};
 pub use stack::{Body, NetStack, Opened, ProbeInfo, RequestSpec};
 
 use http::header::{

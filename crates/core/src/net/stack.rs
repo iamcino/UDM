@@ -16,6 +16,7 @@ use url::Url;
 use crate::config::{Settings, TransportPref};
 use crate::error::{Error, Result};
 use crate::net::altsvc::{origin_key, AltSvcEntry, AltSvcStore};
+use crate::net::gauge::{EngineConnections, ProtocolGauge};
 use crate::net::h3::{H3Pool, H3Response};
 use crate::net::http12::Http12Client;
 use crate::net::{self};
@@ -314,6 +315,25 @@ impl NetStack {
     /// Is the QUIC stack usable in this process?
     pub fn http3_available(&self) -> bool {
         self.inner.h3.read().is_some()
+    }
+
+    /// Process-wide connection census.
+    ///
+    /// H1 and H2 have no pool events yet, so they are `Unknown`. The total
+    /// therefore stays `Unavailable` whether or not the H3 gauge was read.
+    /// `Unavailable` is not zero: [`EngineConnections::active`] is `None`.
+    pub fn engine_connections(&self) -> EngineConnections {
+        let http3_enabled = self.inner.settings.read().http3_enabled;
+        let h3 = if !http3_enabled {
+            ProtocolGauge::Disabled
+        } else {
+            let pool = self.inner.h3.read().clone();
+            match pool {
+                Some(pool) => pool.connection_gauge(),
+                None => ProtocolGauge::Unknown,
+            }
+        };
+        EngineConnections::from_protocols(ProtocolGauge::Unknown, ProtocolGauge::Unknown, h3)
     }
 
     /// Apply new settings, rebuilding the clients.
@@ -816,6 +836,18 @@ mod tests {
         let entry = AltSvcEntry::new("cdn.example", 8443, 60);
         let spec = rewrite_for_h3(RequestSpec::get("https://cdn.example/f.bin"), &entry);
         assert_eq!(spec.url, "https://cdn.example:8443/f.bin");
+    }
+
+    #[test]
+    fn engine_connection_snapshot_stays_unavailable() {
+        let stack = stack();
+        assert!(stack.engine_connections().active().is_none());
+        let settings = Settings {
+            http3_enabled: false,
+            ..Settings::default()
+        };
+        stack.update_settings(&settings).unwrap();
+        assert!(stack.engine_connections().active().is_none());
     }
 
     #[test]

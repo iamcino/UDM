@@ -1421,6 +1421,30 @@ All three P0s are accepted and are not already enforced. The planner splits any 
 
 4a may be claimed against the amended spec. 4b may not be claimed until that text is what gets implemented. This entry does not start 4a, 4b, or I2. No source change. No push.
 
+## 2026-11-08 - Viktor claims instrumentation slice I2
+
+Claim (one-source-writer rule): writer = Viktor; package = instrumentation slice I2 from the accepted design `0b7fd74` section 4 and section 9; branch = `viktor/instrumentation-i2`; base = `main` `a66c562bc5d84048359a08764f27c6dfed06cdbf`; tree state at claim = clean; file scope = `crates/core/src/net/h3.rs`, `crates/core/src/net/gauge.rs`, `crates/core/src/net/mod.rs`, `crates/core/src/net/stack.rs` (engine snapshot only), `crates/core/tests/common/dev_tls.rs` (QUIC certificate from the I1 CA), `crates/core/tests/h3_instrumentation.rs`, `dev-log.md`, and this note. I2 replaces the H3 connect-outside-lock race with one in-flight handshake per origin, records `quinn` `stable_id` at insert into `H3Pool`, and adds an internal H3 gauge that is `Known` or `Unknown`. The engine snapshot stays `Unavailable` because H1 and H2 are not instrumented. Out of scope: N1's connection budget (no cap, no denominator), H1/H2 numbers, the GUI, slices I3–I5, and PR 4 (4a stays queued). Production trust is unchanged: `H3Pool::new` still uses `tuned_client_config`, and the harness CA stays in the test binary. Viktor is the sole source writer. Darius reviews when the slice lands. No push.
+
+## 2026-11-08 - Viktor: instrumentation I2 ready for review
+
+Branch `viktor/instrumentation-i2`. Base `main` `a66c562bc5d84048359a08764f27c6dfed06cdbf`. Claim `4bbfee3`. One in-flight handshake per origin key. The dial runs outside the pool lock. Success inserts the connection only when that key is still empty, and `quinn::Connection::stable_id` is copied onto the map entry in that insert. A duplicate handshake is closed and is not inserted. Failure, cancellation, and `close_all` remove the flight and leave no id. `H3Pool::connection_gauge` is `Known` after `try_lock` succeeds and `Unknown` when the lock is busy. `pooled_connections()` still returns 0 on a busy lock; the new gauge does not. `NetStack::engine_connections` passes `Unknown` for H1 and H2, so the process total is `Unavailable` (`active()` and `protocols()` are `None`). No cap, no denominator, no H1/H2 counts, no GUI, no I3–I5, no PR 4.
+
+`H3Pool::with_client_config` is the test seam. `H3Pool::new` still calls `tls::tuned_client_config`, and `NetStack` does not call `with_client_config`. The QUIC certificate is the I1 `HarnessCa` plus a `localhost` DNS SAN so SNI can match; the CA is still generated in the test process. `HarnessCa` is absent from `crates/core/src`.
+
+Use-axis boundary, not a stop-rule break: I3 owns in-use and draining. Until then a pooled id has no in-use record, so `Known.active` is 0 and `Known.idle` equals `pooled`. The I2 tests assert `pooled` and `connecting`, not active/idle during a live body.
+
+Tests, `--locked --offline`, exit 0:
+- `cargo test -p udm-core`: 138 passed, 0 failed, 1 ignored (`campaign_actor`).
+- `cargo test --workspace`: 140 passed, 0 failed, 1 ignored.
+
+The four I2 cases:
+- `parallel_misses_open_one_quic_connection`: two callers blocked on one barrier. The harness counted 1 accepted QUIC connection and 2 HTTP/3 requests. Both responses carry the same `connection_id`, and that id is the only recorded id.
+- `eight_streams_share_one_stable_id`: eight concurrent requests, 1 accepted QUIC connection, 8 requests, one recorded `stable_id`.
+- `failed_handshake_records_no_stable_id`: the client trusts one harness CA and the server presents another. Two sequential dials both fail. The gauge is `Known { pooled: 0, connecting: 0 }` and the id list is empty. The server counted 2 failed handshakes, so the flight slot was cleared and the second dial was a new handshake.
+- `gauge_is_unknown_while_the_pool_lock_is_held`: the unit test holds the pool mutex. `connection_gauge` is `Unknown` and `recorded_stable_ids` is `Unknown`. `pooled_connections()` is 0 on that same hold. After the lock is released, an empty pool is `Known` with `pooled: 0`.
+
+Left for I3: the H3 use-axis ends at network terminal, not at `ActiveRequest`. Held body: 8 streams, `active = 1`, `active_requests = 8`. After network EOF, stall the flush: in-use 0 while `active_requests > 0`. Cancel drops in-use without waiting out `stall_timeout`. GOAWAY sets `draining`, does not add it into `active`, and a new request does not reuse that id. Two tasks on one connection: global `active = 1`. H3 failure then H1/H2 still leaves the engine snapshot `Unavailable`. No `Ready` total. Darius reviews. No push.
+
 ## 2026-11-08 - Darius independent review of instrumentation slice I2 (a7b1a3a): ALL PASS
 Independent Windows native QA review of Viktor's instrumentation slice I2 on branch `viktor/instrumentation-i2` (claim `4bbfee3`, implementation `a7b1a3a`, base `main` `a66c562`).
 Report: `review-artifacts/darius-review-instrumentation-i2-2026-11-08.md` (registered in cleanup manifest).
