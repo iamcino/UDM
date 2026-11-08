@@ -1381,3 +1381,11 @@ Report: `review-artifacts/darius-review-campaign-knobs-2026-11-08.md` (registere
 4. Reporting & Name Resolution (PASS): `complete()` failure (tested under `Fail` policy with existing destination) prints structured `FinalizeRejected` with conflict error and exits 0 instead of panicking. `UniqueSuffix` successfully resolves and emits `FinalizeComplete` with `payload (1).bin` and cleanly recovers. Corrupted digests (`Wrong`, `WrongSha256`) fail recovery to `TaskState::Failed`.
 5. Suite Health (PASS): `cargo test -p udm-core` 127 passed, 1 ignored (`campaign_actor`), 0 failed, exit code 0.
 Verdict: ALL PASS (5/5 gates). Working tree clean on local main; no push (Garen relays).
+
+## 2026-11-08 - Owner decisions on the overnight report (Cino, relayed by Garen)
+
+1. Instrumentation design (0b7fd74): ACCEPTED as drafted. Viktor may claim source slices I1-I5 in order. The N1 connection budget remains deferred - the slices add no cap and no denominator.
+2. stopped() vs Failed: stopped() must NOT overwrite Failed. Failed is sticky; pause and shutdown must not hide a definitive error; cancel and remove still win; retry is the way out of Failed. To be implemented in the PR 4 slice 4a state matrix.
+3. Resume cost: CONFIRMED. Without a strong ETag, coverage cannot bind; the next run discards the partial and restarts at offset 0.
+4. Schema: stays 2. No bump to 3; older schema-2 binaries are not locked out by this work.
+5. PR 4 sequencing unchanged: the Qwen rebuttal loop must be archived before slice 4b merges; slice 4a lands before 4b.
