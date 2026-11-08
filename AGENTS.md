@@ -68,7 +68,7 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
 
 - Rust: idiomatic, `thiserror` errors, `tracing` logs; no `unwrap()` outside
   tests; comments explain *why*, especially around Windows/Slint quirks.
-- Slint 1.6 traps (learned the hard way): hidden (`visible: false`) children
+- Slint 1.18.1 traps (learned the hard way): hidden (`visible: false`) children
   keep their layout slot — use `if` conditionals or collapse `width`;
   conditional elements cannot carry names and ignore `horizontal-stretch`;
   `ListView` has no `spacing` property.
