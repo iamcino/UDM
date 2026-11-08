@@ -534,6 +534,47 @@ async fn goaway_drains_the_id_and_refuses_a_new_request() -> Result<(), String> 
     Ok(())
 }
 
+/// The two `Display` sentences `peer_refused_new_request` still matches, taken
+/// from the pinned h3 0.0.8 rather than typed in by hand.
+///
+/// `RemoteClosing` cannot be named, and `StreamError::ConnectionError` is a
+/// private tuple variant, so those two refusals are still recognised by text.
+/// A later h3 that rewords either sentence fails this test instead of letting
+/// GOAWAY draining miss the refusal.
+#[tokio::test]
+async fn pinned_h3_goaway_refusal_display_strings() -> Result<(), String> {
+    let closing = capture_remote_closing_display().await?;
+    let rejected = capture_rejected_connection_close_display().await?;
+    const REMOTE_CLOSING: &str = "Remote is closing the connection";
+    const REQUEST_REJECTED: &str =
+        "Connection error: Remote error: ApplicationClose: H3_REQUEST_REJECTED";
+    if closing != REMOTE_CLOSING {
+        return Err(format!(
+            "pinned h3 RemoteClosing Display is {closing:?}, want {REMOTE_CLOSING:?}"
+        ));
+    }
+    if rejected != REQUEST_REJECTED {
+        return Err(format!(
+            "pinned h3 connection-level H3_REQUEST_REJECTED Display is {rejected:?}, want {REQUEST_REJECTED:?}"
+        ));
+    }
+    let source = read_rel("crates/core/src/net/h3.rs")?;
+    let start = source
+        .find("fn peer_refused_new_request(")
+        .ok_or("missing peer_refused_new_request")?;
+    let rest = &source[start..];
+    let end = rest.find("\nfn ").unwrap_or(rest.len());
+    let matcher = &rest[..end];
+    for sentence in [REMOTE_CLOSING, "H3_REQUEST_REJECTED"] {
+        if !matcher.contains(&format!("\"{sentence}\"")) {
+            return Err(format!(
+                "peer_refused_new_request no longer matches the pinned sentence {sentence:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn two_tasks_on_one_connection_report_global_active_one() -> Result<(), String> {
     let rt = harness_runtime()?;
@@ -1032,6 +1073,169 @@ async fn wait_for_count(mut read: impl FnMut() -> usize, want: usize) -> usize {
         seen = read();
     }
     seen
+}
+
+/// GOAWAY the client driver has already applied. h3 0.0.8 returns this as
+/// `StreamError::RemoteClosing`, whose `Display` is the whole error text.
+async fn capture_remote_closing_display() -> Result<String, String> {
+    let ca = HarnessCa::generate()?;
+    let server = ca.spawn_h3_file(b"pin".to_vec(), true).await?;
+    let mut endpoint = quinn::Endpoint::client("0.0.0.0:0".parse().unwrap())
+        .map_err(|e| format!("endpoint: {e}"))?;
+    endpoint.set_default_client_config(ca.quic_client_config()?);
+    let quinn_conn = tokio::time::timeout(
+        Duration::from_secs(5),
+        endpoint
+            .connect(server.addr, "localhost")
+            .map_err(|e| format!("connect: {e}"))?,
+    )
+    .await
+    .map_err(|_| "quic handshake timed out".to_string())?
+    .map_err(|e| format!("quic handshake: {e}"))?;
+    let (mut driver, mut sender) = tokio::time::timeout(
+        Duration::from_secs(5),
+        h3::client::new(h3_quinn::Connection::new(quinn_conn)),
+    )
+    .await
+    .map_err(|_| "h3 handshake timed out".to_string())?
+    .map_err(|e| format!("h3 handshake: {e}"))?;
+    let drive = tokio::spawn(async move {
+        let _ = std::future::poll_fn(|cx| driver.poll_close(cx)).await;
+    });
+
+    let opened = http::Request::get("https://localhost/pin")
+        .body(())
+        .map_err(|e| format!("request: {e}"))?;
+    let mut stream = tokio::time::timeout(Duration::from_secs(5), sender.send_request(opened))
+        .await
+        .map_err(|_| "first request timed out".to_string())?
+        .map_err(|e| format!("first request: {e}"))?;
+    stream.finish().await.map_err(|e| format!("finish: {e}"))?;
+    tokio::time::timeout(Duration::from_secs(5), stream.recv_response())
+        .await
+        .map_err(|_| "response timed out".to_string())?
+        .map_err(|e| format!("response: {e}"))?;
+
+    server.goaway().await?;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut last = String::new();
+    while Instant::now() < deadline {
+        let late = http::Request::get("https://localhost/late")
+            .body(())
+            .map_err(|e| format!("request: {e}"))?;
+        match sender.send_request(late).await {
+            Ok(_) => {
+                drive.abort();
+                server.shutdown().await;
+                return Err("pinned h3 accepted a request after GOAWAY".to_string());
+            }
+            Err(err) => {
+                last = err.to_string();
+                if last == "Remote is closing the connection" {
+                    drive.abort();
+                    server.shutdown().await;
+                    return Ok(last);
+                }
+                // The server can reset the new stream before the client driver
+                // has applied GOAWAY. That reset is the typed code check.
+                if !last.contains("H3_REQUEST_REJECTED") {
+                    drive.abort();
+                    server.shutdown().await;
+                    return Err(format!(
+                        "pinned h3 GOAWAY produced {last:?} before RemoteClosing"
+                    ));
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+    }
+    drive.abort();
+    server.shutdown().await;
+    Err(format!(
+        "pinned h3 0.0.8 did not surface RemoteClosing within 3s (last error: {last:?})"
+    ))
+}
+
+/// QUIC application close with code `H3_REQUEST_REJECTED`. h3 wraps that as
+/// `StreamError::ConnectionError`, which this crate cannot match.
+async fn capture_rejected_connection_close_display() -> Result<String, String> {
+    let ca = HarnessCa::generate()?;
+    let endpoint = quinn::Endpoint::server(
+        ca.quic_server_config()?,
+        std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)),
+    )
+    .map_err(|e| format!("quic bind: {e}"))?;
+    let addr = endpoint
+        .local_addr()
+        .map_err(|e| format!("quic address: {e}"))?;
+    let (release, mut release_rx) = tokio::sync::watch::channel(false);
+    let server = tokio::spawn(async move {
+        let Some(incoming) = endpoint.accept().await else {
+            return;
+        };
+        let Ok(conn) = incoming.await else {
+            return;
+        };
+        if !*release_rx.borrow_and_update() {
+            let _ = release_rx.changed().await;
+        }
+        let Ok(code) = quinn::VarInt::from_u64(h3::error::Code::H3_REQUEST_REJECTED.value()) else {
+            return;
+        };
+        conn.close(code, b"rejected");
+        endpoint.wait_idle().await;
+    });
+
+    let mut client = quinn::Endpoint::client("0.0.0.0:0".parse().unwrap())
+        .map_err(|e| format!("client endpoint: {e}"))?;
+    client.set_default_client_config(ca.quic_client_config()?);
+    let quinn_conn = tokio::time::timeout(
+        Duration::from_secs(5),
+        client
+            .connect(addr, "localhost")
+            .map_err(|e| format!("connect: {e}"))?,
+    )
+    .await
+    .map_err(|_| "quic handshake timed out".to_string())?
+    .map_err(|e| format!("quic handshake: {e}"))?;
+    let (mut driver, mut sender) = tokio::time::timeout(
+        Duration::from_secs(5),
+        h3::client::new(h3_quinn::Connection::new(quinn_conn.clone())),
+    )
+    .await
+    .map_err(|_| "h3 handshake timed out".to_string())?
+    .map_err(|e| format!("h3 handshake: {e}"))?;
+    let drive = tokio::spawn(async move {
+        let _ = std::future::poll_fn(|cx| driver.poll_close(cx)).await;
+    });
+    let _ = release.send(true);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while quinn_conn.close_reason().is_none() && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let finish = async {
+        drive.abort();
+        client.close(quinn::VarInt::from_u32(0), b"pin client done");
+        let _ = tokio::time::timeout(Duration::from_secs(2), server).await;
+    };
+    if quinn_conn.close_reason().is_none() {
+        finish.await;
+        return Err("pinned peer did not close with H3_REQUEST_REJECTED".to_string());
+    }
+    let request = http::Request::get("https://localhost/rejected")
+        .body(())
+        .map_err(|e| format!("request: {e}"))?;
+    let captured = match tokio::time::timeout(Duration::from_secs(5), sender.send_request(request))
+        .await
+    {
+        Ok(Err(err)) => Ok(err.to_string()),
+        Ok(Ok(_)) => {
+            Err("pinned h3 accepted a request after H3_REQUEST_REJECTED close".to_string())
+        }
+        Err(_) => Err("pinned send_request timed out after H3_REQUEST_REJECTED close".to_string()),
+    };
+    finish.await;
+    captured
 }
 
 fn workspace_root() -> std::path::PathBuf {
