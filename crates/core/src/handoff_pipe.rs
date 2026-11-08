@@ -308,7 +308,7 @@ mod windows_impl {
         GetTokenInformation, TokenUser, SECURITY_ATTRIBUTES, TOKEN_QUERY,
         TOKEN_USER,
     };
-    use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
+    use windows_sys::Win32::Storage::FileSystem::{FlushFileBuffers, PIPE_ACCESS_DUPLEX};
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe,
         PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
@@ -444,6 +444,11 @@ mod windows_impl {
                     unsafe { std::fs::File::from_raw_handle(handle as _) };
                 handle_connection(&mut file, &coordinator, &secret);
                 unsafe {
+                    // Push the final reply (notably a pairing refusal)
+                    // to the client before disconnecting; disconnecting
+                    // with bytes in flight discards them (the client
+                    // would see ERROR_NO_DATA instead of the reply).
+                    FlushFileBuffers(file.as_raw_handle() as HANDLE);
                     DisconnectNamedPipe(file.as_raw_handle() as HANDLE);
                 }
                 drop(file);
