@@ -1389,3 +1389,7 @@ Verdict: ALL PASS (5/5 gates). Working tree clean on local main; no push (Garen 
 3. Resume cost: CONFIRMED. Without a strong ETag, coverage cannot bind; the next run discards the partial and restarts at offset 0.
 4. Schema: stays 2. No bump to 3; older schema-2 binaries are not locked out by this work.
 5. PR 4 sequencing unchanged: the Qwen rebuttal loop must be archived before slice 4b merges; slice 4a lands before 4b.
+
+## 2026-11-08 - Viktor claims instrumentation slice I1
+
+Claim (one-source-writer rule): writer = Viktor; package = instrumentation slice I1, the dev-only rustls harness from the accepted design `0b7fd74` section 7 and section 9; branch = `viktor/instrumentation-i1`; base = `main` `4e7b2fd250cf3ddcc87e01069572a19cb558026e`; tree state at claim = clean; file scope = `crates/core/Cargo.toml` (dev-dependencies only), `Cargo.lock`, `crates/core/tests/common/mod.rs`, `crates/core/tests/common/dev_tls.rs`, `crates/core/tests/dev_tls_harness.rs`, and this note. The harness generates its CA in the test process and builds its own rustls client and server configs. Tests lock two facts: a production `Http12Client` rejects the harness server, and the harness client accepts it; `HarnessCa` stays out of `tls::client_config`, `Http12Client::new`, and `H3Pool::new`. Out of scope: gauges, the GUI, any edit to those three production builders, slices I2–I5, PR 4, and any connection cap or denominator. Viktor is the sole source writer. Darius reviews when the slice lands. No push.
