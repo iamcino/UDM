@@ -927,6 +927,33 @@ impl Engine {
         self.state.net.clone()
     }
 
+    /// Build an HTTP/3 pool on this engine's runtime and install it.
+    ///
+    /// [`EngineBuilder::build`] still calls [`NetStack::new`], which calls
+    /// [`crate::net::h3::H3Pool::new`] and trusts the operating-system roots.
+    /// A dev test passes a [`quinn::ClientConfig`] it built itself. This
+    /// method does not inspect that config's trust anchors.
+    pub fn install_h3_client_config(
+        &self,
+        client: quinn::ClientConfig,
+    ) -> Result<Arc<crate::net::h3::H3Pool>> {
+        let runtime = self.runtime.read();
+        let runtime = runtime.as_ref().ok_or_else(|| {
+            Error::Other("the engine runtime has stopped".to_string())
+        })?;
+        // Quinn's endpoint driver has to spawn on the runtime that will poll
+        // the connection. The test thread is not that runtime.
+        let _enter = runtime.enter();
+        let settings = self.settings();
+        let pool = Arc::new(crate::net::h3::H3Pool::with_client_config(
+            Duration::from_secs(settings.connect_timeout_secs),
+            &settings.user_agent,
+            client,
+        )?);
+        self.state.net.install_h3_pool(Arc::clone(&pool));
+        Ok(pool)
+    }
+
     pub fn settings(&self) -> Settings {
         self.state.settings()
     }

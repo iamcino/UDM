@@ -5,10 +5,15 @@
 //! that origin; later callers wait for it instead of dialing again. The
 //! handshake is not held across the pool lock, so a different origin is not
 //! stuck behind it. `stable_id` is stored only for the connection that is
-//! actually inserted.
+//! actually inserted. That id is in use only while an accepted request is
+//! still on the network. The count ends at body EOF, abort, error, or cancel,
+//! which is earlier than the tail flush `active_requests` still covers.
+//! GOAWAY marks the id draining: it takes no new request, and the draining
+//! flag is not added into `active`.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -37,12 +42,52 @@ struct Handshake {
     quinn: quinn::Connection,
 }
 
+/// Use-axis for one pooled id. The gauge reads these atomics; they are not a
+/// second connection count.
+struct ConnUse {
+    /// Accepted requests that have not reached a network terminal.
+    in_use: AtomicU64,
+    /// The peer will take no new request on this id (GOAWAY or equivalent).
+    draining: AtomicBool,
+}
+
 /// One origin's pooled connection, with the id recorded at insert.
 #[derive(Clone)]
 struct PooledConn {
     sender: H3Sender,
     quinn: quinn::Connection,
     stable_id: usize,
+    use_axis: Arc<ConnUse>,
+}
+
+/// One accepted request. Dropping it, or releasing it at EOF, ends that
+/// request's contribution to [`ConnUse::in_use`].
+struct RequestUse {
+    axis: Arc<ConnUse>,
+    released: AtomicBool,
+}
+
+impl RequestUse {
+    fn begin(axis: Arc<ConnUse>) -> Self {
+        axis.in_use.fetch_add(1, Ordering::AcqRel);
+        Self {
+            axis,
+            released: AtomicBool::new(false),
+        }
+    }
+
+    fn release(&self) {
+        if self.released.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        self.axis.in_use.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl Drop for RequestUse {
+    fn drop(&mut self) {
+        self.release();
+    }
 }
 
 /// Waiters blocked on the single in-flight handshake for one origin.
@@ -189,23 +234,52 @@ impl H3Pool {
     /// H3 membership sample.
     ///
     /// A busy pool lock is [`ProtocolGauge::Unknown`], never a zero `Known`
-    /// sample. `active`, `idle`, and `draining` describe the use-axis, which
-    /// is not counted yet: a member with no in-use record is idle, and
-    /// `active` stays 0. `pooled` and `connecting` are the membership this
-    /// slice can see.
+    /// sample. `active` is the pooled ids whose in-use count is greater than
+    /// zero, including a draining id that still has an accepted request on
+    /// the network. `idle` is pooled, in-use zero, and not draining. `draining`
+    /// is the flag count: it overlaps `active` and is not added into it.
+    /// `active + idle` is at most `pooled`.
     pub fn connection_gauge(&self) -> ProtocolGauge {
         let Ok(state) = self.state.try_lock() else {
             return ProtocolGauge::Unknown;
         };
+        let mut active = 0u64;
+        let mut idle = 0u64;
+        let mut draining = 0u64;
+        for conn in state.conns.values() {
+            let in_use = conn.use_axis.in_use.load(Ordering::Acquire);
+            let is_draining = conn.use_axis.draining.load(Ordering::Acquire);
+            if is_draining {
+                draining = draining.saturating_add(1);
+            }
+            if in_use > 0 {
+                active = active.saturating_add(1);
+            } else if !is_draining {
+                idle = idle.saturating_add(1);
+            }
+        }
         let pooled = state.conns.len() as u64;
         let connecting = state.flights.len() as u64;
         ProtocolGauge::Known {
-            active: 0,
-            idle: pooled,
+            active,
+            idle,
             connecting,
-            draining: 0,
+            draining,
             pooled,
         }
+    }
+
+    /// Accepted requests on pooled connections that have not reached a network
+    /// terminal. `None` when the pool lock is busy. That is not zero.
+    pub fn in_use_requests(&self) -> Option<u64> {
+        let state = self.state.try_lock().ok()?;
+        Some(
+            state
+                .conns
+                .values()
+                .map(|conn| conn.use_axis.in_use.load(Ordering::Acquire))
+                .fold(0u64, u64::saturating_add),
+        )
     }
 
     /// Ids recorded at insert. `Unknown` when the pool lock could not be read.
@@ -239,38 +313,66 @@ impl H3Pool {
         }
         let port = url.port_or_known_default().unwrap_or(443);
 
+        let key = origin_key(&host, port);
         let conn = self.connection(&host, port).await?;
         let connection_id = conn.stable_id;
+        let use_axis = Arc::clone(&conn.use_axis);
         let mut sender = conn.sender.clone();
 
         let request = build_request(spec, &self.user_agent)?;
-        let mut stream = tokio::time::timeout(self.request_timeout, sender.send_request(request))
+        let send_result = tokio::time::timeout(self.request_timeout, sender.send_request(request))
             .await
             .map_err(|_| Error::Timeout {
                 secs: self.request_timeout.as_secs(),
-            })?
-            .map_err(|e| Error::Http3(format!("cannot open HTTP/3 stream: {e}")))?;
+            })?;
+        let mut stream = match send_result {
+            Ok(stream) => stream,
+            Err(err) if peer_refused_new_request(&err) => {
+                // GOAWAY was observed before a new stream was accepted.
+                self.mark_draining(&key).await;
+                return Err(draining_refusal(connection_id));
+            }
+            Err(err) => {
+                return Err(Error::Http3(format!("cannot open HTTP/3 stream: {err}")));
+            }
+        };
+
+        // Accepted: send_request returned a stream. In-use starts here and
+        // ends at the network terminal, not at the caller's tail flush.
+        let use_guard = RequestUse::begin(use_axis);
 
         // No request body for GET/HEAD.
-        stream
-            .finish()
-            .await
-            .map_err(|e| Error::Http3(format!("cannot finish HTTP/3 stream: {e}")))?;
+        if let Err(err) = stream.finish().await {
+            drop(use_guard);
+            if peer_refused_new_request(&err) {
+                self.mark_draining(&key).await;
+                return Err(draining_refusal(connection_id));
+            }
+            return Err(Error::Http3(format!("cannot finish HTTP/3 stream: {err}")));
+        }
 
-        let response = tokio::time::timeout(self.request_timeout, stream.recv_response())
-            .await
-            .map_err(|_| Error::Timeout {
-                secs: self.request_timeout.as_secs(),
-            })?
-            .map_err(|e| Error::Http3(format!("no HTTP/3 response: {e}")))?;
+        let response =
+            match tokio::time::timeout(self.request_timeout, stream.recv_response()).await {
+                Err(_) => {
+                    return Err(Error::Timeout {
+                        secs: self.request_timeout.as_secs(),
+                    });
+                }
+                Ok(Err(err)) if peer_refused_new_request(&err) => {
+                    drop(use_guard);
+                    self.mark_draining(&key).await;
+                    return Err(draining_refusal(connection_id));
+                }
+                Ok(Err(err)) => {
+                    return Err(Error::Http3(format!("no HTTP/3 response: {err}")));
+                }
+                Ok(Ok(response)) => response,
+            };
 
         // The connection is only healthy if the driver is still running.
         if let Some(reason) = conn.quinn.close_reason() {
-            self.state
-                .lock()
-                .await
-                .conns
-                .remove(&origin_key(&host, port));
+            drop(use_guard);
+            self.state.lock().await.conns.remove(&key);
             return Err(Error::Http3(format!("QUIC connection closed: {reason}")));
         }
 
@@ -279,6 +381,8 @@ impl H3Pool {
             headers: response.headers().clone(),
             connection_id,
             stream,
+            use_guard,
+            network_done: false,
         })
     }
 
@@ -288,6 +392,13 @@ impl H3Pool {
         let mut state = self.state.lock().await;
         if let Some(conn) = state.conns.get(&key) {
             if conn.quinn.close_reason().is_none() {
+                if conn.use_axis.draining.load(Ordering::Acquire) {
+                    // The id stays pooled so the gauge can report draining.
+                    // A replacement handshake would be a different id; this
+                    // request does not get that one either.
+                    let stable_id = conn.stable_id;
+                    return Err(draining_refusal(stable_id));
+                }
                 return Ok(conn.clone());
             }
         }
@@ -356,6 +467,10 @@ impl H3Pool {
                         sender: hs.sender,
                         quinn: hs.quinn,
                         stable_id,
+                        use_axis: Arc::new(ConnUse {
+                            in_use: AtomicU64::new(0),
+                            draining: AtomicBool::new(false),
+                        }),
                     };
                     state.conns.insert(key.to_string(), pooled.clone());
                     pooled
@@ -444,6 +559,28 @@ impl H3Pool {
             }
         }
     }
+
+    async fn mark_draining(&self, key: &str) {
+        let state = self.state.lock().await;
+        if let Some(conn) = state.conns.get(key) {
+            conn.use_axis.draining.store(true, Ordering::Release);
+        }
+    }
+}
+
+fn draining_refusal(stable_id: usize) -> Error {
+    Error::Http3(format!(
+        "HTTP/3 connection {stable_id} is draining and will not take a new request"
+    ))
+}
+
+/// GOAWAY, or the server reset a stream it will not accept after GOAWAY.
+///
+/// `h3` 0.0.8 marks those variants `non_exhaustive`, so this crate cannot
+/// match them. The `Display` text is the signal the crate actually publishes.
+fn peer_refused_new_request(err: &h3::error::StreamError) -> bool {
+    let text = err.to_string();
+    text.contains("Remote is closing the connection") || text.contains("H3_REQUEST_REJECTED")
 }
 
 async fn await_shared(
@@ -465,6 +602,10 @@ pub struct H3Response {
     /// `stable_id` stored when this connection was inserted into the pool.
     pub connection_id: usize,
     stream: H3Stream,
+    use_guard: RequestUse,
+    /// Set once the response has reached a network terminal, so a later drop
+    /// does not send a second STOP_SENDING after a clean EOF.
+    network_done: bool,
 }
 
 impl std::fmt::Debug for H3Response {
@@ -478,6 +619,9 @@ impl std::fmt::Debug for H3Response {
 
 impl H3Response {
     /// Next body chunk, or `None` at the end of the stream.
+    ///
+    /// `None` and a read error are network terminals: in-use ends here, even
+    /// if the caller still holds this response across a later local flush.
     pub async fn chunk(&mut self) -> Result<Option<Bytes>> {
         match self.stream.recv_data().await {
             Ok(Some(mut buf)) => {
@@ -488,14 +632,40 @@ impl H3Response {
                     Ok(Some(buf.copy_to_bytes(len)))
                 }
             }
-            Ok(None) => Ok(None),
-            Err(e) => Err(Error::Http3(format!("HTTP/3 body read failed: {e}"))),
+            Ok(None) => {
+                self.finish_network(false);
+                Ok(None)
+            }
+            Err(e) => {
+                self.finish_network(true);
+                Err(Error::Http3(format!("HTTP/3 body read failed: {e}")))
+            }
         }
     }
 
     /// Stop the transfer (used when we only wanted the headers, or on cancel).
+    ///
+    /// This is a network terminal. It does not wait for a stall timer.
     pub fn abort(&mut self) {
-        self.stream.stop_sending(h3::error::Code::H3_NO_ERROR);
+        self.finish_network(true);
+    }
+
+    fn finish_network(&mut self, stop_sending: bool) {
+        if !self.network_done {
+            self.network_done = true;
+            if stop_sending {
+                self.stream.stop_sending(h3::error::Code::H3_NO_ERROR);
+            }
+        }
+        self.use_guard.release();
+    }
+}
+
+impl Drop for H3Response {
+    fn drop(&mut self) {
+        // Cancel and drop are network terminals too. A clean EOF has already
+        // set `network_done`, so this does not reset a finished stream.
+        self.finish_network(true);
     }
 }
 

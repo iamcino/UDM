@@ -746,6 +746,9 @@ async fn run_segment(
     // Flushed means the OS has accepted the write, not power-loss durability.
     let mut flushed: u64 = done;
     let mut buffered_bytes: usize = 0;
+    // EOF is the network terminal. Cancel is too, but it must not be mistaken
+    // for a body the caller still has to flush before dropping in-use.
+    let mut network_eof = false;
     const MAX_UNFLUSHED_BYTES: usize = 1024 * 1024;
 
     loop {
@@ -764,7 +767,10 @@ async fn run_segment(
                     secs: stall.as_secs(),
                 })??,
         };
-        let Some(chunk) = chunk else { break };
+        let Some(chunk) = chunk else {
+            network_eof = true;
+            break;
+        };
         if chunk.is_empty() {
             continue;
         }
@@ -815,6 +821,20 @@ async fn run_segment(
         }
     }
 
+    // Network terminal is this drop, not the tail flush below and not the
+    // `ActiveRequest` guard, which stays alive across that flush. Cancel
+    // takes the same drop, so in-use does not wait out `stall` or the write.
+    opened.body.end_network();
+    if network_eof && !token.is_cancelled() {
+        if let Some(gate) = ctx.state.net.tail_flush_gate() {
+            tokio::select! {
+                biased;
+                _ = token.cancelled() => {}
+                _ = gate.wait_for_release() => {}
+            }
+        }
+    }
+
     // Flush any remaining buffered data before exiting the transfer loop.
     if buffered_bytes > 0 {
         file.flush()
@@ -832,7 +852,9 @@ async fn run_segment(
     }
 
     drop(file);
-    opened.body.abort();
+    // Already ended on EOF and on cancel. A path that left the body open
+    // still ends it before `ActiveRequest` drops.
+    opened.body.end_network();
     drop(active_request);
 
     if token.is_cancelled() {
