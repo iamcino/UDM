@@ -799,3 +799,62 @@ impl Coordinator {
         Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
     }
 }
+
+impl Coordinator {
+    /// Whether `caller` is on this coordinator's allow-list. The pipe
+    /// transport checks this during the pairing handshake; a request
+    /// payload never carries a caller (freeze section 6).
+    pub fn caller_allowed(&self, caller: &str) -> bool {
+        self.allowed_callers.iter().any(|c| c == caller)
+    }
+}
+
+/// Generate a fresh 256-bit pairing secret (hex, 64 chars). Entropy comes
+/// from the OS-seeded `RandomState` keys (std draws them from the OS RNG),
+/// stretched through SHA-256 with the current time and process id. The
+/// coordinator side writes the secret into the pairing file at startup and
+/// replaces it on every start; the host re-reads the file per connection,
+/// so a coordinator restart heals without re-registration.
+pub fn generate_pairing_secret() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    let mut material = String::new();
+    for _ in 0..4 {
+        let state = RandomState::new();
+        let mut h1 = state.build_hasher();
+        h1.write_u64(util::now_millis() as u64);
+        let a = h1.finish();
+        let mut h2 = state.build_hasher();
+        h2.write_u32(std::process::id());
+        let b = h2.finish();
+        material.push_str(&format!("{a:016x}{b:016x}"));
+    }
+    let digest = Sha256::digest(material.as_bytes());
+    let mut out = String::with_capacity(64);
+    for byte in digest.iter() {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+/// Read the registered caller list (`<data>/handoff/callers.json`, written
+/// by `udm-host --register`) - the coordinator's allow-list source. A
+/// missing or malformed file means no callers.
+pub fn read_callers(paths: &crate::Paths) -> Vec<String> {
+    let path = paths.root.join("handoff").join("callers.json");
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    value
+        .get("callers")
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
