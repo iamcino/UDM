@@ -127,9 +127,13 @@ impl ProbeInfo {
         net::headers_to_vec(&self.headers)
     }
 
-    /// A validator usable as `If-Range` (ETag preferred).
+    /// Strong ETag for `If-Range`, or nothing.
+    ///
+    /// A weak tag is not a validator this engine will send. `Last-Modified`
+    /// is not either: the field stays on the probe as a hint and is never
+    /// copied into this return value.
     pub fn validator(&self) -> Option<String> {
-        self.etag.clone().or_else(|| self.last_modified.clone())
+        self.etag.as_deref().and_then(net::strong_etag).map(str::to_string)
     }
 
     fn from_headers(
@@ -241,7 +245,7 @@ impl Opened {
         self.status == 206
     }
 
-    /// `416 Range Not Satisfiable` - usually means "you already have it all".
+    /// `416 Range Not Satisfiable`. This is not proof the local file is complete.
     pub fn is_range_not_satisfiable(&self) -> bool {
         self.status == 416
     }
@@ -377,6 +381,20 @@ impl NetStack {
     /// built. This function does not know that pool's trust anchors.
     pub fn install_h3_pool(&self, pool: Arc<H3Pool>) {
         *self.inner.h3.write() = Some(pool);
+    }
+
+    /// Trust one extra DER root on the HTTP/1.1 and HTTP/2 client.
+    ///
+    /// The operating-system roots stay. Production never calls this, and it
+    /// does not install that root into the QUIC pool. A test that needs
+    /// HTTP/3 trust still uses [`Self::install_h3_pool`].
+    #[doc(hidden)]
+    pub fn install_test_root_der(&self, der: &[u8]) -> Result<()> {
+        let settings = self.settings();
+        self.inner
+            .http
+            .write()
+            .install_extra_root_der(&settings, der)
     }
 
     /// Hold the next tail flush until [`TailFlushGate::release`].
@@ -863,6 +881,40 @@ mod tests {
     fn stack() -> NetStack {
         let settings = Settings::default();
         NetStack::new(&settings, Arc::new(MemAltSvc::new())).unwrap()
+    }
+
+    #[test]
+    fn if_range_validator_is_a_strong_etag_or_nothing() {
+        let mut headers = HeaderMap::new();
+        headers.insert(http::header::ETAG, "W/\"abc\"".parse().unwrap());
+        headers.insert(
+            http::header::LAST_MODIFIED,
+            "Wed, 21 Oct 2015 07:28:00 GMT".parse().unwrap(),
+        );
+        let weak = ProbeInfo::from_headers(
+            &headers,
+            200,
+            "http://h/a",
+            "http://h/a".into(),
+            TransportKind::Http11,
+        );
+        assert!(weak.validator().is_none());
+        assert!(weak.last_modified.is_some());
+
+        let mut headers = HeaderMap::new();
+        headers.insert(http::header::ETAG, "\"abc\"".parse().unwrap());
+        headers.insert(
+            http::header::LAST_MODIFIED,
+            "Wed, 21 Oct 2015 07:28:00 GMT".parse().unwrap(),
+        );
+        let strong = ProbeInfo::from_headers(
+            &headers,
+            200,
+            "http://h/a",
+            "http://h/a".into(),
+            TransportKind::Http11,
+        );
+        assert_eq!(strong.validator().as_deref(), Some("\"abc\""));
     }
 
     #[test]

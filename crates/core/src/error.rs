@@ -30,6 +30,12 @@ pub enum Error {
     #[error("server reports the file is already fully downloaded (HTTP 416)")]
     RangeNotSatisfiable,
 
+    /// The origin sent a content coding other than identity. Ranged bytes
+    /// would be the decoded body, which this engine does not store. The
+    /// failure is terminal: a restart would see the same coding.
+    #[error("the server encoded the body; this engine will not store a ranged decoded body")]
+    UnsupportedCoding,
+
     #[error("invalid download response: {0}")]
     InvalidResponse(String),
 
@@ -141,6 +147,8 @@ impl Error {
                 | Error::UnsupportedScheme(_)
                 | Error::RemoteChanged
                 | Error::RangeIgnored
+                | Error::RangeNotSatisfiable
+                | Error::UnsupportedCoding
                 | Error::InvalidResponse(_)
                 | Error::ChecksumMismatch { .. }
                 | Error::Conflict(_)

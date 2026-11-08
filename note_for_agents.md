@@ -1639,6 +1639,48 @@ Verdict: ALL PASS (5/5 gates; 3 Informational findings). Schema freeze ready for
 
 Cino accepts `review-artifacts/zed-ipc-handoff-freeze-2026-11-08.md` (Zed, document `cc4356c`, merged to `main` in `c73cca1`) as the FROZEN browser-handoff contract, following Viktor invariant read (INVARIANTS HOLD) and Darius design review (ALL PASS 5/5, 0 blockers, 3 SEV-3 informational findings). The two reserved questions remain OPEN for the G5 cycle: the lease expiry duration, and whether a lost commit is presented as an engine task row or a dedicated recovery surface. The three SEV-3 findings (bounded tombstone compaction policy; wire discriminator and canonical hash declaration; named-pipe endpoint naming) are assigned to the G5 design handoff. Acceptance does not itself open G4 or G5: Garen claims those packages one at a time under the standing source-ownership rules. Recorded by Garen from Cino decision in chat, 2026-11-08.
 
+## 2026-11-08 - Viktor claims Usagi PR 4 slice 4b
+
+Claim (one-source-writer rule): writer = Viktor; package = Usagi PR 4 slice 4b, the representation gates in the amended spec `review-artifacts/viktor-usagi-pr4-representation-spec-2026-11-08.md` (Qwen disposition amendments in `a66c562`; rebuttal archived). Branch = `viktor/usagi-pr4-4b`; base = `main` `86604c8662d920f587b1302a2f540e06fc741ab0` (`86604c8`, Cino's freeze-acceptance; slice 4a is already on this main via `e29b16d`); tree state at claim = clean. Viktor is the sole source writer.
+
+File scope: `crates/core/src/store/records.rs` (`RepresentationBound`, `representation_restarts`, serde default, schema stays 2); `crates/core/src/engine/task.rs` (single-segment unbound plan, match rules, `If-Range`, encoding gate, 416 classifier, mismatch restart, legacy discard); `crates/core/src/engine/mod.rs` (`TaskCell::persist_epoch` and the four savers; explicit Retry zeroes `representation_restarts` in the same write as `attempts`); `crates/core/src/error.rs` (terminal unsupported-coding error); `crates/core/src/net/mod.rs` and `crates/core/src/net/stack.rs` (strong-ETag-only validator, `Content-Encoding` and `Vary` reads); `crates/core/tests/representation_gates.rs` (new fixtures); existing engine tests only where an assertion encodes the pre-4b `If-Range`, 416, or multi-segment behaviour this slice replaces; `dev-log.md` and this note.
+
+In scope: the bound tuple (`final_url`, verbatim strong ETag, `total_size` with `None` as identity, `header_scope` locked to `none`, the `Vary` rule, GET, segment-response `Content-Encoding`); `If-Range` is the strong ETag or nothing; P0-1 one segment and one worker with no strong ETag before the plan; P0-2 `persist_epoch` (record and segment locks together, retry when the epoch moves, delete the partial only after the cleared snapshot is durable); P0-3 one `representation_restarts` per task, explicit Retry zeroes it; A2 `None → Some` only before any flushed byte; A6 non-identity coding is terminal and does not restart; section 4 deletes the 416 `done >= len` success arm and the five `run_segment` cases run end to end; a mismatch takes the existing one-shot path and spends the task budget, not the network budget; legacy `none` with progress restarts once from offset 0 and a stored strong ETag is not a retroactive bound; E4 partial-cancel coverage fixture.
+
+Hard limits, closed: `SCHEMA_VERSION` stays 2; no multi-path; no PR 5 write permits; no persisting generation; no N2/N3; no IPC or updater work; no package rename; no GUI changes. No push. Darius reviews when Garen relays.
+
+## 2026-11-08 - Viktor: Usagi PR 4 slice 4b ready for review
+
+Branch `viktor/usagi-pr4-4b`, base `main` `86604c8`, claim `ac8d299`. Implementation is the commit that follows this note. Not pushed. Darius reviews when Garen relays. The Qwen loop for PR 4 stays archived.
+
+`SCHEMA_VERSION` stays 2. `RepresentationBound` and `representation_restarts` are optional/defaulted on `TaskRecord`. `header_scope` is the literal `none`. `persist_epoch` lives on the live `TaskCell` and is not stored. A legacy row with `representation_bound: none` and flushed progress is discarded once from offset 0; that discard does not spend `representation_restarts`, so the next unbound run discards again instead of failing. A stored strong ETag is not a retroactive bound. A representation mismatch still publishes one `attempts` increment when it becomes the terminal `Failed`; it does not schedule another network try. With `max_retries = 0` the first mismatch still completes.
+
+Fixtures:
+
+- P0-1: `unbound_accept_ranges_plans_one_segment_and_one_worker`
+- P0-2: `persist_epoch_retry_does_not_commit_the_pre_clear_pair`, `partial_is_deleted_only_after_the_clear_is_durable`
+- P0-3: `first_mismatch_restarts_once_and_does_not_use_the_network_budget`, `second_mismatch_fails_without_another_restart`, `resume_does_not_zero_representation_restarts_and_retry_does`
+- A1: `quote_only_etag_difference_is_a_mismatch`, `etag_difference_names_quote_only_and_weak_prefix`
+- A2: `none_to_some_before_any_flushed_byte_upgrades`, `none_to_some_after_a_flushed_byte_restarts`
+- A3: `query_in_the_final_url_is_part_of_the_bound`, `url_for_log_strips_the_query`
+- A5: `bound_partial_resumes_only_the_flushed_range` (server `Content-Type` differs from the stored hint)
+- A6: `gzip_on_the_segment_response_is_terminal`
+- If-Range: `weak_etag_and_last_modified_are_not_if_range`, `if_range_validator_is_a_strong_etag_or_nothing`
+- Vary: `vary_user_agent_does_not_bind`
+- Section 4 / C3, through `run_segment`: `run_segment_416_unbound_done_does_not_finish`, `run_segment_416_matching_bound_skips_the_network`, `run_segment_416_bound_mismatch_does_not_finish`, `run_segment_416_without_a_usable_total_is_not_a_restart`, `run_segment_416_short_segment_with_matching_total_is_not_a_restart`, `run_segment_416_shortened_resource_is_a_mismatch`, plus `classify_416_done_ge_len_is_not_finished`
+- HTTP 200 at a non-zero offset: `http_200_at_a_nonzero_offset_writes_nothing`
+- 206 wrong start: `partial_206_wrong_start_writes_nothing`
+- Legacy: `legacy_none_restarts_from_zero_despite_a_stored_etag`
+- E4: `cancel_after_flushed_bytes_resumes_and_matches_hash`
+- H3 to H2 fallback, same bound, counter not zeroed: `h3_fallback_keeps_the_bound_and_the_partial`
+- Schema: `schema_version_stays_2`
+
+The private `run_segment` cases live in `crates/core/src/engine/representation_tests.rs`. The public cases live in `crates/core/tests/representation_gates.rs`.
+
+`cargo test -p udm-core --locked --offline -- --test-threads=8` exit 0: 195 passed, 0 failed, 1 ignored (`campaign_actor`). `cargo test --workspace --locked --offline -- --test-threads=8` exit 0: 197 passed, 0 failed, 1 ignored. One earlier core run timed out `h3_instrumentation::held_body_eight_streams_are_one_active_connection` under load; the isolated rerun passed in 0.16s, and both official runs above include it green. CLI: `udm-cli --data-dir <temp> --log error get http://127.0.0.1:<port>/payload.bin -d <temp> -o payload.bin --hash sha256:fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3 --transport no-h3 -s 1 -q` exit 0, 65536 bytes of `0x42`, digest matches. That digest is SHA-256 of 65536 `0x42` bytes. The older `75eab23a…` figure is a different payload.
+
+Deviations from the claim file list, both test seams: `crates/core/src/store/mod.rs` arms a one-shot save observer (production leaves it unset; a poisoned mutex uses `into_inner`); `crates/core/src/net/http12.rs` plus `NetStack::install_test_root_der` install one extra root on the HTTP/1.1 client so the H3-fallback fixture can finish TLS. `rebuild()` drops that root. The OS trust store and the QUIC pool are unchanged. `integrity_boundaries.rs` and `regression_integrity.rs` now either expect the legacy discard or install a real bound, because they previously asserted that unbound progress resumes from the old offset.
+
 ## 2026-11-08 - Darius independent review of Usagi PR 4 slice 4b (d6c6acf): ALL PASS
 Independent Windows native QA review of Viktor's Usagi PR 4 slice 4b on branch `viktor/usagi-pr4-4b` (claim `ac8d299`, implementation `d6c6acf`, base `main` `86604c8`).
 Report: `review-artifacts/darius-review-pr4-slice-4b-2026-11-08.md` (registered in cleanup manifest).

@@ -51,14 +51,68 @@ pub fn accepts_ranges(headers: &HeaderMap) -> bool {
     }
 }
 
-/// Strong or weak ETag, exactly as sent (kept verbatim for `If-Range`).
+/// ETag exactly as sent, weak prefix included. Callers that build `If-Range`
+/// keep only a strong tag; see [`strong_etag`].
 pub fn etag(headers: &HeaderMap) -> Option<String> {
     header_str(headers, &ETAG)
 }
 
-/// `Last-Modified` verbatim (used for `If-Range` when there is no ETag).
+/// `Last-Modified` verbatim. It stays a stored hint. It is not an `If-Range`
+/// validator: a clock value is not a representation identity.
 pub fn last_modified(headers: &HeaderMap) -> Option<String> {
     header_str(headers, &LAST_MODIFIED)
+}
+
+pub fn content_encoding(headers: &HeaderMap) -> Option<String> {
+    header_str(headers, &http::header::CONTENT_ENCODING)
+}
+
+pub fn vary(headers: &HeaderMap) -> Option<String> {
+    header_str(headers, &http::header::VARY)
+}
+
+/// RFC 9110 weak indicator: the two octets `W/`. Anything else, including a
+/// different quote style, is not rewritten into a strong tag.
+pub fn is_weak_etag(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.len() >= 2 && trimmed.as_bytes()[0] == b'W' && trimmed.as_bytes()[1] == b'/'
+}
+
+/// The bytes that may be stored as `If-Range` or as a representation bound.
+/// A weak tag returns `None`. The strong tag is returned verbatim, not
+/// canonicalized.
+pub fn strong_etag(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || is_weak_etag(trimmed) {
+        None
+    } else {
+        Some(trimmed)
+    }
+}
+
+/// `Content-Encoding` absent, empty, or only `identity` (possibly repeated).
+/// Any other coding, including `gzip` beside `identity`, is not identity.
+pub fn content_coding_is_identity(value: Option<&str>) -> bool {
+    match value {
+        None => true,
+        Some(raw) => raw.split(',').all(|part| {
+            let part = part.trim();
+            part.is_empty() || part.eq_ignore_ascii_case("identity")
+        }),
+    }
+}
+
+/// `Vary` absent, empty, or listing only `Accept-Encoding` may bind with
+/// header scope `none`. Any other field, or `*`, may not.
+pub fn vary_allows_none_scope(value: Option<&str>) -> bool {
+    match value {
+        None => true,
+        Some(raw) => raw
+            .split(',')
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .all(|part| part.eq_ignore_ascii_case("accept-encoding")),
+    }
 }
 
 pub fn content_type(headers: &HeaderMap) -> Option<String> {
@@ -149,5 +203,29 @@ mod tests {
     fn headers_to_vec_is_sorted() {
         let v = headers_to_vec(&headers(&[("z", "1"), ("a", "2")]));
         assert_eq!(v[0].0, "a");
+    }
+
+    #[test]
+    fn strong_etag_rejects_a_weak_prefix_and_keeps_quotes() {
+        assert_eq!(strong_etag("\"abc\""), Some("\"abc\""));
+        assert_eq!(strong_etag(" W/\"abc\""), None);
+        assert!(is_weak_etag("W/\"abc\""));
+        assert!(!is_weak_etag("\"W/not-a-prefix\""));
+        assert_eq!(strong_etag(""), None);
+    }
+
+    #[test]
+    fn identity_coding_and_vary_scope() {
+        assert!(content_coding_is_identity(None));
+        assert!(content_coding_is_identity(Some("identity")));
+        assert!(content_coding_is_identity(Some("identity, identity")));
+        assert!(!content_coding_is_identity(Some("gzip")));
+        assert!(!content_coding_is_identity(Some("gzip, identity")));
+        assert!(vary_allows_none_scope(None));
+        assert!(vary_allows_none_scope(Some("")));
+        assert!(vary_allows_none_scope(Some("Accept-Encoding")));
+        assert!(vary_allows_none_scope(Some("accept-encoding, Accept-Encoding")));
+        assert!(!vary_allows_none_scope(Some("*")));
+        assert!(!vary_allows_none_scope(Some("Accept-Encoding, User-Agent")));
     }
 }

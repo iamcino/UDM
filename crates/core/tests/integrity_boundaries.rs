@@ -11,7 +11,7 @@ use udm_core::{
     config::Settings,
     engine::{AddRequest, Engine, EngineBuilder, TaskSnapshot},
     paths::Paths,
-    store::{SegmentState, Store, TaskRecord, TaskState},
+    store::{RepresentationBound, SegmentState, Store, TaskRecord, TaskState},
 };
 
 struct Reply {
@@ -34,6 +34,14 @@ fn head(size: usize) -> Reply {
     reply(
         "200 OK",
         &format!("Content-Length: {size}\r\nAccept-Ranges: bytes\r\n"),
+        b"",
+    )
+}
+
+fn head_bound(size: usize) -> Reply {
+    reply(
+        "200 OK",
+        &format!("Content-Length: {size}\r\nAccept-Ranges: bytes\r\nETag: \"v\"\r\n"),
         b"",
     )
 }
@@ -143,6 +151,29 @@ fn seed(root: &Path, url: &str, copies: usize) -> Vec<u64> {
     ids
 }
 
+/// Same partial as [`seed`], plus a strong-ETag bound so slice 4b may resume
+/// it. A stored ETag without this bound is not a resume.
+fn seed_bound(root: &Path, url: &str) -> u64 {
+    let downloads = root.join("downloads");
+    fs::create_dir_all(&downloads).unwrap();
+    fs::write(downloads.join("file.bin.udm.part"), b"ABCD\0\0\0\0").unwrap();
+    let store = Store::open(root.join("test.redb")).unwrap();
+    let id = store.next_task_id().unwrap();
+    let mut record = TaskRecord::new(id, url, &downloads, Some("file.bin".into()));
+    record.state = TaskState::Paused;
+    record.total_size = Some(8);
+    record.etag = Some("\"v\"".into());
+    record.final_url = url.to_string();
+    record.accept_ranges = true;
+    record.representation_bound = Some(RepresentationBound::none_scope(url, "\"v\"", Some(8)));
+    let mut segment = SegmentState::new(0, 0, 7);
+    segment.done = 4;
+    let file = fs::OpenOptions::new().write(true).open(record.part_path()).unwrap();
+    record.prepare_progress_checkpoint(&[segment], &file).unwrap();
+    store.save(&[record], &[(id, vec![segment])], true).unwrap();
+    id
+}
+
 #[test]
 fn malformed_partial_headers_never_write_resume_data() {
     for range in [
@@ -174,16 +205,20 @@ fn malformed_partial_headers_never_write_resume_data() {
             .as_deref()
             .unwrap()
             .contains("invalid download response"));
+        // No bound: the stored prefix is discarded before the bad response.
+        // The preallocated file stays empty, so the malformed body was not written.
         assert_eq!(
             fs::read(dir.path().join("downloads/file.bin.udm.part")).unwrap(),
-            b"ABCD\0\0\0\0"
+            [0u8; 8]
         );
         assert!(!Path::new(&task.final_path).exists());
         engine.shutdown();
         let requests = server.join().unwrap();
-        assert!(requests[1]
-            .to_ascii_lowercase()
-            .contains("range: bytes=4-7"));
+        assert!(
+            requests[1].to_ascii_lowercase().contains("range: bytes=0-7"),
+            "legacy progress resumed instead of restarting: {}",
+            requests[1]
+        );
     }
 }
 
@@ -213,16 +248,16 @@ fn extra_body_after_full_flush_cannot_complete_or_checkpoint_the_tail() {
 #[test]
 fn protocol_restart_leaves_one_network_retry_for_503() {
     let dir = tempfile::tempdir().unwrap();
-    let full = || reply("200 OK", "Content-Length: 8\r\n", b"ABCDEFGH");
+    let full = || reply("200 OK", "Content-Length: 8\r\nETag: \"v\"\r\n", b"ABCDEFGH");
     let (url, server) = serve(vec![
-        head(8),
+        head_bound(8),
         full(),
-        head(8),
+        head_bound(8),
         reply("503 Service Unavailable", "Content-Length: 0\r\n", b""),
-        head(8),
+        head_bound(8),
         full(),
     ]);
-    let id = seed(dir.path(), &url, 1)[0];
+    let id = seed_bound(dir.path(), &url);
     let engine = engine(dir.path(), 1);
     engine.resume(id).unwrap();
     let task = wait(&engine, id);
@@ -236,12 +271,12 @@ fn protocol_restart_leaves_one_network_retry_for_503() {
 fn repeated_protocol_failures_remain_bounded_with_zero_network_retries() {
     let dir = tempfile::tempdir().unwrap();
     let (url, server) = serve(vec![
-        head(8),
-        reply("200 OK", "Content-Length: 8\r\n", b"ABCDEFGH"),
-        head(8),
-        reply("200 OK", "Content-Length: 12\r\n", b"ABCDEFGHIJKL"),
+        head_bound(8),
+        reply("200 OK", "Content-Length: 8\r\nETag: \"v\"\r\n", b"ABCDEFGH"),
+        head_bound(8),
+        reply("200 OK", "Content-Length: 12\r\nETag: \"v\"\r\n", b"ABCDEFGHIJKL"),
     ]);
-    let id = seed(dir.path(), &url, 1)[0];
+    let id = seed_bound(dir.path(), &url);
     let engine = engine(dir.path(), 0);
     engine.resume(id).unwrap();
     assert_eq!(wait(&engine, id).state, TaskState::Failed);
@@ -253,14 +288,14 @@ fn repeated_protocol_failures_remain_bounded_with_zero_network_retries() {
 fn duplicate_removal_preserves_legacy_owner_and_owner_can_resume() {
     let dir = tempfile::tempdir().unwrap();
     let (url, server) = serve(vec![
-        head(8),
+        head_bound(8),
         reply(
             "206 Partial Content",
-            "Content-Length: 4\r\nContent-Range: bytes 4-7/8\r\n",
+            "Content-Length: 4\r\nContent-Range: bytes 4-7/8\r\nETag: \"v\"\r\n",
             b"EFGH",
         ),
     ]);
-    let first = seed(dir.path(), &url, 1)[0];
+    let first = seed_bound(dir.path(), &url);
     let engine = engine(dir.path(), 0);
     let duplicate = engine
         .add(
