@@ -268,6 +268,36 @@ impl SegmentState {
     }
 }
 
+/// Header scope published by slice 4b. Nothing is hashed into it.
+pub const HEADER_SCOPE_NONE: &str = "none";
+
+/// Identity of the bytes a task is allowed to keep.
+///
+/// `None` on the record is not a wildcard: coverage stored without a bound
+/// is not reused. `total_size: None` matches only another unknown length,
+/// except the one upgrade allowed before any byte has been flushed.
+/// `SCHEMA_VERSION` stays 2; old rows omit this object and deserialize as none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepresentationBound {
+    pub final_url: String,
+    /// Verbatim strong ETag. Never a `W/` value, never canonicalized.
+    pub strong_etag: String,
+    pub total_size: Option<u64>,
+    /// Slice 4b locks this to [`HEADER_SCOPE_NONE`].
+    pub header_scope: String,
+}
+
+impl RepresentationBound {
+    pub fn none_scope(final_url: impl Into<String>, strong_etag: impl Into<String>, total_size: Option<u64>) -> Self {
+        Self {
+            final_url: final_url.into(),
+            strong_etag: strong_etag.into(),
+            total_size,
+            header_scope: HEADER_SCOPE_NONE.to_string(),
+        }
+    }
+}
+
 /// Everything udm remembers about one download.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TaskRecord {
@@ -306,8 +336,16 @@ pub struct TaskRecord {
 
     /// Last error message, cleared on success.
     pub error: Option<String>,
-    /// Ordinary failed attempts; a bounded protocol restart does not consume this budget.
+    /// Ordinary failed attempts; a representation restart does not consume this budget.
     pub attempts: u32,
+    /// One representation restart for the life of the task. Explicit Retry
+    /// is the only writer that sets this back to 0. Missing on legacy rows.
+    #[serde(default)]
+    pub representation_restarts: u32,
+    /// Bound coverage. Missing on every row written before this gate, which
+    /// deserializes as none and is not resumed.
+    #[serde(default)]
+    pub representation_bound: Option<RepresentationBound>,
 
     /// Transport that is currently/last delivering bytes.
     pub transport: Option<TransportKind>,
@@ -355,6 +393,8 @@ impl TaskRecord {
             computed_hash: None,
             error: None,
             attempts: 0,
+            representation_restarts: 0,
+            representation_bound: None,
             transport: None,
             transport_pref: TransportPref::Auto,
             note: String::new(),
@@ -520,5 +560,25 @@ mod tests {
         assert_eq!(r.fraction(50), Some(0.25));
         r.etag = Some("\"abc\"".into());
         assert_eq!(r.validator().as_deref(), Some("etag=\"abc\""));
+    }
+
+    #[test]
+    fn legacy_row_deserializes_without_a_representation_bound() {
+        let record = TaskRecord::new(1, "https://example.test/a", Path::new("/tmp"), Some("a.bin".into()));
+        let mut value = serde_json::to_value(&record).unwrap();
+        let object = value.as_object_mut().unwrap();
+        object.remove("representation_bound");
+        object.remove("representation_restarts");
+        let loaded: TaskRecord = serde_json::from_value(value).unwrap();
+        assert!(loaded.representation_bound.is_none());
+        assert_eq!(loaded.representation_restarts, 0);
+        let bound = RepresentationBound::none_scope("https://example.test/a", "\"v\"", Some(4));
+        let mut round = loaded;
+        round.representation_bound = Some(bound.clone());
+        round.representation_restarts = 1;
+        let again: TaskRecord = serde_json::from_str(&serde_json::to_string(&round).unwrap()).unwrap();
+        assert_eq!(again.representation_bound, Some(bound));
+        assert_eq!(again.representation_restarts, 1);
+        assert_eq!(again.representation_bound.unwrap().header_scope, HEADER_SCOPE_NONE);
     }
 }

@@ -2,7 +2,7 @@
 // All tests assert CORRECT, expected file content and recovery behavior.
 use std::{io::{Read, Write}, net::TcpListener, path::Path, thread, time::{Duration, Instant}};
 use udm_core::{config::Settings, engine::{AddRequest, Engine, EngineBuilder}, paths::Paths,
-    store::{Store, TaskRecord, TaskState, SegmentState}};
+    store::{RepresentationBound, Store, TaskRecord, TaskState, SegmentState}};
 
 fn engine(root: &Path) -> Engine {
     let paths = Paths { root: root.into(), db_file: root.join("test.redb"),
@@ -93,6 +93,11 @@ fn seed_checkpointed(root: &Path, url: &str) -> u64 {
     let segments = store.get_segments(id).unwrap();
     std::fs::write(task.part_path(), b"ABCD\0\0\0\0").unwrap();
     let file = std::fs::OpenOptions::new().write(true).open(task.part_path()).unwrap();
+    // A stored prefix resumes only with a bound. The 200 below is then
+    // RangeIgnored, which restarts without spending max_retries.
+    task.etag = Some("\"v\"".into());
+    task.final_url = url.to_string();
+    task.representation_bound = Some(RepresentationBound::none_scope(url, "\"v\"", Some(8)));
     task.prepare_progress_checkpoint(&segments, &file).unwrap();
     store.save(&[task], &[(id, segments)], true).unwrap();
     id
@@ -154,16 +159,19 @@ fn regression_range_ignored_falls_back_to_single_connection_and_completes() {
             let request = String::from_utf8(request).unwrap();
             if request.starts_with("HEAD ") {
                 _head_count += 1;
-                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n").unwrap();
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nAccept-Ranges: bytes\r\nETag: \"v\"\r\nConnection: close\r\n\r\n").unwrap();
             } else if request.starts_with("GET ") {
                 get_count += 1;
                 if get_count == 1 {
-                    // First GET sends range=4- but server returns 200 OK whole body
-                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
+                    assert!(
+                        request.to_ascii_lowercase().contains("range: bytes=4-"),
+                        "bound resume did not request the flushed range: {request}"
+                    );
+                    // Range ignored: 200 at a non-zero offset restarts from 0.
+                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nETag: \"v\"\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
                 } else {
-                    // Fallback attempt restarted from 0
                     assert!(request.to_ascii_lowercase().contains("range: bytes=0-") || !request.to_ascii_lowercase().contains("range:"));
-                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
+                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nETag: \"v\"\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
                 }
             }
         }
@@ -300,16 +308,18 @@ fn regression_zero_retry_budget_still_performs_range_fallback() {
             }
             let request = String::from_utf8(request).unwrap();
             if request.starts_with("HEAD ") {
-                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n").unwrap();
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nAccept-Ranges: bytes\r\nETag: \"v\"\r\nConnection: close\r\n\r\n").unwrap();
             } else if request.starts_with("GET ") {
                 get_count += 1;
                 if get_count == 1 {
-                    // Server ignores Range and returns 200 OK
-                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
+                    assert!(
+                        request.to_ascii_lowercase().contains("range: bytes=4-"),
+                        "bound resume did not request the flushed range: {request}"
+                    );
+                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nETag: \"v\"\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
                 } else {
-                    // Fallback single-connection request from offset 0
                     assert!(request.to_ascii_lowercase().contains("range: bytes=0-") || !request.to_ascii_lowercase().contains("range:"));
-                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
+                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nETag: \"v\"\r\nConnection: close\r\n\r\nABCDEFGH").unwrap();
                 }
             }
         }

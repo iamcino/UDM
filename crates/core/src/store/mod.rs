@@ -29,7 +29,8 @@ use crate::error::{Error, Result};
 use crate::net::AltSvcEntry;
 
 pub use records::{
-    is_part_file, RouteState, SegmentState, TaskRecord, TaskState, TransportKind, OPEN_ENDED,
+    is_part_file, RepresentationBound, RouteState, SegmentState, TaskRecord, TaskState,
+    TransportKind, HEADER_SCOPE_NONE, OPEN_ENDED,
 };
 
 /// Version 2 prevents older engines from ignoring a pending finalize intent.
@@ -82,6 +83,23 @@ pub struct Store {
     /// [`Store::fail_next_saves`], which integration tests use via the
     /// engine handle; it is never armed in production paths.
     fail_saves: std::sync::atomic::AtomicU32,
+    /// Test hook invoked once inside [`Store::save`], before the write, so a
+    /// fixture can move a task's persist epoch while a saver is in the
+    /// commit it must not leave as the last pair. Production leaves it empty.
+    save_observer: Mutex<SaveObserver>,
+}
+
+#[derive(Default)]
+struct SaveObserver {
+    hook: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
+}
+
+impl std::fmt::Debug for SaveObserver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SaveObserver")
+            .field("armed", &self.hook.is_some())
+            .finish()
+    }
 }
 
 impl Store {
@@ -125,6 +143,7 @@ impl Store {
             path,
             alt_svc_cache: Mutex::new(Default::default()),
             fail_saves: std::sync::atomic::AtomicU32::new(0),
+            save_observer: Mutex::new(SaveObserver::default()),
         };
         store.migrate()?;
         store.load_alt_svc_cache()?;
@@ -233,6 +252,20 @@ impl Store {
             .store(count, std::sync::atomic::Ordering::SeqCst);
     }
 
+    /// Arm a one-shot hook that runs inside the next [`Store::save`], before
+    /// the database write. The hook is taken, so a retry of that save does
+    /// not run it again. Production never calls this.
+    pub fn arm_save_observer(&self, hook: std::sync::Arc<dyn Fn() + Send + Sync>) {
+        self.observer_mut().hook = Some(hook);
+    }
+
+    fn observer_mut(&self) -> std::sync::MutexGuard<'_, SaveObserver> {
+        match self.save_observer.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
     pub fn save(
         &self,
         records: &[TaskRecord],
@@ -257,6 +290,10 @@ impl Store {
         }
         if records.is_empty() && segments.is_empty() {
             return Ok(());
+        }
+        let observer = self.observer_mut().hook.take();
+        if let Some(observer) = observer {
+            observer();
         }
         let mut txn = self.db.begin_write().map_err(map_txn)?;
         if !durable {
