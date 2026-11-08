@@ -373,6 +373,37 @@ impl TaskCell {
     }
 }
 
+/// One injectable fault for the live download worker.
+///
+/// Production never arms this. An empty slot leaves every checkpoint, save,
+/// segment write, and finish sync on its existing call. Slice 5b declares
+/// the variants; they are how a verification chain reaches the real worker
+/// without a permit registry.
+#[doc(hidden)]
+#[derive(Clone, Debug)]
+pub enum WorkerFault {
+    /// The next armed segment write accepts at most `accept` bytes, then
+    /// the following write fails.
+    ShortWrite { accept: u64 },
+    /// The next armed segment write fails with `ErrorKind::StorageFull`
+    /// and writes nothing.
+    StorageFull,
+    /// The next checkpoint prepare whose segment `done` sum is at least
+    /// `min_done` fails its data sync and is not committed.
+    CheckpointSync { min_done: u64 },
+    /// The next checkpoint prepare whose segment `done` sum is at least
+    /// `min_done` syncs, then the database commit is skipped.
+    CheckpointStore { min_done: u64 },
+    /// The next pre-rename sync in `finish` fails before hashing or renaming.
+    FinishSync,
+}
+
+/// Which armed write `run_segment` should wrap. Absent means the plain file.
+pub(super) enum SegmentWriteFault {
+    Short { accept: u64 },
+    StorageFull,
+}
+
 /// State shared by the supervisor, workers and the UI.
 pub(crate) struct SharedState {
     pub store: Arc<Store>,
@@ -387,6 +418,9 @@ pub(crate) struct SharedState {
     /// `None` reserves ambiguous old data without letting either task touch it.
     partial_owners: Mutex<HashMap<PathBuf, Option<u64>>>,
     pending_removals: Mutex<HashMap<u64, bool>>,
+    /// Empty unless a test armed [`WorkerFault`]. Not a production control.
+    worker_fault: Mutex<Option<WorkerFault>>,
+    worker_faults_fired: AtomicU32,
     /// Serialize task snapshots with deletion so a concurrent shutdown flush
     /// cannot write a record back after removal committed.
     persistence: Mutex<()>,
@@ -561,9 +595,95 @@ impl SharedState {
     ) -> Result<()> {
         let file = cell.checkpoint_file.lock();
         match file.as_ref() {
-            Some(file) => record.prepare_progress_checkpoint(segments, file),
+            Some(file) => {
+                // A planted prefix persists below `min_done` and must keep
+                // the real sync. Only the advanced snapshot is the fault.
+                let done = segments.iter().map(|segment| segment.done).sum();
+                if self.take_checkpoint_sync(done) {
+                    crate::durability::prepare(record, segments, Some(file), |_| {
+                        Err(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            "injected disk sync failure",
+                        ))
+                    })
+                } else {
+                    record.prepare_progress_checkpoint(segments, file)
+                }
+            }
             None => crate::durability::prepare(record, segments, None, fs::File::sync_all),
         }
+    }
+
+    fn take_checkpoint_sync(&self, done: u64) -> bool {
+        let mut slot = self.worker_fault.lock();
+        let fires = matches!(
+            slot.as_ref(),
+            Some(WorkerFault::CheckpointSync { min_done }) if done >= *min_done
+        );
+        if fires {
+            *slot = None;
+            self.worker_faults_fired.fetch_add(1, Ordering::SeqCst);
+        }
+        fires
+    }
+
+    /// Sync has already succeeded for this snapshot. Skipping `Store::save`
+    /// is the store-failure half of the checkpoint protocol.
+    fn reject_advanced_checkpoint_store(&self, ready: &[Snap<'_>]) -> bool {
+        let mut slot = self.worker_fault.lock();
+        let fires = match slot.as_ref() {
+            Some(WorkerFault::CheckpointStore { min_done }) => {
+                let min_done = *min_done;
+                ready.iter().any(|snap| {
+                    snap.segments
+                        .iter()
+                        .map(|segment| segment.done)
+                        .sum::<u64>()
+                        >= min_done
+                })
+            }
+            _ => false,
+        };
+        if fires {
+            *slot = None;
+            self.worker_faults_fired.fetch_add(1, Ordering::SeqCst);
+        }
+        fires
+    }
+
+    pub(super) fn take_segment_write_fault(&self) -> Option<SegmentWriteFault> {
+        let mut slot = self.worker_fault.lock();
+        let taken = match slot.as_ref() {
+            Some(WorkerFault::ShortWrite { accept }) => {
+                Some(SegmentWriteFault::Short { accept: *accept })
+            }
+            Some(WorkerFault::StorageFull) => Some(SegmentWriteFault::StorageFull),
+            _ => None,
+        };
+        if taken.is_some() {
+            *slot = None;
+            self.worker_faults_fired.fetch_add(1, Ordering::SeqCst);
+        }
+        taken
+    }
+
+    pub(super) fn take_finish_sync_fault(&self) -> bool {
+        let mut slot = self.worker_fault.lock();
+        if matches!(slot.as_ref(), Some(WorkerFault::FinishSync)) {
+            *slot = None;
+            self.worker_faults_fired.fetch_add(1, Ordering::SeqCst);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn arm_worker_fault(&self, fault: WorkerFault) {
+        *self.worker_fault.lock() = Some(fault);
+    }
+
+    fn worker_faults_fired(&self) -> u32 {
+        self.worker_faults_fired.load(Ordering::SeqCst)
     }
 
     /// Save one consistent epoch of each cell. If the epoch moves during the
@@ -603,6 +723,14 @@ impl SharedState {
                 }
                 records.push(record);
                 segments.push((snap.cell.id, snap.segments.clone()));
+            }
+            if self.reject_advanced_checkpoint_store(&ready) {
+                for snap in &ready {
+                    snap.cell.dirty.store(true, Ordering::Relaxed);
+                }
+                return Err(Error::Storage(
+                    "injected save failure (test fault)".into(),
+                ));
             }
             if let Err(error) = self.store.save(&records, &segments, durable) {
                 for snap in &ready {
@@ -975,6 +1103,8 @@ impl EngineBuilder {
             partial_owners: Mutex::new(HashMap::new()),
             pending_removals: Mutex::new(HashMap::new()),
             persistence: Mutex::new(()),
+            worker_fault: Mutex::new(None),
+            worker_faults_fired: AtomicU32::new(0),
         });
 
         // Load persisted tasks (oldest first) into memory.
@@ -1095,6 +1225,20 @@ impl Engine {
 
     pub fn store(&self) -> Arc<Store> {
         self.store.clone()
+    }
+
+    /// Arm one live-worker fault. Production never calls this. The slot
+    /// starts empty, and an empty slot does not change writes, syncs, or saves.
+    #[doc(hidden)]
+    pub fn arm_worker_fault(&self, fault: WorkerFault) {
+        self.state.arm_worker_fault(fault);
+    }
+
+    /// How many armed faults have been consumed. A chain uses this to prove
+    /// the injection ran, not only that the task ended.
+    #[doc(hidden)]
+    pub fn worker_faults_fired(&self) -> u32 {
+        self.state.worker_faults_fired()
     }
 
     pub fn net(&self) -> NetStack {
