@@ -1693,6 +1693,52 @@ Report: `review-artifacts/darius-review-pr4-slice-4b-2026-11-08.md` (registered 
 7. Gate (g) (Scope Discipline — PASS): `SCHEMA_VERSION` remains 2; no schema migration added; no GUI, IPC, updater, or rename changes; no multi-path; `generation` and `persist_epoch` remain memory-only `AtomicU64`.
 Verdict: ALL PASS (7/7 gates; 0 blockers). Slice 4b verified and cleared for merge by Cino. Tree on main; branch `viktor/usagi-pr4-4b` remains local and unmerged; clean tree on main; no push.
 
+## 2026-11-08 - Viktor claims Usagi PR 5 slice 5a
+
+Claim (one-source-writer rule): writer = Viktor; package = Usagi PR 5 slice 5a, the first fault-injection chain slice from `review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md` (PR 5 row and the fault-harness section). Branch = `viktor/usagi-pr5-5a`; base = `main` `463a0b14499836d6c15db90554847df723dbc51a` (`463a0b1`, the PR 4b merge); tree state at claim = clean. Viktor is the sole source writer.
+
+Slicing decision: the spec's combined chains are not one reviewable diff. Slice 5a is the process-kill composer over the mechanisms PRs 1-4 already merged. A child dies with `process::exit(86)` at a campaign cut. The parent then opens the trial through `EngineBuilder` (finalize recovery, interrupted-to-paused, durability recover) and checks the composed invariants: no spliced file, no resurrected validator or progress, no lost or duplicated finalize, honest terminal state. Faults are process simulation only. This machine is not powered off.
+
+Chains in this slice, in order:
+
+1. Verified+Volatile, then kill. A hash and a representation bound exist only in the child. Nothing is synced into a checkpoint and nothing is committed. Restart must not complete, must not revive the hash or the bound, and must leave the old final untouched.
+2. Checkpointed+Unchecked, then kill, then the campaign hash knob. The durable checkpoint has coverage and no computed hash. Restart keeps that coverage and stays paused. `UDM_CAMPAIGN_HASH=Wrong` must not rename. `Blake3` finalizes once. A second open is the same task.
+3. Checkpoint plus representation bound, then kill at each finalize phase (`Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded`). Engine startup adopts once. The new bytes are the whole final, the checkpoint is not a second progress, the bound is not a resumed validator, and the second open matches the first. `CompletionRecorded` is the duplicate-completion case.
+4. Kill at `Prepared`, then change the stored etag and bound. Restart fails the task and keeps both files.
+5. Kill at `Prepared`, then replace the destination with an unrelated file. Restart fails the task and keeps that file and the partial.
+6. Checkpoint, kill, then replace the partial with a distinct backing. Restart drops coverage. The old final stays. A second open still has no coverage.
+7. Stale generation calls `finalize_file`, which must refuse, then the child exits. Restart has no journal and no rename.
+
+Slice 5b is not this claim. It is the live-worker chains: 416, encoding mismatch, representation restart, short write, ENOSPC, sync failure, and store failure, through a loopback download. It is also the spec's outstanding-permit chains (revoke, then timeout, then a valid late completion, then sync, checkpoint, and restart; drain failure, then quarantine, then a distinct backing, then an old late write). A permit registry would be new production behaviour. PR 3 deferred it. This package does not add it. The process-kill stand-in for "a write that was not committed is not coverage" is chain 1 and chain 6.
+
+File scope: `crates/core/src/finalize_campaign_tests.rs` (actor action `chain` and the chain tests); `crates/core/src/engine/mod.rs` only inside `#[cfg(test)] mod tests` (the stale-generation child); `dev-log.md`; this note. No production seam is declared. No production function changes. `SCHEMA_VERSION` stays 2. No multi-path, no IPC, no updater, no GUI, no rename. No push. Darius reviews when Garen relays.
+
+If a chain fails on a real engine defect, that chain stops, the evidence stays in the ready note, and production behaviour is not patched in this package. Test-harness corrections stay in scope.
+
+## 2026-11-08 - Viktor: Usagi PR 5 slice 5a ready for review
+
+Branch `viktor/usagi-pr5-5a`. Base `main` `463a0b14499836d6c15db90554847df723dbc51a` (`463a0b1`). Claim `752ae320f1332737bc7c471e06decd140a8e6437`. This entry is the implementation commit. Not pushed. Darius reviews when Garen relays.
+
+No production function changed. The new child sits in `engine::tests` and returns immediately unless `UDM_CAMPAIGN_ACTION=stale`. `SCHEMA_VERSION` stays 2. No multi-path, IPC, updater, GUI, or rename. No defect finding: every chain in this slice held. Slice 5b is still open (live-worker faults, and the outstanding-permit chains, which would be new production behaviour).
+
+The parent opens the trial with `EngineBuilder` (idle, HTTP/3 off). That runs finalize recovery, then interrupted-to-paused, then the durability check. A second open must match the first. Faults are `process::exit(86)` only.
+
+| Chain | Fault order | Mechanisms | Invariant that held |
+|---|---|---|---|
+| `chain_verified_volatile_kill_does_not_resurrect` | Hash and bound set only in the child, one unsynced extra byte, exit before any save | Durability, representation | Paused, coverage 0, hash and bound absent, old final untouched, partial retained |
+| `chain_checkpointed_unchecked_waits_for_the_hash_policy` | Durable checkpoint with `finished=false` and no computed hash, exit, then `UDM_CAMPAIGN_HASH` | Durability, finalize journal, campaign hash knob | Restart keeps the full coverage and stays paused. `Wrong` does not rename. `Blake3` completes once. Second open matches, checkpoint is gone, bound remains |
+| `chain_prepare_crash_adopts_once_per_phase` | Checkpoint and bound, then exit at `Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded` | Durability, finalize journal, representation bound | Each cut adopts once. Final is the new payload only. No leftover partial, no checkpoint, bound kept, `CompletionRecorded` is the duplicate-completion case |
+| `chain_representation_change_after_prepared_kill_keeps_both_files` | Exit at `Prepared`, then change the stored etag and bound | Finalize context, representation bound | Failed. Old final and new partial both kept. Restarts stay 0 |
+| `chain_unrelated_final_after_prepared_kill_is_not_adopted` | Exit at `Prepared`, move the tracked final aside, write a new file at that path | Finalize identity | Failed. Unrelated bytes kept. Original `old-campaign-target` kept. Partial kept |
+| `chain_replaced_backing_after_checkpoint_kill_drops_coverage` | Checkpoint, exit, rename the partial aside, write a new file at the part path | Durability file identity | Paused, coverage 0, old final untouched, original backing still the payload, second open still at 0 |
+| `chain_stale_generation_kill_leaves_no_journal` | Generation 2 is current. Generation 1 calls `finalize_file`, then exit 86 | Generation fence, finalize | `StaleGeneration { stale: 1, current: 2 }`. No journal, no rename, restart stays paused with the old final |
+
+Harness correction, not a product change: the unrelated-final chain first truncated `payload.bin` in place. That run came back `Completed`. `fs::write` on an existing file keeps the NTFS file index, and the journal is allowed to overwrite that same file. The chain now moves the tracked file aside and writes a new one, which is the identity check the single-fault finalize test already uses. After that correction the chain fails closed and keeps both files.
+
+The hash knob is applied by the campaign actor before `complete`. It is not the download worker. A live 416, encoding, representation-restart, short-write, ENOSPC, sync-failure, or store-failure chain through that worker is slice 5b. So is revoke → timeout → late completion, and drain → quarantine → old late write: those need a permit registry, and this package does not add one.
+
+`cargo test -p udm-core --locked --offline -- --test-threads=8` exit 0: 203 passed, 0 failed, 1 ignored (`campaign_actor`). `cargo test --workspace --locked --offline -- --test-threads=8` exit 0: 205 passed, 0 failed, 1 ignored. The only warnings are the pre-existing Slint `viewport-*` deprecations. CLI, debug `udm-cli` from this tree: `udm-cli --data-dir <temp> --log error get http://127.0.0.1:<port>/payload.bin -d <temp> -o payload.bin --hash sha256:fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3 --transport no-h3 -s 1 -q` exit 0, 65536 bytes of `0x42`, digest matches. The server log was one HEAD and one `Range: bytes=0-65535`.
+
 ## 2026-11-08 - Darius independent review of Usagi PR 5 slice 5a (38ae892): ALL PASS
 Independent Windows native QA review of Viktor's Usagi PR 5 slice 5a on branch `viktor/usagi-pr5-5a` (claim `752ae32`, implementation `38ae892`, base `main` `463a0b1`).
 Report: `review-artifacts/darius-review-pr5-slice-5a-2026-11-08.md` (registered in cleanup manifest).
@@ -1703,4 +1749,3 @@ Report: `review-artifacts/darius-review-pr5-slice-5a-2026-11-08.md` (registered 
 5. Gate (e) (Independent Re-Verification — PASS): Full workspace test suite exit 0 (205 passed, 0 failed, 1 ignored); core suite exit 0 (203 passed, 0 failed, 1 ignored). The 7 chain tests ran across 5 consecutive batches on Windows 11 with 100% determinism (5/5 clean passes, avg ~4.05s). CLI loopback end-to-end download (`target\debug\udm-cli.exe`): 65,536 bytes verified, exact SHA-256 match `fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3`, exit code 0.
 6. Gate (f) (Slicing Judgment & Permit Registry — PASS / ACCEPTED): Slicing 5a (process-kill crash recovery) and 5b (live-worker network/I/O faults) is sound. Viktor's statement that outstanding-permit chains require an explicit permit registry—new production behavior deferred by PR 3 that must not be added in a test PR—is confirmed correct. Recommends Owner ratification; permit registry design belongs to Zed as a separate architectural item if ever required.
 Verdict: ALL PASS (6/6 gates; 0 blockers). Slice 5a verified and cleared for merge by Cino. Tree on main; branch `viktor/usagi-pr5-5a` remains local and unmerged; clean tree on main; no push.
-
