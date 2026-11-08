@@ -318,6 +318,29 @@ impl HarnessCa {
         Ok(config)
     }
 
+    /// DER of this process's CA, for a test client that is not `Http12Client`.
+    pub fn ca_der(&self) -> &[u8] {
+        self.ca_cert.as_ref()
+    }
+
+    /// Client config that trusts this CA only, with the caller's ALPN list.
+    ///
+    /// [`Self::client_config`] stays `http/1.1`. The I4 spike passes `h2`.
+    pub fn client_config_alpn(&self, alpn: &[&[u8]]) -> Result<ClientConfig, String> {
+        let mut roots = RootCertStore::empty();
+        roots
+            .add(self.ca_cert.clone())
+            .map_err(|e| format!("trust anchor: {e}"))?;
+        let mut config =
+            ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .map_err(|e| format!("client protocol versions: {e}"))?
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+        config.alpn_protocols = alpn.iter().map(|proto| proto.to_vec()).collect();
+        Ok(config)
+    }
+
     /// Server config presenting this process's loopback certificate.
     pub fn server_config(&self) -> Result<Arc<ServerConfig>, String> {
         let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.server_key_pkcs8.clone()));
@@ -329,6 +352,20 @@ impl HarnessCa {
                 .with_single_cert(vec![self.server_cert.clone()], key)
                 .map_err(|e| format!("server certificate: {e}"))?;
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        Ok(Arc::new(config))
+    }
+
+    /// Same certificate as [`Self::server_config`], with the caller's ALPN list.
+    pub fn server_config_alpn(&self, alpn: &[&[u8]]) -> Result<Arc<ServerConfig>, String> {
+        let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.server_key_pkcs8.clone()));
+        let mut config =
+            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .map_err(|e| format!("server protocol versions: {e}"))?
+                .with_no_client_auth()
+                .with_single_cert(vec![self.server_cert.clone()], key)
+                .map_err(|e| format!("server certificate: {e}"))?;
+        config.alpn_protocols = alpn.iter().map(|proto| proto.to_vec()).collect();
         Ok(Arc::new(config))
     }
 

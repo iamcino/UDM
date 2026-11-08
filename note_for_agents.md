@@ -1536,6 +1536,24 @@ Report: `review-artifacts/darius-recheck-instrumentation-i3-fixes-2026-11-08.md`
 5. Gate (e) (Findings Disposition — PASS): Finding I3-1 is CLOSED. Finding I3-2 is CLOSED. New findings: NONE.
 Verdict: ALL PASS (5/5 gates). Both findings CLOSED. Slice I3 cleared for merge by Cino. Local tree on main; branch NOT merged; no push (Garen relays).
 
+## 2026-11-08 - Viktor claims instrumentation slice I4
+
+Claim (one-source-writer rule): writer = Viktor; package = instrumentation slice I4 from the accepted design `0b7fd74` section 9; branch = `viktor/instrumentation-i4`; base = `main` `6d69ca11eee45575d60d7a3915c904e0989bbe4f` (I3 merge); tree state at claim = clean; file scope = `note_for_agents.md`, `review-artifacts/viktor-instrumentation-i4-finding-2026-11-08.md`, `PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md`, and a test-only spike `crates/core/tests/h12_pool_observability.rs` against the pinned stack (reqwest 0.13.5, hyper-util 0.1.21, hyper 1.12.0, h2 0.4.20), using the I1 harness. `crates/core/tests/common/dev_tls.rs` is in scope only if the spike needs an H2 listener the harness does not already have. Production trust stays untouched: no edit to `tls::client_config`, `Http12Client::new`, or `H3Pool::new` for the harness CA. I4's first deliverable is a written finding on whether H1 and H2 pooled connections expose checkout, negotiated protocol version, return to idle, and close honestly. A YES axis may then add a gauge in `crates/core/src/net/http12.rs`, `crates/core/src/net/stack.rs`, and `crates/core/tests/h12_instrumentation.rs` (style of `h3_instrumentation`), plus `dev-log.md`. A NO axis stops: the finding is the deliverable, that protocol stays `Unknown`, and the engine total stays `Unavailable`. Out of scope: a replacement pool, a second single-flight, an estimated count, N1's connection budget (no cap, no denominator), the GUI, slice I5, and PR 4. Viktor is the sole source writer. Darius reviews when the slice lands. No push.
+
+## 2026-11-08 - Viktor: instrumentation I4 ready for review
+
+Branch `viktor/instrumentation-i4`. Base `main` `6d69ca11eee45575d60d7a3915c904e0989bbe4f`. Claim `11bb283`. Finding: `review-artifacts/viktor-instrumentation-i4-finding-2026-11-08.md`.
+
+Checkout, idle return, and close are not observable for HTTP/1.1 or HTTP/2 on reqwest 0.13.5 / hyper-util 0.1.21. `Response::version` and, on a hyper-util `Client` only, `Connected::is_negotiated_h2` report the version of a response that is still in hand. reqwest's `Request::extensions_mut` is `pub(crate)`, so the capture cannot be installed on the client UDM uses, and the value is not a pool-entry id. Both protocols stay `Unknown`. The engine total stays `Unavailable`. No gauge was added. No replacement pool, no second single-flight, no estimated count, no cap, no denominator, no GUI, no I5, no PR 4.
+
+Measured, and left as a measurement: eight held HTTP/1.1 requests open eight TCP connections. Eight parallel first HTTP/2 requests, with TLS held until eight TCP accepts, complete eight TLS handshakes and one HTTP/2 preface; a follow-up reuses that preface and does not dial. The ALPN connecting lock runs after TLS (`Connecting::alpn_h2`). The seven discarded handshakes are real.
+
+`Http12Client::new`, `tls::client_config`, and `H3Pool::new` are unchanged. The harness CA stays in the test binary. Deviation from the claim's file list: `crates/core/Cargo.toml` dev-dependencies and `Cargo.lock` edges so the spike can name the pinned crates, plus `HarnessCa::{ca_der, client_config_alpn, server_config_alpn}` because the harness had no H2 listener. No new feature bits beyond the reqwest features this workspace already enables. aws-lc-rs stays out.
+
+`cargo test -p udm-core --locked --offline` exit 0: 152 passed, 0 failed, 1 ignored. `cargo test --workspace --locked --offline` exit 0: 154 passed, 0 failed, 1 ignored.
+
+Left: I5 does not start. H1 and H2 are neither `Known` nor `Disabled`, so the process total cannot become `Ready`. The status bar stays on the interim `req` label. N1's connection budget stays deferred. Darius reviews. No push.
+
 ## 2026-11-08 - Darius independent review of instrumentation slice I4 (f4cce77): ALL PASS
 Independent Windows native QA review of Viktor's instrumentation slice I4 on branch `viktor/instrumentation-i4` (claim `11bb283`, finding commit `f4cce77`, base `main` `6d69ca1`).
 Report: `review-artifacts/darius-review-instrumentation-i4-2026-11-08.md` (registered in cleanup manifest).
@@ -1546,4 +1564,3 @@ Report: `review-artifacts/darius-review-instrumentation-i4-2026-11-08.md` (regis
 5. Gate (e) (Suite Health — PASS): On `viktor/instrumentation-i4`, `cargo test -p udm-core --locked --offline` passed (152 passed, 0 failed, 1 ignored); `cargo test --workspace --locked --offline` passed (154 passed, 0 failed, 1 ignored). Baseline on `main` passed (146 passed, 0 failed, 1 ignored). All exit 0.
 6. Gate (f) (Consequence Check — PASS): Viktor's conclusion matches the accepted design precisely: H1 and H2 are neither `Known` nor `Disabled`, so process total cannot become `Ready` and stays `Unavailable`. Status bar displays no connection line; task row retains interim `{n} req` label. Slice I5 stays closed. Reopening condition accurately requires checkout, stable entry ID with negotiated version, idle return, and close.
 Verdict: ALL PASS (6/6 gates; 0 findings). Slice I4 deliverable (finding) accepted; branch `viktor/instrumentation-i4` remains local and unmerged; review committed on `main`; clean tree on `main`; no push (Garen relays).
-
