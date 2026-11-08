@@ -5,11 +5,13 @@
 //! one connection never blocks the others.
 
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
-use tokio::io::{AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncSeek, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -668,6 +670,130 @@ async fn transfer(
     Err(err)
 }
 
+enum SegmentOut {
+    Plain(tokio::io::BufWriter<tokio::fs::File>),
+    Fault(tokio::io::BufWriter<FaultFile>),
+}
+
+impl SegmentOut {
+    async fn seek_start(&mut self, offset: u64) -> std::io::Result<()> {
+        match self {
+            Self::Plain(file) => file.seek(std::io::SeekFrom::Start(offset)).await.map(|_| ()),
+            Self::Fault(file) => file.seek(std::io::SeekFrom::Start(offset)).await.map(|_| ()),
+        }
+    }
+
+    async fn write_all(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        match self {
+            Self::Plain(file) => file.write_all(bytes).await,
+            Self::Fault(file) => file.write_all(bytes).await,
+        }
+    }
+
+    async fn flush_out(&mut self) -> std::io::Result<()> {
+        match self {
+            Self::Plain(file) => file.flush().await,
+            Self::Fault(file) => file.flush().await,
+        }
+    }
+}
+
+enum WriteInject {
+    Short { accept: u64 },
+    FailNext,
+    StorageFull,
+}
+
+struct FaultFile {
+    inner: tokio::fs::File,
+    inject: Option<WriteInject>,
+}
+
+impl FaultFile {
+    fn from_fault(inner: tokio::fs::File, fault: super::SegmentWriteFault) -> Self {
+        let inject = match fault {
+            super::SegmentWriteFault::Short { accept } => WriteInject::Short { accept },
+            super::SegmentWriteFault::StorageFull => WriteInject::StorageFull,
+        };
+        Self {
+            inner,
+            inject: Some(inject),
+        }
+    }
+}
+
+impl AsyncWrite for FaultFile {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        let this = self.get_mut();
+        match this.inject.take() {
+            Some(WriteInject::StorageFull) => Poll::Ready(Err(std::io::Error::new(
+                std::io::ErrorKind::StorageFull,
+                "injected ENOSPC",
+            ))),
+            Some(WriteInject::FailNext) => Poll::Ready(Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "injected short write",
+            ))),
+            Some(WriteInject::Short { accept }) => {
+                if buf.is_empty() {
+                    this.inject = Some(WriteInject::Short { accept });
+                    return Poll::Ready(Ok(0));
+                }
+                if accept == 0 {
+                    this.inject = Some(WriteInject::FailNext);
+                    return Poll::Ready(Err(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        "injected short write",
+                    )));
+                }
+                let n = std::cmp::min(accept as usize, buf.len());
+                match Pin::new(&mut this.inner).poll_write(cx, &buf[..n]) {
+                    Poll::Ready(Ok(wrote)) => {
+                        let left = accept.saturating_sub(wrote as u64);
+                        this.inject = if left == 0 {
+                            Some(WriteInject::FailNext)
+                        } else {
+                            Some(WriteInject::Short { accept: left })
+                        };
+                        Poll::Ready(Ok(wrote))
+                    }
+                    Poll::Ready(Err(error)) => {
+                        this.inject = Some(WriteInject::Short { accept });
+                        Poll::Ready(Err(error))
+                    }
+                    Poll::Pending => {
+                        this.inject = Some(WriteInject::Short { accept });
+                        Poll::Pending
+                    }
+                }
+            }
+            None => Pin::new(&mut this.inner).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.get_mut().inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.get_mut().inner).poll_shutdown(cx)
+    }
+}
+
+impl AsyncSeek for FaultFile {
+    fn start_seek(self: Pin<&mut Self>, position: std::io::SeekFrom) -> std::io::Result<()> {
+        Pin::new(&mut self.get_mut().inner).start_seek(position)
+    }
+
+    fn poll_complete(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<u64>> {
+        Pin::new(&mut self.get_mut().inner).poll_complete(cx)
+    }
+}
+
 async fn run_segment(
     ctx: Arc<RunCtx>,
     cell: Arc<TaskCell>,
@@ -697,15 +823,26 @@ async fn run_segment(
         return mark_finished(&ctx, &cell, index);
     }
 
-    let file = tokio::fs::OpenOptions::new()
+    let opened_file = tokio::fs::OpenOptions::new()
         .write(true)
         .open(&plan.part_path)
         .await
         .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-    let mut file = tokio::io::BufWriter::with_capacity(ctx.settings.write_buffer_bytes, file);
+    // Unarmed downloads keep `BufWriter<File>`. The wrapper exists only
+    // after a test has taken a write fault off the slot.
+    let mut file = match ctx.state.take_segment_write_fault() {
+        Some(inject) => SegmentOut::Fault(tokio::io::BufWriter::with_capacity(
+            ctx.settings.write_buffer_bytes,
+            FaultFile::from_fault(opened_file, inject),
+        )),
+        None => SegmentOut::Plain(tokio::io::BufWriter::with_capacity(
+            ctx.settings.write_buffer_bytes,
+            opened_file,
+        )),
+    };
 
     let offset = start + done;
-    file.seek(std::io::SeekFrom::Start(offset))
+    file.seek_start(offset)
         .await
         .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
@@ -819,7 +956,7 @@ async fn run_segment(
         // Periodically flush buffer down to disk so resume milestones advance safely
         // without incurring disk flush overhead on every chunk.
         if buffered_bytes >= MAX_UNFLUSHED_BYTES {
-            file.flush()
+            file.flush_out()
                 .await
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
             flushed += buffered_bytes as u64;
@@ -844,7 +981,7 @@ async fn run_segment(
 
     // Flush any remaining buffered data before exiting the transfer loop.
     if buffered_bytes > 0 {
-        file.flush()
+        file.flush_out()
             .await
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
         flushed += buffered_bytes as u64;
@@ -1330,6 +1467,13 @@ async fn finish(
     // rename so its final tail is not exempt from the progress ordering rule.
     let file = tokio::fs::OpenOptions::new().write(true).open(&plan.part_path)
         .await.map_err(|e| Error::io(plan.part_path.clone(), e))?;
+    if ctx.state.take_finish_sync_fault() {
+        drop(file);
+        return Err(Error::io(
+            plan.part_path.clone(),
+            std::io::Error::new(std::io::ErrorKind::Other, "injected disk sync failure"),
+        ));
+    }
     file.sync_all().await.map_err(|e| Error::io(plan.part_path.clone(), e))?;
     drop(file);
     let expected = cell.record.read().expected_hash.clone();
