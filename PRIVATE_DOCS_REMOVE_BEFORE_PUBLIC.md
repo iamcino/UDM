@@ -140,3 +140,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/darius-review-viktor-night-docs-2026-11-08.md`
 - `review-artifacts/darius-review-campaign-knobs-2026-11-08.md`
 - `review-artifacts/darius-review-instrumentation-i1-2026-11-08.md`
+- `review-artifacts/darius-review-instrumentation-i2-2026-11-08.md`
