@@ -1789,3 +1789,35 @@ Chains this claim will run, each through the live worker, each checked against t
 | Checkpoint sync | `CheckpointSync` after a flushed advanced `done` | The failing prepare does not promote that `done`. Store keeps the planted checkpoint. No final. A later successful sync of conclusive bytes is not this failure |
 | Checkpoint store | `CheckpointStore` after a successful prepare of an advanced `done` | The skipped `Store::save` does not promote that `done`. Store keeps the planted checkpoint. No final |
 | Finish sync | `FinishSync` on a full body | No hash publication, no rename, not `Completed`, restarts stay 0, no final file |
+
+## 2026-11-08 - Viktor: Usagi PR 5 slice 5b ready for review
+
+Branch `viktor/usagi-pr5-5b`. Base `main` `3b08694eb8f45cb8e92c4ff6f1a54a3dc0bf678e` (`3b08694`). Claim `99226fa9c999531745857eef2f22a31c1bda3e24`. This entry is the implementation commit. Not pushed. Darius reviews when Garen relays.
+
+The seams are the six declared in the claim. An empty slot still uses `BufWriter<tokio::fs::File>`, `File::sync_all`, and `Store::save`. No permit registry. `SCHEMA_VERSION` stays 2. No multi-path, IPC, updater, GUI, or rename. No production behaviour was patched. No defect finding: every chain in this slice held.
+
+The parent opens a real engine and resumes or adds a task. The worker is `spawn_task` → `run`. A second open, where the row says reopen, is `EngineBuilder` idle. Faults are the loopback or one armed `WorkerFault`. This machine was not powered off.
+
+| Chain | Injection point | Invariant that held |
+|---|---|---|
+| `chain_416_mismatch_restarts_once_and_does_not_splice` | Resume GET returns `416` with `Content-Range: bytes */16` against a bound total of 8, then the server is the new representation | `representation_restarts` 1, `attempts` 0 with `max_retries` 0, final is only the new bytes, reopen stays completed on `"v2"` and has no segments |
+| `chain_416_without_a_usable_total_keeps_coverage` | `416` with `bytes */*` | `Failed`, restarts 0, attempts 1, durable `done` 4, prefix kept, no final |
+| `chain_416_matching_total_does_not_restart` | `416` with `bytes */8` while the segment is still short | `Failed`, restarts 0, attempts 1, durable `done` 4, prefix kept, no final |
+| `chain_416_second_mismatch_does_not_restart` | Same contradicting `416`, budget already 1 | `Failed`, restarts stay 1, one GET only, prefix kept, no final |
+| `chain_encoding_mismatch_keeps_durable_coverage` | HEAD is identity, the segment GET is `Content-Encoding: gzip` | `Failed`, restarts 0, attempts 1, received stays 4, gzip bytes are not in the partial, no final |
+| `chain_live_representation_restart_does_not_splice` | HEAD strong ETag changes from `"v1"` to `"v2"` | One restart, attempts 0, final is only the new bytes, one GET, reopen does not resurrect the prefix |
+| `chain_live_second_mismatch_fails_closed` | Same HEAD change, budget already 1 | `Failed`, restarts stay 1, attempts 1, no GET, prefix kept, no final |
+| `chain_short_write_does_not_extend_coverage` | `ShortWrite { accept: 1 }` on the segment file | `Failed`, restarts 0, attempts 1, durable `done` stays 4, the one accepted byte is on disk and is not coverage, no final |
+| `chain_enospc_keeps_prior_coverage` | `StorageFull` on the segment file | `Failed`, restarts 0, attempts 1, durable `done` stays 4, the payload byte was not stored, no final |
+| `chain_checkpoint_sync_failure_does_not_promote` | Chunked 206 of 2 bytes against `Content-Range: bytes 4-7/8`, then `CheckpointSync { min_done: 5 }` | Session `received` is 6. The failing prepare does not replace the store. Durable state stays `Downloading` with `done` 4. No final |
+| `chain_checkpoint_store_failure_does_not_promote` | Same short body, then `CheckpointStore { min_done: 5 }` after a successful prepare | Same durable row. The skipped `Store::save` does not promote `done`. No final |
+| `chain_finish_sync_failure_does_not_finalize` | `FinishSync` after a full 32-byte body | `Failed`, restarts 0, attempts 1, `computed_hash` is none, the partial is the body, no final. Reopen agrees |
+
+Harness corrections, not product changes:
+
+- The checkpoint trigger omits `Content-Length` and sends a chunked body shorter than the `Content-Range` length. A longer `Content-Length` makes the HTTP decoder return a body error before the worker's tail flush, so there is no advanced snapshot for the seam to refuse. The claim's "shorter than Content-Length" wording is this chunked range instead.
+- `publish_exit` stores `Failed` in memory and then saves. The chains that read `attempts` wait until that save is the durable row. Under the full suite the save is not visible at the instant the snapshot turns terminal.
+- The checkpoint rows are read before `shutdown`. Probing has already committed `Downloading` with the planted `done`. The failed advanced prepare leaves that row. A later shutdown flush is a later successful checkpoint of bytes the worker did accept, and it is not the failure under test.
+- `build_plan` calls `set_len` to the planned total before the segment write. ENOSPC therefore does not shrink the partial back to the prefix. The file stays at the planned length, the rejected payload byte is absent, and durable `done` stays 4.
+
+`cargo test -p udm-core --locked --offline -- --test-threads=8` exit 0: 216 passed, 0 failed, 1 ignored (`campaign_actor`). `cargo test --workspace --locked --offline -- --test-threads=8` exit 0: 218 passed, 0 failed, 1 ignored. The only warnings are the pre-existing Slint `viewport-*` deprecations. CLI, debug `udm-cli` from this tree: `udm-cli --data-dir <temp> --log error get http://127.0.0.1:<port>/payload.bin -d <temp> -o payload.bin --hash sha256:fee47b1f0d7685a226fd5f2b9dd8f525038bbb05fe9d89a5d75c249edac868e3 --transport no-h3 -s 1 -q` exit 0, 65536 bytes of `0x42`, digest matches. The server log was one HEAD and one `Range: bytes=0-65535`.
