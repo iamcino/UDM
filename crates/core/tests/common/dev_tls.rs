@@ -4,8 +4,12 @@
 //! operating-system trust store. Production builders keep using
 //! `tls::native_roots`. A feature flag on those builders would still be a
 //! production branch, so this type lives only in the test binary.
+//!
+//! Each integration-test binary uses a different subset of this module.
+#![allow(dead_code)]
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -61,8 +65,14 @@ impl HarnessCa {
         let mut server_params = CertificateParams::new(Vec::<String>::new())
             .map_err(|e| format!("server params: {e}"))?;
         // An IP connection is checked against an iPAddress SAN. A DNS name of
-        // "127.0.0.1" would not satisfy that check.
-        server_params.subject_alt_names = vec![SanType::IpAddress(IpAddr::V4(Ipv4Addr::LOCALHOST))];
+        // "127.0.0.1" would not satisfy that check. HTTP/3 dials the name
+        // `localhost`, so the same certificate also carries that DNS SAN.
+        let localhost =
+            rcgen::Ia5String::try_from("localhost").map_err(|e| format!("localhost SAN: {e}"))?;
+        server_params.subject_alt_names = vec![
+            SanType::IpAddress(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+            SanType::DnsName(localhost),
+        ];
         server_params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         server_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
         let mut server_name = DistinguishedName::new();
@@ -93,6 +103,109 @@ impl HarnessCa {
                 .with_no_client_auth();
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         Ok(Arc::new(config))
+    }
+
+    /// QUIC client config that trusts this CA and offers `h3`.
+    ///
+    /// TLS 1.3 only, which QUIC requires. The HTTP/1.1 config above is unchanged.
+    pub fn quic_client_config(&self) -> Result<quinn::ClientConfig, String> {
+        let mut config = self.tls13_client(vec![b"h3".to_vec()])?;
+        config.enable_early_data = true;
+        let crypto = quinn::crypto::rustls::QuicClientConfig::try_from(config)
+            .map_err(|e| format!("quic client config: {e}"))?;
+        Ok(quinn::ClientConfig::new(Arc::new(crypto)))
+    }
+
+    /// QUIC server config presenting this process's loopback certificate.
+    pub fn quic_server_config(&self) -> Result<quinn::ServerConfig, String> {
+        let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.server_key_pkcs8.clone()));
+        let mut config =
+            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_protocol_versions(&[&rustls::version::TLS13])
+                .map_err(|e| format!("server protocol versions: {e}"))?
+                .with_no_client_auth()
+                .with_single_cert(vec![self.server_cert.clone()], key)
+                .map_err(|e| format!("server certificate: {e}"))?;
+        config.alpn_protocols = vec![b"h3".to_vec()];
+        config.max_early_data_size = u32::MAX;
+        let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(config)
+            .map_err(|e| format!("quic server config: {e}"))?;
+        Ok(quinn::ServerConfig::with_crypto(Arc::new(crypto)))
+    }
+
+    /// Bind `127.0.0.1:0` and answer HTTP/3 on the certificate from this CA.
+    pub async fn spawn_h3(&self) -> Result<QuicHarness, String> {
+        let endpoint = quinn::Endpoint::server(
+            self.quic_server_config()?,
+            SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+        )
+        .map_err(|e| format!("quic bind: {e}"))?;
+        let addr = endpoint
+            .local_addr()
+            .map_err(|e| format!("quic address: {e}"))?;
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let failed = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(AtomicUsize::new(0));
+        let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+        let endpoint_task = endpoint.clone();
+        let accepted_task = Arc::clone(&accepted);
+        let failed_task = Arc::clone(&failed);
+        let requests_task = Arc::clone(&requests);
+        let join = tokio::spawn(async move {
+            loop {
+                let incoming = tokio::select! {
+                    biased;
+                    changed = shutdown_rx.changed() => {
+                        if changed.is_err() || *shutdown_rx.borrow() {
+                            break;
+                        }
+                        continue;
+                    }
+                    incoming = endpoint_task.accept() => incoming,
+                };
+                let Some(incoming) = incoming else {
+                    break;
+                };
+                let accepted_task = Arc::clone(&accepted_task);
+                let failed_task = Arc::clone(&failed_task);
+                let requests_task = Arc::clone(&requests_task);
+                tokio::spawn(async move {
+                    match incoming.await {
+                        Ok(conn) => {
+                            accepted_task.fetch_add(1, Ordering::SeqCst);
+                            let _ = serve_h3(conn, &requests_task).await;
+                        }
+                        Err(_) => {
+                            failed_task.fetch_add(1, Ordering::SeqCst);
+                        }
+                    }
+                });
+            }
+        });
+        Ok(QuicHarness {
+            addr,
+            accepted,
+            failed,
+            requests,
+            endpoint,
+            shutdown: shutdown_tx,
+            join,
+        })
+    }
+
+    fn tls13_client(&self, alpn: Vec<Vec<u8>>) -> Result<ClientConfig, String> {
+        let mut roots = RootCertStore::empty();
+        roots
+            .add(self.ca_cert.clone())
+            .map_err(|e| format!("trust anchor: {e}"))?;
+        let mut config =
+            ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_protocol_versions(&[&rustls::version::TLS13])
+                .map_err(|e| format!("client protocol versions: {e}"))?
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+        config.alpn_protocols = alpn;
+        Ok(config)
     }
 
     /// Server config presenting this process's loopback certificate.
@@ -198,6 +311,96 @@ impl HarnessServer {
         let _ = self.shutdown.send(true);
         let _ = tokio::time::timeout(Duration::from_secs(2), self.join).await;
     }
+}
+
+/// Loopback QUIC listener. The certificate is the harness CA's; nothing is
+/// written to the operating-system trust store.
+pub struct QuicHarness {
+    pub addr: SocketAddr,
+    accepted: Arc<AtomicUsize>,
+    failed: Arc<AtomicUsize>,
+    requests: Arc<AtomicUsize>,
+    endpoint: quinn::Endpoint,
+    shutdown: tokio::sync::watch::Sender<bool>,
+    join: tokio::task::JoinHandle<()>,
+}
+
+impl std::fmt::Debug for QuicHarness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QuicHarness")
+            .field("addr", &self.addr)
+            .field("accepted", &self.accepted())
+            .field("failed_handshakes", &self.failed_handshakes())
+            .field("requests", &self.requests())
+            .finish_non_exhaustive()
+    }
+}
+
+impl QuicHarness {
+    /// QUIC handshakes that completed.
+    pub fn accepted(&self) -> usize {
+        self.accepted.load(Ordering::SeqCst)
+    }
+
+    /// QUIC handshakes the server rejected.
+    pub fn failed_handshakes(&self) -> usize {
+        self.failed.load(Ordering::SeqCst)
+    }
+
+    /// HTTP/3 requests accepted on those connections.
+    pub fn requests(&self) -> usize {
+        self.requests.load(Ordering::SeqCst)
+    }
+
+    pub async fn shutdown(self) {
+        let _ = self.shutdown.send(true);
+        self.endpoint
+            .close(quinn::VarInt::from_u32(0), b"harness shutdown");
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.join).await;
+    }
+}
+
+async fn serve_h3(conn: quinn::Connection, requests: &AtomicUsize) -> Result<(), String> {
+    let mut h3_conn = h3::server::builder()
+        .build(h3_quinn::Connection::new(conn))
+        .await
+        .map_err(|e| format!("h3 server: {e}"))?;
+    loop {
+        match h3_conn.accept().await {
+            Ok(Some(resolver)) => {
+                requests.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let _ = answer_h3(resolver).await;
+                });
+            }
+            Ok(None) | Err(_) => break,
+        }
+    }
+    Ok(())
+}
+
+async fn answer_h3(
+    resolver: h3::server::RequestResolver<h3_quinn::Connection, bytes::Bytes>,
+) -> Result<(), String> {
+    let (_request, mut stream) = resolver
+        .resolve_request()
+        .await
+        .map_err(|e| format!("request: {e}"))?;
+    let response = http::Response::builder()
+        .status(http::StatusCode::OK)
+        .header(http::header::CONTENT_LENGTH, HARNESS_MARKER.len())
+        .body(())
+        .map_err(|e| format!("response: {e}"))?;
+    stream
+        .send_response(response)
+        .await
+        .map_err(|e| format!("send response: {e}"))?;
+    stream
+        .send_data(bytes::Bytes::from_static(HARNESS_MARKER.as_bytes()))
+        .await
+        .map_err(|e| format!("send body: {e}"))?;
+    stream.finish().await.map_err(|e| format!("finish: {e}"))?;
+    Ok(())
 }
 
 fn install_provider() {

@@ -605,3 +605,6 @@ Archived Qwen APPROVE-with-notes rebuttal of Usagi PR 3 and Viktor's architectur
 
 ## 2026-11-08 - Merge PR #20 Usagi generation fencing (owner-directed)
 Cino directed the merge while the Qwen loop was still open. Darius P3.1–P3.7 ALL PASS on reviewed head `f7b9155` (engine `b2a48c9`). This merge does not relabel the Qwen gate as passed; the archived verdict stays APPROVE with notes and the P1 backlog stays open. Append-only docs keep both sides. No engine change beyond the branch.
+
+## 2026-11-08 - H3 single-flight and the internal connection gauge
+Branch `viktor/instrumentation-i2`, base `main` `a66c562`. A pool miss now starts one QUIC handshake per origin; other callers for that origin wait, and the handshake is not held across the pool lock. `stable_id` is stored only for the connection that is inserted. The H3 gauge is `Known` when the pool lock is read and `Unknown` when the lock is busy, so a contended sample is not reported as zero. `NetStack::engine_connections` stays `Unavailable` because H1 and H2 are still `Unknown`. No connection cap and no GUI. In-use and draining are not counted yet: until I3, `active` is 0 and `idle` equals `pooled`. QUIC tests use the I1 harness CA. `cargo test -p udm-core --locked --offline` exit 0, 138 passed, 0 failed, 1 ignored. `cargo test --workspace --locked --offline` exit 0, 140 passed, 0 failed, 1 ignored.
