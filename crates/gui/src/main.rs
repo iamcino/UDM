@@ -16,6 +16,7 @@
 
 mod handoff_boot;
 mod i18n;
+mod startup;
 mod state;
 mod tray;
 

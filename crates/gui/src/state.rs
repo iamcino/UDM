@@ -57,6 +57,10 @@ pub struct Gui {
     /// episode has been converted into a tray hide, so the poll does not
     /// repeat it until the window is restored and minimised again.
     pub minimized_seen: RefCell<bool>,
+    /// G3 popup: the lazily created downloads popup window and whether it
+    /// is currently open. Refreshed only while open, from tray_poll.
+    pub popup: RefCell<Option<crate::PopupWindow>>,
+    pub popup_open: RefCell<bool>,
     /// G5-closing: the live handoff coordinator, when one is serving.
     /// Read-only here: the task list renders its recovery entries as
     /// rows (owner decision 2026-11-09); the GUI never mutates handoff
@@ -94,6 +98,8 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>, handoff: Option<Arc<Coordinato
         tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
         tray_summary_key: RefCell::new(String::new()),
         minimized_seen: RefCell::new(false),
+        popup: RefCell::new(None),
+        popup_open: RefCell::new(false),
         handoff,
     });
 
@@ -129,6 +135,20 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>, handoff: Option<Arc<Coordinato
         }
         tracing::info!("started hidden in the tray (--minimized)");
     }
+
+    // G3 C2: re-sync the HKCU Run entry from the stored setting on every
+    // start, so a portable copy moved to a new folder repairs its entry
+    // on the next launch. Failure only logs; it never blocks startup.
+    {
+        let s = engine.settings();
+        if let Err(e) = crate::startup::sync(s.start_with_windows, s.start_minimized) {
+            tracing::warn!(error = %e, "start-with-windows sync failed at startup");
+        }
+    }
+
+    // G3 C1: the sidebar popup choice.
+    let g = gui.clone();
+    ui.on_show_popup(move || toggle_popup(&g));
 
     let g = gui.clone();
     ui.on_appearance_changed(move || {
@@ -515,6 +535,7 @@ fn tray_poll(g: &Rc<Gui>) {
         tracing::info!(?action, "tray action handled");
         match action {
             TrayAction::Show => {
+                close_popup(g);
                 if let Some(ui) = g.ui.upgrade() {
                     let _ = ui.window().show();
                 }
@@ -522,6 +543,7 @@ fn tray_poll(g: &Rc<Gui>) {
                     tray.set_visible(true);
                 }
             }
+            TrayAction::ShowPopup => toggle_popup(g),
             TrayAction::ToggleShowHide => {
                 let visible = g
                     .tray
@@ -548,6 +570,121 @@ fn tray_poll(g: &Rc<Gui>) {
         }
     }
     update_tray_summary(g);
+    if *g.popup_open.borrow() {
+        refresh_popup(g);
+    }
+}
+
+// ---------------------------------------------------------------- popup
+
+/// The task rows the tray summary and the popup share: queued, probing,
+/// downloading and verifying tasks, in list order.
+fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
+    g.tasks
+        .iter()
+        .filter(|r| {
+            matches!(
+                r.state.as_str(),
+                "queued" | "probing" | "downloading" | "verifying"
+            )
+        })
+        .collect()
+}
+
+fn show_main_window(g: &Rc<Gui>) {
+    if let Some(ui) = g.ui.upgrade() {
+        let _ = ui.window().show();
+    }
+    if let Some(tray) = g.tray.borrow_mut().as_mut() {
+        tray.set_visible(true);
+    }
+}
+
+fn toggle_popup(g: &Rc<Gui>) {
+    if *g.popup_open.borrow() {
+        close_popup(g);
+    } else {
+        open_popup(g);
+    }
+}
+
+fn open_popup(g: &Rc<Gui>) {
+    if g.popup.borrow().is_none() {
+        let Ok(pop) = crate::PopupWindow::new() else {
+            return;
+        };
+        let gw = Rc::downgrade(g);
+        pop.on_close_popup(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_main(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+                show_main_window(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_pause_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                act(&g, || g.engine.pause(id as u64));
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_resume_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                act(&g, || g.engine.resume(id as u64));
+            }
+        });
+        *g.popup.borrow_mut() = Some(pop);
+    }
+    refresh_popup(g);
+    if let Some(pop) = g.popup.borrow().as_ref() {
+        let size = pop.window().size();
+        let (x, y) = crate::tray::work_area_bottom_right(size.width as i32, size.height as i32);
+        pop.window()
+            .set_position(slint::PhysicalPosition::new(x, y));
+        let _ = pop.show();
+        pop.invoke_grab_focus();
+    }
+    *g.popup_open.borrow_mut() = true;
+}
+
+fn close_popup(g: &Rc<Gui>) {
+    if let Some(pop) = g.popup.borrow().as_ref() {
+        let _ = pop.hide();
+    }
+    *g.popup_open.borrow_mut() = false;
+}
+
+/// Rebuild the popup model from the shared snapshot. Runs only while the
+/// popup is open, inside the existing 150 ms poll - no separate timer,
+/// no extra engine queries beyond the totals the status bar already
+/// reads.
+fn refresh_popup(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let vi = ui.get_language_index() == 1;
+    let totals = g.engine.totals();
+    let rows = active_task_rows(g);
+    let extra = rows.len().saturating_sub(5);
+    let borrowed = g.popup.borrow();
+    let Some(pop) = borrowed.as_ref() else {
+        return;
+    };
+    pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
+    pop.set_more_text(SharedString::from(if extra > 0 {
+        if vi {
+            format!("v\u{e0} {extra} n\u{1eefa}a")
+        } else {
+            format!("and {extra} more")
+        }
+    } else {
+        String::new()
+    }));
+    let model = Rc::new(VecModel::from(rows.into_iter().take(5).collect::<Vec<_>>()));
+    pop.set_rows(ModelRc::from(model));
 }
 
 /// G3 B1: compose the tray summary from the current totals and task rows
@@ -560,19 +697,7 @@ fn update_tray_summary(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let vi = ui.get_language_index() == 1;
     let totals = g.engine.totals();
-    let speed = util::human_speed(totals.active_speed);
-    let speed = if vi { speed.replace('.', ",") } else { speed };
-    let total_line = if totals.active > 0 {
-        if vi {
-            format!("{} \u{0111}ang t\u{1ea3}i \u{b7} {}", totals.active, speed)
-        } else {
-            format!("{} downloading \u{b7} {}", totals.active, speed)
-        }
-    } else if vi {
-        "Kh\u{f4}ng c\u{f3} t\u{1ea3}i \u{0111}ang ch\u{1ea1}y".to_string()
-    } else {
-        "No active downloads".to_string()
-    };
+    let total_line = totals_line(vi, &totals);
     let mut files: Vec<String> = Vec::new();
     for row in g.tasks.iter() {
         if files.len() >= 3 {
@@ -606,6 +731,24 @@ fn update_tray_summary(g: &Rc<Gui>) {
     };
     if let Some(tray) = g.tray.borrow_mut().as_mut() {
         tray.set_summary(&total_line, &files, tooltip);
+    }
+}
+
+/// The one-line downloads summary shared by the tray menu, the tray
+/// tooltip and the popup header.
+fn totals_line(vi: bool, totals: &usagi::engine::Totals) -> String {
+    let speed = util::human_speed(totals.active_speed);
+    let speed = if vi { speed.replace('.', ",") } else { speed };
+    if totals.active > 0 {
+        if vi {
+            format!("{} \u{0111}ang t\u{1ea3}i \u{b7} {}", totals.active, speed)
+        } else {
+            format!("{} downloading \u{b7} {}", totals.active, speed)
+        }
+    } else if vi {
+        "Kh\u{f4}ng c\u{f3} t\u{1ea3}i \u{0111}ang ch\u{1ea1}y".to_string()
+    } else {
+        "No active downloads".to_string()
     }
 }
 
@@ -1360,6 +1503,7 @@ fn save_settings(g: &Rc<Gui>) {
     s.close_to_tray = ui.get_set_close_to_tray();
     s.minimize_to_tray = ui.get_set_minimize_to_tray();
     s.start_minimized = ui.get_set_start_minimized();
+    s.start_with_windows = ui.get_set_start_with_windows();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.log_level = match ui.get_set_log_index() {
         0 => "off".into(),
@@ -1371,7 +1515,13 @@ fn save_settings(g: &Rc<Gui>) {
     };
     s.sanitize();
     match g.engine.update_settings(s.clone()) {
-        Ok(()) => toast(g, "settings saved".into(), false),
+        Ok(()) => {
+            // G3 C2: the Run entry follows the saved toggle immediately.
+            match crate::startup::sync(s.start_with_windows, s.start_minimized) {
+                Ok(()) => toast(g, "settings saved".into(), false),
+                Err(e) => toast(g, e, true),
+            }
+        }
         Err(e) => toast(g, e.to_string(), true),
     }
     push_settings_to_ui(&ui, &s);
@@ -1489,6 +1639,10 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings) {
     ui.set_set_close_to_tray(s.close_to_tray);
     ui.set_set_minimize_to_tray(s.minimize_to_tray);
     ui.set_set_start_minimized(s.start_minimized);
+    // G3 C2: the startup toggle mirrors the registry as it actually is,
+    // and the location warning follows the running executable's folder.
+    ui.set_set_start_with_windows(crate::startup::is_enabled());
+    ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     ui.set_set_user_agent(SharedString::from(s.user_agent.clone()));
     ui.set_set_log_index(match s.log_level.as_str() {
         "off" => 0,
