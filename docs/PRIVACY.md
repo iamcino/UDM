@@ -22,9 +22,10 @@ HTTP headers and, where appropriate, range and strong-ETag validators. Your
 URL can itself contain a private token or identifying query parameters.
 HTTPS encrypts transport; it does not make the request anonymous to the server.
 
-System HTTP proxy settings are used for HTTP/1.1 and HTTP/2 when enabled.
-HTTP/3 uses direct QUIC/UDP and bypasses HTTP proxies. Select Never HTTP/3
-when your network requires proxy-only access.
+The system-proxy option defaults on and can be turned off in settings. When
+on, system HTTP proxy settings are used for HTTP/1.1 and HTTP/2. HTTP/3 uses
+direct QUIC/UDP and bypasses HTTP proxies. Select the separate Never HTTP/3
+switch when your network requires proxy-only access.
 
 UDM sends no usage counts, machine fingerprint, feature analytics, advertising
 identifiers or remote crash reports. There is **no version-check or updater
@@ -157,8 +158,9 @@ local endpoint, an idle pooled connection and an actual outbound request.
 
 ## Future designs
 
-An authenticated updater is approved as a design but **not implemented**.
-N2 dual-stack and N3 multi-family designs are also unimplemented and gated
-on measurements. A future network feature needs its own documented network
-behaviour and a policy update alongside implementation; approval of a design
-does not change what this version sends.
+The authenticated updater, N2 dual-stack (IPv4/IPv6 selection) and N3
+multi-family transfers (splitting one download across address families) are
+**design-only, not built**. N2/N3 implementation remains measurement-gated.
+A future network feature needs its own documented network behaviour and a
+policy update alongside implementation; a design does not change what this
+version sends.
