@@ -651,3 +651,4 @@ The handoff coordinator from slice 1 gains its transport. Core: a Windows named-
 
 - Handoff lease: fresh configs default to the owner-set 60 s (freeze section 5 closed by Cino 2026-11-09); a stored null stays None.
 - The GUI task list now renders durable handoff commitments whose engine association is still pending as read-only 'Needs recovery' rows (All view), fed by Coordinator::recovery_entries; row keys (recovery:<tx>) resolve to no task, so every row action is inert.
+- 2026-11-09: G3 tray and lifecycle: tray menu shows live download totals and top files; theme can follow the system (Dark/Light/Auto); the window can close or minimize to the tray and start minimized; an active-downloads popup opens from the tray menu or the sidebar; UDM can register itself to start with Windows (per-user, disclosed, removable in Settings).
