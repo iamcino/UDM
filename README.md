@@ -160,8 +160,7 @@ registrations have been undone. See [removal instructions](docs/OPERATIONS.md#re
 
 ## License and credits
 
-UDM is dual-licensed under [MIT OR Apache-2.0](LICENSE). The LICENSE file
-still uses the project's pre-rename name, `quget`.
+UDM is dual-licensed under [MIT OR Apache-2.0](LICENSE).
 
 The interface uses [Slint](https://slint.dev) under the Slint Royalty-free
 License 2.0, the vendored [cino-ui library](crates/gui/vendor/cino-ui/LICENSE),

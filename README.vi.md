@@ -164,8 +164,7 @@ portable sau khi hoàn tác các đăng ký tuỳ chọn tương tự. Xem
 
 ## Giấy phép và ghi công
 
-UDM được cấp phép kép [MIT OR Apache-2.0](LICENSE). Tệp LICENSE vẫn dùng
-tên cũ của dự án là `quget`.
+UDM được cấp phép kép [MIT OR Apache-2.0](LICENSE).
 
 Giao diện dùng [Slint](https://slint.dev) theo Slint Royalty-free License
 2.0, [thư viện cino-ui đi kèm](crates/gui/vendor/cino-ui/LICENSE) và
