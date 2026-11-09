@@ -172,3 +172,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/garen-h3-harness-hardening-2026-11-09.md`
 - `review-artifacts/darius-review-ui-text-fixes-2026-11-09.md`
 - `review-artifacts/darius-review-restore-repaint-fix-2026-11-10.md`
+- `review-artifacts/viktor-rebuttal-zed-transport-audit-2026-11-10.md`
