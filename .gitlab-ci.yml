@@ -2,18 +2,20 @@
 #
 # Runs on the self-hosted Windows runner tagged "udm-windows" (Garen-PC, shell executor,
 # PowerShell, running as LocalSystem; it also builds Yeager and EasyKey). The runner needs the
-# Visual Studio C++ build tools, the Windows SDK and NSIS 3. Rust is installed by the job into
+# Visual Studio C++ build tools, the Windows SDK (signtool) and NSIS 3. Rust is installed by the job into
 # <runner folder>\rust the first time (shared with Yeager), so it does not depend on any
 # user's profile.
 #
 # check    every push and merge request: tests and a packaged release build.
 # release  build, package and publish through tools/release-gitlab.ps1. Only run by hand, on
-#          main or a version tag; it never fails the pipeline. Release notes come from the
+#          main or a version tag. Release notes come from the
 #          "## <version>" section of CHANGELOG.md. Releases can also be made from a developer
 #          machine with the same script.
 #
-# CI/CD variables (Settings > CI/CD > Variables), optional:
-#   GITLAB_TOKEN   only if the job token may not create releases (masked, protected)
+# Protected CI/CD variables used by the release job (Settings > CI/CD > Variables):
+#   UDM_SIGN_PFX_BASE64    the signing PFX, base64 (masked, protected)
+#   UDM_SIGN_PFX_PASSWORD  its password (masked, protected)
+#   GITLAB_TOKEN           optional; only if the job token may not create releases (masked, protected)
 
 stages: [test, release]
 
@@ -74,11 +76,20 @@ release:
   rules:
     - if: $CI_COMMIT_TAG
       when: manual
-      allow_failure: true
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "merge_request_event"
       when: manual
-      allow_failure: true
   timeout: 90m
+  # the signing key never touches the disk outside this job's temp folder
   script:
     - *rust
-    - '& .\tools\release-gitlab.ps1 -Repo $env:CI_PROJECT_DIR -Ref $env:CI_COMMIT_SHA'
+    - |
+      if (-not $env:UDM_SIGN_PFX_BASE64 -or -not $env:UDM_SIGN_PFX_PASSWORD) {
+        throw 'UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD are not available. Make them protected variables and run on main or a protected tag.'
+      }
+      $pfx = Join-Path $env:TEMP "udm-$env:CI_JOB_ID.pfx"
+      [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:UDM_SIGN_PFX_BASE64))
+      try {
+        & .\tools\release-gitlab.ps1 -Repo $env:CI_PROJECT_DIR -Ref $env:CI_COMMIT_SHA -PfxPath $pfx
+      } finally {
+        Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+      }
