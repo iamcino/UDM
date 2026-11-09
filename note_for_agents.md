@@ -2042,3 +2042,5 @@ Report: `review-artifacts/darius-review-g3-2026-11-09.md` (registered in cleanup
 6. Gate (f) (Visual Evidence — NOT RUN): Screen capture attempted on Windows 11 host; Session 0 isolation prevents screen grab (`Graphics.CopyFromScreen` throws Win32Exception handle invalid). Coordinator captured and verified visual evidence on `garen-pc` interactive desktop session with release candidate binary `udm.exe` (SHA-256 `B2E9D621EE69E9473F3A2B6536DED57B56DE60C5FF5165179567C8AB38419F6F`). Marked NOT RUN per instruction without guessing.
 7. Gate (g) (Boundaries — PASS): `SCHEMA_VERSION` remains 2; 0 telemetry; 0 unsafe code outside scoped Windows registry/theme modules in `udm-gui`.
 Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g3-tray-lifecycle` @ `48ffc3b` is cleared for merge into canonical `main`.
+
+## 2026-11-09 - Viktor adversarial review r1 of Zed docs rewrite (`zed/docs-rewrite` @ `9983ea8`, base `241f550`): REVISE — `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md`
