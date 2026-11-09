@@ -2043,5 +2043,170 @@ Report: `review-artifacts/darius-review-g3-2026-11-09.md` (registered in cleanup
 7. Gate (g) (Boundaries — PASS): `SCHEMA_VERSION` remains 2; 0 telemetry; 0 unsafe code outside scoped Windows registry/theme modules in `udm-gui`.
 Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g3-tray-lifecycle` @ `48ffc3b` is cleared for merge into canonical `main`.
 
+## 2026-11-09 - Zed public documentation rewrite CLAIM
+
+- Authority: Cino direct order relayed by Garen; documentation package only.
+- Branch: `zed/docs-rewrite`; verified starting HEAD/base `241f550ea6a93eab2d65683cb6e40c0a85b65811` (`241f550`). Working tree clean at claim.
+- Scope: `README.md`, new faithful `README.vi.md`, `docs/BUILD.md`, `docs/ARCHITECTURE.md`, `docs/ENGINE.md`, `docs/DESIGN.md`, `docs/OPERATIONS.md`, `docs/PRIVACY.md`, `docs/REFERENCES.md`, `extension/README.md`, and existing crate-level opening documentation headers in core/gui/host/cli only.
+- Process: one commit per document; final append-only ready entry here. No code, LICENSE, other private-document edits, push, publication or release. Ground truth is the starting base; Yeager and EasyKey README files are style references only.
+
+## 2026-11-09 - Zed public documentation rewrite READY
+
+Authority: Cino direct order relayed by Garen. Branch `zed/docs-rewrite`, base
+`241f550ea6a93eab2d65683cb6e40c0a85b65811`; initial tree clean, claim
+`f5c9291`. Ready for coordinator relay/review; no push, merge, tag, release,
+public cleanup or functional implementation performed.
+
+One commit per document (review corrections folded into the relevant commit):
+
+| Commit | File | Result |
+|---|---|---|
+| `61d3250` | `README.md` | House-style promise, practical start, benefits, paths, limits and reader route. Current features separated from unimplemented designs. |
+| `fff5732` | `README.vi.md` | Faithful Vietnamese companion with the same facts, examples, caveats and document route. |
+| `e0c8f49` | `docs/BUILD.md` | Toolchains, both Slint modes, regeneration, resources, actual packaging outputs/omissions and CI conditions. |
+| `566a073` | `docs/ARCHITECTURE.md` | Four crates, concurrency/ownership, schema 2 with v1 table names, JSON codecs, checkpoints/finalization, handoff journal and IPC. |
+| `3de346c` | `docs/ENGINE.md` | Transfer pipeline, strong-ETag binding, category/partial ownership, durable progress, retry budget and journaled finalization. |
+| `3c56b92` | `docs/DESIGN.md` | Implemented cino-ui/Be Vietnam Pro appearance, table/detail/selection, themes, lifecycle, popup and inert recovery rows. |
+| `6a73e2e` | `docs/OPERATIONS.md` | Installation, correct data/download paths, backup identity limits, valid CLI syntax, removal, crash/browser recovery and actual logging. |
+| `1aeeedc` | `docs/PRIVACY.md` | Real download/redirect/proxy traffic, idle sockets, local records/log limits, browser metadata, HKCU exceptions and policy-test limits. |
+| `45c9a85` | `docs/REFERENCES.md` | Primary protocol/browser links, accurate crate lines, BLAKE3 reference correction and source/test navigation. |
+| `c255dd4` | `extension/README.md` | Build/load/register/remove instructions, default lease, eligibility, durable ownership sequence and current recovery/identity gaps. |
+| `ba1d241` | `crates/core/src/lib.rs` opening `//!` | Usagi public contract, transport/reuse boundaries, module map and unavailable connection census. |
+| `dac8de3` | `crates/gui/src/main.rs` opening `//!` | Desktop lifecycle, tray/popup, per-user startup and recovery presentation. |
+| `7350279` | `crates/host/src/main.rs` opening `//!` | Bridge/registration modes, shared-root requirement and single-sidecar identity limit. |
+| `e1939f7` | `crates/cli/src/main.rs` opening `//!` | Standalone store ownership, useful examples, watch/no-wait and removal caveats. |
+
+Verification:
+
+- `cargo test -p usagi --locked --offline`: EXIT 0, 240 passed / 0 failed /
+  1 ignored across unit/integration suites; doc-tests 0. Includes checksum E2E,
+  representation/finalization/recovery, Windows named pipe and privacy guards.
+- Extension shared-logic tests: 10/10 PASS, loaded unchanged through the
+  available Node REPL runtime with captured console output. Standalone
+  `node extension/tests/handoff.test.js` could not run in PowerShell because
+  `node` is not on PATH. No new dependency installed.
+- `cargo doc -p usagi --no-deps --locked --offline`: EXIT 0. Three warnings in
+  unchanged module docs: private `Command`/`TaskCell` links in
+  `engine/mod.rs:8,12`, unresolved `ring` in `net/tls.rs:6`. No warning from
+  the rewritten crate header.
+- All local document/image paths resolve; all 12 section links resolve;
+  fenced-code balance and UTF-8 replacement-character scans pass.
+- `git diff --check 241f550`: PASS. All four Rust file bodies compare unchanged
+  after stripping only their opening documentation blocks. Changed-path
+  allow-list passes; original notes prefix preserved. LICENSE, manifests,
+  lockfile, generated UI, private working docs and dev-log untouched.
+- No GUI/source behaviour changed, so GUI screenshots, Windows cross-build,
+  binary artifacts and a separate CLI download were not refreshed. The core
+  suite's local checksum E2E ran. No full workspace/GUI QA claim is made.
+
+Code/old-document discrepancies corrected or explicitly disclosed:
+
+1. Usagi is already the package/engine name. Category routing, browser
+   integration, Light/Auto, tray lifecycle/popup/startup are implemented,
+   not future features. Updater, N2/N3 and the other named absent features
+   remain clearly unimplemented; designs do not grant feature availability.
+2. Portable application root is `<exe>/data`, not `udm-data` or the executable
+   directory itself. Downloads/partials remain in their independent target
+   directories. A restored/copied file can invalidate checkpoint identity.
+3. Schema marker is 2, table names remain v1; task, segment, settings and
+   Alt-Svc values are JSON, but the schema marker and task-id counter are not. File length
+   alone is not recovery proof. Strong ETag/bound representation is required;
+   Last-Modified/weak tags do not authorize reuse. Explicit Retry resets the
+   representation budget; resume/watch do not. Local BLAKE3 finalization
+   hashing still runs without a publisher checksum. No fixed crash-loss bound.
+4. No-IPC/no-registry/zero-idle-socket claims were stale or overbroad: narrow
+   local handoff IPC, disclosed HKCU exceptions and retained transport sockets
+   exist. H3-only fails an eligible H3 attempt, but HTTP/IP-literal inputs or
+   global H3-off still select the HTTP/1.1/2 path.
+5. The ordinary package scripts omit host/extension; registration is manual.
+   Fresh lease is 60 s; explicit null is preserved. There is no lease settings
+   file or CLI setter. A single host sidecar can be overwritten by registration
+   for another browser; one host directory does not isolate both identities.
+6. Post-cancellation non-recovery commit failures can be labelled
+   `kept-by-browser` by the extension after cancellation/history erasure.
+   Docs disclose this rather than promising browser retention. GUI recovery
+   rows only cover pending committed associations, not every expired prepare.
+7. Installer removal does not undo separately configured startup/host entries.
+   Remove can delete an owned partial without `--files` under the default.
+   The CLI top-level error arm returns 1, including a locked database; probe
+   returns 2, a failed or canceled wait returns 3, and interrupt returns 130.
+   `watch` skips every terminal state (Completed, Failed and Canceled); its
+   help copy is corrected in revision r1 below. Settings saves log level
+   but desktop logger actually initializes from UDM_LOG, with no reload.
+8. Cross-build script stops before copying after Cargo failure (old warning
+   said otherwise). Four CI build/test jobs have the private-repo guard;
+   release is blocked through skipped prerequisites, not its own private guard.
+   Unix regeneration still prints legacy 1.6.0 labels despite actual 1.18.1
+   Cargo pins and does not rewrite includes like the PowerShell script.
+9. RFC 7693 is BLAKE2, not BLAKE3; hash prefixes are app syntax, not the old
+   claimed RFC convention. Policy guards are heuristic and do not directly
+   assert the empty endpoint constant. Desktop log truncation is startup-only;
+   the separate host log is unbounded.
+
+Flags left for the owner/coordinator: LICENSE still names `quget` (intentionally
+untouched); the implementation gaps above remain code work, not fixes made by
+this package. Unscoped module/vendor documentation retains historical copy,
+including the cino-ui integration note's old Slint target and the three rustdoc
+warnings. No permission to alter these files was inferred.
+
+Quota assessment: this was a substantial single session, completed without a
+quota stop. No reliable account/quota-window meter is exposed, so a remaining
+percentage would be invented. All requested files reached committed boundaries.
+
+## 2026-11-09 - Zed public documentation rewrite RESUBMITTED r1
+
+Continued on `zed/docs-rewrite` from delivery `9983ea8`, initially clean.
+Fetched origin and read the complete Viktor r1 findings artifact directly
+from `origin/main` before editing (review commits `8273917`, `cde233b`).
+Authority: coordinator wake and Garen's explicit ruling permitting only the
+named CLI help/probe text and `TELEMETRY_ENDPOINTS` comment beyond the prior
+opening-header scope. Zed owns this revision; no runtime logic changed.
+
+Finding-to-commit map (one commit per document/source text file):
+
+| Finding | Commits | Resolution |
+|---|---|---|
+| 1 | `cf5a29f` README; `eea61db` Vietnamese README; `981ff1a` Architecture; `2051dac` Design; `3fb9898` Engine; `34c7362` Operations; `7b72bc9` Privacy; `0509409` References; `b530759` Usagi docs | Updater/N2/N3 consistently design-only, not built; README pair spells out no in-app updater, no simultaneous IPv4/IPv6 and no splitting one download across families. Engineer pages gloss N2/N3. No private review-artifact citations on public pages. |
+| 2 | `0563169` CLI; `34c7362` Operations | Portable help names `<exe directory>/data`; watch help and Operations skip all terminal states; segments/probe describe byte-range requests, including the probe's single-request alternative. |
+| 3 | `34c7362` Operations; this note commit | Exit-status table documents 0/1/2/3/130 and output streams; ready flag 7 above now uses the requested top-level-error wording. See evidence qualification below. |
+| 4 | `b530759` Usagi docs | Empty endpoint list documented accurately; policy guard checks dependency/source/socket patterns, not the constant. |
+| 5 | `981ff1a` Architecture; this note commit | JSON applies to task/segment/settings/Alt-Svc values; schema marker is little-endian u32 and task-id counter is u64. Ready flag 3 above narrowed too. |
+| 6 | `34c7362` Operations; `7b72bc9` Privacy | System-proxy option defaults on and can be turned off; Never HTTP/3 remains a separate switch for direct QUIC. |
+| 7 | `eea61db` Vietnamese README | Hero now translates keep moving, quiet interface and native Windows 11 without extra claims. Remaining changes on that page address finding 1. |
+
+Evidence qualification / rebuttal to finding 3's proposed table: status 3 is
+correct for both Failed and Canceled, but a canceled wait does not necessarily
+emit a failure line on stderr. `crates/cli/src/main.rs:751-756` handles
+`Event::TaskFailed` with stderr output; the catch-all at line 757 ignores
+other events. Lines 784-803 print terminal summaries on stdout and return 3
+for either Failed or Canceled. The engine's Cancel arm in
+`crates/core/src/engine/mod.rs:1727-1745` emits TaskStateChanged/QueueChanged,
+not TaskFailed. The published table therefore qualifies the stderr failure
+line as applying to Failed, while including Canceled in the stdout summary.
+All seven findings are addressed; no other factual disagreement identified.
+
+Verification at `0563169`:
+
+- `cargo test -p usagi --locked --offline`: exit 0, 240 passed, 0 failed,
+  1 ignored, including checksum E2E and all three privacy guards.
+- `cargo doc -p usagi --no-deps --locked --offline`: exit 0; same three
+  pre-existing unscoped module warnings (private Command/TaskCell links and
+  unresolved ring link). No new crate-doc warning.
+- Rebuilt CLI via `cargo run -p udm-cli --locked --offline -- --help` and
+  `get --help`: exit 0; read corrected portable/watch/segments output.
+- Rust comparison to `9983ea8`: identical after excluding doc comments and
+  reverting exactly the two authorized probe display literals. No logic,
+  attributes, defaults or behavior-setting strings changed.
+- `git diff --check 9983ea8`, UTF-8/fence/local Markdown link checks pass.
+  Public-page scan finds no approved labels or private review-artifact links.
+- GUI, Windows cross-build and binary artifact refresh not run: documentation
+  text only; no engine/GUI behavior or Windows integration changes. No new
+  private artifact, so no cleanup-manifest addition. No dev-log behavior entry
+  required. Working tree committed after this handoff; no push, merge,
+  publication, release, public cleanup or implementation start.
+
+Gateway delivery follows this commit: two short RESUBMITTED r1 reports with
+the final head SHA, one each to Viktor and Garen, using Zed's seat key.
+
 2026-11-09 - Viktor r1 of Zed public documentation rewrite (`zed/docs-rewrite` @ `9983ea8`, base `241f550`): REVISE. Artifact `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md` on local main; not pushed.
 2026-11-09 - Viktor r2 of Zed public documentation rewrite (`zed/docs-rewrite` @ `6e6f28b`, base `241f550`): PASS. Artifact `review-artifacts/viktor-review-zed-docs-2026-11-09.md` on local main; not pushed.
