@@ -351,13 +351,13 @@ export component AppWindow inherits Window {
                         badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
                         active: root.view == 0 && root.library == 3;
                         clicked => { root.view = 0; root.library = 3; }
+                    }
                     NavItem {
                         glyph: "\u{25bc}";
                         label: I18n.tr("Active downloads…");
                         badge: "";
                         active: false;
                         clicked => { root.show-popup(); }
-                    }
                     }
 
                     SidebarCaption { label: I18n.tr("GENERAL"); }
