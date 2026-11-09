@@ -167,3 +167,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/shen-u2-design-2026-11-09.md`
 - `review-artifacts/darius-review-g3-2026-11-09.md`
 - `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md`
+- `review-artifacts/viktor-review-zed-docs-2026-11-09.md`

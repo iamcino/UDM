@@ -2044,3 +2044,4 @@ Report: `review-artifacts/darius-review-g3-2026-11-09.md` (registered in cleanup
 Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g3-tray-lifecycle` @ `48ffc3b` is cleared for merge into canonical `main`.
 
 2026-11-09 - Viktor r1 of Zed public documentation rewrite (`zed/docs-rewrite` @ `9983ea8`, base `241f550`): REVISE. Artifact `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md` on local main; not pushed.
+2026-11-09 - Viktor r2 of Zed public documentation rewrite (`zed/docs-rewrite` @ `6e6f28b`, base `241f550`): PASS. Artifact `review-artifacts/viktor-review-zed-docs-2026-11-09.md` on local main; not pushed.
