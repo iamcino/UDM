@@ -123,8 +123,8 @@ udm-cli doctor
 Replace example URLs and IDs with real ones. Supply an expected checksum
 with `get --hash sha256:<full-digest>`. Import files contain one URL per
 line and support `#` comments. `watch` resumes queued/paused tasks and follows
-them; it excludes Failed tasks so their errors are not silently cleared. Use
-an explicit retry for those. `watch` is an active operation. `get --no-wait` shuts
+them; it skips every terminal state: Completed, Failed and Canceled. Use
+an explicit retry for failed tasks. `watch` is an active operation. `get --no-wait` shuts
 down its engine after enqueueing; it does not leave a background daemon.
 
 Pause and cancel keep the partial for later use. **Remove** deletes task
@@ -141,9 +141,15 @@ fields are not accepted by `Settings::apply_pair` at this revision. Use the
 desktop controls where provided; do not assume an undocumented JSON config
 file exists.
 
-The CLI reports command failures on stderr with a nonzero exit status.
-The GUI explicitly exits with code 2 for a locked database; the current CLI
-top-level error handler returns 1 for errors, including database-lock errors.
+| Outcome | Status | Where the message goes |
+|---|---|---|
+| Success | 0 | stdout |
+| Top-level error, including a locked database | 1 | stderr (`udm-cli: …`) |
+| `probe` failure | 2 | stdout (`probe failed: …`) |
+| `get` / `import` / `watch` task failed or canceled | 3 | Failure line on stderr for Failed; closing summary on stdout, including Canceled. |
+| Ctrl-C during a wait | 130 | stdout |
+
+The GUI separately exits with code 2 for a locked database.
 
 ## After a crash or interrupted download
 
@@ -188,7 +194,7 @@ limitation described in [its guide](../extension/README.md#recovery-and-current-
 | `TaskDialogIndirect` entry-point error before the window appears | The Windows build needs the embedded Common-Controls v6 manifest. Rebuild with resources enabled; see [Build](BUILD.md#windows-resources-that-must-survive-packaging). |
 | Process exits before the first frame | Inspect the local log and build resources/stack settings. A pre-logging loader failure may have no app log. |
 | HTTP/3 is not used | Check the server's offer with `probe`; use `--h3` to try without a cached offer. H3 targeting requires HTTPS with a DNS hostname. For eligible targets, HTTP/3-only returns an H3 failure; plain HTTP/IP-literal URLs and globally disabled H3 still use TCP. See [Engine](ENGINE.md#3-choose-a-transport). |
-| Downloads fail on a proxy-only network | Select Never HTTP/3 and enable the system-proxy option. QUIC bypasses HTTP proxies. |
+| Downloads fail on a proxy-only network | The system-proxy option defaults on and can be turned off; check that it is on. Separately select Never HTTP/3 because QUIC bypasses HTTP proxies. |
 | A resumed download starts from zero | The local checkpoint or remote representation did not meet reuse requirements. Last-Modified alone is insufficient. |
 | Progress is at 100% but task is not completed | EOF validation, disk sync, hashing or finalization may still be running. Check the state/error before treating the file as finished. |
 | Category routing did not move an old task | Routing is captured for eligible new tasks; existing/explicit destinations keep their route. |
@@ -227,6 +233,8 @@ retain sockets; absence of telemetry does not mean there can never be an
 idle UDP endpoint. See [Privacy](PRIVACY.md).
 
 A global speed limit, timed queue scheduling, torrents and media resolving
-are not implemented. The authenticated updater is design-only; update by
-replacing the program from a trusted build after exiting it. N2 dual-stack
-and N3 multi-family work remain approved designs gated on measurements.
+are not implemented. The authenticated updater, N2 dual-stack (IPv4/IPv6
+selection) and N3 multi-family transfers (splitting one download across
+address families) are design-only, not built. Update by replacing the program
+from a trusted build after exiting it. N2/N3 implementation remains
+measurement-gated.
