@@ -17,8 +17,14 @@
   Release notes: -NotesFile, or the "## <version>" section of CHANGELOG.md (and CHANGELOG.vi.md
   when it exists).
 
-  Builds are not code signed yet (UDM has no signing certificate); the notes say so and give
-  the SHA-256 list.
+  Signing is required. udm.exe, udm-cli.exe and the installer are signed with the pinned UDM
+  certificate (docs\signing\UDM-codesign.cer) and checked against its thumbprint; the .cer and
+  signature reports are published with the release. Key, first match wins:
+    1. the pinned certificate in Cert:\CurrentUser\My
+    2. -PfxPath, or <repo>\.signing\UDM-codesign.pfx, with the password from
+       UDM_SIGN_PFX_PASSWORD or %LOCALAPPDATA%\UDM-signing\pfx-password.clixml (DPAPI),
+       or asked for when the script runs
+  -AllowUnsigned skips signing. Use it only when the owner approved an unsigned release.
 
   GitLab access: a project access token (scope: api) from GITLAB_TOKEN, from
   %LOCALAPPDATA%\UDM-release\gitlab-token.clixml (DPAPI), the CI job token inside GitLab CI, or
@@ -38,6 +44,8 @@ param(
     [string]$Project = $(if ($env:CI_PROJECT_PATH) { $env:CI_PROJECT_PATH } else { 'cino-group/udm' }),
     [string]$GitLab = $(if ($env:CI_SERVER_URL) { $env:CI_SERVER_URL } else { 'https://gitlab.com' }),
     [string]$NotesFile,
+    [string]$PfxPath,
+    [switch]$AllowUnsigned,
     [switch]$SkipTests,
     [switch]$Prerelease,
     [switch]$DryRun
@@ -78,7 +86,8 @@ if (-not $token -and $env:CI_JOB_TOKEN) {
 Step "Checking $Ref"
 $commit = (git -C $Repo rev-parse --verify "$Ref^{commit}").Trim()
 if ($LASTEXITCODE -ne 0) { throw "Unknown ref $Ref" }
-$private = '(?i)^(AGENTS\.md|AGENT_START_HERE\.md|note_for_agents\.md|dev-log\.md|PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC\.md|review-artifacts/.*)$'
+# the same net as tools\publish-gitlab-snapshot.ps1 uses over the public tree
+$private = '(?i)(^|/)(AGENTS?\.md|AGENT_START_HERE\.md|note_for_agents?\.md|dev-log\.md|PRIVATE_DOCS[^/]*)$|^review-artifacts/|(^|/)\.env(\.|$)|\.(pfx|p12|pem|key|redb)$|(^|/)\.signing/'
 $leak = @(git -C $Repo ls-tree -r --name-only $commit | Where-Object { $_ -match $private })
 if ($leak.Count) {
     throw "$Ref contains private documents ($($leak[0]), ...). Release from the GitLab clone, after tools\publish-gitlab-snapshot.ps1."
@@ -146,6 +155,34 @@ try {
         if ($vi) { $notes += "`n`n## Ti$([char]0x1EBF)ng Vi$([char]0x1EC7)t`n`n$vi" }
     }
 
+    # ------------------------------------------------------------ signing key (before the long build)
+    $env:CODESIGN_PROJECT_NAME = 'UDM'
+    $cer = Join-Path $work 'docs\signing\UDM-codesign.cer'
+    $buildArgs = @('-NoSlintCompile')
+    $thumb = $null
+    if ($AllowUnsigned) {
+        Write-Host 'UNSIGNED release (-AllowUnsigned): only with the owner''s approval for this release' -ForegroundColor Yellow
+    } else {
+        if (-not (Test-Path $cer)) { throw "$Ref has no docs\signing\UDM-codesign.cer, so it cannot be signed. Publish a snapshot that has it." }
+        $thumb = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 $cer).Thumbprint.ToUpperInvariant()
+        $buildArgs += '-Sign'
+        if (Test-Path "Cert:\CurrentUser\My\$thumb") {
+            Write-Host "Signing with certificate $thumb in CurrentUser\My"
+        } else {
+            $localPfx = Join-Path $Repo '.signing\UDM-codesign.pfx'
+            if (-not $PfxPath -and (Test-Path $localPfx)) { $PfxPath = $localPfx }
+            if (-not $PfxPath) { throw "No signing key: certificate $thumb is not in CurrentUser\My and no PFX was given (-PfxPath). Pass -AllowUnsigned only with the owner's approval." }
+            if (-not $env:UDM_SIGN_PFX_PASSWORD) {
+                $pwFile = Join-Path $env:LOCALAPPDATA 'UDM-signing\pfx-password.clixml'
+                $securePw = if (Test-Path $pwFile) { Import-Clixml $pwFile } else { Read-Host 'PFX password' -AsSecureString }
+                $env:UDM_SIGN_PFX_PASSWORD = Unprotect $securePw
+            }
+            $PfxPath = (Resolve-Path $PfxPath).Path
+            $buildArgs += @('-PfxPath', $PfxPath)
+            Write-Host "Signing with $PfxPath (pinned $thumb)"
+        }
+    }
+
     # ------------------------------------------------------------ test and build
     if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
         $nsis = @("${env:ProgramFiles(x86)}\NSIS", "$env:ProgramFiles\NSIS") | Where-Object { Test-Path "$_\makensis.exe" } | Select-Object -First 1
@@ -159,7 +196,11 @@ try {
     Step 'Building and packaging (packaging\windows\build.ps1)'
     # in its own process: build.ps1 runs cargo under 'Stop', and Windows PowerShell turns cargo's
     # stderr progress into errors when the output is captured (as in CI)
-    Run powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -NoSlintCompile
+    try {
+        Run powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 @buildArgs
+    } finally {
+        Remove-Item Env:\UDM_SIGN_PFX_PASSWORD -ErrorAction SilentlyContinue
+    }
     $dist = Join-Path $work 'dist'
     $setup = "udm-$version-setup.exe"
     $zip = "udm-$version-portable.zip"
@@ -170,6 +211,20 @@ try {
     $out = Join-Path $work 'release-out'
     New-Item -ItemType Directory -Force $out | Out-Null
     Copy-Item (Join-Path $dist $setup), (Join-Path $dist $zip), LICENSE $out
+    if ($thumb) {
+        Step 'Checking signatures against the pinned certificate'
+        $verify = Join-Path $work 'tools\signing\verify.ps1'
+        & $verify -Path (Join-Path $dist 'udm.exe') -ExpectedThumbprint $thumb -ProjectName UDM -JsonPath (Join-Path $out 'udm-signature.json')
+        & $verify -Path (Join-Path $dist 'udm-cli.exe') -ExpectedThumbprint $thumb -ProjectName UDM
+        & $verify -Path (Join-Path $out $setup) -ExpectedThumbprint $thumb -ProjectName UDM -JsonPath (Join-Path $out "udm-$version-setup-signature.json")
+        # the portable zip must carry the signed executables, not a stale copy
+        $check = Join-Path $work 'zip-check'
+        Expand-Archive (Join-Path $out $zip) $check -Force
+        foreach ($exe in Get-ChildItem $check -Recurse -Filter *.exe) {
+            & $verify -Path $exe.FullName -ExpectedThumbprint $thumb -ProjectName UDM
+        }
+        Copy-Item $cer $out
+    }
     $lines = foreach ($f in @($setup, $zip)) {
         "$((Get-FileHash (Join-Path $out $f) -Algorithm SHA256).Hash.ToLower())  $f"
     }
@@ -179,7 +234,12 @@ try {
     $blob = "$GitLab/$Project/-/blob/$tag"
     $notes += "`n`n---`n`nRun ``$setup`` to install for the current user (no administrator rights needed), " +
         "or unzip ``$zip`` and run ``udm.exe`` (portable: data stays next to the program). Windows 11 x64.`n`n" +
-        "These builds are not code signed yet, so Windows SmartScreen may warn the first time. " +
+        $(if ($thumb) {
+            "Signed with the self-signed UDM code signing certificate, thumbprint ``$thumb`` (``UDM-codesign.cer`` in this release). " +
+            "Windows does not know this certificate, so SmartScreen may still warn the first time. "
+        } else {
+            "**This release is not code signed.** Windows SmartScreen may warn the first time. "
+        }) +
         "Check the files against ``SHA256SUMS.txt``. The browser extension host is not packaged yet; " +
         "see [docs/BUILD.md]($blob/docs/BUILD.md).`n"
     [IO.File]::WriteAllText("$out\release-notes.md", $notes, (New-Object Text.UTF8Encoding $false))
