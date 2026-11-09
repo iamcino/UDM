@@ -62,7 +62,7 @@ struct Cli {
     #[arg(long, global = true, default_value = "warn")]
     log: String,
 
-    /// Force portable mode (data directory next to the executable).
+    /// Force portable mode (application data in <exe directory>/data).
     #[arg(long, global = true)]
     portable: bool,
 
@@ -82,7 +82,7 @@ enum Command {
     Import(ImportArgs),
     /// List the tasks stored in the database.
     List,
-    /// Resume paused, queued or failed tasks and wait for them.
+    /// Resume non-terminal tasks and wait; skip Completed, Failed and Canceled.
     Watch,
     /// Pause tasks.
     Pause { ids: Vec<u64> },
@@ -142,7 +142,7 @@ struct GetArgs {
     #[arg(short = 'o', long, value_name = "NAME")]
     out: Option<String>,
 
-    /// Connections per task (default: from settings, usually 8).
+    /// Byte-range requests per task (default: from settings, usually 8).
     #[arg(short = 's', long, value_name = "N")]
     segments: Option<u32>,
 
@@ -374,9 +374,9 @@ async fn cmd_probe(cli: &Cli, args: ProbeArgs) -> Result<ExitCode> {
             println!(
                 "  segmented resume:  {}",
                 if resumable {
-                    format!("yes, up to {} connections", settings.segments_per_task)
+                    format!("yes, up to {} concurrent byte-range requests", settings.segments_per_task)
                 } else {
-                    "no - a single connection will be used".to_string()
+                    "no - a single request will be used".to_string()
                 }
             );
             stack.shutdown().await;
