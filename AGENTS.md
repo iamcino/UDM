@@ -22,7 +22,7 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
   `git status` — if it is dirty with someone else's in-flight work, finish or
   stash it deliberately and say so in the commit message body.
 - End-of-session checklist (the "leave the kitchen clean" rule):
-  1. tests green (`cargo test -p udm-core`), headless GUI screenshot reviewed;
+  1. tests green (`cargo test -p usagi`), headless GUI screenshot reviewed;
   2. Windows cross-build exit 0 when engine/GUI code changed;
   3. deliverables refreshed in `udm-artifacts/`;
   4. `dev-log.md` entry appended;
@@ -55,7 +55,7 @@ User override (2026-11-04): temporarily track agent Markdown in the private repo
 - Any UI change ⇒ headless Xvfb run + screenshot, and actually LOOK at the
   screenshot (read_file the PNG). Pixel-eyeballing caught three layout bugs
   that compiled fine.
-- Any engine change ⇒ `cargo test -p udm-core` (50+3 tests) plus a CLI
+- Any engine change ⇒ `cargo test -p usagi` (50+3 tests) plus a CLI
   end-to-end download with checksum verification.
 - Any Windows-affecting change (build.rs, manifest, resources, linker args)
   ⇒ full `packaging/cross/build-windows.sh` run; check the exe with `file`
@@ -87,9 +87,9 @@ Owner naming update 2026-11-07: product **Universal Download Manager (UDM)**,
 short form **UDM** (or `udm` in technical identifiers), desktop binary `udm`,
 CLI binary `udm-cli`. The upgraded core engine is **Usagi** (`usagi` in technical
 identifiers). Use these names in software documentation. The current package
-is still `udm-core`; coordinate its technical rename with the engine upgrade.
+was `udm-core` until the 2026-11-09 rename; the engine package is now `usagi`.
 
-crates `udm-core`, `udm-gui`, `udm-cli`; bins `udm`, `udm-cli`; db `udm.redb`;
+crates `usagi` (in `crates/core`), `udm-gui`, `udm-cli`; bins `udm`, `udm-cli`; db `udm.redb`;
 log `logs/udm.log`; env `UDM_PORTABLE`, `UDM_DATA_DIR`, `UDM_DOWNLOAD_DIR`,
 `UDM_EMBED_RC`; marker `udm.portable`. Legacy `quget*` equivalents are
 accepted as fallbacks (see `paths.rs`) — do not "clean them up" while users
