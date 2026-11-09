@@ -73,7 +73,12 @@ pub struct Gui {
     pub handoff: Option<Arc<Coordinator>>,
 }
 
-pub fn setup(ui: &AppWindow, engine: Arc<Engine>, handoff: Option<Arc<Coordinator>>, start_hidden: bool) {
+pub fn setup(
+    ui: &AppWindow,
+    engine: Arc<Engine>,
+    handoff: Option<Arc<Coordinator>>,
+    start_hidden: bool,
+) {
     ui.global::<crate::I18n>().on_translate(|key, language| {
         if language == 1 {
             crate::i18n::vi(key.as_str()).into()
@@ -346,11 +351,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>, handoff: Option<Arc<Coordinato
         }
         g.selected.borrow_mut().clear();
         ui_set_bulk_remove_armed(&g, false);
-        toast(
-            &g,
-            format!("removed {handled}, skipped {skipped}"),
-            false,
-        );
+        toast(&g, format!("removed {handled}, skipped {skipped}"), false);
         refresh(&g);
     });
 
@@ -889,7 +890,9 @@ fn refresh(g: &Rc<Gui>) {
     // Prune selection to currently visible rows, so bulk actions never
     // silently affect a hidden row, and removed tasks drop out.
     let visible_ids: BTreeSet<u64> = visible.iter().map(|s| s.id).collect();
-    g.selected.borrow_mut().retain(|id| visible_ids.contains(id));
+    g.selected
+        .borrow_mut()
+        .retain(|id| visible_ids.contains(id));
     let selected = g.selected.borrow().clone();
     ui.set_selected_count(selected.len() as i32);
     let mut rows: Vec<TaskRow> = visible
@@ -1082,7 +1085,11 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         None => format!(
             "{} / {}",
             util::human_bytes(s.received as f64),
-            if vietnamese { "không rõ kích thước" } else { "unknown size" }
+            if vietnamese {
+                "không rõ kích thước"
+            } else {
+                "unknown size"
+            }
         ),
     };
     let speed = if s.verify_bps > 0.0 {
@@ -1177,8 +1184,11 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         eta_text: SharedString::from(eta),
         transport_label: SharedString::from(transport_label),
         segments_text: SharedString::from(format!(
-            "{}/{} {} · {} {}", s.segments_done, s.segments_total,
-            if vietnamese { "xong" } else { "done" }, s.active_requests,
+            "{}/{} {} · {} {}",
+            s.segments_done,
+            s.segments_total,
+            if vietnamese { "xong" } else { "done" },
+            s.active_requests,
             if vietnamese { "yêu cầu" } else { "req" },
         )),
         url: SharedString::from(s.url.clone()),
@@ -1595,8 +1605,7 @@ fn save_settings(g: &Rc<Gui>) {
 fn os_prefers_dark() -> bool {
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
-        REG_DWORD,
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD,
     };
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -1817,7 +1826,11 @@ fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
     } else {
         // A deleted completed file must be reported, not silently
         // papered over by opening its parent folder.
-        toast(g, format!("file no longer exists: {}", path.display()), true);
+        toast(
+            g,
+            format!("file no longer exists: {}", path.display()),
+            true,
+        );
     }
 }
 
