@@ -419,9 +419,11 @@ impl EnginePort for EngineAdapter {
     }
 }
 
-/// Coordinator configuration. `lease` is required: the freeze (§5)
-/// reserves its production value to the owner, so this library ships
-/// no default and never renews a deadline implicitly.
+/// Coordinator configuration. `lease` is required at this layer: the
+/// freeze (§5) reserved its production value to the owner, who set it
+/// to 60 s on 2026-11-09 - that default lives in `Settings`, and this
+/// struct still takes the value explicitly. Deadlines are never
+/// renewed implicitly.
 #[derive(Debug)]
 pub struct CoordinatorConfig {
     pub lease: Duration,
