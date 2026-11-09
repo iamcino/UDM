@@ -577,15 +577,17 @@ fn tray_poll(g: &Rc<Gui>) {
 
 // ---------------------------------------------------------------- popup
 
-/// The task rows the tray summary and the popup share: queued, probing,
-/// downloading and verifying tasks, in list order.
+/// The task rows the popup lists: the active states (queued, probing,
+/// downloading, verifying) plus paused tasks, whose Resume button is the
+/// popup's most useful per-row action. The tray summary's per-file lines
+/// use only the downloading subset (see update_tray_summary).
 fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
     g.tasks
         .iter()
         .filter(|r| {
             matches!(
                 r.state.as_str(),
-                "queued" | "probing" | "downloading" | "verifying"
+                "queued" | "probing" | "downloading" | "verifying" | "paused"
             )
         })
         .collect()
