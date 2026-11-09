@@ -7,9 +7,14 @@
 //! * Tray icon + minimal menu only: Show/Hide, Pause all, Resume all, Exit
 //!   (research table B10). No "Add URL" yet, no completion notifications,
 //!   no tooltip-as-notification promises.
-//! * No change to existing window behaviour: the window close button still
-//!   exits the app. Minimise/close-to-tray policy is an open product
-//!   decision and is NOT implemented here.
+//! * Window lifecycle policy (close/minimise to tray, start hidden) was
+//!   an open product decision at spike time; the owner settled it in the
+//!   G3 package and it is implemented in state.rs via Settings. The tray
+//!   itself only owns the icon, the menu (including the read-only summary
+//!   block added by G3) and the Show/Hide label state.
+//! * G3 menu summary: disabled items at the top of the menu carry a totals
+//!   line plus up to three active-file lines, refreshed through
+//!   `Tray::set_summary` from the GUI poll (throttled in state.rs).
 //! * No second GUI runtime: menu/icon events are drained from the
 //!   `tray-icon` channels inside the existing 150 ms GUI poll in state.rs.
 //! * No registry writes, no admin rights, no global hotkeys.
@@ -59,12 +64,23 @@ mod imp {
         // removes the icon from the notification area.
         _icon: TrayIcon,
         show_hide: MenuItem,
+        summary_total: MenuItem,
+        summary_files: Vec<MenuItem>,
         pause_all: MenuItem,
         resume_all: MenuItem,
         exit: MenuItem,
         visible: bool,
         vi: bool,
+        summary_cache: String,
     }
+
+    const ID_SUMMARY_TOTAL: &str = "udm.tray.summary_total";
+    const ID_SUMMARY_FILE: [&str; 3] = [
+        "udm.tray.summary_file_0",
+        "udm.tray.summary_file_1",
+        "udm.tray.summary_file_2",
+    ];
+    pub const DEFAULT_TOOLTIP: &str = "UDM \u{2014} Universal Download Manager";
 
     impl Tray {
         pub fn new(vi: bool) -> Option<Tray> {
@@ -87,8 +103,21 @@ mod imp {
                 true,
                 None,
             );
+            let summary_total = MenuItem::with_id(ID_SUMMARY_TOTAL, "", false, None);
+            let summary_files: Vec<MenuItem> = ID_SUMMARY_FILE
+                .iter()
+                .map(|id| MenuItem::with_id(*id, "", false, None))
+                .collect();
+            let mut top: Vec<&dyn tray_icon::menu::IsMenuItem> =
+                vec![&summary_total];
+            for f in &summary_files {
+                top.push(f);
+            }
+            let summary_sep = PredefinedMenuItem::separator();
+            top.push(&summary_sep);
             let exit = MenuItem::with_id(ID_EXIT, text(vi, "Exit", "Thoát"), true, None);
             let menu = Menu::new();
+            menu.append_items(&top).ok()?;
             menu.append_items(&[
                 &show_hide,
                 &PredefinedMenuItem::separator(),
@@ -108,11 +137,14 @@ mod imp {
             Some(Tray {
                 _icon: icon_handle,
                 show_hide,
+                summary_total,
+                summary_files,
                 pause_all,
                 resume_all,
                 exit,
                 visible: true,
                 vi,
+                summary_cache: String::new(),
             })
         }
 
@@ -143,6 +175,32 @@ mod imp {
                 }
             }
             actions
+        }
+
+        /// G3 summary block: set the totals line, up to three active-file
+        /// lines (missing lines are blanked) and the tooltip (`None`
+        /// restores the static product tooltip). Identical content is a
+        /// no-op, so callers may invoke this on every poll tick; state.rs
+        /// additionally throttles to about one update per second.
+        pub fn set_summary(&mut self, total: &str, files: &[String], tooltip: Option<&str>) {
+            let mut key = String::from(total);
+            for f in files {
+                key.push('\n');
+                key.push_str(f);
+            }
+            key.push('|');
+            key.push_str(tooltip.unwrap_or(""));
+            if key == self.summary_cache {
+                return;
+            }
+            self.summary_cache = key;
+            self.summary_total.set_text(total);
+            for (i, item) in self.summary_files.iter().enumerate() {
+                item.set_text(files.get(i).map(String::as_str).unwrap_or(""));
+            }
+            let _ = self
+                ._icon
+                .set_tooltip(Some(tooltip.unwrap_or(DEFAULT_TOOLTIP)));
         }
 
         pub fn is_visible(&self) -> bool {
@@ -189,6 +247,8 @@ mod imp {
         }
 
         pub fn set_visible(&mut self, _visible: bool) {}
+
+        pub fn set_summary(&mut self, _total: &str, _files: &[String], _tooltip: Option<&str>) {}
     }
 }
 
