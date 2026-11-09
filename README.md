@@ -125,9 +125,10 @@ narrow handoff interface, not remote CLI control.
   unavailable in this version.
 - There is no global speed limit, timed queue scheduling, torrent support
   or media resolving. The existing queue only limits concurrent downloads.
-- The authenticated updater is design-approved but **not implemented**.
-  Dual-stack N2 and multi-family N3 are also approved designs, with
-  implementation gated on measurements; neither is a shipped capability.
+- The authenticated updater, dual-stack N2 and multi-family N3 are
+  **design-only, not built**. This version has no in-app updater, does not
+  use IPv4 and IPv6 together, and does not split one download across address
+  families. N2/N3 implementation remains gated on measurements.
 
 ## Privacy and removal
 
