@@ -644,11 +644,13 @@ fn open_popup(g: &Rc<Gui>) {
     }
     refresh_popup(g);
     if let Some(pop) = g.popup.borrow().as_ref() {
+        // Show first: an unrealised window reports a zero size, which
+        // would anchor the popup almost entirely off-screen.
+        let _ = pop.show();
         let size = pop.window().size();
         let (x, y) = crate::tray::work_area_bottom_right(size.width as i32, size.height as i32);
         pop.window()
             .set_position(slint::PhysicalPosition::new(x, y));
-        let _ = pop.show();
         pop.invoke_grab_focus();
     }
     *g.popup_open.borrow_mut() = true;
