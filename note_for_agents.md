@@ -1969,6 +1969,10 @@ Report: `review-artifacts/darius-review-usagi-rename-r2-2026-11-09.md` (register
 4. Gate (d) (Full Workspace Suite — PASS): Re-verified offline workspace test suite (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Exits 0 cleanly.
 Verdict: ALL PASS (4/4 PASS; 0 code defects; 0 legacy string hits). Branch `garen/usagi-rename` @ `89fd194` is cleared for merge into canonical `main`.
 
+## G3 combined package CLAIM (Garen, 2026-11-09) - branch garen/g3-tray-lifecycle, base 53d5ff3
+
+Re-filed on the current canonical base; supersedes the earlier claim 3c103e6 filed on 8068b94 (branch reset during the usagi-rename merge window, no work lost - that claim carried no code). Scope per the locked spec (udm-g3-combined-spec-2026-11-07): Part A flake hardening (phase-scoped Store save-failure switch; the g2 fixture failed_save_keeps_original_name_and_route_unpublished is the known intermittent), Part B G3a (tray menu summary, theme three-way via the native colour-scheme path, lifecycle config fields), Part C G3b (popup on user gesture only, HKCU Run startup with disclosure). Separate commits in order A, B, C; one Darius review for the branch; slint regen on garen-pc only; screenshots required for the GUI parts.
+
 ## 2026-11-09 ~10:25 +07 — Garen: G5-closing package CLAIMED (garen/g5-closure)
 
 - Authority: Cino's decisions 2026-11-09 09:12 (+07), approving Garen's recommendations for the two open freeze questions: (1) handoff lease = 60 s; (2) lost-commit presentation = recovery rows in the task list.
