@@ -57,6 +57,11 @@ pub struct Gui {
     /// episode has been converted into a tray hide, so the poll does not
     /// repeat it until the window is restored and minimised again.
     pub minimized_seen: RefCell<bool>,
+    /// Restore-repaint guard: the previous poll tick's minimised state,
+    /// and how many full-repaint pulses are still owed after the window
+    /// becomes visible again (see repaint_guard).
+    pub was_minimized: RefCell<bool>,
+    pub repaint_pulses: RefCell<u8>,
     /// G3 popup: the lazily created downloads popup window and whether it
     /// is currently open. Refreshed only while open, from tray_poll.
     pub popup: RefCell<Option<crate::PopupWindow>>,
@@ -98,6 +103,8 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>, handoff: Option<Arc<Coordinato
         tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
         tray_summary_key: RefCell::new(String::new()),
         minimized_seen: RefCell::new(false),
+        was_minimized: RefCell::new(false),
+        repaint_pulses: RefCell::new(0),
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         handoff,
@@ -403,6 +410,7 @@ pub fn setup(ui: &AppWindow, engine: Arc<Engine>, handoff: Option<Arc<Coordinato
         Duration::from_millis(REFRESH_MS),
         move || {
             tray_poll(&gui);
+            repaint_guard(&gui);
             refresh(&gui);
         },
     );
@@ -505,6 +513,45 @@ fn pause_resume_ids(g: &Rc<Gui>, ids: &[u64], pause: bool) -> (usize, usize) {
     (handled, skipped)
 }
 
+/// Arm the restore-repaint guard (see repaint_guard): the next few
+/// poll ticks owe the window full repaints.
+fn arm_repaint(g: &Rc<Gui>) {
+    *g.repaint_pulses.borrow_mut() = 3;
+}
+
+/// Restore-repaint guard, run on every 150 ms poll tick. The winit
+/// software renderer paints partial frames into a buffer it believes
+/// still holds the previous frame; Windows discards a window's
+/// presented content across minimize, so the first partial frame after
+/// a restore leaves most of the window unpainted - the window behind
+/// shows through and only dirty fragments (caret field, scrollbar,
+/// refreshed rows) appear - until a resize forces a full repaint.
+/// Detect the transitions that can invalidate the presented frame
+/// (un-minimise here; the tray show paths arm the counter directly)
+/// and flip the root background pulse for a few ticks: the window
+/// background spans the whole window, so each flip dirties the full
+/// window and the renderer repaints everything, healing the buffer.
+fn repaint_guard(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else {
+        return;
+    };
+    let minimized = ui.window().is_minimized();
+    let was = *g.was_minimized.borrow();
+    if was && !minimized {
+        arm_repaint(g);
+    }
+    *g.was_minimized.borrow_mut() = minimized;
+    if minimized {
+        return;
+    }
+    let owed = *g.repaint_pulses.borrow();
+    if owed > 0 {
+        *g.repaint_pulses.borrow_mut() = owed - 1;
+        ui.set_repaint_pulse(!ui.get_repaint_pulse());
+        ui.window().request_redraw();
+    }
+}
+
 /// Drain tray events (Phase 2). Runs inside the existing 150 ms poll, on
 /// the event-loop thread; the tray module itself never touches the UI.
 fn tray_poll(g: &Rc<Gui>) {
@@ -539,6 +586,7 @@ fn tray_poll(g: &Rc<Gui>) {
                 if let Some(ui) = g.ui.upgrade() {
                     let _ = ui.window().show();
                 }
+                arm_repaint(g);
                 if let Some(tray) = g.tray.borrow_mut().as_mut() {
                     tray.set_visible(true);
                 }
@@ -558,6 +606,7 @@ fn tray_poll(g: &Rc<Gui>) {
                         let _ = ui.window().show();
                     }
                 }
+                arm_repaint(g);
                 if let Some(tray) = g.tray.borrow_mut().as_mut() {
                     tray.set_visible(!visible);
                 }
@@ -597,6 +646,7 @@ fn show_main_window(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         let _ = ui.window().show();
     }
+    arm_repaint(g);
     if let Some(tray) = g.tray.borrow_mut().as_mut() {
         tray.set_visible(true);
     }
