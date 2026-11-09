@@ -1542,7 +1542,7 @@ fn os_prefers_dark() -> bool {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
     unsafe {
-        let mut key: HKEY = std::ptr::null_mut();
+        let mut key: HKEY = 0;
         let sub = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
         if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut key) != ERROR_SUCCESS {
             return true;

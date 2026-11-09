@@ -35,7 +35,7 @@ mod imp {
 
     fn open(key_path: &str, access: u32) -> Option<HKEY> {
         unsafe {
-            let mut key: HKEY = std::ptr::null_mut();
+            let mut key: HKEY = 0;
             let path = wide(key_path);
             if RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, access, &mut key)
                 == ERROR_SUCCESS
@@ -47,34 +47,24 @@ mod imp {
         }
     }
 
-    /// The current Run entry text, when present.
-    pub fn current_entry() -> Option<String> {
-        let key = open(RUN_KEY, KEY_READ)?;
+    pub fn is_enabled() -> bool {
+        let Some(key) = open(RUN_KEY, KEY_READ) else {
+            return false;
+        };
         let name = wide(VALUE_NAME);
-        let mut buf = [0u16; 1024];
-        let mut len = (buf.len() * 2) as u32;
-        let mut ty: u32 = 0;
+        let mut len: u32 = 0;
         let rc = unsafe {
             RegQueryValueExW(
                 key,
                 name.as_ptr(),
                 std::ptr::null_mut(),
-                &mut ty,
-                buf.as_mut_ptr() as *mut u8,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
                 &mut len,
             )
         };
         unsafe { RegCloseKey(key) };
-        if rc != ERROR_SUCCESS || ty != REG_SZ {
-            return None;
-        }
-        let n = (len as usize / 2).min(buf.len());
-        let text = String::from_utf16_lossy(&buf[..n]);
-        Some(text.trim_end_matches('\0').to_string())
-    }
-
-    pub fn is_enabled() -> bool {
-        current_entry().is_some()
+        rc == ERROR_SUCCESS
     }
 
     /// Make the registry match the settings: write the entry (current
@@ -121,10 +111,6 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    pub fn current_entry() -> Option<String> {
-        None
-    }
-
     pub fn is_enabled() -> bool {
         false
     }
@@ -134,7 +120,7 @@ mod imp {
     }
 }
 
-pub use imp::{current_entry, is_enabled, sync};
+pub use imp::{is_enabled, sync};
 
 /// True when the running executable sits under the system Temp folder or
 /// the user's Downloads folder - locations that get cleaned, which would
