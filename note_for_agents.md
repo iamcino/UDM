@@ -1938,3 +1938,13 @@ Report: `review-artifacts/darius-review-shen-u2-design-2026-11-09.md` (registere
 3. Gate (c) (Boundaries — PASS): Strict boundary adherence: `SCHEMA_VERSION` remains 2 (§2.4); zero telemetry or tracking added (§2.4); per-user install scope strictly maintained with zero admin privileges, services, scheduled tasks, or HKLM writes (§2.3); AGENTS.md §7 exceptions preserved with requirement for synchronized documentation updates in implementation slice (§1.3).
 4. Gate (d) (Internal Consistency — FAIL): Terminology (`pin`, `manifest`, `staging`) is consistent, and Cino decisions are listed in §5 (Q1–Q5). However, document retains unfiled draft header markers (§0, line 7), contains placeholder deferrals of core design responsibilities (Q1 revocation, Q2 pin bootstrap, §3 packaging integration), and provides only high-level testing placeholders in §4 without concrete harness specifications.
 Verdict: FAIL (1 PASS / 3 FAIL; 0 code blockers). Branch `shen/u2-design` is NOT cleared for merge. Returned to Shen for design revision. Tree clean on main; branch remains unmerged; do not push.
+
+## 2026-11-09 - Darius independent review of Usagi engine rename (garen/usagi-rename @ 6b4e6e8): FAIL
+Independent QA review of Garen's usagi engine rename on branch `garen/usagi-rename` (ready head `6b4e6e8`, implementation commit `e2f20f8`, base canonical `main` `8068b94`, evaluated in worktree `C:\projects\UDM-rename`).
+Report: `review-artifacts/darius-review-usagi-rename-2026-11-09.md` (registered in cleanup manifest).
+1. Gate (a) (Legacy String Search — FAIL): Worktree search (excluding target, .git, dev-log.md, note_for_agents.md, review-artifacts) detected 5 residual occurrences of `udm-core` and `udm_core` across active documentation files (`AGENTS.md:90`, `docs/ARCHITECTURE.md:4,16,155`, and `docs/ENGINE.md:4`). Gate requires zero hits.
+2. Gate (b) (Non-Cargo Diff Skim & Logic — PASS): Non-Cargo diffs across 33 touched files represent pure mechanical renames of package/crate identifiers and matching documentation citations. Zero logic or behavioural changes.
+3. Gate (c) (Engine Presentation & AGENTS Test Command — PASS): `README.md`, `AGENTS.md`, and `crates/core/src/lib.rs` present engine as `usagi`. `AGENTS.md` test command updated to `cargo test -p usagi`.
+4. Gate (d) (Full Workspace Suite — PASS): Full offline workspace test suite exits 0 (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Zero flakes observed (`h3_instrumentation` passed 12/12 on first run).
+Verdict: FAIL (1 FAIL / 3 PASS; 0 logic defects; 5 legacy string hits). Branch `garen/usagi-rename` is NOT cleared for merge. Returned to Garen for string cleanup. Tree clean on main; branch remains unmerged; do not push.
+
