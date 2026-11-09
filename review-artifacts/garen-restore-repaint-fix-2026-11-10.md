@@ -33,3 +33,8 @@ Screenshots: rdp-shots/fix-open.png, fix-c1-min.png, fix-c1-r1s.png, fix-c1-r5s.
 ## Remaining risks
 - The pulse heals the frame from the app side; the underlying Slint buffer-age issue remains upstream (a future Slint upgrade may make the guard unnecessary - harmless to keep).
 - Cost: up to 3 full repaints per visibility transition; negligible for this UI.
+
+## Errata (coordinator, post-review, 2026-11-10)
+Two wording corrections to this artifact and the READY note; no code change.
+1. Color semantics: Slint Color::brighter(factor) multiplies the HSV value by (1 + factor) (i-slint-core 1.18.1, graphics/color.rs). brighter(1.03) therefore scales the value by 2.03, giving dark #1c1c1e to #39393d and light #ececf0 to #ffffff per the Darius gate (b) evidence - not a 3 percent shift as the text above says. The fix depends only on the two states being distinct colors, which holds in both themes.
+2. Resting state: an arm consumes exactly 3 flips, so the repaint-pulse property can rest in the flipped state until the next visibility transition. Measured effect: none - pixel-diffing the coordinator RDP screenshots of restore cycle 1 versus cycle 2 at +5 s (rdp-shots/fix-c1-r5s.png, fix-c2-r5s.png) shows 43 of 1,600,000 pixels differing (noise level), because the app layout covers the root background with child surfaces; the pulse exists to dirty the renderer damage region, not to be seen. Recorded as a known cosmetic non-issue; any tidy-up (even pulse count) would be a separate micro-package.
