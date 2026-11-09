@@ -2049,3 +2049,103 @@ Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g3-tr
 - Branch: `zed/docs-rewrite`; verified starting HEAD/base `241f550ea6a93eab2d65683cb6e40c0a85b65811` (`241f550`). Working tree clean at claim.
 - Scope: `README.md`, new faithful `README.vi.md`, `docs/BUILD.md`, `docs/ARCHITECTURE.md`, `docs/ENGINE.md`, `docs/DESIGN.md`, `docs/OPERATIONS.md`, `docs/PRIVACY.md`, `docs/REFERENCES.md`, `extension/README.md`, and existing crate-level opening documentation headers in core/gui/host/cli only.
 - Process: one commit per document; final append-only ready entry here. No code, LICENSE, other private-document edits, push, publication or release. Ground truth is the starting base; Yeager and EasyKey README files are style references only.
+
+## 2026-11-09 - Zed public documentation rewrite READY
+
+Authority: Cino direct order relayed by Garen. Branch `zed/docs-rewrite`, base
+`241f550ea6a93eab2d65683cb6e40c0a85b65811`; initial tree clean, claim
+`f5c9291`. Ready for coordinator relay/review; no push, merge, tag, release,
+public cleanup or functional implementation performed.
+
+One commit per document (review corrections folded into the relevant commit):
+
+| Commit | File | Result |
+|---|---|---|
+| `61d3250` | `README.md` | House-style promise, practical start, benefits, paths, limits and reader route. Current features separated from unimplemented designs. |
+| `fff5732` | `README.vi.md` | Faithful Vietnamese companion with the same facts, examples, caveats and document route. |
+| `e0c8f49` | `docs/BUILD.md` | Toolchains, both Slint modes, regeneration, resources, actual packaging outputs/omissions and CI conditions. |
+| `566a073` | `docs/ARCHITECTURE.md` | Four crates, concurrency/ownership, schema 2 with v1 table names, JSON codecs, checkpoints/finalization, handoff journal and IPC. |
+| `3de346c` | `docs/ENGINE.md` | Transfer pipeline, strong-ETag binding, category/partial ownership, durable progress, retry budget and journaled finalization. |
+| `3c56b92` | `docs/DESIGN.md` | Implemented cino-ui/Be Vietnam Pro appearance, table/detail/selection, themes, lifecycle, popup and inert recovery rows. |
+| `6a73e2e` | `docs/OPERATIONS.md` | Installation, correct data/download paths, backup identity limits, valid CLI syntax, removal, crash/browser recovery and actual logging. |
+| `1aeeedc` | `docs/PRIVACY.md` | Real download/redirect/proxy traffic, idle sockets, local records/log limits, browser metadata, HKCU exceptions and policy-test limits. |
+| `45c9a85` | `docs/REFERENCES.md` | Primary protocol/browser links, accurate crate lines, BLAKE3 reference correction and source/test navigation. |
+| `c255dd4` | `extension/README.md` | Build/load/register/remove instructions, default lease, eligibility, durable ownership sequence and current recovery/identity gaps. |
+| `ba1d241` | `crates/core/src/lib.rs` opening `//!` | Usagi public contract, transport/reuse boundaries, module map and unavailable connection census. |
+| `dac8de3` | `crates/gui/src/main.rs` opening `//!` | Desktop lifecycle, tray/popup, per-user startup and recovery presentation. |
+| `7350279` | `crates/host/src/main.rs` opening `//!` | Bridge/registration modes, shared-root requirement and single-sidecar identity limit. |
+| `e1939f7` | `crates/cli/src/main.rs` opening `//!` | Standalone store ownership, useful examples, watch/no-wait and removal caveats. |
+
+Verification:
+
+- `cargo test -p usagi --locked --offline`: EXIT 0, 240 passed / 0 failed /
+  1 ignored across unit/integration suites; doc-tests 0. Includes checksum E2E,
+  representation/finalization/recovery, Windows named pipe and privacy guards.
+- Extension shared-logic tests: 10/10 PASS, loaded unchanged through the
+  available Node REPL runtime with captured console output. Standalone
+  `node extension/tests/handoff.test.js` could not run in PowerShell because
+  `node` is not on PATH. No new dependency installed.
+- `cargo doc -p usagi --no-deps --locked --offline`: EXIT 0. Three warnings in
+  unchanged module docs: private `Command`/`TaskCell` links in
+  `engine/mod.rs:8,12`, unresolved `ring` in `net/tls.rs:6`. No warning from
+  the rewritten crate header.
+- All local document/image paths resolve; all 12 section links resolve;
+  fenced-code balance and UTF-8 replacement-character scans pass.
+- `git diff --check 241f550`: PASS. All four Rust file bodies compare unchanged
+  after stripping only their opening documentation blocks. Changed-path
+  allow-list passes; original notes prefix preserved. LICENSE, manifests,
+  lockfile, generated UI, private working docs and dev-log untouched.
+- No GUI/source behaviour changed, so GUI screenshots, Windows cross-build,
+  binary artifacts and a separate CLI download were not refreshed. The core
+  suite's local checksum E2E ran. No full workspace/GUI QA claim is made.
+
+Code/old-document discrepancies corrected or explicitly disclosed:
+
+1. Usagi is already the package/engine name. Category routing, browser
+   integration, Light/Auto, tray lifecycle/popup/startup are implemented,
+   not future features. Updater, N2/N3 and the other named absent features
+   remain clearly unimplemented; designs do not grant feature availability.
+2. Portable application root is `<exe>/data`, not `udm-data` or the executable
+   directory itself. Downloads/partials remain in their independent target
+   directories. A restored/copied file can invalidate checkpoint identity.
+3. Schema marker is 2, table names remain v1, records are JSON. File length
+   alone is not recovery proof. Strong ETag/bound representation is required;
+   Last-Modified/weak tags do not authorize reuse. Explicit Retry resets the
+   representation budget; resume/watch do not. Local BLAKE3 finalization
+   hashing still runs without a publisher checksum. No fixed crash-loss bound.
+4. No-IPC/no-registry/zero-idle-socket claims were stale or overbroad: narrow
+   local handoff IPC, disclosed HKCU exceptions and retained transport sockets
+   exist. H3-only fails an eligible H3 attempt, but HTTP/IP-literal inputs or
+   global H3-off still select the HTTP/1.1/2 path.
+5. The ordinary package scripts omit host/extension; registration is manual.
+   Fresh lease is 60 s; explicit null is preserved. There is no lease settings
+   file or CLI setter. A single host sidecar can be overwritten by registration
+   for another browser; one host directory does not isolate both identities.
+6. Post-cancellation non-recovery commit failures can be labelled
+   `kept-by-browser` by the extension after cancellation/history erasure.
+   Docs disclose this rather than promising browser retention. GUI recovery
+   rows only cover pending committed associations, not every expired prepare.
+7. Installer removal does not undo separately configured startup/host entries.
+   Remove can delete an owned partial without `--files` under the default.
+   CLI errors return 1, rather than the old blanket locked-DB code 2 claim.
+   `watch` excludes Failed despite old CLI help copy. Settings saves log level
+   but desktop logger actually initializes from UDM_LOG, with no reload.
+8. Cross-build script stops before copying after Cargo failure (old warning
+   said otherwise). Four CI build/test jobs have the private-repo guard;
+   release is blocked through skipped prerequisites, not its own private guard.
+   Unix regeneration still prints legacy 1.6.0 labels despite actual 1.18.1
+   Cargo pins and does not rewrite includes like the PowerShell script.
+9. RFC 7693 is BLAKE2, not BLAKE3; hash prefixes are app syntax, not the old
+   claimed RFC convention. Policy guards are heuristic and do not directly
+   assert the empty endpoint constant. Desktop log truncation is startup-only;
+   the separate host log is unbounded.
+
+Flags left for the owner/coordinator: LICENSE still names `quget` (intentionally
+untouched); the implementation gaps above remain code work, not fixes made by
+this package. Unscoped module/vendor documentation retains historical copy,
+including the cino-ui integration note's old Slint target and the three rustdoc
+warnings. No permission to alter these files was inferred.
+
+Quota assessment: this was a substantial single session, completed without a
+quota stop. No reliable account/quota-window meter is exposed, so a remaining
+percentage would be invented. All requested files reached committed boundaries.
