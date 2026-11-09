@@ -151,6 +151,7 @@ Compilation alone cannot establish that the layout is readable.
 ## Scope beyond this interface
 
 No global speed limit, timed queue scheduling, torrent support or media
-resolver is implemented. The authenticated updater is design-approved only;
-N2 dual-stack and N3 multi-family work are approved but measurement-gated
-designs. None should appear as a working setting or a shipped benefit.
+resolver is implemented. The authenticated updater, N2 dual-stack (IPv4/IPv6
+selection) and N3 multi-family transfers (splitting one download across
+address families) are design-only, not built. N2/N3 implementation remains
+measurement-gated. None should appear as a working setting or a shipped benefit.
