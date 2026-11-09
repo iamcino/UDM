@@ -2108,7 +2108,8 @@ Code/old-document discrepancies corrected or explicitly disclosed:
 2. Portable application root is `<exe>/data`, not `udm-data` or the executable
    directory itself. Downloads/partials remain in their independent target
    directories. A restored/copied file can invalidate checkpoint identity.
-3. Schema marker is 2, table names remain v1, records are JSON. File length
+3. Schema marker is 2, table names remain v1; task, segment, settings and
+   Alt-Svc values are JSON, but the schema marker and task-id counter are not. File length
    alone is not recovery proof. Strong ETag/bound representation is required;
    Last-Modified/weak tags do not authorize reuse. Explicit Retry resets the
    representation budget; resume/watch do not. Local BLAKE3 finalization
@@ -2127,8 +2128,10 @@ Code/old-document discrepancies corrected or explicitly disclosed:
    rows only cover pending committed associations, not every expired prepare.
 7. Installer removal does not undo separately configured startup/host entries.
    Remove can delete an owned partial without `--files` under the default.
-   CLI errors return 1, rather than the old blanket locked-DB code 2 claim.
-   `watch` excludes Failed despite old CLI help copy. Settings saves log level
+   The CLI top-level error arm returns 1, including a locked database; probe
+   returns 2, a failed or canceled wait returns 3, and interrupt returns 130.
+   `watch` skips every terminal state (Completed, Failed and Canceled); its
+   help copy is corrected in revision r1 below. Settings saves log level
    but desktop logger actually initializes from UDM_LOG, with no reload.
 8. Cross-build script stops before copying after Cargo failure (old warning
    said otherwise). Four CI build/test jobs have the private-repo guard;
@@ -2149,3 +2152,58 @@ warnings. No permission to alter these files was inferred.
 Quota assessment: this was a substantial single session, completed without a
 quota stop. No reliable account/quota-window meter is exposed, so a remaining
 percentage would be invented. All requested files reached committed boundaries.
+
+## 2026-11-09 - Zed public documentation rewrite RESUBMITTED r1
+
+Continued on `zed/docs-rewrite` from delivery `9983ea8`, initially clean.
+Fetched origin and read the complete Viktor r1 findings artifact directly
+from `origin/main` before editing (review commits `8273917`, `cde233b`).
+Authority: coordinator wake and Garen's explicit ruling permitting only the
+named CLI help/probe text and `TELEMETRY_ENDPOINTS` comment beyond the prior
+opening-header scope. Zed owns this revision; no runtime logic changed.
+
+Finding-to-commit map (one commit per document/source text file):
+
+| Finding | Commits | Resolution |
+|---|---|---|
+| 1 | `cf5a29f` README; `eea61db` Vietnamese README; `981ff1a` Architecture; `2051dac` Design; `3fb9898` Engine; `34c7362` Operations; `7b72bc9` Privacy; `0509409` References; `b530759` Usagi docs | Updater/N2/N3 consistently design-only, not built; README pair spells out no in-app updater, no simultaneous IPv4/IPv6 and no splitting one download across families. Engineer pages gloss N2/N3. No private review-artifact citations on public pages. |
+| 2 | `0563169` CLI; `34c7362` Operations | Portable help names `<exe directory>/data`; watch help and Operations skip all terminal states; segments/probe describe byte-range requests, including the probe's single-request alternative. |
+| 3 | `34c7362` Operations; this note commit | Exit-status table documents 0/1/2/3/130 and output streams; ready flag 7 above now uses the requested top-level-error wording. See evidence qualification below. |
+| 4 | `b530759` Usagi docs | Empty endpoint list documented accurately; policy guard checks dependency/source/socket patterns, not the constant. |
+| 5 | `981ff1a` Architecture; this note commit | JSON applies to task/segment/settings/Alt-Svc values; schema marker is little-endian u32 and task-id counter is u64. Ready flag 3 above narrowed too. |
+| 6 | `34c7362` Operations; `7b72bc9` Privacy | System-proxy option defaults on and can be turned off; Never HTTP/3 remains a separate switch for direct QUIC. |
+| 7 | `eea61db` Vietnamese README | Hero now translates keep moving, quiet interface and native Windows 11 without extra claims. Remaining changes on that page address finding 1. |
+
+Evidence qualification / rebuttal to finding 3's proposed table: status 3 is
+correct for both Failed and Canceled, but a canceled wait does not necessarily
+emit a failure line on stderr. `crates/cli/src/main.rs:751-756` handles
+`Event::TaskFailed` with stderr output; the catch-all at line 757 ignores
+other events. Lines 784-803 print terminal summaries on stdout and return 3
+for either Failed or Canceled. The engine's Cancel arm in
+`crates/core/src/engine/mod.rs:1727-1745` emits TaskStateChanged/QueueChanged,
+not TaskFailed. The published table therefore qualifies the stderr failure
+line as applying to Failed, while including Canceled in the stdout summary.
+All seven findings are addressed; no other factual disagreement identified.
+
+Verification at `0563169`:
+
+- `cargo test -p usagi --locked --offline`: exit 0, 240 passed, 0 failed,
+  1 ignored, including checksum E2E and all three privacy guards.
+- `cargo doc -p usagi --no-deps --locked --offline`: exit 0; same three
+  pre-existing unscoped module warnings (private Command/TaskCell links and
+  unresolved ring link). No new crate-doc warning.
+- Rebuilt CLI via `cargo run -p udm-cli --locked --offline -- --help` and
+  `get --help`: exit 0; read corrected portable/watch/segments output.
+- Rust comparison to `9983ea8`: identical after excluding doc comments and
+  reverting exactly the two authorized probe display literals. No logic,
+  attributes, defaults or behavior-setting strings changed.
+- `git diff --check 9983ea8`, UTF-8/fence/local Markdown link checks pass.
+  Public-page scan finds no approved labels or private review-artifact links.
+- GUI, Windows cross-build and binary artifact refresh not run: documentation
+  text only; no engine/GUI behavior or Windows integration changes. No new
+  private artifact, so no cleanup-manifest addition. No dev-log behavior entry
+  required. Working tree committed after this handoff; no push, merge,
+  publication, release, public cleanup or implementation start.
+
+Gateway delivery follows this commit: two short RESUBMITTED r1 reports with
+the final head SHA, one each to Viktor and Garen, using Zed's seat key.
