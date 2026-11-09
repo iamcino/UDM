@@ -1969,6 +1969,26 @@ Report: `review-artifacts/darius-review-usagi-rename-r2-2026-11-09.md` (register
 4. Gate (d) (Full Workspace Suite — PASS): Re-verified offline workspace test suite (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Exits 0 cleanly.
 Verdict: ALL PASS (4/4 PASS; 0 code defects; 0 legacy string hits). Branch `garen/usagi-rename` @ `89fd194` is cleared for merge into canonical `main`.
 
+## 2026-11-09 ~10:25 +07 — Garen: G5-closing package CLAIMED (garen/g5-closure)
+
+- Authority: Cino's decisions 2026-11-09 09:12 (+07), approving Garen's recommendations for the two open freeze questions: (1) handoff lease = 60 s; (2) lost-commit presentation = recovery rows in the task list.
+- Scope, three parts: (1) core — `Settings.handoff_lease_secs` default becomes `Some(60)` on fresh configs (the field doc updated to cite the owner decision; an explicit stored `null` still loads as None, so existing installs are never silently enabled; registration via callers list remains the opt-in gate for serving the pipe at all); (2) core — new read API `Coordinator::recovery_entries()` returning presentation-ready DTOs for exactly the records the wire reports as `recovery-required` (Committed + association_pending), with unit tests; (3) GUI (garen-pc cycle) — `handoff_boot` exposes the entries and the task list renders them as read-only recovery rows (EN/VI label, no engine actions; they are coordinator records, not engine tasks), .slint regen + headless screenshots.
+- No schema change (stays 2), no wire change, no telemetry.
+- Addendum 2026-11-09 ~12:00 +07: the original claim commit (8ba73e4, on base d03aed5) was dropped empty by the rebase onto 53d5ff3 after the usagi rename merged; this entry re-files the claim text on the rebased branch (core commits b1dfe2f + ab6d8ce).
+
+## G5-closing package READY (Garen, 2026-11-09) - branch garen/g5-closure, head includes the slint regen commit
+
+Implements Cino's 2026-11-09 09:12 rulings closing G5. Commits over base 53d5ff3:
+b1dfe2f lease default - Settings::default().handoff_lease_secs = Some(60); an explicitly stored null still loads as None (existing installs never silently enabled); serving still additionally requires the disclosed callers.json registration. New config test handoff_lease_default_is_the_owner_set_60s (4 cases).
+ab6d8ce Coordinator::recovery_entries() -> Vec<RecoveryEntry> - mirrors the query RecoveryRequired predicate exactly (any record with association_pending); DTO carries tx, caller, url, filename_hint, size_hint, committed_at_ms (= transition_at_ms), outcome. New gate recovery_entries_list_exactly_the_pending_associations; handoff gates 21/21 on Linux.
+2eca07d GUI rows - handoff_boot::start returns the Arc<Coordinator>; refresh() appends one row per recovery entry in the All view only, respecting the text filter; key form recovery:<tx> makes every row action inert by construction (parse_key returns None); state recovery-required, label 'Needs recovery' (VI: Can khoi phuc), warn-colour arm added in downloads.slint.
+cc6fd1f doc alignment for CoordinatorConfig; plus the Windows slint regen commit on top.
+
+Verification (Garen):
+- garen-pc Windows, worktree at branch head: cargo test --workspace --locked --offline = 244 passed, 0 failed, 1 ignored (242 baseline + the 2 new tests).
+- Headless live run with a seeded data dir (one committed+pending record, ftp URL so Engine::add refuses): the app started the coordinator - log 'handoff: coordinator serving the pipe callers=1 lease_secs=60' - and after shutdown the journal still held the record association_pending with no engine task created, exactly the state the GUI row renders.
+- Screenshot of the recovery row: NOT obtained. The garen-pc desktop is shared with the live Yeager release session; RDP input targeting proved unreliable (Explorer rename-mode/focus contention) and the app window could not be brought to front without disturbing that session. The visual row check is therefore an explicit Darius gate for this package; if it cannot be captured either, the gap is recorded here for Cino rather than papered over.
+
 ## 2026-11-09 - Darius independent review of G5 closing package (garen/g5-closure @ aa49bee): PASS
 Independent QA review of Garen's G5 closing package on branch `garen/g5-closure` (ready head `aa49bee`, base canonical `main` `53d5ff3`, evaluated in worktree `C:\projects\UDM-g5close-review`).
 Report: `review-artifacts/darius-review-g5-closure-2026-11-09.md` (registered in cleanup manifest).
@@ -1980,4 +2000,3 @@ Report: `review-artifacts/darius-review-g5-closure-2026-11-09.md` (registered in
 6. Gate (f) (VISUAL Gate — NOT RUN): Attempted on Windows 11 host; Session 0 isolation prevents screen capture (`Graphics.CopyFromScreen` throws Win32Exception handle invalid). Headless run verified with seeded FTP pending record: coordinator served `callers=1 lease_secs=60`, journal persisted unchanged on shutdown with `association_pending: true`. Marked NOT RUN per instruction without guessing.
 7. Gate (g) (Boundaries — PASS): `SCHEMA_VERSION` remains 2; 0 telemetry; 0 unsafe code additions.
 Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g5-closure` @ `aa49bee` is cleared for merge into canonical `main`.
-
