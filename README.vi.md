@@ -4,8 +4,8 @@
 
 # Universal Download Manager
 
-**Tải tệp liền mạch với ứng dụng Windows 11 thuần native, do bạn làm chủ.**<br>
-UDM chia tệp lớn thành các luồng tải đồng thời, lưu tiến độ có thể khôi phục trên ổ đĩa và tập hợp các lượt tải trong một giao diện gọn gàng.
+**Giữ các lượt tải luôn tiến bước với ứng dụng gốc dành cho Windows 11, do bạn làm chủ.**<br>
+UDM chia tệp lớn thành các luồng tải đồng thời, lưu tiến độ có thể khôi phục trên ổ đĩa và tập hợp các lượt tải trong một giao diện yên tĩnh.
 
 [English](README.md) · **Tiếng Việt**
 
@@ -128,9 +128,10 @@ chuyển lượt tải, không phải giao diện điều khiển CLI từ xa.
   cấp tổng số kết nối của engine.
 - Chưa có giới hạn tốc độ tổng, hẹn giờ hàng đợi, torrent hay phân giải
   liên kết media. Hàng đợi hiện chỉ giới hạn số lượt tải đồng thời.
-- Trình cập nhật có xác thực đã được duyệt thiết kế nhưng **chưa triển
-  khai**. N2 dual-stack và N3 đa họ địa chỉ cũng mới là thiết kế đã duyệt,
-  cần kết quả đo trước khi triển khai; chưa phải tính năng có sẵn.
+- Trình cập nhật có xác thực, N2 dual-stack và N3 đa họ địa chỉ đều
+  **chỉ là thiết kế, chưa được xây dựng**. Phiên bản này không có trình cập
+  nhật trong ứng dụng, không dùng IPv4 và IPv6 cùng lúc và không chia một
+  lượt tải qua các họ địa chỉ. Việc triển khai N2/N3 vẫn cần kết quả đo.
 
 ## Quyền riêng tư và gỡ bỏ
 
