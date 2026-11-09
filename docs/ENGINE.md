@@ -218,6 +218,7 @@ Browser transactions are handled by the separate coordinator and associated
 using `handoff_tx`; **Needs recovery** is coordinator presentation, not an
 engine task state. See [Architecture](ARCHITECTURE.md#browser-handoff).
 
-There is no authenticated updater, global speed limit, timed queue
-scheduling, torrent engine or media resolver. N2 dual-stack and N3
-multi-family transfer designs remain unimplemented and measurement-gated.
+There is no global speed limit, timed queue scheduling, torrent engine or
+media resolver. The authenticated updater, N2 dual-stack (IPv4/IPv6 selection)
+and N3 multi-family transfers (splitting one download across address families)
+are design-only, not built. N2/N3 implementation remains measurement-gated.
