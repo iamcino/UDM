@@ -1948,3 +1948,13 @@ Report: `review-artifacts/darius-review-usagi-rename-2026-11-09.md` (registered 
 4. Gate (d) (Full Workspace Suite — PASS): Full offline workspace test suite exits 0 (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Zero flakes observed (`h3_instrumentation` passed 12/12 on first run).
 Verdict: FAIL (1 FAIL / 3 PASS; 0 logic defects; 5 legacy string hits). Branch `garen/usagi-rename` is NOT cleared for merge. Returned to Garen for string cleanup. Tree clean on main; branch remains unmerged; do not push.
 
+## 2026-11-09 - Darius independent re-review (R2) of Usagi engine rename (garen/usagi-rename @ 89fd194): ALL PASS
+Independent QA re-review of Garen's usagi engine rename on branch `garen/usagi-rename` (new head `89fd194`, prior review head `6b4e6e8` @ `8a86093`, evaluated in worktree `C:\projects\UDM-rename`).
+Report: `review-artifacts/darius-review-usagi-rename-r2-2026-11-09.md` (registered in cleanup manifest).
+1. Gate (a) (Legacy String Search — PASS): Recursive scan across worktree (excluding target, .git, dev-log.md, note_for_agents.md, review-artifacts) yields exactly 0 residual hits of `udm-core` and `udm_core`. Verified context of all 5 edited lines in `89fd194`: `AGENTS.md:89` records rename date without deprecated string; `docs/ARCHITECTURE.md:4,16,155` and `docs/ENGINE.md:4` present package as `usagi` in present tense.
+2. Gate (b) (Non-Cargo Diff Skim & Logic — PASS): Reaffirmed from R1; `89fd194` is a documentation-only fix addressing exactly the 5 residual string hits; zero logic changes.
+3. Gate (c) (Engine Presentation & AGENTS Test Command — PASS): Reaffirmed from R1; `README.md`, `AGENTS.md`, and `crates/core/src/lib.rs` present engine as `usagi`; test command reads `cargo test -p usagi`.
+4. Gate (d) (Full Workspace Suite — PASS): Re-verified offline workspace test suite (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Exits 0 cleanly.
+Verdict: ALL PASS (4/4 PASS; 0 code defects; 0 legacy string hits). Branch `garen/usagi-rename` @ `89fd194` is cleared for merge into canonical `main`.
+
+
