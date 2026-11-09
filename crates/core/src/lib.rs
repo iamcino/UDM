@@ -46,8 +46,11 @@
 //!
 //! Internal durability and finalization modules enforce file-sync ordering
 //! and reconcile rename/database boundaries. They are not a public updater
-//! API. Timed scheduling, a global speed limit, torrents, media resolving and
-//! the approved N2/N3 transfer designs are not implemented here.
+//! API. Timed scheduling, a global speed limit, torrents and media resolving
+//! are not implemented here. The authenticated updater, N2 dual-stack
+//! (IPv4/IPv6 selection) and N3 multi-family transfers (splitting one download
+//! across address families) are design-only, not built; N2/N3 implementation
+//! remains measurement-gated.
 
 pub mod category;
 pub mod config;
@@ -79,8 +82,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// nothing about the machine.
 pub const DEFAULT_USER_AGENT: &str = concat!("udm/", env!("CARGO_PKG_VERSION"));
 
-/// Telemetry endpoints this crate contacts. The list is empty and is asserted
-/// to stay empty by `tests/no_telemetry.rs`.
+/// Telemetry endpoints this crate contacts. The list is empty.
+/// `tests/no_telemetry.rs` checks dependency names, reporting-endpoint source
+/// patterns and selected socket-construction strings; it does not assert
+/// this constant.
 pub const TELEMETRY_ENDPOINTS: &[&str] = &[];
 
 /// Set to `true` if this build is a debug build (used by the About view).
