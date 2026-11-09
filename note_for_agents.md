@@ -1968,3 +1968,16 @@ Report: `review-artifacts/darius-review-usagi-rename-r2-2026-11-09.md` (register
 3. Gate (c) (Engine Presentation & AGENTS Test Command — PASS): Reaffirmed from R1; `README.md`, `AGENTS.md`, and `crates/core/src/lib.rs` present engine as `usagi`; test command reads `cargo test -p usagi`.
 4. Gate (d) (Full Workspace Suite — PASS): Re-verified offline workspace test suite (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Exits 0 cleanly.
 Verdict: ALL PASS (4/4 PASS; 0 code defects; 0 legacy string hits). Branch `garen/usagi-rename` @ `89fd194` is cleared for merge into canonical `main`.
+
+## 2026-11-09 - Darius independent review of G5 closing package (garen/g5-closure @ aa49bee): PASS
+Independent QA review of Garen's G5 closing package on branch `garen/g5-closure` (ready head `aa49bee`, base canonical `main` `53d5ff3`, evaluated in worktree `C:\projects\UDM-g5close-review`).
+Report: `review-artifacts/darius-review-g5-closure-2026-11-09.md` (registered in cleanup manifest).
+1. Gate (a) (Scope — PASS): Touches claimed scope; flagged `crates/gui/src/main.rs` (4 lines: coordinator passing into `state::setup`) and `crates/core/tests/handoff_gates.rs` (49 lines: gate test location); verified strictly necessary and within functional intent.
+2. Gate (b) (Lease Behaviour — PASS): `handoff_lease_default_is_the_owner_set_60s` verified across all 4 cases (fresh default 60s, missing key 60s, stored null stays None, explicit 120s round-trips).
+3. Gate (c) (Recovery Predicate — PASS): 21/21 handoff gate tests pass. `Coordinator::recovery_entries()` and `Coordinator::query()` share identical `association_pending` predicate; non-mutating read.
+4. Gate (d) (GUI Rows Inert — PASS): `state.rs` recovery rows use key format `recovery:<tx>`; `parse_key` returns `None` for all selection, click, and select-all gestures; all `can_*` flags false; rows appear only in All view and respect text filter.
+5. Gate (e) (Independent Run — PASS): `cargo test --workspace --locked --offline` exits 0 (244 passed, 0 failed, 1 ignored across 19 suites).
+6. Gate (f) (VISUAL Gate — NOT RUN): Attempted on Windows 11 host; Session 0 isolation prevents screen capture (`Graphics.CopyFromScreen` throws Win32Exception handle invalid). Headless run verified with seeded FTP pending record: coordinator served `callers=1 lease_secs=60`, journal persisted unchanged on shutdown with `association_pending: true`. Marked NOT RUN per instruction without guessing.
+7. Gate (g) (Boundaries — PASS): `SCHEMA_VERSION` remains 2; 0 telemetry; 0 unsafe code additions.
+Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g5-closure` @ `aa49bee` is cleared for merge into canonical `main`.
+
