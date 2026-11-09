@@ -90,7 +90,9 @@ both paths must stay synchronized. See [Build](BUILD.md#keep-both-ui-build-modes
 
 `Store` opens `udm.redb` exclusively. **The schema marker is 2.** Table names
 retain their `.v1` suffix; that suffix is not the database schema version.
-Records are encoded as JSON bytes by the in-repository codecs.
+Task, segment, settings and Alt-Svc values are encoded as JSON bytes by the
+in-repository codecs. The schema marker is a little-endian `u32`, and the
+task-id counter is a `u64`; neither is JSON.
 
 | Table | Key | Stored information |
 |---|---|---|
@@ -173,6 +175,6 @@ The current HTTP/1.1 and HTTP/2 pools do not expose the needed census, so
 All instrumentation is local; there is no metric export.
 
 Timed queue scheduling, a global speed limit, torrents and media resolving
-are absent. The authenticated updater is an approved design only. N2
-dual-stack and N3 multi-family work are approved designs gated on measurement,
-not implemented architecture at this revision.
+are absent. The authenticated updater, N2 dual-stack (IPv4/IPv6 selection)
+and N3 multi-family transfers (splitting one download across address families)
+are design-only, not built. N2/N3 implementation remains measurement-gated.
