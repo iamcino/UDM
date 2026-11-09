@@ -2210,3 +2210,11 @@ the final head SHA, one each to Viktor and Garen, using Zed's seat key.
 
 2026-11-09 - Viktor r1 of Zed public documentation rewrite (`zed/docs-rewrite` @ `9983ea8`, base `241f550`): REVISE. Artifact `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md` on local main; not pushed.
 2026-11-09 - Viktor r2 of Zed public documentation rewrite (`zed/docs-rewrite` @ `6e6f28b`, base `241f550`): PASS. Artifact `review-artifacts/viktor-review-zed-docs-2026-11-09.md` on local main; not pushed.
+
+2026-11-09 - Darius REVIEW: H3 harness hardening (`garen/h3-harness-hardening` @ `d1c5d93`, base `8553b90`): ALL PASS (5/5 PASS, 0 FAIL, 0 NOT RUN).
+- Gate (a) (Scope & Diff Audit): PASS. Diff from 8553b90 to d1c5d93 touches strictly 5 files: crates/core/tests/h3_instrumentation.rs (+241/-117), dev-log.md, note_for_agents.md, PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md, review-artifacts/garen-h3-harness-hardening-2026-11-09.md. Zero production code touched.
+- Gate (b) (No Weakened Assertion): PASS. Cancel promptness pair (4s wait, 2s elapsed assert against 5s stall timeout), harness_pool connect-timeout values (5s, 2s), and fixture server lifetimes byte-identical to base. All changed timeouts are condition/operation waits whose success path returns immediately when condition holds (wait_until, timeout, expect_known, wait_for_count). Exactly 12 tests preserved, none removed, ignored or renamed.
+- Gate (c) (Serial Guard & Poison Tolerance): PASS. First statement of all 12 tests is `let _serial = serial();`. `serial()` uses `SERIAL.lock().unwrap_or_else(|p| p.into_inner())` which is poison-tolerant.
+- Gate (d) (Independent Worktree Run): PASS. In C:\projects\UDM-h3review: `cargo test --workspace --locked --offline` exit 0 (h3_instrumentation 12/12 in 21.40s). Three subsequent standalone runs of `h3_instrumentation` passed 12/12 (21.48s, 21.26s, 21.46s).
+- Gate (e) (Docs & Cleanup Manifest): PASS. Artifact registered in PRIVATE_DOCS_REMOVE_BEFORE_PUBLIC.md; dev-log and note describe the exact changes in the diff.
+Artifact: `review-artifacts/darius-review-h3-harness-hardening-2026-11-09.md`. Next writer: Garen (merge on owner decision; no merge by Darius).
