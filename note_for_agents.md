@@ -2042,3 +2042,10 @@ Report: `review-artifacts/darius-review-g3-2026-11-09.md` (registered in cleanup
 6. Gate (f) (Visual Evidence — NOT RUN): Screen capture attempted on Windows 11 host; Session 0 isolation prevents screen grab (`Graphics.CopyFromScreen` throws Win32Exception handle invalid). Coordinator captured and verified visual evidence on `garen-pc` interactive desktop session with release candidate binary `udm.exe` (SHA-256 `B2E9D621EE69E9473F3A2B6536DED57B56DE60C5FF5165179567C8AB38419F6F`). Marked NOT RUN per instruction without guessing.
 7. Gate (g) (Boundaries — PASS): `SCHEMA_VERSION` remains 2; 0 telemetry; 0 unsafe code outside scoped Windows registry/theme modules in `udm-gui`.
 Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g3-tray-lifecycle` @ `48ffc3b` is cleared for merge into canonical `main`.
+
+## 2026-11-09 - Zed public documentation rewrite CLAIM
+
+- Authority: Cino direct order relayed by Garen; documentation package only.
+- Branch: `zed/docs-rewrite`; verified starting HEAD/base `241f550ea6a93eab2d65683cb6e40c0a85b65811` (`241f550`). Working tree clean at claim.
+- Scope: `README.md`, new faithful `README.vi.md`, `docs/BUILD.md`, `docs/ARCHITECTURE.md`, `docs/ENGINE.md`, `docs/DESIGN.md`, `docs/OPERATIONS.md`, `docs/PRIVACY.md`, `docs/REFERENCES.md`, `extension/README.md`, and existing crate-level opening documentation headers in core/gui/host/cli only.
+- Process: one commit per document; final append-only ready entry here. No code, LICENSE, other private-document edits, push, publication or release. Ground truth is the starting base; Yeager and EasyKey README files are style references only.
