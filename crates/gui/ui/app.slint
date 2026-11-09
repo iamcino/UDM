@@ -109,6 +109,8 @@ import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView } from "views/settings.slint";
 import { AboutView } from "views/about.slint";
+import { PopupWindow } from "popup.slint";
+export { PopupWindow }
 import { ScrollView, Palette } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
@@ -137,6 +139,11 @@ export component AppWindow inherits Window {
     in-out property <bool> set-close-to-tray: true;
     in-out property <bool> set-minimize-to-tray: false;
     in-out property <bool> set-start-minimized: false;
+    // G3 startup option: the toggle mirrors the actual HKCU Run entry;
+    // the warning flags a Temp/Downloads executable location.
+    in-out property <bool> set-start-with-windows: false;
+    in-out property <bool> set-startup-location-warn: false;
+    callback show-popup;
     in-out property <int> accent-index <=> Theme.accent-index;
     in-out property <int> language-index <=> I18n.language;
     in-out property <ColorScheme> native-color-scheme <=> Palette.color-scheme;
@@ -344,6 +351,13 @@ export component AppWindow inherits Window {
                         badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
                         active: root.view == 0 && root.library == 3;
                         clicked => { root.view = 0; root.library = 3; }
+                    NavItem {
+                        glyph: "\u{25bc}";
+                        label: I18n.tr("Active downloads…");
+                        badge: "";
+                        active: false;
+                        clicked => { root.show-popup(); }
+                    }
                     }
 
                     SidebarCaption { label: I18n.tr("GENERAL"); }
@@ -550,6 +564,8 @@ export component AppWindow inherits Window {
                             close-to-tray <=> root.set-close-to-tray;
                             minimize-to-tray <=> root.set-minimize-to-tray;
                             start-minimized <=> root.set-start-minimized;
+                            start-with-windows <=> root.set-start-with-windows;
+                            startup-location-warn: root.set-startup-location-warn;
                             accent-index <=> root.accent-index;
                             language-index <=> root.language-index;
                             appearance-changed => { root.appearance-changed(); }
