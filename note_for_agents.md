@@ -1968,3 +1968,10 @@ Report: `review-artifacts/darius-review-usagi-rename-r2-2026-11-09.md` (register
 3. Gate (c) (Engine Presentation & AGENTS Test Command — PASS): Reaffirmed from R1; `README.md`, `AGENTS.md`, and `crates/core/src/lib.rs` present engine as `usagi`; test command reads `cargo test -p usagi`.
 4. Gate (d) (Full Workspace Suite — PASS): Re-verified offline workspace test suite (`cargo test --workspace --locked --offline`: 242 passed, 0 failed, 1 ignored across 19 suites). Exits 0 cleanly.
 Verdict: ALL PASS (4/4 PASS; 0 code defects; 0 legacy string hits). Branch `garen/usagi-rename` @ `89fd194` is cleared for merge into canonical `main`.
+
+## 2026-11-09 ~10:25 +07 — Garen: G5-closing package CLAIMED (garen/g5-closure)
+
+- Authority: Cino's decisions 2026-11-09 09:12 (+07), approving Garen's recommendations for the two open freeze questions: (1) handoff lease = 60 s; (2) lost-commit presentation = recovery rows in the task list.
+- Scope, three parts: (1) core — `Settings.handoff_lease_secs` default becomes `Some(60)` on fresh configs (the field doc updated to cite the owner decision; an explicit stored `null` still loads as None, so existing installs are never silently enabled; registration via callers list remains the opt-in gate for serving the pipe at all); (2) core — new read API `Coordinator::recovery_entries()` returning presentation-ready DTOs for exactly the records the wire reports as `recovery-required` (Committed + association_pending), with unit tests; (3) GUI (garen-pc cycle) — `handoff_boot` exposes the entries and the task list renders them as read-only recovery rows (EN/VI label, no engine actions; they are coordinator records, not engine tasks), .slint regen + headless screenshots.
+- No schema change (stays 2), no wire change, no telemetry.
+- Addendum 2026-11-09 ~12:00 +07: the original claim commit (8ba73e4, on base d03aed5) was dropped empty by the rebase onto 53d5ff3 after the usagi rename merged; this entry re-files the claim text on the rebased branch (core commits b1dfe2f + ab6d8ce).
