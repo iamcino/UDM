@@ -122,6 +122,7 @@ Use [Operations](OPERATIONS.md) for day-to-day work and
 read [Architecture](ARCHITECTURE.md), [Engine](ENGINE.md), [Design](DESIGN.md)
 and [Build](BUILD.md) in the order relevant to your work.
 
-Approved updater, N2 and N3 designs are not implementation references for a
-shipped feature at this baseline. The authenticated updater is unimplemented;
-N2/N3 implementation remains gated on measurements.
+The authenticated updater, N2 dual-stack (IPv4/IPv6 selection) and N3
+multi-family transfers (splitting one download across address families) are
+design-only, not built. They are not implementation references for a shipped
+feature at this baseline. N2/N3 implementation remains measurement-gated.
