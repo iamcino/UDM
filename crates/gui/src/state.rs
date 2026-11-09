@@ -678,6 +678,12 @@ fn refresh_popup(g: &Rc<Gui>) {
         return;
     };
     pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
+    pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
+    pop.set_empty_text(SharedString::from(if vi {
+        "Không có tải đang chạy"
+    } else {
+        "No active downloads"
+    }));
     pop.set_more_text(SharedString::from(if extra > 0 {
         if vi {
             format!("v\u{e0} {extra} n\u{1eefa}a")
