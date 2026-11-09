@@ -6,7 +6,6 @@
 // poll as everything else; closed means no updates and no timers.
 
 import { Theme } from "theme.slint";
-import { I18n } from "i18n.slint";
 import { TaskRow } from "model.slint";
 import { ActionButton, ProgressBar } from "widgets.slint";
 
@@ -21,6 +20,11 @@ export component PopupWindow inherits Window {
     in property <[TaskRow]> rows;
     in property <string> total-text;
     in property <string> more-text;
+    // Strings arrive as properties from Rust: the I18n global's translate
+    // callback is registered on the main window's instance only, so
+    // I18n.tr() in this window would return empty text.
+    in property <string> open-label;
+    in property <string> empty-text;
     callback open-main;
     callback close-popup;
     callback pause-row(float);
@@ -119,7 +123,7 @@ export component PopupWindow inherits Window {
                         }
                     }
                     if root.rows.length == 0: Text {
-                        text: I18n.tr("No active downloads");
+                        text: root.empty-text;
                         color: Theme.text-faint;
                         font-size: 12px;
                     }
@@ -132,7 +136,7 @@ export component PopupWindow inherits Window {
                 }
 
                 ActionButton {
-                    label: I18n.tr("Open UDM");
+                    label: root.open-label;
                     primary: true;
                     clicked => { root.open-main(); }
                 }
