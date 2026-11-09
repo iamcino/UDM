@@ -2043,4 +2043,4 @@ Report: `review-artifacts/darius-review-g3-2026-11-09.md` (registered in cleanup
 7. Gate (g) (Boundaries — PASS): `SCHEMA_VERSION` remains 2; 0 telemetry; 0 unsafe code outside scoped Windows registry/theme modules in `udm-gui`.
 Verdict: PASS (6 PASS / 1 NOT RUN / 0 FAIL; 0 code defects). Branch `garen/g3-tray-lifecycle` @ `48ffc3b` is cleared for merge into canonical `main`.
 
-## 2026-11-09 - Viktor adversarial review r1 of Zed docs rewrite (`zed/docs-rewrite` @ `9983ea8`, base `241f550`): REVISE — `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md`
+2026-11-09 - Viktor r1 of Zed public documentation rewrite (`zed/docs-rewrite` @ `9983ea8`, base `241f550`): REVISE. Artifact `review-artifacts/viktor-zed-docs-findings-r1-2026-11-09.md` on local main; not pushed.
