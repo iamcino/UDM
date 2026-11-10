@@ -193,3 +193,6 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/zed-transport-s2-evidence-2026-11-10.md`
 - `review-artifacts/darius-review-zed-transport-s2-2026-11-10.md`
 - `review-artifacts/darius-review-shen-u2-unit-u1-fix-2026-11-10.md`
+
+review-artifacts/extension-p0-contract-2026-11-10.md
+- `review-artifacts/viktor-rebuttal-extension-p0-contract-2026-11-10.md`
