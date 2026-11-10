@@ -1,4 +1,4 @@
-﻿# Zed transport S1 implementation evidence — 2026-11-10
+# Zed transport S1 implementation evidence — 2026-11-10
 
 Private review artifact. Branch `zed/transport-s1`, base `08b260719957f689d45fb6e48c836242fc2cf753`, claim `77ce640`. Zed is the sole source writer on garen-pc. Owner authorization is Cino through Garen, 2026-11-10. No merge or push.
 
@@ -41,6 +41,31 @@ No WAN measurement, Proof B benefit claim, connection census, public release or 
 
 ## Validation state
 
-PENDING final candidate checks. READY withheld until completed and recorded.
+**Verdict: S1 PASS; READY for independent review.** Production commit `7ce297f`; strengthened negative-proof commit / final source candidate `2c620675dac87a24cb0634c3bbab872f7bfc778e`. Final documentation commit contains no source changes. Four implementation chunks and four standard gates complete. This is not a full standing Proof A PASS: the S2/historical exclusions in the table remain explicitly NOT RUN.
+
+| Standard gate on final source | Result | Local evidence |
+|---|---|---|
+| `cargo fmt --all -- --check` | PASS, exit 0 | `fmt-final.log` |
+| `cargo clippy --workspace --all-targets --locked --offline` | PASS, exit 0 | `clippy-final3.log` |
+| `cargo test --workspace --locked --offline` | PASS, exit 0; 272 passed, 0 failed, 8 ignored across 22 result summaries | `workspace-final2.log` |
+| `cargo build --workspace --locked --offline` on native Windows/MSVC | PASS, exit 0 | `native-build-final.log` |
+
+Pinned compiler: `rustc 1.99.1 (58cf8f9c3 2026-10-13)`. Clippy emits existing warnings and shared-fixture fields unused by the S1 test binary; exit 0 is not a zero-warning claim. Eight ignored workspace entries are six named S2/historical Proof A entries plus two isolated actor entry points; the S1 actor actually runs through its parent in 24 abrupt-exit attempts. No ignored scenario is labeled PASS.
+
+Final captured `cargo test -p usagi --test transport_s1 --locked --offline -- --nocapture` also exits 0: **14 parent tests passed**, one isolated actor ignored at top level. `proof-final2.log` records the final source hashes, test-binary SHA-256, TLS fixture manifests, actual peer/protocol observations, allocation/commit traces, crash checkpoint rows and recovered rows. `proof-counts.json` counts 177 scenario outcomes: A1 3; route reclaim 18; bad responses 66; checkpoint boundaries 18; complete-unflushed 6; GOAWAY/reset 6; pause/cancel 6; final storage faults 6; periodic storage faults 6; process exits 24; ineligibility 6; actual proxy 3; unbound admission 9. Queue-slot and private worker/coverage/compatibility unit assertions are additional. The negative matrix asserts zero original coverage for rejected headers and no original-range completion for malformed bodies; a final correct hash alone cannot satisfy it.
+
+Native CLI E2E: `udm-cli` settings opt-in followed by a four-range HTTP/1.1 download from local dual-stack listeners. Server trace proves one-byte conditional probes on both families, then two disjoint ranges per family with If-Range. CLI exits 0 with its expected SHA-256 check and the independent file hash matches `fb3d5a35c00c26e01976ea5a7b9bcab564b72c90ff2a36eda06a05f391152be1`, 262281 bytes. This complements the TLS/H2 engine suite; it is not a WAN or speed measurement.
+
+Refreshed local deliverables: `C:/projects/UDM-s1/udm-artifacts/transport-s1/`. `binaries/` contains native debug `udm.exe`, `udm-cli.exe`, `udm-host.exe`, all verified PE x86-64; the desktop binary contains the product brand marker. `binaries.json`, `gates.json` and `evidence-hashes.json` record hashes/results. These outputs are deliberately ignored, machine-local artifacts, not committed or presumed available to a cloud reviewer. Reproduce using the commands above.
+
+| Binary | SHA-256 |
+|---|---|
+| `udm.exe` | `c82b271bac6594fa5198c1b330f6ff030ea64f65ccda0c48441991ebaa59c5cc` |
+| `udm-cli.exe` | `74fe910e25b70797ed172c7ddcc8e3f15bd9d9f314bf7922e1c2ab331c6223e5` |
+| `udm-host.exe` | `930bd054d3e3a26f4657f9d0bba4dd32b950e923ae89b60e5f17b46be0c82a98` |
+
+No GUI code/layout changed. GUI visual/Xvfb QA and Linux Windows cross-build are NOT RUN; the requested native Windows workspace build is PASS. No installed application was replaced. No speed limiter exists, so the limiter gate is the confirmed absent-limiter disposition, not an exercised throughput limit. Two requests/one queue slot are tested separately. I5 stays Unavailable. Independent review, S2, WAN/Proof B, releases, merges and pushes remain outside this READY.
+
+Integration correction: the first workspace run found a real ENOSPC regression in the new outer drain, which retried a failed buffered flush and stored 34 bytes. Fixed by discarding volatile BufWriter bytes and awaiting only submitted underlying Tokio File operations. The unchanged `chain_enospc_keeps_prior_coverage` passes after the fix; both final workspace runs and the final proof run pass. The earlier failing log is retained, not counted as a PASS.
 
 Initial harness failures were retained rather than relabeled: A1 initially sampled client response admission before it caught up with server headers; checkpoint driver initially raced asynchronous settings rebuilding its test root and stopped below the sanitized 16KiB buffer threshold; the first fault driver incorrectly demanded failure even after valid same-representation fallback. Corrected rendezvous/assertions are based on actual client/DB evidence. The first crash actor was terminated after its failed rendezvous left it waiting; no such attempt is counted as a pass.
