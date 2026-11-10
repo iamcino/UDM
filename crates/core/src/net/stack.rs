@@ -429,8 +429,7 @@ impl NetStack {
         let parsed = validate(url)?;
         let h3 = self
             .h3_target(&parsed, self.effective_pref(pref))
-            .map(|entry| self.h3_pool().map(|pool| (pool, entry)))
-            .transpose()?;
+            .and_then(|entry| self.inner.h3.read().clone().map(|pool| (pool, entry)));
         let settings = self.settings();
         let roots = self.inner.test_roots.read();
         let roots: Vec<_> = roots.iter().map(Vec::as_slice).collect();
@@ -770,8 +769,12 @@ impl NetStack {
         let effective = self.effective_pref(pref);
 
         if let Some(entry) = self.h3_target(&parsed, effective) {
-            let pool = self.h3_pool()?;
-            match self.h3_exchange(&pool, spec.clone(), &entry).await {
+            let result = async {
+                let pool = self.h3_pool()?;
+                self.h3_exchange(&pool, spec.clone(), &entry).await
+            }
+            .await;
+            match result {
                 Ok((response, final_url)) => {
                     self.record_h3_success(&entry.origin);
                     self.learn_alt_svc_headers(&response.headers, &final_url);
@@ -1084,6 +1087,21 @@ mod tests {
         };
         stack.update_settings(&settings).unwrap();
         assert!(stack.engine_connections().active().is_none());
+    }
+
+    #[test]
+    fn unavailable_h3_pool_keeps_both_http12_family_routes() {
+        let stack = stack();
+        stack
+            .alt_svc_store()
+            .put(AltSvcEntry::new("cdn.example", 443, 3600));
+        *stack.inner.h3.write() = None;
+        let paths = stack
+            .family_paths("https://cdn.example/f", TransportPref::Auto)
+            .unwrap();
+        assert!(paths.0.iter().all(|route| route.h3.is_none()));
+        assert_eq!(paths.0[0].family, Family::V4);
+        assert_eq!(paths.0[1].family, Family::V6);
     }
 
     #[test]
