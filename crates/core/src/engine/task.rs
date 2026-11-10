@@ -1584,6 +1584,10 @@ fn completed(
     ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, part: &std::path::Path,
     final_path: &std::path::Path,
 ) -> Result<Outcome> {
+    // Finalize (or recovery) has returned after its durable completion save.
+    // The write handle follows the rename on Windows and must be closed before
+    // publishing completion so consumers can open/execute the finished file.
+    cell.checkpoint_file.lock().take();
     if let Some(total) = cell.record.read().total_size {
         cell.received.store(total, Ordering::Relaxed);
     }
