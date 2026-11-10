@@ -37,12 +37,18 @@ if (-not $version) { throw "could not read workspace version from Cargo.toml" }
 # to makensis as build-time defines (installer.nsi refuses to build
 # without them). tools/check-update-pin.py enforces the same in CI.
 $pinSource = Join-Path $root "crates\core\src\update_pin.rs"
-$pinMatch = Select-String -Path $pinSource -Pattern '^pub const PUBLISHER_PIN_SHA256: &str = "([0-9a-f]{64})";' | Select-Object -First 1
-if (-not $pinMatch) { throw "could not read PUBLISHER_PIN_SHA256 from crates/core/src/update_pin.rs" }
-$updatePin = $pinMatch.Matches[0].Groups[1].Value
-$pubkeyMatch = Select-String -Path $pinSource -Pattern '^pub const PUBLISHER_PUBLIC_KEY_HEX: &str = "([0-9a-f]{64})";' | Select-Object -First 1
-if (-not $pubkeyMatch) { throw "could not read PUBLISHER_PUBLIC_KEY_HEX from crates/core/src/update_pin.rs" }
-$updatePubkey = $pubkeyMatch.Matches[0].Groups[1].Value
+# rustfmt splits the 64-hex constants across two lines (the declaration
+# line ends at `=`, the value sits on the next line), so match against
+# the raw file text: \s spans the line break. This still reads the
+# single-line spelling too. (U1-1: the old single-line Select-String
+# patterns could not read either constant after cargo fmt split them.)
+$pinText = Get-Content -Path $pinSource -Raw
+$pinMatch = [regex]::Match($pinText, 'pub const PUBLISHER_PIN_SHA256: &str\s*=\s*"([0-9a-f]{64})"')
+if (-not $pinMatch.Success) { throw "could not read PUBLISHER_PIN_SHA256 from crates/core/src/update_pin.rs" }
+$updatePin = $pinMatch.Groups[1].Value
+$pubkeyMatch = [regex]::Match($pinText, 'pub const PUBLISHER_PUBLIC_KEY_HEX: &str\s*=\s*"([0-9a-f]{64})"')
+if (-not $pubkeyMatch.Success) { throw "could not read PUBLISHER_PUBLIC_KEY_HEX from crates/core/src/update_pin.rs" }
+$updatePubkey = $pubkeyMatch.Groups[1].Value
 
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
