@@ -6091,6 +6091,7 @@ dependencies = [
  "rcgen",
  "redb",
  "reqwest",
+ "ring",
  "rustls",
  "rustls-native-certs",
  "serde",
