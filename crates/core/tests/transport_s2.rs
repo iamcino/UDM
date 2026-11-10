@@ -600,3 +600,58 @@ async fn r1_s2_h3_only_failure_and_disabled_h3_do_not_fallback() {
         }
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn r1_s2_success_then_same_family_fallback_retains_one_path_and_history() {
+    use usagi::engine::proof::{ProofBarrier, ProofPoint};
+    for rep in 0..3 {
+        let f = Fixture::start().await;
+        f.gates[1].hold();
+        let dir = tempfile::tempdir().unwrap();
+        let e = engine(&f, dir.path(), TransportPref::Auto, true);
+        let id = add(&e, f.url());
+        let gate = ProofBarrier::for_segment(ProofPoint::AfterBodyBeforeFlush, 0);
+        e.install_proof_barrier(id, gate.clone()).unwrap();
+        e.resume(id).unwrap();
+        until(|| gate.entered() && payload(&f, 1)).await;
+        assert!(e
+            .transport_open_evidence(id)
+            .unwrap()
+            .observations
+            .iter()
+            .any(|o| o.segment == 0 && o.protocol == Some(TransportKind::Http3)));
+        f.close_h3();
+        gate.release();
+        until(|| payload(&f, 0)).await;
+        f.gates[1].release(3);
+        terminal(&e, id, TaskState::Completed).await;
+        let task = e.task(id).unwrap();
+        assert_eq!(task.paths.len(), 2);
+        let v4 = task
+            .paths
+            .iter()
+            .find(|p| p.family == usagi::net::http12::Family::V4)
+            .unwrap();
+        assert_eq!(
+            v4.observed_protocols,
+            vec![TransportKind::Http3, TransportKind::Http2]
+        );
+        assert_eq!(v4.endpoint, Some(f.v4));
+        assert_eq!(v4.active_ranges, 0);
+        assert_eq!(
+            e.store()
+                .get_task(id)
+                .unwrap()
+                .unwrap()
+                .representation_restarts,
+            0
+        );
+        assert!(matches!(task.transport_summary, TransportSummary::Mixed(_)));
+        assert_eq!(task.transport, None);
+        println!(
+            "S2 R1 success/fallback PASS rep={rep} {task:?} {:?}",
+            e.transport_open_evidence(id).unwrap()
+        );
+        e.shutdown();
+    }
+}

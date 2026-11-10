@@ -446,6 +446,10 @@ impl Fixture {
     pub fn kill_path(&self, index: usize) {
         self.jobs[index].abort();
     }
+    #[allow(dead_code)] // Shared fixture: only S2 exercises mixed transport loss.
+    pub fn close_h3(&self) {
+        self.endpoint.close(0u32.into(), b"S2 transport loss");
+    }
     pub fn url(&self) -> String {
         format!("https://localhost:{}/proof.bin", self.v4.port())
     }
