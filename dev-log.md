@@ -698,3 +698,82 @@ Required format gate exposed pre-existing base formatting; isolated cargo fmt cl
 S1 integration regression checkpoint: the first full workspace run caught `chain_enospc_keeps_prior_coverage` (34 unexpected bytes after injected storage-full). The new outer drain was retrying a failed BufWriter flush. Corrected drain consumes/discards its volatile buffer and awaits only already-submitted underlying Tokio File operations. The unchanged characterization now passes; full workspace gates must be rerun on this correction. Manual/periodic S1 checkpoint failures share the same drain-and-fail publication path. No test assertion was weakened.
 
 2026-11-10 — Zed S1 READY for independent review: production 7ce297f, strengthened negative proofs 2c62067, on zed/transport-s1 only. Final pinned fmt, workspace all-target Clippy, full workspace tests (272 passed, 0 failed, 8 explicitly attributed ignored) and native Windows workspace build all exit 0. Captured S1 proof: 14 parent tests pass, 177 scenario outcomes including 24 process-exit/recovery attempts. Actual rejecting-proxy test proves no origin bypass; native dual-family H1 CLI/checksum E2E exits 0. Artifacts refreshed under ignored udm-artifacts/transport-s1 with binaries, hashes, manifests and logs; exact evidence/NOT RUN attribution is in review-artifacts/zed-transport-s1-evidence-2026-11-10.md. S2/historical Proof A cases remain NOT RUN, I5 Unavailable, limiter absent by confirmed design. No GUI changes/visual gate, merge, push or installed-app replacement. Garen to route Darius independent review.
+
+## 2026-11-10 — Zed transport S2 bounded mixed paths
+
+Owner-approved S2 on zed/transport-s2, base 60775ec, claim 6118d65. Admit
+H3 on IPv4 alongside a separately pinned Http12 IPv6 path under S1 ownership
+and durable reclaim rules. Freeze the H3 pool/Alt-Svc entry per task route;
+IPv6 dispatch precedes H3 selection. Keep logical URI/authority/redirect base
+separate from authenticated QUIC dial port. Learn Alt-Svc on logical origin
+and reject foreign-host alternatives. Certificate failure survives shared
+handshake fanout and cannot turn into Http12 fallback. H3-only has no Http12
+escape, including when H3 is disabled.
+
+Add default-false provenance for pre-S2 records; conservatively discard legacy
+coverage without guessing whether its final port was synthetic. Migration
+uses unbound reset without spending the representation restart and retains
+the requested range count. Existing finalization recovery remains authoritative.
+Task summary stays the additive Unknown/Single/Mixed contract, schema 2;
+Mixed scalar is None. Memory-only family snapshots retain protocol history,
+actual endpoint and active range count through retirement. CLI shows Mixed;
+GUI localizes it and displays per-family state/history while available.
+I5 remains Unavailable; no limiter, extra family path, S3/S4/S5 or WAN work.
+
+Candidate fixture: 8 parent tests pass, including three repetitions of mixed
+R1/A1/A6/A7/A8, committed logical checkpoint fingerprint, all A13 URL/validator/
+length budget branches under mixed and NoHttp3, and both-family negative
+header controls. Initial failed harness/compile attempts are retained in local
+ignored udm-artifacts/transport-s2. Final standard gates and native CLI/GUI
+verification are pending and will be recorded in the S2 evidence artifact.
+
+S2 gate correction before READY: the first workspace run fails the historical
+h3_failure_then_h1 assertion because it used an untrusted certificate as its
+fallback trigger. The confirmed S2 safety contract forbids that fallback.
+The fixture now holds a silent UDP endpoint to inject a transport timeout;
+its fallback and I5 assertions are unchanged. Targeted rerun passes. New S2
+untrusted-certificate and shared-handshake-waiter tests assert TLS stays fatal.
+Headless GUI render test exercises real row/detail bindings at 800/1040/1600
+widths, EN/VI, both themes, plus retired/fallback history labels. Initial render
+harness omitted apply-native-theme; corrected harness asserts palette contrast.
+Full candidate gates are rerun after these source/test corrections.
+
+S2 final review correction: an absent QUIC pool with a cached advertisement
+must retain Auto Http12 eligibility. Freeze Http12 routes when no pool exists,
+and classify generic-open pool absence through the existing transport fallback
+branch; Http3Only still fails. Added selector regression. Visual inspection of
+the render matrix shortened VI path-state labels so both family/state lines
+remain visible at 800 px. No Slint/generated-source change was required.
+
+S2 extra positive proof: after an accepted IPv4 H3 range reaches the
+AfterBodyBeforeFlush barrier, close QUIC while holding the IPv6 sibling.
+Resume the drained worker and require actual IPv4 Http12 fallback, unchanged
+two-path cap, retained H3/H2 history on that one family, exact final bytes and
+zero representation restarts. Targeted three-repetition driver passes.
+Validation scheduling error retained in workspace-delivery.log: a newer cargo
+test linked over the prior run's live Windows executable (LNK1104). Serialize
+remaining gates. The prior workspace-ready run subsequently passed; final
+candidate gates are repeated after the added proof and selector regression.
+
+S2 migration compatibility refinement before final gates: exact equality of
+both stored URL identities with the original request proves logical identity
+without any guessed port mapping; preserve those legacy checkpoint bytes.
+Any divergent legacy identity remains ambiguous (including an old scalar H2
+that could have lost H3 history), so discard it without spending the restart.
+Discard/commit empty coverage before rewriting final_url, and fence marker/
+URL updates under record and segment locks. This prevents a periodic save
+pairing a new URL with old coverage. The final transport_s2 proof driver now
+passes 10 parents / 102 scenario outcomes, including six preserved-prefix
+legacy runs. The unavailable-pool selector's first failure was its default
+proxy-enabled fixture; corrected to the required direct-route settings.
+
+S2 final author validation on source 22cdb45: fmt, workspace all-target Clippy,
+workspace tests and native Windows build all exit 0. Full workspace 286 passed,
+0 failed, 3 attributed ignored; final S2 capture 10 parents and 102 scenario
+PASS records. Native dual-family CLI checksum exit 0, exact 262281 bytes and
+SHA-256 fb3d5a35c00c26e01976ea5a7b9bcab564b72c90ff2a36eda06a05f391152be1.
+All 12 Windows headless software-rendered EN/VI dark/light images inspected;
+local binaries/evidence refreshed in udm-artifacts/transport-s2. Evidence:
+review-artifacts/zed-transport-s2-evidence-2026-11-10.md. READY for Darius,
+with precise remaining NOT RUN scope and independent review pending. No merge,
+push, tag, release or installed application replacement.

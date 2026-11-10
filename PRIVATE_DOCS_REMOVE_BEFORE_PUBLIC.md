@@ -1,4 +1,4 @@
-﻿# Temporary private documents: remove before public
+# Temporary private documents: remove before public
 
 Policy authorized by the user on 2026-11-04. These documents are shared only
 while iamcino/udm is private. This is the exact removal inventory; add every new

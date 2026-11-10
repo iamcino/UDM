@@ -1,4 +1,4 @@
-﻿# Current private-repo instructions
+# Current private-repo instructions
 
 Read AGENT_START_HERE.md and AGENTS.md first. Repo-root notes are canonical while private.
 Older entries below are chronological history, including superseded no-upload/no-push rules.
@@ -2330,8 +2330,6 @@ S1 integration regression found and fixed before READY: first workspace run fail
 - Gate 5 (Design Contract & Invariant Audit): PASS. R1 positive and negative matrix verified (H3 IPv4 + Http12 IPv6 concurrent transfer; same-family fallback; never-H3 and H3-only bounds; TLS alert fails closed without fallback). Logical vs effective URL handling per design §2.3 verified (both record.final_url and RepresentationBound.final_url store logical identity; logical Alt-Svc cache key; alternate-host and foreign-origin redirect rejected). A13 synthetic-URL migration verified (ambiguous legacy rows discarded without spending representation restarts; proven exact checkpoints preserved). Two-path cap enforced (at most 2 paths, 1 queue slot). I5 connection reporting untouched (EngineConnections::Unavailable).
 - Gate 6 (Proof Ledger Audit): PASS. A1 (mixed), A6, A7, A8, A13 genuinely covered and passing. Remaining unexercised cases (A12 historical probe, S3/S4/S5, WAN campaigns) honestly attributed as NOT RUN. Zero false PASS claims.
 Artifact: `review-artifacts/darius-review-zed-transport-s2-2026-11-10.md` (manifest-registered). Branch zed/transport-s2 remains unmerged. Next writer: Garen (coordinator triage / owner disposition).
-
-
 2026-11-10 - Darius RE-GATE REVIEW: U2 Unit U1 Finding U1-1 Fix (branch `shen/u2-implementation` @ `74c7fcb`, base `2e3d85b`, one file `packaging/windows/build.ps1`, +12 -6): PASS. Finding U1-1 is CLOSED; Unit U1 flips to PASS. Independent review worktree C:\projects\UDM-u2gate.
 - Finding U1-1 Fix Verification: PASS. packaging/windows/build.ps1 uses [regex]::Match on raw file text with \s* to match rustfmt-split constants. Real-Windows execution on garen-pc extracted PUBLISHER_PIN_SHA256 (56d4202f...46538), PUBLISHER_PUBLIC_KEY_HEX (4f06bdaf...5b8ce2), RECOVERY_PIN_SHA256 (43567989...48b3f), and RECOVERY_PUBLIC_KEY_HEX (58d8a455...640f) without throwing (exit 0).
 - Packaging Pipeline: PASS. powershell.exe -File .\packaging\windows\build.ps1 -Profile debug -SkipInstaller completed cleanly (exit 0, 53.41s), producing dist\udm.exe, dist\udm-cli.exe, and dist\udm-0.1.0-portable.zip.
@@ -2339,3 +2337,32 @@ Artifact: `review-artifacts/darius-review-zed-transport-s2-2026-11-10.md` (manif
 - Consistency Script: PASS. python tools/check-update-pin.py executed under Python 3 with exit 0 (all 28 assertion checks passed).
 - Standard Gates on branch head 74c7fcb: cargo fmt --all -- --check exit 0; cargo clippy --workspace --all-targets exit 0; cargo test --workspace exit 0 (250 passed, 0 failed, 1 ignored); native Windows build exit 0.
 Artifact: `review-artifacts/darius-review-shen-u2-unit-u1-fix-2026-11-10.md` (manifest-registered). Branch shen/u2-implementation remains unmerged. Next writer: Garen (coordinator triage / owner disposition).
+2026-11-10 — Zed S2 implementation checkpoint: sole writer on
+zed/transport-s2, C:/projects/UDM-s2, base 60775ec, claim 6118d65. Confirmed
+design read verbatim via git show 6ce198c (artifact absent at base); Viktor
+confirmation 3b41e2b. Bounded H3-v4/Http12-v6 routing, logical endpoint split,
+Alt-Svc host/key safety, legacy unbound migration, snapshots and localized
+Mixed consumers implemented. Candidate transport_s2 suite: 8 PASS / 0 FAIL;
+final fmt/clippy/workspace tests/native build/CLI checksum/visual pending.
+READY withheld until gates/evidence complete. Source commits follow this note.
+No merge/push/release or installed-app replacement. Darius review follows READY.
+2026-11-10 — Zed S2 READY for independent review. Sole writer on
+zed/transport-s2 in C:/projects/UDM-s2, base 60775ec, claim 6118d65,
+final source 22cdb4523f1e4452755792a7479d5948e78b1905. All four final
+standard gates PASS under pinned Rust 1.99.1, x86_64-pc-windows-msvc;
+workspace 286 PASS / 0 FAIL / 3 attributed ignores. Final S2 proof capture:
+10 parents / 102 scenario PASS records. Native CLI exact 262281-byte SHA-256
+matches on real v4/v6 probes and payload; H3/H2 engine matrix separate.
+Twelve headless Slint EN/VI dark/light renders actually inspected; both family
+lines and states visible at 800/1040/1600 widths. Local debug binaries/logs/
+hashes refreshed in ignored udm-artifacts/transport-s2, helper server stopped.
+Full evidence and remaining NOT RUN slice attribution:
+review-artifacts/zed-transport-s2-evidence-2026-11-10.md (cleanup registered).
+I5 remains Unavailable; schema 2 Unknown/Single/Mixed retained. Ambiguous
+legacy identity discards before URL rewrite without consuming a restart;
+exact-original logical checkpoint prefix is preserved. Initial fixture and
+executable-lock failures retained, never counted PASS. Linux Xvfb/cross-build,
+native interactive GUI and exhaustive mixed lifecycle matrices NOT RUN as
+listed; no WAN/benefit or whole standing-proof PASS claimed. Darius gates
+next via Garen. No merge, push, release or installed-app replacement. Source
+ownership released for Garen's review dispatch; final docs commit follows.
