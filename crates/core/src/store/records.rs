@@ -390,6 +390,10 @@ pub struct TaskRecord {
     /// deserializes as none and is not resumed.
     #[serde(default)]
     pub representation_bound: Option<RepresentationBound>,
+    /// Additive schema-2 provenance. False on pre-S2 records: their H3 URL
+    /// may be synthetic, so discard bound coverage without guessing a port.
+    #[serde(default)]
+    pub logical_url_identity: bool,
 
     /// Browser-handoff transaction that created this task (G5). Missing
     /// on every row written before G5, which deserializes as none. The
@@ -453,6 +457,7 @@ impl TaskRecord {
             attempts: 0,
             representation_restarts: 0,
             representation_bound: None,
+            logical_url_identity: true,
             handoff_tx: None,
             transport: None,
             transport_summary: TransportSummary::Unknown,
@@ -697,5 +702,20 @@ mod transport_summary_compatibility {
         }
         let old: Scalar = serde_json::from_value(serde_json::to_value(record).unwrap()).unwrap();
         assert_eq!(old.transport, None);
+    }
+}
+
+#[cfg(test)]
+mod s2_identity_compatibility {
+    use super::*;
+    #[test]
+    fn missing_provenance_requires_discard_without_reinterpreting_transport() {
+        let record = TaskRecord::new(1, "https://localhost:443/file", Path::new("."), None);
+        assert!(record.logical_url_identity);
+        let mut old = serde_json::to_value(record).unwrap();
+        old.as_object_mut().unwrap().remove("logical_url_identity");
+        let loaded: TaskRecord = serde_json::from_value(old).unwrap();
+        assert!(!loaded.logical_url_identity);
+        assert_eq!(loaded.transport_summary, TransportSummary::Unknown);
     }
 }

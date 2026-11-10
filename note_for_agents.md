@@ -2320,3 +2320,13 @@ Artifact: `review-artifacts/darius-review-zed-transport-s1-2026-11-10.md` (manif
 S1 integration regression found and fixed before READY: first workspace run failed the existing ENOSPC coverage test because an outer BufWriter drain retried the failed flush. Corrected drain discards volatile buffer and awaits submitted underlying file I/O; unchanged ENOSPC characterization passes. Final workspace/proof/gates being rerun. Candidate is not yet READY.
 
 2026-11-10 â€” Zed S1 READY: sole-writer implementation complete on zed/transport-s1, C:/projects/UDM-s1; base 08b2607, claim 77ce640, production 7ce297f, strengthened negative proof assertions 2c62067. All four standard gates exit 0 under pinned Rust 1.99.1; workspace 272 PASS / 0 FAIL / 8 attributed ignored; captured S1 parent tests 14 PASS with 24 actual crash actors and 177 counted scenario outcomes. Exact results and remaining S2/historical NOT RUN cases: review-artifacts/zed-transport-s1-evidence-2026-11-10.md (manifest registered). Native debug deliverables and raw evidence local in ignored udm-artifacts/transport-s1; checksum CLI E2E exercises both real families over H1, engine fixture exercises TLS/H2. ENOSPC regression was fixed before final gates, with original assertion unchanged. I5 remains Unavailable, no limiter introduced, no H3 source behavior changes. Source ownership is released for Garen to dispatch independent Darius review; no merge, push, release or installed-app replacement by Zed. Final docs commit follows this entry, then gateway READY with its exact head.
+
+2026-11-10 — Zed S2 implementation checkpoint: sole writer on
+zed/transport-s2, C:/projects/UDM-s2, base 60775ec, claim 6118d65. Confirmed
+design read verbatim via git show 6ce198c (artifact absent at base); Viktor
+confirmation 3b41e2b. Bounded H3-v4/Http12-v6 routing, logical endpoint split,
+Alt-Svc host/key safety, legacy unbound migration, snapshots and localized
+Mixed consumers implemented. Candidate transport_s2 suite: 8 PASS / 0 FAIL;
+final fmt/clippy/workspace tests/native build/CLI checksum/visual pending.
+READY withheld until gates/evidence complete. Source commits follow this note.
+No merge/push/release or installed-app replacement. Darius review follows READY.

@@ -698,3 +698,31 @@ Required format gate exposed pre-existing base formatting; isolated cargo fmt cl
 S1 integration regression checkpoint: the first full workspace run caught `chain_enospc_keeps_prior_coverage` (34 unexpected bytes after injected storage-full). The new outer drain was retrying a failed BufWriter flush. Corrected drain consumes/discards its volatile buffer and awaits only already-submitted underlying Tokio File operations. The unchanged characterization now passes; full workspace gates must be rerun on this correction. Manual/periodic S1 checkpoint failures share the same drain-and-fail publication path. No test assertion was weakened.
 
 2026-11-10 — Zed S1 READY for independent review: production 7ce297f, strengthened negative proofs 2c62067, on zed/transport-s1 only. Final pinned fmt, workspace all-target Clippy, full workspace tests (272 passed, 0 failed, 8 explicitly attributed ignored) and native Windows workspace build all exit 0. Captured S1 proof: 14 parent tests pass, 177 scenario outcomes including 24 process-exit/recovery attempts. Actual rejecting-proxy test proves no origin bypass; native dual-family H1 CLI/checksum E2E exits 0. Artifacts refreshed under ignored udm-artifacts/transport-s1 with binaries, hashes, manifests and logs; exact evidence/NOT RUN attribution is in review-artifacts/zed-transport-s1-evidence-2026-11-10.md. S2/historical Proof A cases remain NOT RUN, I5 Unavailable, limiter absent by confirmed design. No GUI changes/visual gate, merge, push or installed-app replacement. Garen to route Darius independent review.
+
+## 2026-11-10 — Zed transport S2 bounded mixed paths
+
+Owner-approved S2 on zed/transport-s2, base 60775ec, claim 6118d65. Admit
+H3 on IPv4 alongside a separately pinned Http12 IPv6 path under S1 ownership
+and durable reclaim rules. Freeze the H3 pool/Alt-Svc entry per task route;
+IPv6 dispatch precedes H3 selection. Keep logical URI/authority/redirect base
+separate from authenticated QUIC dial port. Learn Alt-Svc on logical origin
+and reject foreign-host alternatives. Certificate failure survives shared
+handshake fanout and cannot turn into Http12 fallback. H3-only has no Http12
+escape, including when H3 is disabled.
+
+Add default-false provenance for pre-S2 records; conservatively discard legacy
+coverage without guessing whether its final port was synthetic. Migration
+uses unbound reset without spending the representation restart and retains
+the requested range count. Existing finalization recovery remains authoritative.
+Task summary stays the additive Unknown/Single/Mixed contract, schema 2;
+Mixed scalar is None. Memory-only family snapshots retain protocol history,
+actual endpoint and active range count through retirement. CLI shows Mixed;
+GUI localizes it and displays per-family state/history while available.
+I5 remains Unavailable; no limiter, extra family path, S3/S4/S5 or WAN work.
+
+Candidate fixture: 8 parent tests pass, including three repetitions of mixed
+R1/A1/A6/A7/A8, committed logical checkpoint fingerprint, all A13 URL/validator/
+length budget branches under mixed and NoHttp3, and both-family negative
+header controls. Initial failed harness/compile attempts are retained in local
+ignored udm-artifacts/transport-s2. Final standard gates and native CLI/GUI
+verification are pending and will be recorded in the S2 evidence artifact.
