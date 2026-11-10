@@ -2247,3 +2247,12 @@ Artifact: `review-artifacts/darius-review-restore-repaint-fix-2026-11-10.md`. Ne
 2026-11-10 - Garen ERRATA on the restore-repaint fix (docs only, post-review): brighter(1.03) in Slint multiplies HSV value by 2.03, not 1.03 - see the errata section appended to review-artifacts/garen-restore-repaint-fix-2026-11-10.md for the exact colors (Darius gate b evidence) and the resting-state measurement (43 of 1,600,000 pixels between the two RDP restore cycles). No code change; the Darius PASS at f006e35 covers the code as merged.
 
 2026-11-10 - Zed CLAIM: transport S0 only, owner Cino approval relayed by Garen. Sole writer on zed/transport-s0 in C:/projects/UDM-s0, base 1c04ec6. Scope: loopback proof fixture, same-representation preflight, Proof A harness and lane observability groundwork. S1-S5 not started; I5 connection total remains Unavailable. No merge or push. Darius implementation gate follows READY.
+
+2026-11-10 - Zed S0 foundation validation: claim 0ba13c5; base 1c04ec6;
+format-only baseline normalization 1bd4920 (owner requires full cargo fmt).
+S0 source is being committed before final fmt/clippy/workspace gates. The
+loopback fixture and open-evidence groundwork are implemented; the full Proof A
+scenario drivers are not implemented. A1-A11/A13 explicitly NOT RUN with S1/S2
+dependencies; A12 historical probe only. S1-S5 remain held and I5 Unavailable.
+READY withheld pending the S0 harness boundary disposition requested through
+gateway and the active session. Sole writer remains Zed. No merge or push.

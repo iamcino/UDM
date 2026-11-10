@@ -659,3 +659,25 @@ The handoff coordinator from slice 1 gains its transport. Core: a Windows named-
 ## 2026-11-10 - Restore-repaint fix (garen/restore-repaint-fix)
 
 - GUI only: after a minimize/restore (or tray hide/show), the Slint software renderer could present a partially repainted frame - most of the window unpainted, showing the window behind - because it trusts a presented buffer that Windows discarded while the window was minimized. The GUI now forces full repaints for a few poll ticks after the window becomes visible again: the root background flips between two visually identical shades (dirtying the whole window) whenever the repaint guard detects an un-minimize or a tray show. Verified by RDP minimize/restore cycles on garen-pc; the tray cycle was not runnable in that session (no tray icon there).
+
+## 2026-11-10 - Zed transport S0 proof groundwork (not full Proof A)
+
+Owner Cino authorized S0 only via Garen, base 1c04ec6, branch zed/transport-s0.
+Added a test-only trusted TLS dual-stack H2 origin and IPv4 H3 alternate port,
+fixed 262281-byte content/four uneven ranges, representation preflight, manifest
+with source/binary/certificate hashes, network barriers and independently killed
+fixture routes. Added explicit engine proof barriers at real payload write,
+checkpoint sync and transaction boundaries, with 30-second release deadlines.
+Segment opens record bounded memory-only request evidence at NetStack entry,
+including peer-observed family, protocol, latency, failure/cancellation and ring
+loss; there is no connection inference or I5 change. Existing routing, schema,
+transport policy and production task allocation remain unchanged.
+
+Fixture overlap/hash controls, 18 route-loss controls and 12 single-path engine
+barrier checks passed locally. Full A1-A11/A13 remain explicitly NOT RUN because
+their family scheduler/reclaim and logical H3 routing require unapproved S1/S2.
+A12 is a historical option-b probe, not a pass case. The test inventory states
+these dependencies; it does not implement the deferred scenario drivers. This
+is incomplete against a demand for the entire Proof A harness in S0; READY is
+withheld pending scope disposition. Final gates and artifact locations follow
+in the private handoff. No WAN measurement, merge, push or release.
