@@ -227,21 +227,29 @@ async fn execute(
         let final_path = ctx.state.recover_finalization(cell, ctx.generation)?;
         return completed(ctx, cell, &part, &final_path);
     }
-    let legacy_bound = {
+    let legacy = {
         let record = cell.record.read();
-        !record.logical_url_identity
+        (
+            !record.logical_url_identity,
+            record.needs_logical_url_discard(),
+            record.segments_planned,
+        )
     };
-    if legacy_bound {
-        // Migration discards byte ownership, not the requested range count.
-        let planned = cell.record.read().segments_planned;
-        {
-            let mut record = cell.record.write();
+    if legacy.0 {
+        if legacy.1 {
+            // Discard first: never pair a rewritten identity with old coverage
+            // in a periodic checkpoint. A crash here retains an unbound row.
+            reset_progress(ctx, cell, false).await?;
+        }
+        let mut record = cell.record.write();
+        let _segments = cell.segments.write();
+        cell.fence(ctx.generation)?;
+        if legacy.1 {
             record.final_url = record.url.clone();
         }
-        reset_progress(ctx, cell, false).await?;
-        let mut record = cell.record.write();
         record.logical_url_identity = true;
-        record.segments_planned = planned;
+        record.segments_planned = legacy.2;
+        cell.bump_persist_epoch();
     }
     set_state(ctx, cell, TaskState::Probing);
 

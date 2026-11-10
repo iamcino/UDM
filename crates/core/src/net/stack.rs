@@ -1091,7 +1091,14 @@ mod tests {
 
     #[test]
     fn unavailable_h3_pool_keeps_both_http12_family_routes() {
-        let stack = stack();
+        let stack = NetStack::new(
+            &Settings {
+                use_system_proxy: false,
+                ..Settings::default()
+            },
+            Arc::new(MemAltSvc::new()),
+        )
+        .unwrap();
         stack
             .alt_svc_store()
             .put(AltSvcEntry::new("cdn.example", 443, 3600));
