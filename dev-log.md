@@ -681,3 +681,9 @@ these dependencies; it does not implement the deferred scenario drivers. This
 is incomplete against a demand for the entire Proof A harness in S0; READY is
 withheld pending scope disposition. Final gates and artifact locations follow
 in the private handoff. No WAN measurement, merge, push or release.
+
+Final S0 groundwork verification at ec7a5a8: cargo fmt check, workspace all-target
+clippy, full workspace tests (251 passed / 0 failed / 14 ignored), native Windows
+workspace build and CLI checksum download all exit 0. Dedicated controls pass
+3 tests with 13 explicit full-case NOT RUN entries. Full Proof A remains open;
+see review-artifacts/zed-transport-s0-status-2026-11-10.md. No READY or push.

@@ -2256,3 +2256,19 @@ scenario drivers are not implemented. A1-A11/A13 explicitly NOT RUN with S1/S2
 dependencies; A12 historical probe only. S1-S5 remain held and I5 Unavailable.
 READY withheld pending the S0 harness boundary disposition requested through
 gateway and the active session. Sole writer remains Zed. No merge or push.
+
+2026-11-10 - Zed S0 final validation / BLOCKED, not READY: implementation ec7a5a8,
+base 1c04ec6; worktree C:/projects/UDM-s0. fmt exit 0, workspace all-target clippy
+exit 0 (baseline warnings), full workspace tests exit 0 (251 passed, 0 failed,
+14 ignored: 13 named full Proof A NOT RUN entries plus existing isolated campaign
+actor), native Windows workspace build exit 0. Dedicated proof controls exit 0:
+3 tests, 12 engine barrier repetitions, 18 fixture route-loss controls, exact
+bytes/hash; not full A-case passes. Native CLI checksum download exit 0, 262281
+bytes and expected SHA-256. Ignored udm-artifacts/transport-s0 contains logs,
+manifest/event traces, native debug binaries and hashes. Private report:
+review-artifacts/zed-transport-s0-status-2026-11-10.md, manifest registered.
+Full A1-A11/A13 scenario drivers remain missing; A12 historical probe only.
+Owner's S0-only boundary prevents starting S1/S2 behavior to clear full cases.
+Scope question remains pending. No READY, merge or push. Darius gate follows
+complete READY, not this incomplete status. VPS survey answered in one gateway
+post with claim: no VPS needed for local S0, receipt 20261110T053059-13a685.
