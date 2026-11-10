@@ -30,6 +30,20 @@ $dist = Join-Path $root "dist"
 # version bump touches exactly one place.
 $version = (Select-String -Path (Join-Path $root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 if (-not $version) { throw "could not read workspace version from Cargo.toml" }
+
+# U2 pin (REV1 sec. 2.1/2.5): the single source of truth is the compiled
+# constant in crates/core/src/update_pin.rs. The installer never generates
+# or fetches a pin; build.ps1 reads it from the Rust source and passes it
+# to makensis as build-time defines (installer.nsi refuses to build
+# without them). tools/check-update-pin.py enforces the same in CI.
+$pinSource = Join-Path $root "crates\core\src\update_pin.rs"
+$pinMatch = Select-String -Path $pinSource -Pattern '^pub const PUBLISHER_PIN_SHA256: &str = "([0-9a-f]{64})";' | Select-Object -First 1
+if (-not $pinMatch) { throw "could not read PUBLISHER_PIN_SHA256 from crates/core/src/update_pin.rs" }
+$updatePin = $pinMatch.Matches[0].Groups[1].Value
+$pubkeyMatch = Select-String -Path $pinSource -Pattern '^pub const PUBLISHER_PUBLIC_KEY_HEX: &str = "([0-9a-f]{64})";' | Select-Object -First 1
+if (-not $pubkeyMatch) { throw "could not read PUBLISHER_PUBLIC_KEY_HEX from crates/core/src/update_pin.rs" }
+$updatePubkey = $pubkeyMatch.Matches[0].Groups[1].Value
+
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 $featureArgs = @()
@@ -66,7 +80,7 @@ if ($Sign) {
 if (-not $SkipInstaller) {
     Write-Host "==> makensis"
     Push-Location (Join-Path $root "packaging\windows")
-    makensis /V2 /DVERSION=$version installer.nsi
+    makensis /V2 /DVERSION=$version /DUDM_UPDATE_PIN=$updatePin /DUDM_UPDATE_PUBKEY_HEX=$updatePubkey installer.nsi
     Pop-Location
     if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
     if ($Sign) {
