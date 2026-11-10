@@ -2121,7 +2121,8 @@ mod tests {
             .write(true)
             .open(record.part_path())
             .unwrap();
-        let segments = vec![SegmentState::new(0, 0, 3)];
+        let mut segments = vec![SegmentState::new(0, 0, 3)];
+        segments[0].done = 4;
         record
             .prepare_progress_checkpoint(&segments, &file)
             .unwrap();
