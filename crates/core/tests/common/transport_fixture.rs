@@ -573,7 +573,8 @@ impl Fixture {
         .collect();
         serde_json::json!({"seed":17,"size":SIZE,"sha256":hex::encode(Sha256::digest(payload())),
             "etag":ETAG,"coding":"identity","allowed_vary":[],"logical_url":self.url(),
-            "a":self.v4,"aaaa":self.v6,"h3_v4":self.h3,"ranges":RANGES,
+            "a":self.v4,"aaaa":self.v6,"h3_v4":self.h3,"fixture_control_ranges":RANGES,
+            "four_segment_planner_ranges":[[0,65569],[65570,131139],[131140,196709],[196710,262280]],
             "certificate_sha256":hex::encode(Sha256::digest(self.ca.ca_der())),
             "failure_schedule":"headers,1024 bytes,body complete; explicit release",
             "fixture_origin_base":"08b2607","source_head":String::from_utf8_lossy(&source.stdout).trim(),"source_files":source_hashes,"binary_sha256":hex::encode(Sha256::digest(std::fs::read(std::env::current_exe().unwrap()).unwrap()))})
