@@ -1,7 +1,7 @@
-# Extension Implementation — P0 Owner Contract (2026-11-10, rev. 2)
+# Extension Implementation — P0 Owner Contract (2026-11-10, rev. 3)
 
 Status: ADOPTED, revised after Viktor's fidelity rebuttal (note `8608f5a`,
-REVISE) — rev. 2 corrects transcription drift found in rev. 1; the groundwork
+REVISE) — rev. 3 corrects transcription drift found in rev. 1; the groundwork
 artifact's own wording governs wherever a summary differs from it.
 
 Basis: `review-artifacts/zed-extension-packaging-groundwork-2026-11-10.md`
@@ -58,7 +58,7 @@ provenance is stated explicitly (see decision 2).
 - Also recorded: unregister cleanup is incomplete (P2 scope); the
   `extension/handoff.js` `fx.abort` call and the post-cancel
   kept-by-browser outcome reporting are P3 scope; the hardcoded host package
-  version (0.1.0, versus the build-derived workspace version) is P4 scope.
+  version (0.1.0, versus the build-derived workspace version), with the extension versions separately hardcoded in the manifest json files, is P4 scope.
 
 ## Phase plan (groundwork Part B, summarized faithfully)
 
@@ -77,7 +77,7 @@ provenance is stated explicitly (see decision 2).
   the hardcoded-version defect), opt-in install and removal, and installed
   acceptance/handoff. Store-listing IDs belong to the steps that pin them,
   and NO store submission, signing or publication happens without an
-  explicit owner instruction first (the P6 gate).
+  explicit owner instruction first (the P6 gate). The P7 gate stands as written in the groundwork: release remains a separate owner approval through the GitLab snapshot tooling.
 
 ## Privacy/release contract points
 
