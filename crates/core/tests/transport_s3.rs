@@ -643,6 +643,18 @@ async fn s3_a10_process_exit_recovery() {
                 }
                 g.release(3);
                 let e = engine(&f, dir.path(), family);
+                let recovered = e.store().get_segments(1).unwrap();
+                let ranges = |segments: &[usagi::store::SegmentState]| {
+                    segments
+                        .iter()
+                        .map(|s| (s.index, s.start, s.end, s.done, s.finished))
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(
+                    ranges(&recovered),
+                    ranges(&crash_segments),
+                    "every recovered range must match the committed redb receipt"
+                );
                 assert_eq!(
                     e.store()
                         .get_segments(1)
