@@ -2366,3 +2366,11 @@ native interactive GUI and exhaustive mixed lifecycle matrices NOT RUN as
 listed; no WAN/benefit or whole standing-proof PASS claimed. Darius gates
 next via Garen. No merge, push, release or installed-app replacement. Source
 ownership released for Garen's review dispatch; final docs commit follows.
+
+2026-11-10 - Darius QA REVIEW: U2 Unit U2 Manifest Model & Ed25519 Verification (branch `shen/u2-implementation` @ `3d4b097`, base `74c7fcb`, 5 files, +813): PASS. Independent review worktree C:\projects\UDM-u2gate.
+- Standard Gates on branch head 3d4b097: cargo fmt --all -- --check exit 0; cargo clippy --workspace --all-targets exit 0; cargo test --workspace exit 0 (263 passed, 0 failed, 1 ignored); cargo build --workspace exit 0.
+- Targeted Verification: cargo test -p usagi update_manifest exit 0 (all 13 tests passed). All negative and refusal paths verified (bad signature, bad file hash, stale epoch, equal epoch, expired valid_until, far-future issued_at, non-canonical/malformed JSON, unsigned, unknown key, version not increasing, below min_version, validity window > 14 days).
+- Cryptographic & Pin Wiring: TrustRoot::pinned() uses Unit U1 compiled update_pin constants with self-consistency checks; tests inject dynamic keypairs via TrustRoot; zero hardcoded test keys in production paths.
+- Isolation & Side-Effect Absence: Pure decision layer in crates/core/src/update_manifest.rs; zero network, socket, fetcher, filesystem, or staging dependencies; VerifiedManifest enforces verified-only transition; every refusal is total with no side effects.
+Artifact: `review-artifacts/darius-review-shen-u2-unit-u2-2026-11-10.md` (manifest-registered). Branch shen/u2-implementation remains unmerged. Next writer: Garen (coordinator triage / owner disposition).
+
