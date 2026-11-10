@@ -198,3 +198,4 @@ review-artifacts/extension-p0-contract-2026-11-10.md
 - `review-artifacts/viktor-rebuttal-extension-p0-contract-2026-11-10.md`
 - `review-artifacts/darius-review-shen-u2-unit-u2-2026-11-10.md`
 - `review-artifacts/darius-review-shen-extension-p1-2026-11-11.md`
+- `review-artifacts/zed-transport-s3-evidence-2026-11-11.md`
