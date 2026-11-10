@@ -726,3 +726,14 @@ length budget branches under mixed and NoHttp3, and both-family negative
 header controls. Initial failed harness/compile attempts are retained in local
 ignored udm-artifacts/transport-s2. Final standard gates and native CLI/GUI
 verification are pending and will be recorded in the S2 evidence artifact.
+
+S2 gate correction before READY: the first workspace run fails the historical
+h3_failure_then_h1 assertion because it used an untrusted certificate as its
+fallback trigger. The confirmed S2 safety contract forbids that fallback.
+The fixture now holds a silent UDP endpoint to inject a transport timeout;
+its fallback and I5 assertions are unchanged. Targeted rerun passes. New S2
+untrusted-certificate and shared-handshake-waiter tests assert TLS stays fatal.
+Headless GUI render test exercises real row/detail bindings at 800/1040/1600
+widths, EN/VI, both themes, plus retired/fallback history labels. Initial render
+harness omitted apply-native-theme; corrected harness asserts palette contrast.
+Full candidate gates are rerun after these source/test corrections.
