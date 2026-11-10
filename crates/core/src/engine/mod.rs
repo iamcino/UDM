@@ -278,14 +278,15 @@ impl TaskCell {
             .cloned()
     }
     fn new(record: TaskRecord, segments: Vec<SegmentState>) -> Arc<Self> {
-        let checkpoint_file = if record.progress_checkpoint.is_some() {
-            fs::OpenOptions::new()
-                .write(true)
-                .open(record.part_path())
-                .ok()
-        } else {
-            None
-        };
+        let checkpoint_file =
+            if record.state != TaskState::Completed && record.progress_checkpoint.is_some() {
+                fs::OpenOptions::new()
+                    .write(true)
+                    .open(record.part_path())
+                    .ok()
+            } else {
+                None
+            };
         let received: u64 = if record.state == TaskState::Completed {
             record.total_size.unwrap_or(0)
         } else {
@@ -886,9 +887,9 @@ impl SharedState {
     ///
     /// `stage` receives a clone of the live record and returns the candidate
     /// to persist, or `None` to abort without touching anything. The
-    /// candidate is saved while holding the persistence mutex — the same
+    /// candidate is saved while holding the persistence mutex â€” the same
     /// mutex [`SharedState::persist`], [`SharedState::flush_dirty`] and
-    /// [`SharedState::flush_all`] hold for their whole snapshot+save — so no
+    /// [`SharedState::flush_all`] hold for their whole snapshot+save â€” so no
     /// concurrent flush or command persist can observe or durably write the
     /// candidate before its own save has succeeded. Only after the save
     /// returns Ok are the staged fields copied back into the live record,
@@ -2161,6 +2162,39 @@ mod tests {
         ));
         drop(file);
         engine.shutdown();
+    }
+
+    #[test]
+    fn completed_record_does_not_reinstall_checkpoint_handle() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut record = TaskRecord::new(
+            1,
+            "https://example.com/file",
+            dir.path(),
+            Some("file.bin".into()),
+        );
+        fs::write(record.part_path(), b"data").unwrap();
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(record.part_path())
+            .unwrap();
+        let mut segments = vec![SegmentState::new(0, 0, 3)];
+        segments[0].done = 4;
+        record
+            .prepare_progress_checkpoint(&segments, &file)
+            .unwrap();
+        assert!(record.progress_checkpoint.is_some());
+        drop(file);
+        // Paused records still need their backing handle for checkpoint sync.
+        record.state = TaskState::Paused;
+        let paused = TaskCell::new(record.clone(), segments.clone());
+        assert!(paused.checkpoint_file.lock().is_some());
+        drop(paused);
+        // Even a legacy/inconsistent Completed row with a surviving partial
+        // and receipt must not install a writer during startup.
+        record.state = TaskState::Completed;
+        let completed = TaskCell::new(record, segments);
+        assert!(completed.checkpoint_file.lock().is_none());
     }
 
     /// Usagi PR 3: a superseded run can neither claim the partial (swapping
