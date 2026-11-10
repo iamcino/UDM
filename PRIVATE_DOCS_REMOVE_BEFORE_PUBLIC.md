@@ -181,3 +181,5 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - review-artifacts/shen-viktor-joint-comparison-note-2026-11-10-FINAL.md
 
 - `review-artifacts/darius-review-zed-transport-s0-2026-11-10.md`
+- review-artifacts/zed-completed-file-lock-fix-2026-11-10.md
+- `review-artifacts/darius-review-zed-completed-file-lock-fix-2026-11-10.md`
