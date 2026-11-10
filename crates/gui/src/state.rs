@@ -1097,19 +1097,19 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
                     .join("/");
                 let state = if path.active_ranges > 0 {
                     if vietnamese {
-                        "đang tải"
+                        "tải"
                     } else {
                         "active"
                     }
                 } else if s.state.is_active() {
                     if vietnamese {
-                        "sẵn sàng"
+                        "chờ"
                     } else {
                         "ready"
                     }
                 } else {
                     if vietnamese {
-                        "đã dừng"
+                        "dừng"
                     } else {
                         "retired"
                     }

@@ -737,3 +737,10 @@ Headless GUI render test exercises real row/detail bindings at 800/1040/1600
 widths, EN/VI, both themes, plus retired/fallback history labels. Initial render
 harness omitted apply-native-theme; corrected harness asserts palette contrast.
 Full candidate gates are rerun after these source/test corrections.
+
+S2 final review correction: an absent QUIC pool with a cached advertisement
+must retain Auto Http12 eligibility. Freeze Http12 routes when no pool exists,
+and classify generic-open pool absence through the existing transport fallback
+branch; Http3Only still fails. Added selector regression. Visual inspection of
+the render matrix shortened VI path-state labels so both family/state lines
+remain visible at 800 px. No Slint/generated-source change was required.
