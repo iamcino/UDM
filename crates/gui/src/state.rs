@@ -1064,13 +1064,62 @@ fn short_hash(h: &str) -> String {
 /// Build the bottom-panel detail for the focused task, from snapshot data
 /// only. No priority, referer, per-segment speed, or history is invented:
 /// the snapshot does not carry those fields.
-fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
-    let (_, transport_label) = match s.transport {
-        Some(usagi::store::records::TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
-        Some(usagi::store::records::TransportKind::Http2) => ("H2", "HTTP/2"),
-        Some(usagi::store::records::TransportKind::Http11) => ("H1", "HTTP/1.1"),
+fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static str, String) {
+    use usagi::store::records::{TransportKind, TransportSummary};
+    if matches!(s.transport_summary, TransportSummary::Mixed(_)) {
+        return ("Mixed", if vietnamese { "Hỗn hợp" } else { "Mixed" }.into());
+    }
+    let (short, label) = match s.transport {
+        Some(TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
+        Some(TransportKind::Http2) => ("H2", "HTTP/2"),
+        Some(TransportKind::Http11) => ("H1", "HTTP/1.1"),
         _ => ("?", ""),
     };
+    (short, label.into())
+}
+
+fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
+    let (_, mut transport_label) = transport_labels(s, vietnamese);
+    if !s.paths.is_empty() {
+        let paths = s
+            .paths
+            .iter()
+            .map(|path| {
+                let family = match path.family {
+                    usagi::net::http12::Family::V4 => "IPv4",
+                    _ => "IPv6",
+                };
+                let protocols = path
+                    .observed_protocols
+                    .iter()
+                    .map(|p| p.short())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                let state = if path.active_ranges > 0 {
+                    if vietnamese {
+                        "đang tải"
+                    } else {
+                        "active"
+                    }
+                } else if s.state.is_active() {
+                    if vietnamese {
+                        "sẵn sàng"
+                    } else {
+                        "ready"
+                    }
+                } else {
+                    if vietnamese {
+                        "đã dừng"
+                    } else {
+                        "retired"
+                    }
+                };
+                format!("{family}: {protocols} ({state})")
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        transport_label = paths;
+    }
     let percent = if s.state == TaskState::Completed {
         1.0
     } else {
@@ -1223,12 +1272,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
 
 fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
     let downloading = s.state == TaskState::Downloading;
-    let (transport, transport_label) = match s.transport {
-        Some(usagi::store::records::TransportKind::Http3) => ("H3", "HTTP/3 (QUIC)"),
-        Some(usagi::store::records::TransportKind::Http2) => ("H2", "HTTP/2"),
-        Some(usagi::store::records::TransportKind::Http11) => ("H1", "HTTP/1.1"),
-        _ => ("?", ""),
-    };
+    let (transport, transport_label) = transport_labels(s, vietnamese);
     let speed = if s.verify_bps > 0.0 {
         format!(
             "{} {}",
