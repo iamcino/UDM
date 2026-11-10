@@ -25,6 +25,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # U2 REV1 sec. 2.1/2.5: installer pin and binary pin must be the same
+      # compiled constant; the check needs only Python 3, no toolchain.
+      - name: Update-pin consistency
+        run: python3 tools/check-update-pin.py
       # --no-default-features: use the checked-in crates/gui/src/slint_generated.rs
       # instead of compiling the .slint sources (faster; identical runtime code).
       - name: Tests (incl. the no-telemetry guard)
