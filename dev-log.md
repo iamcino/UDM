@@ -766,3 +766,14 @@ pairing a new URL with old coverage. The final transport_s2 proof driver now
 passes 10 parents / 102 scenario outcomes, including six preserved-prefix
 legacy runs. The unavailable-pool selector's first failure was its default
 proxy-enabled fixture; corrected to the required direct-route settings.
+
+S2 final author validation on source 22cdb45: fmt, workspace all-target Clippy,
+workspace tests and native Windows build all exit 0. Full workspace 286 passed,
+0 failed, 3 attributed ignored; final S2 capture 10 parents and 102 scenario
+PASS records. Native dual-family CLI checksum exit 0, exact 262281 bytes and
+SHA-256 fb3d5a35c00c26e01976ea5a7b9bcab564b72c90ff2a36eda06a05f391152be1.
+All 12 Windows headless software-rendered EN/VI dark/light images inspected;
+local binaries/evidence refreshed in udm-artifacts/transport-s2. Evidence:
+review-artifacts/zed-transport-s2-evidence-2026-11-10.md. READY for Darius,
+with precise remaining NOT RUN scope and independent review pending. No merge,
+push, tag, release or installed application replacement.

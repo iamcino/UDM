@@ -2330,3 +2330,24 @@ Mixed consumers implemented. Candidate transport_s2 suite: 8 PASS / 0 FAIL;
 final fmt/clippy/workspace tests/native build/CLI checksum/visual pending.
 READY withheld until gates/evidence complete. Source commits follow this note.
 No merge/push/release or installed-app replacement. Darius review follows READY.
+
+2026-11-10 — Zed S2 READY for independent review. Sole writer on
+zed/transport-s2 in C:/projects/UDM-s2, base 60775ec, claim 6118d65,
+final source 22cdb4523f1e4452755792a7479d5948e78b1905. All four final
+standard gates PASS under pinned Rust 1.99.1, x86_64-pc-windows-msvc;
+workspace 286 PASS / 0 FAIL / 3 attributed ignores. Final S2 proof capture:
+10 parents / 102 scenario PASS records. Native CLI exact 262281-byte SHA-256
+matches on real v4/v6 probes and payload; H3/H2 engine matrix separate.
+Twelve headless Slint EN/VI dark/light renders actually inspected; both family
+lines and states visible at 800/1040/1600 widths. Local debug binaries/logs/
+hashes refreshed in ignored udm-artifacts/transport-s2, helper server stopped.
+Full evidence and remaining NOT RUN slice attribution:
+review-artifacts/zed-transport-s2-evidence-2026-11-10.md (cleanup registered).
+I5 remains Unavailable; schema 2 Unknown/Single/Mixed retained. Ambiguous
+legacy identity discards before URL rewrite without consuming a restart;
+exact-original logical checkpoint prefix is preserved. Initial fixture and
+executable-lock failures retained, never counted PASS. Linux Xvfb/cross-build,
+native interactive GUI and exhaustive mixed lifecycle matrices NOT RUN as
+listed; no WAN/benefit or whole standing-proof PASS claimed. Darius gates
+next via Garen. No merge, push, release or installed-app replacement. Source
+ownership released for Garen's review dispatch; final docs commit follows.
