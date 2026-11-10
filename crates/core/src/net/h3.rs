@@ -816,8 +816,8 @@ fn header_value(value: &str) -> Result<HeaderValue> {
     HeaderValue::from_str(value).map_err(|e| Error::Other(format!("bad header value: {e}")))
 }
 
-/// Resolve `host:port`, preferring IPv4 (many home networks have broken IPv6
-/// egress) but keeping IPv6 as a fallback.
+/// Resolve `host:port`. The dial loop admits IPv4 only, matching the bound
+/// endpoint; IPv6 Http12 is a separate family path, never an H3 fallback.
 async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>> {
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
         return Ok(vec![SocketAddr::new(ip, port)]);

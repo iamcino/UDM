@@ -58,7 +58,7 @@ impl NetSettings {
 /// One HTTP request description (used for both transports).
 #[derive(Clone, Debug)]
 pub struct RequestSpec {
-    /// Frozen, independently built Http12 route. Dispatch precedes H3.
+    /// Frozen family route. IPv6 dispatch always precedes H3 selection.
     pub family_route: Option<FamilyRoute>,
     pub url: String,
     pub method: Method,
