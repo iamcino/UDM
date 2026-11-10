@@ -269,7 +269,10 @@ impl std::fmt::Debug for TaskCell {
 impl TaskCell {
     fn new(record: TaskRecord, segments: Vec<SegmentState>) -> Arc<Self> {
         let checkpoint_file = if record.progress_checkpoint.is_some() {
-            fs::OpenOptions::new().write(true).open(record.part_path()).ok()
+            fs::OpenOptions::new()
+                .write(true)
+                .open(record.part_path())
+                .ok()
         } else {
             None
         };
@@ -305,7 +308,10 @@ impl TaskCell {
         if current == generation {
             Ok(())
         } else {
-            Err(Error::StaleGeneration { stale: generation, current })
+            Err(Error::StaleGeneration {
+                stale: generation,
+                current,
+            })
         }
     }
 
@@ -698,7 +704,12 @@ impl SharedState {
     /// Save one consistent epoch of each cell. If the epoch moves during the
     /// write, the newer pair is saved before this returns. A stale run
     /// (`generation` does not match) saves nothing.
-    fn save_locked(&self, cells: &[&TaskCell], durable: bool, generation: Option<u64>) -> Result<()> {
+    fn save_locked(
+        &self,
+        cells: &[&TaskCell],
+        durable: bool,
+        generation: Option<u64>,
+    ) -> Result<()> {
         if cells.is_empty() {
             return Ok(());
         }
@@ -724,7 +735,8 @@ impl SharedState {
             let mut segments = Vec::with_capacity(ready.len());
             for snap in &ready {
                 let mut record = snap.record.clone();
-                if let Err(error) = self.prepare_checkpoint(snap.cell, &mut record, &snap.segments) {
+                if let Err(error) = self.prepare_checkpoint(snap.cell, &mut record, &snap.segments)
+                {
                     for snap in &ready {
                         snap.cell.dirty.store(true, Ordering::Relaxed);
                     }
@@ -737,9 +749,7 @@ impl SharedState {
                 for snap in &ready {
                     snap.cell.dirty.store(true, Ordering::Relaxed);
                 }
-                return Err(Error::Storage(
-                    "injected save failure (test fault)".into(),
-                ));
+                return Err(Error::Storage("injected save failure (test fault)".into()));
             }
             if let Err(error) = self.store.save(&records, &segments, durable) {
                 for snap in &ready {
@@ -747,9 +757,9 @@ impl SharedState {
                 }
                 return Err(error);
             }
-            let moved = ready.iter().any(|snap| {
-                snap.cell.persist_epoch.load(Ordering::Acquire) != snap.epoch
-            });
+            let moved = ready
+                .iter()
+                .any(|snap| snap.cell.persist_epoch.load(Ordering::Acquire) != snap.epoch);
             if !moved {
                 return Ok(());
             }
@@ -782,12 +792,21 @@ impl SharedState {
         // publish a completion.
         cell.fence(generation)?;
         let file = cell.checkpoint_file.lock();
-        let held = file.as_ref()
+        let held = file
+            .as_ref()
             .ok_or_else(|| Error::Finalize("no claimed backing handle".into()))?;
         let finalized = crate::finalize::complete(
-            &self.store, &mut record, &mut segments,
-            source, target, policy, content, held, |_| Ok(()),
-        ).map_err(|e| Error::Finalize(e.to_string()));
+            &self.store,
+            &mut record,
+            &mut segments,
+            source,
+            target,
+            policy,
+            content,
+            held,
+            |_| Ok(()),
+        )
+        .map_err(|e| Error::Finalize(e.to_string()));
         // `complete` writes `total_size` and clears the segment vector while
         // both locks are held. The epoch bump is the pair a later saver clones.
         cell.bump_persist_epoch();
@@ -808,7 +827,11 @@ impl SharedState {
         let failure = if completed {
             None
         } else {
-            Some(live.error.clone().unwrap_or_else(|| "unresolved transaction".into()))
+            Some(
+                live.error
+                    .clone()
+                    .unwrap_or_else(|| "unresolved transaction".into()),
+            )
         };
         cell.bump_persist_epoch();
         match failure {
@@ -862,10 +885,11 @@ impl SharedState {
                 cell.dirty.store(true, Ordering::Relaxed);
                 return Err(error);
             }
-            if let Err(error) = self
-                .store
-                .save(&[candidate.clone()], &[(cell.id, snap.segments.clone())], true)
-            {
+            if let Err(error) = self.store.save(
+                &[candidate.clone()],
+                &[(cell.id, snap.segments.clone())],
+                true,
+            ) {
                 cell.dirty.store(true, Ordering::Relaxed);
                 return Err(error);
             }
@@ -902,7 +926,13 @@ impl SharedState {
         let refs: Vec<&TaskCell> = dirty.iter().map(|cell| cell.as_ref()).collect();
         let total_done: u64 = refs
             .iter()
-            .map(|cell| cell.segments.read().iter().map(|segment| segment.done).sum::<u64>())
+            .map(|cell| {
+                cell.segments
+                    .read()
+                    .iter()
+                    .map(|segment| segment.done)
+                    .sum::<u64>()
+            })
             .sum();
         match self.save_locked(&refs, true, None) {
             Ok(()) => {
@@ -1120,7 +1150,11 @@ impl EngineBuilder {
         {
             let mut cells = state.cells.write();
             let mut order = state.order.write();
-            for StoredTask { mut record, mut segments } in store.list_tasks()? {
+            for StoredTask {
+                mut record,
+                mut segments,
+            } in store.list_tasks()?
+            {
                 let id = record.id;
                 if !segments.is_empty()
                     && !record.filename.is_empty()
@@ -1136,7 +1170,10 @@ impl EngineBuilder {
                 }
                 if record.state != TaskState::Completed {
                     if crate::durability::recover(&mut record, &mut segments) {
-                        state.log(LogLevel::Warn, format!("#{id} unproven progress will be re-fetched; partial retained"));
+                        state.log(
+                            LogLevel::Warn,
+                            format!("#{id} unproven progress will be re-fetched; partial retained"),
+                        );
                     }
                 }
                 let cell = TaskCell::new(record, segments);
@@ -1265,9 +1302,9 @@ impl Engine {
         client: quinn::ClientConfig,
     ) -> Result<Arc<crate::net::h3::H3Pool>> {
         let runtime = self.runtime.read();
-        let runtime = runtime.as_ref().ok_or_else(|| {
-            Error::Other("the engine runtime has stopped".to_string())
-        })?;
+        let runtime = runtime
+            .as_ref()
+            .ok_or_else(|| Error::Other("the engine runtime has stopped".to_string()))?;
         // Quinn's endpoint driver has to spawn on the runtime that will poll
         // the connection. The test thread is not that runtime.
         let _enter = runtime.enter();
@@ -1501,7 +1538,8 @@ impl Engine {
         // A draining run holds `running`. Keeping it set stops the supervisor
         // from admitting the task in the middle of the publication.
         let was_running = cell.running.swap(true, Ordering::SeqCst);
-        cell.generation.store(exit.current_generation, Ordering::Release);
+        cell.generation
+            .store(exit.current_generation, Ordering::Release);
         {
             let mut record = cell.record.write();
             record.state = exit.prior;
@@ -1729,7 +1767,8 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 // Completed stays completed, and its files stay. Cancel of
                 // Failed, Paused, Queued, and the active states is unchanged.
                 if cell.state() != TaskState::Completed {
-                    cell.stop_reason.store(stop_reason::CANCEL, Ordering::SeqCst);
+                    cell.stop_reason
+                        .store(stop_reason::CANCEL, Ordering::SeqCst);
                     cell.token().cancel();
                     {
                         let mut record = cell.record.write();
@@ -1771,16 +1810,21 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 // no locked destination to move yet; the manual Move
                 // operation is out of G2 scope for it.
                 let route_pending = cell.record.read().route_unlocked();
-                let finalize_pending = cell.record.read().finalization.as_ref()
+                let finalize_pending = cell
+                    .record
+                    .read()
+                    .finalization
+                    .as_ref()
                     .is_some_and(crate::finalize::FinalizeIntent::pending);
                 if finalize_pending {
-                    state.log(LogLevel::Warn, format!("#{id} must resolve its finalization before moving"));
+                    state.log(
+                        LogLevel::Warn,
+                        format!("#{id} must resolve its finalization before moving"),
+                    );
                 } else if route_pending {
                     state.log(
                         LogLevel::Warn,
-                        format!(
-                            "#{id} cannot be moved before its category route is locked"
-                        ),
+                        format!("#{id} cannot be moved before its category route is locked"),
                     );
                 } else if cell.running.load(Ordering::Relaxed) {
                     state.log(
@@ -2079,9 +2123,21 @@ mod tests {
         // Current generation is 0; a run granted generation 1 supersedes it.
         cell.generation.store(1, Ordering::Release);
         let stale = engine.state.open_partial(id, 0, &part);
-        assert!(matches!(stale, Err(Error::StaleGeneration { stale: 0, current: 1 })));
-        assert!(cell.checkpoint_file.lock().is_none(), "stale claim installed a handle");
-        assert!(!engine.state.owns_partial(id, &part), "stale claim took ownership");
+        assert!(matches!(
+            stale,
+            Err(Error::StaleGeneration {
+                stale: 0,
+                current: 1
+            })
+        ));
+        assert!(
+            cell.checkpoint_file.lock().is_none(),
+            "stale claim installed a handle"
+        );
+        assert!(
+            !engine.state.owns_partial(id, &part),
+            "stale claim took ownership"
+        );
         assert!(!part.exists(), "stale claim created the backing");
 
         let (mut held, _) = engine.state.open_partial(id, 1, &part).unwrap();
@@ -2090,12 +2146,31 @@ mod tests {
         cell.generation.store(2, Ordering::Release);
         let target = dir.path().join("downloads/fenced.bin");
         let refused = engine.state.finalize_file(
-            &cell, 1, &part, &target, ExpectedHash::parse(&format!("blake3:{}", blake3::hash(b"current").to_hex())).unwrap(),
+            &cell,
+            1,
+            &part,
+            &target,
+            ExpectedHash::parse(&format!("blake3:{}", blake3::hash(b"current").to_hex())).unwrap(),
             crate::config::ConflictPolicy::default(),
         );
-        assert!(matches!(refused, Err(Error::StaleGeneration { stale: 1, current: 2 })), "{refused:?}");
-        assert!(cell.record.read().finalization.is_none(), "stale finalize journaled an intent");
-        assert!(part.exists() && !target.exists(), "stale finalize renamed the backing");
+        assert!(
+            matches!(
+                refused,
+                Err(Error::StaleGeneration {
+                    stale: 1,
+                    current: 2
+                })
+            ),
+            "{refused:?}"
+        );
+        assert!(
+            cell.record.read().finalization.is_none(),
+            "stale finalize journaled an intent"
+        );
+        assert!(
+            part.exists() && !target.exists(),
+            "stale finalize renamed the backing"
+        );
         assert!(matches!(
             engine.state.recover_finalization(&cell, 1),
             Err(Error::StaleGeneration { .. })
