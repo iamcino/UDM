@@ -189,3 +189,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/zed-transport-s1-claim-2026-11-10.md`
 - `review-artifacts/zed-transport-s1-evidence-2026-11-10.md`
 - `review-artifacts/darius-review-zed-transport-s1-2026-11-10.md`
+- `review-artifacts/zed-transport-s2-claim-2026-11-10.md`
