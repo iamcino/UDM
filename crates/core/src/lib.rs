@@ -69,6 +69,7 @@ pub mod hash;
 pub mod net;
 pub mod paths;
 pub mod store;
+pub mod update_manifest;
 pub mod update_pin;
 pub mod util;
 
