@@ -184,3 +184,4 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - review-artifacts/zed-completed-file-lock-fix-2026-11-10.md
 - `review-artifacts/darius-review-zed-completed-file-lock-fix-2026-11-10.md`
 - `review-artifacts/zed-transport-s0-status-2026-11-10.md`
+- `review-artifacts/zed-completed-file-lock-fix-2026-11-10.md`

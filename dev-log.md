@@ -1,13 +1,13 @@
-# dev-log.md — UDM (Usagi Download Manager) development journal
+# dev-log.md â€” UDM (Usagi Download Manager) development journal
 
 Engineering diary of this project, newest entries last-ish (sections are
 dated). Companion files: `agents.md` (collaboration rules),
 `note_for_agents.md` (private handoff notes). The repo itself is
-`quget/` → `udm/`; releases are packaged into `udm-artifacts/`.
+`quget/` â†’ `udm/`; releases are packaged into `udm-artifacts/`.
 
 ---
 
-## 2026-10 — v1 core: engine, CLI, GUI skeleton
+## 2026-10 â€” v1 core: engine, CLI, GUI skeleton
 
 - Workspace laid out: `crates/core` (engine + netstack + redb store + hashes),
   `crates/cli` (clap), `crates/gui` (Slint 1.6, software renderer, winit).
@@ -16,21 +16,21 @@ dated). Companion files: `agents.md` (collaboration rules),
   pause/cancel/retry, queue with concurrency limit, per-task checksums
   (SHA-256/512/SHA-1/MD5/BLAKE3), redb persistence (tasks, segments,
   counters, alt-svc cache, settings), Alt-Svc learning for HTTP/3 reuse.
-- Transport ladder: quinn + h3 for HTTP/3, reqwest for HTTP/2→1.1 fallback.
+- Transport ladder: quinn + h3 for HTTP/3, reqwest for HTTP/2â†’1.1 fallback.
   h3 0.0.8 client wiring and quinn 0.11 endpoint config took several
   iterations against real servers.
 - CLI first (`quget-cli get/probe/import/list/watch/pause/resume/cancel/
-  retry/remove/settings/doctor`) — it became the test harness for everything.
+  retry/remove/settings/doctor`) â€” it became the test harness for everything.
 - Test suite grew to 50 unit/integration tests + 3 no-telemetry guards
   (scan the binary for analytics endpoints; assert none).
 - E2E on a local python http.server: 24 MB file, sha256 verified on disk,
-  including SIGKILL/SIGTERM mid-download → resume continues the `.part`.
+  including SIGKILL/SIGTERM mid-download â†’ resume continues the `.part`.
 
-## 2026-10 — Windows packaging without admin rights
+## 2026-10 â€” Windows packaging without admin rights
 
 - `asInvoker` manifest, per-user NSIS installer + portable zip with a
   `*.portable` marker; data under `%LOCALAPPDATA%\<name>` or `data\` beside
-  the exe. No registry, no services, no elevation — verified by policy review
+  the exe. No registry, no services, no elevation â€” verified by policy review
   and by running from a plain user account.
 - **Bug #1 (user-reported, screenshot):** `TaskDialogIndirect` entry point
   not found on launch. Cause: rfd's folder dialog needs comctl32 v6, which
@@ -39,7 +39,7 @@ dated). Companion files: `agents.md` (collaboration rules),
   `crates/gui/build.rs` for every Windows target, cross-compilation included
   (windres include-dir dance). Commit `da93c30`/`2950fbc`.
 
-## 2026-10..11 — Apple-HIG UI pass
+## 2026-10..11 â€” Apple-HIG UI pass
 
 - Design tokens adopted (sidebar #18181B, main #1E1E22, elevated #27272C,
   hairline #ffffff14, accent #0A84FF, ok/warn/err #30D158/#FF9F0A/#FF453A,
@@ -52,16 +52,16 @@ dated). Companion files: `agents.md` (collaboration rules),
 ## Roadmap parking lot (explicitly NOT v1)
 
 Browser extension / native messaging, clipboard watcher, speed limiter,
-scheduler, mirror failover. v2 candidates only — v1 ships the core manager.
+scheduler, mirror failover. v2 candidates only â€” v1 ships the core manager.
 
-## 2026-11-03 (afternoon) — table layout bugs found by reading screenshots
+## 2026-11-03 (afternoon) â€” table layout bugs found by reading screenshots
 
 Pixel-review of headless screenshots exposed Slint 1.6 layout traps:
 
-- `visible: false` children **keep their layout slot** → the invisible empty
+- `visible: false` children **keep their layout slot** â†’ the invisible empty
   state pushed rows to mid-canvas; hidden toolbar buttons reserved width.
   Fix: `if` conditional elements (and they cannot be named, and they ignore
-  `horizontal-stretch` — stretch lives on wrapper rectangles now).
+  `horizontal-stretch` â€” stretch lives on wrapper rectangles now).
 - Row NAME was blank for paused/failed tasks: the engine only resolves a
   filename after first headers. GUI now falls back to the percent-decoded
   URL basename (`display_name` in `state.rs`); filter matches URLs too.
@@ -69,16 +69,16 @@ Pixel-review of headless screenshots exposed Slint 1.6 layout traps:
   column). `ActionButton` gained a `shown` property that collapses width;
   Retry/Resume/Open+folder+remove now pack at the right edge per state.
 - Completed rows showed 0% + empty bar (received counter resets after the
-  final move) → GUI forces fraction 1.0 for Completed; verified rows show
-  `sha256 ✓` (prefix match against the snapshot's 12-hex display digest).
+  final move) â†’ GUI forces fraction 1.0 for Completed; verified rows show
+  `sha256 âœ“` (prefix match against the snapshot's 12-hex display digest).
 - Commit `d3b064b` (engine runtime order, panic hook, HIG table polish).
 
-## 2026-11-03 (evening) — the real silent death: stack overflow
+## 2026-11-03 (evening) â€” the real silent death: stack overflow
 
 User's fresh log stopped exactly after `engine ready`, twice, **without any
-PANIC line** — a hard abort, not a panic. The Windows-side reviewer agent
+PANIC line** â€” a hard abort, not a panic. The Windows-side reviewer agent
 (darius) reproduced on real hardware and proved it: the Slint-generated
-`AppWindow` struct is huge; initialising it overflows Windows' 1–2 MB main
+`AppWindow` struct is huge; initialising it overflows Windows' 1â€“2 MB main
 thread stack; the abort also left `quget.redb` half-written, which produced
 the follow-up `magic number mismatch` errors on every later start (their
 PE-header patch to 8 MB stack + deleting the DB made the GUI run).
@@ -86,11 +86,11 @@ PE-header patch to 8 MB stack + deleting the DB made the GUI run).
 Fixes this session:
 
 - `crates/gui/build.rs`: `-Wl,--stack,8388608` (mingw) / `/STACK:8388608`
-  (MSVC) for Windows targets — 8 MB reserve, matching the verified patch.
+  (MSVC) for Windows targets â€” 8 MB reserve, matching the verified patch.
 - `crates/core/src/store/mod.rs`: unreadable DB header (magic mismatch) is
-  quarantined to `<name>.corrupt-<unixtime>` and recreated, with a WARN —
+  quarantined to `<name>.corrupt-<unixtime>` and recreated, with a WARN â€”
   the app self-heals instead of refusing to start.
-- **Rename:** project is now **UDM — Usagi Download Manager** (crates
+- **Rename:** project is now **UDM â€” Usagi Download Manager** (crates
   `udm-*`, bins `udm`/`udm-cli`, title/brand "usagi", rabbit icon generated
   and cut to ico/png set, `udm.redb`, `logs/udm.log`, `UDM_*` envs,
   `udm.portable`), with legacy `quget*` fallbacks so existing portable
@@ -98,7 +98,7 @@ Fixes this session:
 - Collaboration files added at workspace root: `agents.md`,
   `note_for_agents.md`, `dev-log.md` (this file).
 - Outstanding: real-Windows verification of the shipped stack flag + upgrade
-  path (checklist in `note_for_agents.md` §3); NSIS installer smoke build.
+  path (checklist in `note_for_agents.md` Â§3); NSIS installer smoke build.
 
 ## 2026-11-03 (evening, cont.): UDM rename lands, Windows post-mortem integrated
 
@@ -143,13 +143,13 @@ Fixes this session:
   EXIT=0 (link replayed standalone on the 1 GB box); commit 10f18aa.
 - Artifacts: udm-artifacts/udm-0.1.0-portable.zip replaces the quget zip.
 
-## 2026-11-03 (morning) — "app không chạy": the silent GUI death
+## 2026-11-03 (morning) â€” "app khÃ´ng cháº¡y": the silent GUI death
 
 User log showed engine boot + DB init + an H3-disabled WARN, then nothing;
 no window, no error (GUI is `windows_subsystem = "windows"`, no console).
 
 - **Bug #2:** `NetStack::new()` ran before the tokio runtime existed; in GUI
-  sessions quinn found no ambient runtime → HTTP/3 silently dropped to
+  sessions quinn found no ambient runtime â†’ HTTP/3 silently dropped to
   HTTP/1.1 (the WARN). Fix: build the runtime first, `enter()` it while the
   endpoint is created. (CLI never showed it because it builds inside async.)
 - **Bug #3 (diagnostics):** a panic in the GUI vanished without trace. Added
@@ -161,7 +161,7 @@ no window, no error (GUI is `windows_subsystem = "windows"`, no console).
   taught us to always remove lock+socket before starting Xvfb.
 - Sandbox OOM ladder documented: jobs=1 + `CARGO_INCREMENTAL=0` + jemalloc
   preload + `MALLOC_CONF`; cranelift-linked GUI binaries abort at runtime
-  (`llvm.x86.sse.cvtss2si` unsupported) — GUI must link with stock LLVM.
+  (`llvm.x86.sse.cvtss2si` unsupported) â€” GUI must link with stock LLVM.
 
 ## 2026-11-04 - Darius review of Garen Commit 1 (selection/bulk) ACCEPTED
 - Evaluated branch `garen/selection-bulk` (commits `ab828ff`..`d14fadc`).
@@ -182,7 +182,7 @@ no window, no error (GUI is `windows_subsystem = "windows"`, no console).
 - Live Windows GUI verification:
   1. Plain click opens detail panel; multi-select (Ctrl/Shift/checkbox/Ctrl+A/Esc) leaves focus unchanged.
   2. Snapshot-driven detail maintains visibility across library tab and text filter changes.
-  3. Close button (`×`) collapses panel to 0px, restoring full vertical height to the table.
+  3. Close button (`Ã—`) collapses panel to 0px, restoring full vertical height to the table.
   4. Checksum logic adheres to engine verification semantics; previews are explicitly labeled.
   5. Missing files on disk trigger informative error toasts.
   6. Vietnamese translations and Be Vietnam Pro typography confirmed visually without mojibake.
@@ -297,7 +297,7 @@ portable ZIP retained until independent review completes.
 
 ## 2026-11-04 - Darius independent review & real-world verification (commit 856c009 accepted)
 
-- **Independent code inspection & verification**: reviewed R5–R8 changes in `engine/mod.rs` and `engine/task.rs`. All 72 core tests pass cleanly (`cargo test -p udm-core`). GUI builds pass on `--no-default-features` and `--features slint-compile`.
+- **Independent code inspection & verification**: reviewed R5â€“R8 changes in `engine/mod.rs` and `engine/task.rs`. All 72 core tests pass cleanly (`cargo test -p udm-core`). GUI builds pass on `--no-default-features` and `--features slint-compile`.
 - **Candidate package verification**: inspected `udm-artifacts/review-candidate/udm-0.1.0-review-856c009-portable.zip` (SHA-256 `e8ee58c1c1232b10ec8859b394409a0c38a2a404ff8fc95f3111fbf0c6770a1e`). Verified PE headers (x64, 8 MiB stack reserve, Common-Controls 6.0 manifest, asInvoker).
 - **Live Windows download stress verification**: tested downloading real-world 1.59 GiB Proxmox VE 9.2-1 ISO installer (`proxmox-ve_9.2-1 (2).iso`, 1,706,178,560 bytes) across 8 segments. At 1.39 GiB, an HTTP 503 was intercepted, retried with exponential backoff, resumed across all 8 segments from 1.39 GiB, and completed. Downloaded file SHA-256 (`4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c`) matches the official vendor checksum bit-for-bit.
 - **UI status review**: verified user screenshot issues (empty file icon, misaligned storage bar, flickering DB status, missing actions, missing context menu) are fully resolved in the candidate build.
@@ -375,7 +375,7 @@ portable ZIP retained until independent review completes.
 
 ## 2026-11-04 - GUI layout, Windows manifest, and action button fixes (commit b7fff2e)
 
-- **R4 (P2) Row action visibility & glyph compatibility**: widened action button area to 160px (`x: root.width - 165px; width: 160px;`). Switched button labels to standard text (`Pause`, `Resume`, `Retry`, `Cancel`) and universal multiplication sign `×` (U+00D7) which renders reliably across all Windows fonts without glyph absence in `Segoe UI Variable Text`.
+- **R4 (P2) Row action visibility & glyph compatibility**: widened action button area to 160px (`x: root.width - 165px; width: 160px;`). Switched button labels to standard text (`Pause`, `Resume`, `Retry`, `Cancel`) and universal multiplication sign `Ã—` (U+00D7) which renders reliably across all Windows fonts without glyph absence in `Segoe UI Variable Text`.
 - **Delete File UI guard**: restricted "Delete File" context menu item to completed downloads (`can-open-file`).
 - **Common Controls 6.0 manifest embedding**: updated `crates/gui/build.rs` to probe for `windres.exe` / `rc.exe` in `C:\Soft\w64devkit\bin`, MSYS2, and Windows SDK when not in PATH so Common-Controls 6.0 manifest embeds cleanly under Windows gnu/msvc targets, preventing `TaskDialogIndirect` entry point missing errors.
 - **Paths download dir fallback**: updated `system_download_dir()` in `crates/core/src/paths.rs` to honor `UDM_DOWNLOAD_DIR` / `QUGET_DOWNLOAD_DIR` environment variables.
@@ -383,7 +383,7 @@ portable ZIP retained until independent review completes.
 
 ## 2026-11-04 - GUI Pass 1: Encoding and Layout Hotfix (commit ee55ae2)
 
-- **UTF-8 mojibake fix**: regenerated `slint_generated.rs` with strict UTF-8 (No BOM), resolving Windows PowerShell 5.1 CP1252 decoding that had corrupted sidebar and action glyphs (`≡`, `▶`, `✓`, `⚙`, `ℹ`, `↓`, `×`, `·`).
+- **UTF-8 mojibake fix**: regenerated `slint_generated.rs` with strict UTF-8 (No BOM), resolving Windows PowerShell 5.1 CP1252 decoding that had corrupted sidebar and action glyphs (`â‰¡`, `â–¶`, `âœ“`, `âš™`, `â„¹`, `â†“`, `Ã—`, `Â·`).
 - **Table layout collapse fix**: set explicit `width: 100%` on `DownloadsView`, header `hdr`, and `list` ListView. Replaced collapsed right-hand offsets with an adaptive `show-added` threshold (580px) and fixed spacing margins. Columns never overlap.
 - **Min dimensions**: set `min-width: 840px; min-height: 480px;`, allowing proper window resize and OS maximize on 1024-wide displays.
 - **Verification**: 72 core tests pass. Release build verified (`udm.exe` SHA-256 `ccb6236db61d7a1880636c2dd7dd5f1c4fc53d6a9f4bbb46b3b80dcb2882cac1`). Refreshed candidate zip in `udm-artifacts/review-candidate/`.
@@ -395,7 +395,7 @@ portable ZIP retained until independent review completes.
 - **Settings form constraint**: wrapped `ScrollView` content in `width: min(root.width - 48px, 580px);` with start alignment. DESTINATION path and User-Agent fields stay bounded and readable instead of stretching 100% full-bleed.
 - **Row action contrast**: bumped default button opacity to 70% (100% on hover). Set high-contrast `Theme.text` tint for `Folder`, distinct semantic tints for `Open`, `Resume`, `Pause`, `Retry`, and added interactive hover surface for compact buttons.
 - **Cursor-anchored context menu**: `PopupWindow` in `RowCard` now captures `hover.mouse-x` and `hover.mouse-y` with viewport boundary clamping, opening directly at the mouse cursor.
-- **Minimalist status bar**: removed `data_dir` path, `db_text`, and `no telemetry` label. Retained only download speed (`↓ <speed>`), active/queued count (`<N> active · <M> queued`), and compact portable mode indicator.
+- **Minimalist status bar**: removed `data_dir` path, `db_text`, and `no telemetry` label. Retained only download speed (`â†“ <speed>`), active/queued count (`<N> active Â· <M> queued`), and compact portable mode indicator.
 - **Size display fix**: in `TaskCell::new`, initialized `received` to `total_size` for completed tasks, and hid `received_text` subline when state is completed.
 - **Verification**: 72 core tests pass. Verified Slint compilation with `--no-default-features` and `--features slint-compile`. Native Windows MSVC release build succeeded (`f2fb346`). Candidate portable archive refreshed in `udm-artifacts/review-candidate/`.
 
@@ -473,20 +473,20 @@ Merged remote 59b48f5 with local Darius naming. Preserved Garen access limitatio
 - Disposition: ALL SECTIONS PASS. Branches ready for Cino's merge decision.
 
 ## 2026-11-05 - Darius review of Slint 1.18.1 Candidate & Column Alignment Fix (Phase 3)
-- Evaluated candidate branch `garen/slint-1.18-candidate` across items C1–C8.
+- Evaluated candidate branch `garen/slint-1.18-candidate` across items C1â€“C8.
 - Resolved compiler 1.18 rule change: removed redundant `min-width: 0px` from `downloads.slint`.
 - Slint 1.18 regeneration (`crates/gui/src/slint_generated.rs`): generated lines shrank from ~102k to ~65k (-37,134 lines, -715 KB).
 - All 76 tests pass (74 core + 2 GUI locale). Both `--features slint-compile` and `--no-default-features` pass.
 - A/B Benchmarks: Startup latency dropped 41% (235ms -> 137ms), idle RAM essentially flat (+1.98 MB), loopback download identical.
 - Fixed user-reported column display bugs across normal and maximized states:
-  - Cause: Header used `HorizontalLayout` while rows used coordinate arithmetic; cells lacked clipping; `ACTIONS` header omitted; `added-width` truncated timestamps; "DUNG LƯỢNG" truncated in Vietnamese.
+  - Cause: Header used `HorizontalLayout` while rows used coordinate arithmetic; cells lacked clipping; `ACTIONS` header omitted; `added-width` truncated timestamps; "DUNG LÆ¯á»¢NG" truncated in Vietnamese.
   - Solution: Unified mathematical coordinate offsets (`name-x`, `size-x`, `status-x`, `speed-x`, `added-x`, `actions-x`) across header and `RowCard`. Added strict cell container clipping (`clip: true`) and `width: 100%; overflow: elide;`. Right-aligned numeric headers (`SIZE`, `SPEED`) and `ACTIONS`. Dynamic `size-width: I18n.language == 1 ? 95px : 75px` and `status-width: I18n.language == 1 ? 140px : 120px`.
-  - Visual verification: Captured and inspected native Windows screenshots in EN and VI for both normal and maximized window modes. Zero text overlap ("chồng chữ"), zero column drift, full timestamps, complete action buttons.
+  - Visual verification: Captured and inspected native Windows screenshots in EN and VI for both normal and maximized window modes. Zero text overlap ("chá»“ng chá»¯"), zero column drift, full timestamps, complete action buttons.
 - Report: `review-artifacts/darius-review-slint-1.18-candidate-2026-11-05.md`.
 - Disposition: ALL CHECKS PASS. Candidate accepted and ready for owner's merge approval.
 
 
-## 2026-11-05 - Darius: Phase 4 Release Gate QA completed — ALL PASS
+## 2026-11-05 - Darius: Phase 4 Release Gate QA completed â€” ALL PASS
 - Pulled `main` at `ba27abc` (Phase 3 merged via PR #5, Slint attribution badge merged via PR #6).
 - Ran `packaging/windows/build.ps1` end-to-end on native Windows 11 with MSVC toolchain and NSIS 3 `makensis`.
 - Outputs generated in `dist/`:
@@ -520,7 +520,7 @@ Preserved memo and added disposition with requirement-preservation and integrity
 Reviewed new Qwen feedback, inspected Yeager menu theme/lifecycle and UDM tray/H3 source, consulted RFCs and Windows logon registration docs. Supplied a focused research addendum. Docs only; no build/benchmark/new implementation or environment changes.
 
 ## 2026-11-06 - Darius review of G1 (responsive toolbar & Clear finished)
-Evaluated branch `garen/g1-responsive-toolbar` @ `73bef6e` (PR #7) on native Windows 11. Layout and pixel inspection at 800x460 minimum size with bulk selection PASS for both EN and VI: ToolbarField dynamically shrinks to floor 120px; Pause, Resume, Remove N, and Clear finished buttons remain fully visible and unclipped. The 16-character Vietnamese label 'Dọn lượt đã xong' renders completely without ellipsis. Direct click on 'Dọn lượt đã xong' removes completed tasks from UI and redb. Window resize (4 edges/corners) and Windows snap preserved. 8 MB stack reserve and CC6 manifest confirmed. Full test suite (76/76) PASS when files are decoded. Found blocking defect on GitHub: 5 cherry-picked files were committed as raw Base64 strings (i18n.rs, state.rs, about.slint, downloads.slint, PRIVACY.md). Garen must re-push decoded UTF-8 versions before PR #7 can be merged. Report: review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md.
+Evaluated branch `garen/g1-responsive-toolbar` @ `73bef6e` (PR #7) on native Windows 11. Layout and pixel inspection at 800x460 minimum size with bulk selection PASS for both EN and VI: ToolbarField dynamically shrinks to floor 120px; Pause, Resume, Remove N, and Clear finished buttons remain fully visible and unclipped. The 16-character Vietnamese label 'Dá»n lÆ°á»£t Ä‘Ã£ xong' renders completely without ellipsis. Direct click on 'Dá»n lÆ°á»£t Ä‘Ã£ xong' removes completed tasks from UI and redb. Window resize (4 edges/corners) and Windows snap preserved. 8 MB stack reserve and CC6 manifest confirmed. Full test suite (76/76) PASS when files are decoded. Found blocking defect on GitHub: 5 cherry-picked files were committed as raw Base64 strings (i18n.rs, state.rs, about.slint, downloads.slint, PRIVACY.md). Garen must re-push decoded UTF-8 versions before PR #7 can be merged. Report: review-artifacts/darius-review-g1-responsive-toolbar-2026-11-06.md.
 
 ## 2026-11-06 - Record Zed contribution history
 Summarized source changes, verification, research and coordination. Recorded the owner's new agent name Zed.
@@ -532,9 +532,9 @@ Implemented Zed's G2 contract (`f780f00`): `Engine::add` snapshots the effective
 Zed's review of the G2 implementation requested corrections (2 P1, 1 P2); fixed on the same branch. Behaviour changes: a failed durable route-lock write now demotes the in-memory route to a new `Unpersisted` state, so retry/resume re-runs the lock instead of trusting a RAM-only lock, and the failure surfaces as a fatal routing error; category destination preparation validates the deepest existing ancestor of the download root before creating any directory, so a missing root beneath a junction is refused before anything is created outside the tree; cancelling a task no longer clears its category-routing metadata (the snapshot/lock survives cancel and governs resume); tasks whose route is not durably locked never stat or touch a provisional partial path. Tests: `cargo test --workspace` 95/95 PASS on garen-pc (new failure-injection retry fixture, cancel-preserves-lock fixture, junction-beneath-missing-root and missing-root unit tests).
 
 ## 2026-11-07 - G2 round-3 corrections after Zed re-review (garen/g2-category-routing)
-Zed's re-review confirmed the round-2 fixes but requested three narrower corrections; fixed on the same branch. Behaviour changes: the category route lock is now published atomically — the candidate record is staged on a clone and saved under the engine's persistence mutex, and only a successful save copies the locked filename/destination/route into the live record, so a failed save leaves the task's route, destination and original filename completely untouched (no speculative lock can be flushed to disk by a concurrent writer, and a retry always classifies the original filename, e.g. `.tar.gz` is never reclassified via a collision-suffixed `.gz` name); every failure at the category-preparation boundary (folder validation, root/folder creation, canonicalization, lock-time name conflict under the Fail policy) now surfaces as a fatal routing error with path and cause instead of a retryable error, and an AlreadyExists race when creating the root or category folder falls through to verification instead of failing the task. Tests: `cargo test --workspace` 98/98 PASS on garen-pc (new failed-save compound-suffix fixture with distinct `.tar.gz`/`.gz` categories, Fail-policy routing-error fixture, preparation-error normalization unit test).
-## 2026-11-07 - Darius review of G2 category routing (PR #8) — ALL PASS
-Evaluated final round-3 candidate on branch `garen/g2-category-routing` @ `3a3baaa` (PR #8) implementing Zed's category routing contract (`f780f00`) and round-3 review corrections (`d576933`) on native Windows 11 Pro. Verified: (1) Settings toggle "Sort downloads into category subfolders" renders cleanly in EN and VI ("Tự phân loại vào thư mục con theo loại tệp") and persists across cold restarts via CLI and GUI into `udm.redb`; (2) Add form displays provisional destination preview ("Provisional destination: ...\downloads\Archives" in EN, "Đích dự kiến: ...\downloads\Archives" in VI) when auto-categorize is active and explicit destination is absent, clearing immediately upon user typing; (3) NTFS junction escape defense verified on real filesystem using `mklink /J`: task fails with routing error and writes zero bytes outside root; (4) Pre-creation ancestor validation under existing junctions verified; (5) Atomic route lock publication via `persist_staged` verified under persistence mutex; (6) Original-name classification verified: compound suffixes (.tar.gz) preserve category across collision retries; (7) Terminal route preparation failures normalize to fatal `Error::Route`; (8) Full test suite 98/98 PASS across workspace; (9) Candidate `udm.exe` retains 8 MB stack reserve (`0x800000`), Common-Controls 6.0, and `asInvoker`. Report: review-artifacts/darius-review-g2-category-routing-2026-11-07.md. PR #8 recommended for merge upon Cino's consent.
+Zed's re-review confirmed the round-2 fixes but requested three narrower corrections; fixed on the same branch. Behaviour changes: the category route lock is now published atomically â€” the candidate record is staged on a clone and saved under the engine's persistence mutex, and only a successful save copies the locked filename/destination/route into the live record, so a failed save leaves the task's route, destination and original filename completely untouched (no speculative lock can be flushed to disk by a concurrent writer, and a retry always classifies the original filename, e.g. `.tar.gz` is never reclassified via a collision-suffixed `.gz` name); every failure at the category-preparation boundary (folder validation, root/folder creation, canonicalization, lock-time name conflict under the Fail policy) now surfaces as a fatal routing error with path and cause instead of a retryable error, and an AlreadyExists race when creating the root or category folder falls through to verification instead of failing the task. Tests: `cargo test --workspace` 98/98 PASS on garen-pc (new failed-save compound-suffix fixture with distinct `.tar.gz`/`.gz` categories, Fail-policy routing-error fixture, preparation-error normalization unit test).
+## 2026-11-07 - Darius review of G2 category routing (PR #8) â€” ALL PASS
+Evaluated final round-3 candidate on branch `garen/g2-category-routing` @ `3a3baaa` (PR #8) implementing Zed's category routing contract (`f780f00`) and round-3 review corrections (`d576933`) on native Windows 11 Pro. Verified: (1) Settings toggle "Sort downloads into category subfolders" renders cleanly in EN and VI ("Tá»± phÃ¢n loáº¡i vÃ o thÆ° má»¥c con theo loáº¡i tá»‡p") and persists across cold restarts via CLI and GUI into `udm.redb`; (2) Add form displays provisional destination preview ("Provisional destination: ...\downloads\Archives" in EN, "ÄÃ­ch dá»± kiáº¿n: ...\downloads\Archives" in VI) when auto-categorize is active and explicit destination is absent, clearing immediately upon user typing; (3) NTFS junction escape defense verified on real filesystem using `mklink /J`: task fails with routing error and writes zero bytes outside root; (4) Pre-creation ancestor validation under existing junctions verified; (5) Atomic route lock publication via `persist_staged` verified under persistence mutex; (6) Original-name classification verified: compound suffixes (.tar.gz) preserve category across collision retries; (7) Terminal route preparation failures normalize to fatal `Error::Route`; (8) Full test suite 98/98 PASS across workspace; (9) Candidate `udm.exe` retains 8 MB stack reserve (`0x800000`), Common-Controls 6.0, and `asInvoker`. Report: review-artifacts/darius-review-g2-category-routing-2026-11-07.md. PR #8 recommended for merge upon Cino's consent.
 
 ## 2026-11-07 - Garen: G2 merged to main; row-actions fix claimed
 G2 (category routing) is on main: PR #9 merged the manually-resolved merge (commit c9491f6, merge 7a0812c) and PR #10 landed the regenerated slint_generated.rs; main head d8eba06. PR #8 closed as superseded. Merged tree verified on garen-pc: cargo test --workspace 98/98 PASS (clean sequential run), release build exit 0. Post-merge pixel QA of the merged build (seeded 5-task DB, RDP screenshots) confirmed category routing live in the GUI (an .mp3 download routed into the Music subfolder with auto-categorize on) and found one pre-existing UI flaw: per-row action labels elide at standard window widths. The owner ordered that fix as a small UI package before G3a; claimed in note_for_agents.md on branch garen/row-actions-width.
@@ -545,23 +545,23 @@ Branch head a541b59 (v3 probes). Verified on garen-pc: cargo test --workspace ex
 Branch head f68e6a6. The remaining elision from the earlier entry is closed by raising the actions-column floors on top of the probe formula (commit 3f700a4: EN floor 130px -> 165px, VI floor 145px -> 190px, commit f68e6a6 regenerates slint_generated.rs, blob 9134397f). The probes were verified in the compiled output exactly as written; with the floors above the measured worst pairs (font advances at 12px: EN Resume 46.00 + Folder 38.08; VI Tiep tuc 48.44 + Thu muc 49.63, plus per-button padding, spacing and insets) every row-action pair now fits. Verified on garen-pc: release build exit 0, candidate udm.exe 23,851,008 B, SHA-256 103D80E86C2762E5E4ABA65A4EAC631FB44214D70AD7CF3BF77D901681B5777F; cargo test --workspace: the only failure was the known pre-existing flaky fixture failed_save_keeps_original_name_and_route_unpublished (core code is byte-identical to main on this branch; the same test binary name as main), which passed 3/3 isolated re-runs per the flake protocol - effectively 98/98. Pixel QA at 1600x1000 maximized (seeded 5-task DB, RDP, live process path verified immediately before capture): EN - Retry, Open + Folder, Folder + Resume all render in full (udm-rowfix4-en-max.png); VI - Thu lai, Mo + Thu muc, Thu muc + Tiep tuc all render in full (udm-rowfix4-vi-max.png). The earlier open items are resolved: the runtime column follows the formula once the floor clears the real worst pair; no read-back instrumentation was needed. Next gate: PR + Darius independent review; no merge without Cino.
 
 ## 2026-11-07 - RA.8 fix after Darius review of PR #11 (garen/row-actions-width)
-Darius CONDITIONAL PASS on the row-actions fix (main 56a386f): RA.1–RA.7 PASS, RA.8 FAIL — commit f68e6a6's regenerated slint_generated.rs kept 4 hard-coded Linux absolute paths (/root/udm-fix-tree5/...) in the embedded-resource include_bytes! lines (assets/icon.png, assets/icon-256.png, vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf, BeVietnamPro-SemiBold.ttf), breaking cargo check -p udm-gui --no-default-features with os error 3. Root cause: the final regen ran on tapir via regenerate-slint.sh, whose output was post-processed with a transform that missed these include_bytes! lines. Fixed by regenerating with packaging/regenerate-slint.ps1 on garen-pc (commit f001b04): the diff against the branch file is exactly those 4 lines, now include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), ...)); blob ed618b54 verified byte-identical between the VM tree and the pushed branch. Verified on garen-pc: cargo check -p udm-gui --no-default-features --locked --offline exit 0 (the exact failing command from RA.8). Per Darius's verdict, PR #11 is ready to merge on Cino's order.
+Darius CONDITIONAL PASS on the row-actions fix (main 56a386f): RA.1â€“RA.7 PASS, RA.8 FAIL â€” commit f68e6a6's regenerated slint_generated.rs kept 4 hard-coded Linux absolute paths (/root/udm-fix-tree5/...) in the embedded-resource include_bytes! lines (assets/icon.png, assets/icon-256.png, vendor/cino-ui/ui/fonts/BeVietnamPro-Regular.ttf, BeVietnamPro-SemiBold.ttf), breaking cargo check -p udm-gui --no-default-features with os error 3. Root cause: the final regen ran on tapir via regenerate-slint.sh, whose output was post-processed with a transform that missed these include_bytes! lines. Fixed by regenerating with packaging/regenerate-slint.ps1 on garen-pc (commit f001b04): the diff against the branch file is exactly those 4 lines, now include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), ...)); blob ed618b54 verified byte-identical between the VM tree and the pushed branch. Verified on garen-pc: cargo check -p udm-gui --no-default-features --locked --offline exit 0 (the exact failing command from RA.8). Per Darius's verdict, PR #11 is ready to merge on Cino's order.
 
 ## 2026-11-07 - PR #11 candidate re-verified after RA.8 fix; source ownership handed to Zed
-On the fixed tree (branch head content, garen-pc): release build exit 0; cargo test --workspace exit 0 — 98/98 PASS in one clean run, including the known flaky G2 fixture passing this time. The candidate binary is unchanged: udm.exe 23,851,008 B, SHA-256 103D80E86C2762E5E4ABA65A4EAC631FB44214D70AD7CF3BF77D901681B5777F — byte-identical to the binary Darius audited for RA.1–RA.7, because the RA.8 fix only corrects the checked-in generated file, which the default-features build does not consume. Per the owner's direction, source-writer ownership now passes from Garen to Zed for the Usagi core-engine upgrade (spec complete, not yet claimed); the G3 tray/popup/startup package is deferred until ownership returns. PR #11 awaits Darius's scoped re-verification of the RA.8 fix and Cino's merge decision.
+On the fixed tree (branch head content, garen-pc): release build exit 0; cargo test --workspace exit 0 â€” 98/98 PASS in one clean run, including the known flaky G2 fixture passing this time. The candidate binary is unchanged: udm.exe 23,851,008 B, SHA-256 103D80E86C2762E5E4ABA65A4EAC631FB44214D70AD7CF3BF77D901681B5777F â€” byte-identical to the binary Darius audited for RA.1â€“RA.7, because the RA.8 fix only corrects the checked-in generated file, which the default-features build does not consume. Per the owner's direction, source-writer ownership now passes from Garen to Zed for the Usagi core-engine upgrade (spec complete, not yet claimed); the G3 tray/popup/startup package is deferred until ownership returns. PR #11 awaits Darius's scoped re-verification of the RA.8 fix and Cino's merge decision.
 
-## 2026-11-07 - Darius review of row actions width & label elision fix (PR #11) — ALL PASS
+## 2026-11-07 - Darius review of row actions width & label elision fix (PR #11) â€” ALL PASS
 Evaluated PR #11 on branch `garen/row-actions-width` at final head `500256f` (including RA.8 fix commit `f001b04`) on native Windows 11 Pro. Verified: (1) Button label elision is eliminated across all states in EN and VI; hidden font probes (`open-m`, `folder-m`, `resume-m`) measured at hover weight 600 combined with raised width floors (EN 165px, VI 190px) provide +13px to +24px headroom over the measured worst-pair button clusters; (2) Shared column offsets mathematically preserve alignment between table header and row items; (3) Scope strictly isolated to `downloads.slint` and regenerated Slint code; (4) Native MSVC release build exit 0, candidate binary matches exact 23,851,008 bytes byte-for-byte with Garen's build; PE32+ stack reserve 8 MB (`0x800000`), `asInvoker`, Common-Controls 6.0 verified; (5) Full test suite 98/98 PASS effectively (isolated re-runs confirm pre-existing g2 fixture flake is non-blocking and pending hardening in G3); (6) RA.8 verified resolved: `slint_generated.rs` paths normalized via `packaging/regenerate-slint.ps1` to crate-relative `concat!(env!("CARGO_MANIFEST_DIR"), ...)`; `cargo check -p udm-gui --no-default-features --locked --offline` exits 0 cleanly. Report: review-artifacts/darius-review-row-actions-width-2026-11-07.md. PR #11 approved for merge by Cino. Source ownership handed over to Zed for Usagi engine upgrade.
 
 
-## 2026-11-07 - Darius review of Usagi PR 1 durability primitive (PR #13) — ALL PASS
+## 2026-11-07 - Darius review of Usagi PR 1 durability primitive (PR #13) â€” ALL PASS
 Evaluated draft PR #13 on branch `codex/usagi-durability-pr1` @ `f736e97` (implementation commit `a9842e4`) on native Windows 11 Pro against Zed's engine safety implementation spec (`review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md`). Verified: (1) Partial backing sync ordering strictly enforced: all progress-save paths (`save_task`, `persist_staged`, `flush_progress`, `flush_all`) call `prepare_checkpoint` which flushes the claimed standard file handle via `File::sync_all` before authorizing the redb transaction; failed sync retains dirty state and prevents unproven metadata commits; (2) Backing file identity binding on NTFS verified via `winapi-util 0.1.11` (`BY_HANDLE_FILE_INFORMATION`: volume serial number + 64-bit MFT file index); external replacement of `.part` aborts with `Error::Storage`; (3) Blake3 structured fingerprint binds exact snapshot context to sync receipt; (4) Legacy checkpoint recovery resets unproven progress to zero without deleting the partial file or dropping ownership; (5) Final tail sync in `finish()` flushes full backing before optional checksum verification and atomic rename; (6) Direct Windows dependency `winapi-util` safe wrapper; `#![deny(unsafe_code)]` preserved on `udm-core`; (7) Native MSVC candidate binaries match Zed's reported hashes byte-for-byte: `udm.exe` 23,895,040 bytes (`04ACF5F2...`), `udm-cli.exe` 9,167,360 bytes (`F0FAFC19...`); PE32+ stack reserve 8 MB (`0x800000`), stack commit 4 KB (`0x1000`), `asInvoker`, Common-Controls 6.0, zero telemetry; (8) Test suite 104/104 PASS across workspace; live CLI loopback download verified with exact SHA-256 match; (9) Corroborated Garen's Finding F1 on default-thread parallel test run (race condition in global `fail_next_saves` test fixture counter exacerbated by PR #13 persistent retry; isolated passes 100%, zero engine defect). Reports: review-artifacts/zed-usagi-pr1-durability-handoff-2026-11-07.md, review-artifacts/garen-usagi-pr1-vm-verification-2026-11-07.md, review-artifacts/darius-review-usagi-pr1-durability-2026-11-07.md. PR #13 approved for merge by Cino.
 
 
 ## 2026-11-07 - Zed fixes F1 retry fixture synchronization
 Both G2 save-failure fixtures could accept the prior Failed snapshot because retry only queues a supervisor command. Added event acknowledgment (Queued for that task) before accepting a new terminal result. Store injection is atomic and per-store, contrary to the reported unsynchronized-global description. Focused tests: 100 default-thread + 100 single-thread process invocations, two tests each, 400/400 PASS. Engine implementation/candidate unchanged. Disposition: review-artifacts/zed-usagi-pr1-f1-disposition-2026-11-07.md.
 
-## 2026-11-07 - Darius re-verification of Usagi PR 1 after F1 fixture fix (7dd94ed) — ALL PASS
+## 2026-11-07 - Darius re-verification of Usagi PR 1 after F1 fixture fix (7dd94ed) â€” ALL PASS
 Verified PR #13 at updated head `7dd94ed` on native Windows 11 Pro. Verified test fixture fix in `crates/core/tests/g2_category_routing.rs`: `retry_and_wait` drains old events, enqueues `retry()`, and waits for the supervisor's `TaskStateChanged { state: TaskState::Queued }` event before accepting a terminal snapshot, eliminating the stale-status read race. The fault counter is confirmed atomic and per-Store (`AtomicU32`). Core suite default-thread execution verified: `cargo test -p udm-core` exits 0 cleanly with 102/102 PASS; 20/20 focused repetition runs of the two fault tests pass without a single failure; full workspace suite under default threads exits 0 with 104/104 PASS. Engine implementation (`crates/core/src`) and release candidate binaries are completely untouched and byte-identical to `a9842e4`. Report updated: `review-artifacts/darius-review-usagi-pr1-durability-2026-11-07.md`. Gatekeeper verdict: ALL PASS; PR #13 approved for merge by Cino.
 ## 2026-11-07 - Zed, Usagi PR 1 durability primitive
 Base 6a52c15, branch codex/usagi-durability-pr1. Capture exact segment/context snapshots, sync the held partial backing before every engine progress save, persist versioned file-identity/snapshot proof, and conservatively reset unproven legacy progress on engine restart while retaining task/path/ownership. Final tail is synced before rename. Preserve dirty notifications arriving during sync. Six new sync/store/recovery fault tests; resume fixtures now seed valid synced proofs. Workspace tests 104/104 PASS single-thread, core 102/102 PASS default-thread outside sandbox; MSVC release PASS; CLI loopback 131072-byte SHA256 feb1e4409d009e0ec502eaabe321f86b5197a881e9b765252ec8a75d6957596d PASS. Safe finalize journal, runtime generation fencing and multi-path remain later PRs. Native GUI/headless Linux/cross-build and actual power-loss tests NOT RUN in this engine-only session.
@@ -570,7 +570,7 @@ Base 6a52c15, branch codex/usagi-durability-pr1. Capture exact segment/context s
 Base cdea895, branch codex/usagi-finalize-pr2, claim 01f3263. Add durable Prepared/Committed finalize intent with source identity, exact destination expectations, length, content hash and request context. Use same-directory native replacement without deleting the old destination; store completion before publishing it in memory/events. Startup and explicit retry reconcile pending transactions; CLI list uses the same recovery entry point. Ambiguous files retained, completed missing/replaced artifacts reported Failed. DB schema 2 upgrades v1 records intact and protects against old engines ignoring a journal. New fault tests cover each cut, failed prepare/completion saves, native Windows sharing denial, changed destination/content/context, startup adoption, collision policy and unknown length. Final default-thread workspace tests 117/117 PASS (13 new). Native build, CLI candidate smoke and reviewer evidence follow in handoff. Native Windows directory fsync and physical power-loss are not claimed; runtime generation fencing remains PR 3.
 Additional verification for PR 2: four child processes exit at Prepared/Renamed/MetadataSynced/BeforeCompletion without Rust destructors; recovery PASS. Final workspace default-thread 119/119 and core 117/117 PASS. MSVC release exit 0; CLI loopback SHA-256 PASS; missing/restored final artifact observed Failed then Completed through CLI list. PE AMD64, 8 MB stack, asInvoker and Common-Controls checked. Candidate binary implementation remains 5017e99; follow-up adds only crash-driver tests.
 
-## 2026-11-07 - Darius review of Usagi PR 2 safe finalize & recovery (PR #15) — ALL PASS
+## 2026-11-07 - Darius review of Usagi PR 2 safe finalize & recovery (PR #15) â€” ALL PASS
 Evaluated draft PR #15 on branch `codex/usagi-finalize-pr2` @ `29730af` (implementation `5017e99`, test cuts `16f60a1`) on native Windows 11 Pro against Zed's engine safety implementation spec (`review-artifacts/zed-engine-safety-implementation-spec-2026-11-07.md`). Verified: (1) Publication ordering strictly enforced: durable `Prepared` intent committed to redb under persistence mutex before any filesystem rename; `Completed` record committed before memory record is updated or events emitted; failing completion save leaves live record `Prepared`; (2) Native replacement on NTFS uses direct `fs::rename` without prior deletion; sharing violation on source preserves destination (`sharing_violation_on_source_rename_preserves_old_destination` PASS); collision policies (`Overwrite`, `UniqueSuffix`, `Fail`) evaluated under persistence mutex; (3) 4 child-process crash cuts (`Step::Prepared`, `Step::Renamed`, `Step::MetadataSynced`, `Step::BeforeCompletion`) tested via abrupt exit `std::process::exit(86)` bypassing Rust destructors; all 4 cuts cleanly reconcile to `Completed` with byte-identical payload on reopen; (4) Schema 2 migration verified; older PR 1 binary cleanly refuses schema-2 DB with exit code 1; (5) Reconciliation verified across startup, explicit retry, and CLI list; moving artifact aside causes `udm-cli list` to report `Failed`, while restoring the file reconciles it back to `Completed`; (6) Test suites: `cargo test -p udm-core` 117/117 PASS, `cargo test --workspace` 119/119 PASS under default parallel threads; (7) Native MSVC candidate binaries match Zed's reported sizes (`udm.exe` 23,930,368 bytes, `udm-cli.exe` 9,201,152 bytes) and staged candidate binaries match Zed's SHA-256 hashes byte-for-byte; PE32+ stack reserve 8 MB (`0x800000`), stack commit 4 KB (`0x1000`), `asInvoker`, Common-Controls 6.0, zero telemetry; (8) Live loopback download of 128 KiB verified with exact SHA-256 match. Reports: review-artifacts/zed-usagi-pr2-finalize-handoff-2026-11-07.md, review-artifacts/darius-review-usagi-pr2-finalize-2026-11-07.md. PR #15 approved for merge by Cino.
 
 ## 2026-11-07 - Zed fixes transfer activity labels and segment planning
@@ -584,27 +584,27 @@ Approved integrated plan initial package: test-only actor runs production finali
 
 ## 2026-11-07 - Zed reconciles harness branches
 Fetched newer a7749c8 and read owner simulation-only override. Preserved canonical shared source/ownership, recorded source-only review and explicitly separate local prototype measurements (119 workspace tests, native release, 41 double-recovery trials, 15 hash cancellations). No shared production behavior change, source merge or new power-loss claim. Details: review-artifacts/zed-harness-reconciliation-2026-11-07.md.
-## 2026-11-07 - Darius review of Usagi verification harness & pilot (PR #17) — ALL PASS
+## 2026-11-07 - Darius review of Usagi verification harness & pilot (PR #17) â€” ALL PASS
 Evaluated draft PR #17 on branch `codex/usagi-verification-harness` @ `a7749c8` (source `e5e1192`, base `b88b247` via `7bd54a8`) on native Windows 11 Pro against Zed's handoff (`review-artifacts/usagi-verification-campaign-initial-handoff-2026-11-07.md`). Verified: (1) Test-only isolation strictly enforced: `finalize_campaign_tests.rs` is gated behind `#[cfg(test)]`; production `udm.exe` (23,930,368 B) and `udm-cli.exe` (9,202,176 B) contain zero `UDM_CAMPAIGN` strings or test-control hooks; (2) Process crash cuts and recovery verified across all 5 cut boundaries (`Prepared`, `Renamed`, `MetadataSynced`, `BeforeCompletion`, `CompletionRecorded`); 5 release iterations of `campaign_process_cuts_recover_twice` yield 25/25 PASS with double-recovery identity and hash matching; (3) PowerShell harness (`packaging/verification/run-finalize-campaign.ps1`) verified: setup -> Renamed exit 86 -> recovery PASS with visible JSON event relay; (4) Win32 socket fix in `7bd54a8` verified: explicit `set_nonblocking(false)` and read timeout resolve `WouldBlock` errors in accepted socket worker reads; (5) Test suites: `cargo test -p udm-core` 120 passed + 1 ignored, `cargo test --workspace` 122 passed + 1 ignored; (6) MSVC release candidate binaries retain 8 MB stack reserve (`0x800000`), `asInvoker`, Common-Controls 6.0, zero telemetry; compiled test actor SHA-256 matches packaged candidate `F7A4A495E0CC...` exactly. Reports: review-artifacts/usagi-verification-campaign-initial-handoff-2026-11-07.md, review-artifacts/darius-review-usagi-verification-harness-2026-11-07.md. PR #17 approved for merge by Cino.
 
 
 ## 2026-11-07 - Add canonical large-file matrix driver
 Branch codex/usagi-largefile-matrix, base c25931d. New PowerShell driver invokes the unchanged canonical e5e1192 actor, captures full stdout/stderr and phase events, process CPU/sampled working set, pending and Committed recovery durations, and an independent SHA256 oracle. Each trial is fresh. With explicit cleanup flag, only a contained generated payload that passed hash/length/recovery is reclaimed; manifest/Store/log evidence remains and documents intentional payload removal. 1 MiB driver smoke PASS. No production Rust/GUI/transport change. Post-merge workspace 122 passed + 1 ignored, exit 0. Expanded measurements follow without claiming a performance budget PASS.
 
-## 2026-11-07 - Darius review of Usagi canonical large-file matrix campaign (PR #18) — ALL PASS
-Independently reviewed the canonical large-file measurement campaign results on branch `codex/usagi-largefile-matrix` @ `4291318` (base `main` `c25931d`) against the primary raw evidence on native Windows 11 Pro under `udm-artifacts/usagi-largefile-matrix/canonical-4g-16g`. Audited `samples.json` (10 samples: five 4 GiB and five 16 GiB) and all 80 individual per-phase stdout and stderr log files. Verified: (1) Actor binary `usagi-finalize-test-actor.exe` matches candidate SHA-256 `F7A4A495E0CC...73FAC` exactly; (2) Exactly 10 sample folders created sequentially without duplication, retries, or replacement (session 46291); (3) Exit codes uniform across all 10 trials: setup 0, run 86 (deliberate `exit(86)` cut at `Renamed`), pending recovery 0, committed recovery 0; (4) Dual `RecoveryVerified` events (`idempotent: true`) present for every trial; independent SHA-256 PASS verified on all payloads prior to disk space reclamation; (5) Payload SHA-256 digests identical across runs (4 GiB: `8b78c03699ba...`; 16 GiB: `1890916860ad...`); (6) Math verified: 4 GiB pending recovery min 2.965 s / median 4.068 s / max 4.485 s, committed recovery min 0.562 ms / median 1.001 ms / max 1.095 ms; 16 GiB pending recovery min 8.341 s / median 8.856 s / max 18.286 s, committed recovery min 0.448 ms / median 1.001 ms / max 1.412 ms; (7) Warm-up split in 16 GiB samples 1–2 assessed on raw numbers: cold NTFS extent allocation and standby cache warming explain initial 16.6–18.3 s pending recovery before plateauing at 8.3–8.9 s (~2.0 GB/s hot cache); committed recovery invariant at ~1 ms regardless of payload size; (8) Sampled peak working set bounded below 8.82 MB across all phases. Report: `review-artifacts/darius-review-usagi-largefile-matrix-2026-11-07.md`. Gatekeeper verdict: ALL PASS; PR #18 approved for merge by Cino.
+## 2026-11-07 - Darius review of Usagi canonical large-file matrix campaign (PR #18) â€” ALL PASS
+Independently reviewed the canonical large-file measurement campaign results on branch `codex/usagi-largefile-matrix` @ `4291318` (base `main` `c25931d`) against the primary raw evidence on native Windows 11 Pro under `udm-artifacts/usagi-largefile-matrix/canonical-4g-16g`. Audited `samples.json` (10 samples: five 4 GiB and five 16 GiB) and all 80 individual per-phase stdout and stderr log files. Verified: (1) Actor binary `usagi-finalize-test-actor.exe` matches candidate SHA-256 `F7A4A495E0CC...73FAC` exactly; (2) Exactly 10 sample folders created sequentially without duplication, retries, or replacement (session 46291); (3) Exit codes uniform across all 10 trials: setup 0, run 86 (deliberate `exit(86)` cut at `Renamed`), pending recovery 0, committed recovery 0; (4) Dual `RecoveryVerified` events (`idempotent: true`) present for every trial; independent SHA-256 PASS verified on all payloads prior to disk space reclamation; (5) Payload SHA-256 digests identical across runs (4 GiB: `8b78c03699ba...`; 16 GiB: `1890916860ad...`); (6) Math verified: 4 GiB pending recovery min 2.965 s / median 4.068 s / max 4.485 s, committed recovery min 0.562 ms / median 1.001 ms / max 1.095 ms; 16 GiB pending recovery min 8.341 s / median 8.856 s / max 18.286 s, committed recovery min 0.448 ms / median 1.001 ms / max 1.412 ms; (7) Warm-up split in 16 GiB samples 1â€“2 assessed on raw numbers: cold NTFS extent allocation and standby cache warming explain initial 16.6â€“18.3 s pending recovery before plateauing at 8.3â€“8.9 s (~2.0 GB/s hot cache); committed recovery invariant at ~1 ms regardless of payload size; (8) Sampled peak working set bounded below 8.82 MB across all phases. Report: `review-artifacts/darius-review-usagi-largefile-matrix-2026-11-07.md`. Gatekeeper verdict: ALL PASS; PR #18 approved for merge by Cino.
 
 ## 2026-11-07 - Usagi PR 3: generation fencing and prompt pause/cancel
 Pause, cancel, remove and shutdown now take effect promptly when a server stalls. Previously a segment waiting for headers or body data ignored revocation until `stall_timeout` (default 30 s). Each task run gets a runtime generation; segment coverage, partial claim, finalize and progress reset from a superseded run are refused. No schema or UI change. Branch claude/usagi-pr3-fencing; handoff review-artifacts/claude-usagi-pr3-generation-fencing-2026-11-07.md. Windows verification pending.
 
-## 2026-11-08 - Darius review of Usagi PR 3 generation fencing (PR #20) — ALL PASS
+## 2026-11-08 - Darius review of Usagi PR 3 generation fencing (PR #20) â€” ALL PASS
 Evaluated draft PR #20 on branch `claude/usagi-pr3-fencing` @ `f7b9155` (code matches `b2a48c9`, base `main` `d2b2074`) on native Windows 11 Pro against Claude's handoff (`review-artifacts/claude-usagi-pr3-generation-fencing-2026-11-07.md`). Verified: (1) Generation monotonicity and 6 fencing points: generation counter advances in `spawn_task` under `cell.segments.write()` only after `cell.running.swap(true)` guarantees previous run is inactive; all 6 fence points audited (`open_partial`, coverage/buffer advance, `finalize_file`/`recover_finalization`, `reset_progress`, run outcome publication, and write bounds); (2) Drain invariant & write integrity: only network read operations (`net.open` and `body.chunk()`) race cancellation via biased `select!`; file writes (`write_all`/`flush`) are never aborted mid-flight and are always awaited to completion; `transfer` joins all segment workers and `RunningGuard` resets `running` only upon task return, mathematically guaranteeing drain before regrant; (3) Test suites: `cargo test --workspace --locked` 129 passed, 0 failed, 1 ignored (`campaign_actor`); 25/25 repetitions of `generation_fencing` PASS (min 1.01s, max 3.06s, avg 3.01s); (4) Defect detection proof on historical bases: `tests/generation_fencing.rs` failed 4/4 on base `c04a469` due to pre-PR3 120s stall timeout; `resume_during_drain_is_not_overwritten_by_stop` failed with `left: Paused, right: Queued` on `486a444` reproducing the F2 race condition, both cleanly passing on `b2a48c9`/`f7b9155`; (5) Stalled body promptness verified on native loopback: Pause 6.11 ms, Cancel 6.13 ms, Remove 147.27 ms, Shutdown 111.03 ms (all << 30s); immediate Resume completed in 313.06 ms with exact SHA-256 match; (6) Native MSVC release build exit 0: `udm.exe` 23,937,536 B (`5CE18091...`), `udm-cli.exe` 9,209,856 B (`C6362091...`); PE32+ stack reserve 8 MB (`0x800000`), stack commit 4 KB (`0x1000`), `asInvoker`, Common-Controls 6.0, zero telemetry; CLI loopback download with `--hash sha256:...` exits 0; (7) Scope strictly bounded: `SCHEMA_VERSION` remains 2 (runtime-only generation), zero GUI, transport or dependency changes. Report: `review-artifacts/darius-review-usagi-pr3-fencing-2026-11-07.md`. Gatekeeper verdict: ALL PASS; PR #20 approved for merge by Cino (pending Qwen rebuttal).
 
 ## 2026-11-08 - Qwen PR 3 rebuttal + Viktor disposition
 Archived Qwen APPROVE-with-notes rebuttal of Usagi PR 3 and Viktor's architecture disposition. Source inspection at `b2a48c9` held Qwen's P0 assumptions (second-engine refusal, coverage after write/flush, remove deferred until drain). No engine correction required for merge. P1 backlog filed: shutdown semantics, Failed vs stopped policy, partial-cancel oracle, persist stale-snapshot evidence, state matrix, H2/H3 cancel harness, multi-path lane fencing. Reports: `review-artifacts/qwen-usagi-pr3-rebuttal-response-2026-11-08.md`, `review-artifacts/viktor-usagi-pr3-qwen-disposition-2026-11-08.md`. PR #20 ready for Cino merge decision.
 
 ## 2026-11-08 - Merge PR #20 Usagi generation fencing (owner-directed)
-Cino directed the merge while the Qwen loop was still open. Darius P3.1–P3.7 ALL PASS on reviewed head `f7b9155` (engine `b2a48c9`). This merge does not relabel the Qwen gate as passed; the archived verdict stays APPROVE with notes and the P1 backlog stays open. Append-only docs keep both sides. No engine change beyond the branch.
+Cino directed the merge while the Qwen loop was still open. Darius P3.1â€“P3.7 ALL PASS on reviewed head `f7b9155` (engine `b2a48c9`). This merge does not relabel the Qwen gate as passed; the archived verdict stays APPROVE with notes and the P1 backlog stays open. Append-only docs keep both sides. No engine change beyond the branch.
 
 ## 2026-11-08 - H3 single-flight and the internal connection gauge
 Branch `viktor/instrumentation-i2`, base `main` `a66c562`. A pool miss now starts one QUIC handshake per origin; other callers for that origin wait, and the handshake is not held across the pool lock. `stable_id` is stored only for the connection that is inserted. The H3 gauge is `Known` when the pool lock is read and `Unknown` when the lock is busy, so a contended sample is not reported as zero. `NetStack::engine_connections` stays `Unavailable` because H1 and H2 are still `Unknown`. No connection cap and no GUI. In-use and draining are not counted yet: until I3, `active` is 0 and `idle` equals `pooled`. QUIC tests use the I1 harness CA. `cargo test -p udm-core --locked --offline` exit 0, 138 passed, 0 failed, 1 ignored. `cargo test --workspace --locked --offline` exit 0, 140 passed, 0 failed, 1 ignored.
@@ -644,8 +644,8 @@ New `handoff` module in udm-core implementing the server side of the frozen brow
 ## 2026-11-09 - G5 slice 2: handoff transport (garen/g5-handoff-transport)
 
 The handoff coordinator from slice 1 gains its transport. Core: a Windows named-pipe server (per-user-SID endpoint, current-user DACL, remote clients rejected) with a pairing handshake that fixes the caller identity per connection, framed-JSON dispatch of the four frozen operations, and `Settings.handoff_lease_secs` (no default; unset means the coordinator never starts and the feature is inert). New workspace member `crates/host`: `udm-host`, the Native Messaging bridge browsers launch - stdout carries framed replies only, any coordinator failure answers `unavailable`, and registration is a disclosed, user-invoked `--register`/`--unregister` writing the HKCU host keys and single-extension manifests. The GUI starts the coordinator at boot only when a lease is configured and at least one caller is registered. No behavior change for existing users; SCHEMA_VERSION stays 2.
-- 2026-11-09: Added the UDM Handoff browser extension (`extension/`, Chrome MV3 + Firefox MV3): downloads are handed to UDM over the G5 coordinator wire with prepare → confirmed-cancel → commit; if UDM is unavailable or the cancel is unconfirmed, the browser keeps the download. Popup shows recent handoffs and the auto-capture toggle; options carry exclusions and the disclosed `udm-host --register` command. No telemetry; permissions limited to downloads, nativeMessaging, storage.
-- 2026-11-09: Darius QA review of Garen G4 package (`014a7cc`, `extension/`) — ALL PASS (7/7 gates; failure table, exactly-once wire client, privacy permissions, manifest/gecko/icon validation, SHA-256 test checksum substitution, scope/i18n, workspace test suite & no-telemetry guard). Cleared for merge under Cino's standing order. Report: `review-artifacts/darius-review-g4-2026-11-09.md`.
+- 2026-11-09: Added the UDM Handoff browser extension (`extension/`, Chrome MV3 + Firefox MV3): downloads are handed to UDM over the G5 coordinator wire with prepare â†’ confirmed-cancel â†’ commit; if UDM is unavailable or the cancel is unconfirmed, the browser keeps the download. Popup shows recent handoffs and the auto-capture toggle; options carry exclusions and the disclosed `udm-host --register` command. No telemetry; permissions limited to downloads, nativeMessaging, storage.
+- 2026-11-09: Darius QA review of Garen G4 package (`014a7cc`, `extension/`) â€” ALL PASS (7/7 gates; failure table, exactly-once wire client, privacy permissions, manifest/gecko/icon validation, SHA-256 test checksum substitution, scope/i18n, workspace test suite & no-telemetry guard). Cleared for merge under Cino's standing order. Report: `review-artifacts/darius-review-g4-2026-11-09.md`.
 
 ## 2026-11-09 - G5 closing package (garen/g5-closure, ready for review)
 
@@ -687,3 +687,8 @@ clippy, full workspace tests (251 passed / 0 failed / 14 ignored), native Window
 workspace build and CLI checksum download all exit 0. Dedicated controls pass
 3 tests with 13 explicit full-case NOT RUN entries. Full Proof A remains open;
 see review-artifacts/zed-transport-s0-status-2026-11-10.md. No READY or push.
+## 2026-11-10 - Zed: release completed download checkpoint writer
+
+Pinned base 97a7996; branch zed/completed-file-lock-fix. Confirmed the retained checkpoint write handle follows finalize rename on Windows. Added an engine HTTP/checksum characterization first: unmodified code fails with Windows sharing violation 32; after fix it opens with write access while disallowing shared writes, then renames/deletes while engine and task remain alive. completed() now drops the handle after durable finalize/recovery completion and before completion events. Startup explicitly skips handle installation for Completed records even with a stale checkpoint; normal completion already clears that checkpoint. Paused/stopped retention unchanged, with paused constructor regression coverage.
+
+Required format gate exposed pre-existing base formatting; isolated cargo fmt cleanup in 2cbb320 (33 files). A zero-coverage startup fixture was corrected; a disk-full verification interruption was resolved with package-scoped cargo clean and CARGO_INCREMENTAL=0. Final cargo fmt --check, workspace/all-target Clippy, workspace tests (248 passed, 0 failed, 1 ignored), native CLI build and CLI SHA-256 E2E all exit 0. Evidence and all interrupted runs: review-artifacts/zed-completed-file-lock-fix-2026-11-10.md, registered in cleanup manifest. READY via gateway to Garen; Darius independent gates next. No merge/push/release.
