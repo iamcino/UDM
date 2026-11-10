@@ -744,3 +744,13 @@ and classify generic-open pool absence through the existing transport fallback
 branch; Http3Only still fails. Added selector regression. Visual inspection of
 the render matrix shortened VI path-state labels so both family/state lines
 remain visible at 800 px. No Slint/generated-source change was required.
+
+S2 extra positive proof: after an accepted IPv4 H3 range reaches the
+AfterBodyBeforeFlush barrier, close QUIC while holding the IPv6 sibling.
+Resume the drained worker and require actual IPv4 Http12 fallback, unchanged
+two-path cap, retained H3/H2 history on that one family, exact final bytes and
+zero representation restarts. Targeted three-repetition driver passes.
+Validation scheduling error retained in workspace-delivery.log: a newer cargo
+test linked over the prior run's live Windows executable (LNK1104). Serialize
+remaining gates. The prior workspace-ready run subsequently passed; final
+candidate gates are repeated after the added proof and selector regression.
