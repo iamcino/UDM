@@ -754,3 +754,15 @@ Validation scheduling error retained in workspace-delivery.log: a newer cargo
 test linked over the prior run's live Windows executable (LNK1104). Serialize
 remaining gates. The prior workspace-ready run subsequently passed; final
 candidate gates are repeated after the added proof and selector regression.
+
+S2 migration compatibility refinement before final gates: exact equality of
+both stored URL identities with the original request proves logical identity
+without any guessed port mapping; preserve those legacy checkpoint bytes.
+Any divergent legacy identity remains ambiguous (including an old scalar H2
+that could have lost H3 history), so discard it without spending the restart.
+Discard/commit empty coverage before rewriting final_url, and fence marker/
+URL updates under record and segment locks. This prevents a periodic save
+pairing a new URL with old coverage. The final transport_s2 proof driver now
+passes 10 parents / 102 scenario outcomes, including six preserved-prefix
+legacy runs. The unavailable-pool selector's first failure was its default
+proxy-enabled fixture; corrected to the required direct-route settings.

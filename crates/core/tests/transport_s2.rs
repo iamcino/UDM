@@ -366,7 +366,7 @@ async fn a6_a7_s2_alternate_port_redirect_and_certificate_fail_closed() {
         }
     }
 }
-fn seed_legacy(f: &Fixture, root: &Path) {
+fn seed_legacy(f: &Fixture, root: &Path, synthetic: bool) {
     std::fs::create_dir_all(root.join("downloads")).unwrap();
     let store = usagi::store::Store::open(root.join("udm.redb")).unwrap();
     let id = store.next_task_id().unwrap();
@@ -380,7 +380,11 @@ fn seed_legacy(f: &Fixture, root: &Path) {
     r.logical_url_identity = false;
     r.segments_planned = 4;
     r.state = TaskState::Paused;
-    r.final_url = format!("https://localhost:{}/proof.bin", f.h3.port());
+    r.final_url = if synthetic {
+        format!("https://localhost:{}/proof.bin", f.h3.port())
+    } else {
+        f.url()
+    };
     r.representation_bound = Some(RepresentationBound::none_scope(
         &r.final_url,
         ETAG,
@@ -390,8 +394,11 @@ fn seed_legacy(f: &Fixture, root: &Path) {
     r.etag = Some(ETAG.into());
     r.transport = Some(TransportKind::Http3);
     r.accept_ranges = true;
-    let file = std::fs::File::create(r.part_path()).unwrap();
+    let mut file = std::fs::File::create(r.part_path()).unwrap();
     file.set_len(SIZE as u64).unwrap();
+    if !synthetic {
+        std::io::Write::write_all(&mut file, &fixture::payload()[..4096]).unwrap();
+    }
     let mut segment = SegmentState::new(0, 0, SIZE as u64 - 1);
     segment.done = 4096;
     r.prepare_progress_checkpoint(&[segment], &file).unwrap();
@@ -405,7 +412,7 @@ async fn a13_s2_synthetic_url_discards_coverage_without_spending_restart() {
             for pref in [TransportPref::Auto, TransportPref::NoHttp3] {
                 let f = Fixture::start().await;
                 let dir = tempfile::tempdir().unwrap();
-                seed_legacy(&f, dir.path());
+                seed_legacy(&f, dir.path(), true);
                 for gate in &f.gates {
                     gate.hold();
                 }
@@ -653,5 +660,37 @@ async fn r1_s2_success_then_same_family_fallback_retains_one_path_and_history() 
             e.transport_open_evidence(id).unwrap()
         );
         e.shutdown();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s2_exact_original_legacy_url_preserves_proven_checkpoint_prefix() {
+    for rep in 0..3 {
+        for pref in [TransportPref::Auto, TransportPref::NoHttp3] {
+            let f = Fixture::start().await;
+            let dir = tempfile::tempdir().unwrap();
+            seed_legacy(&f, dir.path(), false);
+            let e = engine(&f, dir.path(), pref, true);
+            assert_eq!(e.task(1).unwrap().received, 4096);
+            e.resume(1).unwrap();
+            terminal(&e, 1, TaskState::Completed).await;
+            logical(&e, 1, &f.url());
+            let evidence = e.transport_open_evidence(1).unwrap();
+            assert_eq!(evidence.observations.len(), 1);
+            assert_eq!(
+                evidence.observations[0].range,
+                Some((4096, Some(SIZE as u64 - 1)))
+            );
+            assert_eq!(
+                e.store()
+                    .get_task(1)
+                    .unwrap()
+                    .unwrap()
+                    .representation_restarts,
+                0
+            );
+            println!("S2 legacy exact identity PASS rep={rep} pref={pref:?} {evidence:?}");
+            e.shutdown();
+        }
     }
 }
