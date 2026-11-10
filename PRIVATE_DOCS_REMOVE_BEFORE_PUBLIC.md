@@ -176,5 +176,6 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/viktor-rebuttal-zed-transport-audit-2026-11-10.md`
 - `review-artifacts/viktor-rebuttal-zed-extension-groundwork-2026-11-10.md`
 - `review-artifacts/viktor-rebuttal-zed-transport-design-2026-11-10.md`
+- `review-artifacts/viktor-confirm-zed-transport-design-2026-11-10.md`
 
 - review-artifacts/shen-viktor-joint-comparison-note-2026-11-10-FINAL.md
