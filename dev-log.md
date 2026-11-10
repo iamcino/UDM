@@ -777,3 +777,5 @@ local binaries/evidence refreshed in udm-artifacts/transport-s2. Evidence:
 review-artifacts/zed-transport-s2-evidence-2026-11-10.md. READY for Darius,
 with precise remaining NOT RUN scope and independent review pending. No merge,
 push, tag, release or installed application replacement.
+
+2026-11-11 - Zed transport S3 local experiment: explicit hidden adapter builds two independent H2-only pools on a single immutable family path; two range slots, one per pool, one experimental transfer per engine. Production defaults and dual-family allocation unchanged. Existing joined-worker committed-checkpoint/epoch reclaim reused; storage failures on admitted experimental routes now preserve fail-closed semantics with retries enabled. Fixture records TLS H2 ALPN, accept IDs/addresses and acknowledged connection close; proof drivers cover structural overlap, representation rejection, reclaim/checkpoints, GOAWAY, lifecycle/storage/process exits and budgets. Final gates and evidence pending; no WAN measurement, merge or release.
