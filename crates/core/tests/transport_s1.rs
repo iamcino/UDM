@@ -247,6 +247,29 @@ async fn a3_a4_a5_s1_reject_bad_family_responses() {
                 e.resume(id).unwrap();
                 until(|| e.task(id).unwrap().state.is_terminal()).await;
                 let task = e.task(id).unwrap();
+                let evidence = e.transport_open_evidence(id).unwrap();
+                let first_join = evidence
+                    .allocations
+                    .iter()
+                    .find(|a| a.segment == victim && a.action == "joined")
+                    .expect("faulted worker joined before restart/reclaim");
+                if !["short", "excess"].contains(&fault) {
+                    assert_eq!(
+                        first_join.done, 0,
+                        "rejected headers must publish no coverage: {fault}"
+                    );
+                } else {
+                    let first_request = evidence
+                        .observations
+                        .iter()
+                        .find(|o| o.segment == victim)
+                        .unwrap();
+                    let (start, end) = first_request.range.unwrap();
+                    assert!(
+                        first_join.done < end.unwrap() - start + 1,
+                        "malformed body cannot finish the original range"
+                    );
+                }
                 if task.state == TaskState::Completed {
                     assert_eq!(std::fs::read(&task.final_path).unwrap(), fixture::payload());
                 } else {
