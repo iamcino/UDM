@@ -127,7 +127,9 @@ mod tests {
             RECOVERY_PUBLIC_KEY_HEX,
         ] {
             assert!(
-                value.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+                value
+                    .chars()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
                 "{value} is not lowercase hex"
             );
         }

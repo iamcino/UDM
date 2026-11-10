@@ -133,7 +133,10 @@ impl ProbeInfo {
     /// is not either: the field stays on the probe as a hint and is never
     /// copied into this return value.
     pub fn validator(&self) -> Option<String> {
-        self.etag.as_deref().and_then(net::strong_etag).map(str::to_string)
+        self.etag
+            .as_deref()
+            .and_then(net::strong_etag)
+            .map(str::to_string)
     }
 
     fn from_headers(
@@ -496,7 +499,10 @@ impl NetStack {
         let mut info: Option<ProbeInfo> = None;
 
         // 1) HEAD is cheapest.
-        match client.send_capped(&RequestSpec::head(url.as_str()), cap).await {
+        match client
+            .send_capped(&RequestSpec::head(url.as_str()), cap)
+            .await
+        {
             Ok(response) => {
                 let status = response.status().as_u16();
                 let headers = response.headers().clone();
@@ -536,7 +542,10 @@ impl NetStack {
             drop(response);
 
             if !(200..300).contains(&status) {
-                return Err(Error::HttpStatus { status, url: final_url });
+                return Err(Error::HttpStatus {
+                    status,
+                    url: final_url,
+                });
             }
             let mut probe = ProbeInfo::from_headers(
                 &headers,
@@ -567,7 +576,10 @@ impl NetStack {
         if !(200..300).contains(&status) {
             // Servers are allowed to refuse HEAD; try a one-byte GET.
             if !matches!(status, 405 | 501 | 403 | 400) {
-                return Err(Error::HttpStatus { status, url: final_url });
+                return Err(Error::HttpStatus {
+                    status,
+                    url: final_url,
+                });
             }
             let (response, final_url) = self
                 .h3_exchange(
@@ -581,7 +593,10 @@ impl NetStack {
             let mut response = response;
             response.abort();
             if !(200..300).contains(&status) {
-                return Err(Error::HttpStatus { status, url: final_url });
+                return Err(Error::HttpStatus {
+                    status,
+                    url: final_url,
+                });
             }
             let mut probe = ProbeInfo::from_headers(
                 &headers,
@@ -609,7 +624,10 @@ impl NetStack {
             let mut response = response;
             response.abort();
             if !(200..300).contains(&status) {
-                return Err(Error::HttpStatus { status, url: final_url });
+                return Err(Error::HttpStatus {
+                    status,
+                    url: final_url,
+                });
             }
             let mut probe = ProbeInfo::from_headers(
                 &headers,
@@ -942,9 +960,7 @@ mod tests {
         assert!(stack.h3_target(&url, TransportPref::NoHttp3).is_none());
         // Plain http:// never uses QUIC.
         let plain = Url::parse("http://cdn.example/file.bin").unwrap();
-        assert!(stack
-            .h3_target(&plain, TransportPref::Http3Only)
-            .is_none());
+        assert!(stack.h3_target(&plain, TransportPref::Http3Only).is_none());
     }
 
     #[test]
