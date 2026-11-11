@@ -204,3 +204,5 @@ review-artifacts/extension-p0-contract-2026-11-10.md
 - `review-artifacts/viktor-fidelity-u4-draft-2026-11-11.md`
 - `review-artifacts/viktor-fidelity-u4-rev2-2026-11-11.md`
 - `review-artifacts/zed-ci-fixes-evidence-2026-11-11.md`
+- `review-artifacts/darius-review-shen-u2-unit-u3-2026-11-11.md`
+- `review-artifacts/darius-review-shen-u2-unit-u4-2026-11-12.md`
