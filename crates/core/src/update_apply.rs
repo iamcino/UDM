@@ -501,6 +501,96 @@ pub fn stage(
     stage_files(layout, &manifest.version, &inputs)
 }
 
+/// Attempts for one file's staging step when a transient
+/// `PermissionDenied` hits it: a real-time scanner on Windows can
+/// briefly hold a freshly written executable without share-read, so
+/// the opens that follow the write -- the source verification, the
+/// copy itself, the file sync, and the staged-copy verification --
+/// can fail until the scanner releases the file.
+const STAGE_FILE_ATTEMPTS: u32 = 5;
+/// Backoff between staging attempts, in milliseconds. Bounded and
+/// short: about 185 ms worst case per file.
+const STAGE_FILE_BACKOFF_MS: [u64; 4] = [10, 25, 50, 100];
+
+/// Whether an error is a transient `PermissionDenied`: the only
+/// staging failure retried. Anything else fails at once, and a denial
+/// that survives every attempt fails with its original error.
+fn is_transient_denied(error: &ApplyError) -> bool {
+    matches!(
+        error,
+        ApplyError::Io { source, .. }
+            if source.kind() == std::io::ErrorKind::PermissionDenied
+    )
+}
+
+/// Stage one file: verify the source, copy it, sync it, verify the
+/// staged copy. The whole step is retried on a transient
+/// `PermissionDenied`, because the scanner hold the classification
+/// names spans the source verification, the copy open, and the
+/// staged-copy verification alike; retrying only the copy would
+/// leave the same race standing at either verification.
+fn stage_one_file(
+    source: &Path,
+    destination: &Path,
+    expected: &FileEntry,
+) -> Result<(), ApplyError> {
+    let mut attempt = 0u32;
+    loop {
+        match stage_one_file_once(source, destination, expected) {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                if is_transient_denied(&error) && attempt + 1 < STAGE_FILE_ATTEMPTS {
+                    // A failed attempt may have left a partial
+                    // destination behind; clear it before retrying.
+                    let _ = fs::remove_file(destination);
+                    std::thread::sleep(std::time::Duration::from_millis(
+                        STAGE_FILE_BACKOFF_MS[attempt as usize],
+                    ));
+                    attempt += 1;
+                    continue;
+                }
+                return Err(error);
+            }
+        }
+    }
+}
+
+fn stage_one_file_once(
+    source: &Path,
+    destination: &Path,
+    expected: &FileEntry,
+) -> Result<(), ApplyError> {
+    verify_file(source, expected)?;
+    copy_file_split(source, destination)?;
+    sync_file(destination)?;
+    verify_file(destination, expected)
+}
+
+/// Copy one file with split error attribution: the source open names
+/// the source and the destination create names the destination.
+/// `fs::copy` labels every failure with the destination, even a
+/// source open failure, so a scanner hold on the source was
+/// indistinguishable from a destination failure. Permissions are
+/// carried over from the source, as `fs::copy` does.
+fn copy_file_split(source: &Path, destination: &Path) -> Result<(), ApplyError> {
+    let mut reader = File::open(source).map_err(|e| io(source, e))?;
+    let mut writer = File::create(destination).map_err(|e| io(destination, e))?;
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = reader.read(&mut buffer).map_err(|e| io(source, e))?;
+        if read == 0 {
+            break;
+        }
+        writer
+            .write_all(&buffer[..read])
+            .map_err(|e| io(destination, e))?;
+    }
+    let permissions = reader.metadata().map_err(|e| io(source, e))?.permissions();
+    drop(writer);
+    fs::set_permissions(destination, permissions).map_err(|e| io(destination, e))?;
+    Ok(())
+}
+
 /// Stage verified files held on disk. This is the staging core;
 /// [`stage`] adapts the unit U3 handoff to it. An unverified payload
 /// never reaches staging: every source file must match the size and
@@ -540,14 +630,11 @@ pub fn stage_files(
             sha256: input.sha256.clone(),
             size: input.size,
         };
-        verify_file(&input.source, &expected)?;
         let destination = layout.staged_file(&input.path);
         if let Some(parent) = destination.parent() {
             fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
         }
-        fs::copy(&input.source, &destination).map_err(|e| io(&destination, e))?;
-        sync_file(&destination)?;
-        verify_file(&destination, &expected)?;
+        stage_one_file(&input.source, &destination, &expected)?;
         entries.push(expected);
     }
 
