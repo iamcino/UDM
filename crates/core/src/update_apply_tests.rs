@@ -524,3 +524,58 @@ fn stage_adapter_accepts_a_verified_payload_and_refuses_a_set_mismatch() {
     ));
     assert!(staged_candidate(&layout2).unwrap().is_none());
 }
+
+#[test]
+fn staging_failure_names_the_source_when_the_source_cannot_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let layout = fixture(dir.path());
+    let src = dir.path().join("src-0.2.0");
+    write_tree(&src, NEW_FILES);
+    // The exe source is missing while the rest of the set is present,
+    // so the copy must fail naming the missing source, not the
+    // destination.
+    let missing = dir.path().join("src-missing").join("udm.exe");
+    let inputs: Vec<StageInput> = NEW_FILES
+        .iter()
+        .map(|(rel, bytes)| StageInput {
+            path: (*rel).to_owned(),
+            source: if *rel == "udm.exe" {
+                missing.clone()
+            } else {
+                join_rel(&src, rel)
+            },
+            sha256: sha(bytes),
+            size: bytes.len() as u64,
+        })
+        .collect();
+    let err = stage_files(&layout, "0.2.0", &inputs).unwrap_err();
+    assert!(matches!(
+        err,
+        ApplyError::Io { ref path, .. } if *path == missing
+    ));
+}
+
+#[test]
+fn copy_failure_names_the_side_that_cannot_open() {
+    let dir = tempfile::tempdir().unwrap();
+    // A missing source fails naming the source.
+    let missing = dir.path().join("missing.exe");
+    let dest = dir.path().join("dest.exe");
+    let err = copy_file_split(&missing, &dest).unwrap_err();
+    assert!(matches!(
+        err,
+        ApplyError::Io { ref path, .. } if *path == missing
+    ));
+
+    // A destination blocked by a directory fails naming the
+    // destination, not the source.
+    let src = dir.path().join("src.exe");
+    fs::write(&src, b"bytes").unwrap();
+    let blocked = dir.path().join("blocked.exe");
+    fs::create_dir_all(&blocked).unwrap();
+    let err = copy_file_split(&src, &blocked).unwrap_err();
+    assert!(matches!(
+        err,
+        ApplyError::Io { ref path, .. } if *path == blocked
+    ));
+}
