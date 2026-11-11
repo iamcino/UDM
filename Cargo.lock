@@ -6073,6 +6073,7 @@ dependencies = [
  "blake3",
  "bytes",
  "dunce",
+ "flate2",
  "flume",
  "futures-util",
  "h2",
