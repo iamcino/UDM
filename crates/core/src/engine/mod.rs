@@ -12,6 +12,7 @@
 //!   [`TaskCell`], which the UI reads with [`Engine::snapshot`] - no callbacks
 //!   crossing into the UI thread except [`Event`]s.
 
+pub mod proof;
 pub mod speed;
 pub(crate) mod task;
 
@@ -120,6 +121,9 @@ pub struct TaskSnapshot {
     pub active_requests: u32,
     pub error: Option<String>,
     pub transport: Option<TransportKind>,
+    pub transport_summary: crate::store::records::TransportSummary,
+    /// Current range activity and observed protocol history, at most one row per family.
+    pub paths: Vec<crate::net::lane::PathSnapshot>,
     pub created_at: i64,
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
@@ -232,6 +236,12 @@ pub(crate) struct TaskCell {
     /// Bytes on disk for this task (sum of segment progress).
     pub received: AtomicU64,
     pub(super) active_requests: AtomicU32,
+    pub(super) lanes: Arc<crate::net::lane::LaneTable>,
+    /// Scheduler-owned per-range leases. Changed only after the old worker joins.
+    pub(super) allocation_epochs: Mutex<Vec<u64>>,
+    pub(super) storage_failure: Mutex<Option<(u64, String)>>,
+    pub(super) uses_family_paths: AtomicBool,
+    proof_barrier: Mutex<Option<Arc<proof::ProofBarrier>>>,
     /// Runtime run generation (Usagi PR 3). `spawn_task` advances it once per
     /// granted run, and only after the previous run has drained (`running`).
     /// Coverage, partial claim and finalize writes carry the generation of
@@ -267,15 +277,23 @@ impl std::fmt::Debug for TaskCell {
 }
 
 impl TaskCell {
+    pub(super) fn proof_gate(&self, point: proof::ProofPoint) -> Option<Arc<proof::ProofBarrier>> {
+        self.proof_barrier
+            .lock()
+            .as_ref()
+            .filter(|gate| gate.point == point)
+            .cloned()
+    }
     fn new(record: TaskRecord, segments: Vec<SegmentState>) -> Arc<Self> {
-        let checkpoint_file = if record.progress_checkpoint.is_some() {
-            fs::OpenOptions::new()
-                .write(true)
-                .open(record.part_path())
-                .ok()
-        } else {
-            None
-        };
+        let checkpoint_file =
+            if record.state != TaskState::Completed && record.progress_checkpoint.is_some() {
+                fs::OpenOptions::new()
+                    .write(true)
+                    .open(record.part_path())
+                    .ok()
+            } else {
+                None
+            };
         let received: u64 = if record.state == TaskState::Completed {
             record.total_size.unwrap_or(0)
         } else {
@@ -287,6 +305,11 @@ impl TaskCell {
             segments: RwLock::new(segments),
             received: AtomicU64::new(received),
             active_requests: AtomicU32::new(0),
+            lanes: Arc::new(crate::net::lane::LaneTable::default()),
+            allocation_epochs: Mutex::new(Vec::new()),
+            storage_failure: Mutex::new(None),
+            uses_family_paths: AtomicBool::new(false),
+            proof_barrier: Mutex::new(None),
             generation: AtomicU64::new(0),
             persist_epoch: AtomicU64::new(0),
             speed: RwLock::new(SpeedMeter::default()),
@@ -312,6 +335,21 @@ impl TaskCell {
                 stale: generation,
                 current,
             })
+        }
+    }
+
+    pub(super) fn allocation_fence(&self, index: usize, epoch: u64) -> Result<()> {
+        if self
+            .allocation_epochs
+            .lock()
+            .get(index)
+            .copied()
+            .unwrap_or(0)
+            == epoch
+        {
+            Ok(())
+        } else {
+            Err(Error::Cancelled)
         }
     }
 
@@ -376,6 +414,8 @@ impl TaskCell {
             active_requests: self.active_requests.load(Ordering::Relaxed),
             error: record.error.clone(),
             transport: record.transport,
+            transport_summary: record.transport_summary.clone(),
+            paths: self.lanes.paths(),
             created_at: record.created_at,
             started_at: record.started_at,
             finished_at: record.finished_at,
@@ -602,6 +642,52 @@ impl SharedState {
         self.save_locked(&[cell], durable, generation)
     }
 
+    /// Called only after this range's writer has joined. The persistence mutex
+    /// prevents a concurrent save from re-publishing its uncommitted cursor.
+    /// The DB receipt, never live progress, is the handoff source.
+    pub(super) fn reclaim_range(
+        &self,
+        cell: &TaskCell,
+        generation: u64,
+        index: usize,
+    ) -> Result<u64> {
+        let _persistence = self.persistence.lock();
+        let stored = self
+            .store
+            .get_task(cell.id)?
+            .ok_or(Error::NotFound(cell.id))?;
+        let committed = self.store.get_segments(cell.id)?;
+        let record = cell.record.read();
+        let mut segments = cell.segments.write();
+        cell.fence(generation)?;
+        if stored.representation_bound != record.representation_bound {
+            return Err(Error::RemoteChanged);
+        }
+        let range = segments
+            .get_mut(index)
+            .ok_or_else(|| Error::Other("missing reclaimed range".into()))?;
+        let prefix = committed.get(index).filter(|s| {
+            stored.progress_checkpoint.is_some() && s.start == range.start && s.end == range.end
+        });
+        range.done = prefix.map_or(0, |s| s.done);
+        range.finished = prefix.is_some_and(|s| s.finished);
+        let mut epochs = cell.allocation_epochs.lock();
+        epochs[index] += 1;
+        let epoch = epochs[index];
+        range.allocation_epoch = epoch;
+        cell.lanes.allocation(
+            generation,
+            index,
+            epoch,
+            "reclaim-committed-prefix",
+            range.done,
+        );
+        cell.received
+            .store(segments.iter().map(|s| s.done).sum(), Ordering::Relaxed);
+        cell.bump_persist_epoch();
+        Ok(epoch)
+    }
+
     fn prepare_checkpoint(
         &self,
         cell: &TaskCell,
@@ -735,6 +821,15 @@ impl SharedState {
             let mut segments = Vec::with_capacity(ready.len());
             for snap in &ready {
                 let mut record = snap.record.clone();
+                let written: u64 = snap.segments.iter().map(|segment| segment.done).sum();
+                if written > 0 && record.finalization.is_none() {
+                    if let Some(gate) = snap
+                        .cell
+                        .proof_gate(proof::ProofPoint::AfterWriteBeforeSync)
+                    {
+                        gate.wait_sync(written);
+                    }
+                }
                 if let Err(error) = self.prepare_checkpoint(snap.cell, &mut record, &snap.segments)
                 {
                     for snap in &ready {
@@ -744,6 +839,16 @@ impl SharedState {
                 }
                 records.push(record);
                 segments.push((snap.cell.id, snap.segments.clone()));
+            }
+            for (snap, record) in ready.iter().zip(&records) {
+                if record.progress_checkpoint.is_some() {
+                    if let Some(gate) = snap
+                        .cell
+                        .proof_gate(proof::ProofPoint::AfterSyncBeforeTransaction)
+                    {
+                        gate.wait_sync(snap.segments.iter().map(|segment| segment.done).sum());
+                    }
+                }
             }
             if self.reject_advanced_checkpoint_store(&ready) {
                 for snap in &ready {
@@ -756,6 +861,30 @@ impl SharedState {
                     snap.cell.dirty.store(true, Ordering::Relaxed);
                 }
                 return Err(error);
+            }
+            for snap in &ready {
+                let epochs = snap.cell.allocation_epochs.lock();
+                for (index, range) in snap.segments.iter().enumerate() {
+                    if !epochs.is_empty() {
+                        snap.cell.lanes.allocation(
+                            snap.cell.generation.load(Ordering::Acquire),
+                            index,
+                            epochs.get(index).copied().unwrap_or(0),
+                            "checkpoint-committed",
+                            range.done,
+                        );
+                    }
+                }
+            }
+            for (snap, record) in ready.iter().zip(&records) {
+                if record.progress_checkpoint.is_some() {
+                    if let Some(gate) = snap
+                        .cell
+                        .proof_gate(proof::ProofPoint::TransactionCommittedBeforeAcknowledgment)
+                    {
+                        gate.wait_sync(snap.segments.iter().map(|segment| segment.done).sum());
+                    }
+                }
             }
             let moved = ready
                 .iter()
@@ -845,9 +974,9 @@ impl SharedState {
     ///
     /// `stage` receives a clone of the live record and returns the candidate
     /// to persist, or `None` to abort without touching anything. The
-    /// candidate is saved while holding the persistence mutex — the same
+    /// candidate is saved while holding the persistence mutex â€” the same
     /// mutex [`SharedState::persist`], [`SharedState::flush_dirty`] and
-    /// [`SharedState::flush_all`] hold for their whole snapshot+save — so no
+    /// [`SharedState::flush_all`] hold for their whole snapshot+save â€” so no
     /// concurrent flush or command persist can observe or durably write the
     /// candidate before its own save has succeeded. Only after the save
     /// returns Ok are the staged fields copied back into the live record,
@@ -940,6 +1069,21 @@ impl SharedState {
             }
             Err(e) => {
                 tracing::warn!("progress flush failed: {e}");
+                // A failed checkpoint is storage failure, not a dead route.
+                // S1 must drain both writers before publishing that error.
+                self.stop_family_writers_for_storage(&refs, &e);
+            }
+        }
+    }
+
+    fn stop_family_writers_for_storage(&self, cells: &[&TaskCell], error: &Error) {
+        for cell in cells {
+            if cell.uses_family_paths.load(Ordering::Acquire)
+                && cell.running.load(Ordering::Acquire)
+            {
+                *cell.storage_failure.lock() =
+                    Some((cell.generation.load(Ordering::Acquire), error.short()));
+                cell.token().cancel();
             }
         }
     }
@@ -951,6 +1095,7 @@ impl SharedState {
         let refs: Vec<&TaskCell> = cells.iter().map(|cell| cell.as_ref()).collect();
         if let Err(e) = self.save_locked(&refs, true, None) {
             tracing::error!("final flush failed: {e}");
+            self.stop_family_writers_for_storage(&refs, &e);
         }
     }
 }
@@ -1346,6 +1491,22 @@ impl Engine {
         self.state.totals()
     }
 
+    /// Local proof evidence only; not persisted or included in IPC snapshots.
+    #[doc(hidden)]
+    pub fn transport_open_evidence(&self, id: u64) -> Option<crate::net::lane::OpenEvidence> {
+        self.state.cell(id).map(|cell| cell.lanes.snapshot())
+    }
+
+    /// Arm one explicit proof barrier. Never armed by application code.
+    #[doc(hidden)]
+    pub fn install_proof_barrier(&self, id: u64, barrier: Arc<proof::ProofBarrier>) -> Result<()> {
+        let cell = self
+            .state
+            .cell(id)
+            .ok_or_else(|| Error::Other("proof task missing".into()))?;
+        *cell.proof_barrier.lock() = Some(barrier);
+        Ok(())
+    }
     pub fn task(&self, id: u64) -> Option<TaskSnapshot> {
         self.state.cell(id).map(|c| c.snapshot())
     }
@@ -2104,6 +2265,39 @@ mod tests {
         ));
         drop(file);
         engine.shutdown();
+    }
+
+    #[test]
+    fn completed_record_does_not_reinstall_checkpoint_handle() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut record = TaskRecord::new(
+            1,
+            "https://example.com/file",
+            dir.path(),
+            Some("file.bin".into()),
+        );
+        fs::write(record.part_path(), b"data").unwrap();
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(record.part_path())
+            .unwrap();
+        let mut segments = vec![SegmentState::new(0, 0, 3)];
+        segments[0].done = 4;
+        record
+            .prepare_progress_checkpoint(&segments, &file)
+            .unwrap();
+        assert!(record.progress_checkpoint.is_some());
+        drop(file);
+        // Paused records still need their backing handle for checkpoint sync.
+        record.state = TaskState::Paused;
+        let paused = TaskCell::new(record.clone(), segments.clone());
+        assert!(paused.checkpoint_file.lock().is_some());
+        drop(paused);
+        // Even a legacy/inconsistent Completed row with a surviving partial
+        // and receipt must not install a writer during startup.
+        record.state = TaskState::Completed;
+        let completed = TaskCell::new(record, segments);
+        assert!(completed.checkpoint_file.lock().is_none());
     }
 
     /// Usagi PR 3: a superseded run can neither claim the partial (swapping
