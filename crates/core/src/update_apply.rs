@@ -501,16 +501,29 @@ pub fn stage(
     stage_files(layout, &manifest.version, &inputs)
 }
 
-/// Attempts for one file's staging step when a transient
-/// `PermissionDenied` hits it: a real-time scanner on Windows can
-/// briefly hold a freshly written executable without share-read, so
-/// the opens that follow the write -- the source verification, the
-/// copy itself, the file sync, and the staged-copy verification --
-/// can fail until the scanner releases the file.
-const STAGE_FILE_ATTEMPTS: u32 = 5;
-/// Backoff between staging attempts, in milliseconds. Bounded and
-/// short: about 185 ms worst case per file.
-const STAGE_FILE_BACKOFF_MS: [u64; 4] = [10, 25, 50, 100];
+/// Attempts for the copy half of one file's staging step when a
+/// transient `PermissionDenied` hits it: a real-time scanner on
+/// Windows can hold a freshly written executable without share-read,
+/// so the opens that follow the write can fail until the scanner
+/// releases the file. The v1 window (5 attempts, about 185 ms) did
+/// not survive the hold on garen-pc: the same 13 update_apply tests
+/// still failed there with the denial naming the staged destination.
+const STAGE_COPY_ATTEMPTS: u32 = 8;
+/// Backoff between copy attempts, in milliseconds. Bounded: about
+/// 1.6 s worst case per file. Only a denied file burns budget; on
+/// Linux the first attempt succeeds, so Linux gates pay nothing.
+const STAGE_COPY_BACKOFF_MS: [u64; 7] = [10, 25, 50, 100, 200, 400, 800];
+
+/// Attempts for the finish half: the sync and the staged-copy
+/// verification. Same transient denial, same scanner hold -- but the
+/// staged bytes are already on disk, so this half NEVER deletes or
+/// rewrites the destination: it waits the hold out and re-opens the
+/// same file. Rewriting here would re-arm a fresh scanner hold on
+/// every attempt and the verify would keep colliding with it.
+const STAGE_FINISH_ATTEMPTS: u32 = 8;
+/// Backoff between finish attempts, in milliseconds. Bounded: about
+/// 3.2 s worst case per file.
+const STAGE_FINISH_BACKOFF_MS: [u64; 7] = [25, 50, 100, 200, 400, 800, 1600];
 
 /// Whether an error is a transient `PermissionDenied`: the only
 /// staging failure retried. Anything else fails at once, and a denial
@@ -523,28 +536,42 @@ fn is_transient_denied(error: &ApplyError) -> bool {
     )
 }
 
-/// Stage one file: verify the source, copy it, sync it, verify the
-/// staged copy. The whole step is retried on a transient
-/// `PermissionDenied`, because the scanner hold the classification
-/// names spans the source verification, the copy open, and the
-/// staged-copy verification alike; retrying only the copy would
-/// leave the same race standing at either verification.
+/// Stage one file in two halves, each retried on a transient
+/// `PermissionDenied`. The copy half verifies the source and copies
+/// it; the finish half syncs the staged copy and verifies it. The
+/// split is the fix for the v1 failure mode: v1 retried the whole
+/// step, deleting the partial destination and rewriting it on every
+/// attempt, so each attempt re-armed a fresh scanner hold and the
+/// verify kept colliding with it -- and while the scanner still held
+/// the file the delete and the re-create failed at once, burning all
+/// five attempts in about 185 ms without ever waiting the hold out.
+/// The finish half waits instead of rewriting: the staged bytes are
+/// already on disk, so it re-opens the same file until the hold
+/// clears. A hash or size mismatch still fails at once, as it must:
+/// only `PermissionDenied` is retried.
 fn stage_one_file(
     source: &Path,
     destination: &Path,
     expected: &FileEntry,
 ) -> Result<(), ApplyError> {
+    stage_copy(source, destination, expected)?;
+    stage_finish(destination, expected)
+}
+
+/// Copy half: verify the source, then copy it to the destination.
+/// Retried as a whole on a transient denial; a failed attempt may
+/// have left a partial destination behind, so it is cleared before
+/// retrying, where a rewrite is the point.
+fn stage_copy(source: &Path, destination: &Path, expected: &FileEntry) -> Result<(), ApplyError> {
     let mut attempt = 0u32;
     loop {
-        match stage_one_file_once(source, destination, expected) {
+        match stage_copy_once(source, destination, expected) {
             Ok(()) => return Ok(()),
             Err(error) => {
-                if is_transient_denied(&error) && attempt + 1 < STAGE_FILE_ATTEMPTS {
-                    // A failed attempt may have left a partial
-                    // destination behind; clear it before retrying.
+                if is_transient_denied(&error) && attempt + 1 < STAGE_COPY_ATTEMPTS {
                     let _ = fs::remove_file(destination);
                     std::thread::sleep(std::time::Duration::from_millis(
-                        STAGE_FILE_BACKOFF_MS[attempt as usize],
+                        STAGE_COPY_BACKOFF_MS[attempt as usize],
                     ));
                     attempt += 1;
                     continue;
@@ -555,13 +582,39 @@ fn stage_one_file(
     }
 }
 
-fn stage_one_file_once(
+fn stage_copy_once(
     source: &Path,
     destination: &Path,
     expected: &FileEntry,
 ) -> Result<(), ApplyError> {
     verify_file(source, expected)?;
-    copy_file_split(source, destination)?;
+    copy_file_split(source, destination)
+}
+
+/// Finish half: sync the staged copy and verify it. Retried as a
+/// whole on a transient denial, with NO delete and NO rewrite: the
+/// staged bytes are already on disk, so this half waits the scanner
+/// hold out and re-opens the same file.
+fn stage_finish(destination: &Path, expected: &FileEntry) -> Result<(), ApplyError> {
+    let mut attempt = 0u32;
+    loop {
+        match stage_finish_once(destination, expected) {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                if is_transient_denied(&error) && attempt + 1 < STAGE_FINISH_ATTEMPTS {
+                    std::thread::sleep(std::time::Duration::from_millis(
+                        STAGE_FINISH_BACKOFF_MS[attempt as usize],
+                    ));
+                    attempt += 1;
+                    continue;
+                }
+                return Err(error);
+            }
+        }
+    }
+}
+
+fn stage_finish_once(destination: &Path, expected: &FileEntry) -> Result<(), ApplyError> {
     sync_file(destination)?;
     verify_file(destination, expected)
 }
