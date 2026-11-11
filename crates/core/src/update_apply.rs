@@ -363,7 +363,19 @@ fn verify_file(path: &Path, entry: &FileEntry) -> Result<(), ApplyError> {
 }
 
 fn sync_file(path: &Path) -> Result<(), ApplyError> {
-    File::open(path)
+    // `File::sync_all` on Windows is `FlushFileBuffers`, which requires
+    // a handle opened with `GENERIC_WRITE`. `File::open` is read-only,
+    // so this call returns `ERROR_ACCESS_DENIED` (os error 5) on every
+    // attempt, for any extension. That denial is deterministic: it is
+    // not a sharing violation, and it is not a scanner hold a retry
+    // can outwait. A read-write open flushes immediately. Unix `fsync`
+    // accepts a read-only fd, which is why the same call passes on
+    // Linux. This matches `finalize::sync_namespace`, which also opens
+    // read-write before `sync_all`.
+    File::options()
+        .read(true)
+        .write(true)
+        .open(path)
         .and_then(|file| file.sync_all())
         .map_err(|e| io(path, e))
 }
@@ -515,11 +527,13 @@ const STAGE_COPY_ATTEMPTS: u32 = 8;
 const STAGE_COPY_BACKOFF_MS: [u64; 7] = [10, 25, 50, 100, 200, 400, 800];
 
 /// Attempts for the finish half: the sync and the staged-copy
-/// verification. Same transient denial, same scanner hold -- but the
-/// staged bytes are already on disk, so this half NEVER deletes or
-/// rewrites the destination: it waits the hold out and re-opens the
-/// same file. Rewriting here would re-arm a fresh scanner hold on
-/// every attempt and the verify would keep colliding with it.
+/// verification. A transient sharing denial can still happen while a
+/// scanner has the new file open. This half never deletes or rewrites:
+/// the staged bytes are already on disk, so it re-opens the same file.
+/// The garen-pc failure was not that hold. `sync_file` opened the
+/// staged file read-only, and Windows `FlushFileBuffers` rejects that
+/// handle with `ERROR_ACCESS_DENIED` on every attempt, so this window
+/// ran out deterministically. The sync open is read-write now.
 const STAGE_FINISH_ATTEMPTS: u32 = 8;
 /// Backoff between finish attempts, in milliseconds. Bounded: about
 /// 3.2 s worst case per file.
@@ -593,8 +607,9 @@ fn stage_copy_once(
 
 /// Finish half: sync the staged copy and verify it. Retried as a
 /// whole on a transient denial, with NO delete and NO rewrite: the
-/// staged bytes are already on disk, so this half waits the scanner
-/// hold out and re-opens the same file.
+/// staged bytes are already on disk, so this half re-opens the same
+/// file. The reopen is read-write; a read-only open cannot flush on
+/// Windows.
 fn stage_finish(destination: &Path, expected: &FileEntry) -> Result<(), ApplyError> {
     let mut attempt = 0u32;
     loop {
