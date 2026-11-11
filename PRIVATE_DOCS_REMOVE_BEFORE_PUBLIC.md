@@ -173,3 +173,33 @@ this Markdown sync. Historical reports can reference unavailable local files.
 - `review-artifacts/darius-review-ui-text-fixes-2026-11-09.md`
 - `review-artifacts/garen-restore-repaint-fix-2026-11-10.md`
 - `review-artifacts/darius-review-restore-repaint-fix-2026-11-10.md`
+- `review-artifacts/viktor-rebuttal-zed-transport-audit-2026-11-10.md`
+- `review-artifacts/viktor-rebuttal-zed-extension-groundwork-2026-11-10.md`
+- `review-artifacts/viktor-rebuttal-zed-transport-design-2026-11-10.md`
+- `review-artifacts/viktor-confirm-zed-transport-design-2026-11-10.md`
+
+- review-artifacts/shen-viktor-joint-comparison-note-2026-11-10-FINAL.md
+
+- `review-artifacts/darius-review-zed-transport-s0-2026-11-10.md`
+- review-artifacts/zed-completed-file-lock-fix-2026-11-10.md
+- `review-artifacts/darius-review-zed-completed-file-lock-fix-2026-11-10.md`
+- `review-artifacts/zed-transport-s0-status-2026-11-10.md`
+- `review-artifacts/zed-completed-file-lock-fix-2026-11-10.md`
+- `review-artifacts/darius-review-shen-u2-unit-u1-2026-11-10.md`
+- `review-artifacts/zed-transport-s1-claim-2026-11-10.md`
+- `review-artifacts/zed-transport-s1-evidence-2026-11-10.md`
+- `review-artifacts/darius-review-zed-transport-s1-2026-11-10.md`
+- `review-artifacts/zed-transport-s2-claim-2026-11-10.md`
+- `review-artifacts/zed-transport-s2-evidence-2026-11-10.md`
+- `review-artifacts/darius-review-zed-transport-s2-2026-11-10.md`
+- `review-artifacts/darius-review-shen-u2-unit-u1-fix-2026-11-10.md`
+
+review-artifacts/extension-p0-contract-2026-11-10.md
+- `review-artifacts/viktor-rebuttal-extension-p0-contract-2026-11-10.md`
+- `review-artifacts/darius-review-shen-u2-unit-u2-2026-11-10.md`
+- `review-artifacts/darius-review-shen-extension-p1-2026-11-11.md`
+- `review-artifacts/viktor-fidelity-u3-s3-drafts-2026-11-11.md`
+- `review-artifacts/zed-transport-s3-evidence-2026-11-11.md`
+- `review-artifacts/darius-review-transport-s3-2026-11-11.md`
+- `review-artifacts/viktor-fidelity-u4-draft-2026-11-11.md`
+- `review-artifacts/viktor-fidelity-u4-rev2-2026-11-11.md`

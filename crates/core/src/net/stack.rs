@@ -20,7 +20,7 @@ use crate::error::{Error, Result};
 use crate::net::altsvc::{origin_key, AltSvcEntry, AltSvcStore};
 use crate::net::gauge::{EngineConnections, ProtocolGauge};
 use crate::net::h3::{H3Pool, H3Response};
-use crate::net::http12::Http12Client;
+use crate::net::http12::{Family, Http12Client};
 use crate::net::{self};
 use crate::store::records::TransportKind;
 use crate::util;
@@ -58,6 +58,8 @@ impl NetSettings {
 /// One HTTP request description (used for both transports).
 #[derive(Clone, Debug)]
 pub struct RequestSpec {
+    /// Frozen family route. IPv6 dispatch always precedes H3 selection.
+    pub family_route: Option<FamilyRoute>,
     pub url: String,
     pub method: Method,
     /// `(start, end_inclusive)`; `None` end means "to the end of the file".
@@ -70,6 +72,7 @@ pub struct RequestSpec {
 impl RequestSpec {
     pub fn get(url: &str) -> Self {
         RequestSpec {
+            family_route: None,
             url: url.to_string(),
             method: Method::GET,
             range: None,
@@ -100,7 +103,23 @@ impl RequestSpec {
             .push((name.to_string(), value.to_string()));
         self
     }
+
+    pub(crate) fn with_family_route(mut self, route: Option<FamilyRoute>) -> Self {
+        self.family_route = route;
+        self
+    }
 }
+
+#[derive(Clone, Debug)]
+pub struct FamilyRoute {
+    pub family: Family,
+    client: Http12Client,
+    /// Frozen endpoint and pool for this task route; None freezes Http12.
+    h3: Option<(Arc<H3Pool>, AltSvcEntry)>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct FamilyPaths(pub [FamilyRoute; 2]);
 
 /// What a probe learned about a URL.
 #[derive(Clone, Debug)]
@@ -231,6 +250,8 @@ impl std::fmt::Debug for Body {
 /// A successfully issued request (any status; check [`Opened::is_success`]).
 #[derive(Debug)]
 pub struct Opened {
+    /// Peer of this response; observation only, never a family pin.
+    pub remote_addr: Option<std::net::SocketAddr>,
     pub status: u16,
     pub headers: HeaderMap,
     pub transport: TransportKind,
@@ -267,7 +288,10 @@ impl Opened {
 }
 
 struct Inner {
+    h2_experiment: RwLock<Option<FamilyPaths>>,
+    h2_experiment_task: Arc<tokio::sync::Mutex<()>>,
     http: RwLock<Http12Client>,
+    test_roots: RwLock<Vec<Vec<u8>>>,
     h3: RwLock<Option<Arc<H3Pool>>>,
     alt_svc: Arc<dyn AltSvcStore>,
     settings: RwLock<NetSettings>,
@@ -355,7 +379,10 @@ impl NetStack {
         };
         Ok(NetStack {
             inner: Arc::new(Inner {
+                h2_experiment: RwLock::new(None),
+                h2_experiment_task: Arc::new(tokio::sync::Mutex::new(())),
                 http: RwLock::new(http),
+                test_roots: RwLock::new(Vec::new()),
                 h3: RwLock::new(h3),
                 alt_svc,
                 settings: RwLock::new(net_settings),
@@ -397,7 +424,83 @@ impl NetStack {
         self.inner
             .http
             .write()
-            .install_extra_root_der(&settings, der)
+            .install_extra_root_der(&settings, der)?;
+        *self.inner.test_roots.write() = vec![der.to_vec()];
+        Ok(())
+    }
+
+    pub(crate) fn family_paths(&self, url: &str, pref: TransportPref) -> Result<FamilyPaths> {
+        let parsed = validate(url)?;
+        let h3 = self
+            .h3_target(&parsed, self.effective_pref(pref))
+            .and_then(|entry| self.inner.h3.read().clone().map(|pool| (pool, entry)));
+        let settings = self.settings();
+        let roots = self.inner.test_roots.read();
+        let roots: Vec<_> = roots.iter().map(Vec::as_slice).collect();
+        // Two builds, hence two connectors and pools. Clones below retain only
+        // their own family's configuration throughout this task attempt.
+        Ok(FamilyPaths([
+            FamilyRoute {
+                family: Family::V4,
+                h3,
+                client: Http12Client::family(&settings, &roots, Family::V4)?,
+            },
+            FamilyRoute {
+                family: Family::V6,
+                h3: None,
+                client: Http12Client::family(&settings, &roots, Family::V6)?,
+            },
+        ]))
+    }
+
+    /// Explicit S3 local-proof adapter, never enabled by settings or application
+    /// code. Use an isolated engine with H3 and proxy disabled. The experiment
+    /// keeps ONE family path and permits two requests, one per independent pool.
+    /// This is neither a production multi-session policy nor a socket census.
+    #[doc(hidden)]
+    pub fn install_h2_experiment(&self, family: Family) -> Result<()> {
+        let settings = self.settings();
+        if settings.use_system_proxy || settings.http3_enabled {
+            return Err(Error::Unsupported(
+                "H2 experiment requires direct Http12-only engine".into(),
+            ));
+        }
+        let mut experiment = self.inner.h2_experiment.write();
+        if experiment.is_some() {
+            return Err(Error::Unsupported(
+                "H2 experiment family is immutable".into(),
+            ));
+        }
+        *experiment = Some(self.build_h2_experiment_paths(family)?);
+        Ok(())
+    }
+
+    pub(crate) async fn h2_experiment_lease(
+        &self,
+    ) -> Option<(FamilyPaths, tokio::sync::OwnedMutexGuard<()>)> {
+        let paths = self.inner.h2_experiment.read().clone()?;
+        // One experimental transfer per engine. The existing queue/per-origin
+        // task limits still apply on top; no cross-task dial policy is invented.
+        let lease = self.inner.h2_experiment_task.clone().lock_owned().await;
+        Some((paths, lease))
+    }
+
+    fn build_h2_experiment_paths(&self, family: Family) -> Result<FamilyPaths> {
+        let settings = self.settings();
+        if settings.use_system_proxy || settings.http3_enabled {
+            return Err(Error::Unsupported("H2 experiment settings changed".into()));
+        }
+        let roots = self.inner.test_roots.read();
+        let roots: Vec<_> = roots.iter().map(Vec::as_slice).collect();
+        let build = || -> Result<FamilyRoute> {
+            Ok(FamilyRoute {
+                family,
+                h3: None,
+                client: Http12Client::h2_experiment(&settings, &roots, family)?,
+            })
+        };
+        // Two BUILDS. Cloning here would silently collapse to one session.
+        Ok(FamilyPaths([build()?, build()?]))
     }
 
     /// Hold the next tail flush until [`TailFlushGate::release`].
@@ -438,6 +541,7 @@ impl NetStack {
     pub fn update_settings(&self, settings: &Settings) -> Result<()> {
         let next = NetSettings::from_settings(settings);
         self.inner.http.write().rebuild(&next)?;
+        self.inner.test_roots.write().clear();
         {
             let mut slot = self.inner.h3.write();
             if next.http3_enabled && slot.is_none() {
@@ -467,6 +571,24 @@ impl NetStack {
         let parsed = validate(url)?;
         let effective = self.effective_pref(pref);
 
+        let experiment = self.inner.h2_experiment.read().clone();
+        if let Some(paths) = experiment {
+            let settings = self.settings();
+            if settings.use_system_proxy
+                || settings.http3_enabled
+                || effective == TransportPref::Http3Only
+            {
+                return Err(Error::Unsupported(
+                    "H2 experiment settings/policy ineligible".into(),
+                ));
+            }
+            // Metadata uses the first of the SAME two pools: no third client,
+            // Happy Eyeballs family change or H1 observation inside the proof.
+            return self
+                .probe_http12_client(&parsed, paths.0[0].client.clone())
+                .await;
+        }
+
         if let Some(entry) = self.h3_target(&parsed, effective) {
             match self.probe_h3(&parsed, &entry).await {
                 Ok(info) => {
@@ -475,7 +597,9 @@ impl NetStack {
                 }
                 Err(e) => {
                     self.record_h3_failure(&entry.origin);
-                    if effective == TransportPref::Http3Only {
+                    if effective == TransportPref::Http3Only
+                        || matches!(e, Error::Tls(_) | Error::RemoteChanged)
+                    {
                         return Err(e);
                     }
                     tracing::info!(
@@ -486,11 +610,20 @@ impl NetStack {
             }
         }
 
+        if effective == TransportPref::Http3Only {
+            return Err(Error::Unsupported(
+                "HTTP/3-only task has no eligible QUIC endpoint".into(),
+            ));
+        }
         self.probe_http12(&parsed).await
     }
 
     async fn probe_http12(&self, url: &Url) -> Result<ProbeInfo> {
         let client = self.inner.http.read().clone();
+        self.probe_http12_client(url, client).await
+    }
+
+    async fn probe_http12_client(&self, url: &Url, client: Http12Client) -> Result<ProbeInfo> {
         let settings = self.settings();
         let cap = settings
             .connect_timeout
@@ -653,14 +786,71 @@ impl NetStack {
 
     // ---------------------------------------------------------------- open
 
+    /// Observe a segment open without changing transport selection or I5.
+    pub(crate) async fn open_observed(
+        &self,
+        spec: &RequestSpec,
+        pref: TransportPref,
+        table: &Arc<crate::net::lane::LaneTable>,
+        task: u64,
+        generation: u64,
+        segment: usize,
+    ) -> Result<Opened> {
+        use crate::net::lane::{OpenObservation, OpenOutcome};
+        let mut attempt = table.begin(OpenObservation {
+            task,
+            generation,
+            segment,
+            range: spec.range,
+            preference: pref,
+            requested_family: spec.family_route.as_ref().map(|r| r.family),
+            outcome: OpenOutcome::Pending,
+            failure: None,
+            open_to_headers: None,
+            observed_family: None,
+            protocol: None,
+        });
+        let result = self.open(spec, pref).await;
+        match &result {
+            Ok(opened) => attempt.headers(opened.transport, opened.remote_addr),
+            Err(error) => attempt.failed(error),
+        }
+        result
+    }
     /// Open a byte range for transfer.
     pub async fn open(&self, spec: &RequestSpec, pref: TransportPref) -> Result<Opened> {
         let parsed = validate(&spec.url)?;
+        if let Some(route) = &spec.family_route {
+            // IPv6 dispatch never enters H3. IPv4 uses only the endpoint frozen
+            // before admission, even if a later response advertises another port.
+            if let Some((pool, entry)) = &route.h3 {
+                match self.h3_exchange(pool, spec.clone(), entry).await {
+                    Ok((response, final_url)) => {
+                        self.record_h3_success(&entry.origin);
+                        self.learn_alt_svc_headers(&response.headers, &final_url);
+                        return Ok(opened_from_h3(response, final_url));
+                    }
+                    Err(e) => {
+                        self.record_h3_failure(&entry.origin);
+                        if matches!(e, Error::Tls(_) | Error::RemoteChanged) {
+                            return Err(e);
+                        }
+                    }
+                }
+            }
+            let response = route.client.send(spec).await?;
+            self.learn_alt_svc_headers(response.headers(), response.url().as_str());
+            return Ok(opened_from_http12(response));
+        }
         let effective = self.effective_pref(pref);
 
         if let Some(entry) = self.h3_target(&parsed, effective) {
-            let pool = self.h3_pool()?;
-            match self.h3_exchange(&pool, spec.clone(), &entry).await {
+            let result = async {
+                let pool = self.h3_pool()?;
+                self.h3_exchange(&pool, spec.clone(), &entry).await
+            }
+            .await;
+            match result {
                 Ok((response, final_url)) => {
                     self.record_h3_success(&entry.origin);
                     self.learn_alt_svc_headers(&response.headers, &final_url);
@@ -668,7 +858,9 @@ impl NetStack {
                 }
                 Err(e) => {
                     self.record_h3_failure(&entry.origin);
-                    if effective == TransportPref::Http3Only {
+                    if effective == TransportPref::Http3Only
+                        || matches!(e, Error::Tls(_) | Error::RemoteChanged)
+                    {
                         return Err(e);
                     }
                     tracing::info!(
@@ -679,32 +871,19 @@ impl NetStack {
             }
         }
 
+        if effective == TransportPref::Http3Only {
+            return Err(Error::Unsupported(
+                "HTTP/3-only task has no eligible QUIC endpoint".into(),
+            ));
+        }
         self.open_http12(spec).await
     }
 
     async fn open_http12(&self, spec: &RequestSpec) -> Result<Opened> {
         let client = self.inner.http.read().clone();
         let response = client.send(spec).await?;
-        let status = response.status().as_u16();
-        let headers = response.headers().clone();
-        let final_url = response.url().to_string();
-        let transport = net::transport_from_version(response.version());
-        self.learn_alt_svc_headers(&headers, &final_url);
-
-        let body = if (200..300).contains(&status) {
-            Body::H12(Box::pin(response.bytes_stream()))
-        } else {
-            drop(response);
-            Body::Empty
-        };
-
-        Ok(Opened {
-            status,
-            headers,
-            transport,
-            final_url,
-            body,
-        })
+        self.learn_alt_svc_headers(response.headers(), response.url().as_str());
+        Ok(opened_from_http12(response))
     }
 
     // ---------------------------------------------------------------- h3 plumbing
@@ -716,16 +895,17 @@ impl NetStack {
             .clone()
             .ok_or_else(|| Error::Http3("the QUIC stack is disabled in settings".to_string()))
     }
-
-    fn effective_pref(&self, pref: TransportPref) -> TransportPref {
+    pub(crate) fn effective_pref(&self, pref: TransportPref) -> TransportPref {
         let settings = self.inner.settings.read();
-        if !settings.http3_enabled {
-            return TransportPref::NoHttp3;
-        }
-        if pref == TransportPref::Auto {
+        let resolved = if pref == TransportPref::Auto {
             settings.default_pref
         } else {
             pref
+        };
+        if !settings.http3_enabled && resolved != TransportPref::Http3Only {
+            TransportPref::NoHttp3
+        } else {
+            resolved
         }
     }
 
@@ -742,11 +922,16 @@ impl NetStack {
             return None;
         }
         let settings = self.inner.settings.read();
+        if !settings.http3_enabled {
+            return None;
+        }
         let https_port = url.port_or_known_default().unwrap_or(443);
         let key = origin_key(&host, https_port);
 
         if let Some(entry) = self.inner.alt_svc.get(&key) {
-            if entry.is_valid(util::now_millis(), settings.alt_svc_max_age.as_secs()) {
+            if entry.host.eq_ignore_ascii_case(&host)
+                && entry.is_valid(util::now_millis(), settings.alt_svc_max_age.as_secs())
+            {
                 return Some(entry);
             }
         }
@@ -779,11 +964,11 @@ impl NetStack {
         entry: &AltSvcEntry,
     ) -> Result<(H3Response, String)> {
         let max_redirects = self.inner.settings.read().max_redirects;
-        let mut spec = rewrite_for_h3(spec, entry);
+        let mut spec = spec;
         let mut current = spec.url.clone();
 
         for _ in 0..=max_redirects {
-            let mut response = pool.request(&spec).await?;
+            let mut response = pool.request_at(&spec, &entry.host, entry.port).await?;
             if !response.status.is_redirection() {
                 return Ok((response, current));
             }
@@ -795,27 +980,11 @@ impl NetStack {
             let next = Url::parse(&current)?.join(&location)?;
             let next = validate(next.as_str())?;
 
-            let host = next
-                .host_str()
-                .ok_or_else(|| Error::InvalidUrl("redirect target has no host".into()))?
-                .to_ascii_lowercase();
-            let port = next.port_or_known_default().unwrap_or(443);
-            let key = origin_key(&host, port);
-            let known = self
-                .inner
-                .alt_svc
-                .get(&key)
-                .map(|e| {
-                    e.is_valid(
-                        util::now_millis(),
-                        self.inner.settings.read().alt_svc_max_age.as_secs(),
-                    )
-                })
-                .unwrap_or(false);
-            if !known && host != entry.host {
-                return Err(Error::Http3(format!(
-                    "redirect to `{host}` which has no known HTTP/3 endpoint"
-                )));
+            // An endpoint is authenticated for this logical host only. An
+            // actual origin redirect is identity change, never an Alt-Svc hop.
+            let original = Url::parse(&spec.url)?;
+            if next.origin() != original.origin() {
+                return Err(Error::RemoteChanged);
             }
             spec.url = next.to_string();
             current = next.to_string();
@@ -848,19 +1017,29 @@ impl NetStack {
     }
 }
 
-/// Rewrite a spec so it targets the QUIC port we learned about.
-fn rewrite_for_h3(mut spec: RequestSpec, entry: &AltSvcEntry) -> RequestSpec {
-    if let Ok(mut url) = Url::parse(&spec.url) {
-        let current_port = url.port_or_known_default().unwrap_or(443);
-        if entry.port != current_port {
-            let _ = url.set_port(Some(entry.port));
-            spec.url = url.to_string();
-        }
+fn opened_from_http12(response: reqwest::Response) -> Opened {
+    let remote_addr = response.remote_addr();
+    let status = response.status().as_u16();
+    let headers = response.headers().clone();
+    let final_url = response.url().to_string();
+    let transport = net::transport_from_version(response.version());
+    let body = if (200..300).contains(&status) {
+        Body::H12(Box::pin(response.bytes_stream()))
+    } else {
+        Body::Empty
+    };
+    Opened {
+        remote_addr,
+        status,
+        headers,
+        transport,
+        final_url,
+        body,
     }
-    spec
 }
 
 fn opened_from_h3(mut response: H3Response, final_url: String) -> Opened {
+    let remote_addr = Some(response.remote_addr);
     let status = response.status.as_u16();
     let headers = response.headers.clone();
     let body = if (200..300).contains(&status) {
@@ -870,6 +1049,7 @@ fn opened_from_h3(mut response: H3Response, final_url: String) -> Opened {
         Body::Empty
     };
     Opened {
+        remote_addr,
         status,
         headers,
         transport: TransportKind::Http3,
@@ -974,13 +1154,6 @@ mod tests {
     }
 
     #[test]
-    fn rewrites_the_quic_port() {
-        let entry = AltSvcEntry::new("cdn.example", 8443, 60);
-        let spec = rewrite_for_h3(RequestSpec::get("https://cdn.example/f.bin"), &entry);
-        assert_eq!(spec.url, "https://cdn.example:8443/f.bin");
-    }
-
-    #[test]
     fn engine_connection_snapshot_stays_unavailable() {
         let stack = stack();
         assert!(stack.engine_connections().active().is_none());
@@ -990,6 +1163,28 @@ mod tests {
         };
         stack.update_settings(&settings).unwrap();
         assert!(stack.engine_connections().active().is_none());
+    }
+
+    #[test]
+    fn unavailable_h3_pool_keeps_both_http12_family_routes() {
+        let stack = NetStack::new(
+            &Settings {
+                use_system_proxy: false,
+                ..Settings::default()
+            },
+            Arc::new(MemAltSvc::new()),
+        )
+        .unwrap();
+        stack
+            .alt_svc_store()
+            .put(AltSvcEntry::new("cdn.example", 443, 3600));
+        *stack.inner.h3.write() = None;
+        let paths = stack
+            .family_paths("https://cdn.example/f", TransportPref::Auto)
+            .unwrap();
+        assert!(paths.0.iter().all(|route| route.h3.is_none()));
+        assert_eq!(paths.0[0].family, Family::V4);
+        assert_eq!(paths.0[1].family, Family::V6);
     }
 
     #[test]
