@@ -584,3 +584,94 @@ fn copy_failure_names_the_side_that_cannot_open() {
         ApplyError::Io { ref path, .. } if *path == blocked
     ));
 }
+
+#[test]
+fn a_revoked_signer_is_not_staged_and_the_live_build_stays() {
+    let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+    let key = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+    let mut public_key = [0u8; 32];
+    public_key.copy_from_slice(key.public_key().as_ref());
+    let root = TrustRoot {
+        public_key,
+        pin: sha(&public_key),
+    };
+    let recovery_pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+    let recovery_key = Ed25519KeyPair::from_pkcs8(recovery_pkcs8.as_ref()).unwrap();
+    let mut recovery_public = [0u8; 32];
+    recovery_public.copy_from_slice(recovery_key.public_key().as_ref());
+    let recovery = Ed25519Identity::from_public_key(recovery_public);
+    let issued = NOW - 60;
+    let mut manifest = Manifest {
+        version: "0.2.0".to_owned(),
+        manifest_epoch: 7,
+        issued_at: issued,
+        valid_until: issued + 7 * 86_400,
+        files: NEW_FILES
+            .iter()
+            .map(|(rel, bytes)| ManifestFile {
+                path: (*rel).to_owned(),
+                sha256: sha(bytes),
+                size: bytes.len() as u64,
+            })
+            .collect(),
+        min_version: "0.1.0".to_owned(),
+        urls: vec!["https://127.0.0.1:9/payload.zip".to_owned()],
+        signatures: Vec::new(),
+    };
+    let signature = key.sign(&manifest.canonical_bytes());
+    manifest.signatures = vec![crate::update_manifest::ManifestSignature {
+        key_id: root.pin.clone(),
+        signature: hex::encode(signature.as_ref()),
+    }];
+    let verified = manifest
+        .verify(
+            &root,
+            &VerifyContext {
+                now_unix: NOW,
+                last_seen_epoch: 6,
+                installed_version: "0.1.0",
+            },
+        )
+        .unwrap();
+    let mut trust =
+        ClientTrust::bootstrap(Ed25519Identity::from_pinning(root.public_key, &root.pin).unwrap())
+            .unwrap();
+    let canonical = format!(
+        "{{\"issued_at\":{issued},\"key_id\":\"{}\",\"kind\":\"revocation\"}}",
+        root.pin
+    );
+    let revocation_sig = hex::encode(recovery_key.sign(canonical.as_bytes()).as_ref());
+    let revocation = format!(
+        "{{\"issued_at\":{issued},\"key_id\":\"{}\",\"kind\":\"revocation\",\"signatures\":[{{\"key_id\":\"{}\",\"signature\":\"{revocation_sig}\"}}]}}",
+        root.pin,
+        recovery.pin()
+    );
+    trust
+        .accept_revocation(revocation.as_bytes(), NOW, &recovery)
+        .unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let layout = fixture(dir.path());
+    let src = dir.path().join("extracted");
+    write_tree(&src, NEW_FILES);
+    let files: Vec<VerifiedFile> = NEW_FILES
+        .iter()
+        .map(|(rel, bytes)| VerifiedFile {
+            path: (*rel).to_owned(),
+            absolute: join_rel(&src, rel),
+            sha256: sha(bytes),
+            size: bytes.len() as u64,
+        })
+        .collect();
+    let payload = VerifiedPayload {
+        manifest: verified,
+        archive_sha256: sha(b"archive"),
+        files,
+    };
+    assert!(matches!(
+        stage(&layout, &payload, &trust, NOW),
+        Err(ApplyError::StagingRefused(_))
+    ));
+    assert_live(&layout, OLD_FILES);
+    assert!(staged_candidate(&layout).unwrap().is_none());
+}

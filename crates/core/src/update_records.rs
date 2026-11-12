@@ -1129,3 +1129,7 @@ fn push_json_string(out: &mut String, value: &str) {
     let encoded = serde_json::to_string(value).expect("serializing a string cannot fail");
     out.push_str(&encoded);
 }
+
+#[cfg(test)]
+#[path = "update_records_tests.rs"]
+mod tests;
