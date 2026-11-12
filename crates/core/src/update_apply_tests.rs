@@ -8,6 +8,7 @@ use ring::signature::{Ed25519KeyPair, KeyPair as _};
 
 use crate::update_fetch::VerifiedFile;
 use crate::update_manifest::{Manifest, ManifestFile, TrustRoot, VerifyContext};
+use crate::update_records::{ClientTrust, Ed25519Identity};
 
 const NOW: i64 = 1_700_100_000;
 
@@ -150,7 +151,7 @@ fn prepared_record_carries_version_hashes_and_targets_before_any_rename() {
     let dir = tempfile::tempdir().unwrap();
     let layout = fixture(dir.path());
     stage_set(&layout, dir.path(), "0.2.0", NEW_FILES);
-    let err = apply_staged_at(&layout, Some(FailPoint::AfterPrepared)).unwrap_err();
+    let err = apply_staged_at(&layout, Some(FailPoint::AfterPrepared), None).unwrap_err();
     assert!(matches!(err, ApplyError::FaultInjected));
 
     let journal = current_journal(&layout).unwrap().unwrap();
@@ -173,7 +174,7 @@ fn kill_after_prepared_discards_the_journal_and_keeps_the_old_build() {
     let dir = tempfile::tempdir().unwrap();
     let layout = fixture(dir.path());
     stage_set(&layout, dir.path(), "0.2.0", NEW_FILES);
-    let _ = apply_staged_at(&layout, Some(FailPoint::AfterPrepared));
+    let _ = apply_staged_at(&layout, Some(FailPoint::AfterPrepared), None);
 
     let report = recover_updater(&layout, NOW).unwrap();
     assert_eq!(
@@ -232,7 +233,7 @@ fn kill_after_old_renamed_completes_forward_when_hashes_verify() {
     let dir = tempfile::tempdir().unwrap();
     let layout = fixture(dir.path());
     stage_set(&layout, dir.path(), "0.2.0", NEW_FILES);
-    let _ = apply_staged_at(&layout, Some(FailPoint::AfterOldRenamed));
+    let _ = apply_staged_at(&layout, Some(FailPoint::AfterOldRenamed), None);
     assert_eq!(
         current_journal(&layout).unwrap().unwrap().step,
         Step::OldRenamed
@@ -268,7 +269,7 @@ fn kill_after_old_renamed_rolls_back_when_the_staged_candidate_is_corrupt() {
     let dir = tempfile::tempdir().unwrap();
     let layout = fixture(dir.path());
     stage_set(&layout, dir.path(), "0.2.0", NEW_FILES);
-    let _ = apply_staged_at(&layout, Some(FailPoint::AfterOldRenamed));
+    let _ = apply_staged_at(&layout, Some(FailPoint::AfterOldRenamed), None);
     fs::write(layout.staged_file(CLI_PATH), b"corrupted cli").unwrap();
 
     let report = recover_updater(&layout, NOW).unwrap();
@@ -297,7 +298,7 @@ fn kill_during_cli_move_and_during_asset_moves_complete_forward() {
         let dir = tempfile::tempdir().unwrap();
         let layout = fixture(dir.path());
         stage_set(&layout, dir.path(), "0.2.0", NEW_FILES);
-        let _ = apply_staged_at(&layout, Some(fail));
+        let _ = apply_staged_at(&layout, Some(fail), None);
         let report = recover_updater(&layout, NOW).unwrap();
         assert_eq!(
             report.outcome,
@@ -315,7 +316,7 @@ fn kill_after_new_staged_awaits_the_first_start_receipt() {
     let dir = tempfile::tempdir().unwrap();
     let layout = fixture(dir.path());
     stage_set(&layout, dir.path(), "0.2.0", NEW_FILES);
-    let _ = apply_staged_at(&layout, Some(FailPoint::AfterNewStaged));
+    let _ = apply_staged_at(&layout, Some(FailPoint::AfterNewStaged), None);
 
     let report = recover_updater(&layout, NOW).unwrap();
     assert_eq!(
@@ -503,7 +504,11 @@ fn stage_adapter_accepts_a_verified_payload_and_refuses_a_set_mismatch() {
         archive_sha256: sha(b"archive"),
         files: files.clone(),
     };
-    let candidate = stage(&layout, &payload).unwrap();
+    let client_trust = ClientTrust::bootstrap(
+        Ed25519Identity::from_pinning(trust.public_key, &trust.pin).unwrap(),
+    )
+    .unwrap();
+    let candidate = stage(&layout, &payload, &client_trust, NOW).unwrap();
     assert_eq!(candidate.version, "0.2.0");
     assert_live(&layout, OLD_FILES);
 
@@ -519,7 +524,7 @@ fn stage_adapter_accepts_a_verified_payload_and_refuses_a_set_mismatch() {
         files: short,
     };
     assert!(matches!(
-        stage(&layout2, &payload2),
+        stage(&layout2, &payload2, &client_trust, NOW),
         Err(ApplyError::SetMismatch(_))
     ));
     assert!(staged_candidate(&layout2).unwrap().is_none());
