@@ -3,9 +3,12 @@
 //! Uses the same `usagi` engine as Universal Download Manager's desktop
 //! app. Commands download/probe URLs, import lists, inspect or change tasks,
 //! update supported settings and report local diagnostics. No telemetry,
-//! administrator rights, service or update check is involved. `update pin`
-//! only prints the compiled publisher fingerprint; it downloads, stages
-//! and installs nothing.
+//! administrator rights or service is involved. The `update` commands are
+//! the updater surface: `update pin` only prints the compiled publisher
+//! fingerprint; `update checks on|off` writes the checks-enabled flag
+//! file and opens no socket; `update check` is the manual update check
+//! (it fetches and stages only when checks are on, and installs
+//! nothing). There is no automatic, scheduled or background check.
 //!
 //! This process opens its own engine/store; it does not control a running
 //! GUI through IPC. Exit the GUI from the tray before using its database,
@@ -43,6 +46,7 @@ use usagi::net::stack::NetStack;
 use usagi::net::{tls, MemAltSvc};
 use usagi::paths::Paths;
 use usagi::store::{Store, TaskState};
+use usagi::update_apply::InstallLayout;
 use usagi::util;
 
 #[derive(Parser)]
@@ -236,6 +240,26 @@ enum UpdateCommand {
     /// band against the fingerprint published in the signed release notes.
     /// No network activity; nothing is downloaded, staged or installed.
     Pin,
+    /// Turn update checks on or off: writes the checks-enabled flag file
+    /// on the install base. No network activity either way; enabling only
+    /// permits a later manual `update check` to use the network.
+    Checks {
+        /// `on` permits manual update checks; `off` disables them.
+        #[arg(value_enum)]
+        state: ChecksArg,
+    },
+    /// Check for an update now. With checks off this reports that checks
+    /// are disabled and opens no socket. With checks on it fetches the
+    /// signed manifest from the two release hosts, verifies it, downloads
+    /// the payload and stages it. Nothing is installed; applying a staged
+    /// update is a separate, explicit action.
+    Check,
+}
+
+#[derive(ValueEnum, Clone, Copy, Debug)]
+enum ChecksArg {
+    On,
+    Off,
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -283,7 +307,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Settings(args) => cmd_settings(&cli, args),
-        Command::Update(args) => cmd_update(args),
+        Command::Update(args) => cmd_update(args).await,
         Command::Doctor => cmd_doctor(&cli),
     }
 }
@@ -581,9 +605,52 @@ fn cmd_settings(cli: &Cli, args: SettingsArgs) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn cmd_update(args: UpdateArgs) -> Result<ExitCode> {
+async fn cmd_update(args: UpdateArgs) -> Result<ExitCode> {
     match args.command {
         UpdateCommand::Pin => cmd_update_pin(),
+        UpdateCommand::Checks { state } => cmd_update_checks(state),
+        UpdateCommand::Check => cmd_update_check().await,
+    }
+}
+
+/// The install layout for this process: updater state lives under the
+/// install directory (design sections 2.4/2.5), which is where the
+/// running `udm-cli` executable sits. This is not the data directory.
+fn install_layout() -> Result<InstallLayout> {
+    let paths = Paths::discover()?;
+    let exe_dir = paths.exe_dir.ok_or_else(|| {
+        usagi::Error::Other(
+            "cannot determine the install directory from the executable path".into(),
+        )
+    })?;
+    Ok(InstallLayout::new(exe_dir))
+}
+
+fn cmd_update_checks(state: ChecksArg) -> Result<ExitCode> {
+    let layout = install_layout()?;
+    let on = matches!(state, ChecksArg::On);
+    usagi::update_check::set_checks_enabled(&layout, on)?;
+    println!("update checks {}", if on { "on" } else { "off" });
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn cmd_update_check() -> Result<ExitCode> {
+    let layout = install_layout()?;
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let outcome = usagi::update_check::run_update_check(&layout, now_unix, || {
+        usagi::update_fetch::FetchSession::open(usagi::update_check::release_origins()?)
+    })
+    .await;
+    println!("{}", outcome.notice);
+    // The check ran and reported; only a failed check (transport, HTTP,
+    // local I/O) is a command failure. A refusal is a verdict, not an
+    // error, and a disabled check exits 0 by design.
+    match outcome.kind {
+        usagi::update_check::CheckKind::Failed => Ok(ExitCode::from(1)),
+        _ => Ok(ExitCode::SUCCESS),
     }
 }
 
