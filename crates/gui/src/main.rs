@@ -11,8 +11,11 @@
 //! registered local callers and exposes pending associations as read-only
 //! Needs recovery rows, distinct from engine tasks.
 //!
-//! No telemetry, administrator rights, services or updater are required or
-//! implemented. Application data is per-user, or in `data/` beside the
+//! No telemetry, administrator rights or services are required or
+//! implemented. Startup reconciles a pending updater swap journal
+//! before the engine and the window start (design section 2.3); the
+//! GUI itself performs no update check in this build. Application data
+//! is per-user, or in `data/` beside the
 //! executable in portable mode; downloads have their own destination.
 //! Panic diagnostics stay in the local log. See `docs/PRIVACY.md` and
 //! `docs/OPERATIONS.md` in the repository. `udm-cli` is the standalone
@@ -36,6 +39,7 @@ use std::sync::Arc;
 
 use usagi::engine::EngineBuilder;
 use usagi::paths::Paths;
+use usagi::update_apply::{current_journal, recover_updater, InstallLayout, Step};
 
 slint::include_modules!();
 
@@ -68,6 +72,42 @@ fn main() {
         portable = paths.portable,
         "udm starting"
     );
+
+    // Wiring W1 (design section 2.3): reconcile a swap journal a
+    // previous apply left behind, before the engine builds and before
+    // the window is created. A rollback carries a user notice, which
+    // the first UI shows (it is passed into state::setup below). If
+    // the journal still sits at NewStaged after recovery, this start
+    // is the receipt the swap protocol waits for; it is confirmed once
+    // the UI is ready, further below. A recovery failure is logged and
+    // startup continues on the install as it lies. This process never
+    // builds a fetch session: startup performs no update check.
+    let update_layout = paths.exe_dir.clone().map(InstallLayout::new);
+    let mut startup_notice: Option<String> = None;
+    let mut confirm_first_start = false;
+    if let Some(layout) = &update_layout {
+        let now_unix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        match recover_updater(layout, now_unix) {
+            Ok(report) => {
+                startup_notice = report.notice;
+                match current_journal(layout) {
+                    Ok(Some(journal)) if journal.step == Step::NewStaged => {
+                        confirm_first_start = true;
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        tracing::warn!(error = %e, "cannot read the swap journal after recovery");
+                    }
+                }
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "updater startup reconciliation failed");
+            }
+        }
+    }
 
     let handoff_paths = paths.clone();
     let engine = match EngineBuilder::new().paths(paths).build() {
@@ -128,7 +168,24 @@ fn main() {
     // start_minimized setting is on; the app then starts hidden in the
     // tray (see state::setup). A normal launch shows the window as usual.
     let start_hidden = std::env::args().any(|a| a == "--minimized");
-    state::setup(&ui, engine.clone(), handoff, start_hidden);
+    state::setup(&ui, engine.clone(), handoff, start_hidden, startup_notice);
+
+    // The UI has reached ready state: when recovery left the journal
+    // at NewStaged, this running build is the new build's first start,
+    // so record the receipt exactly once (design section 2.3). No
+    // other recovery outcome calls this.
+    if confirm_first_start {
+        if let Some(layout) = &update_layout {
+            match usagi::update_apply::confirm_successful_start(layout) {
+                Ok(outcome) => {
+                    tracing::info!(outcome = ?outcome, "update first start confirmed");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "cannot confirm the update first start");
+                }
+            }
+        }
+    }
     tracing::info!("entering event loop");
 
     let result = ui.run();
