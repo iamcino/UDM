@@ -22,20 +22,23 @@
 //! (`updater_swap.v1`) in the install's `udm.redb`, the same store the
 //! PR 2 finalize journal pattern uses: a durable intent record committed
 //! before the operation, native renames, a completion commit, and
-//! startup recovery reconciliation. The updater opens that file
-//! standalone; [`recover_updater`] runs at every startup before the UI
-//! launches and before the engine opens its store. The journal records
-//! the new build version, the per-file SHA-256 hashes, and the target
-//! paths. It does not record an epoch, a previous-build location, or a
-//! what-was-where pair.
+//! caller-invoked recovery reconciliation. The updater opens that file
+//! standalone. Recovery is caller-invoked: [`recover_updater`]
+//! reconciles the journal when a caller runs it; no startup path calls
+//! it in the current build, and the update wiring that will call it is
+//! a separate later package. The journal records the new build version,
+//! the per-file SHA-256 hashes, and the target paths. It does not
+//! record an epoch, a previous-build location, or a what-was-where
+//! pair.
 //!
 //! Phase order: `Step::Prepared` (committed durably before any rename),
 //! `Step::OldRenamed` (the running exe is renamed to `.old`, the new exe
 //! not yet in place), `Step::NewStaged` (all new files in place),
-//! `Step::Completed` (the new build has started successfully at least
-//! once: it launched, reported its version, and reached ready state).
-//! Only at `Step::Completed` are the `.old` files reclaimed, so exactly
-//! one previous build is retained, and never two.
+//! `Step::Completed` (recorded by [`confirm_successful_start`] once it
+//! verifies the live hashes of the new build). That same call reclaims
+//! the `.old` files and then clears the journal, so no `Completed` row
+//! persists. Exactly one previous build is retained until that call,
+//! and never two.
 //!
 //! If renaming the running exe is refused (for example a file lock held
 //! by antivirus), [`apply_staged`] returns
