@@ -78,6 +78,7 @@ pub fn setup(
     engine: Arc<Engine>,
     handoff: Option<Arc<Coordinator>>,
     start_hidden: bool,
+    startup_notice: Option<String>,
 ) {
     ui.global::<crate::I18n>().on_translate(|key, language| {
         if language == 1 {
@@ -114,6 +115,12 @@ pub fn setup(
         popup_open: RefCell::new(false),
         handoff,
     });
+
+    // Wiring W1: a rollback at startup reconciliation surfaces its
+    // notice in the first UI (design section 2.3).
+    if let Some(notice) = startup_notice {
+        toast(&gui, notice, true);
+    }
 
     push_settings_to_ui(ui, &engine.settings());
     refresh(&gui);
