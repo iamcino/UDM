@@ -5953,6 +5953,7 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "tokio",
  "tracing",
  "tracing-subscriber",
  "tray-icon",
@@ -5983,6 +5984,18 @@ dependencies = [
  "tempfile",
  "url",
  "usagi",
+]
+
+[[package]]
+name = "udm-updater-helper"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "ring",
+ "sha2",
+ "tempfile",
+ "usagi",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

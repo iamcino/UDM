@@ -7,6 +7,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,6 +18,10 @@ use usagi::engine::{AddRequest, Engine, Event, TaskSnapshot};
 use usagi::handoff::{Coordinator, RecoveryEntry};
 use usagi::hash::ExpectedHash;
 use usagi::store::records::TaskState;
+use usagi::update_apply::{ApplyError, InstallLayout};
+use usagi::update_check::CheckKind;
+use usagi::update_manifest::TrustRoot;
+use usagi::update_records::{ClientTrust, Ed25519Identity};
 use usagi::util;
 
 use crate::{AppWindow, EndpointRow, StatusInfo, TaskDetail, TaskRow};
@@ -71,6 +76,13 @@ pub struct Gui {
     /// rows (owner decision 2026-11-09); the GUI never mutates handoff
     /// records.
     pub handoff: Option<Arc<Coordinator>>,
+    /// Wiring W2: the install layout the updater surface acts on (None
+    /// when the executable's directory is unknown), the single-flight
+    /// guard for the background check thread, and the relaunch request
+    /// the Apply flow raises before quitting the event loop.
+    pub update_layout: Option<InstallLayout>,
+    pub update_check_running: Arc<AtomicBool>,
+    pub relaunch_after_apply: Arc<AtomicBool>,
 }
 
 pub fn setup(
@@ -79,6 +91,8 @@ pub fn setup(
     handoff: Option<Arc<Coordinator>>,
     start_hidden: bool,
     startup_notice: Option<String>,
+    update_layout: Option<InstallLayout>,
+    relaunch_after_apply: Arc<AtomicBool>,
 ) {
     ui.global::<crate::I18n>().on_translate(|key, language| {
         if language == 1 {
@@ -114,6 +128,9 @@ pub fn setup(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         handoff,
+        update_layout,
+        update_check_running: Arc::new(AtomicBool::new(false)),
+        relaunch_after_apply,
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -122,7 +139,7 @@ pub fn setup(
         toast(&gui, notice, true);
     }
 
-    push_settings_to_ui(ui, &engine.settings());
+    push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
     refresh(&gui);
 
     // G3 lifecycle: the window close button hides to the tray when the
@@ -385,11 +402,23 @@ pub fn setup(
     ui.on_settings_reset(move || {
         let defaults = Settings::default();
         if let Some(ui) = g.ui.upgrade() {
-            push_settings_to_ui(&ui, &defaults);
+            push_settings_to_ui(&ui, &defaults, g.update_layout.as_ref());
         }
         act(&g, || g.engine.update_settings(defaults.clone()));
         toast(&g, "defaults restored".into(), false);
     });
+
+    // Wiring W2 (design section 2.2): the updater surface. The checkbox
+    // writes the install-base flag file directly - never through
+    // Settings/engine.update_settings - and the check button is the only
+    // GUI path that can open an update socket. Apply is the only GUI
+    // path that swaps anything.
+    let g = gui.clone();
+    ui.on_set_checks_toggled(move |enabled| set_update_checks(&g, enabled));
+    let g = gui.clone();
+    ui.on_update_check_clicked(move || start_update_check(&g));
+    let g = gui.clone();
+    ui.on_update_apply_clicked(move || apply_update(&g));
 
     let g = gui.clone();
     ui.on_clear_finished(move || {
@@ -1645,8 +1674,196 @@ fn save_settings(g: &Rc<Gui>) {
         }
         Err(e) => toast(g, e.to_string(), true),
     }
-    push_settings_to_ui(&ui, &s);
+    push_settings_to_ui(&ui, &s, g.update_layout.as_ref());
     ui.set_http3_available(g.engine.net().http3_available());
+}
+
+// ------------------------------------------------- updater surface (W2)
+
+/// Write the checks-enabled flag file on the install base (the GUI half
+/// of the W1 flag contract). Enabling only permits a later manual check;
+/// it opens no socket itself. On failure the checkbox reverts.
+fn set_update_checks(g: &Rc<Gui>, enabled: bool) {
+    let Some(layout) = g.update_layout.as_ref() else {
+        if let Some(ui) = g.ui.upgrade() {
+            ui.set_set_checks_enabled(!enabled);
+        }
+        toast(g, "cannot locate the install directory".into(), true);
+        return;
+    };
+    match usagi::update_check::set_checks_enabled(layout, enabled) {
+        Ok(()) => {
+            if let Some(ui) = g.ui.upgrade() {
+                ui.set_set_checks_enabled(enabled);
+            }
+            toast(
+                g,
+                if enabled {
+                    "update checks enabled"
+                } else {
+                    "update checks disabled"
+                }
+                .into(),
+                false,
+            );
+        }
+        Err(e) => {
+            if let Some(ui) = g.ui.upgrade() {
+                ui.set_set_checks_enabled(!enabled);
+            }
+            toast(g, e.to_string(), true);
+        }
+    }
+}
+
+/// The manual check: the same factored check the CLI runs (W1 item 2),
+/// on a background thread so the UI never blocks. This is the only
+/// place the GUI builds a fetch session, and it runs only from the
+/// button - never on startup, on a timer or in the background.
+fn start_update_check(g: &Rc<Gui>) {
+    let Some(layout) = g.update_layout.clone() else {
+        toast(g, "cannot locate the install directory".into(), true);
+        return;
+    };
+    if g.update_check_running
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else {
+        g.update_check_running.store(false, Ordering::SeqCst);
+        return;
+    };
+    ui.set_update_check_busy(true);
+    ui.set_update_available(false);
+    ui.set_update_result(SharedString::default());
+    let weak = g.ui.clone();
+    let running = g.update_check_running.clone();
+    std::thread::spawn(move || {
+        let outcome = run_check_blocking(&layout);
+        let _ = slint::invoke_from_event_loop(move || {
+            running.store(false, Ordering::SeqCst);
+            let Some(ui) = weak.upgrade() else { return };
+            ui.set_update_check_busy(false);
+            ui.set_update_available(outcome.kind == CheckKind::Available);
+            ui.set_update_result(ui.invoke_translate(SharedString::from(outcome.notice)));
+        });
+    });
+}
+
+fn run_check_blocking(layout: &InstallLayout) -> usagi::update_check::CheckOutcome {
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(e) => {
+            return usagi::update_check::CheckOutcome {
+                kind: CheckKind::Failed,
+                notice: format!("Update check failed: {e}"),
+            };
+        }
+    };
+    runtime.block_on(usagi::update_check::run_update_check(
+        layout,
+        now_unix,
+        || usagi::update_fetch::FetchSession::open(usagi::update_check::release_origins()?),
+    ))
+}
+
+/// The explicit Apply action (design section 2.3): swap the held
+/// candidate, then relaunch into the new build. Never fetches, never
+/// opens a session. On a refused exe rename the running GUI hands the
+/// swap to the per-user helper and exits; a missing helper is reported
+/// and the GUI keeps running (startup reconciliation clears the
+/// Prepared journal on the next start, keeping the old build).
+fn apply_update(g: &Rc<Gui>) {
+    let Some(layout) = g.update_layout.as_ref() else {
+        toast(g, "cannot locate the install directory".into(), true);
+        return;
+    };
+    match usagi::update_apply::staged_candidate(layout) {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            if let Some(ui) = g.ui.upgrade() {
+                ui.set_update_available(false);
+            }
+            toast(g, "no update is staged".into(), false);
+            return;
+        }
+        Err(e) => {
+            toast(g, e.to_string(), true);
+            return;
+        }
+    }
+    let trust = match apply_trust(layout) {
+        Ok(trust) => trust,
+        Err(e) => {
+            toast(g, format!("Update apply failed: {e}"), true);
+            return;
+        }
+    };
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    match usagi::update_apply::apply_staged_with_trust(layout, &trust, now_unix) {
+        Ok(journal) => {
+            tracing::info!(
+                version = %journal.new_version,
+                step = ?journal.step,
+                "update applied; relaunching into the new build"
+            );
+            // main.rs starts the new exe only after the engine has shut
+            // down, so both databases are released first. The new
+            // process's startup confirmation is the receipt.
+            g.relaunch_after_apply.store(true, Ordering::SeqCst);
+            let _ = slint::quit_event_loop();
+        }
+        Err(ApplyError::ExeRenameRefused { path, source }) => {
+            tracing::warn!(
+                path = %path.display(),
+                error = %source,
+                "exe rename refused; handing the swap to the updater helper"
+            );
+            match usagi::update_apply::spawn_helper(layout) {
+                Ok(_child) => {
+                    // The helper waits for this process to exit, completes
+                    // the swap and starts the new build itself.
+                    let _ = slint::quit_event_loop();
+                }
+                Err(ApplyError::HelperMissing(missing)) => {
+                    toast(
+                        g,
+                        format!(
+                            "Update apply failed: the updater helper is missing ({}). \
+                             Restart UDM to clear the pending swap, then apply again.",
+                            missing.display()
+                        ),
+                        true,
+                    );
+                }
+                Err(e) => toast(g, format!("Update apply failed: {e}"), true),
+            }
+        }
+        Err(e) => toast(g, format!("Update apply failed: {e}"), true),
+    }
+}
+
+/// Trust for an apply without a fetch session: bootstrap from the
+/// compiled pin, then load any rotation/revocation state already stored
+/// on this install (envelope W2 item 6). Opens no socket.
+fn apply_trust(layout: &InstallLayout) -> Result<ClientTrust, usagi::update_records::RecordError> {
+    let root = TrustRoot::pinned();
+    let identity = Ed25519Identity::from_pinning(root.public_key, &root.pin)?;
+    let mut trust = ClientTrust::bootstrap(identity)?;
+    trust.load_into(&layout.updater_trust_file())?;
+    Ok(trust)
 }
 
 /// OS dark-mode preference for the Auto theme (Windows: the per-user
@@ -1720,7 +1937,7 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         .to_string();
 }
 
-pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings) {
+pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&InstallLayout>) {
     ui.set_theme_pref(match s.theme.as_str() {
         "light" => 1,
         "auto" => 2,
@@ -1763,6 +1980,12 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings) {
     // and the location warning follows the running executable's folder.
     ui.set_set_start_with_windows(crate::startup::is_enabled());
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
+    // Wiring W2: the checks checkbox mirrors the flag file as it actually
+    // is (like the startup toggle mirrors the registry). Save re-mirrors
+    // it here but never writes it: the flag is not a Settings field.
+    ui.set_set_checks_enabled(
+        update_layout.is_some_and(|layout| usagi::update_check::checks_enabled(layout)),
+    );
     ui.set_set_user_agent(SharedString::from(s.user_agent.clone()));
     ui.set_set_log_index(match s.log_level.as_str() {
         "off" => 0,

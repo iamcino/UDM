@@ -246,6 +246,13 @@ export component AppWindow inherits Window {
     in-out property <string> set-user-agent;
     in-out property <int> set-log-index: 3;
 
+    // updater surface (wiring W2). The checkbox mirrors the flag file on
+    // the install base; it is not a Settings field and Save never writes it.
+    in-out property <bool> set-checks-enabled: false;
+    in-out property <bool> update-available: false;
+    in-out property <bool> update-check-busy: false;
+    in-out property <string> update-result: "";
+
     // notifications
     in-out property <string> toast: "";
     in-out property <bool> toast-error: false;
@@ -267,6 +274,9 @@ export component AppWindow inherits Window {
     callback settings-pick-dir;
     callback settings-saved;
     callback settings-reset;
+    callback set-checks-toggled(bool);
+    callback update-check-clicked;
+    callback update-apply-clicked;
     callback open-data-dir;
     callback open-log;
     callback clear-finished;
@@ -590,6 +600,13 @@ export component AppWindow inherits Window {
                             pick-dir => { root.settings-pick-dir(); }
                             saved => { root.settings-saved(); }
                             reset => { root.settings-reset(); }
+                            checks-enabled <=> root.set-checks-enabled;
+                            update-available <=> root.update-available;
+                            update-check-busy <=> root.update-check-busy;
+                            update-result <=> root.update-result;
+                            checks-toggled(on) => { root.set-checks-toggled(on); }
+                            check-clicked => { root.update-check-clicked(); }
+                            apply-clicked => { root.update-apply-clicked(); }
                         }
                         AboutView {
                             width: 100%;
