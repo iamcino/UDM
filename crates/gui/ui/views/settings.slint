@@ -32,7 +32,8 @@ export component SettingsView inherits Rectangle {
     in-out property <int> accent-index;
     in-out property <int> language-index;
     callback appearance-changed;
-    // Updater surface (wiring W2): flag-file bound, manual-only.
+    // Updater surface: flag-file bound. Checks resolve on by default and run
+    // at startup and every 6 hours, plus on manual action; applying is manual.
     in-out property <bool> checks-enabled;
     in-out property <bool> update-available;
     in-out property <bool> update-check-busy;
@@ -240,7 +241,7 @@ export component SettingsView inherits Rectangle {
                     }
                     Text {
                         width: min(root.width - 48px, 580px);
-                        text: I18n.tr("Off by default. A check runs only when you press Check for Updates - never on startup, on a schedule or in the background. Enabling checks alone contacts nothing. Nothing is installed until you press Apply.");
+                        text: I18n.tr("On by default. UDM checks for updates at startup and every 6 hours while it runs, and when you press Check for Updates. Applying an update is always manual - nothing is installed until you press Apply. Turn this off to stop new checks from starting; a check already running finishes.");
                         color: Theme.text-faint;
                         font-size: 11px;
                         wrap: word-wrap;
