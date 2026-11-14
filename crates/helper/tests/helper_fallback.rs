@@ -11,8 +11,11 @@
 //! `ExeRenameRefused`, spawns the helper and exits. The helper waits
 //! for the parent, recovers the Prepared journal, swaps and relaunches
 //! the new `udm.exe` (a harmless real executable, so the start step
-//! runs something that exits on its own). The observer then records
-//! the first-start receipt.
+//! runs something that exits on its own). The observer waits for the
+//! helper's final log line before touching the journal (redb permits
+//! a single opener, so polling the database while the helper works
+//! would race its journal writes), then records the first-start
+//! receipt.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -80,30 +83,47 @@ fn observer_scenario() {
         .unwrap();
     assert!(status.success(), "the parent scenario failed");
 
-    // The helper waits for that parent, then completes the swap.
+    // The helper owns the journal database until its apply returns:
+    // redb allows only one opener, so polling current_journal here
+    // raced the helper's own journal writes. Wait on the helper's log
+    // instead (plain file reads, no lock): "started the new build" is
+    // its last action, and after "swap complete" it never opens the
+    // database again.
+    let log_path = base.join("updater-helper.log");
     let deadline = Instant::now() + Duration::from_secs(60);
-    let mut swapped = false;
+    let mut log = String::new();
+    let mut finished = false;
     while Instant::now() < deadline {
-        if let Ok(Some(journal)) = current_journal(&layout) {
-            let bytes_match = fs::read(base.join("udm.exe"))
-                .map(|bytes| bytes == new_exe)
-                .unwrap_or(false);
-            if journal.step == Step::NewStaged && bytes_match {
-                swapped = true;
-                break;
-            }
+        log = fs::read_to_string(&log_path).unwrap_or_default();
+        if log.contains("started the new build") {
+            finished = true;
+            break;
+        }
+        for marker in [
+            "recovery failed",
+            "apply failed",
+            "cannot load updater trust",
+            "cannot start",
+            "PANIC",
+        ] {
+            assert!(
+                !log.contains(marker),
+                "the helper failed.\nhelper log:\n{log}"
+            );
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    let log = fs::read_to_string(base.join("updater-helper.log")).unwrap_or_default();
     assert!(
-        swapped,
+        finished,
         "the helper did not complete the swap.\nhelper log:\n{log}"
     );
-    assert!(
-        log.contains("started the new build"),
-        "the helper did not relaunch the new build.\nhelper log:\n{log}"
+
+    // The helper is done with the journal database; safe to read now.
+    assert_eq!(
+        current_journal(&layout).unwrap().unwrap().step,
+        Step::NewStaged
     );
+    assert_eq!(fs::read(base.join("udm.exe")).unwrap(), new_exe);
     assert_eq!(fs::read(base.join("udm-cli.exe")).unwrap(), NEW_CLI);
     assert_eq!(fs::read(base.join("udm.exe.old")).unwrap(), OLD_EXE);
     assert!(staged_candidate(&layout).unwrap().is_none());
