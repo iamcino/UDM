@@ -133,6 +133,8 @@ khi dùng CLI trên dữ liệu đó.
 UDM không tự kiểm tra cập nhật; phiên bản này không có kết nối nền nào. Phiên bản
 mới được đăng trên [GitHub](https://github.com/iamcino/udm/releases) và [GitLab](https://gitlab.com/cino-group/udm/-/releases).
 Cài bản mới đè lên bản cũ; cài đặt, lịch sử và tệp tải về vẫn được giữ.
+Mỗi bản phát hành cũng kèm báo cáo `virustotal-<tag>.json` (ví dụ
+`virustotal-v0.1.0.json`) dẫn tới kết quả quét VirusTotal của bộ cài đã phát hành.
 
 ## Hỏi đáp
 
