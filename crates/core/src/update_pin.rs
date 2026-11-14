@@ -5,17 +5,14 @@
 //! The recovery key NEVER signs regular manifests; its sole purpose is
 //! signing rotation and revocation records (REV1 sec. 2.1, U5).
 //!
-//! Provenance (O3): both keypairs were generated offline by Cino by his own
-//! hand and handed to this seat via Garen (gateway ticket
-//! `20261110T054547-c005f2`, 2026-11-10). The pins were cross-verified
-//! independently by Garen and again by this seat: SHA-256 of each raw public
-//! key equals its pin. The PRIVATE keys are never in this repository, never
-//! on CI runners, and never pass through the gateway.
+//! Provenance: the publisher and recovery keypairs were provisioned on
+//! 2026-11-10 and re-provisioned on 2026-11-14 by the project owner. The
+//! PRIVATE keys are never in this repository and never on CI runners.
+//! Each pin equals the SHA-256 fingerprint of its raw public key.
 //!
 //! NOT the trust root: the 40-hex value `9FEE47A0...` is the SHA-1 thumbprint
 //! of the code-signing certificate (Authenticode identity only). It must
-//! never enter this module (anchor ruling, Garen ticket
-//! `20261109T175655-f09533`).
+//! never enter this module.
 //!
 //! This module performs no network activity, generates nothing and fetches
 //! nothing. The installer build consumes these same constants at build time
@@ -29,34 +26,34 @@ use sha2::{Digest, Sha256};
 
 /// Publisher Ed25519 public key, raw bytes (32 bytes).
 pub const PUBLISHER_PUBLIC_KEY: [u8; 32] = [
-    0x4f, 0x06, 0xbd, 0xaf, 0x79, 0xee, 0xef, 0x81, 0xcc, 0xbd, 0x9b, 0x03, 0xe0, 0x71, 0xfb, 0xc7,
-    0x5d, 0x3a, 0xfc, 0xbf, 0xc6, 0x8e, 0xc7, 0xf5, 0xfd, 0x34, 0x91, 0x9b, 0x36, 0x5b, 0x8c, 0xe2,
+    0xf2, 0x14, 0x9a, 0xe9, 0xe4, 0xc3, 0xf6, 0x35, 0x85, 0x65, 0x5a, 0x95, 0x7e, 0x96, 0xc7, 0xde,
+    0x29, 0xd9, 0x9a, 0xe9, 0x24, 0xe3, 0x47, 0xa1, 0xf3, 0x4b, 0x5f, 0x6d, 0x8e, 0xf3, 0xca, 0x35,
 ];
 
 /// Publisher Ed25519 public key, lowercase hex (64 characters).
 pub const PUBLISHER_PUBLIC_KEY_HEX: &str =
-    "4f06bdaf79eeef81ccbd9b03e071fbc75d3afcbfc68ec7f5fd34919b365b8ce2";
+    "f2149ae9e4c3f63585655a957e96c7de29d99ae924e347a1f34b5f6d8ef3ca35";
 
 /// Publisher pin: SHA-256 fingerprint of [`PUBLISHER_PUBLIC_KEY`],
 /// lowercase hex (64 characters). This is the update trust root.
 pub const PUBLISHER_PIN_SHA256: &str =
-    "56d4202f4c6c715ea14809e62bddd7b504ce4e78b9412c7ac076e3276ee46538";
+    "da86f60bcae67a20f22ca12ec78fee3e4aab653bc504e0c853c60286c7f629df";
 
 /// Recovery Ed25519 public key, raw bytes (32 bytes). Signs rotation and
 /// revocation records only, never regular manifests.
 pub const RECOVERY_PUBLIC_KEY: [u8; 32] = [
-    0x58, 0xd8, 0xa4, 0x55, 0xfb, 0x9c, 0xa3, 0xed, 0xbd, 0x9d, 0x3d, 0x58, 0x05, 0xf8, 0x67, 0x35,
-    0x67, 0x37, 0x2f, 0xff, 0xea, 0x37, 0x2e, 0x99, 0xe3, 0x4e, 0xec, 0x19, 0x02, 0xe4, 0x64, 0x0f,
+    0xd7, 0x21, 0x0a, 0xe9, 0x0f, 0x95, 0x67, 0x14, 0xeb, 0xb7, 0xab, 0xa2, 0xe0, 0x16, 0x47, 0x72,
+    0xff, 0xeb, 0x55, 0x77, 0xe3, 0x49, 0x51, 0x41, 0xe5, 0x8a, 0xfa, 0x41, 0xaf, 0x37, 0x97, 0xdc,
 ];
 
 /// Recovery Ed25519 public key, lowercase hex (64 characters).
 pub const RECOVERY_PUBLIC_KEY_HEX: &str =
-    "58d8a455fb9ca3edbd9d3d5805f8673567372fffea372e99e34eec1902e4640f";
+    "d7210ae90f956714ebb7aba2e0164772ffeb5577e3495141e58afa41af3797dc";
 
 /// Recovery pin: SHA-256 fingerprint of [`RECOVERY_PUBLIC_KEY`],
 /// lowercase hex (64 characters).
 pub const RECOVERY_PIN_SHA256: &str =
-    "43567989750f298cc6bab0180ba82ff3fdf6d943dc34892a302fd4a688448b3f";
+    "b50f72a93e0bd36d4be7c0eb28b78d03053f810478a6666b025adc2a0efb1fc9";
 
 /// The publisher pin (SHA-256 fingerprint of the publisher public key).
 pub fn publisher_pin() -> &'static str {
@@ -143,10 +140,9 @@ mod tests {
 
     #[test]
     fn pins_are_not_a_40_hex_thumbprint() {
-        // The SHA-1 code-signing thumbprint is 40 hex characters (anchor
-        // ruling); a pin is always the 64-hex SHA-256 fingerprint. Length
-        // alone separates them, and the thumbprint literal never appears
-        // in this module.
+        // The SHA-1 code-signing thumbprint is 40 hex characters; a pin is
+        // always the 64-hex SHA-256 fingerprint. Length alone separates
+        // them, and the thumbprint literal never appears in this module.
         assert_eq!(PUBLISHER_PIN_SHA256.len(), 64);
         assert_eq!(RECOVERY_PIN_SHA256.len(), 64);
         assert_ne!(PUBLISHER_PIN_SHA256.len(), 40);
