@@ -141,6 +141,8 @@ app invokes it: there is no graphical updater, and the one update command,
 uses no network. New versions are published on
 [GitHub](https://github.com/iamcino/udm/releases) and [GitLab](https://gitlab.com/cino-group/udm/-/releases). Install the new
 version over the old one yourself; your settings, history and downloads are kept.
+Every release also carries a `virustotal-<tag>.json` report (for example
+`virustotal-v0.1.0.json`) linking to the VirusTotal scan of the published installer.
 
 ## FAQ
 
