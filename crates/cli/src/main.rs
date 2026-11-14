@@ -8,7 +8,9 @@
 //! fingerprint; `update checks on|off` writes the checks-enabled flag
 //! file and opens no socket; `update check` is the manual update check
 //! (it fetches and stages only when checks are on, and installs
-//! nothing). There is no automatic, scheduled or background check.
+//! nothing); `update apply` is the explicit swap of a staged update and
+//! starts the new build. There is no automatic, scheduled or background
+//! check, and nothing is installed without `update apply`.
 //!
 //! This process opens its own engine/store; it does not control a running
 //! GUI through IPC. Exit the GUI from the tray before using its database,
@@ -46,7 +48,9 @@ use usagi::net::stack::NetStack;
 use usagi::net::{tls, MemAltSvc};
 use usagi::paths::Paths;
 use usagi::store::{Store, TaskState};
-use usagi::update_apply::InstallLayout;
+use usagi::update_apply::{apply_staged_with_trust, staged_candidate, ApplyError, InstallLayout};
+use usagi::update_manifest::TrustRoot;
+use usagi::update_records::{ClientTrust, Ed25519Identity};
 use usagi::util;
 
 #[derive(Parser)]
@@ -254,6 +258,11 @@ enum UpdateCommand {
     /// the payload and stages it. Nothing is installed; applying a staged
     /// update is a separate, explicit action.
     Check,
+    /// Apply the staged update: swap the held candidate into the install
+    /// directory and start the new build. No network activity; if nothing
+    /// is staged this reports that and exits. The new build's first start
+    /// is what confirms the update.
+    Apply,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -610,6 +619,7 @@ async fn cmd_update(args: UpdateArgs) -> Result<ExitCode> {
         UpdateCommand::Pin => cmd_update_pin(),
         UpdateCommand::Checks { state } => cmd_update_checks(state),
         UpdateCommand::Check => cmd_update_check().await,
+        UpdateCommand::Apply => cmd_update_apply(),
     }
 }
 
@@ -651,6 +661,69 @@ async fn cmd_update_check() -> Result<ExitCode> {
     match outcome.kind {
         usagi::update_check::CheckKind::Failed => Ok(ExitCode::from(1)),
         _ => Ok(ExitCode::SUCCESS),
+    }
+}
+
+/// Wiring W2 item 6: the explicit swap of the held candidate. Apply
+/// never fetches and never opens a session; with nothing staged it
+/// reports that and exits without a socket. On success the new build
+/// is started here, and its first start (recover_updater +
+/// confirm_successful_start) is the receipt - not this command's
+/// output. On ExeRenameRefused the Prepared journal is left for the
+/// next GUI start, which reconciles it; the CLI never spawns the
+/// helper (envelope item 8).
+fn cmd_update_apply() -> Result<ExitCode> {
+    let layout = install_layout()?;
+    match staged_candidate(&layout) {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            println!("no update is staged");
+            return Ok(ExitCode::SUCCESS);
+        }
+        Err(e) => {
+            return Err(usagi::Error::Other(format!(
+                "cannot read the staged update: {e}"
+            )));
+        }
+    }
+    let root = TrustRoot::pinned();
+    let identity = Ed25519Identity::from_pinning(root.public_key, &root.pin)
+        .map_err(|e| usagi::Error::Other(format!("update trust: {e}")))?;
+    let mut trust = ClientTrust::bootstrap(identity)
+        .map_err(|e| usagi::Error::Other(format!("update trust: {e}")))?;
+    trust
+        .load_into(&layout.updater_trust_file())
+        .map_err(|e| usagi::Error::Other(format!("update trust: {e}")))?;
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    match apply_staged_with_trust(&layout, &trust, now_unix) {
+        Ok(journal) => {
+            println!(
+                "update applied: version {} (journal step {:?})",
+                journal.new_version, journal.step
+            );
+            let exe = layout.base().join("udm.exe");
+            std::process::Command::new(&exe)
+                .spawn()
+                .map_err(|e| usagi::Error::Other(format!("cannot start {}: {e}", exe.display())))?;
+            println!("started the new build at {}", exe.display());
+            println!("its first start confirms the update");
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(ApplyError::ExeRenameRefused { path, source }) => {
+            eprintln!(
+                "udm-cli: cannot rename {} while it is in use: {source}",
+                path.display()
+            );
+            eprintln!(
+                "the pending swap stays recorded; the next UDM start reconciles it. \
+                 The staged update remains - apply again from the GUI once the lock is gone."
+            );
+            Ok(ExitCode::from(1))
+        }
+        Err(e) => Err(usagi::Error::Other(format!("update apply failed: {e}"))),
     }
 }
 
