@@ -6,11 +6,12 @@
 //! administrator rights or service is involved. The `update` commands are
 //! the updater surface: `update pin` only prints the compiled publisher
 //! fingerprint; `update checks on|off` writes the checks-enabled flag
-//! file and opens no socket; `update check` is the manual update check
-//! (it fetches and stages only when checks are on, and installs
+//! file and opens no socket; `update check` is a one-shot manual check
+//! (it fetches and stages only when checks resolve on, and installs
 //! nothing); `update apply` is the explicit swap of a staged update and
-//! starts the new build. There is no automatic, scheduled or background
-//! check, and nothing is installed without `update apply`.
+//! starts the new build. The CLI itself never schedules a check; the
+//! desktop app checks at startup and every 6 hours while it runs.
+//! Nothing is installed without an explicit `update apply` or Apply.
 //!
 //! This process opens its own engine/store; it does not control a running
 //! GUI through IPC. Exit the GUI from the tray before using its database,
@@ -245,18 +246,21 @@ enum UpdateCommand {
     /// No network activity; nothing is downloaded, staged or installed.
     Pin,
     /// Turn update checks on or off: writes the checks-enabled flag file
-    /// on the install base. No network activity either way; enabling only
-    /// permits a later manual `update check` to use the network.
+    /// on the install base and opens no socket either way. Checks resolve
+    /// on by default (an absent flag means on); `off` writes durable
+    /// opt-out content rather than deleting the file. With checks on, the
+    /// desktop app checks at startup and every 6 hours while it runs, and
+    /// `update check` runs one manual check; applying is always separate.
     Checks {
-        /// `on` permits manual update checks; `off` disables them.
+        /// `on` enables update checks (the default); `off` is a durable opt-out.
         #[arg(value_enum)]
         state: ChecksArg,
     },
-    /// Check for an update now. With checks off this reports that checks
-    /// are disabled and opens no socket. With checks on it fetches the
-    /// signed manifest from the two release hosts, verifies it, downloads
-    /// the payload and stages it. Nothing is installed; applying a staged
-    /// update is a separate, explicit action.
+    /// Check for an update now. With checks resolved off this reports that
+    /// checks are disabled and opens no socket. With checks resolved on it
+    /// fetches the signed manifest from the two release hosts, verifies it,
+    /// downloads the payload and stages it. Nothing is installed; applying
+    /// a staged update is a separate, explicit action.
     Check,
     /// Apply the staged update: swap the held candidate into the install
     /// directory and start the new build. No network activity; if nothing
@@ -640,7 +644,12 @@ fn cmd_update_checks(state: ChecksArg) -> Result<ExitCode> {
     let layout = install_layout()?;
     let on = matches!(state, ChecksArg::On);
     usagi::update_check::set_checks_enabled(&layout, on)?;
-    println!("update checks {}", if on { "on" } else { "off" });
+    let resolved = usagi::update_check::checks_enabled(&layout);
+    println!(
+        "update checks {} (resolved: {})",
+        if on { "on" } else { "off" },
+        if resolved { "on" } else { "off" }
+    );
     Ok(ExitCode::SUCCESS)
 }
 
