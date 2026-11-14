@@ -49,21 +49,29 @@ traffic, not a guarantee of zero socket handles whenever the queue is empty.
 
 The engine contains a complete authenticated updater: it can fetch a signed
 update manifest and payload, verify them, stage the files and swap them into
-the install directory with a rollback journal. One command invokes its fetch
-and staging: `udm-cli update check`. It does network work only when update
+the install directory with a rollback journal. Two surfaces invoke its fetch
+and staging, both manual: `udm-cli update check` and the graphical
+interface's Check for Updates button. They do network work only when update
 checks are enabled: `udm-cli update checks on` writes a flag file on the
 install base (off is the default; `update checks off` removes the flag), and
-enabling checks never causes traffic by itself. With checks off, `update
-check` reports that checks are disabled and opens no socket. A successful
-check only stages the verified update; applying a staged update is a
-separate, explicit action that this version's surface does not perform. The
-graphical interface has no update control in this version and never checks
-on startup; its startup only reconciles a swap journal an interrupted apply
-left behind. `udm-cli update pin` prints the compiled publisher pin, the
-publisher public key and the recovery pin, so you can compare them with a
-release you downloaded by hand; it opens no update socket. There is no
-automatic check, no polling and no background timer, and the running
-application opens no update socket while idle.
+the settings page's Enable update checks checkbox reads and writes that same
+flag file directly — it is not a field of the saved settings form. Enabling
+checks never causes traffic by itself. With checks off, both surfaces report
+that checks are disabled and open no socket. A successful check only stages
+the verified update; applying it is a separate, explicit action: the
+graphical interface's Apply Update button swaps the staged files into the
+install directory and restarts UDM into the new build. If the running
+executable refuses to be renamed, the graphical interface hands the swap to
+a small per-user helper (`udm-updater-helper.exe`) that waits for UDM to
+exit, completes the swap and starts the new build; the helper never fetches
+anything and needs no administrator rights. If that helper file is absent,
+UDM reports it and keeps running; the next start clears the pending swap.
+The graphical interface never checks on startup; its startup only reconciles
+a swap journal an interrupted apply left behind. `udm-cli update pin` prints
+the compiled publisher pin, the publisher public key and the recovery pin,
+so you can compare them with a release you downloaded by hand; it opens no
+update socket. There is no automatic check, no polling and no background
+timer, and the running application opens no update socket while idle.
 
 Rotation and revocation records — the signed records that replace or retire a
 publisher key — are verified only when a caller passes their bytes to the
@@ -77,9 +85,10 @@ caller. It has no built-in origin and no third slot. A caller that follows
 the project's release layout passes the GitHub (`iamcino/udm`) and GitLab
 (`cino-group/udm`) release manifests, GitHub first; if a fetch succeeds on
 the second origin, that origin is tried first for the rest of that session,
-in memory only. The one caller in this version is `udm-cli update check`
-with checks enabled, as described above; the graphical interface does not
-invoke the fetch, so ordinary use contacts neither host. The payload addresses are the HTTPS URLs inside the
+in memory only. The callers in this version are `udm-cli update check` and
+the graphical Check for Updates button, both only with checks enabled, as
+described above; ordinary use without pressing either contacts neither
+host. The payload addresses are the HTTPS URLs inside the
 signed manifest, not a compiled host list; the `sha256` query parameter on
 them is stripped before the payload request. HTTPS redirects are followed,
 so a release CDN can be contacted. A manifest, payload or redirect address
@@ -108,13 +117,15 @@ requested, and a later payload failure does not undo that store. The whole
 archive is then checked against the SHA-256 named in the signed payload URLs,
 and every extracted file is checked against the manifest's path, hash and
 size, both ways. Staging and the rollback journal run only when a caller
-invokes them, and startup does not run updater recovery.
+invokes them; startup reconciles a journal left behind by an interrupted
+apply but never fetches.
 
 ### What the updater can write
 
-The engine writes updater files only when a caller invokes it. The
-graphical interface never does; the command line does when you enable
-checks and run `udm-cli update check`, so ordinary use creates none. The
+The engine writes updater files only when a caller invokes it: the command
+line when you enable checks and run `udm-cli update check`, and the
+graphical interface when you press Check for Updates (with checks enabled)
+or Apply Update. Ordinary use without pressing them creates none. The
 checks flag itself is the file `update-checks-enabled` on the install
 base. When a check runs: the last-seen epoch is a JSON file named
 `update-epoch` on the install base; the scratch download directory is
@@ -244,8 +255,10 @@ local endpoint, an idle pooled connection and an actual outbound request.
 ## Future designs
 
 The authenticated updater described above is built into the engine; the
-user-facing check surface (`udm-cli update checks` and `update check`) is
-part of this version, and a user-facing apply surface is a later package. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
+user-facing check surfaces (`udm-cli update checks` and `update check`, and
+the graphical Check for Updates button) and the graphical Apply Update
+action are part of this version; a command-line apply surface is a later
+package. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
 transfers (splitting one download across address families) are
 **design-only, not built**. N2/N3 implementation remains measurement-gated.
 A future network feature needs its own documented network behaviour and a

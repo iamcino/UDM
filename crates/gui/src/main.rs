@@ -13,8 +13,10 @@
 //!
 //! No telemetry, administrator rights or services are required or
 //! implemented. Startup reconciles a pending updater swap journal
-//! before the engine and the window start (design section 2.3); the
-//! GUI itself performs no update check in this build. Application data
+//! before the engine and the window start (design section 2.3).
+//! Update checks run only from the manual Check for Updates button -
+//! never on startup; an explicit Apply swaps the staged update and
+//! relaunches into the new build. Application data
 //! is per-user, or in `data/` beside the
 //! executable in portable mode; downloads have their own destination.
 //! Panic diagnostics stay in the local log. See `docs/PRIVACY.md` and
@@ -80,10 +82,15 @@ fn main() {
     // the journal still sits at NewStaged after recovery, this start
     // is the receipt the swap protocol waits for; it is confirmed once
     // the UI is ready, further below. A recovery failure is logged and
-    // startup continues on the install as it lies. This process never
-    // builds a fetch session: startup performs no update check.
+    // startup continues on the install as it lies. Startup performs no
+    // update check: a fetch session exists only behind the manual
+    // Check for Updates button (state.rs).
     let update_layout = paths.exe_dir.clone().map(InstallLayout::new);
-    let mut startup_notice: Option<String> = None;
+    // Wiring W2 (item 7): the Apply action sets this flag and quits the
+    // event loop; the new exe starts below, after the engine released
+    // its databases, so the new build can open them.
+    let relaunch_after_apply = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut notice: Option<String> = None;
     let mut confirm_first_start = false;
     if let Some(layout) = &update_layout {
         let now_unix = std::time::SystemTime::now()
@@ -92,7 +99,7 @@ fn main() {
             .unwrap_or(0);
         match recover_updater(layout, now_unix) {
             Ok(report) => {
-                startup_notice = report.notice;
+                notice = report.notice;
                 match current_journal(layout) {
                     Ok(Some(journal)) if journal.step == Step::NewStaged => {
                         confirm_first_start = true;
@@ -167,8 +174,11 @@ fn main() {
     // G3: the Start-with-Windows entry appends --minimized when the
     // start_minimized setting is on; the app then starts hidden in the
     // tray (see state::setup). A normal launch shows the window as usual.
-    let start_hidden = std::env::args().any(|a| a == "--minimized");
-    state::setup(&ui, engine.clone(), handoff, start_hidden, startup_notice);
+    let hidden = std::env::args().any(|a| a == "--minimized");
+    let layout = update_layout.clone();
+    let relaunch = relaunch_after_apply.clone();
+    let eng = engine.clone();
+    state::setup(&ui, eng, handoff, hidden, notice, layout, relaunch);
 
     // The UI has reached ready state: when recovery left the journal
     // at NewStaged, this running build is the new build's first start,
@@ -196,6 +206,28 @@ fn main() {
     if let Err(e) = result {
         eprintln!("udm: window error: {e}");
         std::process::exit(1);
+    }
+
+    // Wiring W2 (item 7): an explicit Apply succeeded, so start the new
+    // build now. The swap target is the install base's udm.exe; the
+    // new process's startup reconciliation confirms the receipt when
+    // the journal sits at NewStaged. Arguments carry over (e.g.
+    // --minimized). A failed spawn is logged; the old files are already
+    // swapped, so the next manual start runs the new build.
+    if relaunch_after_apply.load(std::sync::atomic::Ordering::SeqCst) {
+        if let Some(layout) = &update_layout {
+            let exe = layout.base().join("udm.exe");
+            let mut command = std::process::Command::new(&exe);
+            command.args(std::env::args().skip(1));
+            match command.spawn() {
+                Ok(_) => tracing::info!(path = %exe.display(), "relaunched the updated build"),
+                Err(e) => tracing::error!(
+                    path = %exe.display(),
+                    error = %e,
+                    "cannot relaunch the updated build"
+                ),
+            }
+        }
     }
 }
 
