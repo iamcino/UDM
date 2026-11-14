@@ -5953,6 +5953,7 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "tokio",
  "tracing",
  "tracing-subscriber",
  "tray-icon",

@@ -3,7 +3,7 @@ pub fn vi(key: &str) -> &str {
     match key {
         "Enter at least one download URL" => "Nhập ít nhất một URL tải xuống",
         "Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands." => "Nhanh, tinh nghịch, mê kết nối — như một chú thỏ nhỏ,\nluôn bền bỉ vượt mọi chướng ngại để mỗi lượt tải đều về đích.",
-        "No analytics, crash reporting, usage statistics or device fingerprinting.\nThis build has no automatic update checks or bundled updater.\nThe app needs no administrator rights, services or scheduled tasks.\nThe installer adds an entry for uninstalling UDM under your Windows account.\nNetwork connections are made for the downloads you add." => "Không phân tích hành vi, gửi báo cáo lỗi, thống kê sử dụng hay nhận dạng thiết bị.\nBản này chưa tự kiểm tra cập nhật và chưa có trình cập nhật tích hợp.\nỨng dụng không cần quyền quản trị, service hay tác vụ định kỳ.\nBộ cài tạo mục gỡ UDM trong tài khoản Windows của bạn.\nChỉ kết nối mạng để thực hiện các lượt tải bạn thêm.",
+        "No analytics, crash reporting, usage statistics or device fingerprinting.\nUpdate checks are off by default and manual only: nothing is installed without your explicit Apply.\nThe app needs no administrator rights, services or scheduled tasks.\nThe installer adds an entry for uninstalling UDM under your Windows account.\nNetwork connections are made for the downloads you add and the update checks you run." => "Không phân tích hành vi, gửi báo cáo lỗi, thống kê sử dụng hay nhận dạng thiết bị.\nKiểm tra cập nhật mặc định tắt và chỉ chạy khi bạn bấm: không cài đặt gì khi chưa có thao tác Áp dụng rõ ràng.\nỨng dụng không cần quyền quản trị, service hay tác vụ định kỳ.\nBộ cài tạo mục gỡ UDM trong tài khoản Windows của bạn.\nChỉ kết nối mạng cho các lượt tải bạn thêm và các lần kiểm tra cập nhật bạn tự chạy.",
         "The dependency allow-list in deny.toml rejects telemetry and analytics crates at build time,\nand tests/no_telemetry.rs fails the build if one ever sneaks back in." => "Danh sách cho phép trong deny.toml chặn thư viện telemetry và phân tích hành vi.\nKiểm thử no_telemetry.rs bảo vệ quy tắc này khi build.",
         "Rust + Slint UI + redb storage.\nHTTP/3 over QUIC (quinn + h3), automatic fallback to HTTP/2 and HTTP/1.1 (reqwest).\nTLS via rustls with the ring provider and the operating system trust store." => "Rust + giao diện Slint + lưu trữ redb.\nHTTP/3 qua QUIC (quinn + h3), dự phòng HTTP/2 và HTTP/1.1 (reqwest).\nTLS dùng rustls, ring và kho chứng chỉ tin cậy của hệ điều hành.",
         "About & Privacy" => "Giới thiệu & riêng tư",
@@ -147,6 +147,16 @@ pub fn vi(key: &str) -> &str {
         "Expected" => "Kỳ vọng",
         "Computed" => "Đã tính",
         "preview" => "bản xem trước",
+        "UPDATES" => "CẬP NHẬT",
+        "Enable update checks" => "Bật kiểm tra cập nhật",
+        "Off by default. A check runs only when you press Check for Updates - never on startup, on a schedule or in the background. Enabling checks alone contacts nothing. Nothing is installed until you press Apply." => "Mặc định tắt. Chỉ kiểm tra khi bạn bấm Kiểm tra cập nhật - không bao giờ tự chạy lúc khởi động, theo lịch hay chạy nền. Chỉ bật kiểm tra thì không kết nối gì. Không cài đặt gì cho tới khi bạn bấm Áp dụng.",
+        "Check for Updates" => "Kiểm tra cập nhật",
+        "Checking..." => "Đang kiểm tra...",
+        "Apply Update" => "Áp dụng cập nhật",
+        "update checks enabled" => "Đã bật kiểm tra cập nhật",
+        "update checks disabled" => "Đã tắt kiểm tra cập nhật",
+        "no update is staged" => "Chưa có bản cập nhật nào được lưu sẵn",
+        "cannot locate the install directory" => "Không xác định được thư mục cài đặt",
         _ => key,
     }
 }

@@ -32,6 +32,14 @@ export component SettingsView inherits Rectangle {
     in-out property <int> accent-index;
     in-out property <int> language-index;
     callback appearance-changed;
+    // Updater surface (wiring W2): flag-file bound, manual-only.
+    in-out property <bool> checks-enabled;
+    in-out property <bool> update-available;
+    in-out property <bool> update-check-busy;
+    in-out property <string> update-result;
+    callback checks-toggled(bool);
+    callback check-clicked;
+    callback apply-clicked;
 
     width: 100%;
     height: 100%;
@@ -222,6 +230,40 @@ export component SettingsView inherits Rectangle {
                                 current-index <=> root.log-index;
                             }
                         }
+                    }
+
+                    SectionTitle { label: I18n.tr("UPDATES"); }
+                    CheckBox {
+                        text: I18n.tr("Enable update checks");
+                        checked <=> root.checks-enabled;
+                        toggled => { root.checks-toggled(root.checks-enabled); }
+                    }
+                    Text {
+                        width: min(root.width - 48px, 580px);
+                        text: I18n.tr("Off by default. A check runs only when you press Check for Updates - never on startup, on a schedule or in the background. Enabling checks alone contacts nothing. Nothing is installed until you press Apply.");
+                        color: Theme.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        ActionButton {
+                            label: root.update-check-busy ? I18n.tr("Checking...") : I18n.tr("Check for Updates");
+                            is-enabled: !root.update-check-busy;
+                            clicked => { root.check-clicked(); }
+                        }
+                        if root.update-available: ActionButton {
+                            label: I18n.tr("Apply Update");
+                            primary: true;
+                            clicked => { root.apply-clicked(); }
+                        }
+                    }
+                    if root.update-result != "": Text {
+                        width: min(root.width - 48px, 580px);
+                        text: root.update-result;
+                        color: Theme.text-dim;
+                        font-size: 11px;
+                        wrap: word-wrap;
                     }
                 }
             }
