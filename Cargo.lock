@@ -5987,6 +5987,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "udm-updater-helper"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "ring",
+ "sha2",
+ "tempfile",
+ "usagi",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "uds_windows"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

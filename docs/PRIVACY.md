@@ -64,11 +64,13 @@ swap the staged files into the install directory and start the new build.
 Neither apply action fetches anything. If the running executable refuses to
 be renamed, the graphical interface hands the swap to a small per-user
 helper (`udm-updater-helper.exe`) that waits for UDM to exit, completes the
-swap and starts the new build; the helper never fetches anything and needs
-no administrator rights. If that helper file is absent, UDM reports it and
-keeps running; the next start clears the pending swap. The command-line
-apply never starts the helper: it reports the refusal and leaves the
-pending swap for the next graphical start, which reconciles it.
+swap and starts the new build; the helper never fetches anything, needs
+no administrator rights, and leaves local breadcrumbs in
+`updater-helper.log` on the install base. If that helper file is absent,
+UDM reports it and keeps running; the next start clears the pending
+swap. The command-line apply never starts the helper: it reports the
+refusal and leaves the pending swap for the next graphical start, which
+reconciles it.
 The graphical interface never checks on startup; its startup only reconciles
 a swap journal an interrupted apply left behind. `udm-cli update pin` prints
 the compiled publisher pin, the publisher public key and the recovery pin,
@@ -138,8 +140,9 @@ base. When a check runs: the last-seen epoch is a JSON file named
 install base (`%LOCALAPPDATA%\Programs\UDM`, or the portable executable's
 directory); and the rollback journal is a table in `udm.redb` on that same
 install base — not the application database under `%LOCALAPPDATA%\udm`.
-Staging files, `updater-recovery.log` and `.old` copies sit on that install
-base too, and a payload partial sits in the destination directory the caller
+Staging files, `updater-recovery.log`, `updater-helper.log` (the trampoline
+helper's local breadcrumbs) and `.old` copies sit on that install base too,
+and a payload partial sits in the destination directory the caller
 supplied. None of this is sent anywhere. Removing the application data
 directory does not remove the install base; removing the install directory,
 or the portable folder, is what removes these files.
