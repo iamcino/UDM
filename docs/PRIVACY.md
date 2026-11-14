@@ -59,13 +59,16 @@ flag file directly — it is not a field of the saved settings form. Enabling
 checks never causes traffic by itself. With checks off, both surfaces report
 that checks are disabled and open no socket. A successful check only stages
 the verified update; applying it is a separate, explicit action: the
-graphical interface's Apply Update button swaps the staged files into the
-install directory and restarts UDM into the new build. If the running
-executable refuses to be renamed, the graphical interface hands the swap to
-a small per-user helper (`udm-updater-helper.exe`) that waits for UDM to
-exit, completes the swap and starts the new build; the helper never fetches
-anything and needs no administrator rights. If that helper file is absent,
-UDM reports it and keeps running; the next start clears the pending swap.
+graphical interface's Apply Update button and `udm-cli update apply` each
+swap the staged files into the install directory and start the new build.
+Neither apply action fetches anything. If the running executable refuses to
+be renamed, the graphical interface hands the swap to a small per-user
+helper (`udm-updater-helper.exe`) that waits for UDM to exit, completes the
+swap and starts the new build; the helper never fetches anything and needs
+no administrator rights. If that helper file is absent, UDM reports it and
+keeps running; the next start clears the pending swap. The command-line
+apply never starts the helper: it reports the refusal and leaves the
+pending swap for the next graphical start, which reconciles it.
 The graphical interface never checks on startup; its startup only reconciles
 a swap journal an interrupted apply left behind. `udm-cli update pin` prints
 the compiled publisher pin, the publisher public key and the recovery pin,
@@ -123,9 +126,10 @@ apply but never fetches.
 ### What the updater can write
 
 The engine writes updater files only when a caller invokes it: the command
-line when you enable checks and run `udm-cli update check`, and the
-graphical interface when you press Check for Updates (with checks enabled)
-or Apply Update. Ordinary use without pressing them creates none. The
+line when you enable checks, run `udm-cli update check` or run
+`udm-cli update apply`, and the graphical interface when you press Check
+for Updates (with checks enabled) or Apply Update. Ordinary use without
+pressing them creates none. The
 checks flag itself is the file `update-checks-enabled` on the install
 base. When a check runs: the last-seen epoch is a JSON file named
 `update-epoch` on the install base; the scratch download directory is
@@ -256,9 +260,9 @@ local endpoint, an idle pooled connection and an actual outbound request.
 
 The authenticated updater described above is built into the engine; the
 user-facing check surfaces (`udm-cli update checks` and `update check`, and
-the graphical Check for Updates button) and the graphical Apply Update
-action are part of this version; a command-line apply surface is a later
-package. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
+the graphical Check for Updates button) and both apply surfaces (the
+graphical Apply Update action and `udm-cli update apply`) are part of this
+version. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
 transfers (splitting one download across address families) are
 **design-only, not built**. N2/N3 implementation remains measurement-gated.
 A future network feature needs its own documented network behaviour and a
