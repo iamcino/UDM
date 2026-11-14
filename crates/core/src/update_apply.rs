@@ -568,9 +568,9 @@ pub fn stage(
 /// transient `PermissionDenied` hits it: a real-time scanner on
 /// Windows can hold a freshly written executable without share-read,
 /// so the opens that follow the write can fail until the scanner
-/// releases the file. The v1 window (5 attempts, about 185 ms) did
-/// not survive the hold on garen-pc: the same 13 update_apply tests
-/// still failed there with the denial naming the staged destination.
+/// releases the file. A short retry window (5 attempts, about 185 ms)
+/// can fail to outlast that hold, with the denial naming the staged
+/// destination.
 const STAGE_COPY_ATTEMPTS: u32 = 8;
 /// Backoff between copy attempts, in milliseconds. Bounded: about
 /// 1.6 s worst case per file. Only a denied file burns budget; on
@@ -581,10 +581,10 @@ const STAGE_COPY_BACKOFF_MS: [u64; 7] = [10, 25, 50, 100, 200, 400, 800];
 /// verification. A transient sharing denial can still happen while a
 /// scanner has the new file open. This half never deletes or rewrites:
 /// the staged bytes are already on disk, so it re-opens the same file.
-/// The garen-pc failure was not that hold. `sync_file` opened the
-/// staged file read-only, and Windows `FlushFileBuffers` rejects that
-/// handle with `ERROR_ACCESS_DENIED` on every attempt, so this window
-/// ran out deterministically. The sync open is read-write now.
+/// Not every denial is a scanner hold: Windows `FlushFileBuffers`
+/// rejects a read-only handle with `ERROR_ACCESS_DENIED` on every
+/// attempt, so a read-only sync open runs this window out
+/// deterministically. The sync open is read-write now.
 const STAGE_FINISH_ATTEMPTS: u32 = 8;
 /// Backoff between finish attempts, in milliseconds. Bounded: about
 /// 3.2 s worst case per file.
