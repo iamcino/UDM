@@ -83,6 +83,87 @@ pub struct Gui {
     pub update_layout: Option<InstallLayout>,
     pub update_check_running: Arc<AtomicBool>,
     pub relaunch_after_apply: Arc<AtomicBool>,
+    /// Autocheck window: the single 6-hour clock and the one-shot startup
+    /// flag, plus the poll bookkeeping that recognises the first ready
+    /// evaluation and the OFF->ON flip (see `UpdateSchedule`).
+    pub update_schedule: RefCell<UpdateSchedule>,
+    /// The previous poll's single-flight guard value, so the poll can spot
+    /// a check completion (running true->false) and recompute the tray
+    /// badge. The completion closure cannot touch the tray itself: the GUI
+    /// handle is not `Send`.
+    pub was_check_running: RefCell<bool>,
+}
+
+/// The automatic-check window. There is one clock instant (`clock_base`,
+/// the start of the current 6-hour window) and one `startup_pending` flag;
+/// the due decision is the pure [`update_check_due`] function. `armed` and
+/// `last_on` are not a second clock: they let [`UpdateSchedule::observe`]
+/// recognise the two events that rewrite `clock_base` without a check
+/// starting — the first ready evaluation and an OFF->ON flip.
+pub struct UpdateSchedule {
+    pub clock_base: Instant,
+    pub startup_pending: bool,
+    armed: bool,
+    last_on: bool,
+}
+
+/// The periodic check interval: every 6 hours while the app runs.
+const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Pure due decision. A check is due only when checks resolve ON, nothing
+/// is in flight, and either the one-shot startup check is still owed or a
+/// full 6-hour window has elapsed since `clock_base`.
+pub(crate) fn update_check_due(
+    now: Instant,
+    clock_base: Instant,
+    startup_pending: bool,
+    running: bool,
+    resolved_on: bool,
+) -> bool {
+    resolved_on && !running && (startup_pending || now.duration_since(clock_base) >= CHECK_INTERVAL)
+}
+
+impl UpdateSchedule {
+    fn new(now: Instant) -> Self {
+        UpdateSchedule {
+            clock_base: now,
+            startup_pending: false,
+            armed: false,
+            last_on: false,
+        }
+    }
+
+    /// Poll observation. The first ready evaluation arms the clock and sets
+    /// the startup flag to the resolved state at that moment. An OFF->ON
+    /// flip rewrites the clock to now and leaves the startup flag alone:
+    /// enabling starts the 6-hour window, it never fires a check by itself.
+    fn observe(&mut self, now: Instant, resolved_on: bool) {
+        if !self.armed {
+            self.armed = true;
+            self.clock_base = now;
+            self.startup_pending = resolved_on;
+        } else if !self.last_on && resolved_on {
+            self.clock_base = now;
+        }
+        self.last_on = resolved_on;
+    }
+
+    /// Any check start (manual, startup or periodic) rewrites the clock to
+    /// the start instant and consumes the one-shot startup flag.
+    fn note_check_start(&mut self, now: Instant) {
+        self.clock_base = now;
+        self.startup_pending = false;
+    }
+
+    fn due(&self, now: Instant, running: bool, resolved_on: bool) -> bool {
+        update_check_due(
+            now,
+            self.clock_base,
+            self.startup_pending,
+            running,
+            resolved_on,
+        )
+    }
 }
 
 pub fn setup(
@@ -131,6 +212,8 @@ pub fn setup(
         update_layout,
         update_check_running: Arc::new(AtomicBool::new(false)),
         relaunch_after_apply,
+        update_schedule: RefCell::new(UpdateSchedule::new(Instant::now())),
+        was_check_running: RefCell::new(false),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -141,6 +224,14 @@ pub fn setup(
 
     push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
     refresh(&gui);
+
+    // Initialise the update offer and the tray badge from durable state at
+    // launch. A candidate staged by an earlier session is still held on
+    // disk, so it is offered again now rather than waiting for a fresh
+    // check to return Available; the badge mirrors the same probe.
+    let held = held_candidate(&gui);
+    ui.set_update_available(held);
+    refresh_update_badge(&gui);
 
     // G3 lifecycle: the window close button hides to the tray when the
     // setting is on and a tray exists; Exit in the tray menu always quits
@@ -448,6 +539,7 @@ pub fn setup(
         move || {
             tray_poll(&gui);
             repaint_guard(&gui);
+            poll_update_checks(&gui);
             refresh(&gui);
         },
     );
@@ -1680,9 +1772,12 @@ fn save_settings(g: &Rc<Gui>) {
 
 // ------------------------------------------------- updater surface (W2)
 
-/// Write the checks-enabled flag file on the install base (the GUI half
-/// of the W1 flag contract). Enabling only permits a later manual check;
-/// it opens no socket itself. On failure the checkbox reverts.
+/// Write the checks flag on the install base. Checks resolve on by default;
+/// turning them off writes durable `off` content rather than deleting the
+/// file (a deletion would resurrect the default). The scheduler reads the
+/// resolved state in its poll: enabling starts the 6-hour clock but fires no
+/// check by itself, and off stops new checks from starting while a check
+/// already running finishes. On failure the checkbox reverts.
 fn set_update_checks(g: &Rc<Gui>, enabled: bool) {
     let Some(layout) = g.update_layout.as_ref() else {
         if let Some(ui) = g.ui.upgrade() {
@@ -1716,10 +1811,12 @@ fn set_update_checks(g: &Rc<Gui>, enabled: bool) {
     }
 }
 
-/// The manual check: the same factored check the CLI runs (W1 item 2),
-/// on a background thread so the UI never blocks. This is the only
-/// place the GUI builds a fetch session, and it runs only from the
-/// button - never on startup, on a timer or in the background.
+/// The manual check (the Check for Updates button): the same factored
+/// check the CLI runs, on a background thread so the UI never blocks.
+/// Unlike the automatic path it clears the offer and result at start, and
+/// its completion sets the offer from the outcome kind. A click while any
+/// check is in flight is refused by the shared single-flight guard. Both
+/// paths rewrite the same window clock when they start.
 fn start_update_check(g: &Rc<Gui>) {
     let Some(layout) = g.update_layout.clone() else {
         toast(g, "cannot locate the install directory".into(), true);
@@ -1735,6 +1832,9 @@ fn start_update_check(g: &Rc<Gui>) {
         g.update_check_running.store(false, Ordering::SeqCst);
         return;
     };
+    g.update_schedule
+        .borrow_mut()
+        .note_check_start(Instant::now());
     ui.set_update_check_busy(true);
     ui.set_update_available(false);
     ui.set_update_result(SharedString::default());
@@ -1774,6 +1874,99 @@ fn run_check_blocking(layout: &InstallLayout) -> usagi::update_check::CheckOutco
         now_unix,
         || usagi::update_fetch::FetchSession::open(usagi::update_check::release_origins()?),
     ))
+}
+
+/// Whether a verified candidate is held on this install right now. The
+/// durable probe behind both the update offer and the tray badge; it opens
+/// no socket and never stages or applies anything.
+fn held_candidate(g: &Rc<Gui>) -> bool {
+    g.update_layout
+        .as_ref()
+        .and_then(|layout| usagi::update_apply::staged_candidate(layout).ok().flatten())
+        .is_some()
+}
+
+/// Recompute the tray update badge from durable state: ON exactly when a
+/// candidate is held, OFF otherwise. Called at launch, on every check
+/// completion of any path, and after apply. Display-only — no click
+/// behaviour, no toast, no settings toggle.
+fn refresh_update_badge(g: &Rc<Gui>) {
+    let held = held_candidate(g);
+    if let Some(tray) = g.tray.borrow_mut().as_mut() {
+        tray.set_update_badge(held);
+    }
+}
+
+/// The automatic-check scheduler. It runs in the 150 ms timer callback
+/// itself, never inside `tray_poll` and never gated on the tray handle
+/// existing, so a launch with no tray still performs its startup and
+/// 6-hour checks. Each tick reads the resolved flag, observes the window
+/// clock, recomputes the badge when a check has just completed, and fires
+/// a check when the pure due rule says so.
+fn poll_update_checks(g: &Rc<Gui>) {
+    let resolved_on = g
+        .update_layout
+        .as_ref()
+        .is_some_and(|layout| usagi::update_check::checks_enabled(layout));
+    let running = g.update_check_running.load(Ordering::SeqCst);
+
+    // A check completion (running true->false) recomputes the badge from
+    // durable state. The completion closure cannot touch the tray itself
+    // (the GUI handle is not Send), so the poll detects the transition.
+    let was_running = *g.was_check_running.borrow();
+    if was_running && !running {
+        refresh_update_badge(g);
+    }
+    *g.was_check_running.borrow_mut() = running;
+
+    let now = Instant::now();
+    let due = {
+        let mut schedule = g.update_schedule.borrow_mut();
+        schedule.observe(now, resolved_on);
+        schedule.due(now, running, resolved_on)
+    };
+    if due {
+        start_automatic_check(g);
+    }
+}
+
+/// The automatic check: the same factored check and single-flight guard as
+/// the manual path, but it does NOT clear an offer or result already on
+/// screen, and on completion only an Available outcome changes the offer
+/// UI. Any other kind leaves a previously staged candidate offered (its
+/// files are still on disk). It never applies; apply stays a manual act.
+fn start_automatic_check(g: &Rc<Gui>) {
+    let Some(layout) = g.update_layout.clone() else {
+        return;
+    };
+    if g.update_check_running
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else {
+        g.update_check_running.store(false, Ordering::SeqCst);
+        return;
+    };
+    g.update_schedule
+        .borrow_mut()
+        .note_check_start(Instant::now());
+    ui.set_update_check_busy(true);
+    let weak = g.ui.clone();
+    let running = g.update_check_running.clone();
+    std::thread::spawn(move || {
+        let outcome = run_check_blocking(&layout);
+        let _ = slint::invoke_from_event_loop(move || {
+            running.store(false, Ordering::SeqCst);
+            let Some(ui) = weak.upgrade() else { return };
+            ui.set_update_check_busy(false);
+            if outcome.kind == CheckKind::Available {
+                ui.set_update_available(true);
+                ui.set_update_result(ui.invoke_translate(SharedString::from(outcome.notice)));
+            }
+        });
+    });
 }
 
 /// The explicit Apply action (design section 2.3): swap the held
@@ -1853,6 +2046,10 @@ fn apply_update(g: &Rc<Gui>) {
         }
         Err(e) => toast(g, format!("Update apply failed: {e}"), true),
     }
+    // The GUI kept running (a refused or failed apply): recompute the badge
+    // from durable state, since a partial apply may have changed what is
+    // held. The success and helper paths quit and re-initialise at launch.
+    refresh_update_badge(g);
 }
 
 /// Trust for an apply without a fetch session: bootstrap from the
@@ -2263,5 +2460,136 @@ mod s2_render_tests {
         assert!(detail.transport_label.contains("IPv4: H3/H2 (ready)"));
         assert!(detail.transport_label.contains("IPv6: H2 (active)"));
         ui.hide().unwrap();
+    }
+}
+
+/// The automatic-check due rule and window clock, as pure logic. These run
+/// on every platform (no GUI, no tray, no network): the scheduler's whole
+/// decision is `update_check_due` plus the three clock-rewrite events.
+#[cfg(test)]
+mod update_schedule_tests {
+    use super::*;
+
+    const SIX_H: Duration = Duration::from_secs(6 * 60 * 60);
+    const ONE_H: Duration = Duration::from_secs(60 * 60);
+    const ONE_S: Duration = Duration::from_secs(1);
+
+    #[test]
+    fn off_is_never_due() {
+        let t0 = Instant::now();
+        // Even with the startup flag owed and a long window elapsed, OFF is
+        // never due.
+        assert!(!update_check_due(t0, t0, true, false, false));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, true, false, false));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, false, false, false));
+        // Arming while OFF never owes a startup check.
+        let mut s = UpdateSchedule::new(t0);
+        s.observe(t0, false);
+        assert!(!s.startup_pending);
+        assert!(!s.due(t0 + SIX_H * 2, false, false));
+    }
+
+    #[test]
+    fn on_at_launch_due_exactly_once_at_ready() {
+        let t0 = Instant::now();
+        let mut s = UpdateSchedule::new(t0);
+        // The first ready evaluation with checks ON owes the startup check.
+        s.observe(t0, true);
+        assert!(s.startup_pending);
+        assert!(s.due(t0, false, true));
+        // The start consumes the flag and rewrites the clock.
+        s.note_check_start(t0);
+        assert!(!s.startup_pending);
+        assert!(!s.due(t0, false, true));
+        // No second startup firing inside the window.
+        assert!(!s.due(t0 + ONE_H, false, true));
+        assert!(!s.due(t0 + SIX_H - ONE_S, false, true));
+    }
+
+    #[test]
+    fn enable_after_off_launch_not_due_until_enable_plus_six_hours() {
+        let t0 = Instant::now();
+        let mut s = UpdateSchedule::new(t0);
+        s.observe(t0, false); // launch OFF
+        assert!(!s.startup_pending);
+        let t1 = t0 + ONE_H; // enable an hour later
+        s.observe(t1, true); // OFF->ON flip rewrites the clock to t1
+        assert!(!s.startup_pending); // enabling never fires a check by itself
+        assert!(!s.due(t1, false, true));
+        assert!(!s.due(t1 + SIX_H - ONE_S, false, true));
+        assert!(s.due(t1 + SIX_H, false, true));
+    }
+
+    #[test]
+    fn manual_start_resets_clock_and_clears_startup_pending() {
+        let t0 = Instant::now();
+        let mut s = UpdateSchedule::new(t0);
+        s.observe(t0, true);
+        assert!(s.startup_pending);
+        // A manual start before the startup tick consumes the flag and
+        // resets the window clock to the start instant.
+        let tm = t0 + Duration::from_secs(120);
+        s.note_check_start(tm);
+        assert!(!s.startup_pending);
+        assert_eq!(s.clock_base, tm);
+        assert!(!s.due(tm + SIX_H - ONE_S, false, true));
+        assert!(s.due(tm + SIX_H, false, true));
+    }
+
+    #[test]
+    fn running_is_never_due() {
+        let t0 = Instant::now();
+        assert!(!update_check_due(t0, t0, true, true, true));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, true, true, true));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, false, true, true));
+    }
+
+    #[test]
+    fn at_or_over_six_hours_since_clock_base_is_due() {
+        let t0 = Instant::now();
+        assert!(!update_check_due(
+            t0 + SIX_H - ONE_S,
+            t0,
+            false,
+            false,
+            true
+        ));
+        assert!(update_check_due(t0 + SIX_H, t0, false, false, true));
+        assert!(update_check_due(t0 + SIX_H + ONE_S, t0, false, false, true));
+    }
+
+    /// Rev.3 trace (i): start OFF at T0, flip ON at T1 at least 6h after T0.
+    /// The flip rewrites the clock, so it is NOT due at T1 and due at T1+6h.
+    #[test]
+    fn rev3_trace_i_off_then_on_after_six_hours() {
+        let t0 = Instant::now();
+        let mut s = UpdateSchedule::new(t0);
+        s.observe(t0, false);
+        let t1 = t0 + SIX_H + ONE_H;
+        s.observe(t1, true);
+        assert!(!s.due(t1, false, true), "not due at the enable instant");
+        assert!(
+            s.due(t1 + SIX_H, false, true),
+            "due a full window after enable"
+        );
+    }
+
+    /// Rev.3 trace (ii): start OFF at T0, flip ON at T1 under 6h after T0.
+    /// Due at T1+6h, NOT at T0+6h: the older window must not resurrect.
+    #[test]
+    fn rev3_trace_ii_off_then_on_before_six_hours() {
+        let t0 = Instant::now();
+        let mut s = UpdateSchedule::new(t0);
+        s.observe(t0, false);
+        let t1 = t0 + ONE_H;
+        s.observe(t1, true);
+        assert!(
+            !s.due(t0 + SIX_H, false, true),
+            "the old T0 window must not resurrect"
+        );
+        assert!(
+            s.due(t1 + SIX_H, false, true),
+            "due a full window after enable"
+        );
     }
 }
