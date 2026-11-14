@@ -4,13 +4,16 @@
 //! fixture. Tests never call `FetchSession::open`, never use the real
 //! pins, and never use the real hosts.
 //!
-//! Case 10's shape (envelope W1 item 4): the same factored check runs
-//! with the flag off and with the flag on. Off: the check reports that
-//! checks are disabled, returns without error, the counter in front of
-//! the session factory stays 0, and the fixture records 0 hits. On: the
+//! Case 10's shape: the same factored check runs with an explicit off
+//! flag file and with the flag on. Off: the check reports that checks
+//! are disabled, returns without error, the counter in front of the
+//! session factory stays 0, and the fixture records 0 hits. On: the
 //! factory runs once, the fixture records the manifest hit, and the
 //! verified candidate is staged. The enabled run is what makes the zero
-//! meaningful.
+//! meaningful. A third case proves the default: an ABSENT flag file
+//! resolves ON, so the factory IS called. A parity case proves an
+//! automatic-style invocation (default resolved state) and a manual
+//! invocation (explicit enable) classify the same fixture identically.
 //!
 //! The startup assertions read the GUI's `main.rs` as source: the
 //! envelope asks that `udm.exe` startup calls `recover_updater` (before
@@ -90,6 +93,9 @@ impl Rig {
 #[tokio::test]
 async fn case10_flag_off_builds_no_session_and_opens_no_socket() {
     let mut rig = rig(&ManifestSpec::default()).await;
+    // The opt-out is durable content: an explicit off file, not an
+    // absent one (absence resolves ON).
+    set_checks_enabled(&rig.layout, false).unwrap();
     assert!(!checks_enabled(&rig.layout));
 
     let outcome = rig.run(NOW).await;
@@ -135,6 +141,54 @@ async fn case10_flag_on_fetches_verifies_and_stages() {
         read_epoch(&usagi::update_check::epoch_path(&rig.layout)),
         ManifestSpec::default().epoch
     );
+}
+
+#[tokio::test]
+async fn case10_flag_absent_resolves_on_and_fetches() {
+    let mut rig = rig(&ManifestSpec::default()).await;
+    // No flag file at all: the default resolves ON, so the factory IS
+    // called against the fixture.
+    assert!(!rig.layout.base().join("update-checks-enabled").exists());
+    assert!(checks_enabled(&rig.layout));
+
+    let outcome = rig.run(NOW).await;
+
+    assert_eq!(outcome.kind, CheckKind::Available);
+    assert_eq!(rig.factory_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(rig.manifest_hits(), 1);
+    assert_eq!(rig.payload_hits(), 1);
+    assert!(staged_candidate(&rig.layout).unwrap().is_some());
+}
+
+#[tokio::test]
+async fn automatic_and_manual_invocations_classify_identically() {
+    // The automatic path runs with the default resolved state (flag
+    // absent); the manual path runs after an explicit enable. Both
+    // invoke the same factored check against the same fixture, so the
+    // outcome kinds must match.
+    let specs = [
+        ManifestSpec::default(),
+        ManifestSpec {
+            version: usagi::VERSION.to_owned(),
+            ..ManifestSpec::default()
+        },
+    ];
+    for spec in &specs {
+        let mut automatic = rig(spec).await;
+        let mut manual = rig(spec).await;
+        set_checks_enabled(&manual.layout, true).unwrap();
+
+        let auto_outcome = automatic.run(NOW).await;
+        let manual_outcome = manual.run(NOW).await;
+
+        assert_eq!(
+            auto_outcome.kind, manual_outcome.kind,
+            "version {} must classify identically on both paths",
+            spec.version
+        );
+        assert_eq!(automatic.factory_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(manual.factory_calls.load(Ordering::SeqCst), 1);
+    }
 }
 
 #[tokio::test]

@@ -1,19 +1,18 @@
-//! # User-facing update check (wiring package W1)
+//! # User-facing update check
 //!
-//! The surface the U2 design sections 2.2/2.3 specify, wired onto the
-//! landed updater engine: a checks-enabled flag file on the install
-//! base, and one factored check that the CLI (W1) and the GUI (W2) both
-//! call. The engine itself is unchanged; this module only calls
-//! `FetchSession`, `stage`, and the trust binding the design requires.
+//! A checks flag file on the install base, and one factored check that
+//! the CLI and the GUI both call. This module only calls
+//! `FetchSession`, `stage`, and the trust binding the updater requires.
 //!
-//! Trigger semantics (design section 2.2) are the invariant this module
-//! exists to keep: checks are OFF by default; a check runs ONLY from an
-//! explicit manual action; enabling checks never causes traffic by
-//! itself; with checks disabled the manual check reports that fact and
-//! opens zero sockets. There is no startup check, no timer, and no
-//! polling anywhere in this module, and nothing here calls the swap: a
-//! successful check only stages the verified candidate for a later,
-//! separate apply (W2).
+//! Trigger semantics: checks resolve ON by default — an absent flag
+//! file means ON. The GUI runs a check at startup and every 6 hours
+//! while running, and both surfaces also run one on explicit manual
+//! action. A flag file whose trimmed content is `off` is a durable
+//! opt-out. The flag is read once at check start, so no check ever
+//! STARTS while checks resolve OFF; a check already in flight when the
+//! user turns checks off runs to completion. Applying an update is
+//! always a separate manual act: a successful check only stages the
+//! verified candidate for a later apply.
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -26,10 +25,12 @@ use crate::update_apply::{stage, ApplyError, InstallLayout};
 use crate::update_fetch::{FetchError, FetchInput, FetchSession, Origin};
 use crate::VERSION;
 
-/// File on the install base whose presence enables update checks. It
-/// is distinct from `updater-trust.json`, from the epoch file, and from
-/// the data-dir `udm.redb`, and it is not a `Settings` field: the
-/// settings Save pipeline never writes it. Default is absent (= off).
+/// File on the install base whose content resolves the checks state:
+/// absent means ON (the default), trimmed content `off` means OFF (a
+/// durable opt-out), any other content means ON. It is distinct from
+/// `updater-trust.json`, from the epoch file, and from the data-dir
+/// `udm.redb`, and it is not a `Settings` field: the settings Save
+/// pipeline never writes it.
 pub const CHECKS_FLAG_FILE: &str = "update-checks-enabled";
 
 /// Durable `last_seen_epoch` file on the install base (design section
@@ -74,22 +75,27 @@ fn check_log_path(layout: &InstallLayout) -> PathBuf {
     layout.base().join(CHECK_LOG_FILE)
 }
 
-/// Whether update checks are enabled for this install: the flag file
-/// is present. Absent means off, which is the default.
+/// The resolved checks state for this install: the flag file is
+/// absent (ON, the default), or present with trimmed content `off`
+/// (OFF, a durable opt-out), or present with any other content (ON).
 pub fn checks_enabled(layout: &InstallLayout) -> bool {
-    flag_path(layout).exists()
+    match std::fs::read_to_string(flag_path(layout)) {
+        Ok(content) => content.trim() != "off",
+        Err(_) => true,
+    }
 }
 
-/// Write or clear the checks-enabled flag file. `on` creates the file;
-/// `off` removes it (absent is off). Opens no socket either way.
+/// Write the checks flag. `on` writes `on\n`; `off` writes `off\n`.
+/// The opt-out is durable content, not deletion: removing the file
+/// would resolve ON again at the next read. Opens no socket either
+/// way.
 pub fn set_checks_enabled(layout: &InstallLayout, enabled: bool) -> std::io::Result<()> {
     let path = flag_path(layout);
     if enabled {
-        std::fs::write(&path, b"on\n")?;
-    } else if path.exists() {
-        std::fs::remove_file(&path)?;
+        std::fs::write(&path, b"on\n")
+    } else {
+        std::fs::write(&path, b"off\n")
     }
-    Ok(())
 }
 
 /// The two production origins, in the O2 order: the GitHub release
@@ -158,12 +164,14 @@ fn log_check(layout: &InstallLayout, now_unix: i64, outcome: &CheckOutcome) {
 /// Factored this way so the production caller passes
 /// `|| FetchSession::open(release_origins()?)` while tests pass a
 /// `FetchSession::with_tls` factory against a loopback fixture and
-/// count how often the factory ran: with the flag off the factory is
-/// never called, which is what makes U8 case 10 a real test.
+/// count how often the factory ran: while checks resolve OFF the
+/// factory is never called.
 ///
-/// The flag is consulted first. With checks off the session factory is
-/// not called, no socket opens, and the outcome is
-/// [`CheckKind::Disabled`]. With checks on, the session's trust file is
+/// The resolved flag state is read once, at check start. While checks
+/// resolve OFF no check starts: the session factory is not called, no
+/// socket opens, and the outcome is [`CheckKind::Disabled`]. A check
+/// already in flight when the user turns checks off runs to
+/// completion. With checks resolved ON, the session's trust file is
 /// bound (so a rotation or revocation already stored on this install is
 /// enforced; binding downloads nothing), then `fetch` runs, and on
 /// success the payload is staged with the session's client trust.
@@ -412,13 +420,57 @@ mod tests {
     fn flag_round_trip_on_a_scratch_layout() {
         let dir = tempfile::tempdir().unwrap();
         let layout = InstallLayout::new(dir.path());
+        // Absent resolves ON, the default.
+        assert!(checks_enabled(&layout));
+        set_checks_enabled(&layout, true).unwrap();
+        assert!(checks_enabled(&layout));
+        assert_eq!(std::fs::read_to_string(flag_path(&layout)).unwrap(), "on\n");
+        set_checks_enabled(&layout, false).unwrap();
+        assert!(!checks_enabled(&layout));
+        // Off is durable content, not deletion.
+        assert_eq!(
+            std::fs::read_to_string(flag_path(&layout)).unwrap(),
+            "off\n"
+        );
+        // Off twice is not an error.
+        set_checks_enabled(&layout, false).unwrap();
         assert!(!checks_enabled(&layout));
         set_checks_enabled(&layout, true).unwrap();
         assert!(checks_enabled(&layout));
-        set_checks_enabled(&layout, false).unwrap();
-        assert!(!checks_enabled(&layout));
-        // Off twice is not an error (absent is off).
-        set_checks_enabled(&layout, false).unwrap();
-        assert!(!checks_enabled(&layout));
+    }
+
+    #[test]
+    fn flag_matrix_resolved_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let path = flag_path(&layout);
+
+        // Absent: ON.
+        assert!(!path.exists());
+        assert!(checks_enabled(&layout));
+
+        for (content, expected) in [
+            ("on\n", true),
+            ("on", true),
+            ("off\n", false),
+            ("off", false),
+            (" \toff \n", false),
+            ("", true),
+            ("OFF\n", true),
+            ("off off", true),
+            ("anything else", true),
+        ] {
+            std::fs::write(&path, content).unwrap();
+            assert_eq!(
+                checks_enabled(&layout),
+                expected,
+                "content {content:?} should resolve {}",
+                if expected { "ON" } else { "OFF" }
+            );
+        }
+
+        // Deleting the file resurrects the default ON.
+        std::fs::remove_file(&path).unwrap();
+        assert!(checks_enabled(&layout));
     }
 }

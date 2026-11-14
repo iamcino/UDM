@@ -14,9 +14,11 @@
 //! No telemetry, administrator rights or services are required or
 //! implemented. Startup reconciles a pending updater swap journal
 //! before the engine and the window start (design section 2.3).
-//! Update checks run only from the manual Check for Updates button -
-//! never on startup; an explicit Apply swaps the staged update and
-//! relaunches into the new build. Application data
+//! Update checks are on by default and run at startup and every 6 hours
+//! while the app runs, as well as from the manual Check for Updates
+//! button; a durable opt-out turns them off. An explicit Apply swaps the
+//! staged update and relaunches into the new build - apply is never
+//! automatic. Application data
 //! is per-user, or in `data/` beside the
 //! executable in portable mode; downloads have their own destination.
 //! Panic diagnostics stay in the local log. See `docs/PRIVACY.md` and
@@ -82,9 +84,9 @@ fn main() {
     // the journal still sits at NewStaged after recovery, this start
     // is the receipt the swap protocol waits for; it is confirmed once
     // the UI is ready, further below. A recovery failure is logged and
-    // startup continues on the install as it lies. Startup performs no
-    // update check: a fetch session exists only behind the manual
-    // Check for Updates button (state.rs).
+    // startup continues on the install as it lies. The automatic update
+    // check is scheduled separately, in the GUI poll timer (state.rs);
+    // reconciliation itself opens no socket.
     let update_layout = paths.exe_dir.clone().map(InstallLayout::new);
     // Wiring W2 (item 7): the Apply action sets this flag and quits the
     // event loop; the new exe starts below, after the engine released
