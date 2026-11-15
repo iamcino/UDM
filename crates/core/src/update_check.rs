@@ -118,6 +118,9 @@ pub enum CheckKind {
     Available,
     /// Both origins refused with the version refusal: already current.
     AlreadyCurrent,
+    /// Both origins refused with the version-floor refusal: the
+    /// published version is below the minimum accepted version.
+    BelowVersionFloor,
     /// The manifest (or the staged candidate) was refused.
     ManifestRefused,
     /// A payload file's hash did not match the signed manifest.
@@ -236,6 +239,12 @@ where
             kind: CheckKind::ManifestRefused,
             notice: format!("Manifest refused: {reason}"),
         },
+        Err(ApplyError::BelowVersionFloor { version, floor }) => CheckOutcome {
+            kind: CheckKind::BelowVersionFloor,
+            notice: format!(
+                "Update refused: version {version} is below the minimum accepted version {floor}."
+            ),
+        },
         Err(err) => failed(format!("{err}")),
     }
 }
@@ -281,6 +290,16 @@ fn classify_origins_exhausted(inner: &str, whole: &FetchError) -> CheckOutcome {
             notice: format!("Already current: version {VERSION} is the latest published version."),
         };
     }
+    if is_floor_refusal(first) && is_floor_refusal(second) {
+        // Both origins refused because the published version is below
+        // the compiled minimum accepted version. Distinct from
+        // already-current: the install is not current, the target is
+        // simply too old to ever be offered.
+        return CheckOutcome {
+            kind: CheckKind::BelowVersionFloor,
+            notice: format!("Update refused: {first}"),
+        };
+    }
     if is_manifest_refusal(first) && is_manifest_refusal(second) {
         return CheckOutcome {
             kind: CheckKind::ManifestRefused,
@@ -311,11 +330,17 @@ fn is_version_refusal(piece: &str) -> bool {
     piece.contains("does not exceed installed version")
 }
 
+/// The floor refusal's wording in `update_manifest::Refusal`.
+fn is_floor_refusal(piece: &str) -> bool {
+    piece.contains("is below the minimum accepted version")
+}
+
 /// Phrases that appear only in `update_manifest::Refusal` display
 /// texts, so a piece of the `OriginsExhausted` string carrying one of
 /// them is a manifest refusal rather than a transport or HTTP failure.
 const REFUSAL_MARKERS: &[&str] = &[
     "does not exceed installed version",
+    "is below the minimum accepted version",
     "does not exceed stored epoch",
     "manifest is malformed:",
     "manifest carries no signature",
@@ -353,6 +378,36 @@ mod tests {
         );
         assert_eq!(outcome.kind, CheckKind::AlreadyCurrent);
         assert!(outcome.notice.starts_with("Already current:"));
+    }
+
+    #[test]
+    fn both_origins_floor_refusal_is_below_version_floor() {
+        let outcome = exhausted(
+            "origin 0: manifest version 0.0.9 is below the minimum accepted version 0.1.0; \
+             origin 1: manifest version 0.0.9 is below the minimum accepted version 0.1.0",
+        );
+        assert_eq!(outcome.kind, CheckKind::BelowVersionFloor);
+        assert!(outcome.notice.starts_with("Update refused:"));
+        assert!(outcome.notice.contains("0.0.9"));
+    }
+
+    #[test]
+    fn floor_refusal_plus_other_refusal_is_manifest_refused() {
+        let outcome = exhausted(
+            "origin 0: manifest version 0.0.9 is below the minimum accepted version 0.1.0; \
+             origin 1: manifest epoch 3 does not exceed stored epoch 7; refusing as replay",
+        );
+        assert_eq!(outcome.kind, CheckKind::ManifestRefused);
+    }
+
+    #[test]
+    fn floor_refusal_plus_transport_failure_is_failed() {
+        let outcome = exhausted(
+            "origin 0: manifest version 0.0.9 is below the minimum accepted version 0.1.0; \
+             origin 1: transport failure: connection reset",
+        );
+        assert_eq!(outcome.kind, CheckKind::Failed);
+        assert!(outcome.notice.starts_with("Update check failed:"));
     }
 
     #[test]
