@@ -119,9 +119,29 @@ Section "Uninstall"
 
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
 
+    ; Browser handoff sweep (item 5): unregister both browsers through
+    ; the installed host while it still exists. That deletes exactly
+    ; this build's host key, strips the browser's entries from
+    ; <data>\handoff\callers.json (per-user data root, and the portable
+    ; data folder when the host runs from one), and removes
+    ; udm-host.caller when it names that browser. The two DeleteRegKey
+    ; lines are the guarantee behind it: they remove the keys even if
+    ; the host binary is missing or its unregister fails. Each key is
+    ; the leaf host key itself - never a parent key, never another
+    ; product's key. The journal, udm.redb and downloads are user data
+    ; and stay behind, like the rest of %LOCALAPPDATA%\udm.
+    IfFileExists "$INSTDIR\${HOSTEXE}" host_exists host_missing
+    host_exists:
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister chrome'
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister firefox'
+    host_missing:
+    DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+
     Delete "$INSTDIR\${EXE}"
     Delete "$INSTDIR\${CLIEXE}"
     Delete "$INSTDIR\${HOSTEXE}"
+    Delete "$INSTDIR\udm-host.caller"
     Delete "$INSTDIR\LICENSE.txt"
     Delete "$INSTDIR\PRIVACY.md"
     Delete "$INSTDIR\CINO-UI-LICENSE.txt"
