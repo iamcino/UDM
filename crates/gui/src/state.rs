@@ -74,8 +74,18 @@ pub struct Gui {
     /// G5-closing: the live handoff coordinator, when one is serving.
     /// Read-only here: the task list renders its recovery entries as
     /// rows (owner decision 2026-11-09); the GUI never mutates handoff
-    /// records.
-    pub handoff: Option<Arc<Coordinator>>,
+    /// records. Behind interior mutability (browser integration item
+    /// 1) so a later register can publish a freshly started
+    /// coordinator into the same Gui.
+    pub handoff: RefCell<Option<Arc<Coordinator>>>,
+    /// Browser integration (items 1-3): the data root the browser
+    /// rows read (registry keys, journal, manifests); the browsers
+    /// the startup repair could not repoint (their rows show the
+    /// registration-broken fault); and the poll throttle for the
+    /// row refresh.
+    pub paths: usagi::Paths,
+    pub browser_broken: RefCell<Vec<String>>,
+    browser_refresh_at: RefCell<Instant>,
     /// Wiring W2: the install layout the updater surface acts on (None
     /// when the executable's directory is unknown), the single-flight
     /// guard for the background check thread, and the relaunch request
@@ -208,7 +218,10 @@ pub fn setup(
         repaint_pulses: RefCell::new(0),
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
-        handoff,
+        handoff: RefCell::new(handoff),
+        paths: engine.paths().clone(),
+        browser_broken: RefCell::new(Vec::new()),
+        browser_refresh_at: RefCell::new(Instant::now()),
         update_layout,
         update_check_running: Arc::new(AtomicBool::new(false)),
         relaunch_after_apply,
@@ -272,6 +285,21 @@ pub fn setup(
             tracing::warn!(error = %e, "start-with-windows sync failed at startup");
         }
     }
+
+    // Browser integration item 3: portable relocation repair, from
+    // the same startup call site as the Run-entry sync above, but
+    // NOT gated on the autostart setting. A moved portable folder
+    // repoints its HKCU host keys on the next launch; a browser the
+    // repair cannot place keeps its key and shows registration-broken
+    // until re-toggled.
+    {
+        let broken = crate::browser::repair_on_start(&gui.paths);
+        if !broken.is_empty() {
+            tracing::warn!(browsers = ?broken, "browser host repair could not place the exe or manifest");
+        }
+        *gui.browser_broken.borrow_mut() = broken;
+    }
+    refresh_browser_rows(&gui);
 
     // G3 C1: the sidebar popup choice.
     let g = gui.clone();
@@ -506,6 +534,16 @@ pub fn setup(
     // path that swaps anything.
     let g = gui.clone();
     ui.on_set_checks_toggled(move |enabled| set_update_checks(&g, enabled));
+
+    // Browser integration (item 1): the toggles are immediate
+    // callbacks like checks-toggled, never values waiting on Save.
+    // The Install buttons only reveal the built-in guide, in .slint.
+    let g = gui.clone();
+    ui.on_set_browser_toggled(move |browser, enabled| {
+        set_browser_toggle(&g, browser.as_str(), enabled)
+    });
+    let g = gui.clone();
+    ui.on_set_browser_hint_dismissed(move || dismiss_browser_hint(&g));
     let g = gui.clone();
     ui.on_update_check_clicked(move || start_update_check(&g));
     let g = gui.clone();
@@ -540,6 +578,7 @@ pub fn setup(
             tray_poll(&gui);
             repaint_guard(&gui);
             poll_update_checks(&gui);
+            poll_browser_rows(&gui);
             refresh(&gui);
         },
     );
@@ -1034,7 +1073,7 @@ fn refresh(g: &Rc<Gui>) {
     // through parse_key, which rejects the recovery: keys, so clicks on
     // them are inert. The text filter applies to them like any row.
     if library == 0 {
-        if let Some(coordinator) = &g.handoff {
+        if let Some(coordinator) = g.handoff.borrow().as_ref() {
             let vietnamese = ui.get_language_index() == 1;
             for entry in coordinator.recovery_entries() {
                 let row = recovery_row(&entry, vietnamese);
@@ -1747,6 +1786,7 @@ fn save_settings(g: &Rc<Gui>) {
     s.start_minimized = ui.get_set_start_minimized();
     s.start_with_windows = ui.get_set_start_with_windows();
     s.user_agent = ui.get_set_user_agent().to_string();
+    s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
         0 => "off".into(),
         1 => "error".into(),
@@ -1767,6 +1807,7 @@ fn save_settings(g: &Rc<Gui>) {
         Err(e) => toast(g, e.to_string(), true),
     }
     push_settings_to_ui(&ui, &s, g.update_layout.as_ref());
+    refresh_browser_rows(g);
     ui.set_http3_available(g.engine.net().http3_available());
 }
 
@@ -1809,6 +1850,179 @@ fn set_update_checks(g: &Rc<Gui>, enabled: bool) {
             toast(g, e.to_string(), true);
         }
     }
+}
+
+// ------------------------------------------------- browser integration (items 1-3)
+
+/// Push the browser rows' live state into the Settings view (item 2):
+/// toggle from the HKCU host key, status tier from the journal, the
+/// registration-broken fault from the startup repair. Called at setup,
+/// after every toggle, after Save, and (throttled) from the poll while
+/// the Settings view is open. The Chrome ID field shows the stored
+/// setting, or the registered caller when the setting is empty (the
+/// user registered from the host CLI, or an earlier session did).
+fn refresh_browser_rows(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let settings = g.engine.settings();
+    let chrome_id = if settings.chrome_extension_id.is_empty() {
+        crate::browser::registered_caller_ext_id(&g.paths, "chrome").unwrap_or_default()
+    } else {
+        settings.chrome_extension_id.clone()
+    };
+    ui.set_set_chrome_extension_id(SharedString::from(chrome_id));
+    ui.set_set_browser_hint_visible(!settings.browser_hint_dismissed);
+    let broken = g.browser_broken.borrow();
+    for browser in crate::browser::BROWSERS {
+        let is_broken = broken.iter().any(|b| b == browser);
+        let state = crate::browser::row_state(&g.paths, browser, is_broken);
+        let enabled = !matches!(state.status, crate::browser::Status::NotRegistered);
+        let (tier, last_ms) = match state.status {
+            crate::browser::Status::NotRegistered => (1, 0),
+            crate::browser::Status::Registered => (2, 0),
+            crate::browser::Status::Connected { last_ms } => (3, last_ms),
+        };
+        let last_text = if last_ms > 0 {
+            util::format_timestamp(last_ms)
+        } else {
+            String::new()
+        };
+        match browser {
+            "chrome" => {
+                ui.set_set_chrome_enabled(enabled);
+                ui.set_set_chrome_status(tier);
+                ui.set_set_chrome_last_connected(SharedString::from(last_text));
+                ui.set_set_chrome_broken(state.broken);
+            }
+            _ => {
+                ui.set_set_firefox_enabled(enabled);
+                ui.set_set_firefox_status(tier);
+                ui.set_set_firefox_last_connected(SharedString::from(last_text));
+                ui.set_set_firefox_broken(state.broken);
+            }
+        }
+    }
+}
+
+/// Throttled row refresh from the 150 ms poll, only while the
+/// Settings view is open: an out-of-band register/unregister (the
+/// host CLI, another UDM copy) shows up without a restart.
+fn poll_browser_rows(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    if ui.get_view() != 2 {
+        return;
+    }
+    let mut at = g.browser_refresh_at.borrow_mut();
+    if at.elapsed() < Duration::from_secs(2) {
+        return;
+    }
+    *at = Instant::now();
+    drop(at);
+    refresh_browser_rows(g);
+}
+
+/// The toggle handler (item 1), an immediate callback like
+/// checks-toggled: ON spawns the sibling udm-host.exe --register,
+/// OFF spawns --unregister, never registering inside the GUI
+/// process. Chrome needs a valid extension ID from the row's field;
+/// an empty or illegal ID leaves the toggle off and writes nothing.
+/// On a failed spawn the toggle reverts and the error is toasted.
+fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let revert = |g: &Rc<Gui>, browser: &str, enabled: bool| {
+        if let Some(ui) = g.ui.upgrade() {
+            match browser {
+                "chrome" => ui.set_set_chrome_enabled(!enabled),
+                _ => ui.set_set_firefox_enabled(!enabled),
+            }
+        }
+    };
+    let ext_id = if browser == "chrome" {
+        let id = ui.get_set_chrome_extension_id().to_string();
+        if enabled && !crate::browser::valid_extension_id(&id) {
+            revert(g, browser, enabled);
+            toast(
+                g,
+                "enter a Chrome extension ID first - copy it from the extension options page"
+                    .into(),
+                true,
+            );
+            return;
+        }
+        id
+    } else {
+        crate::browser::FIREFOX_EXTENSION_ID.to_string()
+    };
+    let result = if enabled {
+        crate::browser::spawn_register(browser, &ext_id)
+    } else {
+        crate::browser::spawn_unregister(browser)
+    };
+    if let Err(e) = result {
+        revert(g, browser, enabled);
+        toast(g, e, true);
+        return;
+    }
+    // Persist the Chrome ID that just registered, so the field
+    // survives a restart even without a Save.
+    if browser == "chrome" && enabled {
+        let mut settings = g.engine.settings();
+        if settings.chrome_extension_id != ext_id {
+            settings.chrome_extension_id = ext_id;
+            if let Err(e) = g.engine.update_settings(settings) {
+                tracing::warn!(error = %e, "could not persist the Chrome extension ID");
+            }
+        }
+    }
+    apply_browser_session_effect(g);
+    refresh_browser_rows(g);
+    // Fixed strings, so the toast goes through the i18n catalog
+    // (a format!() interpolation would miss it and stay English).
+    toast(
+        g,
+        match (browser, enabled) {
+            ("chrome", true) => "Chrome handoff registered".to_string(),
+            ("chrome", false) => "Chrome handoff unregistered".to_string(),
+            (_, true) => "Firefox handoff registered".to_string(),
+            (_, false) => "Firefox handoff unregistered".to_string(),
+        },
+        false,
+    );
+}
+
+/// Running-session effect (item 1), exactly this mechanism: keep both
+/// boot conditions. After a successful register, if the lease is
+/// Some(n>0) and no coordinator is up, start it the same way startup
+/// does (never a second pipe, never rotate the pairing secret outside
+/// start). If a coordinator is up, hand it the freshly read caller
+/// list; pairing refuses a removed caller on the next connection. A
+/// stored null lease stays fully inert: the key is written, the pipe
+/// does not start, and the row promises no live connection.
+fn apply_browser_session_effect(g: &Rc<Gui>) {
+    let lease = match g.engine.settings().handoff_lease_secs {
+        Some(n) if n > 0 => n,
+        _ => return,
+    };
+    let _ = lease;
+    if g.handoff.borrow().is_none() {
+        if let Some(coordinator) = crate::handoff_boot::start(&g.paths, g.engine.clone()) {
+            *g.handoff.borrow_mut() = Some(coordinator);
+        }
+    } else if let Some(coordinator) = g.handoff.borrow().as_ref() {
+        let callers = usagi::handoff::read_callers(&g.paths);
+        coordinator.set_allowed_callers(callers);
+    }
+}
+
+/// The one-time first-run hint: dismissing it persists the dismissal
+/// at once (it is not a Save-gated setting).
+fn dismiss_browser_hint(g: &Rc<Gui>) {
+    let mut settings = g.engine.settings();
+    settings.browser_hint_dismissed = true;
+    if let Err(e) = g.engine.update_settings(settings) {
+        toast(g, e.to_string(), true);
+        return;
+    }
+    refresh_browser_rows(g);
 }
 
 /// The manual check (the Check for Updates button): the same factored
