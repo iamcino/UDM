@@ -61,6 +61,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::update_fetch::VerifiedPayload;
+use crate::update_manifest::SemVer;
+use crate::update_pin;
 use crate::update_records::{ClientTrust, StagingRefusal};
 
 /// Journal table in the install's `udm.redb`: one swap transaction.
@@ -240,6 +242,17 @@ pub enum ApplyError {
     /// trust state. The installed build is left unchanged.
     #[error("{0}; the installed build is unchanged")]
     StagingRefused(StagingRefusal),
+    /// The staged candidate's version is below the compiled minimum
+    /// accepted version (or is not a parseable semantic version, so it
+    /// cannot prove it meets the floor). The installed build is left
+    /// unchanged; nothing was staged.
+    #[error("candidate version {version} is below the minimum accepted version {floor}; the installed build is unchanged")]
+    BelowVersionFloor {
+        /// The candidate version that was refused.
+        version: String,
+        /// The compiled minimum accepted version.
+        floor: String,
+    },
     /// A signed candidate has no readable trust state to check.
     #[error("updater trust state is missing or unusable: {0}; the installed build is unchanged")]
     TrustState(String),
@@ -710,6 +723,27 @@ fn copy_file_split(source: &Path, destination: &Path) -> Result<(), ApplyError> 
     Ok(())
 }
 
+/// Refuse a staged candidate whose version does not meet the
+/// compiled minimum accepted version. A version that cannot be
+/// parsed cannot prove it meets the floor, so it is refused the
+/// same way; an unparseable compiled floor refuses everything,
+/// mirroring the pin self-consistency discipline.
+fn check_version_floor(version: &str) -> Result<(), ApplyError> {
+    let floor = update_pin::min_accepted_version();
+    let meets_floor = match (SemVer::parse(version), SemVer::parse(floor)) {
+        (Ok(candidate), Ok(floor)) => candidate >= floor,
+        _ => false,
+    };
+    if meets_floor {
+        Ok(())
+    } else {
+        Err(ApplyError::BelowVersionFloor {
+            version: version.to_owned(),
+            floor: floor.to_owned(),
+        })
+    }
+}
+
 /// Stage verified files held on disk. This is the staging core;
 /// [`stage`] adapts the unit U3 handoff to it. An unverified payload
 /// never reaches staging: every source file must match the size and
@@ -730,6 +764,12 @@ fn stage_files_with(
     manifest_epoch: u64,
     signature_key_ids: &[String],
 ) -> Result<StagedCandidate, ApplyError> {
+    // Defense in depth: re-check the candidate version against the
+    // compiled minimum accepted version before the first filesystem
+    // mutation. Manifest verification already refuses below-floor
+    // candidates, so a signed candidate cannot reach this check; the
+    // funnel also covers the public unsigned `stage_files` entry.
+    check_version_floor(version)?;
     if current_journal(layout)?.is_some() {
         return Err(ApplyError::SwapInFlight);
     }
