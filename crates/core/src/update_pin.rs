@@ -14,6 +14,12 @@
 //! of the code-signing certificate (Authenticode identity only). It must
 //! never enter this module.
 //!
+//! The module also carries the compiled minimum accepted version for
+//! update targets (`MIN_ACCEPTED_VERSION`): a manifest whose version is
+//! below it is refused, whatever the installed version is. The floor is
+//! absolute and publisher-independent: once a release raises it, the
+//! builds below it can never be update targets again.
+//!
 //! This module performs no network activity, generates nothing and fetches
 //! nothing. The installer build consumes these same constants at build time
 //! (REV1 sec. 2.5; see `packaging/windows/build.ps1`); a CI check
@@ -23,6 +29,8 @@
 //! against the fingerprint published in the signed release notes.
 
 use sha2::{Digest, Sha256};
+
+use crate::update_manifest::SemVer;
 
 /// Publisher Ed25519 public key, raw bytes (32 bytes).
 pub const PUBLISHER_PUBLIC_KEY: [u8; 32] = [
@@ -55,6 +63,14 @@ pub const RECOVERY_PUBLIC_KEY_HEX: &str =
 pub const RECOVERY_PIN_SHA256: &str =
     "b50f72a93e0bd36d4be7c0eb28b78d03053f810478a6666b025adc2a0efb1fc9";
 
+/// Minimum accepted version for update targets: the oldest version
+/// that may ever be an update target. A manifest whose version is
+/// below this floor is refused, whatever the installed version is.
+/// The floor is absolute: it does not move with the installed
+/// version or with any field the manifest declares. Raising it is a
+/// one-line change owned by the release that raises it.
+pub const MIN_ACCEPTED_VERSION: &str = "0.1.0";
+
 /// The publisher pin (SHA-256 fingerprint of the publisher public key).
 pub fn publisher_pin() -> &'static str {
     PUBLISHER_PIN_SHA256
@@ -85,14 +101,22 @@ pub fn recovery_public_key() -> [u8; 32] {
     RECOVERY_PUBLIC_KEY
 }
 
+/// The minimum accepted version for update targets.
+pub fn min_accepted_version() -> &'static str {
+    MIN_ACCEPTED_VERSION
+}
+
 fn fingerprint_hex(public_key: &[u8; 32]) -> String {
     hex::encode(Sha256::digest(public_key))
 }
 
 /// Self-consistency check for the compiled constants: each pin must equal
-/// the SHA-256 fingerprint of its public key, and the two keypairs must be
-/// distinct. A failure means the constants were transcribed wrong; the
-/// caller must refuse to trust the pin (never silently proceed).
+/// the SHA-256 fingerprint of its public key, the two keypairs must be
+/// distinct, and the version floor must parse as a semantic version
+/// under the crate's own [`SemVer`]. A failure means the constants were
+/// transcribed wrong; the caller must refuse to trust the pin (never
+/// silently proceed). An unparseable floor refuses everything, the
+/// same way an inconsistent pin does.
 pub fn pins_self_consistent() -> bool {
     fingerprint_hex(&PUBLISHER_PUBLIC_KEY) == PUBLISHER_PIN_SHA256
         && hex::encode(PUBLISHER_PUBLIC_KEY) == PUBLISHER_PUBLIC_KEY_HEX
@@ -100,6 +124,7 @@ pub fn pins_self_consistent() -> bool {
         && hex::encode(RECOVERY_PUBLIC_KEY) == RECOVERY_PUBLIC_KEY_HEX
         && PUBLISHER_PUBLIC_KEY != RECOVERY_PUBLIC_KEY
         && PUBLISHER_PIN_SHA256 != RECOVERY_PIN_SHA256
+        && SemVer::parse(MIN_ACCEPTED_VERSION).is_ok()
 }
 
 #[cfg(test)]
@@ -147,5 +172,13 @@ mod tests {
         assert_eq!(RECOVERY_PIN_SHA256.len(), 64);
         assert_ne!(PUBLISHER_PIN_SHA256.len(), 40);
         assert_ne!(RECOVERY_PIN_SHA256.len(), 40);
+    }
+
+    #[test]
+    fn version_floor_is_a_parseable_semver() {
+        assert_eq!(MIN_ACCEPTED_VERSION, "0.1.0");
+        assert_eq!(min_accepted_version(), MIN_ACCEPTED_VERSION);
+        assert!(SemVer::parse(MIN_ACCEPTED_VERSION).is_ok());
+        assert!(pins_self_consistent());
     }
 }

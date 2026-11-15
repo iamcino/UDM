@@ -170,8 +170,8 @@ fn wait_for_parent() {
 /// the parent PID changing is the exit signal. No libc needed.
 #[cfg(unix)]
 fn wait_for_parent() {
-    let parent = std::os::unix::process::parent_pid();
-    while std::os::unix::process::parent_pid() == parent {
+    let parent = std::os::unix::process::parent_id();
+    while std::os::unix::process::parent_id() == parent {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
