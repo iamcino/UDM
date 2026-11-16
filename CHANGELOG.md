@@ -21,6 +21,10 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
   UDM; customized values are untouched.
 - **Fixed**: the closing note in **Settings → Browser** could render
   clipped.
+- **Fixed**: the Chrome extension mistook current Chrome for Firefox and
+  called the wrong native host, so handoffs never connected. The
+  extension's options page now shows the extension ID and points to
+  registration in **Settings → Browser** instead of a terminal command.
 
 ## 0.2.0
 

@@ -21,6 +21,10 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
   được giữ nguyên.
 - **Đã sửa**: ghi chú cuối mục **Cài đặt → Trình duyệt** có thể bị cắt
   khi hiển thị.
+- **Đã sửa**: tiện ích trên Chrome nhận nhầm Chrome hiện nay là Firefox
+  nên gọi sai host native, khiến việc chuyển không bao giờ kết nối được.
+  Trang tuỳ chọn của tiện ích nay hiển thị ID tiện ích và chỉ tới phần
+  đăng ký trong **Cài đặt → Trình duyệt** thay cho lệnh terminal.
 
 ## 0.2.0
 
