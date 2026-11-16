@@ -206,3 +206,7 @@ review-artifacts/extension-p0-contract-2026-11-10.md
 - `review-artifacts/zed-ci-fixes-evidence-2026-11-11.md`
 - `review-artifacts/darius-review-shen-u2-unit-u3-2026-11-11.md`
 - `review-artifacts/darius-review-shen-u2-unit-u4-2026-11-12.md`
+- `review-artifacts/darius-w2-gate.md`
+- `review-artifacts/darius-floor-gate.md`
+- `review-artifacts/darius-pinswap-gate.md`
+- `review-artifacts/darius-autocheck-gate.md`
