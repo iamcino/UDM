@@ -787,15 +787,16 @@ async fn transfer(
     let plan = &plan;
     let count = cell.segments.read().len();
     // Per-segment supervision (0.2.2): a segment that fails with a
-    // retryable error is restarted alone, from its own committed
+    // transport-class error is restarted alone, from its own committed
     // checkpoint, after a backoff, while the surviving segments keep
     // flowing. Before this, any one segment's error failed the whole
     // attempt, so under per-connection stalls (field case 2026-11-16: an
     // 8-segment resume burned all 5 task attempts in ~4.5 minutes and
     // failed) the more segments a task had, the more certain an attempt
-    // was to die. A fatal error, a stale generation, a spent per-segment
-    // budget or cancellation still ends the transfer, with the same
-    // error preference as before.
+    // was to die. HTTP status errors are NOT absorbed here (see the
+    // retryable set below); a fatal error, a stale generation, a spent
+    // per-segment budget or cancellation still ends the transfer, with
+    // the same error preference as before.
     let mut set: JoinSet<(usize, Result<()>)> = JoinSet::new();
     let mut seg_retries = vec![0u32; count];
     fn spawn_segment(
@@ -845,10 +846,24 @@ async fn transfer(
         if segment_done {
             continue;
         }
+        // Only transport-class errors are retried at segment level:
+        // stalls, timeouts, connect/DNS failures and body-stream errors
+        // (which the reqwest conversion reports as Http3). An HTTP status
+        // is a server decision, not a transport hiccup: it stays with
+        // the task-level loop, which re-probes before spending an
+        // attempt - the accounting pinned by integrity_boundaries'
+        // protocol_restart_leaves_one_network_retry_for_503.
+        let retryable = matches!(
+            e,
+            Error::Stall { .. }
+                | Error::Timeout { .. }
+                | Error::Connect(_)
+                | Error::Dns(_)
+                | Error::Http3(_)
+        );
         let give_up = abort
             || token.is_cancelled()
-            || e.is_fatal()
-            || matches!(e, Error::StaleGeneration { .. })
+            || !retryable
             || seg_retries[index] >= ctx.settings.max_retries;
         if give_up {
             if e.is_fatal() || matches!(e, Error::StaleGeneration { .. }) {
