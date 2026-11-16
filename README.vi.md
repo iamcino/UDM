@@ -77,10 +77,22 @@ hiện cảnh báo, xem [Cảnh báo của Windows](#cảnh-báo-của-windows-v
 
 ### Nhận lượt tải từ trình duyệt
 
-Xem [hướng dẫn tiện ích](extension/README.md). Bộ cài và bản portable **chưa kèm**
-`udm-host` hay tiện ích; cần build host riêng. Quy trình chuyển tải dùng bản ghi
-prepare/commit bền vững; mục nào chưa khớp được với tác vụ sẽ hiện thành dòng chỉ
-đọc **Cần khôi phục** trong mục **Tất cả**.
+Bộ cài và bản portable kèm `udm-host.exe` ngay cạnh ứng dụng. Bật trình
+duyệt tại **Cài đặt → Trình duyệt**:
+
+- **Firefox**: nạp tiện ích dưới dạng add-on tạm thời (xem
+  [hướng dẫn cài tiện ích](extension/README.md)), rồi bật công tắc Firefox.
+  Không cần chép ID — Firefox dùng ID tiện ích cố định.
+- **Chrome**: nạp tiện ích dạng unpacked, mở trang options của tiện ích và
+  chép extension ID hiển thị ở đó, dán vào hàng Chrome trong Cài đặt, rồi
+  bật công tắc.
+
+Công tắc đăng ký native messaging host ngay lập tức; không có bước Lưu, và
+việc dời thư mục ứng dụng sẽ được tự sửa ở lần khởi động UDM kế tiếp. Mỗi
+hàng hiển thị **kết nối gần nhất** sau khi trình duyệt đó đã chuyển một
+lượt tải. Tắt công tắc thì trình duyệt tự giữ lượt tải của mình. Quy trình
+chuyển tải dùng bản ghi prepare/commit bền vững; mục nào chưa khớp được
+với tác vụ sẽ hiện thành dòng chỉ đọc **Cần khôi phục** trong mục **Tất cả**.
 
 ## Mẹo nhanh
 
