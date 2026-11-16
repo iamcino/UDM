@@ -2,6 +2,7 @@
 name = "udm-gui"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 description = "udm desktop front-end (Slint)"
 publish = false
 

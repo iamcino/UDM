@@ -81,8 +81,8 @@ menu to quit. If Windows shows a warning, see
 ### Browser handoff
 
 Follow [the extension setup guide](extension/README.md). The installer and the
-portable zip do **not** include `udm-host` or the extension yet; build the host
-separately. Handoff uses durable prepare/commit records, and anything that could
+portable zip include `udm-host.exe` beside the app; the extension itself is
+still loaded manually (no store listing yet). Handoff uses durable prepare/commit records, and anything that could
 not be matched to a task shows as a read-only **Needs recovery** row in the
 **All** view.
 
