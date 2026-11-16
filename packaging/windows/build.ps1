@@ -81,7 +81,7 @@ Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\ui\fonts\OFL.txt") (Join-P
 # installer and in the portable zip; the zips of the same folders are
 # standalone release assets for users who only want the extension.
 $extSrc = Join-Path $root "extension"
-$extFiles = @("background.js", "handoff.js", "options.html", "options.js", "popup.html", "popup.js", "strings.js", "README.md")
+$extFiles = @("background.js", "handoff.js", "options.html", "options.js", "popup.css", "popup.html", "popup.js", "strings.js", "README.md")
 foreach ($browser in @("chrome", "firefox")) {
     $dest = Join-Path $dist "extension\$browser"
     New-Item -ItemType Directory -Force -Path (Join-Path $dest "icons") | Out-Null
