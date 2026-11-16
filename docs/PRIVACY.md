@@ -165,7 +165,7 @@ or the portable folder, is what removes these files.
 | Download files | Completed files and `<filename>.udm.part` partials in your selected download destination. |
 | Desktop log | `logs\udm.log`: local tracing output, errors and GUI panic diagnostics/backtraces. |
 | Browser handoff files | `handoff\records.json`, `callers.json`, `pairing.key`, host manifests and `host.log` under the application data root. |
-| Host identity sidecar | `udm-host.caller` beside the registered host executable. |
+| Host identity sidecar | `udm-host.caller` beside the registered host executable. It is the bare-launch identity only; browser launches are checked against each browser's own host manifest, so Chrome and Firefox beside one executable are independent. |
 | Extension storage | Browser-local capture settings/exclusions and the 20 most recent handoff log entries. |
 
 These records are not an encrypted secret store. URLs, filenames, errors and
@@ -208,7 +208,9 @@ This separation means a URL that needs the browser's login session may fail
 in UDM even if the browser could download it.
 
 Capture defaults on while the extension is enabled, subject to its toggle
-and exclusions. Host registration is a separate explicit opt-in. Fresh UDM
+and exclusions. Host registration is a separate explicit opt-in, done from
+Settings → Browser integration (one toggle per browser, applied
+immediately, no restart) or with `udm-host --register`. Fresh UDM
 settings carry a 60-second prepare lease, but no coordinator starts without
 registered callers; an explicitly stored `null` lease remains disabled.
 The journal preserves intents and ownership transitions locally for recovery.
@@ -225,7 +227,7 @@ There are three narrow, disclosed registry uses under the current user:
 | Integration | What it writes | How to undo it |
 |---|---|---|
 | Per-user installation | UDM uninstall metadata under HKCU, plus user shortcuts/files. | Run the uninstaller. |
-| Native Messaging host | The Chrome or Firefox HKCU host key and local registration files. | `udm-host --unregister chrome` or `--unregister firefox`. |
+| Native Messaging host | The Chrome or Firefox HKCU host key and local registration files. | Turn the browser off in Settings → Browser integration, run `udm-host --unregister chrome` / `--unregister firefox`, or run the app uninstaller (it sweeps both browsers). |
 | Start with Windows | `UDM` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing to the current executable. | Disable Start with Windows in UDM. |
 
 Startup is off by default. Once selected, the saved setting synchronizes
@@ -234,8 +236,8 @@ toggle. Auto theme also reads Windows' app-mode registry preference; it
 does not change that preference.
 
 Portable mode does not silently register a browser host or enable startup.
-At this revision the uninstaller only cleans up its own installation entry;
-undo optional startup and host registration before deleting the program.
+The uninstaller sweeps the browser-host registration for both browsers;
+undo optional startup before deleting the program.
 
 ## Deleting your data
 
@@ -244,9 +246,9 @@ uninstaller leaves application data and downloaded files intact. To erase
 them, remove the data directory and the download files you choose separately.
 Deleting a portable folder can include its `data\` directory.
 
-Unregister browser hosts and disable startup first. Browser extension settings
-and recent outcomes live in browser-local storage; removing desktop data
-does not clear that storage. Removing task records can also delete an owned
+Disable startup first (the uninstaller unregisters the browser hosts for
+you). Browser extension settings and recent outcomes live in browser-local
+storage; removing desktop data does not clear that storage. Removing task records can also delete an owned
 partial under the default removal policy. See [Operations](OPERATIONS.md).
 
 ## How to inspect the claim
