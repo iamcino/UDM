@@ -80,11 +80,23 @@ menu to quit. If Windows shows a warning, see
 
 ### Browser handoff
 
-Follow [the extension setup guide](extension/README.md). The installer and the
-portable zip include `udm-host.exe` beside the app; the extension itself is
-still loaded manually (no store listing yet). Handoff uses durable prepare/commit records, and anything that could
-not be matched to a task shows as a read-only **Needs recovery** row in the
-**All** view.
+The installer and the portable zip include `udm-host.exe` beside the app.
+Turn a browser on in **Settings → Browser**:
+
+- **Firefox**: load the extension as a temporary add-on (see
+  [the extension setup guide](extension/README.md)), then flip the Firefox
+  toggle. No ID to copy — Firefox uses a fixed extension ID.
+- **Chrome**: load the extension unpacked, open the extension's options
+  page and copy the extension ID it shows, paste it into the Chrome row in
+  Settings, then flip the toggle.
+
+The toggle registers the native messaging host immediately; there is no
+Save step, and moving the app folder is repaired automatically the next
+time UDM starts. Each row shows **last connected** once that browser has
+handed off a download. Turn the toggle off and the browser keeps its own
+downloads again. Handoff uses durable prepare/commit records, and anything
+that could not be matched to a task shows as a read-only **Needs recovery**
+row in the **All** view.
 
 ## Quick tips
 
