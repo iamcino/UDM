@@ -17,7 +17,7 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::config::{ConflictPolicy, Settings, TransportPref};
-use crate::engine::{stop_reason, Event, LogLevel, SharedState, TaskCell};
+use crate::engine::{stop_reason, Event, LogLevel, SegmentRetry, SharedState, TaskCell};
 use crate::error::{Error, Result};
 use crate::hash;
 use crate::net::stack::{FamilyPaths, FamilyRoute};
@@ -785,6 +785,7 @@ async fn transfer(
         return transfer_families(ctx, cell, &plan, token).await;
     }
     let plan = &plan;
+    *cell.segment_retry.lock() = None;
     let count = cell.segments.read().len();
     // Per-segment supervision (0.2.2): a segment that fails with a
     // transport-class error is restarted alone, from its own committed
@@ -841,7 +842,14 @@ async fn transfer(
                 continue;
             }
         };
-        let Err(e) = result else { continue };
+        let Err(e) = result else {
+            // A segment that came back clean retires its own retry note.
+            let mut note = cell.segment_retry.lock();
+            if note.is_some_and(|n| n.segment == index as u32) {
+                *note = None;
+            }
+            continue;
+        };
         let segment_done = cell.segments.read().get(index).is_some_and(|s| s.is_done());
         if segment_done {
             continue;
@@ -873,6 +881,11 @@ async fn transfer(
             continue;
         }
         seg_retries[index] += 1;
+        *cell.segment_retry.lock() = Some(SegmentRetry {
+            segment: index as u32,
+            attempt: seg_retries[index],
+            max: ctx.settings.max_retries,
+        });
         let delay = util::backoff(
             seg_retries[index],
             Duration::from_millis(700),

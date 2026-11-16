@@ -187,7 +187,10 @@ fn engine(root: &std::path::Path) -> Engine {
 fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
     let start = Instant::now();
     while !done() {
-        assert!(start.elapsed() < limit, "{what} not reached within {limit:?}");
+        assert!(
+            start.elapsed() < limit,
+            "{what} not reached within {limit:?}"
+        );
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -198,9 +201,26 @@ fn stalled_segment_is_retried_inside_the_transfer() {
     let server = Server::start();
     let engine = engine(dir.path());
     let id = engine.add(AddRequest::new(server.url.clone())).unwrap();
+    // While the task runs, watch its snapshots: the segment retry must be
+    // published on at least one of them (the note lives from the first
+    // scheduled retry until the segment returns cleanly).
+    let mut saw_retry_note = false;
     wait_until("task completed", Duration::from_secs(60), || {
-        engine.task(id).unwrap().state == TaskState::Completed
+        let task = engine.task(id).unwrap();
+        if let Some(retry) = task.segment_retry {
+            assert_eq!(retry.segment, 2, "the stalled segment is index 2");
+            assert!(
+                (1..=2).contains(&retry.attempt),
+                "retry attempt out of range: {retry:?}"
+            );
+            saw_retry_note = true;
+        }
+        task.state == TaskState::Completed
     });
+    assert!(
+        saw_retry_note,
+        "no snapshot ever published the segment retry"
+    );
     let task = engine.task(id).unwrap();
     assert_eq!(
         std::fs::read(&task.final_path).unwrap(),
