@@ -625,7 +625,7 @@ mod tests {
         assert!(s.minimize_to_tray);
         assert!(s.start_minimized);
         assert!(s.start_with_windows);
-        assert!(s.apply_pair("close_to_tray", "yes").is_err());
+        assert!(s.apply_pair("close_to_tray", "banana").is_err());
     }
 
     #[test]
