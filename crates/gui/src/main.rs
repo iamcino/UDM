@@ -201,18 +201,22 @@ fn main() {
     }
     tracing::info!("entering event loop");
 
-    // 0.2.3 U1: the app must outlive its window. `ui.run()` returns as
-    // soon as the last window is hidden, which made close-to-tray kill
-    // the process outright (and a --minimized start with it). Run the
-    // bare event loop instead: it ends only via `slint::quit_event_loop()`
-    // — tray Exit, a real close with close-to-tray off, or the
+    // 0.2.3 U1: the app must outlive its window. Both `ui.run()` and
+    // `slint::run_event_loop()` quit when the last window hides: Slint
+    // keeps a keepalive count of visible windows (plus its own visible
+    // SystemTrayIcon components), and hiding the last one posts a quit.
+    // UDM's tray comes from the tray_icon crate, which Slint cannot see,
+    // so close-to-tray dropped the count to zero and killed the process
+    // (and a --minimized start with it). The until-quit variant is the
+    // daemon-style loop: it ends only via `slint::quit_event_loop()` —
+    // tray Exit, a real close with close-to-tray off, or the
     // update-apply restart paths. A hidden launch stays hidden: setup
     // has already applied the start-hidden state, so only a normal
     // launch is shown here.
     if !hidden {
         let _ = ui.show();
     }
-    let result = slint::run_event_loop();
+    let result = slint::run_event_loop_until_quit();
     let _ = ui.hide();
     // Graceful: stop the supervisor, flush redb, close QUIC connections.
     engine.shutdown();
