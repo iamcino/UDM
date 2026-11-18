@@ -2,6 +2,11 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.2.4
+
+- **Kiểm tra cập nhật, đã sửa**: sau một lần kiểm tra thành công, kiểm tra lại không còn báo lỗi từ chối "manifest epoch". Kiểm tra nay là thao tác chỉ đọc thuần túy — kiểm tra lại bao nhiêu lần cũng cho cùng một đáp án, và "Đã là bản mới nhất" được báo đúng.
+- **Bộ cập nhật viết lại theo hai host phát hành**: UDM nay hỏi GitHub và GitLab bản phát hành mới nhất song song và lấy bản mới hơn. Một bản cập nhật chỉ được chấp nhận khi SHA-256 của file nén khớp `SHA256SUMS.txt` đã công bố và mọi file chương trình mang chữ ký số hợp lệ của UDM.
+
 ## 0.2.3
 
 - **Đóng xuống khay, đã sửa**: đóng cửa sổ khi bật "Đóng xuống khay" nay giữ UDM chạy trong khay; ứng dụng không còn tự thoát khi cửa sổ bị ẩn.
