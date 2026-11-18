@@ -226,7 +226,10 @@ fn newest(results: [(Source, Result<String>); 2]) -> Result<(String, Source)> {
 pub fn latest() -> Result<String> {
     let [github, gitlab] = std::thread::scope(|s| {
         let jobs = Source::ALL.map(|source| s.spawn(move || latest_from(source)));
-        jobs.map(|job| job.join().unwrap_or_else(|_| Err(Error::new("update check failed"))))
+        jobs.map(|job| {
+            job.join()
+                .unwrap_or_else(|_| Err(Error::new("update check failed")))
+        })
     });
     let (version, source) = newest([(Source::GitHub, github), (Source::GitLab, gitlab)])?;
     set_preferred(source);
@@ -351,9 +354,7 @@ fn outcome_for(latest: &str) -> CheckOutcome {
     } else {
         CheckOutcome {
             kind: CheckKind::AlreadyCurrent,
-            notice: format!(
-                "Already current: version {VERSION} is the latest published version."
-            ),
+            notice: format!("Already current: version {VERSION} is the latest published version."),
             version: Some(latest.to_owned()),
         }
     }
@@ -542,8 +543,7 @@ fn accept_and_stage(
     let members = read_zip(zip).map_err(|_| Failure::Mismatch)?;
     let staging = layout.staging_dir();
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging)
-        .map_err(|e| Failure::Install(Error::new(e.to_string())))?;
+    std::fs::create_dir_all(&staging).map_err(|e| Failure::Install(Error::new(e.to_string())))?;
     let staged = (|| -> std::result::Result<(), Failure> {
         let mut seen: Vec<&str> = Vec::new();
         for member in &members {
@@ -598,8 +598,7 @@ pub fn download_and_install(
             // reported over a site that could not be reached; the two
             // hosts' results are not treated differently in any way.
             Err(f) => {
-                let sticky =
-                    matches!(failure, Some(Failure::Mismatch) | Some(Failure::Signature));
+                let sticky = matches!(failure, Some(Failure::Mismatch) | Some(Failure::Signature));
                 if !sticky {
                     failure = Some(f);
                 }
@@ -648,7 +647,9 @@ fn swap_tree(layout: &InstallLayout, staging: &Path) -> std::result::Result<(), 
     let mut swapped: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
     let attempt = (|| -> std::io::Result<()> {
         for staged in &staged_files {
-            let rel = staged.strip_prefix(staging).expect("staged file is under staging");
+            let rel = staged
+                .strip_prefix(staging)
+                .expect("staged file is under staging");
             let target = layout.base().join(rel);
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;
@@ -1177,14 +1178,12 @@ mod http {
                 _ => return TRUST_E_SUBJECT_NOT_TRUSTED,
             }
             let msg_info = signer.pMsgSignerInfo;
-            if msg_info.is_null()
-                || !oid_eq((*msg_info).HashAlgorithm.pszObjId, szOID_NIST_sha256)
+            if msg_info.is_null() || !oid_eq((*msg_info).HashAlgorithm.pszObjId, szOID_NIST_sha256)
             {
                 return TRUST_E_SUBJECT_NOT_TRUSTED;
             }
             let mut extra: AUTHENTICODE_EXTRA_CERT_CHAIN_POLICY_PARA = std::mem::zeroed();
-            extra.cbSize =
-                std::mem::size_of::<AUTHENTICODE_EXTRA_CERT_CHAIN_POLICY_PARA>() as u32;
+            extra.cbSize = std::mem::size_of::<AUTHENTICODE_EXTRA_CERT_CHAIN_POLICY_PARA>() as u32;
             extra.pSignerInfo = msg_info;
             let mut para: CERT_CHAIN_POLICY_PARA = std::mem::zeroed();
             para.cbSize = std::mem::size_of::<CERT_CHAIN_POLICY_PARA>() as u32;
@@ -1283,8 +1282,13 @@ mod http {
                 return (null_mut(), null_mut(), std::mem::zeroed());
             }
             let mut info_len: u32 = 0;
-            if CryptMsgGetParam(msg, CMSG_SIGNER_CERT_INFO_PARAM, 0, null_mut(), &mut info_len)
-                == 0
+            if CryptMsgGetParam(
+                msg,
+                CMSG_SIGNER_CERT_INFO_PARAM,
+                0,
+                null_mut(),
+                &mut info_len,
+            ) == 0
                 || info_len == 0
             {
                 CertCloseStore(store, 0);
@@ -1533,7 +1537,10 @@ mod tests {
             Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_owned())
         );
         assert_eq!(checksum_for(sums, "missing.zip"), None);
-        assert_eq!(checksum_for("short  udm-9.9.9-portable.zip", "udm-9.9.9-portable.zip"), None);
+        assert_eq!(
+            checksum_for("short  udm-9.9.9-portable.zip", "udm-9.9.9-portable.zip"),
+            None
+        );
     }
 
     #[test]
@@ -1659,7 +1666,11 @@ mod tests {
         };
         let err = accept_and_stage(&zip, &bad_sums, "9.9.9", &layout, &verify).unwrap_err();
         assert_eq!(err, Failure::Mismatch);
-        assert_eq!(calls.get(), 0, "signature gate must not run on a hash mismatch");
+        assert_eq!(
+            calls.get(),
+            0,
+            "signature gate must not run on a hash mismatch"
+        );
         assert!(!layout.staging_dir().exists());
     }
 
@@ -1688,7 +1699,10 @@ mod tests {
         };
         let staging = accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
         assert_eq!(calls.get(), 3, "every payload exe is verified");
-        assert_eq!(std::fs::read(staging.join("udm.exe")).unwrap(), b"MZ-new-gui");
+        assert_eq!(
+            std::fs::read(staging.join("udm.exe")).unwrap(),
+            b"MZ-new-gui"
+        );
         assert_eq!(
             std::fs::read(staging.join("extension/chrome/handoff.js")).unwrap(),
             b"// handoff"
@@ -1756,9 +1770,18 @@ mod tests {
         std::fs::write(staging.join("udm.exe"), b"new-gui").unwrap();
         std::fs::write(staging.join("sub/new.txt"), b"new-file").unwrap();
         swap_tree(&layout, &staging).unwrap();
-        assert_eq!(std::fs::read(dir.path().join("udm.exe")).unwrap(), b"new-gui");
-        assert_eq!(std::fs::read(dir.path().join("udm.exe.old")).unwrap(), b"old-gui");
-        assert_eq!(std::fs::read(dir.path().join("sub/new.txt")).unwrap(), b"new-file");
+        assert_eq!(
+            std::fs::read(dir.path().join("udm.exe")).unwrap(),
+            b"new-gui"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("udm.exe.old")).unwrap(),
+            b"old-gui"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("sub/new.txt")).unwrap(),
+            b"new-file"
+        );
         assert_eq!(std::fs::read(dir.path().join("keep.txt")).unwrap(), b"keep");
         assert!(!dir.path().join("sub/new.txt.old").exists());
     }
