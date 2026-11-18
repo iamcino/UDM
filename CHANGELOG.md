@@ -2,6 +2,11 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.2.4
+
+- **Update checks, fixed**: after a successful check, checking again no longer fails with a "manifest epoch" refusal. A check is now a pure read — repeating it gives the same answer, and "Already current" is reported correctly.
+- **Updater rebuilt on the release hosts**: UDM now asks GitHub and GitLab for their latest release in parallel and takes the newest. An update is accepted only when the archive's SHA-256 matches the published `SHA256SUMS.txt` and every program file carries a valid UDM code signature.
+
 ## 0.2.3
 
 - **Close to tray, fixed**: closing the window with "Close to tray" on now keeps UDM running in the tray; the app no longer exits when the window is hidden.
