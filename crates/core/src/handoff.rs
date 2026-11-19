@@ -128,6 +128,10 @@ pub enum HandoffState {
     Committed,
     Aborted,
     Expired,
+    /// Dialog Cancel (0.3.0): the handoff was dropped before commit.
+    /// Distinct from [`HandoffState::Aborted`], which means the browser
+    /// kept its own download. A durable tombstone, same as the others.
+    Discarded,
 }
 
 /// What the coordinator durably knows about who owns the download on
@@ -189,6 +193,8 @@ pub enum HandoffStatus {
     Committed,
     Aborted,
     Expired,
+    /// The transaction was discarded before commit (0.3.0 dialog Cancel).
+    Discarded,
     NotFound,
     Conflict,
     RecoveryRequired,
@@ -201,6 +207,7 @@ impl HandoffStatus {
             HandoffState::Committed => HandoffStatus::Committed,
             HandoffState::Aborted => HandoffStatus::Aborted,
             HandoffState::Expired => HandoffStatus::Expired,
+            HandoffState::Discarded => HandoffStatus::Discarded,
         }
     }
 }
@@ -658,6 +665,11 @@ impl Coordinator {
                 Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
                     .with_detail("commit against an aborted handoff"))
             }
+            HandoffState::Discarded => {
+                let rec = &inner.records[idx];
+                Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                    .with_detail("commit against a discarded handoff"))
+            }
             HandoffState::Expired => {
                 let rec = &inner.records[idx];
                 Ok(
@@ -758,6 +770,10 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 Ok(HandoffReply::of_record(HandoffStatus::Aborted, rec))
             }
+            HandoffState::Discarded => {
+                let rec = &inner.records[idx];
+                Ok(HandoffReply::of_record(HandoffStatus::Discarded, rec))
+            }
             HandoffState::Prepared | HandoffState::Expired => {
                 if !browser_retains {
                     let rec = &inner.records[idx];
@@ -777,6 +793,51 @@ impl Coordinator {
                 Self::persist(&mut inner)?;
                 let rec = &inner.records[idx];
                 Ok(HandoffReply::of_record(HandoffStatus::Aborted, rec))
+            }
+        }
+    }
+
+    /// Dialog Cancel (0.3.0): drop a still-prepared handoff. The
+    /// transition is persisted with the same commitment write as
+    /// `commit` before success is reported. Only `Prepared` (after
+    /// expiry reconciliation) may discard. A replay of `Discarded`
+    /// returns the recorded outcome. `Committed` conflicts with no
+    /// mutation. `Aborted` and `Expired` answer that state.
+    /// `abort` stays the browser-retains path and is not used here.
+    pub fn discard(&self, caller: &str, tx: &str) -> Result<HandoffReply> {
+        self.check_caller(caller)?;
+        Self::check_tx(tx)?;
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let idx = match Self::find(&inner.records, caller, tx) {
+            Some(idx) => idx,
+            None => return Ok(HandoffReply::bare(HandoffStatus::NotFound, tx)),
+        };
+        Self::reconcile_expiry(&mut inner, idx, now)?;
+        match inner.records[idx].state {
+            HandoffState::Prepared => {
+                {
+                    let rec = &mut inner.records[idx];
+                    rec.state = HandoffState::Discarded;
+                    rec.transition_at_ms = now;
+                    rec.outcome = Some("discarded before commit".to_string());
+                }
+                Self::persist(&mut inner)?;
+                let rec = &inner.records[idx];
+                Ok(HandoffReply::of_record(HandoffStatus::Discarded, rec))
+            }
+            HandoffState::Discarded => {
+                let rec = &inner.records[idx];
+                Ok(HandoffReply::of_record(HandoffStatus::Discarded, rec))
+            }
+            HandoffState::Committed => {
+                let rec = &inner.records[idx];
+                Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                    .with_detail("discard against a committed handoff"))
+            }
+            HandoffState::Aborted | HandoffState::Expired => {
+                let rec = &inner.records[idx];
+                Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
             }
         }
     }
