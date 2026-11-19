@@ -56,6 +56,10 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
         CoordinatorConfig {
             lease: Duration::from_secs(lease_secs),
             allowed_callers: callers.clone(),
+            // The handoff dialog is not in this build yet. Stage 4 turns
+            // this on when that dialog is the only commit path; until
+            // then a commit without a decision stays valid.
+            require_decision: false,
         },
     ) {
         Ok(c) => Arc::new(c),
