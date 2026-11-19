@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use usagi::error::Result;
 use usagi::handoff::{
     Coordinator, CoordinatorConfig, EnginePort, HandoffClock, HandoffIntent, MemoryStore,
+    UserDecision,
 };
 use usagi::handoff_pipe::{pipe_name, serve, PipeClient};
 
@@ -25,7 +26,12 @@ struct FakeEngine {
 }
 
 impl EnginePort for FakeEngine {
-    fn add_handoff_task(&self, _intent: &HandoffIntent, tx: &str) -> Result<u64> {
+    fn add_handoff_task(
+        &self,
+        _intent: &HandoffIntent,
+        tx: &str,
+        _decision: Option<&UserDecision>,
+    ) -> Result<u64> {
         let mut adds = self.adds.lock().unwrap();
         *adds += 1;
         let id = 1000 + u64::from(*adds);

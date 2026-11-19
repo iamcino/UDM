@@ -426,8 +426,14 @@ impl HandoffClock for SystemClock {
 pub trait EnginePort: Send + Sync {
     /// Create the engine task for a committed handoff, with the
     /// transaction marker written in the same durable store write
-    /// that creates the task.
-    fn add_handoff_task(&self, intent: &HandoffIntent, tx: &str) -> Result<u64>;
+    /// that creates the task. A bound decision replaces the intent's
+    /// destination and filename and sets whether the task starts paused.
+    fn add_handoff_task(
+        &self,
+        intent: &HandoffIntent,
+        tx: &str,
+        decision: Option<&UserDecision>,
+    ) -> Result<u64>;
     /// The task already carrying this transaction's marker, if any.
     fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>>;
 }
@@ -450,13 +456,25 @@ impl EngineAdapter {
 }
 
 impl EnginePort for EngineAdapter {
-    fn add_handoff_task(&self, intent: &HandoffIntent, tx: &str) -> Result<u64> {
+    fn add_handoff_task(
+        &self,
+        intent: &HandoffIntent,
+        tx: &str,
+        decision: Option<&UserDecision>,
+    ) -> Result<u64> {
         let mut request = AddRequest::new(intent.url.clone());
-        if let Some(name) = &intent.filename_hint {
-            request = request.filename(name.clone());
-        }
-        if let Some(dir) = &intent.dest_dir {
-            request = request.dest_dir(dir.clone());
+        if let Some(decision) = decision {
+            request = request
+                .dest_dir(decision.dest_dir.clone())
+                .filename(decision.filename.clone())
+                .start_paused(decision.start_paused);
+        } else {
+            if let Some(name) = &intent.filename_hint {
+                request = request.filename(name.clone());
+            }
+            if let Some(dir) = &intent.dest_dir {
+                request = request.dest_dir(dir.clone());
+            }
         }
         request = request.handoff_tx(tx.to_string());
         self.engine.add(request)
@@ -584,40 +602,61 @@ impl Coordinator {
         Ok(false)
     }
 
+    /// Append a recorded Add failure to a recovery detail. The base
+    /// sentence stays stable for callers that only match the prefix.
+    fn detail_with_materialize_error(base: &str, rec: &HandoffRecord) -> String {
+        match rec.materialize_error.as_deref() {
+            Some(err) if !err.is_empty() => format!("{base}: {err}"),
+            _ => base.to_string(),
+        }
+    }
+
     /// Complete a durable commitment by establishing its one engine
     /// association. Marker first (a previous Add already landed),
-    /// Add second (exactly once, only when no marker exists).
-    /// Returns true when the association is recorded. Engine failures
-    /// leave the record pending for recovery; they are not errors of
-    /// the commitment itself.
+    /// Add second (exactly once, only when no marker exists). A bound
+    /// decision is applied on that Add. Returns true when the
+    /// association is recorded. An Add failure is written onto the
+    /// record as `materialize_error` and persisted; it is not an error
+    /// of the commitment itself. Success clears that field.
     fn materialize(&self, inner: &mut Inner, idx: usize) -> bool {
         if inner.records[idx].engine_task_id.is_some() {
             inner.records[idx].association_pending = false;
+            inner.records[idx].materialize_error = None;
             let _ = Self::persist(inner);
             return true;
         }
-        let (tx, intent) = {
+        let (tx, intent, decision) = {
             let rec = &inner.records[idx];
-            (rec.tx.clone(), rec.intent.clone())
+            (rec.tx.clone(), rec.intent.clone(), rec.decision.clone())
         };
         let found = self.engine.find_handoff_task(&tx).unwrap_or(None);
-        let id = match found {
-            Some(id) => Some(id),
+        let added = match found {
+            Some(id) => Some(Ok(id)),
             None => match intent {
-                Some(intent) => self.engine.add_handoff_task(&intent, &tx).ok(),
+                Some(intent) => Some(
+                    self.engine
+                        .add_handoff_task(&intent, &tx, decision.as_ref()),
+                ),
                 None => None,
             },
         };
-        match id {
-            Some(id) => {
+        match added {
+            Some(Ok(id)) => {
                 let rec = &mut inner.records[idx];
                 rec.engine_task_id = Some(id);
                 rec.association_pending = false;
+                rec.materialize_error = None;
                 // If this write fails the journal still says pending;
                 // recovery re-finds the marker and rewrites it. The
                 // association itself is already durable in the engine.
                 let _ = Self::persist(inner);
                 true
+            }
+            Some(Err(err)) => {
+                let rec = &mut inner.records[idx];
+                rec.materialize_error = Some(err.to_string());
+                let _ = Self::persist(inner);
+                false
             }
             None => false,
         }
@@ -756,8 +795,12 @@ impl Coordinator {
             HandoffState::Expired => {
                 let rec = &inner.records[idx];
                 Ok(
-                    HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec)
-                        .with_detail("lease expired before commit; no automatic start"),
+                    HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                        Self::detail_with_materialize_error(
+                            "lease expired before commit; no automatic start",
+                            rec,
+                        ),
+                    ),
                 )
             }
             HandoffState::Committed => {
@@ -778,8 +821,12 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 if rec.association_pending {
                     Ok(
-                        HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec)
-                            .with_detail("commitment durable; association pending"),
+                        HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                            Self::detail_with_materialize_error(
+                                "commitment durable; association pending",
+                                rec,
+                            ),
+                        ),
                     )
                 } else {
                     Ok(HandoffReply::of_record(HandoffStatus::Committed, rec))
@@ -835,8 +882,12 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 if rec.association_pending {
                     Ok(
-                        HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec)
-                            .with_detail("commitment durable; association pending"),
+                        HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                            Self::detail_with_materialize_error(
+                                "commitment durable; association pending",
+                                rec,
+                            ),
+                        ),
                     )
                 } else {
                     Ok(HandoffReply::of_record(HandoffStatus::Committed, rec))
@@ -983,8 +1034,12 @@ impl Coordinator {
         let rec = &inner.records[idx];
         if rec.association_pending {
             return Ok(
-                HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec)
-                    .with_detail("commitment durable; association pending"),
+                HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                    Self::detail_with_materialize_error(
+                        "commitment durable; association pending",
+                        rec,
+                    ),
+                ),
             );
         }
         Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
