@@ -643,11 +643,19 @@ impl Coordinator {
     /// current state and the original deadline; a replay with a
     /// different intent conflicts without mutation, even after the
     /// transaction terminated.
+    ///
+    /// `browser_cancelled` is the extension's attestation that it
+    /// already cancelled and erased the browser download. On creation
+    /// it sets the disposition to `CancelledForHandoff`. On an
+    /// identical-intent replay of a still-`Prepared` record whose
+    /// disposition is still `Unresolved`, a true attestation upgrades
+    /// that disposition and persists it. It does not renew the lease.
     pub fn prepare(
         &self,
         caller: &str,
         tx: &str,
         mut intent: HandoffIntent,
+        browser_cancelled: bool,
     ) -> Result<HandoffReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
@@ -666,6 +674,17 @@ impl Coordinator {
                 return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
                     .with_detail("same key, different intent"));
             }
+            // A late attestation can still be bound while the handoff
+            // is prepared and the disposition was never established.
+            // Any other state keeps the disposition already recorded.
+            if browser_cancelled
+                && inner.records[idx].state == HandoffState::Prepared
+                && inner.records[idx].disposition == BrowserDisposition::Unresolved
+            {
+                inner.records[idx].disposition = BrowserDisposition::CancelledForHandoff;
+                Self::persist(&mut inner)?;
+            }
+            let rec = &inner.records[idx];
             return Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec));
         }
         let expires_at_ms = now.saturating_add(self.lease_ms);
@@ -678,7 +697,11 @@ impl Coordinator {
             created_at_ms: now,
             expires_at_ms: Some(expires_at_ms),
             transition_at_ms: now,
-            disposition: BrowserDisposition::Unresolved,
+            disposition: if browser_cancelled {
+                BrowserDisposition::CancelledForHandoff
+            } else {
+                BrowserDisposition::Unresolved
+            },
             engine_task_id: None,
             association_pending: false,
             outcome: None,
@@ -763,6 +786,18 @@ impl Coordinator {
                 }
             }
             HandoffState::Prepared => {
+                // Dialog mode does not treat the commit flag as proof.
+                // The disposition has to have been attested at prepare.
+                if self.require_decision
+                    && inner.records[idx].disposition != BrowserDisposition::CancelledForHandoff
+                {
+                    let rec = &inner.records[idx];
+                    return Ok(
+                        HandoffReply::of_record(HandoffStatus::Conflict, rec).with_detail(
+                            "commit requires a prepare-time browser-cancelled attestation",
+                        ),
+                    );
+                }
                 if !browser_cancelled {
                     let rec = &inner.records[idx];
                     return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)

@@ -113,7 +113,7 @@ fn dispatch(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
                 .cloned()
                 .and_then(|v| serde_json::from_value::<HandoffIntent>(v).ok());
             match intent {
-                Some(intent) => coordinator.prepare(caller, &tx, intent),
+                Some(intent) => coordinator.prepare(caller, &tx, intent, false),
                 None => return conflict("invalid intent"),
             }
         }
