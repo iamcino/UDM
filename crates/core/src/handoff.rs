@@ -1044,6 +1044,41 @@ impl Coordinator {
         }
         Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
     }
+
+    /// Re-run materialization for a committed handoff whose engine
+    /// association has not landed. Answers like `query`: `Committed`
+    /// with `task_ref` once the association is recorded, or
+    /// `RecoveryRequired` carrying the recorded Add error while it is
+    /// still pending. Any other state is reported as it stands. This
+    /// does not renew a lease.
+    pub fn retry_materialize(&self, caller: &str, tx: &str) -> Result<HandoffReply> {
+        self.check_caller(caller)?;
+        Self::check_tx(tx)?;
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let idx = match Self::find(&inner.records, caller, tx) {
+            Some(idx) => idx,
+            None => return Ok(HandoffReply::bare(HandoffStatus::NotFound, tx)),
+        };
+        Self::reconcile_expiry(&mut inner, idx, now)?;
+        if inner.records[idx].state == HandoffState::Committed
+            && inner.records[idx].association_pending
+        {
+            self.materialize(&mut inner, idx);
+        }
+        let rec = &inner.records[idx];
+        if rec.association_pending {
+            return Ok(
+                HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                    Self::detail_with_materialize_error(
+                        "commitment durable; association pending",
+                        rec,
+                    ),
+                ),
+            );
+        }
+        Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
+    }
 }
 
 impl Coordinator {
