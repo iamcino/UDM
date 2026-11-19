@@ -35,6 +35,7 @@
 
 mod browser;
 mod handoff_boot;
+mod handoff_dialog;
 mod i18n;
 mod startup;
 mod state;
