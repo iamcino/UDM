@@ -119,6 +119,37 @@ impl HandoffIntent {
     }
 }
 
+/// Destination, filename, and start mode chosen for a handoff.
+/// Bound once, on the first accepted commit, then reused for replay
+/// and materialization. `filename` is stored only after the engine's
+/// filename sanitizer has accepted it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserDecision {
+    pub dest_dir: String,
+    pub filename: String,
+    pub start_paused: bool,
+}
+
+impl UserDecision {
+    /// Reject an empty destination and normalize `filename` with
+    /// [`crate::util::sanitize_filename`]. A filename that sanitizes
+    /// to empty is a validation error. The normalized filename is what
+    /// replay compares and what materialization uses.
+    pub fn validate_and_normalize(&mut self) -> Result<()> {
+        if self.dest_dir.trim().is_empty() {
+            return Err(Error::Other("handoff: decision dest_dir is empty".into()));
+        }
+        let filename = util::sanitize_filename(&self.filename);
+        if filename.is_empty() {
+            return Err(Error::Other(
+                "handoff: decision filename sanitizes to empty".into(),
+            ));
+        }
+        self.filename = filename;
+        Ok(())
+    }
+}
+
 /// Durable handoff phase (freeze §3). These are not engine
 /// [`crate::TaskState`] values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,6 +214,14 @@ pub struct HandoffRecord {
     /// Durable terminal/recovery note, sufficient for deterministic
     /// retries (freeze §4).
     pub outcome: Option<String>,
+    /// Decision bound by the first accepted commit (0.3.0). Absent on
+    /// pre-0.3.0 journals and on legacy commits that supplied none.
+    #[serde(default)]
+    pub decision: Option<UserDecision>,
+    /// Last engine Add failure while the association is still pending.
+    /// Cleared when materialization succeeds. Absent on older journals.
+    #[serde(default)]
+    pub materialize_error: Option<String>,
 }
 
 /// The reply vocabulary of the four operations (freeze §3).
@@ -440,6 +479,10 @@ pub struct CoordinatorConfig {
     /// (design handoff §3). Anything else is refused before any
     /// record is read or written.
     pub allowed_callers: Vec<String>,
+    /// When set, committing a `Prepared` record without a user decision
+    /// is a conflict and mutates nothing. Off keeps the pre-0.3.0 commit
+    /// path so a non-GUI caller still works.
+    pub require_decision: bool,
 }
 
 impl std::fmt::Debug for Coordinator {
@@ -468,6 +511,7 @@ pub struct Coordinator {
     engine: Arc<dyn EnginePort>,
     clock: Arc<dyn HandoffClock>,
     lease_ms: i64,
+    require_decision: bool,
 }
 
 impl Coordinator {
@@ -489,6 +533,7 @@ impl Coordinator {
             engine,
             clock,
             lease_ms: i64::try_from(config.lease.as_millis()).unwrap_or(i64::MAX),
+            require_decision: config.require_decision,
         };
         coordinator.recover();
         Ok(coordinator)
@@ -637,6 +682,8 @@ impl Coordinator {
             engine_task_id: None,
             association_pending: false,
             outcome: None,
+            decision: None,
+            materialize_error: None,
         };
         inner.records.push(rec);
         Self::persist(&mut inner)?;
@@ -644,12 +691,25 @@ impl Coordinator {
         Ok(HandoffReply::of_record(HandoffStatus::Prepared, rec))
     }
 
-    /// Freeze §3 `commit`: the commitment is persisted (and fsynced by
-    /// the store) before the engine is touched and before success is
-    /// reported. Materialization then follows the marker protocol in
-    /// the design handoff §4, so a crash anywhere in this operation
-    /// converges to exactly one associated task.
-    pub fn commit(&self, caller: &str, tx: &str, browser_cancelled: bool) -> Result<HandoffReply> {
+    /// Freeze §3 `commit`, amended in 0.3.0: the commitment is persisted
+    /// (and fsynced by the store) before the engine is touched and
+    /// before success is reported. A supplied [`UserDecision`] is
+    /// validated and bound in that same write. Materialization then
+    /// follows the marker protocol in the design handoff §4, so a crash
+    /// anywhere in this operation converges to exactly one associated
+    /// task.
+    ///
+    /// Replay of a `Committed` record with an identical decision, or
+    /// with no decision, returns the existing outcome. A supplied
+    /// decision that differs from the bound one (including supplying
+    /// one when none was bound) conflicts and mutates nothing.
+    pub fn commit(
+        &self,
+        caller: &str,
+        tx: &str,
+        browser_cancelled: bool,
+        decision: Option<UserDecision>,
+    ) -> Result<HandoffReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         let now = self.clock.now_ms();
@@ -678,6 +738,17 @@ impl Coordinator {
                 )
             }
             HandoffState::Committed => {
+                if let Some(mut supplied) = decision {
+                    let matches = supplied.validate_and_normalize().is_ok()
+                        && inner.records[idx].decision.as_ref() == Some(&supplied);
+                    if !matches {
+                        let rec = &inner.records[idx];
+                        return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                            .with_detail(
+                                "commit replay decision differs from the bound decision",
+                            ));
+                    }
+                }
                 if inner.records[idx].association_pending {
                     self.materialize(&mut inner, idx);
                 }
@@ -697,10 +768,27 @@ impl Coordinator {
                     return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
                         .with_detail("commit requires the browser-cancelled confirmation"));
                 }
+                let bound = match decision {
+                    Some(mut decision) => {
+                        if let Err(err) = decision.validate_and_normalize() {
+                            let rec = &inner.records[idx];
+                            return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                                .with_detail(err.to_string()));
+                        }
+                        Some(decision)
+                    }
+                    None if self.require_decision => {
+                        let rec = &inner.records[idx];
+                        return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                            .with_detail("commit requires a user decision"));
+                    }
+                    None => None,
+                };
                 {
                     let rec = &mut inner.records[idx];
                     rec.state = HandoffState::Committed;
                     rec.disposition = BrowserDisposition::CancelledForHandoff;
+                    rec.decision = bound;
                     rec.association_pending = true;
                     rec.transition_at_ms = now;
                     rec.outcome = Some("commitment recorded".to_string());
@@ -752,6 +840,8 @@ impl Coordinator {
                     engine_task_id: None,
                     association_pending: false,
                     outcome: Some("aborted before prepare".to_string()),
+                    decision: None,
+                    materialize_error: None,
                 };
                 inner.records.push(rec);
                 Self::persist(&mut inner)?;

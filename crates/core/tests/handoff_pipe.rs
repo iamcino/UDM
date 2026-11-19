@@ -92,6 +92,7 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
             CoordinatorConfig {
                 lease: Duration::from_secs(60),
                 allowed_callers: vec![ALICE.to_string(), BOB.to_string()],
+                require_decision: false,
             },
         )
         .unwrap(),

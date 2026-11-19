@@ -117,7 +117,7 @@ fn dispatch(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
                 None => return conflict("invalid intent"),
             }
         }
-        "commit" => coordinator.commit(caller, &tx, bool_field("browser_cancelled")),
+        "commit" => coordinator.commit(caller, &tx, bool_field("browser_cancelled"), None),
         "abort" => coordinator.abort(caller, &tx, bool_field("browser_retains")),
         "query" => coordinator.query(caller, &tx),
         _ => return conflict("unknown op"),
