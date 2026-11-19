@@ -1,21 +1,27 @@
 //! Handoff confirmation dialog: queue, destination decision, and the
 //! checks that must be true before a commit or a discard.
 //!
-//! The window commit calls these helpers. Until that wiring lands, a
-//! non-test build does not reference them.
-#![allow(dead_code)]
-//!
 //! The window calls [`Coordinator`] methods directly. Nothing here holds
 //! the coordinator lock across a user wait or a probe. A timer or a
 //! cached discovery row is never enough to commit or discard: the
 //! transition asks [`transition_gate`] after `Coordinator::query`.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
+use std::rc::Rc;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use usagi::category::{classify, validate_categories, CategoryRule};
-use usagi::handoff::{DiscoveryEntry, HandoffIntent, HandoffStatus, UserDecision};
+use usagi::handoff::{
+    DiscoveryEntry, HandoffIntent, HandoffState, HandoffStatus, UserDecision,
+};
 use usagi::util::{self, display_path};
+
+use crate::state::Gui;
 
 /// Newest-first cap for `settings.recent_download_dirs`.
 pub const RECENT_DIR_CAP: usize = 8;
@@ -415,6 +421,921 @@ pub fn push_recent_dir(existing: &[String], dir: &str) -> Vec<String> {
         out.push(item.clone());
     }
     out
+}
+
+// ---------------------------------------------------------------------
+// Window session. Pure helpers above decide; this section only applies them.
+
+struct OpenRow {
+    caller: String,
+    tx: String,
+    url: String,
+    browser_size: Option<u64>,
+    expires_at_ms: Option<i64>,
+    locked: bool,
+}
+
+struct ProbeDone {
+    generation: u64,
+    caller: String,
+    tx: String,
+    landed: bool,
+    filename: Option<String>,
+    size: Option<u64>,
+}
+
+/// Dialog state for one GUI session. The window is created on the first
+/// live handoff and kept hidden afterwards. Discovery updates replace
+/// `queue`; they do not focus the window.
+pub struct DialogSession {
+    window: Option<Rc<crate::HandoffWindow>>,
+    queue: Vec<DiscoveryEntry>,
+    failed_callers: BTreeSet<String>,
+    skip: BTreeSet<(String, String)>,
+    open: Option<OpenRow>,
+    draft: DialogDraft,
+    rules: Vec<CategoryRule>,
+    rules_sig: String,
+    /// Category id saved by quick-add before the engine has applied it.
+    held_category: Option<String>,
+    probe_generation: u64,
+    probe_rx: Option<mpsc::Receiver<ProbeDone>>,
+    probed: Option<Option<u64>>,
+    suppress_dir: bool,
+    suppress_name: bool,
+    suppress_category: bool,
+    suppress_use: bool,
+    closing: bool,
+    close_quietly: bool,
+    quick_open: bool,
+    error: String,
+    status: String,
+    status_until: Option<Instant>,
+    category_sig: String,
+    recent_sig: String,
+}
+
+impl Default for DialogSession {
+    fn default() -> Self {
+        DialogSession {
+            window: None,
+            queue: Vec::new(),
+            failed_callers: BTreeSet::new(),
+            skip: BTreeSet::new(),
+            open: None,
+            draft: DialogDraft::initial(false, "", &[]),
+            rules: Vec::new(),
+            rules_sig: String::new(),
+            held_category: None,
+            probe_generation: 0,
+            probe_rx: None,
+            probed: None,
+            suppress_dir: false,
+            suppress_name: false,
+            suppress_category: false,
+            suppress_use: false,
+            closing: false,
+            close_quietly: false,
+            quick_open: false,
+            error: String::new(),
+            status: String::new(),
+            status_until: None,
+            category_sig: String::new(),
+            recent_sig: String::new(),
+        }
+    }
+}
+
+/// Replace the queue from one discovery pass. A caller whose read failed
+/// is not treated as "everything of theirs is gone".
+pub fn note_discovery(g: &Gui, entries: &[DiscoveryEntry], failed: &BTreeSet<String>) {
+    let queue = queue_from_discovery(entries);
+    let mut ui = g.handoff_ui.borrow_mut();
+    ui.failed_callers = failed.clone();
+    if let Some(open) = ui.open.as_mut() {
+        if !failed.contains(&open.caller) {
+            match reconcile_front(&open.caller, &open.tx, &queue) {
+                FrontUpdate::LockExpired => open.locked = true,
+                FrontUpdate::ClosedElsewhere => ui.close_quietly = true,
+                FrontUpdate::StillLive => {}
+            }
+        }
+    }
+    ui.queue = queue;
+}
+
+/// Countdown, probe results, and the next dialog. Never focuses a window
+/// that is already showing the same transaction.
+pub fn tick(g: &Rc<Gui>) {
+    if g.handoff.borrow().is_none() {
+        return;
+    }
+    if g.handoff_ui.borrow().close_quietly {
+        g.handoff_ui.borrow_mut().close_quietly = false;
+        abandon(g);
+        return;
+    }
+    drain_probe(g);
+    refresh_lock(g);
+    if g.handoff_ui.borrow().open.is_none() {
+        open_next(g);
+        return;
+    }
+    sync_rules(g);
+    paint(g);
+}
+
+fn window(g: &Gui) -> Option<Rc<crate::HandoffWindow>> {
+    g.handoff_ui.borrow().window.as_ref().map(Rc::clone)
+}
+
+fn ensure_window(g: &Rc<Gui>) {
+    if g.handoff_ui.borrow().window.is_some() {
+        return;
+    }
+    let created = match crate::HandoffWindow::new() {
+        Ok(window) => window,
+        Err(error) => {
+            tracing::error!(%error, "handoff: cannot create the dialog window");
+            return;
+        }
+    };
+    created.global::<crate::I18n>().on_translate(|key, language| {
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
+    });
+    let gui = Rc::clone(g);
+    created.window().on_close_requested(move || {
+        if request_close(&gui) {
+            slint::CloseRequestResponse::HideWindow
+        } else {
+            slint::CloseRequestResponse::KeepWindowShown
+        }
+    });
+    let gui = Rc::clone(g);
+    created.on_copy_url(move || copy_url(&gui));
+    let gui = Rc::clone(g);
+    created.on_use_category_toggled(move |checked| {
+        if gui.handoff_ui.borrow().suppress_use {
+            return;
+        }
+        gui.handoff_ui.borrow_mut().draft.use_category = checked;
+    });
+    let gui = Rc::clone(g);
+    created.on_category_picked(move |index| {
+        if gui.handoff_ui.borrow().suppress_category || index < 0 {
+            return;
+        }
+        let mut ui = gui.handoff_ui.borrow_mut();
+        let id = ui
+            .rules
+            .get(index as usize)
+            .map(|rule| rule.id.clone());
+        ui.draft.note_category_pick(id);
+    });
+    let gui = Rc::clone(g);
+    created.on_dir_edited(move || {
+        if gui.handoff_ui.borrow().suppress_dir
+            || gui
+                .handoff_ui
+                .borrow()
+                .open
+                .as_ref()
+                .is_some_and(|open| open.locked)
+        {
+            return;
+        }
+        let Some(window) = window(&gui) else { return };
+        let text = window.get_dir_text().to_string();
+        gui.handoff_ui.borrow_mut().draft.note_dir_edit(&text);
+    });
+    let gui = Rc::clone(g);
+    created.on_browse(move || browse_dir(&gui));
+    let gui = Rc::clone(g);
+    created.on_recent_picked(move |value| {
+        gui.handoff_ui
+            .borrow_mut()
+            .draft
+            .note_dir_edit(value.as_str());
+    });
+    let gui = Rc::clone(g);
+    created.on_filename_edited(move || {
+        if gui.handoff_ui.borrow().suppress_name
+            || gui
+                .handoff_ui
+                .borrow()
+                .open
+                .as_ref()
+                .is_some_and(|open| open.locked)
+        {
+            return;
+        }
+        let Some(window) = window(&gui) else { return };
+        let text = window.get_filename_text().to_string();
+        let mut ui = gui.handoff_ui.borrow_mut();
+        let rules = ui.rules.clone();
+        ui.draft.note_filename_edit(&text, &rules);
+    });
+    let gui = Rc::clone(g);
+    created.on_download(move || submit(&gui, false));
+    let gui = Rc::clone(g);
+    created.on_add_paused(move || submit(&gui, true));
+    let gui = Rc::clone(g);
+    created.on_dismiss(move || {
+        let _ = request_close(&gui);
+    });
+    let gui = Rc::clone(g);
+    created.on_quick_toggle(move || {
+        let open = {
+            let mut ui = gui.handoff_ui.borrow_mut();
+            if ui.open.as_ref().is_some_and(|row| row.locked) {
+                return;
+            }
+            ui.quick_open = !ui.quick_open;
+            ui.error.clear();
+            ui.quick_open
+        };
+        if let Some(window) = window(&gui) {
+            window.set_quick_open(open);
+        }
+    });
+    let gui = Rc::clone(g);
+    created.on_quick_save(move || save_quick_add(&gui));
+    let gui = Rc::clone(g);
+    created.on_quick_cancel(move || {
+        let mut ui = gui.handoff_ui.borrow_mut();
+        ui.quick_open = false;
+        if let Some(window) = ui.window.as_ref().map(Rc::clone) {
+            drop(ui);
+            window.set_quick_error(SharedString::default());
+            window.set_quick_open(false);
+        }
+    });
+    g.handoff_ui.borrow_mut().window = Some(Rc::new(created));
+}
+
+fn open_next(g: &Rc<Gui>) {
+    let entry = {
+        let ui = g.handoff_ui.borrow();
+        next_live(&ui.queue, &ui.skip).cloned()
+    };
+    if let Some(entry) = entry {
+        open_front(g, entry);
+    }
+}
+
+fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
+    ensure_window(g);
+    if g.handoff_ui.borrow().window.is_none() || g.handoff_ui.borrow().open.is_some() {
+        return;
+    }
+    let settings = g.engine.settings();
+    let filename = entry
+        .intent
+        .as_ref()
+        .map(initial_filename)
+        .unwrap_or_default();
+    let url = entry
+        .intent
+        .as_ref()
+        .map(|intent| intent.url.clone())
+        .unwrap_or_default();
+    let browser_size = entry.intent.as_ref().and_then(|intent| intent.size_hint);
+    {
+        let mut ui = g.handoff_ui.borrow_mut();
+        adopt_rules(&settings, &mut ui);
+        let rules = ui.rules.clone();
+        ui.draft = DialogDraft::initial(settings.auto_categorize, &filename, &rules);
+        ui.probed = None;
+        ui.error.clear();
+        ui.status.clear();
+        ui.status_until = None;
+        ui.quick_open = false;
+        ui.category_sig.clear();
+        ui.recent_sig.clear();
+        ui.open = Some(OpenRow {
+            caller: entry.caller.clone(),
+            tx: entry.tx.clone(),
+            url: url.clone(),
+            browser_size,
+            expires_at_ms: entry.expires_at_ms,
+            locked: false,
+        });
+    }
+    paint(g);
+    let Some(window) = window(g) else { return };
+    let _ = window.show();
+    window.invoke_grab_focus();
+    start_probe(g, &url, &entry.caller, &entry.tx);
+}
+
+fn refresh_lock(g: &Gui) {
+    let now = util::now_millis();
+    let mut ui = g.handoff_ui.borrow_mut();
+    if let Some(open) = ui.open.as_mut() {
+        if submit_locked(now, open.expires_at_ms) {
+            open.locked = true;
+        }
+    }
+}
+
+fn sync_rules(g: &Gui) {
+    let settings = g.engine.settings();
+    let mut ui = g.handoff_ui.borrow_mut();
+    let previous = ui.rules_sig.clone();
+    adopt_rules(&settings, &mut ui);
+    if ui.rules_sig != previous {
+        let rules = ui.rules.clone();
+        ui.draft.refresh_rules(&rules);
+        ui.category_sig.clear();
+    }
+}
+
+fn adopt_rules(settings: &usagi::config::Settings, ui: &mut DialogSession) {
+    let live = settings.category_rules();
+    if let Some(id) = ui.held_category.clone() {
+        if live.iter().any(|rule| rule.id == id) {
+            ui.held_category = None;
+            ui.rules = live;
+        }
+    } else {
+        ui.rules = live;
+    }
+    ui.rules_sig = ui
+        .rules
+        .iter()
+        .map(|rule| format!("{}:{}:{}", rule.id, rule.folder, rule.suffixes.join(",")))
+        .collect::<Vec<_>>()
+        .join("|");
+}
+
+fn paint(g: &Gui) {
+    let Some(window) = window(g) else { return };
+    let settings = g.engine.settings();
+    let root = settings.download_dir();
+    let now = util::now_millis();
+    let snap = {
+        let mut ui = g.handoff_ui.borrow_mut();
+        let Some((url, browser_size, expires_at_ms, locked_row)) = ui.open.as_ref().map(|open| {
+            (
+                open.url.clone(),
+                open.browser_size,
+                open.expires_at_ms,
+                open.locked,
+            )
+        }) else {
+            return;
+        };
+        if ui.status_until.is_some_and(|until| Instant::now() >= until) {
+            ui.status.clear();
+            ui.status_until = None;
+        }
+        let locked = locked_row || submit_locked(now, expires_at_ms);
+        let preview = ui.draft.preview(&root, &ui.rules);
+        let dir = if ui.draft.dir_override {
+            ui.draft.manual_dir.clone()
+        } else {
+            preview.dest_dir.clone()
+        };
+        let labels: Vec<String> = {
+            let vietnamese = g
+                .ui
+                .upgrade()
+                .is_some_and(|main| main.get_language_index() == 1);
+            ui.rules
+                .iter()
+                .map(|rule| crate::state::category_item_label(&rule.id, vietnamese))
+                .collect()
+        };
+        let label_sig = labels.join("\u{1e}");
+        let category_model = if label_sig != ui.category_sig {
+            ui.category_sig = label_sig;
+            Some(labels)
+        } else {
+            None
+        };
+        let recent = settings.recent_download_dirs.clone();
+        let recent_sig = recent.join("\u{1e}");
+        let recent_model = if recent_sig != ui.recent_sig {
+            ui.recent_sig = recent_sig;
+            Some(recent)
+        } else {
+            None
+        };
+        let category_index = category_index(&ui.rules, ui.draft.category_id.as_deref())
+            .map(|index| index as i32)
+            .unwrap_or(-1);
+        let size = size_line(
+            g,
+            size_view(browser_size, ui.probed),
+        );
+        let sanitized = if preview.filename_differs {
+            format!("{} {}", tr(g, "Will save as"), preview.filename)
+        } else {
+            String::new()
+        };
+        let preview_text = display_path(&Path::new(&preview.dest_dir).join(&preview.filename));
+        Paint {
+            url,
+            countdown: format!(
+                "{} {}",
+                tr(g, "Time left"),
+                format_countdown(countdown_seconds(now, expires_at_ms))
+            ),
+            size,
+            sanitized,
+            preview_text,
+            error: ui.error.clone(),
+            status: ui.status.clone(),
+            expired: locked,
+            use_category: ui.draft.use_category,
+            category_model,
+            category_index,
+            dir,
+            recent_model,
+            filename: ui.draft.filename_raw.clone(),
+            quick_open: ui.quick_open,
+            lang: g.ui.upgrade().map(|main| main.get_language_index()).unwrap_or(0),
+            theme: g.ui.upgrade().map(|main| main.get_theme_index()).unwrap_or(0),
+            accent: g.ui.upgrade().map(|main| main.get_accent_index()).unwrap_or(0),
+        }
+    };
+    if window.get_language_index() != snap.lang
+        || window.get_theme_index() != snap.theme
+        || window.get_accent_index() != snap.accent
+    {
+        window.set_language_index(snap.lang);
+        window.set_theme_index(snap.theme);
+        window.set_accent_index(snap.accent);
+        window.invoke_apply_appearance();
+    }
+    window.set_url_text(SharedString::from(snap.url.as_str()));
+    window.set_countdown_text(SharedString::from(snap.countdown.as_str()));
+    window.set_size_text(SharedString::from(snap.size.as_str()));
+    window.set_sanitized_text(SharedString::from(snap.sanitized.as_str()));
+    window.set_preview_text(SharedString::from(snap.preview_text.as_str()));
+    window.set_error_text(SharedString::from(snap.error.as_str()));
+    window.set_status_text(SharedString::from(snap.status.as_str()));
+    window.set_expired(snap.expired);
+    window.set_quick_open(snap.quick_open);
+    {
+        let mut ui = g.handoff_ui.borrow_mut();
+        ui.suppress_use = true;
+        ui.suppress_category = true;
+        ui.suppress_dir = true;
+        ui.suppress_name = true;
+    }
+    if let Some(labels) = snap.category_model {
+        window.set_category_labels(string_model(&labels));
+    }
+    if let Some(labels) = snap.recent_model {
+        window.set_recent_labels(string_model(&labels));
+    }
+    window.set_use_category(snap.use_category);
+    if window.get_category_index() != snap.category_index {
+        window.set_category_index(snap.category_index);
+    }
+    if window.get_dir_text().as_str() != snap.dir {
+        window.set_dir_text(SharedString::from(snap.dir.as_str()));
+    }
+    if window.get_filename_text().as_str() != snap.filename {
+        window.set_filename_text(SharedString::from(snap.filename.as_str()));
+    }
+    {
+        let mut ui = g.handoff_ui.borrow_mut();
+        ui.suppress_use = false;
+        ui.suppress_category = false;
+        ui.suppress_dir = false;
+        ui.suppress_name = false;
+    }
+}
+
+struct Paint {
+    url: String,
+    countdown: String,
+    size: String,
+    sanitized: String,
+    preview_text: String,
+    error: String,
+    status: String,
+    expired: bool,
+    use_category: bool,
+    category_model: Option<Vec<String>>,
+    category_index: i32,
+    dir: String,
+    recent_model: Option<Vec<String>>,
+    filename: String,
+    quick_open: bool,
+    lang: i32,
+    theme: i32,
+    accent: i32,
+}
+
+fn string_model(items: &[String]) -> ModelRc<SharedString> {
+    let rows: Vec<SharedString> = items.iter().map(SharedString::from).collect();
+    ModelRc::from(Rc::new(VecModel::from(rows)))
+}
+
+fn tr(g: &Gui, key: &str) -> String {
+    g.ui
+        .upgrade()
+        .map(|ui| ui.invoke_translate(key.into()).to_string())
+        .unwrap_or_else(|| key.to_string())
+}
+
+fn size_line(g: &Gui, view: SizeView) -> String {
+    let provenance = match view.provenance {
+        SizeProvenance::FromBrowser => tr(g, "From the browser"),
+        SizeProvenance::Probed => tr(g, "Probed"),
+        SizeProvenance::ProbedDiffers => tr(g, "Probed, differs from the browser"),
+        SizeProvenance::Unknown => tr(g, "Size unknown"),
+    };
+    match view.bytes {
+        Some(bytes) => format!("{} - {provenance}", util::human_bytes(bytes as f64)),
+        None => provenance,
+    }
+}
+
+fn copy_url(g: &Gui) {
+    let url = g
+        .handoff_ui
+        .borrow()
+        .open
+        .as_ref()
+        .map(|open| open.url.clone())
+        .unwrap_or_default();
+    if url.is_empty() {
+        return;
+    }
+    crate::state::copy_to_clipboard(&url);
+    let mut ui = g.handoff_ui.borrow_mut();
+    ui.status = tr(g, "URL copied");
+    ui.status_until = Some(Instant::now() + Duration::from_secs(2));
+    if let Some(window) = ui.window.as_ref().map(Rc::clone) {
+        let status = ui.status.clone();
+        drop(ui);
+        window.set_status_text(SharedString::from(status));
+    }
+}
+
+fn browse_dir(g: &Rc<Gui>) {
+    let title = tr(g, "Choose a download folder");
+    let Some(dir) = rfd::FileDialog::new().set_title(title).pick_folder() else {
+        return;
+    };
+    g.handoff_ui
+        .borrow_mut()
+        .draft
+        .note_dir_edit(&dir.to_string_lossy());
+    paint(g);
+}
+
+fn save_quick_add(g: &Rc<Gui>) {
+    let Some(window) = window(g) else { return };
+    let folder = window.get_quick_folder().to_string();
+    let extensions = window.get_quick_extensions().to_string();
+    let existing = g.handoff_ui.borrow().rules.clone();
+    let normalized = match quick_add_rules(&existing, &folder, &extensions) {
+        Ok(rules) => rules,
+        Err(error) => {
+            window.set_quick_error(SharedString::from(error));
+            return;
+        }
+    };
+    let mut settings = g.engine.settings();
+    settings.categories = Some(normalized.clone());
+    if let Err(error) = g.engine.update_settings(settings) {
+        window.set_quick_error(SharedString::from(error.to_string()));
+        return;
+    }
+    let id = category_id_from_folder(folder.trim());
+    {
+        let mut ui = g.handoff_ui.borrow_mut();
+        ui.rules = normalized;
+        ui.rules_sig.clear();
+        ui.held_category = Some(id.clone());
+        ui.category_sig.clear();
+        ui.draft.use_category = true;
+        ui.draft.note_category_pick(Some(id));
+        ui.quick_open = false;
+        ui.error.clear();
+    }
+    window.set_quick_error(SharedString::default());
+    window.set_quick_folder(SharedString::default());
+    window.set_quick_extensions(SharedString::default());
+    paint(g);
+}
+
+fn submit(g: &Rc<Gui>, start_paused: bool) {
+    let (caller, tx, locked, expires) = {
+        let ui = g.handoff_ui.borrow();
+        let Some(open) = ui.open.as_ref() else { return };
+        (
+            open.caller.clone(),
+            open.tx.clone(),
+            open.locked,
+            open.expires_at_ms,
+        )
+    };
+    if locked || submit_locked(util::now_millis(), expires) {
+        if let Some(open) = g.handoff_ui.borrow_mut().open.as_mut() {
+            open.locked = true;
+        }
+        paint(g);
+        return;
+    }
+    let Some(coordinator) = g.handoff.borrow().clone() else {
+        set_error(g, "handoff is not running");
+        return;
+    };
+    let reply = match coordinator.query(&caller, &tx) {
+        Ok(reply) => reply,
+        Err(error) => {
+            set_error(g, &error.to_string());
+            return;
+        }
+    };
+    match transition_gate(reply.status) {
+        TransitionGate::Proceed => {}
+        TransitionGate::LockExpired => {
+            if let Some(open) = g.handoff_ui.borrow_mut().open.as_mut() {
+                open.locked = true;
+            }
+            paint(g);
+            return;
+        }
+        TransitionGate::AlreadyHandled => {
+            abandon(g);
+            return;
+        }
+    }
+    let decision = {
+        let ui = g.handoff_ui.borrow();
+        let root = g.engine.settings().download_dir();
+        ui.draft.decision(&root, &ui.rules, start_paused)
+    };
+    let reply = match coordinator.commit(&caller, &tx, true, Some(decision.clone())) {
+        Ok(reply) => reply,
+        Err(error) => {
+            set_error(g, &error.to_string());
+            return;
+        }
+    };
+    if commit_accepted(
+        reply.status,
+        reply.state == Some(HandoffState::Committed),
+    ) {
+        remember_dir(g, &decision.dest_dir);
+        abandon(g);
+        return;
+    }
+    if reply.status == HandoffStatus::Expired || reply.state == Some(HandoffState::Expired) {
+        if let Some(open) = g.handoff_ui.borrow_mut().open.as_mut() {
+            open.locked = true;
+        }
+        paint(g);
+        return;
+    }
+    set_error(
+        g,
+        reply
+            .detail
+            .as_deref()
+            .unwrap_or("the handoff was not saved"),
+    );
+}
+
+fn request_close(g: &Rc<Gui>) -> bool {
+    if g.handoff_ui.borrow().closing {
+        return true;
+    }
+    let Some((caller, tx, locked, expires)) = ({
+        let ui = g.handoff_ui.borrow();
+        ui.open.as_ref().map(|open| {
+            (
+                open.caller.clone(),
+                open.tx.clone(),
+                open.locked,
+                open.expires_at_ms,
+            )
+        })
+    }) else {
+        return true;
+    };
+    if locked || submit_locked(util::now_millis(), expires) {
+        abandon(g);
+        return true;
+    }
+    let Some(coordinator) = g.handoff.borrow().clone() else {
+        set_error(g, "handoff is not running");
+        return false;
+    };
+    let reply = match coordinator.query(&caller, &tx) {
+        Ok(reply) => reply,
+        Err(error) => {
+            set_error(g, &error.to_string());
+            return false;
+        }
+    };
+    match transition_gate(reply.status) {
+        TransitionGate::Proceed => {}
+        TransitionGate::LockExpired | TransitionGate::AlreadyHandled => {
+            abandon(g);
+            return true;
+        }
+    }
+    match coordinator.discard(&caller, &tx) {
+        Ok(reply) if reply.status == HandoffStatus::Discarded || reply.status == HandoffStatus::Expired => {
+            abandon(g);
+            true
+        }
+        Ok(reply)
+            if transition_gate(reply.status) == TransitionGate::AlreadyHandled
+                || transition_gate(reply.status) == TransitionGate::LockExpired =>
+        {
+            abandon(g);
+            true
+        }
+        Ok(reply) => {
+            set_error(
+                g,
+                reply
+                    .detail
+                    .as_deref()
+                    .unwrap_or("the handoff was not discarded"),
+            );
+            false
+        }
+        Err(error) => {
+            set_error(g, &error.to_string());
+            false
+        }
+    }
+}
+
+fn abandon(g: &Rc<Gui>) {
+    if g.handoff_ui.borrow().closing {
+        return;
+    }
+    {
+        let mut ui = g.handoff_ui.borrow_mut();
+        ui.closing = true;
+        if let Some(open) = ui.open.take() {
+            ui.skip.insert((open.caller, open.tx));
+        }
+        ui.probe_generation = ui.probe_generation.wrapping_add(1);
+        ui.probe_rx = None;
+        ui.quick_open = false;
+        ui.error.clear();
+        ui.probed = None;
+    }
+    if let Some(window) = window(g) {
+        let _ = window.hide();
+        window.set_quick_open(false);
+    }
+    reload_discovery(g);
+    g.handoff_ui.borrow_mut().closing = false;
+    open_next(g);
+}
+
+fn reload_discovery(g: &Gui) {
+    let Some(coordinator) = g.handoff.borrow().clone() else {
+        note_discovery(g, &[], &BTreeSet::new());
+        return;
+    };
+    let callers = usagi::handoff::read_callers(&g.paths);
+    let mut all = Vec::new();
+    let mut failed = BTreeSet::new();
+    for caller in callers {
+        match coordinator.discovery(&caller) {
+            Ok(entries) => all.extend(entries),
+            Err(error) => {
+                tracing::debug!(%caller, %error, "handoff discovery skipped");
+                failed.insert(caller);
+            }
+        }
+    }
+    note_discovery(g, &all, &failed);
+}
+
+fn remember_dir(g: &Gui, dir: &str) {
+    let mut settings = g.engine.settings();
+    let next = push_recent_dir(&settings.recent_download_dirs, dir);
+    if next == settings.recent_download_dirs {
+        return;
+    }
+    settings.recent_download_dirs = next;
+    if let Err(error) = g.engine.update_settings(settings) {
+        tracing::warn!(%error, "handoff: recent directory was not saved");
+    }
+}
+
+fn set_error(g: &Gui, message: &str) {
+    g.handoff_ui.borrow_mut().error = message.to_string();
+    if let Some(window) = window(g) {
+        window.set_error_text(SharedString::from(message));
+    }
+}
+
+fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
+    let generation = {
+        let mut ui = g.handoff_ui.borrow_mut();
+        ui.probe_generation = ui.probe_generation.wrapping_add(1);
+        ui.probed = None;
+        ui.probe_generation
+    };
+    let net = g.engine.net();
+    let pref = g.engine.settings().transport_pref;
+    let timeout = Duration::from_secs(g.engine.settings().connect_timeout_secs.max(1));
+    let (sender, receiver) = mpsc::channel();
+    g.handoff_ui.borrow_mut().probe_rx = Some(receiver);
+    let url = url.to_string();
+    let caller = caller.to_string();
+    let tx = tx.to_string();
+    if std::thread::Builder::new()
+        .name("udm-handoff-probe".into())
+        .spawn(move || {
+            let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                probe_blocking(net, &url, pref, timeout)
+            }));
+            let (landed, filename, size) = match result {
+                Ok(Some((filename, size))) => (true, filename, size),
+                Ok(None) => (false, None, None),
+                Err(_) => {
+                    tracing::warn!("handoff: probe thread panicked");
+                    (false, None, None)
+                }
+            };
+            let _ = sender.send(ProbeDone {
+                generation,
+                caller,
+                tx,
+                landed,
+                filename,
+                size,
+            });
+        })
+        .is_err()
+    {
+        tracing::warn!("handoff: could not start the probe thread");
+    }
+}
+
+fn probe_blocking(
+    net: usagi::net::NetStack,
+    url: &str,
+    pref: usagi::config::TransportPref,
+    timeout: Duration,
+) -> Option<(Option<String>, Option<u64>)> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    runtime.block_on(async {
+        match tokio::time::timeout(timeout, net.probe(url, pref)).await {
+            Ok(Ok(info)) => Some((info.filename_hint, info.size)),
+            _ => None,
+        }
+    })
+}
+
+fn drain_probe(g: &Gui) {
+    let pending = {
+        let ui = g.handoff_ui.borrow();
+        let Some(rx) = ui.probe_rx.as_ref() else { return };
+        let mut pending = Vec::new();
+        while let Ok(item) = rx.try_recv() {
+            pending.push(item);
+        }
+        pending
+    };
+    let mut dirty = false;
+    for item in pending {
+        let mut ui = g.handoff_ui.borrow_mut();
+        let current = ui.open.as_ref().map(|open| (open.caller.clone(), open.tx.clone()));
+        if item.generation != ui.probe_generation || current.as_ref().map(|(c, t)| (c.as_str(), t.as_str())) != Some((item.caller.as_str(), item.tx.as_str()))
+        {
+            continue;
+        }
+        if !item.landed {
+            continue;
+        }
+        ui.probed = Some(item.size);
+        if let Some(hint) = item.filename.filter(|hint| !hint.trim().is_empty()) {
+            let rules = ui.rules.clone();
+            if ui.draft.note_probe_filename(&hint, &rules) {
+                dirty = true;
+            }
+        } else {
+            dirty = true;
+        }
+    }
+    if dirty {
+        paint(g);
+    }
 }
 
 #[cfg(test)]

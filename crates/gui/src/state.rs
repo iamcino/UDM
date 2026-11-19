@@ -140,12 +140,12 @@ pub struct Gui {
     /// popup can never straddle two monitors.
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
     /// G5-closing: the live handoff coordinator, when one is serving.
-    /// Read-only here: the task list renders its recovery entries as
-    /// rows (owner decision 2026-11-09); the GUI never mutates handoff
-    /// records. Behind interior mutability (browser integration item
-    /// 1) so a later register can publish a freshly started
-    /// coordinator into the same Gui.
+    /// Recovery rows stay read-only. The handoff dialog commits and
+    /// discards through this same instance, and it does not hold the
+    /// coordinator lock while the user or a probe is waiting.
     pub handoff: RefCell<Option<Arc<Coordinator>>>,
+    /// Dialog queue and the independent confirmation window.
+    pub handoff_ui: RefCell<crate::handoff_dialog::DialogSession>,
     /// Browser integration (items 1-3): the data root the browser
     /// rows read (registry keys, journal, manifests); the browsers
     /// the startup repair could not repoint (their rows show the
@@ -305,6 +305,7 @@ pub fn setup(
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
         handoff: RefCell::new(handoff),
+        handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -1304,7 +1305,7 @@ fn builtin_category_label(id: &str) -> Option<&'static str> {
     }
 }
 
-fn category_item_label(id: &str, vietnamese: bool) -> String {
+pub(crate) fn category_item_label(id: &str, vietnamese: bool) -> String {
     match builtin_category_label(id) {
         Some(key) => {
             if vietnamese {
@@ -1452,15 +1453,22 @@ fn poll_expired_notices(g: &Gui) {
     let callers = usagi::handoff::read_callers(&g.paths);
     let dismissed = g.notice_dismissed.borrow().clone();
     let mut found = Vec::new();
+    let mut all = Vec::new();
+    let mut failed = BTreeSet::new();
     for caller in &callers {
         match coordinator.discovery(caller) {
-            Ok(entries) => found.extend(collect_expired_notices(&entries, &dismissed)),
+            Ok(entries) => {
+                found.extend(collect_expired_notices(&entries, &dismissed));
+                all.extend(entries);
+            }
             Err(error) => {
+                failed.insert(caller.clone());
                 tracing::debug!(%caller, %error, "handoff discovery skipped");
             }
         }
     }
     *g.notice_cache.borrow_mut() = found;
+    crate::handoff_dialog::note_discovery(g, &all, &failed);
 }
 
 fn dismiss_expired_notice(g: &Gui, caller: &str, tx: &str) {
@@ -1557,6 +1565,7 @@ fn refresh(g: &Rc<Gui>) {
     // actions, never counted. They stay in All on both axes; a category or
     // a status selection hides them. Dismissals are in-memory for the session.
     poll_expired_notices(g);
+    crate::handoff_dialog::tick(g);
     if notices_in_view(library, &category) {
         let vietnamese = ui.get_language_index() == 1;
         let cached = g.notice_cache.borrow().clone();
