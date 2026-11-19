@@ -117,6 +117,7 @@ fn coordinator(engine: Arc<FakeEngine>, clock: Arc<ManualClock>, lease_ms: u64) 
         CoordinatorConfig {
             lease: Duration::from_millis(lease_ms),
             allowed_callers: vec![ALICE.to_string(), BOB.to_string()],
+            require_decision: false,
         },
     )
     .unwrap()
@@ -137,6 +138,8 @@ fn pending_commit_record(tx: &str) -> HandoffRecord {
         engine_task_id: None,
         association_pending: true,
         outcome: Some("commitment recorded".to_string()),
+        decision: None,
+        materialize_error: None,
     }
 }
 
@@ -189,7 +192,7 @@ fn caller_namespace_is_isolated() {
         HandoffStatus::NotFound
     );
     assert_eq!(
-        c.commit(BOB, "tx-3", true).unwrap().status,
+        c.commit(BOB, "tx-3", true, None).unwrap().status,
         HandoffStatus::NotFound
     );
     // An unapproved caller is refused outright.
@@ -202,12 +205,12 @@ fn commit_happy_path_adds_exactly_once() {
     let engine = Arc::new(FakeEngine::default());
     let c = coordinator(engine.clone(), clock, 60_000);
     c.prepare(ALICE, "tx-4", intent()).unwrap();
-    let reply = c.commit(ALICE, "tx-4", true).unwrap();
+    let reply = c.commit(ALICE, "tx-4", true, None).unwrap();
     assert_eq!(reply.status, HandoffStatus::Committed);
     assert_eq!(reply.task_ref.as_deref(), Some("1001"));
     assert_eq!(engine.add_calls(), 1);
 
-    let dup = c.commit(ALICE, "tx-4", true).unwrap();
+    let dup = c.commit(ALICE, "tx-4", true, None).unwrap();
     assert_eq!(dup.status, HandoffStatus::Committed);
     assert_eq!(dup.task_ref.as_deref(), Some("1001"));
     assert_eq!(engine.add_calls(), 1, "duplicate commit must not re-Add");
@@ -219,7 +222,7 @@ fn commit_requires_the_cancellation_confirmation() {
     let engine = Arc::new(FakeEngine::default());
     let c = coordinator(engine.clone(), clock, 60_000);
     c.prepare(ALICE, "tx-5", intent()).unwrap();
-    let reply = c.commit(ALICE, "tx-5", false).unwrap();
+    let reply = c.commit(ALICE, "tx-5", false, None).unwrap();
     assert_eq!(reply.status, HandoffStatus::Conflict);
     assert_eq!(engine.add_calls(), 0);
     assert_eq!(
@@ -228,7 +231,7 @@ fn commit_requires_the_cancellation_confirmation() {
     );
     // The real confirmation still lands afterwards.
     assert_eq!(
-        c.commit(ALICE, "tx-5", true).unwrap().status,
+        c.commit(ALICE, "tx-5", true, None).unwrap().status,
         HandoffStatus::Committed
     );
 }
@@ -238,13 +241,13 @@ fn commit_unknown_is_not_found_and_aborted_conflicts() {
     let clock = Arc::new(ManualClock::new());
     let c = coordinator(Arc::new(FakeEngine::default()), clock, 60_000);
     assert_eq!(
-        c.commit(ALICE, "nope", true).unwrap().status,
+        c.commit(ALICE, "nope", true, None).unwrap().status,
         HandoffStatus::NotFound
     );
     c.prepare(ALICE, "tx-6", intent()).unwrap();
     c.abort(ALICE, "tx-6", true).unwrap();
     assert_eq!(
-        c.commit(ALICE, "tx-6", true).unwrap().status,
+        c.commit(ALICE, "tx-6", true, None).unwrap().status,
         HandoffStatus::Conflict
     );
 }
@@ -256,7 +259,7 @@ fn expired_commit_is_recovery_required_and_never_adds() {
     let c = coordinator(engine.clone(), clock.clone(), 1_000);
     c.prepare(ALICE, "tx-7", intent()).unwrap();
     clock.advance(1_001);
-    let reply = c.commit(ALICE, "tx-7", true).unwrap();
+    let reply = c.commit(ALICE, "tx-7", true, None).unwrap();
     assert_eq!(reply.status, HandoffStatus::RecoveryRequired);
     assert_eq!(reply.state, Some(HandoffState::Expired));
     assert_eq!(
@@ -285,6 +288,7 @@ fn crash_gap_with_marker_present_heals_without_second_add() {
         CoordinatorConfig {
             lease: Duration::from_millis(60_000),
             allowed_callers: vec![ALICE.to_string()],
+            require_decision: false,
         },
     )
     .unwrap();
@@ -311,13 +315,14 @@ fn crash_gap_without_marker_adds_exactly_once() {
         CoordinatorConfig {
             lease: Duration::from_millis(60_000),
             allowed_callers: vec![ALICE.to_string()],
+            require_decision: false,
         },
     )
     .unwrap();
     let reply = c.query(ALICE, "tx-9").unwrap();
     assert_eq!(reply.status, HandoffStatus::Committed);
     assert_eq!(engine.add_calls(), 1);
-    let dup = c.commit(ALICE, "tx-9", true).unwrap();
+    let dup = c.commit(ALICE, "tx-9", true, None).unwrap();
     assert_eq!(dup.task_ref, reply.task_ref);
     assert_eq!(engine.add_calls(), 1);
 }
@@ -329,10 +334,10 @@ fn commit_while_engine_down_stays_pending_then_heals() {
     let c = coordinator(engine.clone(), clock, 60_000);
     c.prepare(ALICE, "tx-10", intent()).unwrap();
     engine.set_down(true);
-    let reply = c.commit(ALICE, "tx-10", true).unwrap();
+    let reply = c.commit(ALICE, "tx-10", true, None).unwrap();
     assert_eq!(reply.status, HandoffStatus::RecoveryRequired);
     engine.set_down(false);
-    let reply = c.commit(ALICE, "tx-10", true).unwrap();
+    let reply = c.commit(ALICE, "tx-10", true, None).unwrap();
     assert_eq!(reply.status, HandoffStatus::Committed);
     assert_eq!(engine.add_calls(), 1);
     assert_eq!(engine.task_count(), 1);
@@ -354,7 +359,7 @@ fn abort_after_commit_leaves_the_task_alone() {
     let engine = Arc::new(FakeEngine::default());
     let c = coordinator(engine.clone(), clock, 60_000);
     c.prepare(ALICE, "tx-12", intent()).unwrap();
-    c.commit(ALICE, "tx-12", true).unwrap();
+    c.commit(ALICE, "tx-12", true, None).unwrap();
     let reply = c.abort(ALICE, "tx-12", true).unwrap();
     assert_eq!(reply.status, HandoffStatus::Committed);
     assert_eq!(engine.task_count(), 1);
@@ -378,10 +383,10 @@ fn duplicate_commit_after_task_removal_never_recreates() {
     let engine = Arc::new(FakeEngine::default());
     let c = coordinator(engine.clone(), clock, 60_000);
     c.prepare(ALICE, "tx-14", intent()).unwrap();
-    let first = c.commit(ALICE, "tx-14", true).unwrap();
+    let first = c.commit(ALICE, "tx-14", true, None).unwrap();
     // The user removes the engine task; the tombstone still answers.
     engine.tasks.lock().unwrap().clear();
-    let replay = c.commit(ALICE, "tx-14", true).unwrap();
+    let replay = c.commit(ALICE, "tx-14", true, None).unwrap();
     assert_eq!(replay.status, HandoffStatus::Committed);
     assert_eq!(replay.task_ref, first.task_ref);
     assert_eq!(engine.add_calls(), 1, "removal must not resurrect the task");
@@ -400,6 +405,7 @@ fn journal_file_round_trips_records_and_tombstones() {
             CoordinatorConfig {
                 lease: Duration::from_millis(60_000),
                 allowed_callers: vec![ALICE.to_string()],
+                require_decision: false,
             },
         )
         .unwrap();
@@ -413,6 +419,7 @@ fn journal_file_round_trips_records_and_tombstones() {
         CoordinatorConfig {
             lease: Duration::from_millis(60_000),
             allowed_callers: vec![ALICE.to_string()],
+            require_decision: false,
         },
     )
     .unwrap();
@@ -506,6 +513,7 @@ fn engine_marker_round_trip() {
         CoordinatorConfig {
             lease: Duration::from_millis(60_000),
             allowed_callers: vec![ALICE.to_string()],
+            require_decision: false,
         },
     )
     .unwrap();
@@ -514,13 +522,13 @@ fn engine_marker_round_trip() {
     // probe fails fast and harmlessly.
     intent.url = "http://127.0.0.1:9/handoff.bin".to_string();
     c.prepare(ALICE, "tx-real", intent).unwrap();
-    let reply = c.commit(ALICE, "tx-real", true).unwrap();
+    let reply = c.commit(ALICE, "tx-real", true, None).unwrap();
     assert_eq!(reply.status, HandoffStatus::Committed);
     let task_ref = reply.task_ref.expect("associated task");
     let id: u64 = task_ref.parse().unwrap();
     assert!(engine.task(id).is_some());
     assert_eq!(engine.task_by_handoff("tx-real"), Some(id));
-    let dup = c.commit(ALICE, "tx-real", true).unwrap();
+    let dup = c.commit(ALICE, "tx-real", true, None).unwrap();
     assert_eq!(dup.task_ref.as_deref(), Some(task_ref.as_str()));
 }
 
@@ -539,7 +547,7 @@ fn concurrent_duplicate_commits_add_exactly_once() {
     for _ in 0..2 {
         let c = coord.clone();
         handles.push(std::thread::spawn(move || {
-            c.commit(ALICE, "tx-race", true).map(|r| r.task_ref)
+            c.commit(ALICE, "tx-race", true, None).map(|r| r.task_ref)
         }));
     }
     let mut refs = Vec::new();
@@ -574,7 +582,7 @@ fn recovery_entries_list_exactly_the_pending_associations() {
     // A healthy commit associates immediately: never listed.
     c.prepare(ALICE, "tx-ok", intent()).unwrap();
     assert_eq!(
-        c.commit(ALICE, "tx-ok", true).unwrap().status,
+        c.commit(ALICE, "tx-ok", true, None).unwrap().status,
         HandoffStatus::Committed
     );
     assert!(c.recovery_entries().is_empty());
@@ -582,7 +590,7 @@ fn recovery_entries_list_exactly_the_pending_associations() {
     engine.set_down(true);
     c.prepare(ALICE, "tx-lost", intent()).unwrap();
     assert_eq!(
-        c.commit(ALICE, "tx-lost", true).unwrap().status,
+        c.commit(ALICE, "tx-lost", true, None).unwrap().status,
         HandoffStatus::RecoveryRequired
     );
     assert_eq!(engine.add_calls(), 1, "only the healthy commit Added");
