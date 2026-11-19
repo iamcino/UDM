@@ -34,6 +34,7 @@
 //! created per transaction. The only writer of the marker is
 //! [`EngineAdapter::add_handoff_task`], called solely by the coordinator.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -518,6 +519,11 @@ struct Inner {
     /// while the pipe is serving: pairing and check_caller read it
     /// from here, never from a stale snapshot.
     allowed_callers: Vec<String>,
+    /// `(caller, tx)` keys that moved `Prepared` → `Expired` during
+    /// this process. Seeded by the open-time reconciliation and
+    /// extended by every later expiry. Records already expired in the
+    /// journal at load are not inserted.
+    expiry_notices: HashSet<(String, String)>,
 }
 
 /// The single coordinator for one user/data-directory instance
@@ -547,6 +553,7 @@ impl Coordinator {
                 records,
                 store,
                 allowed_callers: config.allowed_callers,
+                expiry_notices: HashSet::new(),
             }),
             engine,
             clock,
@@ -554,6 +561,10 @@ impl Coordinator {
             require_decision: config.require_decision,
         };
         coordinator.recover();
+        // Expiry is reconciled here, not only on a later touch, so a
+        // record that was still Prepared in the journal but is past
+        // its deadline becomes a session notice before anyone asks.
+        coordinator.reconcile_deadlines();
         Ok(coordinator)
     }
 
@@ -586,20 +597,44 @@ impl Coordinator {
     }
 
     /// Materialize a `Prepared` record whose deadline has passed.
-    /// Returns true when a transition was persisted.
+    /// Returns true when a transition was persisted. This is the only
+    /// place a record becomes `Expired`, so the session notice set is
+    /// updated here and nowhere else.
     fn reconcile_expiry(inner: &mut Inner, idx: usize, now: i64) -> Result<bool> {
-        let rec = &inner.records[idx];
-        if rec.state == HandoffState::Prepared
-            && rec.expires_at_ms.map(|e| now >= e).unwrap_or(false)
+        let due = inner.records[idx].state == HandoffState::Prepared
+            && inner.records[idx]
+                .expires_at_ms
+                .map(|expires| now >= expires)
+                .unwrap_or(false);
+        if !due {
+            return Ok(false);
+        }
+        let notice = (
+            inner.records[idx].caller.clone(),
+            inner.records[idx].tx.clone(),
+        );
         {
             let rec = &mut inner.records[idx];
             rec.state = HandoffState::Expired;
             rec.transition_at_ms = now;
             rec.outcome = Some("lease expired before commit".to_string());
-            Self::persist(inner)?;
-            return Ok(true);
         }
-        Ok(false)
+        inner.expiry_notices.insert(notice);
+        Self::persist(inner)?;
+        Ok(true)
+    }
+
+    /// Walk every record and expire those past their deadline. Used at
+    /// open, where a persist failure must not refuse to serve: the
+    /// in-memory transition and its notice remain, and a later
+    /// successful persist writes the journal.
+    fn reconcile_deadlines(&self) {
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let len = inner.records.len();
+        for idx in 0..len {
+            let _ = Self::reconcile_expiry(&mut inner, idx, now);
+        }
     }
 
     /// Append a recorded Add failure to a recovery detail. The base
@@ -1079,6 +1114,61 @@ impl Coordinator {
         }
         Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
     }
+
+    /// Live prepared handoffs for `caller`, plus records that expired
+    /// during this coordinator's lifetime (including the open-time
+    /// pass). Records that were already expired in the journal at load
+    /// are not notices. Read-only for the caller: deadlines are
+    /// reconciled, never renewed. Order is preparation time, then
+    /// caller, then transaction id.
+    pub fn discovery(&self, caller: &str) -> Result<Vec<DiscoveryEntry>> {
+        self.check_caller(caller)?;
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let len = inner.records.len();
+        for idx in 0..len {
+            Self::reconcile_expiry(&mut inner, idx, now)?;
+        }
+        let mut entries = Vec::new();
+        for rec in &inner.records {
+            if rec.caller != caller {
+                continue;
+            }
+            let noticed = inner
+                .expiry_notices
+                .contains(&(rec.caller.clone(), rec.tx.clone()));
+            let expired_notice = noticed && rec.state == HandoffState::Expired;
+            if rec.state != HandoffState::Prepared && !expired_notice {
+                continue;
+            }
+            entries.push(DiscoveryEntry {
+                caller: rec.caller.clone(),
+                tx: rec.tx.clone(),
+                intent: rec.intent.clone(),
+                created_at_ms: rec.created_at_ms,
+                expires_at_ms: rec.expires_at_ms,
+                expired: expired_notice,
+            });
+        }
+        entries.sort_by(|a, b| {
+            a.created_at_ms
+                .cmp(&b.created_at_ms)
+                .then(a.caller.cmp(&b.caller))
+                .then(a.tx.cmp(&b.tx))
+        });
+        Ok(entries)
+    }
+}
+
+/// One row of [`Coordinator::discovery`]. Not an engine task.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryEntry {
+    pub caller: String,
+    pub tx: String,
+    pub intent: Option<HandoffIntent>,
+    pub created_at_ms: i64,
+    pub expires_at_ms: Option<i64>,
+    pub expired: bool,
 }
 
 impl Coordinator {
