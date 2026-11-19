@@ -13,6 +13,7 @@ use usagi::error::{Error, Result};
 use usagi::handoff::{
     BrowserDisposition, Coordinator, CoordinatorConfig, EngineAdapter, EnginePort, FileStore,
     HandoffClock, HandoffIntent, HandoffRecord, HandoffState, HandoffStatus, MemoryStore,
+    UserDecision,
 };
 use usagi::store::SCHEMA_VERSION;
 use usagi::{EngineBuilder, Paths, Settings};
@@ -61,7 +62,12 @@ impl FakeEngine {
 }
 
 impl EnginePort for FakeEngine {
-    fn add_handoff_task(&self, _intent: &HandoffIntent, tx: &str) -> Result<u64> {
+    fn add_handoff_task(
+        &self,
+        _intent: &HandoffIntent,
+        tx: &str,
+        _decision: Option<&UserDecision>,
+    ) -> Result<u64> {
         if *self.down.lock().unwrap() {
             return Err(Error::Other("fake engine down".into()));
         }
