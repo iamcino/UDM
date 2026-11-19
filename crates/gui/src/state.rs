@@ -23,7 +23,7 @@ use usagi::store::records::TaskState;
 use usagi::updater::{CheckKind, InstallLayout};
 use usagi::util;
 
-use crate::{AppWindow, EndpointRow, StatusInfo, TaskDetail, TaskRow};
+use crate::{AppWindow, CategoryNav, EndpointRow, StatusInfo, TaskDetail, TaskRow};
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
@@ -55,9 +55,6 @@ struct ViewTask<'a> {
 }
 
 /// Global badge totals from one snapshot walk. Search does not narrow them.
-/// The sidebar reads every field; until that model exists the refresh only
-/// keeps the walk alive via `total`.
-#[allow(dead_code)]
 struct CategoryCounts {
     by_id: BTreeMap<String, i32>,
     total: i32,
@@ -179,10 +176,8 @@ pub struct Gui {
     pub update_offered: Arc<std::sync::Mutex<Option<String>>>,
     /// Single-flight guard for the download+install worker.
     pub update_apply_running: Arc<AtomicBool>,
-    /// Category axis beside `library`. Empty means every category.
-    /// The sidebar writes the Slint property; refresh copies it here so
-    /// the list filter has one session value before that property exists.
-    category_filter: RefCell<String>,
+    /// CATEGORIES sidebar rows: All, each effective rule, Finished, Unfinished.
+    pub category_nav: Rc<VecModel<CategoryNav>>,
     /// Filename → category id. Cleared when the effective rules change.
     category_cache: RefCell<CategoryCache>,
     /// Session dismissals of expired-handoff notices, keyed by (caller, tx).
@@ -282,8 +277,10 @@ pub fn setup(
     });
     let tasks = Rc::new(VecModel::<TaskRow>::default());
     let endpoints = Rc::new(VecModel::<EndpointRow>::default());
+    let category_nav = Rc::new(VecModel::<CategoryNav>::default());
     ui.set_tasks(ModelRc::from(tasks.clone()));
     ui.set_endpoints(ModelRc::from(endpoints.clone()));
+    ui.set_category_nav(ModelRc::from(category_nav.clone()));
     ui.set_version_text(SharedString::from(env!("CARGO_PKG_VERSION")));
     ui.set_http3_available(engine.net().http3_available());
 
@@ -318,7 +315,7 @@ pub fn setup(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
-        category_filter: RefCell::new(String::new()),
+        category_nav: category_nav.clone(),
         category_cache: RefCell::new(CategoryCache::new()),
         notice_dismissed: RefCell::new(BTreeSet::new()),
         notice_cache: RefCell::new(Vec::new()),
@@ -657,6 +654,14 @@ pub fn setup(
     ui.on_update_check_clicked(move || start_update_check(&g));
     let g = gui.clone();
     ui.on_update_apply_clicked(move || apply_update(&g));
+
+    let g = gui.clone();
+    ui.on_dismiss_notice(move |key| {
+        if let Some((caller, tx)) = parse_notice_row_key(key.as_str()) {
+            dismiss_expired_notice(&g, caller, tx);
+        }
+        refresh(&g);
+    });
 
     let g = gui.clone();
     ui.on_clear_finished(move || {
@@ -1285,7 +1290,6 @@ fn pass_task_list(
 
 /// English source for a built-in category id. A custom id is not a
 /// translation key: callers show the raw id instead.
-#[allow(dead_code)]
 fn builtin_category_label(id: &str) -> Option<&'static str> {
     match id {
         "documents" => Some("Documents"),
@@ -1300,7 +1304,6 @@ fn builtin_category_label(id: &str) -> Option<&'static str> {
     }
 }
 
-#[allow(dead_code)]
 fn category_item_label(id: &str, vietnamese: bool) -> String {
     match builtin_category_label(id) {
         Some(key) => {
@@ -1314,12 +1317,69 @@ fn category_item_label(id: &str, vietnamese: bool) -> String {
     }
 }
 
-#[allow(dead_code)]
 fn badge_text(count: i32) -> String {
     if count > 0 {
         count.to_string()
     } else {
         String::new()
+    }
+}
+
+fn category_glyph(id: &str) -> &'static str {
+    match id {
+        "documents" => "D",
+        "music" => "M",
+        "videos" => "V",
+        "images" => "I",
+        "archives" => "Z",
+        "programs" => "P",
+        "disk-images" => "O",
+        _ => "\u{2022}",
+    }
+}
+
+/// All categories, one row per effective rule, then Finished and Unfinished.
+/// Built-in ids go through the translator. A custom id is shown as itself.
+fn publish_category_nav(g: &Gui, ui: &AppWindow, rules: &[CategoryRule], counts: &CategoryCounts) {
+    let vietnamese = ui.get_language_index() == 1;
+    let mut rows = Vec::with_capacity(rules.len() + 3);
+    rows.push(CategoryNav {
+        id: SharedString::from(""),
+        label: ui.invoke_translate("All categories".into()),
+        badge: SharedString::from(badge_text(counts.total)),
+        glyph: SharedString::from("*"),
+        kind: 0,
+    });
+    for rule in rules {
+        let count = counts.by_id.get(&rule.id).copied().unwrap_or(0);
+        rows.push(CategoryNav {
+            id: SharedString::from(rule.id.as_str()),
+            label: SharedString::from(category_item_label(&rule.id, vietnamese)),
+            badge: SharedString::from(badge_text(count)),
+            glyph: SharedString::from(category_glyph(&rule.id)),
+            kind: 0,
+        });
+    }
+    rows.push(CategoryNav {
+        id: SharedString::from(""),
+        label: ui.invoke_translate("Finished".into()),
+        badge: SharedString::from(badge_text(counts.finished)),
+        glyph: SharedString::from("\u{2713}"),
+        kind: 1,
+    });
+    rows.push(CategoryNav {
+        id: SharedString::from(""),
+        label: ui.invoke_translate("Unfinished".into()),
+        badge: SharedString::from(badge_text(counts.unfinished)),
+        glyph: SharedString::from("\u{2026}"),
+        kind: 2,
+    });
+    if g.category_nav.row_count() == rows.len() {
+        for (index, row) in rows.into_iter().enumerate() {
+            g.category_nav.set_row_data(index, row);
+        }
+    } else {
+        g.category_nav.set_vec(rows);
     }
 }
 
@@ -1332,7 +1392,6 @@ fn notice_row_key(caller: &str, tx: &str) -> String {
     format!("notice{NOTICE_SEP}{caller}{NOTICE_SEP}{tx}")
 }
 
-#[allow(dead_code)]
 fn parse_notice_row_key(key: &str) -> Option<(&str, &str)> {
     let rest = key.strip_prefix("notice\u{1e}")?;
     let (caller, tx) = rest.split_once('\u{1e}')?;
@@ -1404,7 +1463,6 @@ fn poll_expired_notices(g: &Gui) {
     *g.notice_cache.borrow_mut() = found;
 }
 
-#[allow(dead_code)]
 fn dismiss_expired_notice(g: &Gui, caller: &str, tx: &str) {
     g.notice_dismissed
         .borrow_mut()
@@ -1438,7 +1496,7 @@ fn refresh(g: &Rc<Gui>) {
     // One walk classifies each filename at most once and tallies every
     // category badge. Counts are global; the search text does not narrow them.
     let library = ui.get_library();
-    let category = g.category_filter.borrow().clone();
+    let category = ui.get_category().to_string();
     let filter = ui.get_filter().to_lowercase();
     let rules = g.engine.settings().category_rules();
     let snapshots = g.engine.snapshot();
@@ -1454,9 +1512,9 @@ fn refresh(g: &Rc<Gui>) {
         let mut cache = g.category_cache.borrow_mut();
         pass_task_list(&views, &rules, &mut cache, library, &category, &filter)
     };
-    // Badge totals from this same walk. The sidebar publishes them.
+    // Badge totals from this same walk. Search does not narrow them.
     let counts = listed.counts;
-    let _ = counts.total;
+    publish_category_nav(g, &ui, &rules, &counts);
     let visible: Vec<&TaskSnapshot> = listed
         .visible
         .iter()
@@ -1979,6 +2037,7 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
         can_open_file: s.state == TaskState::Completed,
         can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
         can_remove: true,
+        can_dismiss: false,
         hash_text: SharedString::from(hash),
         glyph: SharedString::from(glyph_for(&name)),
     }
@@ -2033,6 +2092,7 @@ fn recovery_row(e: &RecoveryEntry, _vietnamese: bool) -> TaskRow {
         can_open_file: false,
         can_open_folder: false,
         can_remove: false,
+        can_dismiss: false,
         hash_text: SharedString::from(""),
         glyph: SharedString::from(glyph_for(&name)),
     }
@@ -2081,6 +2141,7 @@ fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
         can_open_file: false,
         can_open_folder: false,
         can_remove: false,
+        can_dismiss: true,
         hash_text: SharedString::from(""),
         glyph: SharedString::from(if notice.filename.is_empty() {
             "FILE"
@@ -3114,6 +3175,43 @@ mod s2_render_tests {
             verify_bps: 0.0,
         };
         ui.show().unwrap();
+        ui.set_category_nav(ModelRc::new(VecModel::from(vec![
+            CategoryNav {
+                id: "".into(),
+                label: "All categories".into(),
+                badge: "6".into(),
+                glyph: "*".into(),
+                kind: 0,
+            },
+            CategoryNav {
+                id: "documents".into(),
+                label: "Documents".into(),
+                badge: "2".into(),
+                glyph: "D".into(),
+                kind: 0,
+            },
+            CategoryNav {
+                id: "music".into(),
+                label: "Music".into(),
+                badge: "1".into(),
+                glyph: "M".into(),
+                kind: 0,
+            },
+            CategoryNav {
+                id: "".into(),
+                label: "Finished".into(),
+                badge: "1".into(),
+                glyph: "\u{2713}".into(),
+                kind: 1,
+            },
+            CategoryNav {
+                id: "".into(),
+                label: "Unfinished".into(),
+                badge: "5".into(),
+                glyph: "\u{2026}".into(),
+                kind: 2,
+            },
+        ])));
         let mut palette_samples = [None, None];
         for vietnamese in [false, true] {
             for theme in [0, 1] {
@@ -3607,6 +3705,7 @@ mod category_view_tests {
         assert!(!row.can_cancel);
         assert!(!row.can_retry);
         assert!(!row.can_remove);
+        assert!(row.can_dismiss);
         assert!(!row.can_open_file);
         assert!(!row.can_open_folder);
         assert!(row.error_text.contains("was not downloaded"));
