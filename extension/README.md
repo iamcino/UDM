@@ -1,4 +1,4 @@
-# UDM Handoff: browser extension
+# Universal Download Manager: browser extension
 
 **Send eligible browser downloads to the running UDM app.** The Chrome and
 Firefox extension uses a local Native Messaging host, `udm-host`, and a

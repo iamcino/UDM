@@ -1,6 +1,6 @@
 "use strict";
 /*
- * UDM Handoff - background entry point.
+ * Universal Download Manager - background entry point.
  *
  * Chrome MV3 loads this as the service worker (handoff.js is pulled in
  * via importScripts); Firefox MV3 loads handoff.js then this file as
