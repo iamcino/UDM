@@ -137,6 +137,19 @@ pub fn close_request_hides_window(close_completed: bool, successor_open: bool) -
     close_completed && !successor_open
 }
 
+/// Whether this paint must run `apply-appearance`.
+///
+/// A new dialog window starts with language index 0, which is also the
+/// English main window, and with `Lang.english` false. Static labels read
+/// that flag through `I18n.tr`. A check that applies only when the indexes
+/// differ therefore skips the first English show, and the labels stay
+/// Vietnamese while the countdown, built with the main window's translator,
+/// is English. The first paint of each window instance applies even when
+/// nothing differs. Later paints apply only when an index changed.
+pub fn appearance_pending(applied: bool, differs: bool) -> bool {
+    !applied || differs
+}
+
 /// Submit buttons lock once `now` has reached the record deadline.
 /// A missing deadline does not lock: discovery still has to say expired.
 pub fn submit_locked(now_ms: i64, expires_at_ms: Option<i64>) -> bool {
@@ -486,6 +499,10 @@ pub struct DialogSession {
     status_until: Option<Instant>,
     category_sig: String,
     recent_sig: String,
+    /// This window instance has run `apply-appearance` at least once.
+    /// Stays false until that first paint, including when the indexes
+    /// already match the window defaults.
+    appearance_applied: bool,
 }
 
 impl Default for DialogSession {
@@ -515,6 +532,7 @@ impl Default for DialogSession {
             status_until: None,
             category_sig: String::new(),
             recent_sig: String::new(),
+            appearance_applied: false,
         }
     }
 }
@@ -878,14 +896,15 @@ fn paint(g: &Gui) {
             accent: g.ui.upgrade().map(|main| main.get_accent_index()).unwrap_or(0),
         }
     };
-    if window.get_language_index() != snap.lang
+    let differs = window.get_language_index() != snap.lang
         || window.get_theme_index() != snap.theme
-        || window.get_accent_index() != snap.accent
-    {
+        || window.get_accent_index() != snap.accent;
+    if appearance_pending(g.handoff_ui.borrow().appearance_applied, differs) {
         window.set_language_index(snap.lang);
         window.set_theme_index(snap.theme);
         window.set_accent_index(snap.accent);
         window.invoke_apply_appearance();
+        g.handoff_ui.borrow_mut().appearance_applied = true;
     }
     window.set_url_text(SharedString::from(snap.url.as_str()));
     window.set_countdown_text(SharedString::from(snap.countdown.as_str()));
@@ -1432,6 +1451,38 @@ mod tests {
         );
         assert!(shown.skip.contains(&("chrome".into(), "a".into())));
         assert!(!shown.skip.contains(&("chrome".into(), "b".into())));
+    }
+
+    /// A new window: indexes already equal English, `Lang.english` still false.
+    struct FreshDialog {
+        applied: bool,
+        english: bool,
+    }
+
+    impl FreshDialog {
+        fn show_matching_english(&mut self) {
+            let differs = false;
+            if appearance_pending(self.applied, differs) {
+                self.applied = true;
+                self.english = true;
+            }
+        }
+    }
+
+    #[test]
+    fn first_show_applies_english_labels_when_indexes_match_the_window_defaults() {
+        let mut dialog = FreshDialog {
+            applied: false,
+            english: false,
+        };
+        dialog.show_matching_english();
+        assert!(
+            dialog.english,
+            "first English show left static labels in Vietnamese"
+        );
+        assert!(dialog.applied);
+        assert!(!appearance_pending(dialog.applied, false));
+        assert!(appearance_pending(dialog.applied, true));
     }
 
     #[test]
