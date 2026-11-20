@@ -1,0 +1,117 @@
+// Local UDM evidence sheet for the cino-ui icon programme.
+// Not an upstream snapshot file and not a shipping UDM surface.
+// Every glyph is drawn at 18x18 in Theme.label on Theme.window-bg, so the
+// same sheet follows Theme.dark.
+
+import { Theme } from "theme.slint";
+import { Icon, IconData, Icons } from "icons.slint";
+
+component GalleryCell inherits Rectangle {
+    in property <string> name;
+    in property <IconData> glyph;
+    width: 116px;
+    height: 56px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        Rectangle {
+            height: 18px;
+            horizontal-stretch: 1;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: 0px;
+                width: 18px;
+                height: 18px;
+                icon: root.glyph;
+                color: Theme.label;
+            }
+        }
+        Text {
+            text: root.name;
+            color: Theme.label2;
+            font-family: Theme.font;
+            font-size: 10px;
+            horizontal-alignment: center;
+            overflow: elide;
+            width: 100%;
+        }
+    }
+}
+
+export component Gallery inherits Rectangle {
+    preferred-width: 760px;
+    preferred-height: 520px;
+    background: Theme.window-bg;
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        padding: 16px;
+        spacing: 8px;
+        Text {
+            text: "cino-ui icons";
+            color: Theme.label;
+            font-family: Theme.font;
+            font-size: Theme.fs-title;
+            font-weight: 600;
+        }
+        GridLayout {
+            spacing: 4px;
+            Row {
+                GalleryCell { name: "sliders"; glyph: Icons.sliders; }
+                GalleryCell { name: "shield"; glyph: Icons.shield; }
+                GalleryCell { name: "bolt"; glyph: Icons.bolt; }
+                GalleryCell { name: "globe"; glyph: Icons.globe; }
+                GalleryCell { name: "appearance"; glyph: Icons.appearance; }
+                GalleryCell { name: "power"; glyph: Icons.power; }
+            }
+            Row {
+                GalleryCell { name: "home"; glyph: Icons.home; }
+                GalleryCell { name: "refresh"; glyph: Icons.refresh; }
+                GalleryCell { name: "info"; glyph: Icons.info; }
+                GalleryCell { name: "check"; glyph: Icons.check; }
+                GalleryCell { name: "close"; glyph: Icons.close; }
+                GalleryCell { name: "chevron-right"; glyph: Icons.chevron-right; }
+            }
+            Row {
+                GalleryCell { name: "plus"; glyph: Icons.plus; }
+                GalleryCell { name: "minus"; glyph: Icons.minus; }
+                GalleryCell { name: "chevron-down"; glyph: Icons.chevron-down; }
+                GalleryCell { name: "download"; glyph: Icons.download; }
+                GalleryCell { name: "play"; glyph: Icons.play; }
+                GalleryCell { name: "pause"; glyph: Icons.pause; }
+            }
+            Row {
+                GalleryCell { name: "stop"; glyph: Icons.stop; }
+                GalleryCell { name: "trash"; glyph: Icons.trash; }
+                GalleryCell { name: "file"; glyph: Icons.file; }
+                GalleryCell { name: "folder"; glyph: Icons.folder; }
+                GalleryCell { name: "link"; glyph: Icons.link; }
+                GalleryCell { name: "clear"; glyph: Icons.clear; }
+            }
+            Row {
+                GalleryCell { name: "library"; glyph: Icons.library; }
+                GalleryCell { name: "grid"; glyph: Icons.grid; }
+                GalleryCell { name: "all-downloads"; glyph: Icons.all-downloads; }
+                GalleryCell { name: "unfinished"; glyph: Icons.unfinished; }
+                GalleryCell { name: "active-downloads"; glyph: Icons.active-downloads; }
+                GalleryCell { name: "failed"; glyph: Icons.failed; }
+            }
+            Row {
+                GalleryCell { name: "documents"; glyph: Icons.documents; }
+                GalleryCell { name: "music"; glyph: Icons.music; }
+                GalleryCell { name: "videos"; glyph: Icons.videos; }
+                GalleryCell { name: "images"; glyph: Icons.images; }
+                GalleryCell { name: "archives"; glyph: Icons.archives; }
+                GalleryCell { name: "programs"; glyph: Icons.programs; }
+            }
+            Row {
+                GalleryCell { name: "disk-images"; glyph: Icons.disk-images; }
+                GalleryCell { name: "other"; glyph: Icons.other; }
+                GalleryCell { name: "all-categories"; glyph: Icons.all-categories; }
+                GalleryCell { name: "custom-category"; glyph: Icons.custom-category; }
+                GalleryCell { name: "chrome"; glyph: Icons.chrome; }
+                GalleryCell { name: "firefox"; glyph: Icons.firefox; }
+            }
+        }
+    }
+}
