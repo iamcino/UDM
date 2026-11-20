@@ -16,9 +16,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use usagi::category::{classify, validate_categories, CategoryRule};
-use usagi::handoff::{
-    DiscoveryEntry, HandoffIntent, HandoffState, HandoffStatus, UserDecision,
-};
+use usagi::handoff::{DiscoveryEntry, HandoffIntent, HandoffState, HandoffStatus, UserDecision};
 use usagi::util::{self, display_path};
 
 use crate::state::Gui;
@@ -63,9 +61,9 @@ pub fn next_live<'a>(
     queue: &'a [DiscoveryEntry],
     skip: &BTreeSet<(String, String)>,
 ) -> Option<&'a DiscoveryEntry> {
-    queue.iter().find(|entry| {
-        !entry.expired && !skip.contains(&(entry.caller.clone(), entry.tx.clone()))
-    })
+    queue
+        .iter()
+        .find(|entry| !entry.expired && !skip.contains(&(entry.caller.clone(), entry.tx.clone())))
 }
 
 /// What a fresh discovery pass says about the row currently on screen.
@@ -353,12 +351,12 @@ pub enum FirstShow {
 }
 
 #[derive(Debug, Default)]
-struct FirstShowGate {
+pub(crate) struct FirstShowGate {
     done: Option<(String, String)>,
     armed: Option<(String, String)>,
 }
 
-fn decide_first_show(
+pub(crate) fn decide_first_show(
     gate: &mut FirstShowGate,
     caller: &str,
     tx: &str,
@@ -379,7 +377,7 @@ fn decide_first_show(
     }
 }
 
-fn decide_continuation(gate: &mut FirstShowGate, caller: &str, tx: &str) -> FirstShow {
+pub(crate) fn decide_continuation(gate: &mut FirstShowGate, caller: &str, tx: &str) -> FirstShow {
     let key = (caller.to_string(), tx.to_string());
     if gate.armed.as_ref() != Some(&key) || gate.done.as_ref() == Some(&key) {
         return FirstShow::NotNow;
@@ -389,7 +387,7 @@ fn decide_continuation(gate: &mut FirstShowGate, caller: &str, tx: &str) -> Firs
     FirstShow::Now
 }
 
-fn disarm_continuation(gate: &mut FirstShowGate, caller: &str, tx: &str) {
+pub(crate) fn disarm_continuation(gate: &mut FirstShowGate, caller: &str, tx: &str) {
     let key = (caller.to_string(), tx.to_string());
     if gate.armed.as_ref() == Some(&key) {
         gate.armed = None;
@@ -397,7 +395,7 @@ fn disarm_continuation(gate: &mut FirstShowGate, caller: &str, tx: &str) {
 }
 
 /// Refresh, countdown, and probe paints. Never `Now` or `Later`.
-fn decide_refresh(_gate: &FirstShowGate) -> FirstShow {
+pub(crate) fn decide_refresh(_gate: &FirstShowGate) -> FirstShow {
     FirstShow::NotNow
 }
 
@@ -598,7 +596,12 @@ impl DialogDraft {
         }
     }
 
-    pub fn decision(&self, root: &Path, rules: &[CategoryRule], start_paused: bool) -> UserDecision {
+    pub fn decision(
+        &self,
+        root: &Path,
+        rules: &[CategoryRule],
+        start_paused: bool,
+    ) -> UserDecision {
         let preview = self.preview(root, rules);
         UserDecision {
             dest_dir: preview.dest_dir,
@@ -795,6 +798,8 @@ pub struct DialogSession {
     appearance_applied: bool,
     /// One place-and-focus per queue head. Refresh does not touch it.
     first_show: FirstShowGate,
+    /// Monitor this dialog was presented on. The detail window inherits it.
+    presented_monitor: Option<MonitorSnap>,
 }
 
 impl Default for DialogSession {
@@ -826,6 +831,7 @@ impl Default for DialogSession {
             recent_sig: String::new(),
             appearance_applied: false,
             first_show: FirstShowGate::default(),
+            presented_monitor: None,
         }
     }
 }
@@ -878,6 +884,23 @@ fn window(g: &Gui) -> Option<Rc<crate::HandoffWindow>> {
     g.handoff_ui.borrow().window.as_ref().map(Rc::clone)
 }
 
+/// Put the open handoff dialog back in front without moving it.
+///
+/// Showing a detail window can activate that new window. When a successor
+/// dialog was just presented, it has to end in front of the detail window.
+/// This does not count as a new presentation and does not change position.
+pub(crate) fn refocus_open_dialog(g: &Gui) {
+    if g.handoff_ui.borrow().open.is_none() {
+        return;
+    }
+    let Some(window) = window(g) else { return };
+    use slint::winit_030::WinitWindowAccessor;
+    let _ = window.window().with_winit_window(|winit_window| {
+        winit_window.focus_window();
+    });
+    window.invoke_grab_focus();
+}
+
 fn ensure_window(g: &Rc<Gui>) {
     if g.handoff_ui.borrow().window.is_some() {
         return;
@@ -889,13 +912,15 @@ fn ensure_window(g: &Rc<Gui>) {
             return;
         }
     };
-    created.global::<crate::I18n>().on_translate(|key, language| {
-        if language == 1 {
-            crate::i18n::vi(key.as_str()).into()
-        } else {
-            key
-        }
-    });
+    created
+        .global::<crate::I18n>()
+        .on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
     let gui = Rc::clone(g);
     created.window().on_close_requested(move || {
         let completed = request_close(&gui);
@@ -921,10 +946,7 @@ fn ensure_window(g: &Rc<Gui>) {
             return;
         }
         let mut ui = gui.handoff_ui.borrow_mut();
-        let id = ui
-            .rules
-            .get(index as usize)
-            .map(|rule| rule.id.clone());
+        let id = ui.rules.get(index as usize).map(|rule| rule.id.clone());
         ui.draft.note_category_pick(id);
     });
     let gui = Rc::clone(g);
@@ -1060,8 +1082,9 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     let Some(window) = window(g) else { return };
     // Monitor choice is taken before show(), so the dialog itself is not
     // the foreground window we measure, and the hidden main window is not
-    // consulted at all.
+    // consulted at all. The detail window inherits this same monitor.
     let (source, target) = current_presentation_target();
+    g.handoff_ui.borrow_mut().presented_monitor = Some(target);
     let _ = window.show();
     let caller = entry.caller.clone();
     let tx = entry.tx.clone();
@@ -1150,7 +1173,7 @@ fn raise_handoff_window(
     }
 }
 
-fn apply_placement(
+pub(crate) fn apply_placement(
     winit_window: &slint::winit_030::winit::window::Window,
     placed: AppliedPlacement,
 ) {
@@ -1269,6 +1292,10 @@ fn raise_handoff_window_unsettled(
 /// Monitor for a first presentation. Order is the foreground window's
 /// monitor, then the cursor, then the primary work area. The main window
 /// is not an input: a tray-hidden main window must not decide the screen.
+pub(crate) fn presentation_target() -> (MonitorSource, MonitorSnap) {
+    current_presentation_target()
+}
+
 fn current_presentation_target() -> (MonitorSource, MonitorSnap) {
     #[cfg(windows)]
     {
@@ -1481,10 +1508,9 @@ fn paint(g: &Gui) {
             preview.dest_dir.clone()
         };
         let labels: Vec<String> = {
-            let vietnamese = g
-                .ui
-                .upgrade()
-                .is_some_and(|main| main.get_language_index() == 1);
+            let vietnamese =
+                g.ui.upgrade()
+                    .is_some_and(|main| main.get_language_index() == 1);
             ui.rules
                 .iter()
                 .map(|rule| crate::state::category_item_label(&rule.id, vietnamese))
@@ -1508,10 +1534,7 @@ fn paint(g: &Gui) {
         let category_index = category_index(&ui.rules, ui.draft.category_id.as_deref())
             .map(|index| index as i32)
             .unwrap_or(-1);
-        let size = size_line(
-            g,
-            size_view(browser_size, ui.probed),
-        );
+        let size = size_line(g, size_view(browser_size, ui.probed));
         let sanitized = if preview.filename_differs {
             format!("{} {}", tr(g, "Will save as"), preview.filename)
         } else {
@@ -1538,9 +1561,21 @@ fn paint(g: &Gui) {
             recent_model,
             filename: ui.draft.filename_raw.clone(),
             quick_open: ui.quick_open,
-            lang: g.ui.upgrade().map(|main| main.get_language_index()).unwrap_or(0),
-            theme: g.ui.upgrade().map(|main| main.get_theme_index()).unwrap_or(0),
-            accent: g.ui.upgrade().map(|main| main.get_accent_index()).unwrap_or(0),
+            lang: g
+                .ui
+                .upgrade()
+                .map(|main| main.get_language_index())
+                .unwrap_or(0),
+            theme: g
+                .ui
+                .upgrade()
+                .map(|main| main.get_theme_index())
+                .unwrap_or(0),
+            accent: g
+                .ui
+                .upgrade()
+                .map(|main| main.get_accent_index())
+                .unwrap_or(0),
         }
     };
     let differs = window.get_language_index() != snap.lang
@@ -1621,8 +1656,7 @@ fn string_model(items: &[String]) -> ModelRc<SharedString> {
 }
 
 fn tr(g: &Gui, key: &str) -> String {
-    g.ui
-        .upgrade()
+    g.ui.upgrade()
         .map(|ui| ui.invoke_translate(key.into()).to_string())
         .unwrap_or_else(|| key.to_string())
 }
@@ -1765,12 +1799,74 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
             return;
         }
     };
-    if commit_accepted(
-        reply.status,
-        reply.state == Some(HandoffState::Committed),
-    ) {
+    if commit_accepted(reply.status, reply.state == Some(HandoffState::Committed)) {
+        // Only Download opens a detail window. Add (start paused) commits
+        // and returns to the list, the same as a manual Add Download.
+        let open_detail = crate::detail_assoc::opens_detail_window(if start_paused {
+            crate::detail_assoc::DetailSource::HandoffAddPaused
+        } else {
+            crate::detail_assoc::DetailSource::HandoffDownload
+        });
+        let (filename, url, monitor, successor, materialize_error) = if open_detail {
+            let ui = g.handoff_ui.borrow();
+            let url = ui
+                .open
+                .as_ref()
+                .map(|open| open.url.clone())
+                .unwrap_or_default();
+            let mut skip = ui.skip.clone();
+            skip.insert((caller.clone(), tx.clone()));
+            let successor = next_live(&ui.queue, &skip).is_some();
+            let materialize_error = if reply.status == HandoffStatus::RecoveryRequired {
+                reply.detail.clone().unwrap_or_default()
+            } else {
+                String::new()
+            };
+            (
+                decision.filename.clone(),
+                url,
+                ui.presented_monitor,
+                successor,
+                materialize_error,
+            )
+        } else {
+            (String::new(), String::new(), None, false, String::new())
+        };
         remember_dir(g, &decision.dest_dir);
+        // The next handoff, when there is one, is shown and focused here,
+        // before the detail window. The detail window then stays off the
+        // center focus so that dialog keeps the foreground.
         abandon(g);
+        if open_detail {
+            let assoc = crate::detail_assoc::AssocKey {
+                caller: caller.clone(),
+                tx: tx.clone(),
+            };
+            crate::detail_window::open_from_handoff_download(
+                g,
+                assoc.clone(),
+                filename,
+                url,
+                materialize_error,
+                monitor,
+                !successor,
+            );
+            // Read-only query for this pair. Not a second commit, and not
+            // a search of the task list.
+            if let Some(coordinator) = g.handoff.borrow().clone() {
+                match coordinator.query(&caller, &tx) {
+                    Ok(fresh) => crate::detail_window::apply_authoritative(g, &assoc, &fresh),
+                    Err(error) => {
+                        tracing::debug!(
+                            %error,
+                            caller,
+                            tx,
+                            "detail window: association query failed; staying in waiting"
+                        );
+                    }
+                }
+            }
+        }
         return;
     }
     if reply.status == HandoffStatus::Expired || reply.state == Some(HandoffState::Expired) {
@@ -1829,7 +1925,10 @@ fn request_close(g: &Rc<Gui>) -> bool {
         }
     }
     match coordinator.discard(&caller, &tx) {
-        Ok(reply) if reply.status == HandoffStatus::Discarded || reply.status == HandoffStatus::Expired => {
+        Ok(reply)
+            if reply.status == HandoffStatus::Discarded
+                || reply.status == HandoffStatus::Expired =>
+        {
             abandon(g);
             true
         }
@@ -1986,7 +2085,9 @@ fn probe_blocking(
 fn drain_probe(g: &Gui) {
     let pending = {
         let ui = g.handoff_ui.borrow();
-        let Some(rx) = ui.probe_rx.as_ref() else { return };
+        let Some(rx) = ui.probe_rx.as_ref() else {
+            return;
+        };
         let mut pending = Vec::new();
         while let Ok(item) = rx.try_recv() {
             pending.push(item);
@@ -1996,8 +2097,13 @@ fn drain_probe(g: &Gui) {
     let mut dirty = false;
     for item in pending {
         let mut ui = g.handoff_ui.borrow_mut();
-        let current = ui.open.as_ref().map(|open| (open.caller.clone(), open.tx.clone()));
-        if item.generation != ui.probe_generation || current.as_ref().map(|(c, t)| (c.as_str(), t.as_str())) != Some((item.caller.as_str(), item.tx.as_str()))
+        let current = ui
+            .open
+            .as_ref()
+            .map(|open| (open.caller.clone(), open.tx.clone()));
+        if item.generation != ui.probe_generation
+            || current.as_ref().map(|(c, t)| (c.as_str(), t.as_str()))
+                != Some((item.caller.as_str(), item.tx.as_str()))
         {
             continue;
         }
@@ -2078,7 +2184,10 @@ mod tests {
 
     #[test]
     fn closing_the_window_without_a_decision_presents_the_next_record() {
-        let queue = vec![entry("chrome", "a", 1, false), entry("chrome", "b", 2, false)];
+        let queue = vec![
+            entry("chrome", "a", 1, false),
+            entry("chrome", "b", 2, false),
+        ];
         let mut shown = Presentation {
             open: None,
             skip: BTreeSet::new(),
@@ -2143,7 +2252,14 @@ mod tests {
         ]);
         let keys: Vec<_> = rows
             .iter()
-            .map(|row| (row.caller.as_str(), row.tx.as_str(), row.created_at_ms, row.expired))
+            .map(|row| {
+                (
+                    row.caller.as_str(),
+                    row.tx.as_str(),
+                    row.created_at_ms,
+                    row.expired,
+                )
+            })
             .collect();
         assert_eq!(
             keys,
@@ -2156,17 +2272,20 @@ mod tests {
         let skip = BTreeSet::from([("chrome".into(), "a".into())]);
         let next = next_live(&rows, &skip).unwrap();
         assert_eq!((next.caller.as_str(), next.tx.as_str()), ("chrome", "b"));
-        let expired = vec![entry("chrome", "old", 1, true), entry("chrome", "new", 2, false)];
+        let expired = vec![
+            entry("chrome", "old", 1, true),
+            entry("chrome", "new", 2, false),
+        ];
         let queued = queue_from_discovery(&expired);
-        assert!(next_live(&queued, &BTreeSet::new())
-            .unwrap()
-            .tx
-            .eq("new"));
+        assert!(next_live(&queued, &BTreeSet::new()).unwrap().tx.eq("new"));
     }
 
     #[test]
     fn reconcile_locks_expired_and_closes_when_the_row_is_gone() {
-        let queue = vec![entry("chrome", "live", 1, false), entry("chrome", "old", 2, true)];
+        let queue = vec![
+            entry("chrome", "live", 1, false),
+            entry("chrome", "old", 2, true),
+        ];
         assert_eq!(
             reconcile_front("chrome", "live", &queue),
             FrontUpdate::StillLive
@@ -2318,8 +2437,14 @@ mod tests {
         assert_eq!(rules.len(), default_categories().len());
         let ebooks = added.iter().find(|rule| rule.id == "ebooks").unwrap();
         assert_eq!(ebooks.folder, "Ebooks");
-        assert_eq!(ebooks.suffixes, vec![".cbz".to_string(), ".azw3".to_string()]);
-        assert_eq!(added.iter().position(|rule| rule.id == "ebooks"), Some(added.len() - 2));
+        assert_eq!(
+            ebooks.suffixes,
+            vec![".cbz".to_string(), ".azw3".to_string()]
+        );
+        assert_eq!(
+            added.iter().position(|rule| rule.id == "ebooks"),
+            Some(added.len() - 2)
+        );
         assert_eq!(added.last().unwrap().id, "other");
     }
 
