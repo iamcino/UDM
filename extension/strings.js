@@ -1,8 +1,8 @@
 "use strict";
-/* UDM Handoff - popup/options strings (the app ships EN/VI). */
+/* Universal Download Manager - popup/options strings (the app ships EN/VI). */
 const UDM_STRINGS = {
   en: {
-    title: "UDM Handoff",
+    title: "Universal Download Manager",
     enabled: "Auto-capture downloads",
     enabledHint: "When on, new browser downloads are handed to UDM. When UDM is not running, the browser keeps the download.",
     recent: "Recent handoffs",
@@ -23,7 +23,7 @@ const UDM_STRINGS = {
     status_aborted: "Aborted",
   },
   vi: {
-    title: "UDM Handoff",
+    title: "Universal Download Manager",
     enabled: "Tự động chuyển tải xuống",
     enabledHint: "Khi bật, các lượt tải mới trong trình duyệt sẽ được chuyển cho UDM. Khi UDM không chạy, trình duyệt giữ nguyên lượt tải.",
     recent: "Các lượt chuyển gần đây",

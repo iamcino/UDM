@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Unit tests for the UDM Handoff extension logic (extension/handoff.js).
+ * Unit tests for the Universal Download Manager extension logic (extension/handoff.js).
  * Run:  node extension/tests/handoff.test.js
  * No dependencies beyond Node itself.
  */

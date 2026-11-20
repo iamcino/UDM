@@ -1,6 +1,6 @@
 "use strict";
 /*
- * UDM Handoff - shared logic for the browser extension (G4).
+ * Universal Download Manager - shared logic for the browser extension (G4).
  *
  * Implements the extension side of the browser-handoff contract over
  * the wire settled in the G5 design handoff: JSON objects {v: 1, op,
