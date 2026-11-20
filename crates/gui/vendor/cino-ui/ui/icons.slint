@@ -1,19 +1,49 @@
 // cino-ui: vector icons on a 24-unit grid.
 //
-// Icons are Slint `Path`s coloured from Theme, never colourised SVG `Image`s:
-// the GPU renderer now and then drew those with pieces missing. An icon has a
-// stroked part and an optional filled part.
+// Icons are Slint `Path`s, never colourised SVG `Image`s: the GPU renderer
+// now and then drew those with pieces missing. A legacy icon (empty `parts`)
+// is one stroked path plus an optional filled path, both tinted by Icon.color.
+// A colored icon leaves those strings empty and paints `parts` back to front,
+// each part in its own ink from IconPalette.
 //
 // Adding an icon: draw it on a 24x24 grid (stroke 1.4, round caps), put the
-// path data in `Icons` below, and add it to the gallery.
+// path data in `Icons` below, and add it to the gallery. Hex literals belong
+// in IconPalette only.
 //
-// Local UDM extension: every glyph after `minus` is drawn for the UDM 0.3.1
-// icon programme. It is not part of the upstream snapshot. upstream-files.sha256
-// stays the baseline inventory and is not rewritten for this extension.
+// Local UDM extension: IconPart, the `parts` field, IconPalette, and every
+// glyph after `minus`. This file is not an untouched upstream snapshot.
+// upstream-files.sha256 stays the baseline inventory and is not rewritten.
+
+import { Theme } from "theme.slint";
+
+export struct IconPart {
+    stroke: string,
+    fill: string,
+    ink: color,
+}
 
 export struct IconData {
     stroke: string,
     fill: string,
+    parts: [IconPart],
+}
+
+// Shared vivid inks. Read-only, derived from Theme.dark, no new Theme inputs
+// and no change to Theme.accent. Pairs are dark / light. Solid and opaque;
+// hues are not forced onto one numeric lightness.
+// green = completion/resume, amber = pause/pending, red = failure/destructive,
+// blue/cyan = download/navigation. `ink` is for internal detail, not a
+// stand-in for a vivid hue.
+export global IconPalette {
+    out property <color> blue: Theme.dark ? #60a5fa : #2563eb;
+    out property <color> cyan: Theme.dark ? #22d3ee : #0e7490;
+    out property <color> green: Theme.dark ? #4ade80 : #15803d;
+    out property <color> amber: Theme.dark ? #fbbf24 : #a16207;
+    out property <color> orange: Theme.dark ? #fb923c : #c2410c;
+    out property <color> red: Theme.dark ? #f87171 : #dc2626;
+    out property <color> violet: Theme.dark ? #a78bfa : #7c3aed;
+    out property <color> pink: Theme.dark ? #f472b6 : #be185d;
+    out property <color> ink: Theme.dark ? #f5f5f7 : #1d1d1f;
 }
 
 export global Icons {
@@ -128,15 +158,22 @@ export global Icons {
     out property <IconData> firefox: { stroke: "M 8.3 13 a 5.2 5.2 0 1 0 10.4 0 a 5.2 5.2 0 1 0 -10.4 0 M 11.4 9.6 L 8.2 3.5 L 13.4 8.4 M 9.6 11.2 C 4.8 12.4 5 18.2 9.4 19.4 C 13.6 20.6 19.2 18.4 18.4 14.2" };
 }
 
-// Draws one icon in `color` (pass Theme.accent when selected, Theme.label2
-// otherwise).
+// Legacy icons (parts empty) draw the stroke in `color`, then the optional
+// fill with the same fill-and-stroke behaviour as before. Colored icons
+// suppress both of those paths and paint parts back to front: nonempty fill
+// (transparent stroke), then nonempty stroke (transparent fill), both in
+// part.ink. `color` does not tint parts. `enabled` fades the composed icon
+// once; there is no second disabled glyph.
 export component Icon {
     in property <IconData> icon;
     in property <color> color;
     in property <length> stroke-width: 1.4px;
+    in property <bool> enabled: true;
     width: 18px;
     height: 18px;
-    Path {
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    if root.icon.parts.length == 0: Path {
         width: 100%;
         height: 100%;
         viewbox-width: 24;
@@ -147,7 +184,7 @@ export component Icon {
         stroke-line-join: round;
         commands: root.icon.stroke;
     }
-    if root.icon.fill != "": Path {
+    if root.icon.parts.length == 0 && root.icon.fill != "": Path {
         width: 100%;
         height: 100%;
         viewbox-width: 24;
@@ -157,5 +194,40 @@ export component Icon {
         stroke-width: root.stroke-width;
         stroke-line-join: round;
         commands: root.icon.fill;
+    }
+
+    for part in root.icon.parts: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        if part.fill != "": Path {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: part.ink;
+            stroke: transparent;
+            stroke-width: root.stroke-width;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            commands: part.fill;
+        }
+        if part.stroke != "": Path {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: transparent;
+            stroke: part.ink;
+            stroke-width: root.stroke-width;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            commands: part.stroke;
+        }
     }
 }
