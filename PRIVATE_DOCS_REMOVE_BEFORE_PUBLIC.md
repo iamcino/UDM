@@ -211,3 +211,4 @@ review-artifacts/extension-p0-contract-2026-11-10.md
 - `review-artifacts/darius-pinswap-gate.md`
 - `review-artifacts/darius-autocheck-gate.md`
 - `review-artifacts/sona-0.3.0-gate-2026-11-20.md`
+- `review-artifacts/sona-0.3.0-regate-2026-11-20.md`
