@@ -124,6 +124,19 @@ pub fn commit_accepted(status: HandoffStatus, state_committed: bool) -> bool {
         )
 }
 
+/// Whether Slint should hide the dialog after the close callback returns.
+///
+/// `HideWindow` is applied after the callback. [`abandon`] may already
+/// have shown the next record inside that callback. Hiding then conceals
+/// the successor while `open` stays set, and [`tick`] never presents
+/// another record until the process restarts.
+///
+/// Hide only when the close finished and no row is current. A rejected
+/// close, or a successor already shown, stays on screen.
+pub fn close_request_hides_window(close_completed: bool, successor_open: bool) -> bool {
+    close_completed && !successor_open
+}
+
 /// Submit buttons lock once `now` has reached the record deadline.
 /// A missing deadline does not lock: discovery still has to say expired.
 pub fn submit_locked(now_ms: i64, expires_at_ms: Option<i64>) -> bool {
@@ -569,7 +582,9 @@ fn ensure_window(g: &Rc<Gui>) {
     });
     let gui = Rc::clone(g);
     created.window().on_close_requested(move || {
-        if request_close(&gui) {
+        let completed = request_close(&gui);
+        let successor_open = gui.handoff_ui.borrow().open.is_some();
+        if close_request_hides_window(completed, successor_open) {
             slint::CloseRequestResponse::HideWindow
         } else {
             slint::CloseRequestResponse::KeepWindowShown
@@ -1364,6 +1379,59 @@ mod tests {
             expires_at_ms: Some(at + 600_000),
             expired,
         }
+    }
+
+    /// Session-shaped stand-in for `abandon` plus the platform close.
+    /// No commit and no discard: the closed key is only skipped.
+    struct Presentation {
+        open: Option<(String, String)>,
+        skip: BTreeSet<(String, String)>,
+        visible: bool,
+    }
+
+    impl Presentation {
+        fn present(&mut self, entry: &DiscoveryEntry) {
+            self.open = Some((entry.caller.clone(), entry.tx.clone()));
+            self.visible = true;
+        }
+
+        fn close_window_without_decision(&mut self, queue: &[DiscoveryEntry]) {
+            if let Some(current) = self.open.take() {
+                self.skip.insert(current);
+            }
+            self.visible = false;
+            if let Some(next) = next_live(queue, &self.skip) {
+                self.open = Some((next.caller.clone(), next.tx.clone()));
+                self.visible = true;
+            }
+            if close_request_hides_window(true, self.open.is_some()) {
+                self.visible = false;
+            }
+        }
+    }
+
+    #[test]
+    fn closing_the_window_without_a_decision_presents_the_next_record() {
+        let queue = vec![entry("chrome", "a", 1, false), entry("chrome", "b", 2, false)];
+        let mut shown = Presentation {
+            open: None,
+            skip: BTreeSet::new(),
+            visible: false,
+        };
+        let first = next_live(&queue, &shown.skip).unwrap();
+        shown.present(first);
+        assert_eq!(shown.open.as_ref().map(|(_, tx)| tx.as_str()), Some("a"));
+        assert!(shown.visible);
+
+        shown.close_window_without_decision(&queue);
+
+        assert_eq!(shown.open.as_ref().map(|(_, tx)| tx.as_str()), Some("b"));
+        assert!(
+            shown.visible,
+            "window close hid the successor while open stayed set"
+        );
+        assert!(shown.skip.contains(&("chrome".into(), "a".into())));
+        assert!(!shown.skip.contains(&("chrome".into(), "b".into())));
     }
 
     #[test]
