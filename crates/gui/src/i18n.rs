@@ -80,6 +80,8 @@ pub fn vi(key: &str) -> &str {
         "IDENTITY & LOGGING" => "ĐỊNH DANH & NHẬT KÝ",
         "INTEGRITY" => "TOÀN VẸN DỮ LIỆU",
         "LIBRARY" => "THƯ VIỆN",
+        "collapsed" => "đã thu gọn",
+        "expanded" => "đã mở",
         "Local log level" => "Mức ghi nhật ký cục bộ",
         "mode" => "chế độ",
         "NAME" => "TÊN TỆP",

@@ -1,11 +1,13 @@
 import { I18n } from "i18n.slint";
-import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { Theme as CinoTheme, Lang, Icon, Icons, IconData } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
+// The glyph is a colored udm icon. `color` is required by Icon and does
+// not tint parts-based glyphs.
 component NavItem inherits Rectangle {
     in property <string> label;
-    in property <string> glyph;
+    in property <IconData> icon;
     in property <string> badge;
     in property <bool> active: false;
     callback clicked;
@@ -17,11 +19,16 @@ component NavItem inherits Rectangle {
         padding-left: 8px;
         padding-right: 8px;
         spacing: 8px;
-        Text {
-            text: root.glyph;
-            font-size: 13px;
-            vertical-alignment: center;
-            visible: root.glyph != "";
+        alignment: center;
+        VerticalLayout {
+            width: 18px;
+            alignment: center;
+            Icon {
+                icon: root.icon;
+                color: Theme.text-dim;
+                width: 18px;
+                height: 18px;
+            }
         }
         Text {
             horizontal-stretch: 1;
@@ -43,6 +50,78 @@ component NavItem inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// LIBRARY / CATEGORIES heading. The whole row is the button: keyboard
+// focusable, chevron shows expanded (colored chevron-down) or collapsed
+// (udm-chevron-right). The click only asks Rust to persist; the property
+// flips after the acknowledged save.
+component SidebarSectionToggle inherits FocusScope {
+    in property <string> label;
+    in property <IconData> mark;
+    in property <bool> collapsed: false;
+    callback toggled();
+    width: 100%;
+    height: 30px;
+    accessible-role: button;
+    accessible-label: root.collapsed ? root.label + ", " + I18n.tr("collapsed") : root.label + ", " + I18n.tr("expanded");
+    accessible-action-default => { root.toggled(); }
+    key-pressed(event) => {
+        if (event.text == " " || event.text == "\n") {
+            root.toggled();
+            accept
+        } else {
+            reject
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: Theme.radius-sm;
+        background: touch.has-hover ? Theme.row-hover : transparent;
+        border-width: root.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 4px;
+            alignment: center;
+            VerticalLayout {
+                width: 16px;
+                alignment: center;
+                Icon {
+                    icon: root.collapsed ? Icons.udm-chevron-right : Icons.chevron-down;
+                    color: Theme.text-dim;
+                    width: 16px;
+                    height: 16px;
+                }
+            }
+            VerticalLayout {
+                width: 16px;
+                alignment: center;
+                Icon {
+                    icon: root.mark;
+                    color: Theme.text-dim;
+                    width: 16px;
+                    height: 16px;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.label;
+                color: Theme.text-faint;
+                font-size: 10px;
+                font-weight: 600;
+                letter-spacing: 1px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.toggled(); }
+        }
     }
 }
 
@@ -174,6 +253,28 @@ export component AppWindow inherits Window {
     }
     callback appearance-changed;
     public pure function translate(key: string) -> string { return I18n.tr(key); }
+    // Sidebar section collapse. Rendered from the Settings snapshot; the
+    // click callback persists through Engine::save_settings and Rust writes
+    // these back only after that write's result.
+    in-out property <bool> sidebar-library-collapsed: false;
+    in-out property <bool> sidebar-categories-collapsed: false;
+    callback sidebar-section-toggled(int);
+    // kind 1 = Finished, kind 2 = Unfinished, kind 0 = a category id.
+    // Empty id is All categories. Anything else is a custom rule.
+    public pure function category-icon(id: string, kind: int) -> IconData {
+        if (kind == 1) { return Icons.udm-check; }
+        if (kind == 2) { return Icons.unfinished; }
+        if (id == "") { return Icons.all-categories; }
+        if (id == "documents") { return Icons.documents; }
+        if (id == "music") { return Icons.music; }
+        if (id == "videos") { return Icons.videos; }
+        if (id == "images") { return Icons.images; }
+        if (id == "archives") { return Icons.archives; }
+        if (id == "programs") { return Icons.programs; }
+        if (id == "disk-images") { return Icons.disk-images; }
+        if (id == "other") { return Icons.other; }
+        return Icons.custom-category;
+    }
     // downloads-list filter: 0 = all, 1 = active, 2 = completed, 3 = failed, 4 = unfinished
     in-out property <int> library: 0;
     // category axis: empty = every category. ANDs with library and the search box.
@@ -383,85 +484,99 @@ export component AppWindow inherits Window {
                             spacing: 2px;
                             width: parent.width;
 
-                            SidebarCaption { label: I18n.tr("LIBRARY"); }
-                            NavItem {
-                                glyph: "≡";
-                                label: I18n.tr("All Downloads");
-                                badge: root.status.active-count + root.status.queued-count
-                                    + root.status.paused-count + root.status.completed-count
-                                    + root.status.failed-count > 0
-                                    ? (root.status.active-count + root.status.queued-count
+                            SidebarSectionToggle {
+                                label: I18n.tr("LIBRARY");
+                                mark: Icons.library;
+                                collapsed: root.sidebar-library-collapsed;
+                                toggled => { root.sidebar-section-toggled(0); }
+                            }
+                            // `if` drops the rows from the layout. visible:false
+                            // would keep the slot.
+                            if !root.sidebar-library-collapsed: VerticalLayout {
+                                spacing: 2px;
+                                width: parent.width;
+                                NavItem {
+                                    icon: Icons.all-downloads;
+                                    label: I18n.tr("All Downloads");
+                                    badge: root.status.active-count + root.status.queued-count
                                         + root.status.paused-count + root.status.completed-count
-                                        + root.status.failed-count) + ""
-                                    : "";
-                                active: root.view == 0 && root.library == 0;
-                                clicked => { root.view = 0; root.library = 0; }
-                            }
-                            NavItem {
-                                glyph: "▶";
-                                label: I18n.tr("Active");
-                                badge: root.status.active-count + root.status.queued-count > 0
-                                    ? (root.status.active-count + root.status.queued-count) + "" : "";
-                                active: root.view == 0 && root.library == 1;
-                                clicked => { root.view = 0; root.library = 1; }
-                            }
-                            NavItem {
-                                glyph: "✓";
-                                label: I18n.tr("Completed");
-                                badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
-                                active: root.view == 0 && root.library == 2;
-                                clicked => { root.view = 0; root.library = 2; }
-                            }
-                            NavItem {
-                                glyph: "!";
-                                label: I18n.tr("Failed");
-                                badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
-                                active: root.view == 0 && root.library == 3;
-                                clicked => { root.view = 0; root.library = 3; }
-                            }
-                            NavItem {
-                                glyph: "\u{25bc}";
-                                label: I18n.tr("Active downloads…");
-                                badge: "";
-                                active: false;
-                                clicked => { root.show-popup(); }
+                                        + root.status.failed-count > 0
+                                        ? (root.status.active-count + root.status.queued-count
+                                            + root.status.paused-count + root.status.completed-count
+                                            + root.status.failed-count) + ""
+                                        : "";
+                                    active: root.view == 0 && root.library == 0;
+                                    clicked => { root.view = 0; root.library = 0; }
+                                }
+                                NavItem {
+                                    icon: Icons.active-downloads;
+                                    label: I18n.tr("Active");
+                                    badge: root.status.active-count + root.status.queued-count > 0
+                                        ? (root.status.active-count + root.status.queued-count) + "" : "";
+                                    active: root.view == 0 && root.library == 1;
+                                    clicked => { root.view = 0; root.library = 1; }
+                                }
+                                NavItem {
+                                    icon: Icons.udm-check;
+                                    label: I18n.tr("Completed");
+                                    badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
+                                    active: root.view == 0 && root.library == 2;
+                                    clicked => { root.view = 0; root.library = 2; }
+                                }
+                                NavItem {
+                                    icon: Icons.failed;
+                                    label: I18n.tr("Failed");
+                                    badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
+                                    active: root.view == 0 && root.library == 3;
+                                    clicked => { root.view = 0; root.library = 3; }
+                                }
+                                NavItem {
+                                    icon: Icons.active-downloads;
+                                    label: I18n.tr("Active downloads…");
+                                    badge: "";
+                                    active: false;
+                                    clicked => { root.show-popup(); }
+                                }
                             }
 
-                            SidebarCaption { label: I18n.tr("CATEGORIES"); }
-                            for item in root.category-nav: NavItem {
-                                glyph: item.glyph;
-                                label: item.label;
-                                badge: item.badge;
-                                active: root.view == 0 && (item.kind == 0 ? root.category == item.id
-                                    : item.kind == 1 ? root.library == 2
-                                    : root.library == 4);
-                                clicked => {
-                                    root.view = 0;
-                                    if (item.kind == 0) {
-                                        root.category = item.id;
-                                    } else if (item.kind == 1) {
-                                        root.library = 2;
-                                    } else {
-                                        root.library = 4;
+                            SidebarSectionToggle {
+                                label: I18n.tr("CATEGORIES");
+                                mark: Icons.grid;
+                                collapsed: root.sidebar-categories-collapsed;
+                                toggled => { root.sidebar-section-toggled(1); }
+                            }
+                            if !root.sidebar-categories-collapsed: VerticalLayout {
+                                spacing: 2px;
+                                width: parent.width;
+                                for item in root.category-nav: NavItem {
+                                    icon: root.category-icon(item.id, item.kind);
+                                    label: item.label;
+                                    badge: item.badge;
+                                    active: root.view == 0 && (item.kind == 0 ? root.category == item.id
+                                        : item.kind == 1 ? root.library == 2
+                                        : root.library == 4);
+                                    clicked => {
+                                        root.view = 0;
+                                        if (item.kind == 0) {
+                                            root.category = item.id;
+                                        } else if (item.kind == 1) {
+                                            root.library = 2;
+                                        } else {
+                                            root.library = 4;
+                                        }
                                     }
                                 }
                             }
 
                             SidebarCaption { label: I18n.tr("GENERAL"); }
                             NavItem {
-                                glyph: "+";
-                                label: I18n.tr("Add Download");
-                                active: root.view == 1;
-                                clicked => { root.view = 1; }
-                            }
-                            NavItem {
-                                glyph: "⚙";
+                                icon: Icons.udm-sliders;
                                 label: I18n.tr("Settings");
                                 active: root.view == 2;
                                 clicked => { root.view = 2; }
                             }
                             NavItem {
-                                glyph: "ℹ";
+                                icon: Icons.udm-info;
                                 label: I18n.tr("About & Privacy");
                                 active: root.view == 3;
                                 clicked => { root.view = 3; }
