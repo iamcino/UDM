@@ -604,6 +604,56 @@ pub fn setup(
         toast(&g, format!("removed {handled}, skipped {skipped}"), false);
         refresh(&g);
     });
+    let g = gui.clone();
+    ui.on_strip_pause(move || {
+        if let Some(id) = sole_selected(&g) {
+            act(&g, || g.engine.pause(id));
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_resume(move || {
+        let Some(id) = sole_selected(&g) else { return };
+        let failed = g
+            .engine
+            .snapshot()
+            .iter()
+            .any(|task| task.id == id && task.state == TaskState::Failed);
+        if failed {
+            act(&g, || g.engine.retry(id));
+        } else {
+            act(&g, || g.engine.resume(id));
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_cancel(move || {
+        if let Some(id) = sole_selected(&g) {
+            act(&g, || g.engine.cancel(id));
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_remove(move || {
+        if let Some(id) = sole_selected(&g) {
+            act(&g, || g.engine.remove(id, false));
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_open_file(move || {
+        if let Some(id) = sole_selected(&g) {
+            open_task_file(&g, id, false);
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_open_folder(move || {
+        if let Some(id) = sole_selected(&g) {
+            open_task_file(&g, id, true);
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_copy_url(move || {
+        if let Some(id) = sole_selected(&g) {
+            copy_task_url(&g, id);
+        }
+    });
 
     let g = gui.clone();
     ui.on_add_dir_edited(move || {
@@ -724,6 +774,15 @@ fn parse_key(key: &str) -> Option<u64> {
         return None;
     }
     key.parse::<u64>().ok()
+}
+
+fn sole_selected(g: &Gui) -> Option<u64> {
+    let selected = g.selected.borrow();
+    if selected.len() == 1 {
+        selected.iter().next().copied()
+    } else {
+        None
+    }
 }
 
 fn ui_set_bulk_remove_armed(g: &Rc<Gui>, armed: bool) {
@@ -1547,6 +1606,7 @@ fn refresh(g: &Rc<Gui>) {
         .retain(|id| visible_ids.contains(id));
     let selected = g.selected.borrow().clone();
     ui.set_selected_count(selected.len() as i32);
+    publish_strip(&ui, &snapshots, &selected);
     let mut rows: Vec<TaskRow> = visible
         .iter()
         .map(|s| row_from(s, ui.get_language_index() == 1, selected.contains(&s.id)))
@@ -1972,6 +2032,109 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
     }
 }
 
+/// What one real task can do. The row buttons and the toolbar strip share
+/// these predicates so a state cannot enable one surface and not the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct StripCaps {
+    can_pause: bool,
+    can_resume: bool,
+    can_cancel: bool,
+    can_retry: bool,
+    can_open_file: bool,
+    can_open_folder: bool,
+    can_remove: bool,
+    can_copy: bool,
+}
+
+fn caps_for_state(state: TaskState) -> StripCaps {
+    StripCaps {
+        can_pause: matches!(
+            state,
+            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+        ),
+        can_resume: matches!(state, TaskState::Paused | TaskState::Canceled),
+        can_cancel: matches!(
+            state,
+            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+        ),
+        can_retry: state == TaskState::Failed,
+        can_open_file: state == TaskState::Completed,
+        can_open_folder: matches!(state, TaskState::Completed | TaskState::Paused),
+        can_remove: true,
+        can_copy: true,
+    }
+}
+
+/// Toolbar strip after the selection rules. Empty selection disables every
+/// task action. One real task uses that task's predicates, and the Resume
+/// slot becomes Retry for a single Failed task. Several real tasks enable
+/// Pause, Resume, or Remove only when every selected task accepts that
+/// action; Cancel, Open, Folder, and Copy stay off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct StripEnablement {
+    resume: bool,
+    retry: bool,
+    pause: bool,
+    cancel: bool,
+    remove: bool,
+    open_file: bool,
+    open_folder: bool,
+    copy_url: bool,
+}
+
+fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
+    let off = StripEnablement {
+        resume: false,
+        retry: false,
+        pause: false,
+        cancel: false,
+        remove: false,
+        open_file: false,
+        open_folder: false,
+        copy_url: false,
+    };
+    match tasks {
+        [] => off,
+        [task] => StripEnablement {
+            resume: task.can_resume || task.can_retry,
+            retry: task.can_retry,
+            pause: task.can_pause,
+            cancel: task.can_cancel,
+            remove: task.can_remove,
+            open_file: task.can_open_file,
+            open_folder: task.can_open_folder,
+            copy_url: task.can_copy,
+        },
+        many => StripEnablement {
+            resume: many.iter().all(|task| task.can_resume),
+            retry: false,
+            pause: many.iter().all(|task| task.can_pause),
+            cancel: false,
+            remove: many.iter().all(|task| task.can_remove),
+            open_file: false,
+            open_folder: false,
+            copy_url: false,
+        },
+    }
+}
+
+fn publish_strip(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) {
+    let caps: Vec<StripCaps> = snapshots
+        .iter()
+        .filter(|task| selected.contains(&task.id))
+        .map(|task| caps_for_state(task.state))
+        .collect();
+    let enable = strip_enablement(&caps);
+    ui.set_can_strip_resume(enable.resume);
+    ui.set_can_strip_pause(enable.pause);
+    ui.set_can_strip_cancel(enable.cancel);
+    ui.set_can_strip_remove(enable.remove);
+    ui.set_can_strip_open(enable.open_file);
+    ui.set_can_strip_folder(enable.open_folder);
+    ui.set_can_strip_copy(enable.copy_url);
+    ui.set_can_strip_retry(enable.retry);
+}
+
 fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
     let downloading = s.state == TaskState::Downloading;
     let (transport, transport_label) = transport_labels(s, vietnamese);
@@ -2016,6 +2179,7 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
     };
 
     let name = display_name(s);
+    let caps = caps_for_state(s.state);
     TaskRow {
         id: s.id as f32,
         key: SharedString::from(s.id.to_string()),
@@ -2046,19 +2210,13 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
         error_text: SharedString::from(s.error.clone().unwrap_or_default()),
         path_text: SharedString::from(s.final_path.clone()),
         created_text: SharedString::from(util::format_timestamp(s.created_at)),
-        can_pause: matches!(
-            s.state,
-            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
-        ),
-        can_resume: matches!(s.state, TaskState::Paused | TaskState::Canceled),
-        can_cancel: matches!(
-            s.state,
-            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
-        ),
-        can_retry: s.state == TaskState::Failed,
-        can_open_file: s.state == TaskState::Completed,
-        can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
-        can_remove: true,
+        can_pause: caps.can_pause,
+        can_resume: caps.can_resume,
+        can_cancel: caps.can_cancel,
+        can_retry: caps.can_retry,
+        can_open_file: caps.can_open_file,
+        can_open_folder: caps.can_open_folder,
+        can_remove: caps.can_remove,
         can_dismiss: false,
         hash_text: SharedString::from(hash),
         glyph: SharedString::from(glyph_for(&name)),
@@ -4042,5 +4200,121 @@ mod settings_field_width_tests {
         assert_ne!(vietnamese, english);
         assert!(vietnamese.contains("Save As") || vietnamese.contains("UDM"));
         assert!(vietnamese.contains("không"));
+    }
+}
+
+/// Toolbar widths and the selection matrix. Widths match the expressions
+/// in `app.slint` (`url-w`, `filter-w`): content is the window minus the
+/// 220px sidebar and 32px of padding.
+#[cfg(test)]
+mod toolbar_tests {
+    use super::{caps_for_state, strip_enablement, StripCaps};
+    use usagi::store::records::TaskState;
+
+    fn content(window_px: f32) -> f32 {
+        window_px - 220.0 - 32.0
+    }
+
+    fn quick_url_width(content_px: f32, submit_px: f32) -> f32 {
+        let ideal = (content_px * 0.75).min(600.0);
+        let room = (content_px - submit_px - 8.0).max(0.0);
+        ideal.min(room).max(240.0)
+    }
+
+    fn filter_width(content_px: f32) -> f32 {
+        (content_px * 0.5).min(320.0).max(120.0)
+    }
+
+    #[test]
+    fn field_widths_match_the_1040_and_800_references() {
+        let wide = content(1040.0);
+        let narrow = content(800.0);
+        assert_eq!(wide, 788.0);
+        assert_eq!(narrow, 548.0);
+        assert_eq!(quick_url_width(wide, 40.0), 591.0);
+        assert_eq!(filter_width(wide), 320.0);
+        // 411 is the 75% figure; a normal submit button still fits.
+        assert_eq!(quick_url_width(narrow, 60.0), 411.0);
+        assert_eq!(filter_width(narrow), 274.0);
+        // A huge submit button clamps the URL field to the 240px floor.
+        assert_eq!(quick_url_width(narrow, 400.0), 240.0);
+        assert_eq!(filter_width(100.0), 120.0);
+        assert_eq!(quick_url_width(2000.0, 40.0), 600.0);
+    }
+
+    fn states(list: &[TaskState]) -> Vec<StripCaps> {
+        list.iter().copied().map(caps_for_state).collect()
+    }
+
+    #[test]
+    fn strip_follows_selection_for_each_state_and_for_a_mix() {
+        let off = strip_enablement(&[]);
+        assert!(!off.resume && !off.pause && !off.cancel && !off.remove);
+        assert!(!off.open_file && !off.open_folder && !off.copy_url && !off.retry);
+
+        // A notice is not a real task: every capability stays off.
+        let notice = strip_enablement(&[StripCaps {
+            can_pause: false,
+            can_resume: false,
+            can_cancel: false,
+            can_retry: false,
+            can_open_file: false,
+            can_open_folder: false,
+            can_remove: false,
+            can_copy: false,
+        }]);
+        assert_eq!(notice, off);
+
+        for state in [
+            TaskState::Queued,
+            TaskState::Probing,
+            TaskState::Downloading,
+            TaskState::Verifying,
+        ] {
+            let one = strip_enablement(&states(&[state]));
+            assert!(
+                one.pause && one.cancel && one.remove && one.copy_url,
+                "{state:?}"
+            );
+            assert!(!one.resume && !one.retry && !one.open_file && !one.open_folder);
+        }
+
+        let paused = strip_enablement(&states(&[TaskState::Paused]));
+        assert!(paused.resume && paused.open_folder && paused.copy_url && paused.remove);
+        assert!(!paused.pause && !paused.cancel && !paused.open_file && !paused.retry);
+
+        let canceled = strip_enablement(&states(&[TaskState::Canceled]));
+        assert!(canceled.resume && canceled.copy_url && canceled.remove);
+        assert!(!canceled.open_folder && !canceled.pause && !canceled.cancel);
+
+        let failed = strip_enablement(&states(&[TaskState::Failed]));
+        assert!(failed.resume && failed.retry && failed.remove && failed.copy_url);
+        assert!(!failed.pause && !failed.cancel && !failed.open_file);
+
+        let done = strip_enablement(&states(&[TaskState::Completed]));
+        assert!(done.open_file && done.open_folder && done.copy_url && done.remove);
+        assert!(!done.resume && !done.pause && !done.cancel && !done.retry);
+
+        let both_live = strip_enablement(&states(&[TaskState::Downloading, TaskState::Queued]));
+        assert!(both_live.pause && both_live.remove);
+        assert!(!both_live.resume && !both_live.cancel && !both_live.copy_url);
+        assert!(!both_live.open_file && !both_live.open_folder && !both_live.retry);
+
+        let both_paused = strip_enablement(&states(&[TaskState::Paused, TaskState::Canceled]));
+        assert!(both_paused.resume && both_paused.remove);
+        assert!(!both_paused.pause && !both_paused.open_folder && !both_paused.copy_url);
+
+        let mixed = strip_enablement(&states(&[TaskState::Downloading, TaskState::Paused]));
+        assert!(mixed.remove);
+        assert!(!mixed.pause && !mixed.resume && !mixed.cancel);
+        assert!(!mixed.open_file && !mixed.open_folder && !mixed.copy_url && !mixed.retry);
+
+        let both_failed = strip_enablement(&states(&[TaskState::Failed, TaskState::Failed]));
+        assert!(both_failed.remove);
+        assert!(!both_failed.resume && !both_failed.retry && !both_failed.copy_url);
+
+        let both_done = strip_enablement(&states(&[TaskState::Completed, TaskState::Completed]));
+        assert!(both_done.remove);
+        assert!(!both_done.open_file && !both_done.open_folder && !both_done.copy_url);
     }
 }
