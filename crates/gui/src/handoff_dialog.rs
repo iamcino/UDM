@@ -428,6 +428,45 @@ pub fn quick_add_rules(
     validate_categories(&rules).map_err(|error| error.to_string())
 }
 
+/// What one quick-add did after validation and the settings write.
+///
+/// A conflict is [`QuickAddApplied::Rejected`] and the write is not
+/// attempted. A failed write is also rejected, and the previous rules
+/// stay. Only a write that succeeded is [`QuickAddApplied::Stored`].
+pub enum QuickAddApplied {
+    Rejected {
+        error: String,
+    },
+    Stored {
+        rules: Vec<CategoryRule>,
+        added_id: String,
+    },
+}
+
+/// Validate, then accept the rule only when `write` succeeds.
+///
+/// `write` receives the normalized set and performs the settings save.
+/// Queuing that save is not success: the closure has to return the
+/// disk-write result. On `Err` the rule is not added.
+pub fn commit_quick_add(
+    existing: &[CategoryRule],
+    folder: &str,
+    extensions: &str,
+    write: impl FnOnce(&[CategoryRule]) -> Result<(), String>,
+) -> QuickAddApplied {
+    let normalized = match quick_add_rules(existing, folder, extensions) {
+        Ok(rules) => rules,
+        Err(error) => return QuickAddApplied::Rejected { error },
+    };
+    if let Err(error) = write(&normalized) {
+        return QuickAddApplied::Rejected { error };
+    }
+    QuickAddApplied::Stored {
+        added_id: category_id_from_folder(folder.trim()),
+        rules: normalized,
+    }
+}
+
 /// Most-recent-first, duplicates removed, capped at [`RECENT_DIR_CAP`].
 /// An empty directory does not change the list.
 pub fn push_recent_dir(existing: &[String], dir: &str) -> Vec<String> {
@@ -1032,23 +1071,23 @@ fn save_quick_add(g: &Rc<Gui>) {
     let folder = window.get_quick_folder().to_string();
     let extensions = window.get_quick_extensions().to_string();
     let existing = g.handoff_ui.borrow().rules.clone();
-    let normalized = match quick_add_rules(&existing, &folder, &extensions) {
-        Ok(rules) => rules,
-        Err(error) => {
+    let applied = commit_quick_add(&existing, &folder, &extensions, |normalized| {
+        let mut settings = g.engine.settings();
+        settings.categories = Some(normalized.to_vec());
+        g.engine
+            .save_settings(settings)
+            .map_err(|error| error.to_string())
+    });
+    let (rules, id) = match applied {
+        QuickAddApplied::Rejected { error } => {
             window.set_quick_error(SharedString::from(error));
             return;
         }
+        QuickAddApplied::Stored { rules, added_id } => (rules, added_id),
     };
-    let mut settings = g.engine.settings();
-    settings.categories = Some(normalized.clone());
-    if let Err(error) = g.engine.update_settings(settings) {
-        window.set_quick_error(SharedString::from(error.to_string()));
-        return;
-    }
-    let id = category_id_from_folder(folder.trim());
     {
         let mut ui = g.handoff_ui.borrow_mut();
-        ui.rules = normalized;
+        ui.rules = rules;
         ui.rules_sig.clear();
         ui.held_category = Some(id.clone());
         ui.category_sig.clear();
@@ -1674,6 +1713,145 @@ mod tests {
         assert_eq!(ebooks.suffixes, vec![".cbz".to_string(), ".azw3".to_string()]);
         assert_eq!(added.iter().position(|rule| rule.id == "ebooks"), Some(added.len() - 2));
         assert_eq!(added.last().unwrap().id, "other");
+    }
+
+    /// Dialog fields quick-add mutates. A rejected save leaves the rules
+    /// and the open editor alone and shows `error`.
+    struct QuickAddSession {
+        rules: Vec<CategoryRule>,
+        error: String,
+        open: bool,
+        use_category: bool,
+        category_id: Option<String>,
+    }
+
+    impl QuickAddSession {
+        fn apply(&mut self, applied: QuickAddApplied) {
+            match applied {
+                QuickAddApplied::Rejected { error } => {
+                    self.error = error;
+                }
+                QuickAddApplied::Stored { rules, added_id } => {
+                    self.category_id = Some(added_id);
+                    self.rules = rules;
+                    self.error.clear();
+                    self.use_category = true;
+                    self.open = false;
+                }
+            }
+        }
+    }
+
+    struct EngineDir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for EngineDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn idle_engine() -> (EngineDir, usagi::Engine) {
+        let root = std::env::temp_dir().join(format!(
+            "udm-quick-add-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        let engine = usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.clone(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.clone()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine");
+        (EngineDir { root }, engine)
+    }
+
+    #[test]
+    fn quick_add_shows_a_save_failure_and_adds_no_rule() {
+        let (_dir, engine) = idle_engine();
+        let existing = engine.settings().category_rules();
+        let mut session = QuickAddSession {
+            rules: existing.clone(),
+            error: String::new(),
+            open: true,
+            use_category: false,
+            category_id: None,
+        };
+
+        engine.store().fail_next_settings_saves(1);
+        session.apply(commit_quick_add(
+            &session.rules,
+            "Ebooks",
+            "cbz",
+            |normalized| {
+                let mut settings = engine.settings();
+                settings.categories = Some(normalized.to_vec());
+                engine
+                    .save_settings(settings)
+                    .map_err(|error| error.to_string())
+            },
+        ));
+        assert!(
+            session.error.contains("injected settings save failure"),
+            "{}",
+            session.error
+        );
+        assert!(session.open);
+        assert!(session.category_id.is_none());
+        assert!(session.rules.iter().all(|rule| rule.id != "ebooks"));
+        assert_eq!(session.rules, existing);
+        assert!(
+            engine
+                .settings()
+                .category_rules()
+                .iter()
+                .all(|rule| rule.id != "ebooks"),
+            "failed write published the rule"
+        );
+
+        let expected = quick_add_rules(&existing, "Ebooks", "cbz, .azw3").unwrap();
+        session.apply(commit_quick_add(
+            &session.rules,
+            "Ebooks",
+            "cbz, .azw3",
+            |normalized| {
+                let mut settings = engine.settings();
+                settings.categories = Some(normalized.to_vec());
+                engine
+                    .save_settings(settings)
+                    .map_err(|error| error.to_string())
+            },
+        ));
+        assert!(session.error.is_empty());
+        assert!(!session.open);
+        assert!(session.use_category);
+        assert_eq!(session.category_id.as_deref(), Some("ebooks"));
+        assert_eq!(session.rules, expected);
+        assert_eq!(engine.settings().category_rules(), expected);
+
+        session.open = true;
+        let persisted = session.rules.clone();
+        session.apply(commit_quick_add(&session.rules, "Extra", "pdf", |_| {
+            panic!("a validation conflict persisted a write");
+        }));
+        assert!(session.error.contains(".pdf"), "{}", session.error);
+        assert_eq!(session.rules, persisted);
+        assert!(session.open);
+        assert_eq!(session.category_id.as_deref(), Some("ebooks"));
+        assert_eq!(engine.settings().category_rules(), expected);
     }
 
     #[test]
