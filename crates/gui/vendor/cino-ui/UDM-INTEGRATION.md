@@ -22,9 +22,22 @@ extension can be contributed upstream after independent review. TextField also
 constrains its placeholder to the field width and explicitly fills the input
 height, preserving UDM's aligned inputs with long EN/VI strings. Swatch uses the
 theme label for its selected ring so it remains visible on the light group.
-Other copied
-UI/font files remain upstream originals; upstream-files.sha256 records the source
-files' digests at integration time for future updates.
+
+Local icon extension (UDM 0.3.1): `ui/icons.slint` keeps the upstream glyphs and
+adds a local set after `minus`: chevron-down, download, play, pause, stop, trash,
+file, folder, link, clear, library, grid, all-downloads, unfinished,
+active-downloads, failed, documents, music, videos, images, archives, programs,
+disk-images, other, all-categories, custom-category, chrome, and firefox. Chrome
+and Firefox are original monochrome pictograms in the kit grammar, not brand
+logos and not copied logo paths. `index-compat.slint` re-exports `Icon`, `Icons`,
+`IconData`, and `Gallery` with the existing 1.6 syntax. `ui/gallery.slint` is a
+local evidence sheet (every glyph at 18×18, coloured from Theme) and is not a
+shipping UDM surface. `ui/index.slint` stays off the build path. These files are
+a local extension, not upstream originals.
+
+`upstream-files.sha256` is unchanged. It remains the baseline inventory of the
+snapshot digests at integration time. Other copied UI/font files remain upstream
+originals.
 
 Only this compatibility entry is mapped by build.rs. Future upstream updates must
 be reviewed and tested against both UDM Slint compile paths; do not overwrite
