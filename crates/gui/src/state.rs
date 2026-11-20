@@ -23,6 +23,7 @@ use usagi::store::records::TaskState;
 use usagi::updater::{CheckKind, InstallLayout};
 use usagi::util;
 
+use crate::task_actions::{caps_for_state, StripCaps};
 use crate::{AppWindow, CategoryNav, EndpointRow, StatusInfo, TaskDetail, TaskRow};
 
 const REFRESH_MS: u64 = 150;
@@ -471,13 +472,13 @@ pub fn setup(
 
     // ------------------------------------------------------------- callbacks
     let g = gui.clone();
-    ui.on_pause(move |id| act(&g, || g.engine.pause(id as u64)));
+    ui.on_pause(move |id| act_verb(&g, id as u64, TaskVerb::Pause));
     let g = gui.clone();
-    ui.on_resume(move |id| act(&g, || g.engine.resume(id as u64)));
+    ui.on_resume(move |id| act_verb(&g, id as u64, TaskVerb::Resume));
     let g = gui.clone();
-    ui.on_cancel(move |id| act(&g, || g.engine.cancel(id as u64)));
+    ui.on_cancel(move |id| act_verb(&g, id as u64, TaskVerb::Cancel));
     let g = gui.clone();
-    ui.on_retry(move |id| act(&g, || g.engine.retry(id as u64)));
+    ui.on_retry(move |id| act_verb(&g, id as u64, TaskVerb::Retry));
     let g = gui.clone();
     ui.on_remove(move |id| act(&g, || g.engine.remove(id as u64, false)));
     let g = gui.clone();
@@ -487,7 +488,9 @@ pub fn setup(
     let g = gui.clone();
     ui.on_open_file(move |id| open_task_file(&g, id as u64, false));
     let g = gui.clone();
-    ui.on_open_folder(move |id| open_task_file(&g, id as u64, true));
+    ui.on_open_folder(move |id| {
+        let _ = open_task_folder(&g, id as u64);
+    });
 
     // ------------------------------------------------------------- selection / bulk (Commit 1)
     // Selection lives in Rust session state, keyed by the u64 task id.
@@ -611,27 +614,29 @@ pub fn setup(
     let g = gui.clone();
     ui.on_strip_pause(move || {
         if let Some(id) = sole_selected(&g) {
-            act(&g, || g.engine.pause(id));
+            act_verb(&g, id, TaskVerb::Pause);
         }
     });
     let g = gui.clone();
     ui.on_strip_resume(move || {
         let Some(id) = sole_selected(&g) else { return };
-        let failed = g
+        // The Resume slot is Retry only when the shared predicate says so.
+        let verb = if g
             .engine
             .snapshot()
             .iter()
-            .any(|task| task.id == id && task.state == TaskState::Failed);
-        if failed {
-            act(&g, || g.engine.retry(id));
+            .any(|task| task.id == id && caps_for_state(task.state).can_retry)
+        {
+            TaskVerb::Retry
         } else {
-            act(&g, || g.engine.resume(id));
-        }
+            TaskVerb::Resume
+        };
+        act_verb(&g, id, verb);
     });
     let g = gui.clone();
     ui.on_strip_cancel(move || {
         if let Some(id) = sole_selected(&g) {
-            act(&g, || g.engine.cancel(id));
+            act_verb(&g, id, TaskVerb::Cancel);
         }
     });
     let g = gui.clone();
@@ -649,7 +654,7 @@ pub fn setup(
     let g = gui.clone();
     ui.on_strip_open_folder(move || {
         if let Some(id) = sole_selected(&g) {
-            open_task_file(&g, id, true);
+            let _ = open_task_folder(&g, id);
         }
     });
     let g = gui.clone();
@@ -1074,13 +1079,13 @@ fn open_popup(g: &Rc<Gui>) {
         let gw = Rc::downgrade(g);
         pop.on_pause_row(move |id| {
             if let Some(g) = gw.upgrade() {
-                act(&g, || g.engine.pause(id as u64));
+                act_verb(&g, id as u64, TaskVerb::Pause);
             }
         });
         let gw = Rc::downgrade(g);
         pop.on_resume_row(move |id| {
             if let Some(g) = gw.upgrade() {
-                act(&g, || g.engine.resume(id as u64));
+                act_verb(&g, id as u64, TaskVerb::Resume);
             }
         });
         *g.popup.borrow_mut() = Some(pop);
@@ -1256,6 +1261,39 @@ fn act(g: &Rc<Gui>, f: impl FnOnce() -> usagi::error::Result<()>) {
         Ok(()) => {}
         Err(e) => toast(g, e.to_string(), true),
     }
+    refresh(g);
+}
+
+/// Pause, resume, cancel, or retry for one task. The row, the toolbar,
+/// the tray popup, and the detail window all call this. Bulk pause and
+/// resume keep their own skip counts and do not come through here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TaskVerb {
+    Pause,
+    Resume,
+    Cancel,
+    Retry,
+}
+
+pub(crate) fn run_task_verb(g: &Rc<Gui>, id: u64, verb: TaskVerb) -> Result<(), String> {
+    let result = match verb {
+        TaskVerb::Pause => g.engine.pause(id),
+        TaskVerb::Resume => g.engine.resume(id),
+        TaskVerb::Cancel => g.engine.cancel(id),
+        TaskVerb::Retry => g.engine.retry(id),
+    };
+    match result {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let message = error.to_string();
+            toast(g, message.clone(), true);
+            Err(message)
+        }
+    }
+}
+
+fn act_verb(g: &Rc<Gui>, id: u64, verb: TaskVerb) {
+    let _ = run_task_verb(g, id, verb);
     refresh(g);
 }
 
@@ -2064,39 +2102,6 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
         accept_ranges: s.accept_ranges,
         ranges_observed: s.ranges_observed,
-    }
-}
-
-/// What one real task can do. The row buttons and the toolbar strip share
-/// these predicates so a state cannot enable one surface and not the other.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct StripCaps {
-    can_pause: bool,
-    can_resume: bool,
-    can_cancel: bool,
-    can_retry: bool,
-    can_open_file: bool,
-    can_open_folder: bool,
-    can_remove: bool,
-    can_copy: bool,
-}
-
-fn caps_for_state(state: TaskState) -> StripCaps {
-    StripCaps {
-        can_pause: matches!(
-            state,
-            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
-        ),
-        can_resume: matches!(state, TaskState::Paused | TaskState::Canceled),
-        can_cancel: matches!(
-            state,
-            TaskState::Queued | TaskState::Probing | TaskState::Downloading | TaskState::Verifying
-        ),
-        can_retry: state == TaskState::Failed,
-        can_open_file: state == TaskState::Completed,
-        can_open_folder: matches!(state, TaskState::Completed | TaskState::Paused),
-        can_remove: true,
-        can_copy: true,
     }
 }
 
@@ -4255,7 +4260,8 @@ mod settings_field_width_tests {
 /// 220px sidebar and 32px of padding.
 #[cfg(test)]
 mod toolbar_tests {
-    use super::{caps_for_state, strip_enablement, StripCaps};
+    use super::strip_enablement;
+    use crate::task_actions::{caps_for_state, StripCaps};
     use usagi::store::records::TaskState;
 
     fn content(window_px: f32) -> f32 {

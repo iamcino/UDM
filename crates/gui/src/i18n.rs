@@ -218,6 +218,7 @@ pub fn vi(key: &str) -> &str {
         "This handoff was not found." => "Không tìm thấy lượt bàn giao này.",
         "This handoff could not be associated." => "Không gắn được lượt bàn giao này với một lượt tải.",
         "Close" => "Đóng",
+        "This action is no longer available." => "Thao tác này không còn thực hiện được.",
         "Total size" => "Tổng dung lượng",
         "Downloaded" => "Đã tải",
         "Status" => "Trạng thái",
