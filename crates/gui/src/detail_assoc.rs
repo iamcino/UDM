@@ -15,6 +15,11 @@ use usagi::util;
 use crate::handoff_dialog::{
     logical_to_physical, place_outer, AppliedPlacement, MonitorSnap, NativeSize, PxSize,
 };
+use crate::task_actions::caps_for_state;
+
+/// Shown when a control was enabled at paint and the task can no longer
+/// accept that action at the click. The catalog translates this key.
+pub const ACTION_UNAVAILABLE: &str = "This action is no longer available.";
 
 /// Default client size, logical pixels. Min is strictly below max so the
 /// native window stays resizable.
@@ -335,8 +340,14 @@ pub struct DetailModel {
     pub waiting: bool,
     pub failed: bool,
     pub done: bool,
+    pub can_pause: bool,
+    pub can_resume: bool,
+    pub can_cancel: bool,
     pub can_retry: bool,
     pub can_open_folder: bool,
+    /// "Retry" only while the shared predicate says this task is Failed.
+    /// Every other state keeps the Resume label, enabled or not.
+    pub resume_label: &'static str,
 }
 
 pub fn view_model(
@@ -375,12 +386,16 @@ fn waiting_model(slot: &Slot, materialize_error: &str, vietnamese: bool) -> Deta
         destination: text("unknown", vietnamese),
         category: text("unknown", vietnamese),
         notice: materialize_error.to_string(),
-        error: slot.action_error.clone(),
+        error: shown_action_error("", &slot.action_error, vietnamese),
         waiting: true,
         failed: false,
         done: false,
+        can_pause: false,
+        can_resume: false,
+        can_cancel: false,
         can_retry: false,
         can_open_folder: false,
+        resume_label: "Resume",
     }
 }
 
@@ -400,12 +415,16 @@ fn closed_model(slot: &Slot, message: &str, vietnamese: bool) -> DetailModel {
         destination: MISSING.into(),
         category: MISSING.into(),
         notice: String::new(),
-        error: slot.action_error.clone(),
+        error: shown_action_error("", &slot.action_error, vietnamese),
         waiting: false,
         failed: false,
         done: false,
+        can_pause: false,
+        can_resume: false,
+        can_cancel: false,
         can_retry: false,
         can_open_folder: false,
+        resume_label: "Resume",
     }
 }
 
@@ -425,12 +444,16 @@ fn gone_model(slot: &Slot, vietnamese: bool) -> DetailModel {
         destination: MISSING.into(),
         category: MISSING.into(),
         notice: String::new(),
-        error: slot.action_error.clone(),
+        error: shown_action_error("", &slot.action_error, vietnamese),
         waiting: false,
         failed: false,
         done: false,
+        can_pause: false,
+        can_resume: false,
+        can_cancel: false,
         can_retry: false,
         can_open_folder: false,
+        resume_label: "Resume",
     }
 }
 
@@ -464,6 +487,7 @@ fn live_model(
         text("unknown", vietnamese)
     };
     let task_error = snapshot.error.clone().unwrap_or_default();
+    let caps = caps_for_state(snapshot.state);
     DetailModel {
         title,
         url: snapshot.url.clone(),
@@ -493,12 +517,96 @@ fn live_model(
             category.to_string()
         },
         notice: String::new(),
-        error: join_errors(&task_error, &slot.action_error),
+        error: shown_action_error(&task_error, &slot.action_error, vietnamese),
         waiting: false,
         failed: snapshot.state == TaskState::Failed,
         done: snapshot.state == TaskState::Completed,
-        can_retry: snapshot.state == TaskState::Failed,
-        can_open_folder: snapshot.state == TaskState::Completed,
+        can_pause: caps.can_pause,
+        can_resume: caps.can_resume,
+        can_cancel: caps.can_cancel,
+        can_retry: caps.can_retry,
+        can_open_folder: caps.can_open_folder,
+        resume_label: if caps.can_retry { "Retry" } else { "Resume" },
+    }
+}
+
+/// What the detail window asks the shared task handler to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransportRequest {
+    Pause,
+    ResumeOrRetry,
+    Cancel,
+    OpenFolder,
+}
+
+/// The call to make, if the shared predicate still allows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransportCall {
+    Pause,
+    Resume,
+    Cancel,
+    Retry,
+    OpenFolder,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransportDecision {
+    pub call: Option<TransportCall>,
+    /// Set when the click must not reach the engine. The window shows this
+    /// key and leaves the painted state on the snapshot.
+    pub error: Option<&'static str>,
+}
+
+/// Decide a detail-window click from the same predicates as the toolbar.
+///
+/// A bound task that has already left the snapshot still returns a call:
+/// the engine handler is what reports "task N not found". A click does
+/// not change the displayed state; the caller paints the snapshot it has.
+pub fn decide_transport(
+    slot: &Slot,
+    snapshot: Option<&TaskSnapshot>,
+    request: TransportRequest,
+) -> TransportDecision {
+    let Phase::Bound { task_id } = &slot.phase else {
+        return blocked();
+    };
+    let Some(snapshot) = snapshot else {
+        return TransportDecision {
+            call: Some(call_without_state(request)),
+            error: None,
+        };
+    };
+    if snapshot.id != *task_id {
+        return blocked();
+    }
+    let caps = caps_for_state(snapshot.state);
+    let call = match request {
+        TransportRequest::Pause if caps.can_pause => TransportCall::Pause,
+        TransportRequest::Cancel if caps.can_cancel => TransportCall::Cancel,
+        TransportRequest::OpenFolder if caps.can_open_folder => TransportCall::OpenFolder,
+        TransportRequest::ResumeOrRetry if caps.can_retry => TransportCall::Retry,
+        TransportRequest::ResumeOrRetry if caps.can_resume => TransportCall::Resume,
+        _ => return blocked(),
+    };
+    TransportDecision {
+        call: Some(call),
+        error: None,
+    }
+}
+
+fn blocked() -> TransportDecision {
+    TransportDecision {
+        call: None,
+        error: Some(ACTION_UNAVAILABLE),
+    }
+}
+
+fn call_without_state(request: TransportRequest) -> TransportCall {
+    match request {
+        TransportRequest::Pause => TransportCall::Pause,
+        TransportRequest::Cancel => TransportCall::Cancel,
+        TransportRequest::ResumeOrRetry => TransportCall::Resume,
+        TransportRequest::OpenFolder => TransportCall::OpenFolder,
     }
 }
 
@@ -508,6 +616,15 @@ fn title_or_waiting(filename: &str, vietnamese: bool) -> String {
     } else {
         filename.to_string()
     }
+}
+
+fn shown_action_error(task: &str, action: &str, vietnamese: bool) -> String {
+    let action = if action.is_empty() {
+        String::new()
+    } else {
+        text(action, vietnamese)
+    };
+    join_errors(task, &action)
 }
 
 fn join_errors(task: &str, action: &str) -> String {
@@ -685,8 +802,12 @@ mod tests {
         assert_eq!(model.percent_text, "unknown");
         assert_ne!(model.percent_text, "0%");
         assert_eq!(model.downloaded_text, "unknown");
+        assert!(!model.can_pause);
+        assert!(!model.can_resume);
+        assert!(!model.can_cancel);
         assert!(!model.can_retry);
         assert!(!model.can_open_folder);
+        assert_eq!(model.resume_label, "Resume");
         assert_eq!(model.resume_text, "Unknown");
     }
 
@@ -800,6 +921,7 @@ mod tests {
             assert!(book.bound_id(&key("firefox", &tx)).is_none());
             let model = view_model(&slot, None, "Videos", false);
             assert_eq!(model.status, message);
+            assert!(!model.can_pause && !model.can_resume && !model.can_cancel);
             assert!(!model.can_retry);
             assert!(!model.can_open_folder);
             assert!(!model.waiting);
@@ -875,6 +997,7 @@ mod tests {
         assert!(matches!(slot.phase, Phase::TaskGone { task_id: 7 }));
         let model = view_model(&slot, Some(&other), "Videos", false);
         assert_eq!(model.status, "Task no longer in list");
+        assert!(!model.can_pause && !model.can_resume && !model.can_cancel);
         assert!(!model.can_retry && !model.can_open_folder);
         assert_eq!(model.title, "report.pdf");
         assert_eq!(model.url, "https://example.test/report.pdf");
@@ -886,7 +1009,9 @@ mod tests {
         assert!(matches!(slot.phase, Phase::TaskGone { task_id: 7 }));
         let own = snap(7, TaskState::Failed, None, false, true);
         let model = view_model(&slot, Some(&own), "Videos", false);
+        assert!(!model.can_pause && !model.can_resume && !model.can_cancel);
         assert!(!model.can_retry);
+        assert_eq!(model.resume_label, "Resume");
         assert_eq!(model.status, "Task no longer in list");
     }
 
@@ -902,6 +1027,8 @@ mod tests {
         let failed = snap(7, TaskState::Failed, Some(0.4), true, false);
         let failed_view = view_model(&slot, Some(&failed), "Documents", false);
         assert!(failed_view.can_retry);
+        assert!(!failed_view.can_pause && !failed_view.can_resume && !failed_view.can_cancel);
+        assert_eq!(failed_view.resume_label, "Retry");
         assert!(!failed_view.can_open_folder);
         assert!(failed_view.failed);
         assert_eq!(failed_view.error, "boom");
@@ -909,13 +1036,16 @@ mod tests {
         let done = snap(7, TaskState::Completed, Some(1.0), false, false);
         let done_view = view_model(&slot, Some(&done), "Documents", false);
         assert!(!done_view.can_retry);
+        assert!(!done_view.can_pause && !done_view.can_resume && !done_view.can_cancel);
+        assert_eq!(done_view.resume_label, "Resume");
         assert!(done_view.can_open_folder);
         assert!(done_view.done);
         assert_eq!(done_view.percent_text, "100%");
 
         let live = snap(7, TaskState::Downloading, None, false, false);
         let live_view = view_model(&slot, Some(&live), "Documents", false);
-        assert!(!live_view.can_retry && !live_view.can_open_folder);
+        assert!(live_view.can_pause && live_view.can_cancel);
+        assert!(!live_view.can_resume && !live_view.can_retry && !live_view.can_open_folder);
         assert_eq!(live_view.percent, -1.0);
         assert_eq!(live_view.percent_text, "unknown");
         assert_ne!(live_view.percent_text, "0%");
@@ -923,8 +1053,190 @@ mod tests {
 
         let paused = snap(7, TaskState::Paused, Some(0.0), true, true);
         let paused_view = view_model(&slot, Some(&paused), "Documents", false);
-        assert!(!paused_view.can_retry && !paused_view.can_open_folder);
+        assert!(paused_view.can_resume && paused_view.can_open_folder);
+        assert!(!paused_view.can_pause && !paused_view.can_cancel && !paused_view.can_retry);
+        assert_eq!(paused_view.resume_label, "Resume");
         assert_eq!(paused_view.percent_text, "0%");
+    }
+
+    #[test]
+    fn transport_controls_follow_the_shared_predicates() {
+        let mut book = Book::default();
+        open_download(&mut book, "chrome", "tx-matrix");
+        book.apply_reply(
+            &key("chrome", "tx-matrix"),
+            &reply("tx-matrix", HandoffStatus::Committed, Some("7"), None),
+        );
+        let slot = book.slot(&key("chrome", "tx-matrix")).unwrap();
+        let cases = [
+            (TaskState::Queued, true, false, true, false, false),
+            (TaskState::Probing, true, false, true, false, false),
+            (TaskState::Downloading, true, false, true, false, false),
+            (TaskState::Verifying, true, false, true, false, false),
+            (TaskState::Paused, false, true, false, false, true),
+            (TaskState::Canceled, false, true, false, false, false),
+            (TaskState::Failed, false, false, false, true, false),
+            (TaskState::Completed, false, false, false, false, true),
+        ];
+        for (state, pause, resume, cancel, retry, folder) in cases {
+            let caps = caps_for_state(state);
+            assert_eq!(
+                (
+                    caps.can_pause,
+                    caps.can_resume,
+                    caps.can_cancel,
+                    caps.can_retry,
+                    caps.can_open_folder
+                ),
+                (pause, resume, cancel, retry, folder),
+                "{state:?}"
+            );
+            let snapshot = snap(7, state, Some(0.2), false, true);
+            let model = view_model(&slot, Some(&snapshot), "Documents", false);
+            assert_eq!(model.can_pause, pause, "{state:?} pause");
+            assert_eq!(model.can_resume, resume, "{state:?} resume");
+            assert_eq!(model.can_cancel, cancel, "{state:?} cancel");
+            assert_eq!(model.can_retry, retry, "{state:?} retry");
+            assert_eq!(model.can_open_folder, folder, "{state:?} folder");
+            assert_eq!(
+                model.resume_label,
+                if retry { "Retry" } else { "Resume" },
+                "{state:?} label"
+            );
+            assert_eq!(
+                decide_transport(&slot, Some(&snapshot), TransportRequest::Pause).call,
+                pause.then_some(TransportCall::Pause),
+                "{state:?}"
+            );
+            assert_eq!(
+                decide_transport(&slot, Some(&snapshot), TransportRequest::Cancel).call,
+                cancel.then_some(TransportCall::Cancel),
+                "{state:?}"
+            );
+            assert_eq!(
+                decide_transport(&slot, Some(&snapshot), TransportRequest::OpenFolder).call,
+                folder.then_some(TransportCall::OpenFolder),
+                "{state:?}"
+            );
+            let resume_call =
+                decide_transport(&slot, Some(&snapshot), TransportRequest::ResumeOrRetry);
+            if retry {
+                assert_eq!(resume_call.call, Some(TransportCall::Retry), "{state:?}");
+                assert_ne!(model.resume_label, "Resume");
+            } else if resume {
+                assert_eq!(resume_call.call, Some(TransportCall::Resume), "{state:?}");
+            } else {
+                assert_eq!(resume_call.call, None, "{state:?}");
+                assert_eq!(resume_call.error, Some(ACTION_UNAVAILABLE));
+            }
+        }
+    }
+
+    #[test]
+    fn pending_association_disables_every_task_control() {
+        let mut book = Book::default();
+        open_download(&mut book, "chrome", "tx-wait");
+        let slot = book.slot(&key("chrome", "tx-wait")).unwrap();
+        let model = view_model(&slot, None, "", false);
+        assert!(model.waiting);
+        assert!(!model.can_pause);
+        assert!(!model.can_resume);
+        assert!(!model.can_cancel);
+        assert!(!model.can_retry);
+        assert!(!model.can_open_folder);
+        assert_eq!(model.resume_label, "Resume");
+        for request in [
+            TransportRequest::Pause,
+            TransportRequest::ResumeOrRetry,
+            TransportRequest::Cancel,
+            TransportRequest::OpenFolder,
+        ] {
+            let decision = decide_transport(&slot, None, request);
+            assert_eq!(decision.call, None);
+            assert_eq!(decision.error, Some(ACTION_UNAVAILABLE));
+        }
+    }
+
+    #[test]
+    fn pause_renders_from_the_next_snapshot_and_not_from_the_click() {
+        let mut book = Book::default();
+        open_download(&mut book, "chrome", "tx-pause");
+        book.apply_reply(
+            &key("chrome", "tx-pause"),
+            &reply("tx-pause", HandoffStatus::Committed, Some("7"), None),
+        );
+        let slot = book.slot(&key("chrome", "tx-pause")).unwrap();
+        let downloading = snap(7, TaskState::Downloading, Some(0.4), true, true);
+        let painted = view_model(&slot, Some(&downloading), "Documents", false);
+        assert_eq!(painted.status, "Downloading");
+        assert!(painted.can_pause && painted.can_cancel);
+        let decision = decide_transport(&slot, Some(&downloading), TransportRequest::Pause);
+        assert_eq!(decision.call, Some(TransportCall::Pause));
+        assert_eq!(decision.error, None);
+        // The command is only queued. The same snapshot still paints Downloading.
+        let queued = view_model(&slot, Some(&downloading), "Documents", false);
+        assert_eq!(queued, painted);
+        assert_ne!(queued.status, "Paused");
+        assert!(!queued.can_resume);
+        let paused = snap(7, TaskState::Paused, Some(0.4), true, true);
+        let published = view_model(&slot, Some(&paused), "Documents", false);
+        assert_eq!(published.status, "Paused");
+        assert!(published.can_resume);
+        assert!(!published.can_pause);
+        assert!(!published.can_cancel);
+        assert_eq!(
+            decide_transport(&slot, Some(&paused), TransportRequest::Pause).error,
+            Some(ACTION_UNAVAILABLE)
+        );
+    }
+
+    #[test]
+    fn an_error_between_paint_and_click_is_bounced_into_the_window() {
+        let mut book = Book::default();
+        open_download(&mut book, "chrome", "tx-bounce");
+        book.apply_reply(
+            &key("chrome", "tx-bounce"),
+            &reply("tx-bounce", HandoffStatus::Committed, Some("7"), None),
+        );
+        let slot = book.slot(&key("chrome", "tx-bounce")).unwrap();
+        let downloading = snap(7, TaskState::Downloading, Some(0.4), true, true);
+        let painted = view_model(&slot, Some(&downloading), "Documents", false);
+        assert!(painted.can_pause);
+        assert!(painted.error.is_empty());
+
+        // The task failed after the button was painted. Pause must not run,
+        // and the window must not claim the task is paused.
+        let failed = snap(7, TaskState::Failed, Some(0.4), true, true);
+        let rejected = decide_transport(&slot, Some(&failed), TransportRequest::Pause);
+        assert_eq!(rejected.call, None);
+        assert_eq!(rejected.error, Some(ACTION_UNAVAILABLE));
+        let mut bounced = slot.clone();
+        bounced.action_error = rejected.error.unwrap().to_string();
+        let shown = view_model(&bounced, Some(&failed), "Documents", false);
+        assert_eq!(shown.status, "Failed");
+        assert_ne!(shown.status, "Paused");
+        assert!(shown.error.contains(ACTION_UNAVAILABLE));
+        assert!(shown.can_retry);
+        assert_eq!(shown.resume_label, "Retry");
+        assert!(!shown.can_pause);
+
+        let vietnamese = view_model(&bounced, Some(&failed), "Documents", true);
+        assert!(vietnamese.error.contains("không còn thực hiện được"));
+        assert!(!vietnamese.error.contains(ACTION_UNAVAILABLE));
+
+        // The task left the snapshot between paint and click. The decision
+        // still asks for the engine handler, whose NotFound text is what
+        // the window shows. The painted state stays the snapshot's state.
+        let missing = decide_transport(&slot, None, TransportRequest::Pause);
+        assert_eq!(missing.call, Some(TransportCall::Pause));
+        assert_eq!(missing.error, None);
+        let mut missing_slot = slot.clone();
+        missing_slot.action_error = "task 7 not found".into();
+        let still = view_model(&missing_slot, Some(&downloading), "Documents", false);
+        assert_eq!(still.status, "Downloading");
+        assert!(still.error.contains("task 7 not found"));
+        assert_ne!(still.status, "Paused");
+        assert!(still.can_pause);
     }
 
     #[test]
@@ -1064,6 +1376,7 @@ mod tests {
             "This handoff was not found.",
             "This handoff could not be associated.",
             "Close",
+            "This action is no longer available.",
             "Total size",
             "Downloaded",
             "Status",

@@ -47,10 +47,15 @@ export component DetailWindow inherits Window {
     in property <bool> waiting: false;
     in property <bool> failed: false;
     in property <bool> done: false;
+    in property <bool> can-pause: false;
+    in property <bool> can-resume: false;
+    in property <bool> can-cancel: false;
     in property <bool> can-retry: false;
     in property <bool> can-open-folder: false;
 
-    callback retry;
+    callback pause;
+    callback resume-or-retry;
+    callback cancel;
     callback open-folder;
     callback close-window;
 
@@ -161,14 +166,31 @@ export component DetailWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
-                    if root.can-retry: ActionButton {
-                        label: I18n.tr("Retry");
-                        primary: true;
-                        clicked => { root.retry(); }
+                    // Enablement is the shared capability predicate. A disabled
+                    // button stays in the row so Cancel can be visible and off,
+                    // and so a pending association shows every task control off.
+                    // Escape and Close never call these callbacks.
+                    ActionButton {
+                        label: root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
+                        is-enabled: root.can-resume || root.can-retry;
+                        primary: root.can-resume || root.can-retry;
+                        clicked => { root.resume-or-retry(); }
                     }
-                    if root.can-open-folder: ActionButton {
+                    ActionButton {
+                        label: I18n.tr("Pause");
+                        is-enabled: root.can-pause;
+                        primary: root.can-pause;
+                        clicked => { root.pause(); }
+                    }
+                    ActionButton {
+                        label: I18n.tr("Cancel");
+                        is-enabled: root.can-cancel;
+                        clicked => { root.cancel(); }
+                    }
+                    ActionButton {
                         label: I18n.tr("Open Folder");
-                        primary: true;
+                        is-enabled: root.can-open-folder;
+                        primary: root.done;
                         clicked => { root.open-folder(); }
                     }
                     ActionButton {

@@ -2,7 +2,8 @@
 //!
 //! The book in [`crate::detail_assoc`] decides what a window is bound to.
 //! This module only creates the native window, paints the book, and forwards
-//! Retry / Open Folder to the handlers the main window already uses.
+//! Pause, Resume, Cancel, Retry, and Open Folder to the handlers the main
+//! window already uses. Pause is not painted until the next snapshot.
 //! Callbacks hold a weak handle to the GUI. The session holds the window
 //! while it is open.
 
@@ -13,12 +14,17 @@ use slint::{ComponentHandle, SharedString};
 use usagi::engine::TaskSnapshot;
 use usagi::handoff::HandoffReply;
 
-use crate::detail_assoc::{view_model, AssocKey, Book, DetailModel, DetailSource, Phase};
+use crate::detail_assoc::{
+    decide_transport, view_model, AssocKey, Book, DetailModel, DetailSource, Phase, TransportCall,
+    TransportRequest,
+};
 use crate::handoff_dialog::{
     appearance_pending, apply_placement, decide_continuation, decide_first_show,
     native_size_settled, FirstShow, FirstShowGate, MonitorSnap, NativeSize,
 };
-use crate::state::{category_label_for, open_task_folder, refresh_ui, show_toast, Gui};
+use crate::state::{
+    category_label_for, open_task_folder, refresh_ui, run_task_verb, show_toast, Gui, TaskVerb,
+};
 
 pub struct DetailSession {
     pub book: Book,
@@ -108,20 +114,7 @@ pub fn open_from_handoff_download(
             close_detail(&g, &close_key, true);
         }
     });
-    let weak = Rc::downgrade(g);
-    let retry_key = key.clone();
-    created.on_retry(move || {
-        if let Some(g) = weak.upgrade() {
-            retry_bound(&g, &retry_key);
-        }
-    });
-    let weak = Rc::downgrade(g);
-    let folder_key = key.clone();
-    created.on_open_folder(move || {
-        if let Some(g) = weak.upgrade() {
-            open_bound_folder(&g, &folder_key);
-        }
-    });
+    wire_transport(&created, g, &key);
     let window = Rc::new(created);
     {
         let mut session = g.detail.borrow_mut();
@@ -211,34 +204,106 @@ pub fn sync(g: &Rc<Gui>, snapshots: &[TaskSnapshot]) {
     paint_open(g, snapshots);
 }
 
-fn retry_bound(g: &Rc<Gui>, key: &AssocKey) {
-    let Some(id) = g.detail.borrow().book.bound_id(key) else {
+fn wire_transport(window: &crate::DetailWindow, g: &Rc<Gui>, key: &AssocKey) {
+    let weak = Rc::downgrade(g);
+    let pause_key = key.clone();
+    window.on_pause(move || {
+        if let Some(g) = weak.upgrade() {
+            transport_clicked(&g, &pause_key, TransportRequest::Pause);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    let resume_key = key.clone();
+    window.on_resume_or_retry(move || {
+        if let Some(g) = weak.upgrade() {
+            transport_clicked(&g, &resume_key, TransportRequest::ResumeOrRetry);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    let cancel_key = key.clone();
+    window.on_cancel(move || {
+        if let Some(g) = weak.upgrade() {
+            transport_clicked(&g, &cancel_key, TransportRequest::Cancel);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    let folder_key = key.clone();
+    window.on_open_folder(move || {
+        if let Some(g) = weak.upgrade() {
+            transport_clicked(&g, &folder_key, TransportRequest::OpenFolder);
+        }
+    });
+}
+
+/// Run one detail-window action through the toolbar's handler.
+///
+/// The button enablement was computed from an earlier snapshot. This reads
+/// the snapshot again and uses the same predicate. A rejection is stored on
+/// the window; it does not flip the painted state. A pause that the engine
+/// only queues is painted as whatever `snapshot()` says on the refresh that
+/// follows, which may still be the pre-pause state.
+fn transport_clicked(g: &Rc<Gui>, key: &AssocKey, request: TransportRequest) {
+    let slot = {
+        let session = g.detail.borrow();
+        let Some(slot) = session.book.slot(key) else {
+            return;
+        };
+        if slot.closed_by_user {
+            return;
+        }
+        slot
+    };
+    let task_id = match &slot.phase {
+        Phase::Bound { task_id } => Some(*task_id),
+        _ => None,
+    };
+    let snapshots = g.engine.snapshot();
+    let snapshot = task_id.and_then(|id| snapshots.iter().find(|snapshot| snapshot.id == id));
+    let decision = decide_transport(&slot, snapshot, request);
+    if let Some(message) = decision.error {
+        g.detail
+            .borrow_mut()
+            .book
+            .set_action_error(key, message.to_string());
+        show_toast(g, message.to_string(), true);
+        refresh_ui(g);
+        return;
+    }
+    let Some(call) = decision.call else {
+        refresh_ui(g);
         return;
     };
-    match g.engine.retry(id) {
+    let Some(id) = task_id else {
+        refresh_ui(g);
+        return;
+    };
+    let outcome = match call {
+        TransportCall::Pause => run_task_verb(g, id, TaskVerb::Pause),
+        TransportCall::Resume => run_task_verb(g, id, TaskVerb::Resume),
+        TransportCall::Cancel => run_task_verb(g, id, TaskVerb::Cancel),
+        TransportCall::Retry => run_task_verb(g, id, TaskVerb::Retry),
+        TransportCall::OpenFolder => folder_outcome(g, id),
+    };
+    match outcome {
         Ok(()) => g.detail.borrow_mut().book.clear_action_error(key),
-        Err(error) => {
-            let message = error.to_string();
-            g.detail
-                .borrow_mut()
-                .book
-                .set_action_error(key, message.clone());
-            show_toast(g, message, true);
-        }
+        Err(message) => g.detail.borrow_mut().book.set_action_error(key, message),
     }
     refresh_ui(g);
 }
 
-fn open_bound_folder(g: &Rc<Gui>, key: &AssocKey) {
-    let Some(id) = g.detail.borrow().book.bound_id(key) else {
-        return;
-    };
-    if let Some(message) = open_task_folder(g, id) {
-        g.detail.borrow_mut().book.set_action_error(key, message);
-    } else {
-        g.detail.borrow_mut().book.clear_action_error(key);
+/// Open Folder uses the toolbar helper. A task that disappeared between
+/// paint and click never reaches the shell: the same NotFound text the
+/// engine returns for pause/resume/cancel is shown in this window.
+fn folder_outcome(g: &Rc<Gui>, id: u64) -> Result<(), String> {
+    if g.engine.task(id).is_none() {
+        let message = usagi::Error::NotFound(id).to_string();
+        show_toast(g, message.clone(), true);
+        return Err(message);
     }
-    refresh_ui(g);
+    match open_task_folder(g, id) {
+        Some(message) => Err(message),
+        None => Ok(()),
+    }
 }
 
 fn close_detail(g: &Gui, key: &AssocKey, hide: bool) {
@@ -503,6 +568,9 @@ fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_waiting(model.waiting);
     window.set_failed(model.failed);
     window.set_done(model.done);
+    window.set_can_pause(model.can_pause);
+    window.set_can_resume(model.can_resume);
+    window.set_can_cancel(model.can_cancel);
     window.set_can_retry(model.can_retry);
     window.set_can_open_folder(model.can_open_folder);
 }

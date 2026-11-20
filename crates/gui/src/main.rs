@@ -42,6 +42,7 @@ mod handoff_dialog;
 mod i18n;
 mod startup;
 mod state;
+mod task_actions;
 mod tray;
 
 use std::sync::Arc;
