@@ -146,6 +146,9 @@ pub struct Gui {
     pub handoff: RefCell<Option<Arc<Coordinator>>>,
     /// Dialog queue and the independent confirmation window.
     pub handoff_ui: RefCell<crate::handoff_dialog::DialogSession>,
+    /// Per-download detail windows. Session only: closing one does not
+    /// cancel the task, and a restart does not reopen them.
+    pub detail: RefCell<crate::detail_window::DetailSession>,
     /// Browser integration (items 1-3): the data root the browser
     /// rows read (registry keys, journal, manifests); the browsers
     /// the startup repair could not repoint (their rows show the
@@ -306,6 +309,7 @@ pub fn setup(
         popup_area: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
+        detail: RefCell::new(crate::detail_window::DetailSession::default()),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -1239,6 +1243,14 @@ fn elide_middle(name: &str, max_chars: usize) -> String {
     format!("{start}\u{2026}{end}")
 }
 
+pub(crate) fn refresh_ui(g: &Rc<Gui>) {
+    refresh(g);
+}
+
+pub(crate) fn show_toast(g: &Rc<Gui>, message: String, is_error: bool) {
+    toast(g, message, is_error);
+}
+
 fn act(g: &Rc<Gui>, f: impl FnOnce() -> usagi::error::Result<()>) {
     match f() {
         Ok(()) => {}
@@ -1384,6 +1396,14 @@ fn builtin_category_label(id: &str) -> Option<&'static str> {
         "other" => Some("Other"),
         _ => None,
     }
+}
+
+pub(crate) fn category_label_for(
+    filename: &str,
+    rules: &[CategoryRule],
+    vietnamese: bool,
+) -> String {
+    category_item_label(&category_bucket(filename, rules), vietnamese)
 }
 
 pub(crate) fn category_item_label(id: &str, vietnamese: bool) -> String {
@@ -1766,6 +1786,10 @@ fn refresh(g: &Rc<Gui>) {
             g.endpoints.set_vec(rows);
         }
     }
+
+    // Detail windows share this snapshot. A list filter does not hide them,
+    // and this call does not move or focus them.
+    crate::detail_window::sync(g, &snapshots);
 }
 
 /// Row title: the resolved filename once known, else the best guess from the
@@ -2407,6 +2431,8 @@ fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
 // ------------------------------------------------------------------ actions
 
 fn submit_add(g: &Rc<Gui>) {
+    // Manual Add Download does not open a detail window. The only opener
+    // is the handoff dialog's Download action (`DetailSource::HandoffDownload`).
     let Some(ui) = g.ui.upgrade() else { return };
     let urls = ui.get_add_urls().to_string();
     if !urls
@@ -3309,32 +3335,42 @@ pub fn copy_to_clipboard(text: &str) {
 }
 
 fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
-    let Some(s) = g.engine.task(id) else { return };
+    let _ = open_task_path(g, id, folder);
+}
+
+/// Open the task's folder. `Some` is the message already shown as a toast,
+/// so the detail window can repeat it in its own action row.
+pub(crate) fn open_task_folder(g: &Rc<Gui>, id: u64) -> Option<String> {
+    open_task_path(g, id, true)
+}
+
+fn open_task_path(g: &Rc<Gui>, id: u64, folder: bool) -> Option<String> {
+    let Some(s) = g.engine.task(id) else {
+        return None;
+    };
     if s.final_path.is_empty() {
-        return;
+        return None;
     }
     let path = std::path::PathBuf::from(&s.final_path);
     if folder {
         let dir = path.parent().unwrap_or(&path).to_path_buf();
         if dir.exists() {
             shell_open(&dir, false);
+            None
         } else {
-            toast(
-                g,
-                format!("folder no longer exists: {}", dir.display()),
-                true,
-            );
+            let message = format!("folder no longer exists: {}", dir.display());
+            toast(g, message.clone(), true);
+            Some(message)
         }
     } else if path.exists() {
         shell_open(&path, false);
+        None
     } else {
         // A deleted completed file must be reported, not silently
         // papered over by opening its parent folder.
-        toast(
-            g,
-            format!("file no longer exists: {}", path.display()),
-            true,
-        );
+        let message = format!("file no longer exists: {}", path.display());
+        toast(g, message.clone(), true);
+        Some(message)
     }
 }
 

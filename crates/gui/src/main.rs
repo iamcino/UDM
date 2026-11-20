@@ -35,6 +35,8 @@
 #![allow(deprecated)]
 
 mod browser;
+mod detail_assoc;
+mod detail_window;
 mod handoff_boot;
 mod handoff_dialog;
 mod i18n;
