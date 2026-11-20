@@ -942,14 +942,7 @@ fn tray_poll(g: &Rc<Gui>) {
         match action {
             TrayAction::Show => {
                 close_popup(g);
-                if let Some(ui) = g.ui.upgrade() {
-                    let _ = ui.window().show();
-                    ui.window().set_minimized(false);
-                }
-                arm_repaint(g);
-                if let Some(tray) = g.tray.borrow_mut().as_mut() {
-                    tray.set_visible(true);
-                }
+                show_main_window(g);
             }
             TrayAction::ShowPopup => toggle_popup(g),
             TrayAction::ToggleShowHide => {
@@ -965,6 +958,7 @@ fn tray_poll(g: &Rc<Gui>) {
                     } else {
                         let _ = ui.window().show();
                         ui.window().set_minimized(false);
+                        focus_native_window(ui.window());
                     }
                 }
                 arm_repaint(g);
@@ -981,14 +975,7 @@ fn tray_poll(g: &Rc<Gui>) {
                 // Restore the window first (the Show sequence), then
                 // run the check where its outcome can be seen.
                 close_popup(g);
-                if let Some(ui) = g.ui.upgrade() {
-                    let _ = ui.window().show();
-                    ui.window().set_minimized(false);
-                }
-                arm_repaint(g);
-                if let Some(tray) = g.tray.borrow_mut().as_mut() {
-                    tray.set_visible(true);
-                }
+                show_main_window(g);
                 start_update_check(g);
             }
             TrayAction::Exit => {
@@ -1022,11 +1009,35 @@ fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
 
 fn show_main_window(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
-        let _ = ui.window().show();
+        let next = crate::tray::after_show(crate::tray::ShownWindow {
+            visible: ui.window().is_visible(),
+            minimized: ui.window().is_minimized(),
+        });
+        // after_show never hides and never asks for a second window.
+        if next.visible {
+            let _ = ui.window().show();
+            ui.window().set_minimized(next.minimized);
+            focus_native_window(ui.window());
+        }
     }
     arm_repaint(g);
     if let Some(tray) = g.tray.borrow_mut().as_mut() {
         tray.set_visible(true);
+    }
+}
+
+/// Native raise for a window this process already owns. winit's
+/// `focus_window` is the same call the handoff dialog uses (Alt +
+/// SetForegroundWindow inside winit). No second activation hack.
+fn focus_native_window(window: &slint::Window) {
+    use slint::winit_030::WinitWindowAccessor;
+    if window
+        .with_winit_window(|winit_window| {
+            winit_window.focus_window();
+        })
+        .is_none()
+    {
+        tracing::debug!("native window was not realized; focus_window was not called");
     }
 }
 
