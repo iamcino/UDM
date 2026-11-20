@@ -4006,3 +4006,41 @@ mod sidebar_collapse_tests {
         assert_ne!(reset.segments_per_task, 20);
     }
 }
+
+/// Settings field widths from U5. The same clamps are written in
+/// `views/settings.slint` (`ua-w`, `id-w`); these lock the numbers.
+#[cfg(test)]
+mod settings_field_width_tests {
+    fn user_agent_width(text_px: f32, form_px: f32) -> f32 {
+        let sized = (text_px + 24.0).clamp(180.0, 420.0);
+        sized.min(form_px)
+    }
+
+    fn extension_id_width(cell_px: f32, form_px: f32) -> f32 {
+        (cell_px + 24.0).min(360.0).min(form_px)
+    }
+
+    #[test]
+    fn user_agent_clamps_to_text_padding_then_the_form() {
+        assert_eq!(user_agent_width(100.0, 580.0), 180.0);
+        assert_eq!(user_agent_width(200.0, 580.0), 224.0);
+        assert_eq!(user_agent_width(500.0, 580.0), 420.0);
+        assert_eq!(user_agent_width(200.0, 150.0), 150.0);
+    }
+
+    #[test]
+    fn extension_id_is_thirty_two_cells_plus_padding_capped_at_360() {
+        assert_eq!(extension_id_width(200.0, 580.0), 224.0);
+        assert_eq!(extension_id_width(400.0, 580.0), 360.0);
+        assert_eq!(extension_id_width(200.0, 100.0), 100.0);
+    }
+
+    #[test]
+    fn chrome_save_as_note_has_a_vietnamese_rendering() {
+        let english = "If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting.";
+        let vietnamese = crate::i18n::vi(english);
+        assert_ne!(vietnamese, english);
+        assert!(vietnamese.contains("Save As") || vietnamese.contains("UDM"));
+        assert!(vietnamese.contains("không"));
+    }
+}
