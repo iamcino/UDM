@@ -1,0 +1,19 @@
+// Compile-level proof that @cino-ui re-exports Icon, Icons, IconData, and
+// Gallery. The shipping window only references this under `if false`, so it
+// is not a visible UDM surface. Stage 2B is what places glyphs in the UI.
+
+import { Gallery, Icon, IconData, Icons, Theme as CinoTheme } from "@cino-ui";
+
+export component IconExportProof inherits Rectangle {
+    property <IconData> sample: Icons.download;
+    width: 18px;
+    height: 18px;
+    background: CinoTheme.window-bg;
+    Icon {
+        icon: root.sample;
+        color: CinoTheme.label;
+        width: 18px;
+        height: 18px;
+    }
+    if false: Gallery {}
+}

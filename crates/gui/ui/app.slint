@@ -113,6 +113,7 @@ import { PopupWindow } from "popup.slint";
 export { PopupWindow }
 import { HandoffWindow } from "handoff.slint";
 export { HandoffWindow }
+import { IconExportProof } from "icon_export_proof.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
@@ -306,6 +307,10 @@ export component AppWindow inherits Window {
     callback clear-finished;
     callback add-from-clipboard;
     callback dismiss-notice(string);
+
+    // Resolves the @cino-ui icon re-exports in this compilation unit.
+    // `if false` keeps the proof out of layout and off the shipping surface.
+    if false: IconExportProof {}
 
     // Absolute shell bounds keep view-specific layout hints from resizing the
     // native window during a redraw. Only the content inside this shell flexes.
