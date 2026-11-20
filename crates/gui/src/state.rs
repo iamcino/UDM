@@ -626,12 +626,23 @@ pub fn setup(
     ui.on_settings_saved(move || save_settings(&g));
     let g = gui.clone();
     ui.on_settings_reset(move || {
-        let defaults = Settings::default();
+        // Defaults must not wipe the sidebar flags from a snapshot that
+        // never contained them. The live engine settings are the source.
+        let defaults = settings_for_reset(&g.engine.settings());
         if let Some(ui) = g.ui.upgrade() {
             push_settings_to_ui(&ui, &defaults, g.update_layout.as_ref());
         }
         act(&g, || g.engine.update_settings(defaults.clone()));
         toast(&g, "defaults restored".into(), false);
+    });
+    let g = gui.clone();
+    ui.on_sidebar_section_toggled(move |section| {
+        let which = if section == 0 {
+            SidebarSection::Library
+        } else {
+            SidebarSection::Categories
+        };
+        apply_sidebar_toggle(&g, which);
     });
 
     // Wiring W2 (design section 2.2): the updater surface. The checkbox
@@ -2341,6 +2352,86 @@ fn update_add_preview(g: &Rc<Gui>) {
     ui.set_add_preview(SharedString::from(preview));
 }
 
+/// Which sidebar heading the user toggled. General is not collapsible.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SidebarSection {
+    Library,
+    Categories,
+}
+
+/// The two flags the sidebar renders. Kept as a pair so a failed save
+/// restores both, not only the one the click changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SidebarFlags {
+    library: bool,
+    categories: bool,
+}
+
+fn sidebar_flags(settings: &Settings) -> SidebarFlags {
+    SidebarFlags {
+        library: settings.sidebar_library_collapsed,
+        categories: settings.sidebar_categories_collapsed,
+    }
+}
+
+fn copy_sidebar_flags(from: &Settings, to: &mut Settings) {
+    to.sidebar_library_collapsed = from.sidebar_library_collapsed;
+    to.sidebar_categories_collapsed = from.sidebar_categories_collapsed;
+}
+
+/// Restore-defaults payload. Every other field returns to `Settings::default`;
+/// the collapse flags stay at whatever the engine currently has stored.
+fn settings_for_reset(live: &Settings) -> Settings {
+    let mut defaults = Settings::default();
+    copy_sidebar_flags(live, &mut defaults);
+    defaults
+}
+
+/// One heading click, applied to a copy of the live settings. Other fields,
+/// including the other section's flag, are unchanged.
+fn toggled_sidebar(current: &Settings, section: SidebarSection) -> Settings {
+    let mut next = current.clone();
+    match section {
+        SidebarSection::Library => {
+            next.sidebar_library_collapsed = !current.sidebar_library_collapsed;
+        }
+        SidebarSection::Categories => {
+            next.sidebar_categories_collapsed = !current.sidebar_categories_collapsed;
+        }
+    }
+    next
+}
+
+/// Flags the sidebar must show after an acknowledged save. `Err` means the
+/// disk write failed, so the pre-click snapshot wins.
+fn sidebar_after_save(before: SidebarFlags, saved: Result<SidebarFlags, ()>) -> SidebarFlags {
+    match saved {
+        Ok(flags) => flags,
+        Err(()) => before,
+    }
+}
+
+/// Persist one heading toggle through `Engine::save_settings` and paint the
+/// sidebar from the result. A failed write toasts the error and puts the
+/// previous flags back; the in-memory settings are left untouched by the
+/// engine on that path.
+fn apply_sidebar_toggle(g: &Rc<Gui>, section: SidebarSection) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let before_settings = g.engine.settings();
+    let before = sidebar_flags(&before_settings);
+    let next = toggled_sidebar(&before_settings, section);
+    let shown = match g.engine.save_settings(next) {
+        Ok(()) => sidebar_after_save(before, Ok(sidebar_flags(&g.engine.settings()))),
+        Err(error) => {
+            let shown = sidebar_after_save(before, Err(()));
+            toast(g, error.to_string(), true);
+            shown
+        }
+    };
+    ui.set_sidebar_library_collapsed(shown.library);
+    ui.set_sidebar_categories_collapsed(shown.categories);
+}
+
 fn save_settings(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let mut s = g.engine.settings();
@@ -2374,6 +2465,9 @@ fn save_settings(g: &Rc<Gui>) {
         5 => "trace".into(),
         _ => "info".into(),
     };
+    // The form has no collapse controls. Re-read the live flags so a Save
+    // cannot write an older snapshot over a toggle that already landed.
+    copy_sidebar_flags(&g.engine.settings(), &mut s);
     s.sanitize();
     match g.engine.update_settings(s.clone()) {
         Ok(()) => {
@@ -2960,6 +3054,8 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
         "trace" => 5,
         _ => 3,
     });
+    ui.set_sidebar_library_collapsed(s.sidebar_library_collapsed);
+    ui.set_sidebar_categories_collapsed(s.sidebar_categories_collapsed);
 }
 
 fn transport_from_index(i: i32) -> TransportPref {
@@ -3779,5 +3875,134 @@ mod resume_support_detail {
         let supported = detail_from(&snap(true, true), true);
         assert!(supported.ranges_observed);
         assert!(supported.accept_ranges);
+    }
+}
+
+/// Sidebar collapse: the heading click goes through `Engine::save_settings`,
+/// a reload matches, and a failed write puts the previous flags back.
+#[cfg(test)]
+mod sidebar_collapse_tests {
+    use super::{
+        settings_for_reset, sidebar_after_save, sidebar_flags, toggled_sidebar, SidebarFlags,
+        SidebarSection,
+    };
+    use usagi::config::Settings;
+
+    struct EngineDir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for EngineDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    fn fresh_dir() -> EngineDir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-sidebar-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or(0)
+        ));
+        EngineDir { root }
+    }
+
+    /// What the UI handler does, without a window: save, then choose the
+    /// flags the sidebar is allowed to show.
+    fn apply_toggle(
+        engine: &usagi::Engine,
+        section: SidebarSection,
+    ) -> (SidebarFlags, Result<(), String>) {
+        let before = sidebar_flags(&engine.settings());
+        let next = toggled_sidebar(&engine.settings(), section);
+        match engine.save_settings(next) {
+            Ok(()) => (
+                sidebar_after_save(before, Ok(sidebar_flags(&engine.settings()))),
+                Ok(()),
+            ),
+            Err(error) => (sidebar_after_save(before, Err(())), Err(error.to_string())),
+        }
+    }
+
+    #[test]
+    fn toggle_round_trip_matches_the_reloaded_settings() {
+        let dir = fresh_dir();
+        let expected = {
+            let engine = idle_engine(&dir.root);
+            let (shown, saved) = apply_toggle(&engine, SidebarSection::Library);
+            assert!(saved.is_ok());
+            assert!(shown.library);
+            assert!(!shown.categories);
+            assert_eq!(shown, sidebar_flags(&engine.settings()));
+            // The other section and an unrelated field stay put.
+            let again = toggled_sidebar(&engine.settings(), SidebarSection::Categories);
+            assert!(again.sidebar_library_collapsed);
+            assert!(again.sidebar_categories_collapsed);
+            assert_eq!(again.segments_per_task, engine.settings().segments_per_task);
+            engine.save_settings(again).unwrap();
+            let live = sidebar_flags(&engine.settings());
+            assert!(live.library && live.categories);
+            engine.shutdown();
+            live
+        };
+        let engine = idle_engine(&dir.root);
+        assert_eq!(sidebar_flags(&engine.settings()), expected);
+        engine.shutdown();
+    }
+
+    #[test]
+    fn failed_save_reverts_the_sidebar_and_leaves_disk_unchanged() {
+        let dir = fresh_dir();
+        let engine = idle_engine(&dir.root);
+        let (shown, saved) = apply_toggle(&engine, SidebarSection::Library);
+        assert!(saved.is_ok() && shown.library);
+        engine.store().fail_next_settings_saves(1);
+        let (reverted, failed) = apply_toggle(&engine, SidebarSection::Categories);
+        let message = failed.expect_err("injected failure");
+        assert!(
+            message.contains("injected settings save failure"),
+            "{message}"
+        );
+        assert!(reverted.library);
+        assert!(!reverted.categories);
+        assert_eq!(reverted, sidebar_flags(&engine.settings()));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn reset_keeps_sidebar_flags_and_restores_other_fields() {
+        let mut live = Settings::default();
+        live.sidebar_library_collapsed = true;
+        live.sidebar_categories_collapsed = false;
+        live.segments_per_task = 20;
+        let reset = settings_for_reset(&live);
+        assert!(reset.sidebar_library_collapsed);
+        assert!(!reset.sidebar_categories_collapsed);
+        assert_eq!(
+            reset.segments_per_task,
+            Settings::default().segments_per_task
+        );
+        assert_ne!(reset.segments_per_task, 20);
     }
 }
