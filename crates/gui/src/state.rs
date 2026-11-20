@@ -1956,6 +1956,8 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         checksum_verified,
         can_open_file: s.state == TaskState::Completed,
         can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
+        accept_ranges: s.accept_ranges,
+        ranges_observed: s.ranges_observed,
     }
 }
 
@@ -3182,6 +3184,8 @@ mod s2_render_tests {
             attempts: 0,
             segment_retry: None,
             verify_bps: 0.0,
+            accept_ranges: true,
+            ranges_observed: true,
         };
         ui.show().unwrap();
         ui.set_category_nav(ModelRc::new(VecModel::from(vec![
@@ -3720,5 +3724,60 @@ mod category_view_tests {
         assert!(row.error_text.contains("was not downloaded"));
         let vietnamese = notice_row(&notice, true);
         assert!(vietnamese.error_text.contains("chưa được tải"));
+    }
+}
+
+#[cfg(test)]
+mod resume_support_detail {
+    use super::{detail_from, TaskSnapshot};
+    use usagi::store::records::{TaskState, TransportSummary};
+
+    fn snap(accept_ranges: bool, ranges_observed: bool) -> TaskSnapshot {
+        TaskSnapshot {
+            id: 7,
+            url: "https://example.com/a.bin".into(),
+            filename: "a.bin".into(),
+            dest_dir: "C:/dl".into(),
+            state: TaskState::Paused,
+            state_label: "Paused".into(),
+            total_size: None,
+            received: 0,
+            fraction: None,
+            speed_bps: 0.0,
+            eta_secs: f64::INFINITY,
+            segments_done: 0,
+            segments_total: 1,
+            active_requests: 0,
+            error: None,
+            transport: None,
+            transport_summary: TransportSummary::Unknown,
+            paths: Vec::new(),
+            created_at: 0,
+            started_at: None,
+            finished_at: None,
+            final_path: "C:/dl/a.bin".into(),
+            expected_hash: None,
+            computed_hash: None,
+            attempts: 0,
+            segment_retry: None,
+            verify_bps: 0.0,
+            accept_ranges,
+            ranges_observed,
+        }
+    }
+
+    #[test]
+    fn detail_carries_the_three_range_states() {
+        let unknown = detail_from(&snap(false, false), false);
+        assert!(!unknown.ranges_observed);
+        assert!(!unknown.accept_ranges);
+
+        let unsupported = detail_from(&snap(false, true), false);
+        assert!(unsupported.ranges_observed);
+        assert!(!unsupported.accept_ranges);
+
+        let supported = detail_from(&snap(true, true), true);
+        assert!(supported.ranges_observed);
+        assert!(supported.accept_ranges);
     }
 }
