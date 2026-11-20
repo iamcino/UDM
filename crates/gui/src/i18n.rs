@@ -184,6 +184,7 @@ pub fn vi(key: &str) -> &str {
         "update checks enabled" => "Đã bật kiểm tra cập nhật",
         "update checks disabled" => "Đã tắt kiểm tra cập nhật",
         "BROWSER INTEGRATION" => "TÍCH HỢP TRÌNH DUYỆT",
+        "If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting." => "Nếu Chrome hiện hộp thoại Save As trước khi UDM nhận lượt tải, bạn có thể tắt 'Hỏi nơi lưu mỗi tệp trước khi tải xuống' trong phần cài đặt Tải xuống của Chrome. UDM không đọc và không thay đổi cài đặt này.",
         "Connect Chrome or Firefox so the browser can hand downloads to UDM. Registration writes a per-user browser key and nothing else; a connection starts only when a download is handed over." => "Kết nối Chrome hoặc Firefox để trình duyệt chuyển lượt tải cho UDM. Đăng ký chỉ ghi một khóa trình duyệt cho tài khoản người dùng; kết nối chỉ bắt đầu khi có lượt tải được chuyển qua.",
         "Dismiss" => "Ẩn đi",
         "Registration broken — toggle off and on again to repair." => "Đăng ký bị hỏng — tắt rồi bật lại để sửa.",
