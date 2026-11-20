@@ -2536,6 +2536,47 @@ mod tests {
         engine2.shutdown();
     }
 
+    /// Sidebar collapse flags go through the acknowledged settings write,
+    /// and a reload keeps every other field that was already stored.
+    #[test]
+    fn save_settings_persists_sidebar_collapse() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let engine = make_engine(dir.path());
+            let mut settings = engine.settings();
+            let before = settings.clone();
+            settings.sidebar_library_collapsed = true;
+            settings.sidebar_categories_collapsed = false;
+            engine.save_settings(settings).unwrap();
+            let live = engine.settings();
+            assert!(live.sidebar_library_collapsed);
+            assert!(!live.sidebar_categories_collapsed);
+            assert_eq!(live.theme, before.theme);
+            assert_eq!(live.segments_per_task, before.segments_per_task);
+            assert_eq!(live.language, before.language);
+            assert_eq!(live.close_to_tray, before.close_to_tray);
+            engine.shutdown();
+        }
+
+        {
+            let engine = make_engine(dir.path());
+            let loaded = engine.settings();
+            assert!(loaded.sidebar_library_collapsed);
+            assert!(!loaded.sidebar_categories_collapsed);
+            let mut settings = loaded.clone();
+            settings.sidebar_library_collapsed = false;
+            settings.sidebar_categories_collapsed = true;
+            engine.save_settings(settings).unwrap();
+            engine.shutdown();
+        }
+
+        let engine = make_engine(dir.path());
+        let loaded = engine.settings();
+        assert!(!loaded.sidebar_library_collapsed);
+        assert!(loaded.sidebar_categories_collapsed);
+        engine.shutdown();
+    }
+
     /// Resume Support is Unknown until a probe or a transfer writes it.
     /// `accept_ranges == false` on a new task is the default, not "no".
     #[test]
