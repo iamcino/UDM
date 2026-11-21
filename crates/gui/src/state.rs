@@ -3410,29 +3410,156 @@ pub fn shell_open(path: &std::path::Path, select: bool) {
     }
 }
 
-#[cfg(all(test, windows))]
-mod s2_render_tests {
-    use super::*;
-    use slint::platform::{
-        software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
-        Platform, WindowAdapter,
-    };
-    use usagi::store::records::{TransportKind, TransportSummary};
+/// Headless Slint platform for GUI tests. Each test thread installs its
+/// own context: the context slot is thread-local. `set_platform` also
+/// stores the proxy from that call in a process-wide cell, and a proxy
+/// there makes every other thread fail component creation ("initialized
+/// in another thread"). `spawn_local` asks for a proxy again later, so
+/// the install call returns none and the thread-local flag still gates
+/// the later ask. Each component gets its own software window.
+#[cfg(test)]
+pub(crate) mod test_platform {
+    use std::cell::Cell;
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
-    struct Headless(Rc<MinimalSoftwareWindow>);
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::platform::{EventLoopProxy, Platform, WindowAdapter};
+
+    thread_local! {
+        static LATEST: RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { RefCell::new(None) };
+        static PROXY: Cell<bool> = const { Cell::new(true) };
+        static INSTALLING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    struct Headless;
+
     impl Platform for Headless {
         fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-            Ok(self.0.clone())
+            let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+            LATEST.with(|slot| *slot.borrow_mut() = Some(window.clone()));
+            Ok(window)
+        }
+
+        fn new_event_loop_proxy(&self) -> Option<Box<dyn EventLoopProxy>> {
+            if INSTALLING.with(|flag| flag.get()) {
+                return None;
+            }
+            if PROXY.with(|flag| flag.get()) {
+                Some(Box::new(DropWake))
+            } else {
+                None
+            }
         }
     }
+
+    /// Accepts the wake `spawn_local` sends and does not run it here.
+    /// Running it inline re-enters the future on this stack. The real
+    /// winit backend queues the same wake onto the event loop.
+    struct DropWake;
+
+    impl EventLoopProxy for DropWake {
+        fn quit_event_loop(&self) -> Result<(), slint::EventLoopError> {
+            Ok(())
+        }
+
+        fn invoke_from_event_loop(
+            &self,
+            _event: Box<dyn FnOnce() + Send>,
+        ) -> Result<(), slint::EventLoopError> {
+            Ok(())
+        }
+    }
+
+    pub fn install() {
+        INSTALLING.with(|flag| flag.set(true));
+        let result = slint::platform::set_platform(Box::new(Headless));
+        INSTALLING.with(|flag| flag.set(false));
+        // Already set on this thread. Another thread's context does not
+        // occupy this slot, so a second thread still installs its own.
+        let _ = result;
+    }
+
+    pub fn latest_window() -> Rc<MinimalSoftwareWindow> {
+        LATEST.with(|slot| {
+            slot.borrow()
+                .clone()
+                .expect("a component created a window on this thread")
+        })
+    }
+
+    /// `false` makes `slint::spawn_local` fail, which is what happens
+    /// when no event-loop proxy exists yet.
+    pub fn set_event_loop_proxy(enabled: bool) {
+        PROXY.with(|flag| flag.set(enabled));
+    }
+}
+
+/// A `Gui` with no main window, for handoff tests. The dialog builds
+/// its own component. No tray and no registry calls.
+#[cfg(test)]
+pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>>) -> Rc<Gui> {
+    let tasks = Rc::new(VecModel::<TaskRow>::default());
+    let endpoints = Rc::new(VecModel::<EndpointRow>::default());
+    let category_nav = Rc::new(VecModel::<CategoryNav>::default());
+    Rc::new(Gui {
+        engine: engine.clone(),
+        tasks,
+        selected: RefCell::new(BTreeSet::new()),
+        anchor: RefCell::new(None),
+        focused: RefCell::new(None),
+        tray: RefCell::new(None),
+        endpoints,
+        ui: Weak::default(),
+        slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
+        toast_until: RefCell::new(Instant::now()),
+        add_dir_explicit: RefCell::new(false),
+        tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
+        tray_summary_key: RefCell::new(String::new()),
+        minimized_seen: RefCell::new(false),
+        was_minimized: RefCell::new(false),
+        repaint_pulses: RefCell::new(0),
+        popup: RefCell::new(None),
+        popup_open: RefCell::new(false),
+        popup_area: RefCell::new(None),
+        handoff: RefCell::new(handoff),
+        handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
+        detail: RefCell::new(crate::detail_window::DetailSession::default()),
+        paths: engine.paths().clone(),
+        browser_broken: RefCell::new(Vec::new()),
+        browser_refresh_at: RefCell::new(Instant::now()),
+        update_layout: None,
+        update_check_running: Arc::new(AtomicBool::new(false)),
+        relaunch_after_apply: Arc::new(AtomicBool::new(false)),
+        update_schedule: RefCell::new(UpdateSchedule::new(Instant::now())),
+        was_check_running: RefCell::new(false),
+        update_offered: Arc::new(std::sync::Mutex::new(None)),
+        update_apply_running: Arc::new(AtomicBool::new(false)),
+        category_nav,
+        category_cache: RefCell::new(CategoryCache::new()),
+        notice_dismissed: RefCell::new(BTreeSet::new()),
+        notice_cache: RefCell::new(Vec::new()),
+        notice_polled_at: RefCell::new(
+            Instant::now()
+                .checked_sub(NOTICE_POLL)
+                .unwrap_or_else(Instant::now),
+        ),
+    })
+}
+
+#[cfg(all(test, windows))]
+mod s2_render_tests {
+    use super::test_platform;
+    use super::*;
+    use usagi::store::records::{TransportKind, TransportSummary};
 
     // Exercise the real row/detail bindings and software renderer at the minimum
     // width: family history must not silently elide the second family.
     #[test]
     fn s2_mixed_family_detail_headless_render() {
-        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        slint::platform::set_platform(Box::new(Headless(window.clone()))).unwrap();
+        test_platform::install();
         let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
         ui.global::<crate::I18n>().on_translate(|key, language| {
             if language == 1 {
                 crate::i18n::vi(key.as_str()).into()
