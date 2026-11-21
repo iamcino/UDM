@@ -868,7 +868,12 @@ pub fn tick(g: &Rc<Gui>) {
     }
     drain_probe(g);
     refresh_lock(g);
-    match tick_action(g.handoff_ui.borrow().open.is_some()) {
+    // The scrutinee borrow lives until the match ends. OpenNext stores
+    // the dialog window with a second borrow of this RefCell; holding
+    // the first one panics at that store (U8: no dialog while running,
+    // and a silent exit when setup presents Prepared rows).
+    let action = tick_action(g.handoff_ui.borrow().open.is_some());
+    match action {
         TickAction::OpenNext => open_next(g),
         TickAction::Refresh => {
             // The result is fixed. Calling it here keeps the refresh
@@ -1110,7 +1115,18 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
                 monitor = ?source,
                 "handoff: native window not ready; one presentation continuation armed"
             );
-            defer_first_show(g, caller, tx, source, target);
+            if !defer_first_show(g, caller.clone(), tx.clone(), source, target) {
+                // Startup refresh runs before the event loop can queue
+                // the continuation. Leave the head unopened so the first
+                // timer tick presents it once, instead of arming a
+                // continuation that will never run.
+                tracing::info!(
+                    caller,
+                    tx,
+                    "handoff: presentation deferred until the event loop can schedule it"
+                );
+                retract_unpresented(g, &caller, &tx);
+            }
         }
         FirstShow::NotNow => {}
     }
@@ -1193,21 +1209,42 @@ pub(crate) fn apply_placement(
 /// The one deferred presentation. It is not the 150 ms poll: it waits
 /// until this window's winit handle exists, then focuses at most once,
 /// and only if that queue head is still the open row.
+fn retract_unpresented(g: &Gui, caller: &str, tx: &str) {
+    let window = {
+        let mut ui = g.handoff_ui.borrow_mut();
+        let current = ui
+            .open
+            .as_ref()
+            .is_some_and(|open| open.caller == caller && open.tx == tx);
+        if !current {
+            return;
+        }
+        ui.open = None;
+        disarm_continuation(&mut ui.first_show, caller, tx);
+        ui.window.as_ref().map(Rc::clone)
+    };
+    if let Some(window) = window {
+        let _ = window.hide();
+    }
+}
+
+/// Returns false when the continuation could not be queued. The caller
+/// puts the head back; a later tick presents it.
 fn defer_first_show(
     g: &Rc<Gui>,
     caller: String,
     tx: String,
     source: MonitorSource,
     target: MonitorSnap,
-) {
+) -> bool {
     let Some(window) = window(g) else {
-        return;
+        return false;
     };
     let weak = window.as_weak();
     let gui = Rc::downgrade(g);
     let caller_log = caller.clone();
     let tx_log = tx.clone();
-    if let Err(error) = slint::spawn_local(async move {
+    let scheduled = slint::spawn_local(async move {
         let Some(window) = weak.upgrade() else {
             return;
         };
@@ -1248,13 +1285,18 @@ fn defer_first_show(
             // do not arm another wait.
             raise_handoff_window_unsettled(&window, source, &target);
         }
-    }) {
-        tracing::error!(
-            %error,
-            caller = caller_log,
-            tx = tx_log,
-            "handoff: the one presentation continuation was not scheduled"
-        );
+    });
+    match scheduled {
+        Ok(_) => true,
+        Err(error) => {
+            tracing::error!(
+                %error,
+                caller = caller_log,
+                tx = tx_log,
+                "handoff: the one presentation continuation was not scheduled"
+            );
+            false
+        }
     }
 }
 
@@ -2875,5 +2917,244 @@ mod tests {
             decide_continuation(&mut gate, "chrome", "new"),
             FirstShow::NotNow
         );
+    }
+
+    const CALLER: &str = "chrome:test-ext";
+
+    fn handoff_engine(name: &str) -> (std::path::PathBuf, std::sync::Arc<usagi::Engine>) {
+        let root = std::env::temp_dir().join(format!(
+            "udm-s6-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        std::fs::create_dir_all(root.join("handoff")).unwrap();
+        std::fs::create_dir_all(root.join("tmp")).unwrap();
+        std::fs::write(
+            root.join("handoff").join("callers.json"),
+            format!(r#"{{"callers":["{CALLER}"]}}"#),
+        )
+        .unwrap();
+        let paths = usagi::Paths {
+            root: root.clone(),
+            db_file: root.join("test.redb"),
+            log_file: root.join("logs").join("test.log"),
+            temp_dir: root.join("tmp"),
+            default_download_dir: root.join("downloads"),
+            portable: true,
+            exe_dir: Some(root.clone()),
+        };
+        let engine = usagi::EngineBuilder::new()
+            .paths(paths)
+            .idle(true)
+            .build()
+            .unwrap();
+        let mut settings = engine.settings();
+        settings.connect_timeout_secs = 3;
+        engine.update_settings(settings).unwrap();
+        (root, std::sync::Arc::new(engine))
+    }
+
+    fn stored_record(
+        tx: &str,
+        state: HandoffState,
+        at: i64,
+        expires: i64,
+        url: &str,
+        size: u64,
+    ) -> usagi::handoff::HandoffRecord {
+        let mut intent = intent(url, None, Some(size));
+        intent.validate_and_normalize().unwrap();
+        usagi::handoff::HandoffRecord {
+            tx: tx.to_string(),
+            caller: CALLER.to_string(),
+            fingerprint: Some(intent.fingerprint()),
+            intent: Some(intent),
+            state,
+            created_at_ms: at,
+            expires_at_ms: Some(expires),
+            transition_at_ms: at,
+            disposition: usagi::handoff::BrowserDisposition::CancelledForHandoff,
+            engine_task_id: None,
+            association_pending: false,
+            outcome: if state == HandoffState::Expired {
+                Some("lease expired before commit".to_string())
+            } else {
+                None
+            },
+            decision: None,
+            materialize_error: None,
+        }
+    }
+
+    fn open_journal(
+        engine: &std::sync::Arc<usagi::Engine>,
+        records: Vec<usagi::handoff::HandoffRecord>,
+    ) -> std::sync::Arc<usagi::handoff::Coordinator> {
+        std::sync::Arc::new(
+            usagi::handoff::Coordinator::open(
+                Box::new(usagi::handoff::MemoryStore::with_records(records)),
+                std::sync::Arc::new(usagi::handoff::EngineAdapter::new(engine.clone())),
+                std::sync::Arc::new(usagi::handoff::SystemClock),
+                usagi::handoff::CoordinatorConfig {
+                    lease: std::time::Duration::from_secs(600),
+                    allowed_callers: vec![CALLER.to_string()],
+                    require_decision: true,
+                },
+            )
+            .unwrap(),
+        )
+    }
+
+    fn discover_and_tick(g: &Rc<Gui>) {
+        reload_discovery(g);
+        tick(g);
+    }
+
+    fn open_tx(g: &Gui) -> Option<String> {
+        g.handoff_ui
+            .borrow()
+            .open
+            .as_ref()
+            .map(|row| row.tx.clone())
+    }
+
+    /// The dialog callbacks own an `Rc<Gui>`, and `Gui` owns the window.
+    /// Drop the window before the test `Rc` so the cycle does not keep a
+    /// component alive into the next test.
+    struct ReleaseDialog<'a>(&'a Gui);
+
+    impl Drop for ReleaseDialog<'_> {
+        fn drop(&mut self) {
+            self.0.handoff_ui.borrow_mut().window = None;
+            crate::state::test_platform::set_event_loop_proxy(true);
+        }
+    }
+
+    /// Prepared rows already in the journal, including two song.mp3 rows
+    /// that share a fingerprint and one prepared row that is already past
+    /// its deadline. Opening the coordinator expires the deadline. The
+    /// first presentable head is the still-live song, not the old row.
+    #[test]
+    fn boot_with_prepared_rows_presents_the_queue_head() {
+        crate::state::test_platform::install();
+        let (root, engine) = handoff_engine("boot");
+        let now = usagi::util::now_millis();
+        let records = vec![
+            stored_record(
+                "song-old",
+                HandoffState::Expired,
+                now - 100_000,
+                now - 90_000,
+                "http://127.0.0.1:1/song.mp3",
+                3_000_011,
+            ),
+            stored_record(
+                "song-due",
+                HandoffState::Prepared,
+                now - 50_000,
+                now - 1_000,
+                "http://127.0.0.1:1/song-due.mp3",
+                3_000_011,
+            ),
+            stored_record(
+                "song-live",
+                HandoffState::Prepared,
+                now - 20_000,
+                now + 600_000,
+                "http://127.0.0.1:1/song.mp3",
+                3_000_011,
+            ),
+            stored_record(
+                "movie-live",
+                HandoffState::Prepared,
+                now - 10_000,
+                now + 600_000,
+                "http://127.0.0.1:1/movie.mp4",
+                4_000_011,
+            ),
+        ];
+        assert_eq!(
+            records[0].fingerprint, records[2].fingerprint,
+            "the expired and prepared song rows share a fingerprint"
+        );
+        assert_ne!(records[2].fingerprint, records[3].fingerprint);
+        let coordinator = open_journal(&engine, records);
+        assert_eq!(
+            coordinator.query(CALLER, "song-due").unwrap().status,
+            HandoffStatus::Expired,
+            "a prepared row past its deadline expires when the coordinator opens"
+        );
+        let discovered = coordinator.discovery(CALLER).unwrap();
+        assert!(
+            discovered.iter().all(|entry| entry.tx != "song-old"),
+            "a row that was already expired in the journal is not rediscovered"
+        );
+        let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        crate::state::test_platform::set_event_loop_proxy(false);
+        discover_and_tick(&g);
+        assert!(
+            open_tx(&g).is_none(),
+            "when the presentation cannot be scheduled the head stays unopened"
+        );
+        crate::state::test_platform::set_event_loop_proxy(true);
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("song-live"));
+        assert!(g.handoff_ui.borrow().window.is_some());
+        let gate = {
+            let ui = g.handoff_ui.borrow();
+            (ui.first_show.done.clone(), ui.first_show.armed.clone())
+        };
+        tick(&g);
+        let gate_after = {
+            let ui = g.handoff_ui.borrow();
+            (ui.first_show.done.clone(), ui.first_show.armed.clone())
+        };
+        assert_eq!(gate, gate_after, "a refresh does not present the head again");
+        assert_eq!(open_tx(&g).as_deref(), Some("song-live"));
+        submit(&g, true);
+        assert_eq!(
+            coordinator.query(CALLER, "song-live").unwrap().status,
+            HandoffStatus::Committed
+        );
+        assert_eq!(open_tx(&g).as_deref(), Some("movie-live"));
+        assert!(request_close(&g));
+        assert_eq!(
+            coordinator.query(CALLER, "movie-live").unwrap().status,
+            HandoffStatus::Discarded
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The app is already up and the queue is empty. A prepare that
+    /// lands in the store is presented on the next discovery pass.
+    #[test]
+    fn live_prepare_presents_the_dialog() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("live");
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        discover_and_tick(&g);
+        assert!(open_tx(&g).is_none());
+        assert!(g.handoff_ui.borrow().window.is_none());
+        let mut intent = intent("http://127.0.0.1:1/report.pdf", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        let reply = coordinator
+            .prepare(CALLER, "tx-live", intent, true)
+            .unwrap();
+        assert_eq!(reply.status, HandoffStatus::Prepared);
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
+        assert!(g.handoff_ui.borrow().window.is_some());
+        tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }
