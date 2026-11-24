@@ -881,10 +881,50 @@ fn fetch_pair(
 /// drive the gate with fixture outcomes; production passes
 /// [`http::verify_file_signature`]. On success the staging directory
 /// holds the verified tree.
+fn firefox_archive_name(version: &str) -> String {
+    format!("extension/udm-extension-firefox-{version}.zip")
+}
+
+/// A direct `extension/udm-extension-firefox-*.zip` member, not a nested path.
+fn is_firefox_archive(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("extension/udm-extension-firefox-") else {
+        return false;
+    };
+    let Some(version) = rest.strip_suffix(".zip") else {
+        return false;
+    };
+    !version.is_empty() && !version.contains('/')
+}
+
+/// Three root executables, one regular root `udm.portable`, and exactly
+/// one Firefox archive named for `version`. Checked before anything is
+/// written, and before the swap.
+fn require_payload(members: &[ZipMember], version: &str) -> std::result::Result<(), Failure> {
+    let names: Vec<&str> = members.iter().map(|member| member.name.as_str()).collect();
+    if names.iter().filter(|name| **name == "udm.portable").count() != 1 {
+        return Err(Failure::Mismatch);
+    }
+    let expected = firefox_archive_name(version);
+    let firefox: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|name| is_firefox_archive(name))
+        .collect();
+    if firefox.len() != 1 || firefox[0] != expected {
+        return Err(Failure::Mismatch);
+    }
+    for exe in PAYLOAD_EXES {
+        if !names.contains(&exe) {
+            return Err(Failure::Mismatch);
+        }
+    }
+    Ok(())
+}
+
 fn accept_and_stage(
     zip: &[u8],
     sidecar: &[u8],
-    _version: &str,
+    version: &str,
     layout: &InstallLayout,
     verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
 ) -> std::result::Result<PathBuf, Failure> {
@@ -893,6 +933,7 @@ fn accept_and_stage(
         return Err(Failure::Mismatch);
     }
     let members = read_zip(zip).map_err(|_| Failure::Mismatch)?;
+    require_payload(&members, version)?;
     let staging = layout.staging_dir();
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging).map_err(|e| Failure::Install(Error::new(e.to_string())))?;
@@ -2162,7 +2203,7 @@ mod tests {
     }
 
     fn pair_for(version: &str) -> (Vec<u8>, Vec<u8>) {
-        let zip = full_zip();
+        let zip = payload_zip(version);
         let side = format!("{}  {}\n", sha256_hex(&zip), zip_name(version)).into_bytes();
         (zip, side)
     }
@@ -2408,14 +2449,21 @@ mod tests {
         format!("{}  {}\n", sha256_hex(zip), zip_name(version)).into_bytes()
     }
 
-    fn full_zip() -> Vec<u8> {
+    fn payload_zip(version: &str) -> Vec<u8> {
+        let firefox = firefox_archive_name(version);
         build_zip(&[
             ("udm.exe", b"MZ-new-gui"),
             ("udm-cli.exe", b"MZ-new-cli"),
             ("udm-host.exe", b"MZ-new-host"),
+            ("udm.portable", b"portable"),
+            (firefox.as_str(), b"PK-firefox"),
             ("extension/chrome/handoff.js", b"// handoff"),
             ("README.txt", b"readme"),
         ])
+    }
+
+    fn full_zip() -> Vec<u8> {
+        payload_zip("9.9.9")
     }
 
     #[test]
@@ -2472,6 +2520,11 @@ mod tests {
             std::fs::read(staging.join("extension/chrome/handoff.js")).unwrap(),
             b"// handoff"
         );
+        assert_eq!(std::fs::read(staging.join("udm.portable")).unwrap(), b"portable");
+        assert_eq!(
+            std::fs::read(staging.join(firefox_archive_name("9.9.9"))).unwrap(),
+            b"PK-firefox"
+        );
     }
 
     #[test]
@@ -2516,6 +2569,84 @@ mod tests {
             ("udm-cli.exe", b"MZ"),
             ("udm-host.exe", b"MZ"),
             ("extension\\chrome\\handoff.js", b"x"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // Three executables, but no portable marker and no Firefox archive.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // Marker present, Firefox archive named for a different version.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            ("extension/udm-extension-firefox-0.3.2.zip", b"PK"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // The target archive plus a second matching Firefox archive.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            ("extension/udm-extension-firefox-9.9.9.zip", b"PK"),
+            ("extension/udm-extension-firefox-0.3.2.zip", b"PK-old"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // Marker not at the root.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("sub/udm.portable", b"portable"),
+            ("extension/udm-extension-firefox-9.9.9.zip", b"PK"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // A payload that otherwise qualifies, with a duplicate member and an unsafe path.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            ("extension/udm-extension-firefox-9.9.9.zip", b"PK"),
+            ("extension/udm-extension-firefox-9.9.9.zip", b"PK2"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            ("extension/udm-extension-firefox-9.9.9.zip", b"PK"),
+            ("../evil.txt", b"x"),
         ]);
         let sums = sums_for(&zip, "9.9.9");
         assert_eq!(
@@ -2596,12 +2727,16 @@ mod tests {
 
     /// Real-artifact gate evidence, run on demand against a shipped
     /// signed exe: `UDM_TEST_SIGNED_EXE=<path to shipped udm.exe>`.
+    /// `udm-cli.exe` and `udm-host.exe` beside it are used when present.
+    /// A byte-flipped executable with a recomputed sidecar must fail the
+    /// signature gate, not the checksum.
     #[cfg(windows)]
     #[test]
     fn real_artifact_signed_accepts_and_tampered_rejects() {
         let Ok(path) = std::env::var("UDM_TEST_SIGNED_EXE") else {
             return;
         };
+        let path = PathBuf::from(path);
         let dir = tempfile::tempdir().unwrap();
         let good = dir.path().join("good.exe");
         std::fs::copy(&path, &good).unwrap();
@@ -2613,6 +2748,46 @@ mod tests {
         std::fs::write(&bad, &bytes).unwrap();
         assert_eq!(
             http::verify_file_signature(&bad).unwrap_err(),
+            Failure::Signature
+        );
+
+        let parent = path.parent().unwrap();
+        let gui = std::fs::read(&path).unwrap();
+        let cli = std::fs::read(parent.join("udm-cli.exe")).unwrap_or_else(|_| gui.clone());
+        let host = std::fs::read(parent.join("udm-host.exe")).unwrap_or_else(|_| gui.clone());
+        let firefox = firefox_archive_name("9.9.9");
+        let zip = build_zip(&[
+            ("udm.exe", &gui),
+            ("udm-cli.exe", &cli),
+            ("udm-host.exe", &host),
+            ("udm.portable", b"portable"),
+            (firefox.as_str(), b"PK-firefox"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        let install = dir.path().join("install");
+        std::fs::create_dir_all(&install).unwrap();
+        let layout = InstallLayout::new(&install);
+        accept_and_stage(&zip, &sums, "9.9.9", &layout, &http::verify_file_signature).unwrap();
+
+        let mut tampered = gui.clone();
+        tampered[mid] ^= 0x01;
+        let bad_zip = build_zip(&[
+            ("udm.exe", tampered.as_slice()),
+            ("udm-cli.exe", &cli),
+            ("udm-host.exe", &host),
+            ("udm.portable", b"portable"),
+            (firefox.as_str(), b"PK-firefox"),
+        ]);
+        let bad_sums = sums_for(&bad_zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(
+                &bad_zip,
+                &bad_sums,
+                "9.9.9",
+                &layout,
+                &http::verify_file_signature
+            )
+            .unwrap_err(),
             Failure::Signature
         );
     }
