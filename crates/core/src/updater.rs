@@ -28,14 +28,17 @@
 //! certificate expires). Anything else fails closed. A tampered zip
 //! served with recomputed sums still faces the signature check.
 //!
-//! The swap follows Yeager's rename pattern per file: the staged file
-//! takes the target's place after the current file steps aside to a
-//! `.old` sibling; any failure rolls the swapped files back. The `.old`
-//! files and the staging directory are deleted on the next start
-//! ([`finish_previous_update`]).
+//! Each executable is written under a fresh staging name and that
+//! handle stays open through signature verification and a handle-based
+//! rename into place, so the file checked is the file installed. The
+//! current file steps aside to a `.old` sibling first. Any failure
+//! rolls the swapped files back and says so when that rollback itself
+//! fails. `.old` files, inactive staging directories, and stale Firefox
+//! archives are deleted on the next start ([`finish_previous_update`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Mutex;
 
 use crate::VERSION;
 
@@ -546,9 +549,16 @@ pub fn apply_choice(found: &Latest) -> ApplyChoice {
 // Install layout, checks flag, check outcome
 // ---------------------------------------------------------------------------
 
-/// Staging directory on the install base: a verified payload waits here
-/// between the acceptance gate and the swap. It is not the live install.
-pub const STAGING_DIR: &str = "update-staging";
+/// Prefix of one apply's staging directory. The rest of the name is an
+/// unpredictable hex suffix created for that attempt, so a later apply
+/// cannot reuse a directory a previous attempt still has open.
+pub const STAGING_DIR_PREFIX: &str = "update-staging-";
+
+/// How many times startup cleanup retries a locked `.old` file, and the
+/// pause between those tries. A file still locked after this is kept
+/// for the next start.
+pub const CLEANUP_ATTEMPTS: u32 = 120;
+pub const CLEANUP_DELAY_MS: u64 = 500;
 
 /// File on the install base whose content resolves the checks state:
 /// absent means ON (the default), trimmed content `off` means OFF (a
@@ -576,11 +586,6 @@ impl InstallLayout {
     /// The install directory.
     pub fn base(&self) -> &Path {
         &self.base
-    }
-
-    /// Where a verified payload is staged before the swap.
-    pub fn staging_dir(&self) -> PathBuf {
-        self.base.join(STAGING_DIR)
     }
 
     fn flag_path(&self) -> PathBuf {
@@ -758,10 +763,10 @@ pub enum Failure {
     /// API error.
     #[error("the downloaded build is not signed with the pinned key")]
     Signature,
-    /// The verified build could not be put in place (the previous
-    /// build was restored).
-    #[error("install failed: {0}")]
-    Install(Error),
+    /// The verified build could not be put in place. `restored` is
+    /// false when putting the previous files back also failed.
+    #[error("install failed: {detail}")]
+    Install { detail: String, restored: bool },
 }
 
 impl Failure {
@@ -779,9 +784,17 @@ impl Failure {
                 "The downloaded build is not signed with the pinned key; it was discarded and nothing was installed."
                     .to_owned()
             }
-            Failure::Install(e) => format!(
-                "The update could not be installed ({e}); the previous build is still in place."
-            ),
+            Failure::Install { detail, restored } => {
+                if *restored {
+                    format!(
+                        "The update could not be installed ({detail}); the previous build is still in place."
+                    )
+                } else {
+                    format!(
+                        "The update could not be installed ({detail}); restoring the previous build failed."
+                    )
+                }
+            }
         }
     }
 }
@@ -921,23 +934,350 @@ fn require_payload(members: &[ZipMember], version: &str) -> std::result::Result<
     Ok(())
 }
 
+fn install_err(detail: impl Into<String>, restored: bool) -> Failure {
+    Failure::Install {
+        detail: detail.into(),
+        restored,
+    }
+}
+
+fn active_staging() -> &'static Mutex<Vec<PathBuf>> {
+    static ACTIVE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    &ACTIVE
+}
+
+/// Same-process apply and cleanup share this lock. Cleanup cannot
+/// delete a tree an apply still has open, and it is not held across a
+/// verify callback.
+fn update_lock() -> &'static Mutex<()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    &LOCK
+}
+
+fn forget_active(path: &Path) {
+    active_staging()
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .retain(|active| active != path);
+}
+
+fn release_staging(path: &Path) {
+    forget_active(path);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn is_staging_name(name: &std::ffi::OsStr) -> bool {
+    let Some(text) = name.to_str() else {
+        return false;
+    };
+    let Some(rest) = text.strip_prefix(STAGING_DIR_PREFIX) else {
+        return false;
+    };
+    !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+#[cfg(test)]
+fn staging_present(base: &Path) -> bool {
+    std::fs::read_dir(base)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| is_staging_name(&entry.file_name()))
+}
+
+/// A directory this apply created and still owns. The name is not
+/// reusable: exclusive `create_dir`, and cleanup skips paths in the
+/// active set.
+fn create_staging(base: &Path) -> std::io::Result<PathBuf> {
+    let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
+    let rng = ring::rand::SystemRandom::new();
+    for _ in 0..8 {
+        let mut bytes = [0u8; 16];
+        ring::rand::SecureRandom::fill(&rng, &mut bytes)
+            .map_err(|_| std::io::Error::other("rng"))?;
+        let name: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        let path = base.join(format!("{STAGING_DIR_PREFIX}{name}"));
+        match std::fs::create_dir(&path) {
+            Ok(()) => {
+                active_staging()
+                    .lock()
+                    .unwrap_or_else(|err| err.into_inner())
+                    .push(path.clone());
+                return Ok(path);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(err),
+        }
+    }
+    Err(std::io::Error::other(
+        "could not create a staging directory",
+    ))
+}
+
+/// One payload executable, kept open from the write through the rename.
+#[derive(Debug)]
+struct HeldExe {
+    path: PathBuf,
+    #[cfg(windows)]
+    handle: windows_sys::Win32::Foundation::HANDLE,
+}
+
+#[cfg(windows)]
+impl Drop for HeldExe {
+    fn drop(&mut self) {
+        winfile::close(self.handle);
+    }
+}
+
+#[derive(Debug)]
+struct StagedTree {
+    dir: PathBuf,
+    exes: Vec<HeldExe>,
+}
+
+impl StagedTree {
+    #[cfg(test)]
+    fn dir(&self) -> &Path {
+        &self.dir
+    }
+}
+
+impl Drop for StagedTree {
+    fn drop(&mut self) {
+        self.exes.clear();
+        release_staging(&self.dir);
+    }
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod winfile {
+    use super::{HeldExe, Path};
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FileRenameInfo, FlushFileBuffers, SetFileInformationByHandle,
+        SetFilePointerEx, WriteFile, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, FILE_BEGIN,
+        FILE_RENAME_INFO, FILE_SHARE_READ,
+    };
+    #[cfg(test)]
+    use windows_sys::Win32::Storage::FileSystem::{
+        DeleteFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_SHARE_DELETE,
+        FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+
+    const DELETE_ACCESS: u32 = 0x0001_0000;
+
+    fn wide_path(path: &Path) -> Vec<u16> {
+        let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+        wide.push(0);
+        wide
+    }
+
+    pub(super) fn close(handle: HANDLE) {
+        unsafe {
+            CloseHandle(handle);
+        }
+    }
+
+    pub(super) fn write_held(path: &Path, bytes: &[u8]) -> std::io::Result<HeldExe> {
+        let wide = wide_path(path);
+        let handle = unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE | DELETE_ACCESS,
+                FILE_SHARE_READ,
+                std::ptr::null(),
+                CREATE_NEW,
+                FILE_ATTRIBUTE_NORMAL,
+                0,
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            return Err(std::io::Error::last_os_error());
+        }
+        let mut offset = 0usize;
+        while offset < bytes.len() {
+            let chunk = (bytes.len() - offset).min(1 << 20);
+            let mut written = 0u32;
+            let ok = unsafe {
+                WriteFile(
+                    handle,
+                    bytes[offset..].as_ptr(),
+                    chunk as u32,
+                    &mut written,
+                    std::ptr::null_mut(),
+                )
+            };
+            if ok == 0 || written == 0 {
+                close(handle);
+                return Err(std::io::Error::last_os_error());
+            }
+            offset += written as usize;
+        }
+        let rewound = unsafe { SetFilePointerEx(handle, 0, std::ptr::null_mut(), FILE_BEGIN) };
+        if rewound == 0 || unsafe { FlushFileBuffers(handle) } == 0 {
+            close(handle);
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(HeldExe {
+            path: path.to_path_buf(),
+            handle,
+        })
+    }
+
+    pub(super) fn rename_by_handle(handle: HANDLE, target: &Path) -> std::io::Result<()> {
+        let absolute = std::path::absolute(target)?;
+        let wide = wide_path(&absolute);
+        let name_bytes = (wide.len() - 1) * std::mem::size_of::<u16>();
+        let size = std::mem::size_of::<FILE_RENAME_INFO>()
+            + wide.len().saturating_sub(1) * std::mem::size_of::<u16>();
+        let mut raw = vec![0u64; size.div_ceil(8)];
+        unsafe {
+            let info = raw.as_mut_ptr() as *mut FILE_RENAME_INFO;
+            (*info).Anonymous.ReplaceIfExists = 0;
+            (*info).RootDirectory = 0;
+            (*info).FileNameLength = name_bytes as u32;
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), (*info).FileName.as_mut_ptr(), wide.len());
+            let ok = SetFileInformationByHandle(
+                handle,
+                FileRenameInfo,
+                raw.as_ptr() as *const _,
+                size as u32,
+            );
+            if ok == 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn file_index(handle: HANDLE) -> std::io::Result<(u32, u32)> {
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        let ok = unsafe { GetFileInformationByHandle(handle, &mut info) };
+        if ok == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok((info.nFileIndexHigh, info.nFileIndexLow))
+    }
+
+    #[cfg(test)]
+    pub(super) fn indexes_match(handle: HANDLE, path: &Path) -> std::io::Result<bool> {
+        let held = file_index(handle)?;
+        let units = wide_path(path);
+        let opened = unsafe {
+            CreateFileW(
+                units.as_ptr(),
+                GENERIC_READ,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                0,
+            )
+        };
+        if opened == INVALID_HANDLE_VALUE {
+            return Err(std::io::Error::last_os_error());
+        }
+        let opened_index = file_index(opened);
+        close(opened);
+        Ok(opened_index? == held)
+    }
+
+    #[cfg(test)]
+    pub(super) fn write_denied(path: &Path) -> bool {
+        let units = wide_path(path);
+        let handle = unsafe {
+            CreateFileW(
+                units.as_ptr(),
+                GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                0,
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            return true;
+        }
+        close(handle);
+        false
+    }
+
+    #[cfg(test)]
+    pub(super) fn delete_denied(path: &Path) -> bool {
+        let units = wide_path(path);
+        unsafe { DeleteFileW(units.as_ptr()) == 0 }
+    }
+
+    /// Read handle with no sharing, so a cleanup delete has to wait.
+    #[cfg(test)]
+    pub(super) struct Lock {
+        handle: HANDLE,
+    }
+
+    #[cfg(test)]
+    impl Drop for Lock {
+        fn drop(&mut self) {
+            close(self.handle);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn lock_exclusive(path: &Path) -> std::io::Result<Lock> {
+        let units = wide_path(path);
+        let handle = unsafe {
+            CreateFileW(
+                units.as_ptr(),
+                GENERIC_READ,
+                0,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                0,
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(Lock { handle })
+    }
+}
+
+#[cfg(test)]
 fn accept_and_stage(
     zip: &[u8],
     sidecar: &[u8],
     version: &str,
     layout: &InstallLayout,
     verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
-) -> std::result::Result<PathBuf, Failure> {
+) -> std::result::Result<StagedTree, Failure> {
+    stage(zip, sidecar, version, layout, verify, false)
+}
+
+fn stage(
+    zip: &[u8],
+    sidecar: &[u8],
+    version: &str,
+    layout: &InstallLayout,
+    verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
+    spki: bool,
+) -> std::result::Result<StagedTree, Failure> {
     let expected = sidecar_hex(sidecar).ok_or(Failure::Mismatch)?;
     if sha256_hex(zip) != expected {
         return Err(Failure::Mismatch);
     }
     let members = read_zip(zip).map_err(|_| Failure::Mismatch)?;
     require_payload(&members, version)?;
-    let staging = layout.staging_dir();
-    let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging).map_err(|e| Failure::Install(Error::new(e.to_string())))?;
-    let staged = (|| -> std::result::Result<(), Failure> {
+    let staging =
+        create_staging(layout.base()).map_err(|err| install_err(err.to_string(), true))?;
+    let mut exes: Vec<HeldExe> = Vec::new();
+    let written = (|| -> std::result::Result<(), Failure> {
         let mut seen: Vec<&str> = Vec::new();
         for member in &members {
             let rel = safe_relative(&member.name).map_err(|_| Failure::Mismatch)?;
@@ -948,25 +1288,40 @@ fn accept_and_stage(
             let dest = staging.join(&rel);
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent)
-                    .map_err(|e| Failure::Install(Error::new(e.to_string())))?;
+                    .map_err(|err| install_err(err.to_string(), true))?;
             }
-            std::fs::write(&dest, &member.bytes)
-                .map_err(|e| Failure::Install(Error::new(e.to_string())))?;
-        }
-        for exe in PAYLOAD_EXES {
-            let path = staging.join(exe);
-            if !path.is_file() {
-                return Err(Failure::Mismatch);
+            if PAYLOAD_EXES.contains(&member.name.as_str()) {
+                #[cfg(windows)]
+                {
+                    let held = winfile::write_held(&dest, &member.bytes)
+                        .map_err(|err| install_err(err.to_string(), true))?;
+                    if spki {
+                        http::verify_open_file(&held.path, held.handle)?;
+                    } else {
+                        verify(&held.path)?;
+                    }
+                    exes.push(held);
+                }
+                #[cfg(not(windows))]
+                {
+                    let _ = spki;
+                    std::fs::write(&dest, &member.bytes)
+                        .map_err(|err| install_err(err.to_string(), true))?;
+                    verify(&dest)?;
+                }
+            } else {
+                std::fs::write(&dest, &member.bytes)
+                    .map_err(|err| install_err(err.to_string(), true))?;
             }
-            verify(&path)?;
         }
         Ok(())
     })();
-    if let Err(failure) = staged {
-        let _ = std::fs::remove_dir_all(&staging);
+    if let Err(failure) = written {
+        exes.clear();
+        release_staging(&staging);
         return Err(failure);
     }
-    Ok(staging)
+    Ok(StagedTree { dir: staging, exes })
 }
 
 /// Downloads `version`, checks it and puts it in place of the current
@@ -975,11 +1330,22 @@ fn accept_and_stage(
 /// only when the zip and sidecar were not both fetched. After a
 /// complete pair, checksum, extraction, signature, and install failures
 /// are terminal. Blocking; run it off the UI thread.
+#[cfg(test)]
 fn download_and_install_with(
     layout: &InstallLayout,
     version: &str,
     fetch: &Fetch<'_>,
     verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
+) -> std::result::Result<(), Failure> {
+    download_inner(layout, version, fetch, verify, false)
+}
+
+fn download_inner(
+    layout: &InstallLayout,
+    version: &str,
+    fetch: &Fetch<'_>,
+    verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
+    spki: bool,
 ) -> std::result::Result<(), Failure> {
     if easykey_version_number(version).is_none_or(|number| number < min_accepted_number()) {
         return Err(Failure::Download(Error::new(
@@ -998,9 +1364,13 @@ fn download_and_install_with(
         // EasyKey records the host once both files are in hand, before
         // the checksum. A later gate failure does not try the other host.
         set_preferred(source);
-        let staging = accept_and_stage(&zip, &sidecar, version, layout, verify)?;
-        swap_tree(layout, &staging)?;
-        let _ = std::fs::remove_dir_all(&staging);
+        let mut staged = stage(&zip, &sidecar, version, layout, verify, spki)?;
+        let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
+        let staging_dir = staged.dir.clone();
+        swap_tree(layout, &staging_dir, &mut staged.exes)?;
+        // The applying process still reports the old crate version, so
+        // the archive just installed is kept by the version argument.
+        sweep_firefox(layout.base(), version);
         return Ok(());
     }
     Err(failure
@@ -1011,11 +1381,12 @@ pub fn download_and_install(
     layout: &InstallLayout,
     version: &str,
 ) -> std::result::Result<(), Failure> {
-    download_and_install_with(
+    download_inner(
         layout,
         version,
         &production_fetch,
         &http::verify_file_signature,
+        true,
     )
 }
 
@@ -1031,11 +1402,14 @@ fn old_sibling(path: &Path) -> PathBuf {
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
-        let path = entry.path();
-        if path.is_dir() {
-            collect_files(&path, out)?;
-        } else {
-            out.push(path);
+        let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
+            collect_files(&entry.path(), out)?;
+        } else if kind.is_file() {
+            out.push(entry.path());
         }
     }
     Ok(())
@@ -1044,94 +1418,217 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 /// Put the staged tree in place of the install, file by file: each
 /// current file steps aside to its `.old` sibling, the staged file
 /// takes its name, and any failure rolls every swapped file back.
+/// Executables that are still held open are renamed by that handle.
 /// Files the new tree does not carry are left alone.
-fn swap_tree(layout: &InstallLayout, staging: &Path) -> std::result::Result<(), Failure> {
+fn swap_tree(
+    layout: &InstallLayout,
+    staging: &Path,
+    exes: &mut Vec<HeldExe>,
+) -> std::result::Result<(), Failure> {
     let mut staged_files = Vec::new();
-    collect_files(staging, &mut staged_files)
-        .map_err(|e| Failure::Install(Error::new(e.to_string())))?;
+    collect_files(staging, &mut staged_files).map_err(|err| install_err(err.to_string(), true))?;
     staged_files.sort();
     let mut swapped: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
-    let attempt = (|| -> std::io::Result<()> {
-        for staged in &staged_files {
-            let rel = staged
-                .strip_prefix(staging)
-                .expect("staged file is under staging");
-            let target = layout.base().join(rel);
-            if let Some(parent) = target.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            let backup = old_sibling(&target);
-            let had_original = target.exists();
-            if backup.exists() {
-                std::fs::remove_file(&backup)?;
-            }
-            if had_original {
-                std::fs::rename(&target, &backup)?;
-            }
-            match std::fs::rename(staged, &target) {
-                Ok(()) => swapped.push((target, backup, had_original)),
-                Err(e) => {
-                    if had_original {
-                        let _ = std::fs::rename(&backup, &target);
-                    }
-                    return Err(e);
-                }
+    for staged in &staged_files {
+        let rel = staged
+            .strip_prefix(staging)
+            .expect("staged file is under staging");
+        let target = layout.base().join(rel);
+        if let Some(parent) = target.parent() {
+            if let Err(err) = std::fs::create_dir_all(parent) {
+                return Err(abort_swap(exes, &swapped, err.to_string(), true));
             }
         }
-        Ok(())
-    })();
-    if let Err(e) = attempt {
-        for (target, backup, had_original) in swapped.iter().rev() {
-            let _ = std::fs::remove_file(target);
-            if *had_original {
-                let _ = std::fs::rename(backup, target);
+        let backup = old_sibling(&target);
+        let had_original = target.exists();
+        if backup.exists() {
+            if let Err(err) = std::fs::remove_file(&backup) {
+                return Err(abort_swap(exes, &swapped, err.to_string(), true));
             }
         }
-        return Err(Failure::Install(Error::new(e.to_string())));
+        if had_original {
+            if let Err(err) = std::fs::rename(&target, &backup) {
+                return Err(abort_swap(exes, &swapped, err.to_string(), true));
+            }
+        }
+        if let Err(err) = place_staged(staged, &target, exes) {
+            exes.clear();
+            let mut restored = true;
+            if had_original && std::fs::rename(&backup, &target).is_err() {
+                restored = false;
+            }
+            if !undo(&swapped) {
+                restored = false;
+            }
+            return Err(install_err(err.to_string(), restored));
+        }
+        swapped.push((target, backup, had_original));
     }
     Ok(())
 }
 
-/// On start: remove the `.old` files a swap left behind and any
-/// staging remnant. The previous process may still be exiting, so keep
-/// trying for a few seconds. Never blocks the caller.
+/// Close held files, then put back what the swap already moved.
+/// A held executable denies delete, so the handles go first.
+fn abort_swap(
+    exes: &mut Vec<HeldExe>,
+    swapped: &[(PathBuf, PathBuf, bool)],
+    detail: String,
+    this_restored: bool,
+) -> Failure {
+    exes.clear();
+    install_err(detail, undo(swapped) && this_restored)
+}
+
+/// Reverse a partial swap. False when a file could not be put back.
+fn undo(swapped: &[(PathBuf, PathBuf, bool)]) -> bool {
+    let mut restored = true;
+    for (target, backup, had_original) in swapped.iter().rev() {
+        if target.exists() && std::fs::remove_file(target).is_err() {
+            restored = false;
+        }
+        if *had_original && std::fs::rename(backup, target).is_err() {
+            restored = false;
+        }
+    }
+    restored
+}
+
+fn place_staged(staged: &Path, target: &Path, exes: &[HeldExe]) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if let Some(held) = exes.iter().find(|exe| exe.path == *staged) {
+        return winfile::rename_by_handle(held.handle, target);
+    }
+    let _ = exes;
+    std::fs::rename(staged, target)
+}
+
+/// Delete direct regular `udm-extension-firefox-*.zip` files in
+/// `<install>\extension`, except the archive named for `keep_version`.
+/// A deletion that fails is left for the next start.
+fn sweep_firefox(install: &Path, keep_version: &str) {
+    let dir = install.join("extension");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return;
+    };
+    let keep = firefox_archive_name(keep_version);
+    let keep_name = keep.rsplit_once('/').map(|(_, name)| name).unwrap_or(&keep);
+    for entry in entries.flatten() {
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if !kind.is_file() {
+            continue;
+        }
+        let Some(name) = entry.file_name().into_string().ok() else {
+            continue;
+        };
+        if name == keep_name {
+            continue;
+        }
+        if is_firefox_archive(&format!("extension/{name}")) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// One cleanup pass. False only when a `.old` file or an inactive
+/// staging directory could not be removed. Firefox deletion failures
+/// do not fail the pass.
+fn cleanup_once(layout: &InstallLayout) -> bool {
+    let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
+    let old_ok = remove_old_files(layout.base());
+    let staging_ok = remove_inactive_staging(layout.base());
+    sweep_firefox(layout.base(), VERSION);
+    old_ok && staging_ok
+}
+
+fn remove_inactive_staging(base: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(base) else {
+        return true;
+    };
+    let active = active_staging()
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .clone();
+    let mut ok = true;
+    for entry in entries.flatten() {
+        if !is_staging_name(&entry.file_name()) {
+            continue;
+        }
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if !kind.is_dir() {
+            continue;
+        }
+        let path = entry.path();
+        if active.iter().any(|active_path| active_path == &path) {
+            continue;
+        }
+        if std::fs::remove_dir_all(&path).is_err() {
+            ok = false;
+        }
+    }
+    ok
+}
+
+fn cleanup_loop(layout: &InstallLayout, attempts: u32) {
+    for index in 0..attempts {
+        if cleanup_once(layout) {
+            break;
+        }
+        if index + 1 < attempts {
+            std::thread::sleep(std::time::Duration::from_millis(CLEANUP_DELAY_MS));
+        }
+    }
+}
+
+/// On GUI start: remove `.old` files, inactive staging, and stale
+/// Firefox archives. Retries stay off the caller. A file still locked
+/// after [`CLEANUP_ATTEMPTS`] is kept for the next start.
 pub fn finish_previous_update(layout: &InstallLayout) {
-    let base = layout.base().to_path_buf();
+    let layout = layout.clone();
+    std::thread::spawn(move || cleanup_loop(&layout, CLEANUP_ATTEMPTS));
+}
+
+/// On CLI start: one pass before the command returns. Further retries
+/// of a locked file do not block process exit.
+pub fn finish_previous_update_for_cli(layout: &InstallLayout) {
+    if cleanup_once(layout) {
+        return;
+    }
+    let layout = layout.clone();
     std::thread::spawn(move || {
-        for _ in 0..50 {
-            let mut done = true;
-            if !remove_old_files(&base) {
-                done = false;
-            }
-            let staging = base.join(STAGING_DIR);
-            if staging.exists() && std::fs::remove_dir_all(&staging).is_err() {
-                done = false;
-            }
-            if done {
+        for _ in 1..CLEANUP_ATTEMPTS {
+            std::thread::sleep(std::time::Duration::from_millis(CLEANUP_DELAY_MS));
+            if cleanup_once(&layout) {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(200));
         }
     });
 }
 
-/// Remove every `*.old` file under `dir`. Returns false when any
-/// removal failed (a file still held by an exiting process).
+/// Remove every regular `*.old` file under `dir`. Directory links are
+/// not followed. Returns false when any removal failed.
 fn remove_old_files(dir: &Path) -> bool {
     let mut done = true;
     let Ok(entries) = std::fs::read_dir(dir) else {
         return true;
     };
     for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if !remove_old_files(&path) {
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
+            if !remove_old_files(&entry.path()) {
                 done = false;
             }
-        } else if path
-            .file_name()
-            .is_some_and(|n| n.to_string_lossy().ends_with(".old"))
-            && std::fs::remove_file(&path).is_err()
+        } else if kind.is_file()
+            && entry.file_name().to_string_lossy().ends_with(".old")
+            && std::fs::remove_file(entry.path()).is_err()
         {
             done = false;
         }
@@ -1631,6 +2128,24 @@ mod http {
     /// a verdict). The caller owns the returned context and the
     /// message/store handles.
     fn signer_and_handles(path_wide: &[u16]) -> (*mut CERT_CONTEXT, *mut c_void, HCERTSTORE) {
+        signer_from_query(CERT_QUERY_OBJECT_FILE, path_wide.as_ptr() as *const c_void)
+    }
+
+    /// The signer embedded in `bytes`. Used when the file is already
+    /// open with write and delete sharing denied, so a second open by
+    /// path cannot see it.
+    fn signer_from_blob(bytes: &[u8]) -> (*mut CERT_CONTEXT, *mut c_void, HCERTSTORE) {
+        let blob = CRYPT_INTEGER_BLOB {
+            cbData: bytes.len() as u32,
+            pbData: bytes.as_ptr() as *mut u8,
+        };
+        signer_from_query(CERT_QUERY_OBJECT_BLOB, &blob as *const _ as *const c_void)
+    }
+
+    fn signer_from_query(
+        kind: CERT_QUERY_OBJECT_TYPE,
+        object: *const c_void,
+    ) -> (*mut CERT_CONTEXT, *mut c_void, HCERTSTORE) {
         // SAFETY: every pointer passed is NUL-terminated or sized as
         // passed; every handle is checked before use; the caller
         // releases all three.
@@ -1641,8 +2156,8 @@ mod http {
             let mut store: HCERTSTORE = std::mem::zeroed();
             let mut msg: *mut c_void = null_mut();
             let ok = CryptQueryObject(
-                CERT_QUERY_OBJECT_FILE,
-                path_wide.as_ptr() as *const c_void,
+                kind,
+                object,
                 CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
                 CERT_QUERY_FORMAT_FLAG_BINARY,
                 0,
@@ -1706,17 +2221,74 @@ mod http {
         }
     }
 
+    /// Bytes of an already-open file, then the pointer back at the start
+    /// so WinTrust reads the same handle.
+    fn read_handle(
+        file: windows_sys::Win32::Foundation::HANDLE,
+    ) -> std::result::Result<Vec<u8>, ()> {
+        use windows_sys::Win32::Storage::FileSystem::{ReadFile, SetFilePointerEx, FILE_BEGIN};
+        let mut body = Vec::new();
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let mut read = 0u32;
+            let ok = unsafe {
+                ReadFile(
+                    file,
+                    buf.as_mut_ptr(),
+                    buf.len() as u32,
+                    &mut read,
+                    null_mut(),
+                )
+            };
+            if ok == 0 {
+                return Err(());
+            }
+            if read == 0 {
+                break;
+            }
+            body.extend_from_slice(&buf[..read as usize]);
+            if body.len() > MAX_DOWNLOAD {
+                return Err(());
+            }
+        }
+        let rewound = unsafe { SetFilePointerEx(file, 0, null_mut(), FILE_BEGIN) };
+        if rewound == 0 {
+            return Err(());
+        }
+        Ok(body)
+    }
+
     /// Runs `WinVerifyTrust` with the isolated engine and the SPKI
     /// policy. Returns true only when the signature is
     /// cryptographically valid, the SPKI pin matches, and a
     /// system-trusted RFC 3161 timestamp is present.
     pub fn verify_file_signature(path: &Path) -> std::result::Result<(), Failure> {
+        verify_open_file(path, 0)
+    }
+
+    /// Same gate as [`verify_file_signature`], reading the file through
+    /// `file` when it is a live handle. `0` means the path alone.
+    pub(super) fn verify_open_file(
+        path: &Path,
+        file: windows_sys::Win32::Foundation::HANDLE,
+    ) -> std::result::Result<(), Failure> {
         let path_wide = wide(&path.to_string_lossy());
+        let held_bytes = if file != 0 {
+            match read_handle(file) {
+                Ok(bytes) => Some(bytes),
+                Err(()) => return Err(Failure::Signature),
+            }
+        } else {
+            None
+        };
         // SAFETY: every pointer passed is NUL-terminated or sized as
         // passed; every handle is checked before use and released
         // before returning.
         unsafe {
-            let (signer, msg, store) = signer_and_handles(&path_wide);
+            let (signer, msg, store) = match held_bytes.as_deref() {
+                Some(bytes) => signer_from_blob(bytes),
+                None => signer_and_handles(&path_wide),
+            };
             if signer.is_null() {
                 return Err(Failure::Signature);
             }
@@ -1774,6 +2346,7 @@ mod http {
                 let mut file_info: WINTRUST_FILE_INFO = std::mem::zeroed();
                 file_info.cbStruct = std::mem::size_of::<WINTRUST_FILE_INFO>() as u32;
                 file_info.pcwszFilePath = path_wide.as_ptr();
+                file_info.hFile = file;
                 let mut trust: WINTRUST_DATA = std::mem::zeroed();
                 trust.cbStruct = std::mem::size_of::<WINTRUST_DATA>() as u32;
                 trust.pPolicyCallbackData = &mut chain as *mut _ as *mut c_void;
@@ -2484,7 +3057,7 @@ mod tests {
             0,
             "signature gate must not run on a hash mismatch"
         );
-        assert!(!layout.staging_dir().exists());
+        assert!(!staging_present(layout.base()));
     }
 
     #[test]
@@ -2496,7 +3069,7 @@ mod tests {
         let err = accept_and_stage(&zip, &sums, "9.9.9", &layout, &|_| Err(Failure::Signature))
             .unwrap_err();
         assert_eq!(err, Failure::Signature);
-        assert!(!layout.staging_dir().exists());
+        assert!(!staging_present(layout.base()));
     }
 
     #[test]
@@ -2513,16 +3086,19 @@ mod tests {
         let staging = accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
         assert_eq!(calls.get(), 3, "every payload exe is verified");
         assert_eq!(
-            std::fs::read(staging.join("udm.exe")).unwrap(),
+            std::fs::read(staging.dir().join("udm.exe")).unwrap(),
             b"MZ-new-gui"
         );
         assert_eq!(
-            std::fs::read(staging.join("extension/chrome/handoff.js")).unwrap(),
+            std::fs::read(staging.dir().join("extension/chrome/handoff.js")).unwrap(),
             b"// handoff"
         );
-        assert_eq!(std::fs::read(staging.join("udm.portable")).unwrap(), b"portable");
         assert_eq!(
-            std::fs::read(staging.join(firefox_archive_name("9.9.9"))).unwrap(),
+            std::fs::read(staging.dir().join("udm.portable")).unwrap(),
+            b"portable"
+        );
+        assert_eq!(
+            std::fs::read(staging.dir().join(firefox_archive_name("9.9.9"))).unwrap(),
             b"PK-firefox"
         );
     }
@@ -2661,11 +3237,11 @@ mod tests {
         let layout = InstallLayout::new(dir.path());
         std::fs::write(dir.path().join("udm.exe"), b"old-gui").unwrap();
         std::fs::write(dir.path().join("keep.txt"), b"keep").unwrap();
-        let staging = layout.staging_dir();
+        let staging = dir.path().join("scratch-staging");
         std::fs::create_dir_all(staging.join("sub")).unwrap();
         std::fs::write(staging.join("udm.exe"), b"new-gui").unwrap();
         std::fs::write(staging.join("sub/new.txt"), b"new-file").unwrap();
-        swap_tree(&layout, &staging).unwrap();
+        swap_tree(&layout, &staging, &mut Vec::new()).unwrap();
         assert_eq!(
             std::fs::read(dir.path().join("udm.exe")).unwrap(),
             b"new-gui"
@@ -2689,12 +3265,16 @@ mod tests {
         std::fs::write(dir.path().join("a.txt"), b"old-a").unwrap();
         // `sub` exists as a FILE, so staging `sub/c.txt` cannot land.
         std::fs::write(dir.path().join("sub"), b"blocker").unwrap();
-        let staging = layout.staging_dir();
+        let staging = dir.path().join("scratch-staging");
         std::fs::create_dir_all(staging.join("sub")).unwrap();
         std::fs::write(staging.join("a.txt"), b"new-a").unwrap();
         std::fs::write(staging.join("sub/c.txt"), b"new-c").unwrap();
-        let err = swap_tree(&layout, &staging).unwrap_err();
-        assert!(matches!(err, Failure::Install(_)), "got {err:?}");
+        let err = swap_tree(&layout, &staging, &mut Vec::new()).unwrap_err();
+        assert!(
+            matches!(err, Failure::Install { restored: true, .. }),
+            "got {err:?}"
+        );
+        assert!(err.message().contains("still in place"));
         assert_eq!(std::fs::read(dir.path().join("a.txt")).unwrap(), b"old-a");
         assert!(!dir.path().join("a.txt.old").exists());
     }
@@ -2767,7 +3347,15 @@ mod tests {
         let install = dir.path().join("install");
         std::fs::create_dir_all(&install).unwrap();
         let layout = InstallLayout::new(&install);
-        accept_and_stage(&zip, &sums, "9.9.9", &layout, &http::verify_file_signature).unwrap();
+        stage(
+            &zip,
+            &sums,
+            "9.9.9",
+            &layout,
+            &http::verify_file_signature,
+            true,
+        )
+        .unwrap();
 
         let mut tampered = gui.clone();
         tampered[mid] ^= 0x01;
@@ -2780,15 +3368,332 @@ mod tests {
         ]);
         let bad_sums = sums_for(&bad_zip, "9.9.9");
         assert_eq!(
-            accept_and_stage(
+            stage(
                 &bad_zip,
                 &bad_sums,
                 "9.9.9",
                 &layout,
-                &http::verify_file_signature
+                &http::verify_file_signature,
+                true,
             )
             .unwrap_err(),
             Failure::Signature
         );
+    }
+
+    #[test]
+    fn cleanup_retries_match_easykey() {
+        assert_eq!(CLEANUP_ATTEMPTS, 120);
+        assert_eq!(CLEANUP_DELAY_MS, 500);
+    }
+
+    #[test]
+    fn staging_names_are_exclusive_and_unpredictable() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = create_staging(dir.path()).unwrap();
+        let second = create_staging(dir.path()).unwrap();
+        assert_ne!(first.file_name(), second.file_name());
+        assert!(is_staging_name(first.file_name().unwrap()));
+        assert!(is_staging_name(second.file_name().unwrap()));
+        let stale = dir.path().join("update-staging-ee");
+        std::fs::create_dir(&stale).unwrap();
+        std::fs::write(stale.join("x"), b"1").unwrap();
+        std::fs::write(dir.path().join("update-staging-abcd"), b"no").unwrap();
+        std::fs::create_dir(dir.path().join("notes")).unwrap();
+        release_staging(&first);
+        release_staging(&second);
+        assert!(cleanup_once(&InstallLayout::new(dir.path())));
+        assert!(!stale.exists());
+        assert!(dir.path().join("update-staging-abcd").is_file());
+        assert!(dir.path().join("notes").is_dir());
+        assert!(dir.path().read_dir().unwrap().flatten().all(|entry| {
+            !(entry.file_type().unwrap().is_dir() && is_staging_name(&entry.file_name()))
+        }));
+    }
+
+    #[test]
+    fn cleanup_skips_an_active_staging_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let zip = full_zip();
+        let sums = sums_for(&zip, "9.9.9");
+        let layout_verify = layout.clone();
+        let verify = move |_path: &Path| {
+            assert!(cleanup_once(&layout_verify));
+            Ok(())
+        };
+        let staged = accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
+        let path = staged.dir().to_path_buf();
+        assert!(path.join("udm.exe").is_file());
+        assert!(cleanup_once(&layout));
+        assert!(path.exists());
+        drop(staged);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn unrestored_swap_does_not_promise_the_previous_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("udm.exe");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(target.join("stuck"), b"x").unwrap();
+        let backup = dir.path().join("udm.exe.old");
+        assert!(!undo(&[(target, backup, true)]));
+        let message = install_err("rename failed", false).message();
+        assert!(message.contains("restoring the previous build failed"));
+        assert!(!message.contains("still in place"));
+    }
+
+    fn seed_firefox(dir: &Path, name: &str, bytes: &[u8]) {
+        let ext = dir.join("extension");
+        std::fs::create_dir_all(&ext).unwrap();
+        std::fs::write(ext.join(name), bytes).unwrap();
+    }
+
+    #[test]
+    fn startup_cleanup_keeps_the_running_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join(CHECKS_FLAG_FILE), b"off\n").unwrap();
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.2.zip", b"running");
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.3.zip", b"old");
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.4.zip", b"newer");
+        seed_firefox(dir.path(), "udm-extension-chrome.zip", b"chrome");
+        let nested = dir.path().join("extension").join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("udm-extension-firefox-0.3.3.zip"), b"nested").unwrap();
+        std::fs::create_dir(
+            dir.path()
+                .join("extension")
+                .join("udm-extension-firefox-9.9.9.zip"),
+        )
+        .unwrap();
+        assert!(cleanup_once(&layout));
+        let ext = dir.path().join("extension");
+        assert_eq!(
+            std::fs::read(ext.join(format!("udm-extension-firefox-{VERSION}.zip"))).unwrap(),
+            b"running"
+        );
+        assert!(!ext.join("udm-extension-firefox-0.3.3.zip").exists());
+        assert!(!ext.join("udm-extension-firefox-0.3.4.zip").exists());
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-chrome.zip")).unwrap(),
+            b"chrome"
+        );
+        assert_eq!(
+            std::fs::read(nested.join("udm-extension-firefox-0.3.3.zip")).unwrap(),
+            b"nested"
+        );
+        assert!(ext.join("udm-extension-firefox-9.9.9.zip").is_dir());
+    }
+
+    #[test]
+    fn successful_swap_sweeps_older_firefox_archives_only() {
+        let _guard = hold_preferred();
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.2.zip", b"old");
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.3.zip", b"mid");
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.4.zip", b"pre");
+        seed_firefox(dir.path(), "udm-extension-chrome.zip", b"chrome");
+        let ext = dir.path().join("extension");
+        let nested = ext.join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("udm-extension-firefox-0.3.2.zip"), b"nested").unwrap();
+        std::fs::create_dir(ext.join("udm-extension-firefox-1.0.0.zip")).unwrap();
+        std::fs::write(ext.join("chrome").join("keep.js"), b"keep").unwrap_or_else(|_| {
+            std::fs::create_dir_all(ext.join("chrome")).unwrap();
+            std::fs::write(ext.join("chrome").join("keep.js"), b"keep").unwrap();
+        });
+        let (zip, side) = pair_for("0.3.4");
+        let fetch = |url: &str, _: usize| {
+            if url.ends_with(".sha256") {
+                Ok(side.clone())
+            } else if url.contains("portable.zip") {
+                Ok(zip.clone())
+            } else {
+                Err(Error::new(format!("unexpected {url}")))
+            }
+        };
+        download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap();
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-firefox-0.3.4.zip")).unwrap(),
+            b"PK-firefox"
+        );
+        assert!(!ext.join("udm-extension-firefox-0.3.2.zip").exists());
+        assert!(!ext.join("udm-extension-firefox-0.3.3.zip").exists());
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-chrome.zip")).unwrap(),
+            b"chrome"
+        );
+        assert_eq!(
+            std::fs::read(nested.join("udm-extension-firefox-0.3.2.zip")).unwrap(),
+            b"nested"
+        );
+        assert!(ext.join("udm-extension-firefox-1.0.0.zip").is_dir());
+        assert_eq!(
+            std::fs::read(ext.join("chrome").join("keep.js")).unwrap(),
+            b"keep"
+        );
+        assert_eq!(VERSION, "0.3.2");
+    }
+
+    #[test]
+    fn failed_gate_and_rolled_back_swap_do_not_sweep() {
+        let _guard = hold_preferred();
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.2.zip", b"old");
+        seed_firefox(dir.path(), "udm-extension-firefox-0.3.3.zip", b"mid");
+        let (zip, side) = pair_for("0.3.4");
+        let bad = b"0000000000000000000000000000000000000000000000000000000000000000\n".to_vec();
+        let fetch = |url: &str, _: usize| {
+            if url.ends_with(".sha256") {
+                Ok(bad.clone())
+            } else if url.contains("portable.zip") {
+                Ok(zip.clone())
+            } else {
+                Err(Error::new(format!("unexpected {url}")))
+            }
+        };
+        assert_eq!(
+            download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap_err(),
+            Failure::Mismatch
+        );
+        let ext = dir.path().join("extension");
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-firefox-0.3.2.zip")).unwrap(),
+            b"old"
+        );
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-firefox-0.3.3.zip")).unwrap(),
+            b"mid"
+        );
+
+        let backup = dir.path().join("udm.exe.old");
+        std::fs::create_dir(&backup).unwrap();
+        std::fs::write(backup.join("block"), b"x").unwrap();
+        let fetch = |url: &str, _: usize| {
+            if url.ends_with(".sha256") {
+                Ok(side.clone())
+            } else if url.contains("portable.zip") {
+                Ok(zip.clone())
+            } else {
+                Err(Error::new(format!("unexpected {url}")))
+            }
+        };
+        let err = download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap_err();
+        assert!(
+            matches!(err, Failure::Install { restored: true, .. }),
+            "got {err}"
+        );
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-firefox-0.3.2.zip")).unwrap(),
+            b"old"
+        );
+        assert_eq!(
+            std::fs::read(ext.join("udm-extension-firefox-0.3.3.zip")).unwrap(),
+            b"mid"
+        );
+        assert!(!ext.join("udm-extension-firefox-0.3.4.zip").exists());
+    }
+
+    #[test]
+    fn gui_and_cli_cleanup_do_not_block_the_caller() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join("udm.exe.old"), b"x").unwrap();
+        let started = std::time::Instant::now();
+        finish_previous_update(&layout);
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        for _ in 0..50 {
+            if !dir.path().join("udm.exe.old").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!dir.path().join("udm.exe.old").exists());
+
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join("udm-cli.exe.old"), b"x").unwrap();
+        finish_previous_update_for_cli(&layout);
+        assert!(!dir.path().join("udm-cli.exe.old").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn held_handle_denies_write_and_delete_through_rename() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let zip = full_zip();
+        let sums = sums_for(&zip, "9.9.9");
+        let saw = Cell::new(0);
+        let verify = |path: &Path| {
+            assert!(winfile::write_denied(path), "write during verification");
+            assert!(winfile::delete_denied(path), "delete during verification");
+            saw.set(saw.get() + 1);
+            Ok(())
+        };
+        let mut staged = accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
+        assert_eq!(saw.get(), 3);
+        let staging_dir = staged.dir.clone();
+        swap_tree(&layout, &staging_dir, &mut staged.exes).unwrap();
+        let installed = dir.path().join("udm.exe");
+        assert!(winfile::write_denied(&installed), "write after rename");
+        assert!(winfile::delete_denied(&installed), "delete after rename");
+        let held = staged
+            .exes
+            .iter()
+            .find(|exe| exe.path.ends_with("udm.exe"))
+            .unwrap();
+        assert!(winfile::indexes_match(held.handle, &installed).unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn locked_old_file_is_retried_without_blocking_startup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("udm.exe.old");
+        std::fs::write(&path, b"locked").unwrap();
+        let lock = winfile::lock_exclusive(&path).unwrap();
+        let layout = InstallLayout::new(dir.path());
+        assert!(!cleanup_once(&layout));
+        assert!(path.exists());
+
+        let started = std::time::Instant::now();
+        finish_previous_update(&layout);
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        assert!(path.exists());
+        drop(lock);
+        let mut gone = false;
+        for _ in 0..40 {
+            if !path.exists() {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(gone, "GUI retry did not remove the unlocked backup");
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("udm-host.exe.old");
+        std::fs::write(&path, b"locked").unwrap();
+        let lock = winfile::lock_exclusive(&path).unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let started = std::time::Instant::now();
+        finish_previous_update_for_cli(&layout);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert!(path.exists(), "the first pass leaves a locked file");
+        drop(lock);
+        let mut gone = false;
+        for _ in 0..40 {
+            if !path.exists() {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(gone, "CLI retry did not remove the unlocked backup");
     }
 }
