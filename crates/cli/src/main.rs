@@ -304,6 +304,14 @@ async fn main() -> ExitCode {
 }
 
 async fn run(cli: Cli) -> Result<ExitCode> {
+    // One cleanup pass before the command returns, including check and
+    // apply. A file that is still locked is retried on a detached
+    // thread and does not hold the process open.
+    if let Ok(paths) = Paths::discover() {
+        if let Some(exe_dir) = paths.exe_dir {
+            usagi::updater::finish_previous_update_for_cli(&InstallLayout::new(exe_dir));
+        }
+    }
     // Clone so the handlers can still borrow the global flags.
     let command = cli.command.clone();
     match command {

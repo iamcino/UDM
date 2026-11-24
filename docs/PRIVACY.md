@@ -124,7 +124,7 @@ request.
 The updater writes only on the install base (the install directory, or
 the portable executable's directory): the checks flag
 `update-checks-enabled` when you toggle checks; one line per check in
-`update-check.log`; the `update-staging` directory while an apply runs
+`update-check.log`; one `update-staging-<unpredictable>` directory while an apply runs
 (removed when it finishes); and the `.old` backups of replaced files
 until the next start removes them. With checks turned off and no apply
 invoked, ordinary use creates none of these. None of this is sent
