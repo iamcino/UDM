@@ -264,13 +264,15 @@ enum UpdateCommand {
     /// no-update, not a failure.
     Check,
     /// Download and install the latest release now. If the published
-    /// version is not newer than this build, this reports that and
-    /// changes nothing. Otherwise it fetches the portable zip and
-    /// SHA256SUMS.txt, verifies the zip hash and the Authenticode
-    /// signature (pinned signing key) of every executable inside, then
-    /// swaps the install tree file by file; the replaced files stay as
-    /// `.old` backups until the next UDM start removes them. Restart
-    /// UDM afterwards to run the new build.
+    /// version is not newer than this build, or no acceptable version
+    /// is offered, this reports that and changes nothing. Otherwise it
+    /// fetches the portable zip and its `.sha256` sidecar, verifies the
+    /// zip hash and the Authenticode signature (pinned signing key) of
+    /// every executable inside, then swaps the install tree file by
+    /// file; the replaced files stay as `.old` backups until the next
+    /// UDM start removes them. Restart UDM afterwards to run the new
+    /// build. A version below the minimum is refused before any
+    /// download.
     Apply,
 }
 

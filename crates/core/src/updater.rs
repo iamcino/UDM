@@ -11,12 +11,14 @@
 //! are "no acceptable update", not a failure.
 //!
 //! Nothing is installed without asking. When the user applies, the
-//! portable zip and `SHA256SUMS.txt` are downloaded from the site the
-//! check found the version on (or the other one if that fails), and the
-//! acceptance gate is fixed, identical for both origins: verify the
-//! zip's SHA-256 against `SHA256SUMS.txt`, extract it, then verify the
-//! Authenticode signature of every executable in it with
-//! `WinVerifyTrust` and compare the signer certificate's SPKI hash
+//! portable zip and its `.sha256` sidecar are downloaded from the host
+//! the check selected. The other host is tried only when that pair is
+//! incomplete. Once both files have been fetched, a checksum, archive,
+//! signature, or install failure stops the job. The gate compares
+//! `sha256(zip)` with the first 64 sidecar bytes before anything is
+//! extracted, then verifies the Authenticode signature of every
+//! executable with
+//! `WinVerifyTrust` and compares the signer certificate's SPKI hash
 //! (SHA-256 over the full DER encoding of the SubjectPublicKeyInfo)
 //! against the pinned key below. The signing certificate is
 //! self-issued, so chain-to-public-root trust is not the anchor; the
@@ -362,17 +364,17 @@ fn json_string_field(object: &str, key: &str) -> Option<String> {
     None
 }
 
-/// The checksum of `name` in a `sha256sum`-style list: `<64 hex>  <name>`
-/// per line.
-fn checksum_for(sums: &str, name: &str) -> Option<String> {
-    sums.lines().find_map(|line| {
-        let (hash, file) = line.trim().split_once(char::is_whitespace)?;
-        let file = file.trim().trim_start_matches('*');
-        (file.eq_ignore_ascii_case(name)
-            && hash.len() == 64
-            && hash.bytes().all(|b| b.is_ascii_hexdigit()))
-        .then(|| hash.to_ascii_lowercase())
-    })
+/// The digest named by a sidecar: exactly the first 64 bytes, read as
+/// hexadecimal, case-insensitively. No trimming and no skipped prefix.
+/// Bytes after those 64 are ignored, so a `sha256sum` line is accepted.
+fn sidecar_hex(bytes: &[u8]) -> Option<String> {
+    let head = bytes.get(..64)?;
+    if !head.iter().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    std::str::from_utf8(head)
+        .ok()
+        .map(|text| text.to_ascii_lowercase())
 }
 
 fn sha256_hex(data: &[u8]) -> String {
@@ -743,13 +745,12 @@ pub enum Failure {
     /// A release file could not be fetched.
     #[error("download failed: {0}")]
     Download(Error),
-    /// The archive's hash does not match the release listing, the
-    /// archive is not a usable zip, a member path is unsafe, or a
-    /// payload executable is missing: the bytes are not the published
-    /// build. Kept distinct from [`Failure::Signature`]: a checksum
-    /// mismatch means a broken or substituted download, a signature
-    /// failure means the file must not be trusted even though its hash
-    /// matches the release listing.
+    /// The archive's hash does not match its sidecar, the sidecar is
+    /// not 64 hex bytes, the archive is not a usable zip, a member path
+    /// is unsafe, or a payload executable is missing. Kept distinct from
+    /// [`Failure::Signature`]: a checksum mismatch means a broken or
+    /// substituted download, a signature failure means the file must not
+    /// be trusted even though its hash matches the sidecar.
     #[error("the downloaded archive does not match the published checksums")]
     Mismatch,
     /// The Authenticode/SPKI gate refused a payload executable:
@@ -841,24 +842,40 @@ fn spki_pin_matches(spki_der: &[u8]) -> bool {
     diff == 0
 }
 
-fn download(
-    source: Source,
-    version: &str,
-    layout: &InstallLayout,
-) -> std::result::Result<PathBuf, Failure> {
-    let base = source.download_base(version);
-    let sums = http::get(&format!("{base}SHA256SUMS.txt"), 64 * 1024).map_err(Failure::Download)?;
-    let zip = http::get(&format!("{base}{}", zip_name(version)), MAX_DOWNLOAD)
-        .map_err(Failure::Download)?;
-    accept_and_stage(&zip, &sums, version, layout, &http::verify_file_signature)
+fn asset_url(source: Source, version: &str, name: &str) -> String {
+    format!("{}{name}", source.download_base(version))
 }
 
-/// The acceptance gate, identical for both origins: verify the zip's
-/// SHA-256 against `SHA256SUMS.txt`, extract it into the staging
-/// directory, then hand every payload executable to `verify` (the
-/// Authenticode + SPKI step). `verify` is only called when the hash
-/// already matches, so a tampered zip served with recomputed sums
-/// still faces the signature check.
+fn sidecar_name(version: &str) -> String {
+    format!("{}.sha256", zip_name(version))
+}
+
+/// Both files of one host, or a download error if either is missing.
+/// A later gate failure is not this function's concern.
+fn fetch_pair(
+    source: Source,
+    version: &str,
+    fetch: &Fetch<'_>,
+) -> std::result::Result<(Vec<u8>, Vec<u8>), Failure> {
+    let zip = fetch(
+        &asset_url(source, version, &zip_name(version)),
+        MAX_DOWNLOAD,
+    )
+    .map_err(Failure::Download)?;
+    let sidecar = fetch(
+        &asset_url(source, version, &sidecar_name(version)),
+        64 * 1024,
+    )
+    .map_err(Failure::Download)?;
+    Ok((zip, sidecar))
+}
+
+/// The acceptance gate, identical for both origins: the sidecar's first
+/// 64 bytes must be the zip's SHA-256, then the archive is extracted
+/// and every payload executable is handed to `verify` (the Authenticode
+/// + SPKI step). `verify` is only called when the hash already matches,
+/// so a tampered zip served with a recomputed sidecar still faces the
+/// signature check.
 ///
 /// `verify` is a parameter (rather than a direct call) so tests can
 /// drive the gate with fixture outcomes; production passes
@@ -866,13 +883,12 @@ fn download(
 /// holds the verified tree.
 fn accept_and_stage(
     zip: &[u8],
-    sums: &[u8],
-    version: &str,
+    sidecar: &[u8],
+    _version: &str,
     layout: &InstallLayout,
     verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
 ) -> std::result::Result<PathBuf, Failure> {
-    let expected = checksum_for(&String::from_utf8_lossy(sums), &zip_name(version))
-        .ok_or(Failure::Mismatch)?;
+    let expected = sidecar_hex(sidecar).ok_or(Failure::Mismatch)?;
     if sha256_hex(zip) != expected {
         return Err(Failure::Mismatch);
     }
@@ -913,40 +929,53 @@ fn accept_and_stage(
 }
 
 /// Downloads `version`, checks it and puts it in place of the current
-/// install, from the site the check found it on, or the other one if
-/// that fails. Blocking; run it off the UI thread. A download or gate
-/// failure changes nothing on disk outside the staging directory,
-/// which is removed; a swap failure restores the previous files.
+/// install. An invalid or below-floor version does no network or disk
+/// work. The preferred host is tried first; the other host is tried
+/// only when the zip and sidecar were not both fetched. After a
+/// complete pair, checksum, extraction, signature, and install failures
+/// are terminal. Blocking; run it off the UI thread.
+fn download_and_install_with(
+    layout: &InstallLayout,
+    version: &str,
+    fetch: &Fetch<'_>,
+    verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
+) -> std::result::Result<(), Failure> {
+    if easykey_version_number(version).is_none_or(|number| number < min_accepted_number()) {
+        return Err(Failure::Download(Error::new(
+            "the version is not an acceptable update target",
+        )));
+    }
+    let mut failure = None;
+    for source in sources() {
+        let (zip, sidecar) = match fetch_pair(source, version, fetch) {
+            Ok(pair) => pair,
+            Err(err) => {
+                failure = Some(err);
+                continue;
+            }
+        };
+        // EasyKey records the host once both files are in hand, before
+        // the checksum. A later gate failure does not try the other host.
+        set_preferred(source);
+        let staging = accept_and_stage(&zip, &sidecar, version, layout, verify)?;
+        swap_tree(layout, &staging)?;
+        let _ = std::fs::remove_dir_all(&staging);
+        return Ok(());
+    }
+    Err(failure
+        .unwrap_or_else(|| Failure::Download(Error::new("no release host could be reached"))))
+}
+
 pub fn download_and_install(
     layout: &InstallLayout,
     version: &str,
 ) -> std::result::Result<(), Failure> {
-    let mut failure = None;
-    let mut staged = None;
-    for source in sources() {
-        match download(source, version, layout) {
-            Ok(path) => {
-                set_preferred(source);
-                staged = Some(path);
-                break;
-            }
-            // A build that fails the checksum or the signature gate is
-            // reported over a site that could not be reached; the two
-            // hosts' results are not treated differently in any way.
-            Err(f) => {
-                let sticky = matches!(failure, Some(Failure::Mismatch) | Some(Failure::Signature));
-                if !sticky {
-                    failure = Some(f);
-                }
-            }
-        }
-    }
-    let Some(staging) = staged else {
-        return Err(failure.unwrap_or(Failure::Mismatch));
-    };
-    swap_tree(layout, &staging)?;
-    let _ = std::fs::remove_dir_all(&staging);
-    Ok(())
+    download_and_install_with(
+        layout,
+        version,
+        &production_fetch,
+        &http::verify_file_signature,
+    )
 }
 
 /// The `.old` sibling a file steps aside to during the swap.
@@ -2112,17 +2141,171 @@ mod tests {
     }
 
     #[test]
-    fn finds_checksum() {
-        let sums = "aaaa  other.zip\n0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  udm-9.9.9-portable.zip\n";
+    fn sidecar_reads_the_first_64_hex_bytes_only() {
+        let hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF";
+        let lower = hex.to_ascii_lowercase();
+        assert_eq!(sidecar_hex(hex.as_bytes()).as_deref(), Some(lower.as_str()));
+        let with_name = format!("{hex}  udm-9.9.9-portable.zip\n");
         assert_eq!(
-            checksum_for(sums, "udm-9.9.9-portable.zip"),
-            Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_owned())
+            sidecar_hex(with_name.as_bytes()).as_deref(),
+            Some(lower.as_str())
         );
-        assert_eq!(checksum_for(sums, "missing.zip"), None);
+        assert_eq!(sidecar_hex(hex[..63].as_bytes()), None);
         assert_eq!(
-            checksum_for("short  udm-9.9.9-portable.zip", "udm-9.9.9-portable.zip"),
-            None
+            sidecar_hex(format!(" {hex}").as_bytes()),
+            None,
+            "no skipped prefix"
         );
+        let mut spaced = hex.as_bytes().to_vec();
+        spaced[0] = b' ';
+        assert_eq!(sidecar_hex(&spaced), None, "no trimming");
+    }
+
+    fn pair_for(version: &str) -> (Vec<u8>, Vec<u8>) {
+        let zip = full_zip();
+        let side = format!("{}  {}\n", sha256_hex(&zip), zip_name(version)).into_bytes();
+        (zip, side)
+    }
+
+    #[test]
+    fn uppercase_sidecar_is_accepted_and_a_prefix_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let zip = full_zip();
+        let upper = sha256_hex(&zip).to_ascii_uppercase();
+        let sidecar = format!("{upper}  {}\n", zip_name("9.9.9")).into_bytes();
+        let calls = Cell::new(0);
+        let verify = |_: &Path| {
+            calls.set(calls.get() + 1);
+            Ok(())
+        };
+        accept_and_stage(&zip, &sidecar, "9.9.9", &layout, &verify).unwrap();
+        assert_eq!(calls.get(), 3);
+        let shifted = format!(" {upper}\n").into_bytes();
+        let calls = Cell::new(0);
+        let verify = |_: &Path| {
+            calls.set(calls.get() + 1);
+            Ok(())
+        };
+        assert_eq!(
+            accept_and_stage(&zip, &shifted, "9.9.9", &layout, &verify).unwrap_err(),
+            Failure::Mismatch
+        );
+        assert_eq!(
+            calls.get(),
+            0,
+            "extraction and signature wait on the sidecar"
+        );
+    }
+
+    #[test]
+    fn floor_refusal_does_no_network_or_disk_work() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let calls = AtomicUsize::new(0);
+        let fetch = |_url: &str, _: usize| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Err(Error::new("should not be called"))
+        };
+        for version in ["0.3.1", "v0.3.4", "0.3", " 0.3.4", "0.3.4 "] {
+            let err = download_and_install_with(&layout, version, &fetch, &|_| Ok(())).unwrap_err();
+            assert!(
+                matches!(err, Failure::Download(_)),
+                "{version} should be refused, got {err}"
+            );
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn host_fallback_stops_once_a_pair_is_complete() {
+        let _guard = hold_preferred();
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let (zip, side) = pair_for("0.3.4");
+        let hits = std::sync::Mutex::new(Vec::<String>::new());
+
+        set_preferred(Source::GitHub);
+        let fetch = |url: &str, _: usize| {
+            hits.lock().unwrap().push(url.to_owned());
+            if url.contains("github.com") && url.ends_with(".zip") {
+                return Err(Error::new("github zip missing"));
+            }
+            if url.ends_with(".sha256") {
+                return Ok(side.clone());
+            }
+            if url.contains("portable.zip") {
+                return Ok(zip.clone());
+            }
+            Err(Error::new(format!("unexpected {url}")))
+        };
+        download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap();
+        let seen = hits.lock().unwrap().clone();
+        assert!(seen.iter().any(|url| {
+            url == "https://github.com/iamcino/udm/releases/download/v0.3.4/udm-0.3.4-portable.zip"
+        }));
+        assert!(seen.iter().any(|url| {
+            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/udm-0.3.4-portable.zip"
+        }));
+        assert!(seen.iter().any(|url| {
+            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/udm-0.3.4-portable.zip.sha256"
+        }));
+        assert_eq!(preferred(), Source::GitLab);
+        assert_eq!(
+            std::fs::read(dir.path().join("udm.exe")).unwrap(),
+            b"MZ-new-gui"
+        );
+
+        hits.lock().unwrap().clear();
+        set_preferred(Source::GitHub);
+        let bad = b"0000000000000000000000000000000000000000000000000000000000000000\n".to_vec();
+        let fetch = |url: &str, _: usize| {
+            hits.lock().unwrap().push(url.to_owned());
+            if url.contains("gitlab.com") {
+                return Err(Error::new("second host must not be tried"));
+            }
+            if url.ends_with(".sha256") {
+                return Ok(bad.clone());
+            }
+            Ok(zip.clone())
+        };
+        let err = download_and_install_with(&layout, "0.3.4", &fetch, &|_| {
+            panic!("signature runs only after the sidecar matches");
+        })
+        .unwrap_err();
+        assert_eq!(err, Failure::Mismatch);
+        assert!(hits
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|url| url.contains("github.com")));
+        assert_eq!(preferred(), Source::GitHub);
+
+        hits.lock().unwrap().clear();
+        let fetch = |url: &str, _: usize| {
+            hits.lock().unwrap().push(url.to_owned());
+            if url.contains("gitlab.com") {
+                return Err(Error::new("second host must not be tried"));
+            }
+            if url.ends_with(".sha256") {
+                return Ok(side.clone());
+            }
+            Ok(zip.clone())
+        };
+        let verified = AtomicUsize::new(0);
+        let verify = |_path: &Path| {
+            verified.fetch_add(1, Ordering::SeqCst);
+            Err(Failure::Signature)
+        };
+        let err = download_and_install_with(&layout, "0.3.4", &fetch, &verify).unwrap_err();
+        assert_eq!(err, Failure::Signature);
+        assert!(verified.load(Ordering::SeqCst) > 0);
+        assert!(hits
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|url| url.contains("github.com")));
     }
 
     #[test]
