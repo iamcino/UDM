@@ -257,10 +257,11 @@ enum UpdateCommand {
     },
     /// Check for an update now. With checks resolved off this reports that
     /// checks are disabled and opens no socket. With checks resolved on it
-    /// asks both release hosts for their latest release and reports
-    /// whether a newer build is published. A check stores nothing and
+    /// reads `version.json` from both release hosts and reports whether a
+    /// newer acceptable build is published. A check stores nothing and
     /// downloads nothing; applying an update is a separate, explicit
-    /// action.
+    /// action. A readable version below the minimum is a successful
+    /// no-update, not a failure.
     Check,
     /// Download and install the latest release now. If the published
     /// version is not newer than this build, this reports that and
@@ -681,20 +682,27 @@ fn cmd_update_check() -> Result<ExitCode> {
 /// nothing on disk.
 fn cmd_update_apply() -> Result<ExitCode> {
     let layout = install_layout()?;
-    let version = match usagi::updater::latest() {
-        Ok(version) => version,
+    let found = match usagi::updater::latest() {
+        Ok(found) => found,
         Err(e) => {
             eprintln!("udm-cli: update check failed: {e}");
             return Ok(ExitCode::from(1));
         }
     };
-    if !usagi::updater::is_newer(&version) {
-        println!(
-            "Already current: version {} is the latest published version.",
-            usagi::VERSION
-        );
-        return Ok(ExitCode::SUCCESS);
-    }
+    let version = match usagi::updater::apply_choice(&found) {
+        usagi::updater::ApplyChoice::NoAcceptable => {
+            println!("No acceptable update is available.");
+            return Ok(ExitCode::SUCCESS);
+        }
+        usagi::updater::ApplyChoice::AlreadyCurrent => {
+            println!(
+                "Already current: version {} is the latest published version.",
+                usagi::VERSION
+            );
+            return Ok(ExitCode::SUCCESS);
+        }
+        usagi::updater::ApplyChoice::Install(version) => version,
+    };
     match usagi::updater::download_and_install(&layout, &version) {
         Ok(()) => {
             println!("update applied: version {version}");

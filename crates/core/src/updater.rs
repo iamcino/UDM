@@ -1,14 +1,14 @@
-//! Updates the install in place from the project's releases, the way
-//! Yeager does (owner direction 2026-11-18: replace the signed-manifest
-//! updater wholesale; no manifest, no epoch, no version floor).
+//! Updates the install in place from the project's releases.
 //!
-//! Every release is published on GitHub and on GitLab. A check asks both
-//! sites at once for the version their "latest release" link redirects
-//! to; the newest version either of them has wins, and if one site cannot
-//! be reached the other one is enough. A check stores nothing: it is a
-//! pure read, so checking again always gives the same answer, and a
-//! version that is not newer than the running one is simply
-//! "already current".
+//! Every release is published on GitHub and on GitLab. A check fetches
+//! `version.json` from both hosts at once and reads `versionName` from
+//! the `latestWinVersion` object. The numerically newest acceptable
+//! version wins; a version below [`MIN_ACCEPTED_VERSION`] is discarded
+//! for that host, and the other host is still tried. A check stores
+//! nothing: it is a pure read, so checking again always gives the same
+//! answer. A published version that is not newer than the running one
+//! is "already current". Valid versions that are all below the floor
+//! are "no acceptable update", not a failure.
 //!
 //! Nothing is installed without asking. When the user applies, the
 //! portable zip and `SHA256SUMS.txt` are downloaded from the site the
@@ -69,13 +69,11 @@ pub enum Source {
 }
 
 impl Source {
-    const ALL: [Source; 2] = [Source::GitHub, Source::GitLab];
-
-    /// Redirects to the newest release's page.
-    fn latest_url(self) -> &'static str {
+    /// Raw `version.json` on this host's default branch.
+    fn version_json_url(self) -> &'static str {
         match self {
-            Source::GitHub => "https://github.com/iamcino/udm/releases/latest",
-            Source::GitLab => "https://gitlab.com/cino-group/udm/-/releases/permalink/latest",
+            Source::GitHub => "https://raw.githubusercontent.com/iamcino/udm/master/version.json",
+            Source::GitLab => "https://gitlab.com/cino-group/udm/-/raw/master/version.json",
         }
     }
 
@@ -152,24 +150,216 @@ pub fn current() -> &'static str {
     VERSION
 }
 
-/// Whether `latest` is newer than this build.
+/// Compiled floor. A host offering a lower version is skipped; the
+/// other host is still asked. Not ordering, rollback protection, or
+/// persisted client state.
+pub const MIN_ACCEPTED_VERSION: &str = "0.3.2";
+
+/// EasyKey version name: exactly three decimal components, no leading
+/// `v`, no surrounding whitespace, at most 16 characters. Major fits in
+/// 16 bits, minor and patch in 8. The packed value is
+/// `major << 16 | minor << 8 | patch`.
+pub fn easykey_version_number(version: &str) -> Option<u32> {
+    if version.is_empty() || version.len() > 16 {
+        return None;
+    }
+    let mut parts = [0u32; 3];
+    let mut part = 0usize;
+    let mut saw_digit = false;
+    for b in version.bytes() {
+        if b.is_ascii_digit() {
+            saw_digit = true;
+            let next = parts[part]
+                .checked_mul(10)?
+                .checked_add((b - b'0') as u32)?;
+            if next > 65535 {
+                return None;
+            }
+            parts[part] = next;
+        } else if b == b'.' && saw_digit && part < 2 {
+            part += 1;
+            saw_digit = false;
+        } else {
+            return None;
+        }
+    }
+    if part != 2 || !saw_digit || parts[1] > 255 || parts[2] > 255 {
+        return None;
+    }
+    Some((parts[0] << 16) | (parts[1] << 8) | parts[2])
+}
+
+fn min_accepted_number() -> u32 {
+    easykey_version_number(MIN_ACCEPTED_VERSION).expect("MIN_ACCEPTED_VERSION is a valid version")
+}
+
+/// Whether `latest` is a newer EasyKey version than this build.
+/// Anything that is not an EasyKey version name is not newer.
 pub fn is_newer(latest: &str) -> bool {
-    match (parse_version(latest), parse_version(current())) {
+    match (
+        easykey_version_number(latest),
+        easykey_version_number(current()),
+    ) {
         (Some(latest), Some(current)) => latest > current,
         _ => false,
     }
 }
 
-/// The version in a release page URL: `.../releases/tag/v1.2.3` on
-/// GitHub, `.../-/releases/v1.2.3` on GitLab.
-fn version_from_tag_url(url: &str) -> Option<String> {
-    let url = url.trim();
-    let tag = url
-        .rsplit_once("/tag/")
-        .or_else(|| url.rsplit_once("/-/releases/"))?
-        .1;
-    let tag = tag.split(['?', '#']).next()?;
-    parse_version(tag).map(|(a, b, c)| format!("{a}.{b}.{c}"))
+/// `versionName` inside the `latestWinVersion` object only. A
+/// `versionName` in an earlier or later sibling object is not it.
+fn parse_version_json(text: &str) -> std::result::Result<String, String> {
+    let Some(object) = json_object_after_key(text, "latestWinVersion") else {
+        return Err("version.json has no latestWinVersion object".into());
+    };
+    let Some(name) = json_string_field(&object, "versionName") else {
+        return Err("latestWinVersion has no versionName".into());
+    };
+    if easykey_version_number(&name).is_none() {
+        return Err(format!("invalid version name: {name}"));
+    }
+    Ok(name)
+}
+
+struct JsonScan<'a> {
+    bytes: &'a [u8],
+    i: usize,
+}
+
+fn skip_ws(scan: &mut JsonScan<'_>) {
+    while scan.bytes.get(scan.i).is_some_and(u8::is_ascii_whitespace) {
+        scan.i += 1;
+    }
+}
+
+fn parse_json_string(scan: &mut JsonScan<'_>) -> Option<String> {
+    if scan.bytes.get(scan.i) != Some(&b'"') {
+        return None;
+    }
+    scan.i += 1;
+    let mut out = String::new();
+    while scan.i < scan.bytes.len() {
+        let b = scan.bytes[scan.i];
+        scan.i += 1;
+        match b {
+            b'"' => return Some(out),
+            b'\\' => {
+                let escaped = *scan.bytes.get(scan.i)?;
+                scan.i += 1;
+                match escaped {
+                    b'"' | b'\\' | b'/' => out.push(escaped as char),
+                    b'n' => out.push('\n'),
+                    b't' => out.push('\t'),
+                    b'r' => out.push('\r'),
+                    _ => return None,
+                }
+            }
+            byte => out.push(byte as char),
+        }
+    }
+    None
+}
+
+fn skip_container(scan: &mut JsonScan<'_>, open: u8, close: u8) -> bool {
+    if scan.bytes.get(scan.i) != Some(&open) {
+        return false;
+    }
+    scan.i += 1;
+    let mut depth = 1i32;
+    while scan.i < scan.bytes.len() && depth > 0 {
+        match scan.bytes[scan.i] {
+            b'"' => {
+                if parse_json_string(scan).is_none() {
+                    return false;
+                }
+            }
+            byte if byte == open => {
+                depth += 1;
+                scan.i += 1;
+            }
+            byte if byte == close => {
+                depth -= 1;
+                scan.i += 1;
+            }
+            _ => scan.i += 1,
+        }
+    }
+    depth == 0
+}
+
+fn skip_json_value(scan: &mut JsonScan<'_>) -> bool {
+    skip_ws(scan);
+    match scan.bytes.get(scan.i).copied() {
+        Some(b'{') => skip_container(scan, b'{', b'}'),
+        Some(b'[') => skip_container(scan, b'[', b']'),
+        Some(b'"') => parse_json_string(scan).is_some(),
+        Some(b) if b == b'-' || b.is_ascii_digit() => {
+            scan.i += 1;
+            while scan.bytes.get(scan.i).is_some_and(|c| {
+                c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-')
+            }) {
+                scan.i += 1;
+            }
+            true
+        }
+        Some(b'f' | b't' | b'n') => {
+            while scan.bytes.get(scan.i).is_some_and(u8::is_ascii_alphabetic) {
+                scan.i += 1;
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The object value of the first `"key": { ... }` in `text`.
+fn json_object_after_key(text: &str, key: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut scan = JsonScan { bytes, i: 0 };
+    while scan.i < bytes.len() {
+        if bytes[scan.i] != b'"' {
+            scan.i += 1;
+            continue;
+        }
+        let value = parse_json_string(&mut scan)?;
+        skip_ws(&mut scan);
+        if value == key && bytes.get(scan.i) == Some(&b':') {
+            scan.i += 1;
+            skip_ws(&mut scan);
+            if bytes.get(scan.i) != Some(&b'{') {
+                continue;
+            }
+            let start = scan.i;
+            if !skip_json_value(&mut scan) {
+                return None;
+            }
+            return Some(text[start..scan.i].to_owned());
+        }
+    }
+    None
+}
+
+/// The first string value of `"key"` inside `object` (the object text,
+/// including its braces).
+fn json_string_field(object: &str, key: &str) -> Option<String> {
+    let bytes = object.as_bytes();
+    let mut scan = JsonScan { bytes, i: 0 };
+    while scan.i < bytes.len() {
+        if bytes[scan.i] != b'"' {
+            scan.i += 1;
+            continue;
+        }
+        let value = parse_json_string(&mut scan)?;
+        skip_ws(&mut scan);
+        if value == key && bytes.get(scan.i) == Some(&b':') {
+            scan.i += 1;
+            skip_ws(&mut scan);
+            if bytes.get(scan.i) != Some(&b'"') {
+                return None;
+            }
+            return parse_json_string(&mut scan);
+        }
+    }
+    None
 }
 
 /// The checksum of `name` in a `sha256sum`-style list: `<64 hex>  <name>`
@@ -193,47 +383,161 @@ fn sha256_hex(data: &[u8]) -> String {
         .collect()
 }
 
-fn latest_from(source: Source) -> Result<String> {
-    let location = http::redirect_target(source.latest_url())?;
-    version_from_tag_url(&location)
-        .ok_or_else(|| Error::new("The release page returned an invalid version."))
+/// What one host's `version.json` produced. `Ok` is a valid EasyKey
+/// version name, which may still be below the floor.
+struct HostRead {
+    source: Source,
+    outcome: std::result::Result<String, String>,
 }
 
-/// The newest of the versions each site reports, and the site it came
-/// from (GitHub when both have it). Errors only when neither site
-/// answered.
-fn newest(results: [(Source, Result<String>); 2]) -> Result<(String, Source)> {
-    let mut best: Option<(String, Source)> = None;
-    let mut error = None;
-    for (source, result) in results {
-        match result {
+/// The combined read of both hosts.
+#[derive(Debug)]
+enum Discovery {
+    /// Numerically newest acceptable version, and the host it was taken
+    /// from (the preferred-source snapshot on a tie).
+    Offer { version: String, source: Source },
+    /// At least one valid version, and every valid version is below the floor.
+    NoAcceptable { detail: String },
+    /// Neither host produced a valid version.
+    Failed { detail: String },
+}
+
+/// What [`latest`] returns to a caller that bypasses the checks flag.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Latest {
+    /// An acceptable version (at or above the floor).
+    Version(String),
+    /// Valid versions were read and all of them are below the floor.
+    NoAcceptable,
+}
+
+fn host_label(source: Source) -> &'static str {
+    match source {
+        Source::GitHub => "GitHub",
+        Source::GitLab => "GitLab",
+    }
+}
+
+fn read_host(source: Source, fetch: &dyn Fn(&str, usize) -> Result<Vec<u8>>) -> HostRead {
+    let body = match fetch(source.version_json_url(), 64 * 1024) {
+        Ok(body) => body,
+        Err(err) => {
+            return HostRead {
+                source,
+                outcome: Err(err.to_string()),
+            };
+        }
+    };
+    let text = String::from_utf8_lossy(&body);
+    HostRead {
+        source,
+        outcome: parse_version_json(&text),
+    }
+}
+
+/// Select the newest acceptable version. Equal versions take `snapshot`'s
+/// source. Below-floor versions are valid reads that are not offers.
+fn combine(snapshot: Source, reports: [HostRead; 2]) -> Discovery {
+    let mut acceptable: Vec<(u32, String, Source)> = Vec::new();
+    let mut any_valid = false;
+    let mut reasons = Vec::new();
+    for report in reports {
+        match report.outcome {
             Ok(version) => {
-                if best
-                    .as_ref()
-                    .is_none_or(|(b, _)| parse_version(&version) > parse_version(b))
-                {
-                    best = Some((version, source));
+                any_valid = true;
+                let number = easykey_version_number(&version).expect("parse accepted it");
+                if number >= min_accepted_number() {
+                    acceptable.push((number, version, report.source));
+                } else {
+                    reasons.push(format!(
+                        "{}: {version} is below {MIN_ACCEPTED_VERSION}",
+                        host_label(report.source)
+                    ));
                 }
             }
-            Err(e) => error = error.or(Some(e)),
+            Err(reason) => reasons.push(format!("{}: {reason}", host_label(report.source))),
         }
     }
-    best.ok_or_else(|| error.unwrap_or_else(|| Error::new("no release site")))
+    let Some(best) = acceptable.iter().map(|(n, _, _)| *n).max() else {
+        let detail = reasons.join("; ");
+        return if any_valid {
+            Discovery::NoAcceptable { detail }
+        } else {
+            Discovery::Failed { detail }
+        };
+    };
+    let tied: Vec<_> = acceptable
+        .into_iter()
+        .filter(|(number, _, _)| *number == best)
+        .collect();
+    let (_, version, source) = tied
+        .iter()
+        .find(|(_, _, source)| *source == snapshot)
+        .cloned()
+        .unwrap_or_else(|| tied[0].clone());
+    Discovery::Offer { version, source }
 }
 
-/// Asks GitHub and GitLab for the latest release, at the same time.
-/// Blocking; run it off the UI thread.
-pub fn latest() -> Result<String> {
-    let [github, gitlab] = std::thread::scope(|s| {
-        let jobs = Source::ALL.map(|source| s.spawn(move || latest_from(source)));
-        jobs.map(|job| {
-            job.join()
-                .unwrap_or_else(|_| Err(Error::new("update check failed")))
-        })
+type Fetch<'a> = dyn Fn(&str, usize) -> Result<Vec<u8>> + Sync + 'a;
+
+/// Fetch both hosts' `version.json` at once, then combine. Takes one
+/// preferred-source snapshot before the results are combined, and sets
+/// PREFERRED only when an acceptable offer wins.
+fn discover(fetch: &Fetch<'_>) -> Discovery {
+    let snapshot = preferred();
+    let reports = std::thread::scope(|scope| {
+        let github = scope.spawn(|| read_host(Source::GitHub, fetch));
+        let gitlab = scope.spawn(|| read_host(Source::GitLab, fetch));
+        let github = github.join().unwrap_or_else(|_| HostRead {
+            source: Source::GitHub,
+            outcome: Err("update check failed".into()),
+        });
+        let gitlab = gitlab.join().unwrap_or_else(|_| HostRead {
+            source: Source::GitLab,
+            outcome: Err("update check failed".into()),
+        });
+        [github, gitlab]
     });
-    let (version, source) = newest([(Source::GitHub, github), (Source::GitLab, gitlab)])?;
-    set_preferred(source);
-    Ok(version)
+    let discovery = combine(snapshot, reports);
+    if let Discovery::Offer { source, .. } = &discovery {
+        set_preferred(*source);
+    }
+    discovery
+}
+
+fn production_fetch(url: &str, max: usize) -> Result<Vec<u8>> {
+    http::get(url, max)
+}
+
+/// Asks GitHub and GitLab for `version.json`, at the same time.
+/// Blocking; run it off the UI thread. Does not consult the checks
+/// flag and does not write the check log.
+pub fn latest() -> Result<Latest> {
+    match discover(&production_fetch) {
+        Discovery::Offer { version, .. } => Ok(Latest::Version(version)),
+        Discovery::NoAcceptable { .. } => Ok(Latest::NoAcceptable),
+        Discovery::Failed { detail } => Err(Error::new(detail)),
+    }
+}
+
+/// What an explicit apply should do with a discovery result. A missing
+/// acceptable offer is a no-op; it is not turned into a version string.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ApplyChoice {
+    /// Download and install this acceptable version.
+    Install(String),
+    /// The acceptable version is not newer than this build.
+    AlreadyCurrent,
+    /// Valid versions were read and all of them are below the floor.
+    NoAcceptable,
+}
+
+pub fn apply_choice(found: &Latest) -> ApplyChoice {
+    match found {
+        Latest::NoAcceptable => ApplyChoice::NoAcceptable,
+        Latest::Version(version) if is_newer(version) => ApplyChoice::Install(version.clone()),
+        Latest::Version(_) => ApplyChoice::AlreadyCurrent,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -317,7 +621,11 @@ pub enum CheckKind {
     Available,
     /// The published version does not exceed the installed one.
     AlreadyCurrent,
-    /// Anything else: transport, HTTP, local I/O.
+    /// At least one host returned a valid version, and every valid
+    /// version is below [`MIN_ACCEPTED_VERSION`]. Not a failure.
+    NoAcceptableUpdate,
+    /// Neither host returned a valid version: transport, HTTP, or a
+    /// document that does not carry one.
     Failed,
 }
 
@@ -330,8 +638,12 @@ pub struct CheckOutcome {
     pub kind: CheckKind,
     /// User-facing text.
     pub notice: String,
-    /// The published version, when one was read.
+    /// The published version, when one was read and offered.
     pub version: Option<String>,
+    /// Per-host rejection or failure reasons for the local log. Empty
+    /// when the notice's first line already carries them, or when there
+    /// is nothing extra to record. Not user-facing error text.
+    pub detail: String,
 }
 
 fn failed(reason: String) -> CheckOutcome {
@@ -339,6 +651,7 @@ fn failed(reason: String) -> CheckOutcome {
         kind: CheckKind::Failed,
         notice: format!("Update check failed: {reason}"),
         version: None,
+        detail: String::new(),
     }
 }
 
@@ -350,12 +663,14 @@ fn outcome_for(latest: &str) -> CheckOutcome {
             kind: CheckKind::Available,
             notice: format!("Update available: version {latest}"),
             version: Some(latest.to_owned()),
+            detail: String::new(),
         }
     } else {
         CheckOutcome {
             kind: CheckKind::AlreadyCurrent,
             notice: format!("Already current: version {VERSION} is the latest published version."),
             version: Some(latest.to_owned()),
+            detail: String::new(),
         }
     }
 }
@@ -365,7 +680,14 @@ fn outcome_for(latest: &str) -> CheckOutcome {
 fn log_check(layout: &InstallLayout, now_unix: i64, outcome: &CheckOutcome) {
     use std::io::Write as _;
     let headline = outcome.notice.lines().next().unwrap_or("");
-    let line = format!("{now_unix} check kind={:?} {headline}\n", outcome.kind);
+    let line = if outcome.detail.is_empty() {
+        format!("{now_unix} check kind={:?} {headline}\n", outcome.kind)
+    } else {
+        format!(
+            "{now_unix} check kind={:?} {headline} | {}\n",
+            outcome.kind, outcome.detail
+        )
+    };
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -375,26 +697,40 @@ fn log_check(layout: &InstallLayout, now_unix: i64, outcome: &CheckOutcome) {
     }
 }
 
+/// Run one update check for `layout` through `fetch`. While checks
+/// resolve OFF no check starts: `fetch` is not called and the outcome
+/// is [`CheckKind::Disabled`].
+fn run_check_with(layout: &InstallLayout, now_unix: i64, fetch: &Fetch<'_>) -> CheckOutcome {
+    let outcome = if !checks_enabled(layout) {
+        CheckOutcome {
+            kind: CheckKind::Disabled,
+            notice: "Update checks are disabled.".to_owned(),
+            version: None,
+            detail: String::new(),
+        }
+    } else {
+        match discover(fetch) {
+            Discovery::Offer { version, .. } => outcome_for(&version),
+            Discovery::NoAcceptable { detail } => CheckOutcome {
+                kind: CheckKind::NoAcceptableUpdate,
+                notice: "No acceptable update is available.".to_owned(),
+                version: None,
+                detail,
+            },
+            Discovery::Failed { detail } => failed(detail),
+        }
+    };
+    log_check(layout, now_unix, &outcome);
+    outcome
+}
+
 /// Run one update check for `layout`. While checks resolve OFF no check
 /// starts: no socket opens and the outcome is [`CheckKind::Disabled`].
 /// A check already in flight when the user turns checks off runs to
 /// completion. Nothing here downloads or installs; applying stays a
 /// separate, explicit act. Blocking; run it off the UI thread.
 pub fn run_check(layout: &InstallLayout, now_unix: i64) -> CheckOutcome {
-    let outcome = if !checks_enabled(layout) {
-        CheckOutcome {
-            kind: CheckKind::Disabled,
-            notice: "Update checks are disabled.".to_owned(),
-            version: None,
-        }
-    } else {
-        match latest() {
-            Ok(version) => outcome_for(&version),
-            Err(err) => failed(format!("{err}")),
-        }
-    };
-    log_check(layout, now_unix, &outcome);
-    outcome
+    run_check_with(layout, now_unix, &production_fetch)
 }
 
 // ---------------------------------------------------------------------------
@@ -983,31 +1319,6 @@ mod http {
         }
     }
 
-    /// Where `url` redirects to, without following it.
-    pub fn redirect_target(url: &str) -> Result<String> {
-        let res = send(url, false)?;
-        if !(300..400).contains(&res.status) {
-            return Err(Error::new(format!("HTTP {}", res.status)));
-        }
-        let mut buf = vec![0u16; 2048];
-        let mut size = (buf.len() * 2) as u32;
-        // SAFETY: `buf` holds `size` bytes.
-        let ok = unsafe {
-            WinHttpQueryHeaders(
-                res.request.0,
-                WINHTTP_QUERY_LOCATION,
-                null(),
-                buf.as_mut_ptr() as *mut c_void,
-                &mut size,
-                null_mut(),
-            )
-        };
-        if ok == 0 {
-            return Err(os_error());
-        }
-        Ok(String::from_utf16_lossy(&buf[..size as usize / 2]))
-    }
-
     /// The body of `url`, following redirects (release files live on
     /// another host), as long as it fits in `max` bytes.
     pub fn get(url: &str, max: usize) -> Result<Vec<u8>> {
@@ -1443,10 +1754,6 @@ mod http {
 mod http {
     use super::*;
 
-    pub fn redirect_target(_url: &str) -> Result<String> {
-        Err(Error::new("Windows only"))
-    }
-
     pub fn get(_url: &str, _max: usize) -> Result<Vec<u8>> {
         Err(Error::new("Windows only"))
     }
@@ -1466,6 +1773,7 @@ mod http {
 mod tests {
     use super::*;
     use std::cell::Cell;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn hex_decode(s: &str) -> Vec<u8> {
         (0..s.len())
@@ -1493,40 +1801,314 @@ mod tests {
         assert!(!is_newer("garbage"));
     }
 
-    #[test]
-    fn reads_tag_from_redirect() {
-        assert_eq!(
-            version_from_tag_url("https://github.com/iamcino/udm/releases/tag/v0.2.3"),
-            Some("0.2.3".to_owned())
-        );
-        assert_eq!(
-            version_from_tag_url("https://gitlab.com/cino-group/udm/-/releases/v1.0.0"),
-            Some("1.0.0".to_owned())
-        );
-        assert_eq!(version_from_tag_url("https://example.com/nope"), None);
+    fn host(source: Source, outcome: std::result::Result<&str, &str>) -> HostRead {
+        HostRead {
+            source,
+            outcome: outcome.map(str::to_owned).map_err(str::to_owned),
+        }
     }
 
     #[test]
-    fn picks_the_newest_site() {
-        let (version, source) = newest([
-            (Source::GitHub, Ok("0.2.3".to_owned())),
-            (Source::GitLab, Ok("0.2.4".to_owned())),
-        ])
-        .unwrap();
-        assert_eq!(version, "0.2.4");
-        assert_eq!(source, Source::GitLab);
-        let (version, source) = newest([
-            (Source::GitHub, Ok("0.2.4".to_owned())),
-            (Source::GitLab, Err(Error::new("down"))),
-        ])
-        .unwrap();
-        assert_eq!(version, "0.2.4");
-        assert_eq!(source, Source::GitHub);
-        assert!(newest([
-            (Source::GitHub, Err(Error::new("down"))),
-            (Source::GitLab, Err(Error::new("down"))),
-        ])
-        .is_err());
+    fn easykey_version_boundaries() {
+        assert_eq!(
+            easykey_version_number("0.3.2"),
+            Some((0 << 16) | (3 << 8) | 2)
+        );
+        assert_eq!(easykey_version_number("65535.255.255"), Some(u32::MAX));
+        assert_eq!(easykey_version_number("1.0.0"), Some(1 << 16));
+        assert!(
+            easykey_version_number("1.0.0").unwrap() > easykey_version_number("0.255.255").unwrap()
+        );
+        assert_eq!(
+            easykey_version_number("01.02.03"),
+            easykey_version_number("1.2.3")
+        );
+        for rejected in [
+            "v0.3.3",
+            " 0.3.3",
+            "0.3.3 ",
+            "0.3",
+            "0.3.3.1",
+            "",
+            "0.256.0",
+            "0.0.256",
+            "65536.0.0",
+            "0.3.3-beta",
+            "1.2.x",
+        ] {
+            assert_eq!(easykey_version_number(rejected), None, "{rejected}");
+        }
+        // The permissive helper still accepts a leading v and surrounding
+        // whitespace. Discovery does not use it.
+        assert_eq!(parse_version("v0.3.3"), Some((0, 3, 3)));
+        assert_eq!(parse_version(" 0.3.3 "), Some((0, 3, 3)));
+        assert!(easykey_version_number("v0.3.3").is_none());
+    }
+
+    #[test]
+    fn version_json_is_bound_to_latest_win_object() {
+        let inside = "{\n\t\"latestWinVersion\": {\n\t\t\"versionName\": \"0.3.3\",\n\t\t\"versionCode\": 1\n\t}\n}";
+        assert_eq!(parse_version_json(inside).unwrap(), "0.3.3");
+        let earlier = "{\"other\": {\"versionName\": \"9.9.9\"}, \"latestWinVersion\": {\"versionName\": \"0.3.3\", \"versionCode\": 1}}";
+        assert_eq!(parse_version_json(earlier).unwrap(), "0.3.3");
+        let later =
+            "{\"latestWinVersion\": {\"versionCode\": 1}, \"other\": {\"versionName\": \"9.9.9\"}}";
+        assert!(
+            parse_version_json(later).is_err(),
+            "a later sibling is not the offer"
+        );
+        let both = "{\"latestWinVersion\": {\"versionName\": \"0.3.3\"}, \"other\": {\"versionName\": \"9.9.9\"}}";
+        assert_eq!(parse_version_json(both).unwrap(), "0.3.3");
+        assert!(parse_version_json("{\"other\": {\"versionName\": \"9.9.9\"}}").is_err());
+        assert!(parse_version_json("{\"latestWinVersion\": {\"versionCode\": 1}}").is_err());
+        assert!(
+            parse_version_json("{\"latestWinVersion\": {\"versionName\": \"v0.3.3\"}}").is_err()
+        );
+        assert!(parse_version_json("{\"latestWinVersion\": {\"versionName\": \"0.3\"}}").is_err());
+    }
+
+    #[test]
+    fn combine_picks_newest_and_breaks_ties_with_the_snapshot() {
+        let reports = [
+            host(Source::GitHub, Ok("0.3.3")),
+            host(Source::GitLab, Ok("0.3.4")),
+        ];
+        match combine(Source::GitHub, reports) {
+            Discovery::Offer { version, source } => {
+                assert_eq!(version, "0.3.4");
+                assert_eq!(source, Source::GitLab);
+            }
+            other => panic!("expected the newer GitLab offer, got {other:?}"),
+        }
+        for snapshot in [Source::GitHub, Source::GitLab] {
+            let reports = [
+                host(Source::GitHub, Ok("0.3.4")),
+                host(Source::GitLab, Ok("0.3.4")),
+            ];
+            match combine(snapshot, reports) {
+                Discovery::Offer { version, source } => {
+                    assert_eq!(version, "0.3.4");
+                    assert_eq!(source, snapshot);
+                }
+                other => panic!("tie should follow {snapshot:?}, got {other:?}"),
+            }
+        }
+        match combine(
+            Source::GitLab,
+            [
+                host(Source::GitHub, Ok("0.3.4")),
+                host(Source::GitLab, Err("down")),
+            ],
+        ) {
+            Discovery::Offer { version, source } => {
+                assert_eq!(version, "0.3.4");
+                assert_eq!(source, Source::GitHub);
+            }
+            other => panic!("a surviving offer wins, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn combine_classifies_floor_and_unreadable_hosts() {
+        match combine(
+            Source::GitHub,
+            [
+                host(Source::GitHub, Ok("0.3.1")),
+                host(Source::GitLab, Ok("0.3.0")),
+            ],
+        ) {
+            Discovery::NoAcceptable { detail } => {
+                assert!(detail.contains("0.3.1"));
+                assert!(detail.contains("GitLab"));
+            }
+            other => panic!("both below the floor, got {other:?}"),
+        }
+        match combine(
+            Source::GitHub,
+            [
+                host(Source::GitHub, Ok("0.3.1")),
+                host(Source::GitLab, Err("HTTP 500")),
+            ],
+        ) {
+            Discovery::NoAcceptable { detail } => {
+                assert!(detail.contains("below"));
+                assert!(detail.contains("HTTP 500"));
+            }
+            other => panic!("one valid below-floor read is not a failure, got {other:?}"),
+        }
+        match combine(
+            Source::GitHub,
+            [
+                host(Source::GitHub, Ok("0.3.1")),
+                host(Source::GitLab, Ok("0.3.4")),
+            ],
+        ) {
+            Discovery::Offer { version, source } => {
+                assert_eq!(version, "0.3.4");
+                assert_eq!(source, Source::GitLab);
+            }
+            other => panic!("the acceptable host wins, got {other:?}"),
+        }
+        match combine(
+            Source::GitHub,
+            [
+                host(Source::GitHub, Err("HTTP 404")),
+                host(Source::GitLab, Err("invalid version name: v1")),
+            ],
+        ) {
+            Discovery::Failed { detail } => {
+                assert!(detail.contains("HTTP 404"));
+                assert!(detail.contains("invalid version name"));
+            }
+            other => panic!("no valid version is a failure, got {other:?}"),
+        }
+    }
+
+    fn hold_preferred() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        LOCK.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    fn version_doc(name: &str) -> Vec<u8> {
+        format!("{{\"latestWinVersion\":{{\"versionName\":\"{name}\",\"versionCode\":1}}}}")
+            .into_bytes()
+    }
+
+    fn scripted(
+        github: std::result::Result<Vec<u8>, String>,
+        gitlab: std::result::Result<Vec<u8>, String>,
+    ) -> impl Fn(&str, usize) -> Result<Vec<u8>> + Sync {
+        move |url: &str, _: usize| {
+            let picked = if url == Source::GitHub.version_json_url() {
+                &github
+            } else if url == Source::GitLab.version_json_url() {
+                &gitlab
+            } else {
+                return Err(Error::new(format!("unexpected url {url}")));
+            };
+            picked.clone().map_err(Error::new)
+        }
+    }
+
+    #[test]
+    fn discover_fetches_in_parallel_and_keeps_the_snapshot_on_a_tie() {
+        let _guard = hold_preferred();
+        let arrived = AtomicUsize::new(0);
+        let fetch = |url: &str, _: usize| -> Result<Vec<u8>> {
+            arrived.fetch_add(1, Ordering::SeqCst);
+            let start = std::time::Instant::now();
+            while arrived.load(Ordering::SeqCst) < 2 {
+                if start.elapsed() > std::time::Duration::from_secs(2) {
+                    return Err(Error::new("fetches were not in parallel"));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            if url == Source::GitHub.version_json_url() || url == Source::GitLab.version_json_url()
+            {
+                Ok(version_doc("0.3.4"))
+            } else {
+                Err(Error::new(format!("unexpected url {url}")))
+            }
+        };
+        for snapshot in [Source::GitLab, Source::GitHub] {
+            arrived.store(0, Ordering::SeqCst);
+            set_preferred(snapshot);
+            match discover(&fetch) {
+                Discovery::Offer { version, source } => {
+                    assert_eq!(version, "0.3.4");
+                    assert_eq!(source, snapshot);
+                    assert_eq!(preferred(), snapshot);
+                }
+                other => panic!("tie should stay on {snapshot:?}, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn checks_off_fetches_nothing_and_still_logs() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        set_checks_enabled(&layout, false).unwrap();
+        let calls = AtomicUsize::new(0);
+        let fetch = |_url: &str, _: usize| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Err(Error::new("should not be called"))
+        };
+        let outcome = run_check_with(&layout, 42, &fetch);
+        assert_eq!(outcome.kind, CheckKind::Disabled);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        let log = std::fs::read_to_string(layout.check_log_path()).unwrap();
+        assert!(log.contains("42 check kind=Disabled"));
+        assert_eq!(log.lines().count(), 1);
+    }
+
+    #[test]
+    fn run_check_classifies_and_logs_each_outcome() {
+        let _guard = hold_preferred();
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let available = run_check_with(
+            &layout,
+            1,
+            &scripted(Ok(version_doc("9.9.9")), Err("down".into())),
+        );
+        assert_eq!(available.kind, CheckKind::Available);
+        assert_eq!(available.version.as_deref(), Some("9.9.9"));
+        let same = run_check_with(
+            &layout,
+            2,
+            &scripted(Ok(version_doc(current())), Err("down".into())),
+        );
+        assert_eq!(same.kind, CheckKind::AlreadyCurrent);
+        assert_eq!(same.version.as_deref(), Some(current()));
+        let below = run_check_with(
+            &layout,
+            3,
+            &scripted(Ok(version_doc("0.3.1")), Err("HTTP 500".into())),
+        );
+        assert_eq!(below.kind, CheckKind::NoAcceptableUpdate);
+        assert_eq!(below.version, None);
+        assert_eq!(below.notice, "No acceptable update is available.");
+        assert!(below.detail.contains("0.3.1 is below 0.3.2"));
+        assert!(below.detail.contains("HTTP 500"));
+        let failed = run_check_with(
+            &layout,
+            4,
+            &scripted(Err("nope".into()), Err("also".into())),
+        );
+        assert_eq!(failed.kind, CheckKind::Failed);
+        assert!(failed.notice.starts_with("Update check failed:"));
+        assert!(failed.notice.contains("nope"));
+        assert!(failed.notice.contains("also"));
+        assert!(failed.version.is_none());
+        let log = std::fs::read_to_string(layout.check_log_path()).unwrap();
+        assert!(log.contains("kind=Available"));
+        assert!(log.contains("kind=AlreadyCurrent"));
+        assert!(log.contains("kind=NoAcceptableUpdate"));
+        assert!(log.contains("0.3.1 is below 0.3.2"));
+        assert!(log.contains("kind=Failed"));
+        assert!(log.contains("nope"));
+        assert_eq!(log.lines().count(), 4);
+    }
+
+    #[test]
+    fn apply_choice_does_not_invent_a_version() {
+        assert_eq!(
+            apply_choice(&Latest::NoAcceptable),
+            ApplyChoice::NoAcceptable
+        );
+        assert_eq!(
+            apply_choice(&Latest::Version(current().to_owned())),
+            ApplyChoice::AlreadyCurrent
+        );
+        assert_eq!(
+            apply_choice(&Latest::Version("9.9.9".into())),
+            ApplyChoice::Install("9.9.9".into())
+        );
+        assert_eq!(
+            apply_choice(&Latest::Version("0.3.1".into())),
+            ApplyChoice::AlreadyCurrent
+        );
     }
 
     #[test]

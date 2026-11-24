@@ -52,13 +52,16 @@ stack to check QUIC availability.
 ## Updates and the built-in updater
 
 The updater is deliberately simple. Every release is published on two
-hosts, GitHub (`iamcino/udm`) and GitLab (`cino-group/udm`). A check asks
-both hosts at the same time where their "latest release" link points and
-reads the version from the answer; the newest version either host has is
-the latest. If one host cannot be reached, the other is enough. A check
-stores nothing: it is a pure read, so checking again gives the same
-answer, and a published version that is not newer than the installed one
-is simply reported as already current.
+hosts, GitHub (`iamcino/udm`) and GitLab (`cino-group/udm`). A check reads
+`version.json` from both hosts at the same time and takes the version
+named in `latestWinVersion`; the newest acceptable version either host
+has is the offer. A version older than the minimum compiled into this
+build is skipped, and the other host is still asked. If one host cannot
+be reached, the other is enough. A check stores nothing: it is a pure
+read, so checking again gives the same answer. A published version that
+is not newer than the installed one is reported as already current. When
+every readable version is below that minimum, the check reports that no
+acceptable update is available; that is not an error.
 
 Three surfaces run a check, all only when update checks resolve on: the
 desktop app's automatic check (once at startup and every 6 hours while
@@ -104,8 +107,9 @@ schedules a check; only the desktop app runs the automatic startup and
 
 ### What an update request looks like
 
-A check sends one HTTPS GET per host to its latest-release address and
-reads the redirect target without following it. An apply sends HTTPS
+A check sends one HTTPS GET per host for `version.json` on that host's
+default branch (`/master/version.json` on GitHub, `/-/raw/master/version.json`
+on GitLab). An apply sends HTTPS
 GETs for `SHA256SUMS.txt` and the portable zip; redirects are followed,
 so a release CDN can be contacted. A redirect or address that is not
 HTTPS is refused. Requests go through WinHTTP (the operating system's
