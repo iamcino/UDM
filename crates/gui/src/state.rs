@@ -3099,7 +3099,7 @@ fn start_automatic_check(g: &Rc<Gui>) {
 }
 
 /// The explicit Apply action: download the offered build, verify it
-/// (SHA256SUMS hash, then the Authenticode + SPKI gate on every
+/// (per-file .sha256 sidecar hash, then the Authenticode + SPKI gate on every
 /// executable), swap it into the install tree, then relaunch into the
 /// new build. Runs on a worker thread; the outcome returns through the
 /// event loop. A failure changes nothing outside the staging directory
