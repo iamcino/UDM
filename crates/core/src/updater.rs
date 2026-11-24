@@ -3535,7 +3535,7 @@ mod tests {
             std::fs::read(ext.join("chrome").join("keep.js")).unwrap(),
             b"keep"
         );
-        assert_eq!(VERSION, "0.3.2");
+        assert_ne!(VERSION, "0.3.4"); // sweep keys on the target version, not the running build
     }
 
     #[test]
