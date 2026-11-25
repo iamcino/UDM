@@ -3444,6 +3444,16 @@ mod tests {
         assert!(!message.contains("still in place"));
     }
 
+    /// The next patch after the running build, used as the install
+    /// target in sweep tests so no fixture pins a release number.
+    fn next_patch_version() -> String {
+        let mut parts = VERSION.split('.');
+        let major: u32 = parts.next().unwrap().parse().unwrap();
+        let minor: u32 = parts.next().unwrap().parse().unwrap();
+        let patch: u32 = parts.next().unwrap().parse().unwrap();
+        format!("{major}.{minor}.{}", patch + 1)
+    }
+
     fn seed_firefox(dir: &Path, name: &str, bytes: &[u8]) {
         let ext = dir.join("extension");
         std::fs::create_dir_all(&ext).unwrap();
@@ -3455,9 +3465,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let layout = InstallLayout::new(dir.path());
         std::fs::write(dir.path().join(CHECKS_FLAG_FILE), b"off\n").unwrap();
-        seed_firefox(dir.path(), "udm-extension-firefox-0.3.2.zip", b"running");
-        seed_firefox(dir.path(), "udm-extension-firefox-0.3.3.zip", b"old");
-        seed_firefox(dir.path(), "udm-extension-firefox-0.3.4.zip", b"newer");
+        seed_firefox(
+            dir.path(),
+            &format!("udm-extension-firefox-{VERSION}.zip"),
+            b"running",
+        );
+        seed_firefox(dir.path(), "udm-extension-firefox-0.0.1.zip", b"old");
+        seed_firefox(dir.path(), "udm-extension-firefox-0.0.2.zip", b"newer");
         seed_firefox(dir.path(), "udm-extension-chrome.zip", b"chrome");
         let nested = dir.path().join("extension").join("nested");
         std::fs::create_dir_all(&nested).unwrap();
@@ -3474,8 +3488,8 @@ mod tests {
             std::fs::read(ext.join(format!("udm-extension-firefox-{VERSION}.zip"))).unwrap(),
             b"running"
         );
-        assert!(!ext.join("udm-extension-firefox-0.3.3.zip").exists());
-        assert!(!ext.join("udm-extension-firefox-0.3.4.zip").exists());
+        assert!(!ext.join("udm-extension-firefox-0.0.1.zip").exists());
+        assert!(!ext.join("udm-extension-firefox-0.0.2.zip").exists());
         assert_eq!(
             std::fs::read(ext.join("udm-extension-chrome.zip")).unwrap(),
             b"chrome"
@@ -3505,7 +3519,8 @@ mod tests {
             std::fs::create_dir_all(ext.join("chrome")).unwrap();
             std::fs::write(ext.join("chrome").join("keep.js"), b"keep").unwrap();
         });
-        let (zip, side) = pair_for("0.3.4");
+        let target = next_patch_version();
+        let (zip, side) = pair_for(&target);
         let fetch = |url: &str, _: usize| {
             if url.ends_with(".sha256") {
                 Ok(side.clone())
@@ -3515,9 +3530,9 @@ mod tests {
                 Err(Error::new(format!("unexpected {url}")))
             }
         };
-        download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap();
+        download_and_install_with(&layout, &target, &fetch, &|_| Ok(())).unwrap();
         assert_eq!(
-            std::fs::read(ext.join("udm-extension-firefox-0.3.4.zip")).unwrap(),
+            std::fs::read(ext.join(format!("udm-extension-firefox-{target}.zip"))).unwrap(),
             b"PK-firefox"
         );
         assert!(!ext.join("udm-extension-firefox-0.3.2.zip").exists());
@@ -3535,7 +3550,8 @@ mod tests {
             std::fs::read(ext.join("chrome").join("keep.js")).unwrap(),
             b"keep"
         );
-        assert_ne!(VERSION, "0.3.4"); // sweep keys on the target version, not the running build
+        // The target is derived from the running VERSION (next patch),
+        // so this test survives version bumps; the sweep keys on the target.
     }
 
     #[test]
