@@ -15,7 +15,10 @@ import { ScrollView } from "std-widgets.slint";
 export component DetailWindow inherits Window {
     title: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
     icon: @image-url("../assets/icon.png");
-    background: Theme.bg;
+    // Restore-repaint pulse: two visually identical root backgrounds. Flipping
+    // the property dirties the whole surface so the software renderer repaints
+    // everything after a minimize/restore (see detail_window::RestorePulse).
+    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
     default-font-family: Theme.family;
     default-font-size: 13px;
     preferred-width: 600px;
@@ -28,6 +31,7 @@ export component DetailWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
+    in-out property <bool> repaint-pulse: false;
 
     in property <string> filename-text;
     in property <string> url-text;
@@ -72,7 +76,7 @@ export component DetailWindow inherits Window {
     Rectangle {
         width: 100%;
         height: 100%;
-        background: Theme.bg;
+        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
 
         fs := FocusScope {
             width: 100%;

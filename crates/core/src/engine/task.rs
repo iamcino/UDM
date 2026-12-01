@@ -381,6 +381,7 @@ fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo)
         }
     }
     cell.dirty.store(true, Ordering::Relaxed);
+    cell.bump_artifact_revision();
     Ok(())
 }
 

@@ -54,7 +54,10 @@
 //! selection) and N3 multi-family transfers remain measurement-gated and
 //! are not built.
 
+pub mod artifact;
+pub(crate) mod artifact_probe;
 pub mod category;
+pub mod cleanup;
 pub mod config;
 pub(crate) mod durability;
 pub mod engine;

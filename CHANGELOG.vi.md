@@ -2,6 +2,12 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.3.4
+
+- Các mục tải đã hoàn thành mà file bị di chuyển hoặc xoá nay tự biến mất khỏi danh sách, thay vì biến thành mục lỗi khi khởi động lại.
+- Cửa sổ chi tiết tải xuống nay vẽ lại đầy đủ và hiển thị số liệu hiện tại sau khi thu nhỏ rồi khôi phục.
+- Mô tả ở biểu tượng khay hệ thống dùng gạch ngang thường.
+
 ## 0.3.3
 
 - **Cơ chế cập nhật, xây lại**: trình cập nhật giờ phát hiện bản mới từ file `version.json` đi kèm mỗi bản phát hành, và phiên bản tối thiểu được chấp nhận (0.3.2) được biên dịch sẵn trong ứng dụng.
