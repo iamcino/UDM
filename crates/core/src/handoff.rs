@@ -482,7 +482,7 @@ impl EnginePort for EngineAdapter {
     }
 
     fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>> {
-        Ok(self.engine.task_by_handoff(tx))
+        self.engine.task_by_handoff(tx)
     }
 }
 
@@ -664,7 +664,17 @@ impl Coordinator {
             let rec = &inner.records[idx];
             (rec.tx.clone(), rec.intent.clone(), rec.decision.clone())
         };
-        let found = self.engine.find_handoff_task(&tx).unwrap_or(None);
+        // Fail closed: a failed lookup keeps the association pending and never
+        // reaches Add. Only a proven absence may materialize a new task.
+        let found = match self.engine.find_handoff_task(&tx) {
+            Ok(found) => found,
+            Err(error) => {
+                let rec = &mut inner.records[idx];
+                rec.materialize_error = Some(error.to_string());
+                let _ = Self::persist(inner);
+                return false;
+            }
+        };
         let added = match found {
             Some(id) => Some(Ok(id)),
             None => match intent {

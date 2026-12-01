@@ -16,17 +16,20 @@ pub mod proof;
 pub mod speed;
 pub(crate) mod task;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use parking_lot::{Mutex, RwLock};
 use tokio::runtime::Runtime;
 use tokio_util::sync::CancellationToken;
 
+use crate::artifact::ArtifactState;
+use crate::artifact_probe::{ProbeConsumer, ProbeResult};
+use crate::cleanup::ARTIFACT_RECHECK_INTERVAL;
 use crate::config::{Settings, TransportPref};
 use crate::engine::speed::SpeedMeter;
 use crate::error::{Error, Result};
@@ -288,6 +291,11 @@ pub(crate) struct TaskCell {
     /// vector bump it with `Release` while they still hold both data locks
     /// (record first). Savers retry when it moves.
     pub(super) persist_epoch: AtomicU64,
+    /// Monotonic artifact-observation revision, separate from the run
+    /// generation. Bumped whenever the artifact identity, destination,
+    /// eligibility or ownership can change; a Gone result captured under a
+    /// different revision is never applied.
+    pub(super) artifact_revision: AtomicU64,
     pub speed: RwLock<SpeedMeter>,
     pub cancel: RwLock<CancellationToken>,
     pub stop_reason: AtomicU8,
@@ -346,6 +354,7 @@ impl TaskCell {
             proof_barrier: Mutex::new(None),
             generation: AtomicU64::new(0),
             persist_epoch: AtomicU64::new(0),
+            artifact_revision: AtomicU64::new(0),
             speed: RwLock::new(SpeedMeter::default()),
             cancel: RwLock::new(CancellationToken::new()),
             stop_reason: AtomicU8::new(stop_reason::NONE),
@@ -391,6 +400,11 @@ impl TaskCell {
     pub(crate) fn bump_persist_epoch(&self) {
         self.persist_epoch.fetch_add(1, Ordering::Release);
         self.dirty.store(true, Ordering::Relaxed);
+    }
+
+    /// Invalidate any in-flight artifact observation for this task.
+    pub(crate) fn bump_artifact_revision(&self) {
+        self.artifact_revision.fetch_add(1, Ordering::AcqRel);
     }
 
     pub(crate) fn token(&self) -> CancellationToken {
@@ -518,6 +532,76 @@ pub(super) enum SegmentWriteFault {
     StorageFull,
 }
 
+/// One whole-observation deadline for the process-wide probe service.
+const PROBE_JOB_DEADLINE: Duration = Duration::from_secs(2);
+
+#[derive(Clone, Debug)]
+struct ArtifactObservation {
+    id: u64,
+    revision: u64,
+    path: PathBuf,
+    filename: String,
+    round: u64,
+    submitted: Instant,
+}
+
+#[derive(Clone, Debug)]
+struct AutoRemoval {
+    revision: u64,
+    path: PathBuf,
+    filename: String,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct MissState {
+    count: u8,
+    round: u64,
+    revision: u64,
+}
+
+/// Live cleanup bookkeeping. The probe consumer is session-scoped: dropping
+/// the engine discards any late results from its jobs.
+pub(crate) struct CleanupState {
+    consumer: ProbeConsumer,
+    created: Instant,
+    last_round: Instant,
+    round_seq: u64,
+    outstanding: HashMap<u64, ArtifactObservation>,
+    outstanding_ids: HashSet<u64>,
+    misses: HashMap<u64, MissState>,
+    auto_removals: HashMap<u64, AutoRemoval>,
+    warnings: HashMap<u64, Instant>,
+}
+
+impl CleanupState {
+    fn new() -> Self {
+        let now = Instant::now();
+        CleanupState {
+            consumer: ProbeConsumer::new(),
+            created: now,
+            last_round: now,
+            round_seq: 0,
+            outstanding: HashMap::new(),
+            outstanding_ids: HashSet::new(),
+            misses: HashMap::new(),
+            auto_removals: HashMap::new(),
+            warnings: HashMap::new(),
+        }
+    }
+
+    fn warn_rate_limited(&mut self, id: u64, now: Instant) -> bool {
+        let due = self
+            .warnings
+            .get(&id)
+            .map(|previous| now.saturating_duration_since(*previous) >= Duration::from_secs(60))
+            .unwrap_or(true);
+        if due {
+            self.warnings.insert(id, now);
+        }
+        due
+    }
+}
+
 /// State shared by the supervisor, workers and the UI.
 pub(crate) struct SharedState {
     pub store: Arc<Store>,
@@ -538,6 +622,7 @@ pub(crate) struct SharedState {
     /// Serialize task snapshots with deletion so a concurrent shutdown flush
     /// cannot write a record back after removal committed.
     persistence: Mutex<()>,
+    pub(super) cleanup: Mutex<CleanupState>,
 }
 
 impl std::fmt::Debug for SharedState {
@@ -593,6 +678,9 @@ impl SharedState {
             *cell.checkpoint_file.lock() = Some(file.try_clone().map_err(|e| Error::io(path, e))?);
         }
         owners.insert(key, Some(id));
+        if let Some(cell) = &cell {
+            cell.bump_artifact_revision();
+        }
         Ok((file, len))
     }
 
@@ -602,10 +690,24 @@ impl SharedState {
 
     fn release_partial(&self, id: u64, path: &Path) {
         let key = partial_key(path);
-        let mut owners = self.partial_owners.lock();
-        if owners.get(&key) == Some(&Some(id)) {
-            owners.remove(&key);
+        {
+            let mut owners = self.partial_owners.lock();
+            if owners.get(&key) == Some(&Some(id)) {
+                owners.remove(&key);
+            }
         }
+        if let Some(cell) = self.cell(id) {
+            cell.bump_artifact_revision();
+        }
+    }
+
+    /// Record-only cleanup releases ownership by exclusive owner id using the
+    /// stored keys only. No canonicalize, stat, exists or remove_file call is
+    /// made on an artifact path, and no other id or ambiguous `None`
+    /// reservation is released.
+    fn release_partial_by_owner(&self, id: u64) {
+        let mut owners = self.partial_owners.lock();
+        owners.retain(|_, owner| *owner != Some(id));
     }
 
     pub fn cell(&self, id: u64) -> Option<Arc<TaskCell>> {
@@ -998,6 +1100,7 @@ impl SharedState {
         // `complete` writes `total_size` and clears the segment vector while
         // both locks are held. The epoch bump is the pair a later saver clones.
         cell.bump_persist_epoch();
+        cell.bump_artifact_revision();
         finalized
     }
 
@@ -1022,6 +1125,7 @@ impl SharedState {
             )
         };
         cell.bump_persist_epoch();
+        cell.bump_artifact_revision();
         match failure {
             Some(message) => Err(Error::Finalize(message)),
             None => Ok(live.final_path()),
@@ -1088,6 +1192,7 @@ impl SharedState {
             let mut live = cell.record.write();
             let _segments = cell.segments.read();
             apply(&mut live, &candidate);
+            cell.bump_artifact_revision();
             return Ok(());
         }
     }
@@ -1295,7 +1400,18 @@ impl EngineBuilder {
         paths.ensure_dirs()?;
 
         let store = Arc::new(Store::open(&paths.db_file)?);
-        store.recover_finalizations()?;
+        // One store-level startup coordinator, shared with CLI `list`. It
+        // settles already-Completed committed journals, resolves Prepared
+        // transactions, then applies the artifact existence rule to Completed
+        // rows through the bounded observer.
+        let reconcile = store.startup_reconcile()?;
+        if reconcile.removed > 0 {
+            tracing::info!(
+                removed = reconcile.removed,
+                ambiguous = reconcile.ambiguous,
+                "startup artifact cleanup applied"
+            );
+        }
         // A crash or a hard power-off must never lead to silent auto-resume.
         let recovered = store.recover_interrupted()?;
         if recovered > 0 {
@@ -1346,6 +1462,7 @@ impl EngineBuilder {
             partial_owners: Mutex::new(HashMap::new()),
             pending_removals: Mutex::new(HashMap::new()),
             persistence: Mutex::new(()),
+            cleanup: Mutex::new(CleanupState::new()),
             worker_fault: Mutex::new(None),
             worker_faults_fired: AtomicU32::new(0),
         });
@@ -1406,8 +1523,19 @@ fn available_parallelism() -> usize {
         .unwrap_or(4)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Test-only tripwire: while set, any artifact-key resolution panics. The
+    /// automatic record-only reaping path must never call it.
+    static PANIC_ON_PARTIAL_KEY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Resolve directory aliases, including case aliases on Windows, before ownership checks.
 fn partial_key(path: &Path) -> PathBuf {
+    #[cfg(test)]
+    if PANIC_ON_PARTIAL_KEY.with(|flag| flag.get()) {
+        panic!("artifact key resolution must not run on the automatic cleanup path");
+    }
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let parent = absolute.parent().unwrap_or(Path::new("."));
     let canonical = dunce::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
@@ -1572,13 +1700,11 @@ impl Engine {
 
     /// The task created for a browser-handoff transaction, if any
     /// (G5). Reads the durable store, not an in-memory cache: this is
-    /// the handoff coordinator's crash-recovery evidence.
-    pub fn task_by_handoff(&self, tx: &str) -> Option<u64> {
-        let tasks = self.store.list_tasks().ok()?;
-        tasks
-            .iter()
-            .find(|t| t.record.handoff_tx.as_deref() == Some(tx))
-            .map(|t| t.record.id)
+    /// the handoff coordinator's crash-recovery evidence. Removed-handoff
+    /// markers are consulted in the same authoritative lookup, and a store or
+    /// decode failure is propagated instead of being treated as absence.
+    pub fn task_by_handoff(&self, tx: &str) -> Result<Option<u64>> {
+        self.store.handoff_task_id(tx)
     }
 
     // ------------------------------------------------------------ mutations
@@ -1838,6 +1964,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
                 last_sample = now;
                 sample_speeds(&state, elapsed);
                 reap_removals(&state);
+                artifact_tick(&state, now);
                 if !idle {
                     admit_queued(&state);
                 }
@@ -1887,6 +2014,304 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
     state.flush_all();
     state.emit(Event::Shutdown);
     tracing::info!("engine stopped");
+}
+
+fn artifact_tick(state: &Arc<SharedState>, now: Instant) {
+    drain_artifact_results(state, now);
+    dispatch_artifact_round(state, now);
+    reap_auto_removals(state);
+}
+
+fn drain_artifact_results(state: &Arc<SharedState>, now: Instant) {
+    let results: Vec<ProbeResult> = {
+        let cleanup = state.cleanup.lock();
+        let mut out = Vec::new();
+        while let Some(result) = cleanup.consumer.try_recv() {
+            out.push(result);
+        }
+        out
+    };
+    for result in results {
+        apply_probe_result(state, result, now);
+    }
+}
+
+fn apply_probe_result(state: &Arc<SharedState>, result: ProbeResult, now: Instant) {
+    let observation = {
+        let mut cleanup = state.cleanup.lock();
+        let Some(observation) = cleanup.outstanding.remove(&result.token) else {
+            return;
+        };
+        cleanup.outstanding_ids.remove(&observation.id);
+        observation
+    };
+    let expired = result
+        .finished
+        .saturating_duration_since(observation.submitted)
+        > PROBE_JOB_DEADLINE
+        || now.saturating_duration_since(observation.submitted) > PROBE_JOB_DEADLINE;
+    if expired {
+        clear_miss(state, observation.id);
+        note_ambiguous(state, observation.id, now, "probe deadline expired");
+        return;
+    }
+    if !observation_matches(state, &observation) {
+        clear_miss(state, observation.id);
+        return;
+    }
+    match result.state {
+        ArtifactState::Gone => record_gone(state, &observation),
+        ArtifactState::Present | ArtifactState::Ambiguous => {
+            clear_miss(state, observation.id);
+        }
+    }
+}
+
+/// Every precondition required on result application and again immediately
+/// before a cleanup is scheduled.
+fn observation_matches(state: &SharedState, observation: &ArtifactObservation) -> bool {
+    let Some(cell) = state.cell(observation.id) else {
+        return false;
+    };
+    let (path, revision, eligible, running, pending_finalize) = {
+        let record = cell.record.read();
+        (
+            record.final_path(),
+            cell.artifact_revision.load(Ordering::Acquire),
+            record.state == TaskState::Completed,
+            cell.running.load(Ordering::Acquire),
+            record
+                .finalization
+                .as_ref()
+                .is_some_and(crate::finalize::FinalizeIntent::pending),
+        )
+    };
+    eligible
+        && !running
+        && !pending_finalize
+        && path == observation.path
+        && revision == observation.revision
+        && !state.pending_removals.lock().contains_key(&observation.id)
+}
+
+fn record_gone(state: &Arc<SharedState>, observation: &ArtifactObservation) {
+    {
+        let mut cleanup = state.cleanup.lock();
+        if cleanup.auto_removals.contains_key(&observation.id) {
+            return;
+        }
+        let entry = cleanup.misses.entry(observation.id).or_insert(MissState {
+            count: 0,
+            round: 0,
+            revision: observation.revision,
+        });
+        if entry.revision != observation.revision {
+            *entry = MissState {
+                count: 0,
+                round: 0,
+                revision: observation.revision,
+            };
+        }
+        if entry.round != observation.round {
+            entry.count = entry.count.saturating_add(1);
+            entry.round = observation.round;
+        }
+        if entry.count < 2 {
+            return;
+        }
+    }
+    if !observation_matches(state, observation)
+        || state.pending_removals.lock().contains_key(&observation.id)
+    {
+        clear_miss(state, observation.id);
+        return;
+    }
+    let mut cleanup = state.cleanup.lock();
+    cleanup.auto_removals.insert(
+        observation.id,
+        AutoRemoval {
+            revision: observation.revision,
+            path: observation.path.clone(),
+            filename: observation.filename.clone(),
+        },
+    );
+    cleanup.misses.remove(&observation.id);
+}
+
+fn clear_miss(state: &SharedState, id: u64) {
+    state.cleanup.lock().misses.remove(&id);
+}
+
+fn note_ambiguous(state: &SharedState, id: u64, now: Instant, reason: &str) {
+    let due = {
+        let mut cleanup = state.cleanup.lock();
+        cleanup.warn_rate_limited(id, now)
+    };
+    if due {
+        state.log(
+            LogLevel::Warn,
+            format!("#{id} artifact check: {reason}; the Completed task is retained"),
+        );
+    }
+}
+
+fn dispatch_artifact_round(state: &Arc<SharedState>, now: Instant) {
+    {
+        let cleanup = state.cleanup.lock();
+        if now.saturating_duration_since(cleanup.created) < ARTIFACT_RECHECK_INTERVAL
+            || now.saturating_duration_since(cleanup.last_round) < ARTIFACT_RECHECK_INTERVAL
+        {
+            return;
+        }
+    }
+    let candidates: Vec<(u64, u64, PathBuf, PathBuf, String, Option<PathBuf>)> = {
+        let cells = state.cells.read();
+        cells
+            .values()
+            .filter_map(|cell| {
+                let record = cell.record.read();
+                if record.state != TaskState::Completed || record.filename.trim().is_empty() {
+                    return None;
+                }
+                if cell.running.load(Ordering::Acquire)
+                    || record
+                        .finalization
+                        .as_ref()
+                        .is_some_and(crate::finalize::FinalizeIntent::pending)
+                {
+                    return None;
+                }
+                let locked = match &record.route {
+                    RouteState::Locked { root, .. } => Some(PathBuf::from(root)),
+                    RouteState::Legacy
+                    | RouteState::Pending { .. }
+                    | RouteState::Unpersisted { .. } => None,
+                };
+                Some((
+                    cell.id,
+                    cell.artifact_revision.load(Ordering::Acquire),
+                    record.final_path(),
+                    record.dest_dir(),
+                    record.filename.clone(),
+                    locked,
+                ))
+            })
+            .collect()
+    };
+    let mut cleanup = state.cleanup.lock();
+    cleanup.round_seq = cleanup.round_seq.wrapping_add(1);
+    let round = cleanup.round_seq;
+    cleanup.last_round = now;
+    for (id, revision, path, dest_dir, filename, locked) in candidates {
+        if cleanup.outstanding_ids.contains(&id) || cleanup.auto_removals.contains_key(&id) {
+            continue;
+        }
+        if state.pending_removals.lock().contains_key(&id) {
+            continue;
+        }
+        let Some(token) = cleanup.consumer.submit(filename.clone(), dest_dir, locked) else {
+            continue;
+        };
+        cleanup.outstanding_ids.insert(id);
+        cleanup.outstanding.insert(
+            token,
+            ArtifactObservation {
+                id,
+                revision,
+                path,
+                filename,
+                round,
+                submitted: now,
+            },
+        );
+    }
+}
+
+fn reap_auto_removals(state: &Arc<SharedState>) {
+    let pending: Vec<(u64, AutoRemoval)> = {
+        let cleanup = state.cleanup.lock();
+        cleanup
+            .auto_removals
+            .iter()
+            .map(|(id, removal)| (*id, removal.clone()))
+            .collect()
+    };
+    for (id, removal) in pending {
+        if state.pending_removals.lock().contains_key(&id) {
+            state.cleanup.lock().auto_removals.remove(&id);
+            continue;
+        }
+        let Some(cell) = state.cell(id) else {
+            state.cleanup.lock().auto_removals.remove(&id);
+            continue;
+        };
+        if cell.running.load(Ordering::Acquire) {
+            continue;
+        }
+        let persistence = state.persistence.lock();
+        let (path, revision, eligible, pending_finalize, handoff_tx) = {
+            let record = cell.record.read();
+            (
+                record.final_path(),
+                cell.artifact_revision.load(Ordering::Acquire),
+                record.state == TaskState::Completed,
+                record
+                    .finalization
+                    .as_ref()
+                    .is_some_and(crate::finalize::FinalizeIntent::pending),
+                record.handoff_tx.clone(),
+            )
+        };
+        if !eligible
+            || pending_finalize
+            || path != removal.path
+            || revision != removal.revision
+            || state.pending_removals.lock().contains_key(&id)
+        {
+            drop(persistence);
+            state.cleanup.lock().auto_removals.remove(&id);
+            clear_miss(state, id);
+            continue;
+        }
+        match state
+            .store
+            .delete_task_with_handoff_marker(id, handoff_tx.as_deref())
+        {
+            Ok(()) => {
+                // Record-only: release ownership by stored key/owner id, drop
+                // the cell and emit only after the durable deletion.
+                state.release_partial_by_owner(id);
+                state.cells.write().remove(&id);
+                state.order.write().retain(|x| *x != id);
+                state.pending_removals.lock().remove(&id);
+                {
+                    let mut cleanup = state.cleanup.lock();
+                    cleanup.auto_removals.remove(&id);
+                    cleanup.misses.remove(&id);
+                    cleanup.warnings.remove(&id);
+                }
+                state.emit(Event::TaskRemoved { id });
+                state.emit(Event::QueueChanged);
+                state.log(
+                    LogLevel::Info,
+                    format!(
+                        "removed Completed task #{id} ({}): artifact gone ({}); scope=live",
+                        removal.filename,
+                        util::display_path(&removal.path)
+                    ),
+                );
+            }
+            Err(error) => {
+                state.log(
+                    LogLevel::Error,
+                    format!("#{id} cleanup could not remove the record: {error}"),
+                );
+                drop(persistence);
+                state.cleanup.lock().auto_removals.remove(&id);
+                clear_miss(state, id);
+            }
+        }
+    }
 }
 
 fn sample_speeds(state: &SharedState, elapsed: f64) {
@@ -1995,6 +2420,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 };
                 cell.dirty.store(true, Ordering::Relaxed);
                 let _ = state.persist(&cell, true);
+                cell.bump_artifact_revision();
                 // The event is the state just stored. A terminal task is left
                 // alone, so a Failed row must not be announced as Paused.
                 state.emit(Event::TaskStateChanged { id, state: stored });
@@ -2016,6 +2442,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                         record.state = TaskState::Canceled;
                     }
                     let _ = state.persist(&cell, true);
+                    cell.bump_artifact_revision();
                     state.emit(Event::TaskStateChanged {
                         id,
                         state: TaskState::Canceled,
@@ -2038,6 +2465,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                     .entry(id)
                     .and_modify(|files| *files |= delete_files)
                     .or_insert(delete_files);
+                cell.bump_artifact_revision();
                 reap_removals(state);
             }
         }
@@ -2091,6 +2519,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                             record.error = None;
                         }
                         let _ = state.persist(&cell, true);
+                        cell.bump_artifact_revision();
                         state.emit(Event::TaskStateChanged {
                             id,
                             state: cell.state(),
@@ -2175,6 +2604,7 @@ fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
     }
     cell.stop_reason.store(stop_reason::NONE, Ordering::SeqCst);
     let _ = state.persist(&cell, true);
+    cell.bump_artifact_revision();
     state.emit(Event::TaskStateChanged {
         id,
         state: TaskState::Queued,
@@ -2731,5 +3161,311 @@ mod tests {
         // Exit skips destructors, including a shutdown flush. The refusal
         // above must already be the durable state.
         std::process::exit(86);
+    }
+
+    fn seed_completed(engine: &Engine, id: u64, dest: &Path, name: &str) -> Arc<TaskCell> {
+        let mut record = TaskRecord::new(
+            id,
+            "https://example.test/file",
+            dest,
+            Some(name.to_string()),
+        );
+        record.state = TaskState::Completed;
+        record.total_size = Some(4);
+        record.finished_at = Some(util::now_millis());
+        engine.store.put_task(&record).unwrap();
+        let cell = TaskCell::new(record, Vec::new());
+        engine.state.cells.write().insert(id, cell.clone());
+        engine.state.order.write().insert(0, id);
+        cell
+    }
+
+    fn deliver_stamped(
+        engine: &Engine,
+        id: u64,
+        revision: u64,
+        path: PathBuf,
+        filename: &str,
+        round: u64,
+        observed: ArtifactState,
+        submitted: Instant,
+        now: Instant,
+    ) -> bool {
+        let token = 100_000 + round;
+        let session = {
+            let mut cleanup = engine.state.cleanup.lock();
+            cleanup.outstanding.insert(
+                token,
+                ArtifactObservation {
+                    id,
+                    revision,
+                    path,
+                    filename: filename.to_string(),
+                    round,
+                    submitted,
+                },
+            );
+            cleanup.outstanding_ids.insert(id);
+            cleanup.consumer.session()
+        };
+        let result = ProbeResult {
+            session,
+            token,
+            state: observed,
+            finished: now,
+        };
+        apply_probe_result(&engine.state, result, now);
+        engine.state.cleanup.lock().auto_removals.contains_key(&id)
+    }
+
+    fn deliver(
+        engine: &Engine,
+        id: u64,
+        round: u64,
+        observed: ArtifactState,
+        now: Instant,
+    ) -> bool {
+        let (revision, path) = {
+            let cell = engine.state.cell(id).expect("cell");
+            let record = cell.record.read();
+            (
+                cell.artifact_revision.load(Ordering::Acquire),
+                record.final_path(),
+            )
+        };
+        let filename = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        deliver_stamped(
+            engine, id, revision, path, &filename, round, observed, now, now,
+        )
+    }
+
+    fn insert_auto(engine: &Engine, id: u64) {
+        let cell = engine.state.cell(id).expect("cell");
+        let (revision, path, filename) = {
+            let record = cell.record.read();
+            (
+                cell.artifact_revision.load(Ordering::Acquire),
+                record.final_path(),
+                record.filename.clone(),
+            )
+        };
+        engine.state.cleanup.lock().auto_removals.insert(
+            id,
+            AutoRemoval {
+                revision,
+                path,
+                filename,
+            },
+        );
+    }
+
+    #[test]
+    fn two_distinct_gone_rounds_schedule_auto_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        seed_completed(&engine, 1, &dest, "file.bin");
+        let now = Instant::now();
+        assert!(!deliver(&engine, 1, 1, ArtifactState::Gone, now));
+        // A duplicate result from the same scheduled round does not count.
+        assert!(!deliver(&engine, 1, 1, ArtifactState::Gone, now));
+        assert!(deliver(&engine, 1, 2, ArtifactState::Gone, now));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn present_and_ambiguous_results_reset_the_miss_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        seed_completed(&engine, 1, &dest, "file.bin");
+        let now = Instant::now();
+        assert!(!deliver(&engine, 1, 1, ArtifactState::Gone, now));
+        assert!(!deliver(&engine, 1, 2, ArtifactState::Present, now));
+        assert!(!deliver(&engine, 1, 3, ArtifactState::Gone, now));
+        assert!(!deliver(&engine, 1, 4, ArtifactState::Ambiguous, now));
+        assert!(!deliver(&engine, 1, 5, ArtifactState::Gone, now));
+        assert!(deliver(&engine, 1, 6, ArtifactState::Gone, now));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn expired_observation_results_are_invalidated() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        seed_completed(&engine, 1, &dest, "file.bin");
+        let now = Instant::now();
+        let old = now - Duration::from_secs(3);
+        let (revision, path) = {
+            let cell = engine.state.cell(1).unwrap();
+            let revision = cell.artifact_revision.load(Ordering::Acquire);
+            let path = cell.record.read().final_path();
+            (revision, path)
+        };
+        assert!(!deliver_stamped(
+            &engine,
+            1,
+            revision,
+            path.clone(),
+            "file.bin",
+            1,
+            ArtifactState::Gone,
+            old,
+            now,
+        ));
+        assert!(!deliver_stamped(
+            &engine,
+            1,
+            revision,
+            path,
+            "file.bin",
+            2,
+            ArtifactState::Gone,
+            old,
+            now,
+        ));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn stale_revision_result_after_move_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        let cell = seed_completed(&engine, 1, &dest, "file.bin");
+        let old_revision = cell.artifact_revision.load(Ordering::Acquire);
+        let old_path = cell.record.read().final_path();
+        // A Move-style transition bumps the revision and changes the path.
+        cell.bump_artifact_revision();
+        let now = Instant::now();
+        assert!(!deliver_stamped(
+            &engine,
+            1,
+            old_revision,
+            old_path,
+            "file.bin",
+            1,
+            ArtifactState::Gone,
+            now,
+            now,
+        ));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn completed_but_running_is_not_removed_until_drained() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        let cell = seed_completed(&engine, 1, &dest, "file.bin");
+        cell.running.store(true, Ordering::SeqCst);
+        let now = Instant::now();
+        assert!(!deliver(&engine, 1, 1, ArtifactState::Gone, now));
+        assert!(!deliver(&engine, 1, 2, ArtifactState::Gone, now));
+        cell.running.store(false, Ordering::SeqCst);
+        assert!(!deliver(&engine, 1, 3, ArtifactState::Gone, now));
+        assert!(deliver(&engine, 1, 4, ArtifactState::Gone, now));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn pending_manual_removal_skips_the_auto_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        seed_completed(&engine, 1, &dest, "file.bin");
+        engine.state.pending_removals.lock().insert(1, true);
+        let now = Instant::now();
+        assert!(!deliver(&engine, 1, 1, ArtifactState::Gone, now));
+        assert!(!deliver(&engine, 1, 2, ArtifactState::Gone, now));
+        engine.state.pending_removals.lock().remove(&1);
+        engine.shutdown();
+    }
+
+    #[test]
+    fn automatic_removal_is_record_only_and_releases_by_stored_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        let cell = seed_completed(&engine, 1, &dest, "file.bin");
+        let final_path = cell.record.read().final_path();
+        let part_path = cell.record.read().part_path();
+        std::fs::write(&final_path, b"final").unwrap();
+        std::fs::write(&part_path, b"partial").unwrap();
+        {
+            let mut owners = engine.state.partial_owners.lock();
+            owners.insert(PathBuf::from(r"stored\key\file.bin.udm.part"), Some(1));
+            owners.insert(PathBuf::from(r"other\key"), Some(2));
+            owners.insert(PathBuf::from(r"ambiguous\key"), None);
+        }
+        insert_auto(&engine, 1);
+        PANIC_ON_PARTIAL_KEY.with(|flag| flag.set(true));
+        reap_auto_removals(&engine.state);
+        PANIC_ON_PARTIAL_KEY.with(|flag| flag.set(false));
+        assert!(engine.task(1).is_none());
+        assert!(engine.store.get_task(1).unwrap().is_none());
+        assert!(
+            final_path.exists(),
+            "automatic removal must never touch the final file"
+        );
+        assert!(
+            part_path.exists(),
+            "automatic removal must never touch the partial"
+        );
+        {
+            let owners = engine.state.partial_owners.lock();
+            assert!(!owners.values().any(|owner| *owner == Some(1)));
+            assert_eq!(owners.get(&PathBuf::from(r"other\key")), Some(&Some(2)));
+            assert_eq!(owners.get(&PathBuf::from(r"ambiguous\key")), Some(&None));
+        }
+        // A shutdown flush cannot resurrect the removed record.
+        engine.state.flush_all();
+        assert!(engine.store.get_task(1).unwrap().is_none());
+        engine.shutdown();
+    }
+
+    #[test]
+    fn store_failure_keeps_the_row_for_a_fresh_two_observation_retry() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        seed_completed(&engine, 1, &dest, "file.bin");
+        insert_auto(&engine, 1);
+        engine.store.fail_next_deletes(1);
+        reap_auto_removals(&engine.state);
+        assert!(engine.task(1).is_some());
+        assert!(
+            !engine.state.cleanup.lock().auto_removals.contains_key(&1),
+            "a failed deletion must clear the pending auto request"
+        );
+        assert!(!engine.state.cleanup.lock().misses.contains_key(&1));
+        insert_auto(&engine, 1);
+        reap_auto_removals(&engine.state);
+        assert!(engine.task(1).is_none());
+        engine.shutdown();
+    }
+
+    #[test]
+    fn first_live_round_waits_one_interval_after_startup() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = make_engine(dir.path());
+        let dest = dir.path().join("downloads");
+        std::fs::write(dest.join("file.bin"), b"data").unwrap();
+        seed_completed(&engine, 1, &dest, "file.bin");
+        let now = Instant::now();
+        {
+            let mut cleanup = engine.state.cleanup.lock();
+            cleanup.created = now;
+            cleanup.last_round = now;
+        }
+        dispatch_artifact_round(&engine.state, now);
+        assert!(engine.state.cleanup.lock().outstanding.is_empty());
+        dispatch_artifact_round(&engine.state, now + ARTIFACT_RECHECK_INTERVAL);
+        assert_eq!(engine.state.cleanup.lock().outstanding.len(), 1);
+        engine.shutdown();
     }
 }

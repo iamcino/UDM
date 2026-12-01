@@ -1842,7 +1842,7 @@ mod http {
                 null(),
                 0,
             ))?;
-            WinHttpSetTimeouts(session.0, 10_000, 10_000, 15_000, 30_000);
+            WinHttpSetTimeouts(session.0, 15_000, 20_000, 30_000, 30_000);
             let connection = handle(WinHttpConnect(session.0, host.as_ptr(), 443, 0))?;
             let request = handle(WinHttpOpenRequest(
                 connection.0,

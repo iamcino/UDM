@@ -602,7 +602,7 @@ fn engine_adapter_applies_the_bound_decision() {
         "dest was {}",
         snap.dest_dir
     );
-    assert_eq!(engine.task_by_handoff("tx-adapt"), Some(id));
+    assert_eq!(engine.task_by_handoff("tx-adapt").unwrap(), Some(id));
 }
 
 #[test]

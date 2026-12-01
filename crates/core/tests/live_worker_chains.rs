@@ -362,8 +362,8 @@ fn durable_done(engine: &Engine, id: u64) -> u64 {
 }
 
 #[test]
-fn schema_version_stays_2() {
-    assert_eq!(SCHEMA_VERSION, 2);
+fn schema_version_is_three_for_the_handoff_marker_fence() {
+    assert_eq!(SCHEMA_VERSION, 3);
 }
 
 #[test]
