@@ -52,6 +52,37 @@ struct LiveWindow {
     cascade_index: u32,
     allow_focus: bool,
     appearance_applied: bool,
+    pulse: RestorePulse,
+}
+
+/// Per-window restore-repaint state. The pulse bool is never reset per paint:
+/// three flips have odd parity, so successive completed bursts end on opposite
+/// values, exactly like the main window's guard.
+#[derive(Default)]
+struct RestorePulse {
+    was_minimized: bool,
+    pulses_remaining: u8,
+    pulse: bool,
+}
+
+impl RestorePulse {
+    /// Sample one visible poll. Returns `Some(new_value)` when the window's
+    /// pulse bool should flip and a redraw requested on this tick.
+    fn sample(&mut self, minimized: bool) -> Option<bool> {
+        if self.was_minimized && !minimized {
+            self.pulses_remaining = 3;
+        }
+        self.was_minimized = minimized;
+        if minimized {
+            return None;
+        }
+        if self.pulses_remaining == 0 {
+            return None;
+        }
+        self.pulses_remaining -= 1;
+        self.pulse = !self.pulse;
+        Some(self.pulse)
+    }
 }
 
 /// Open the window for an accepted handoff Download. The book records the
@@ -126,6 +157,7 @@ pub fn open_from_handoff_download(
             cascade_index,
             allow_focus,
             appearance_applied: false,
+            pulse: RestorePulse::default(),
         });
     }
     let snapshots = g.engine.snapshot();
@@ -467,6 +499,7 @@ fn native_window_settled(window: &crate::DetailWindow) -> bool {
 }
 
 fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
+    sample_repaint_pulses(g);
     let lang =
         g.ui.upgrade()
             .map(|ui| ui.get_language_index())
@@ -539,6 +572,21 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
     }
 }
 
+/// Sample every live open window independently on the existing sync/paint poll,
+/// regardless of model changes or phase (including TaskGone). Pulses are never
+/// spent while minimized; a restore arms three and each visible poll flips the
+/// root background until the burst completes.
+fn sample_repaint_pulses(g: &Gui) {
+    let mut session = g.detail.borrow_mut();
+    for live in &mut session.windows {
+        let minimized = live.window.window().is_minimized();
+        if let Some(pulse) = live.pulse.sample(minimized) {
+            live.window.set_repaint_pulse(pulse);
+            live.window.window().request_redraw();
+        }
+    }
+}
+
 struct PaintJob {
     key: AssocKey,
     window: Rc<crate::DetailWindow>,
@@ -573,4 +621,90 @@ fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_can_cancel(model.can_cancel);
     window.set_can_retry(model.can_retry);
     window.set_can_open_folder(model.can_open_folder);
+}
+
+#[cfg(test)]
+mod pulse_tests {
+    use super::RestorePulse;
+
+    fn burst(pulse: &mut RestorePulse) -> Vec<bool> {
+        let mut flips = Vec::new();
+        while let Some(value) = pulse.sample(false) {
+            flips.push(value);
+        }
+        flips
+    }
+
+    #[test]
+    fn two_independent_windows_keep_independent_pulse_state() {
+        let mut first = RestorePulse::default();
+        let mut second = RestorePulse::default();
+        assert_eq!(first.sample(true), None);
+        assert_eq!(second.sample(true), None);
+        assert_eq!(first.sample(false), Some(true));
+        // The second window is still minimized and owes nothing.
+        assert_eq!(second.sample(true), None);
+        assert_eq!(second.sample(false), Some(true));
+        assert_eq!(first.sample(false), Some(false));
+        assert_eq!(second.sample(false), Some(false));
+    }
+
+    #[test]
+    fn repeated_minimized_ticks_spend_nothing() {
+        let mut pulse = RestorePulse::default();
+        assert_eq!(pulse.sample(true), None);
+        for _ in 0..20 {
+            assert_eq!(pulse.sample(true), None);
+        }
+        assert_eq!(pulse.pulses_remaining, 0);
+    }
+
+    #[test]
+    fn restore_arms_three_and_counts_down() {
+        let mut pulse = RestorePulse::default();
+        pulse.sample(true);
+        assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.pulses_remaining, 1);
+        assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.pulses_remaining, 0);
+        assert_eq!(pulse.sample(false), None);
+    }
+
+    #[test]
+    fn regain_mid_burst_then_restore_rearms_to_three() {
+        let mut pulse = RestorePulse::default();
+        pulse.sample(true);
+        assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.sample(true), None);
+        assert_eq!(pulse.pulses_remaining, 2);
+        // A restore re-arms rather than resuming the old burst.
+        assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.sample(false), None);
+    }
+
+    #[test]
+    fn idle_visible_ticks_spend_nothing() {
+        let mut pulse = RestorePulse::default();
+        for _ in 0..50 {
+            assert_eq!(pulse.sample(false), None);
+        }
+        assert!(!pulse.pulse);
+    }
+
+    #[test]
+    fn three_flips_have_odd_parity_across_bursts() {
+        let mut pulse = RestorePulse::default();
+        pulse.sample(true);
+        let first = burst(&mut pulse);
+        assert_eq!(first, vec![true, false, true]);
+        pulse.sample(true);
+        let second = burst(&mut pulse);
+        assert_eq!(second, vec![false, true, false]);
+        assert_ne!(first.last(), second.last());
+    }
 }
