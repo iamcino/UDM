@@ -39,6 +39,7 @@ struct FakeEngine {
     next_id: Mutex<u64>,
     add_calls: Mutex<u32>,
     down: Mutex<bool>,
+    fail_find: Mutex<bool>,
 }
 
 impl FakeEngine {
@@ -58,6 +59,10 @@ impl FakeEngine {
 
     fn set_down(&self, down: bool) {
         *self.down.lock().unwrap() = down;
+    }
+
+    fn set_fail_find(&self, fail: bool) {
+        *self.fail_find.lock().unwrap() = fail;
     }
 }
 
@@ -80,8 +85,8 @@ impl EnginePort for FakeEngine {
     }
 
     fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>> {
-        if *self.down.lock().unwrap() {
-            return Err(Error::Other("fake engine down".into()));
+        if *self.down.lock().unwrap() || *self.fail_find.lock().unwrap() {
+            return Err(Error::Other("fake engine lookup failed".into()));
         }
         Ok(self
             .tasks
@@ -150,8 +155,8 @@ fn pending_commit_record(tx: &str) -> HandoffRecord {
 }
 
 #[test]
-fn schema_version_stays_two() {
-    assert_eq!(SCHEMA_VERSION, 2);
+fn schema_version_is_three_for_the_handoff_marker_fence() {
+    assert_eq!(SCHEMA_VERSION, 3);
 }
 
 #[test]
@@ -384,6 +389,23 @@ fn abort_prepared_requires_the_retains_confirmation() {
 }
 
 #[test]
+fn lookup_failure_keeps_the_association_pending_and_never_adds() {
+    let clock = Arc::new(ManualClock::new());
+    let engine = Arc::new(FakeEngine::default());
+    let c = coordinator(engine.clone(), clock, 60_000);
+    c.prepare(ALICE, "tx-find-fail", intent(), false).unwrap();
+    engine.set_fail_find(true);
+    let reply = c.commit(ALICE, "tx-find-fail", true, None).unwrap();
+    assert_eq!(reply.status, HandoffStatus::RecoveryRequired);
+    assert_eq!(engine.add_calls(), 0, "a lookup error must not Add");
+    assert_eq!(engine.task_count(), 0);
+    engine.set_fail_find(false);
+    let reply = c.commit(ALICE, "tx-find-fail", true, None).unwrap();
+    assert_eq!(reply.status, HandoffStatus::Committed);
+    assert_eq!(engine.add_calls(), 1);
+}
+
+#[test]
 fn duplicate_commit_after_task_removal_never_recreates() {
     let clock = Arc::new(ManualClock::new());
     let engine = Arc::new(FakeEngine::default());
@@ -533,7 +555,7 @@ fn engine_marker_round_trip() {
     let task_ref = reply.task_ref.expect("associated task");
     let id: u64 = task_ref.parse().unwrap();
     assert!(engine.task(id).is_some());
-    assert_eq!(engine.task_by_handoff("tx-real"), Some(id));
+    assert_eq!(engine.task_by_handoff("tx-real").unwrap(), Some(id));
     let dup = c.commit(ALICE, "tx-real", true, None).unwrap();
     assert_eq!(dup.task_ref.as_deref(), Some(task_ref.as_str()));
 }
