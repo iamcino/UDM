@@ -34,14 +34,22 @@ pub use records::{
 };
 
 /// Version 2 prevents older engines from ignoring a pending finalize intent.
-/// Existing v1 tables/records are retained when the schema marker is upgraded.
-pub const SCHEMA_VERSION: u32 = 2;
+/// Version 3 is the handoff-marker fence: a pre-change v2 executable would
+/// accept a v2 store, ignore the only remaining dedup evidence and re-add a
+/// download after a lost association write. Existing v1-named tables/rows are
+/// retained when the schema marker is upgraded. This is an internal store
+/// change, not the product version.
+pub const SCHEMA_VERSION: u32 = 3;
 
 const TASKS: TableDefinition<u64, &[u8]> = TableDefinition::new("tasks.v1");
 const SEGMENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("segments.v1");
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta.v1");
 const COUNTERS: TableDefinition<&str, u64> = TableDefinition::new("counters.v1");
 const ALT_SVC: TableDefinition<&str, &[u8]> = TableDefinition::new("alt_svc.v1");
+/// Browser-handoff dedup evidence retained after an automatic record removal.
+/// Keyed by transaction id, value is the original task id. The marker lives
+/// as long as the coordinator journal entry for the same transaction.
+const HANDOFF_MARKERS: TableDefinition<&str, u64> = TableDefinition::new("handoff_markers.v1");
 
 const SETTINGS_KEY: &str = "settings";
 const SCHEMA_KEY: &str = "schema_version";
@@ -102,6 +110,10 @@ pub struct Store {
     /// fixture can move a task's persist epoch while a saver is in the
     /// commit it must not leave as the last pair. Production leaves it empty.
     save_observer: Mutex<SaveObserver>,
+    /// Fault injection for the automatic record deletion. While non-zero,
+    /// [`Store::delete_task_with_handoff_marker`] fails before touching the
+    /// database. Armed only by tests; production leaves it at zero.
+    fail_deletes: std::sync::atomic::AtomicU32,
 }
 
 #[derive(Default)]
@@ -161,6 +173,7 @@ impl Store {
             fail_settings_saves: std::sync::atomic::AtomicU32::new(0),
             fail_all_saves: std::sync::atomic::AtomicBool::new(false),
             save_observer: Mutex::new(SaveObserver::default()),
+            fail_deletes: std::sync::atomic::AtomicU32::new(0),
         };
         store.migrate()?;
         store.load_alt_svc_cache()?;
@@ -191,6 +204,10 @@ impl Store {
         drop(txn.open_table(SEGMENTS).map_err(map_table)?);
         drop(txn.open_table(COUNTERS).map_err(map_table)?);
         drop(txn.open_table(ALT_SVC).map_err(map_table)?);
+        // Created before the equal-version early return so an existing store
+        // receives the marker table in the same transaction that records the
+        // schema version.
+        drop(txn.open_table(HANDOFF_MARKERS).map_err(map_table)?);
         let existing: Option<u32> = {
             let meta = txn.open_table(META).map_err(map_table)?;
             // Bind first: a match-scrutinee temporary in tail position would
@@ -264,6 +281,12 @@ impl Store {
     /// failure-injection fixtures; never called by production code.
     pub fn fail_next_saves(&self, count: u32) {
         self.fail_saves
+            .store(count, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Make the next `count` automatic record deletions fail. Tests only.
+    pub fn fail_next_deletes(&self, count: u32) {
+        self.fail_deletes
             .store(count, std::sync::atomic::Ordering::SeqCst);
     }
 
@@ -407,6 +430,86 @@ impl Store {
         }
         txn.commit().map_err(map_commit)?;
         Ok(())
+    }
+
+    /// Delete a task and, for a browser-handoff task, insert its dedup marker
+    /// in the same transaction. Conflicting tx/id evidence aborts without
+    /// mutating anything: the marker is never silently overwritten.
+    pub fn delete_task_with_handoff_marker(&self, id: u64, handoff_tx: Option<&str>) -> Result<()> {
+        if self.fail_deletes.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+            self.fail_deletes
+                .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            return Err(Error::Storage(
+                "injected deletion failure (test fault)".into(),
+            ));
+        }
+        let txn = self.db.begin_write().map_err(map_txn)?;
+        if let Some(tx) = handoff_tx {
+            let mut markers = txn.open_table(HANDOFF_MARKERS).map_err(map_table)?;
+            let existing_id = markers
+                .get(tx)
+                .map_err(map_table)?
+                .map(|guard| guard.value());
+            if let Some(existing_id) = existing_id {
+                if existing_id != id {
+                    drop(markers);
+                    drop(txn);
+                    return Err(Error::Storage(format!(
+                        "handoff marker conflict for transaction {tx}: task {existing_id} is already recorded"
+                    )));
+                }
+            }
+            markers.insert(tx, id).map_err(map_table)?;
+        }
+        {
+            let mut tasks = txn.open_table(TASKS).map_err(map_table)?;
+            tasks.remove(id).map_err(map_table)?;
+            let mut segments = txn.open_table(SEGMENTS).map_err(map_table)?;
+            segments.remove(id).map_err(map_table)?;
+        }
+        txn.commit().map_err(map_commit)?;
+        Ok(())
+    }
+
+    /// Authoritative browser-handoff lookup over live rows and durable removed
+    /// markers. Returns `Err` on any store/table/decode/conflicting-marker
+    /// failure so callers can retain association_pending and must not Add.
+    pub fn handoff_task_id(&self, tx: &str) -> Result<Option<u64>> {
+        let txn = self.db.begin_read().map_err(map_txn)?;
+        let marker = {
+            let markers = txn.open_table(HANDOFF_MARKERS).map_err(map_table)?;
+            markers
+                .get(tx)
+                .map_err(map_table)?
+                .map(|guard| guard.value())
+        };
+        let tasks = txn.open_table(TASKS).map_err(map_table)?;
+        let mut live: Option<u64> = None;
+        for entry in tasks.iter().map_err(map_table)? {
+            let (_, value) = entry.map_err(map_table)?;
+            let record: TaskRecord = serde_json::from_slice(value.value())?;
+            if record.handoff_tx.as_deref() == Some(tx) {
+                if live.is_some_and(|previous| previous != record.id) {
+                    return Err(Error::Storage(format!(
+                        "conflicting live handoff rows for transaction {tx}"
+                    )));
+                }
+                live = Some(record.id);
+            }
+        }
+        match (marker, live) {
+            (Some(marker), Some(live)) if marker != live => Err(Error::Storage(format!(
+                "conflicting handoff evidence for transaction {tx}: marker {marker}, live {live}"
+            ))),
+            (Some(marker), _) => Ok(Some(marker)),
+            (None, Some(live)) => Ok(Some(live)),
+            (None, None) => Ok(None),
+        }
+    }
+
+    /// Store-level startup coordinator shared by the Engine and CLI `list`.
+    pub fn startup_reconcile(&self) -> Result<crate::cleanup::StartupReconcile> {
+        crate::cleanup::startup_reconcile(self)
     }
 
     /// Rewrite the state of every task that was active when udm exited (or
@@ -696,9 +799,9 @@ mod tests {
             let mut meta = transaction.open_table(META).unwrap();
             assert_eq!(
                 meta.get(SCHEMA_KEY).unwrap().unwrap().value(),
-                &2u32.to_le_bytes()
+                &3u32.to_le_bytes()
             );
-            meta.insert(SCHEMA_KEY, 3u32.to_le_bytes().as_slice())
+            meta.insert(SCHEMA_KEY, 4u32.to_le_bytes().as_slice())
                 .unwrap();
         }
         transaction.commit().unwrap();
@@ -851,5 +954,73 @@ mod tests {
         assert_eq!(stats.completed, 1);
         assert_eq!(stats.bytes_on_disk, 42);
         assert!(stats.db_bytes > 0);
+    }
+
+    #[test]
+    fn handoff_marker_and_deletion_are_atomic_and_survive_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("marker.redb");
+        {
+            let store = Store::open(&path).unwrap();
+            let mut record = TaskRecord::new(
+                1,
+                "https://example.test/file",
+                Path::new("."),
+                Some("file.bin".into()),
+            );
+            record.handoff_tx = Some("tx-atomic".into());
+            store.put_task(&record).unwrap();
+            store
+                .delete_task_with_handoff_marker(1, Some("tx-atomic"))
+                .unwrap();
+            assert!(store.get_task(1).unwrap().is_none());
+            assert_eq!(store.handoff_task_id("tx-atomic").unwrap(), Some(1));
+        }
+        let reopened = Store::open(&path).unwrap();
+        assert_eq!(reopened.handoff_task_id("tx-atomic").unwrap(), Some(1));
+    }
+
+    #[test]
+    fn conflicting_handoff_marker_aborts_without_mutating_anything() {
+        let (_dir, store) = tmp_db();
+        let mut first = TaskRecord::new(
+            1,
+            "https://example.test/a",
+            Path::new("."),
+            Some("a.bin".into()),
+        );
+        first.handoff_tx = Some("tx-conflict".into());
+        store.put_task(&first).unwrap();
+        store
+            .delete_task_with_handoff_marker(1, Some("tx-conflict"))
+            .unwrap();
+
+        let mut second = TaskRecord::new(
+            2,
+            "https://example.test/b",
+            Path::new("."),
+            Some("b.bin".into()),
+        );
+        second.handoff_tx = Some("tx-conflict".into());
+        store.put_task(&second).unwrap();
+        assert!(store
+            .delete_task_with_handoff_marker(2, Some("tx-conflict"))
+            .is_err());
+        assert!(store.get_task(2).unwrap().is_some());
+        // The marker and the live row now disagree; the lookup fails closed
+        // instead of picking either side.
+        assert!(store.handoff_task_id("tx-conflict").is_err());
+    }
+
+    #[test]
+    fn corrupt_task_row_makes_the_handoff_lookup_fail_closed() {
+        let (_dir, store) = tmp_db();
+        let txn = store.db.begin_write().unwrap();
+        {
+            let mut tasks = txn.open_table(TASKS).unwrap();
+            tasks.insert(9u64, b"not-json".as_slice()).unwrap();
+        }
+        txn.commit().unwrap();
+        assert!(store.handoff_task_id("tx-any").is_err());
     }
 }

@@ -561,7 +561,7 @@ fn campaign_paths(root: &Path) -> crate::Paths {
 }
 
 fn open_once(root: &Path) -> Opened {
-    assert_eq!(crate::store::SCHEMA_VERSION, 2);
+    assert_eq!(crate::store::SCHEMA_VERSION, 3);
     let engine = crate::EngineBuilder::new()
         .paths(campaign_paths(root))
         .idle(true)
