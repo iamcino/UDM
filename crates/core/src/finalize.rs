@@ -117,6 +117,13 @@ impl FinalizeIntent {
         self.phase == Phase::Prepared
     }
 
+    /// A committed journal is kept after completion. Startup treats a
+    /// Completed row with a structurally valid committed intent as settled
+    /// history and does not run the old identity/length policing against it.
+    pub(crate) fn committed(&self) -> bool {
+        self.phase == Phase::Committed
+    }
+
     fn prepare(
         record: &TaskRecord,
         source: &Path,
@@ -275,11 +282,44 @@ pub(crate) fn complete(
     Ok(intent.destination)
 }
 
+/// Pure journal consistency checks. This performs no artifact I/O and never
+/// creates a directory. It is shared by the transaction recovery path and the
+/// startup coordinator; corruption keeps the existing failure result.
+pub(crate) fn validate_pure(record: &TaskRecord, intent: &FinalizeIntent) -> Result<()> {
+    if intent.version != 1 || context(record)? != intent.context {
+        return Err(Error::Finalize(
+            "unsupported or mismatched finalize context".into(),
+        ));
+    }
+    if intent.source.parent() != Some(record.dest_dir().as_path())
+        || intent.destination.parent() != intent.source.parent()
+    {
+        return Err(Error::Finalize(
+            "journal paths do not match task destination".into(),
+        ));
+    }
+    if (intent.pending() && record.part_path() != intent.source)
+        || (!intent.pending() && record.final_path() != intent.destination)
+        || record.total_size.is_some_and(|size| size != intent.length)
+    {
+        return Err(Error::Finalize(
+            "task artifact no longer matches journal".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Resolve journaled local operations before interrupted tasks are loaded.
-/// Unrelated files are retained on every ambiguous/error path.
+/// Unrelated files are retained on every ambiguous/error path. A settled
+/// Completed row with a committed intent is skipped: its history is reconciled
+/// by the startup coordinator's existence rule, not by post-completion identity
+/// policing.
 pub(crate) fn recover(store: &Store) -> Result<()> {
     for stored in store.list_tasks()? {
-        if stored.record.finalization.is_some() {
+        if let Some(intent) = &stored.record.finalization {
+            if stored.record.state == TaskState::Completed && intent.committed() {
+                continue;
+            }
             recover_record(store, &stored.record)?;
         }
     }
@@ -294,26 +334,7 @@ pub(crate) fn recover_record(store: &Store, record: &TaskRecord) -> Result<TaskR
         && record.state == TaskState::Completed
         && record.error.is_none();
     let result = (|| -> Result<TaskRecord> {
-        if intent.version != 1 || context(record)? != intent.context {
-            return Err(Error::Finalize(
-                "unsupported or mismatched finalize context".into(),
-            ));
-        }
-        if intent.source.parent() != Some(record.dest_dir().as_path())
-            || intent.destination.parent() != intent.source.parent()
-        {
-            return Err(Error::Finalize(
-                "journal paths do not match task destination".into(),
-            ));
-        }
-        if (intent.pending() && record.part_path() != intent.source)
-            || (!intent.pending() && record.final_path() != intent.destination)
-            || record.total_size.is_some_and(|size| size != intent.length)
-        {
-            return Err(Error::Finalize(
-                "task artifact no longer matches journal".into(),
-            ));
-        }
+        validate_pure(record, &intent)?;
         if let crate::store::RouteState::Locked { root, .. } = &record.route {
             let root = Path::new(root);
             let dest = record.dest_dir();
@@ -569,7 +590,7 @@ mod tests {
     }
 
     #[test]
-    fn committed_missing_artifact_is_reported_failed_on_reopen() {
+    fn committed_completed_history_is_removed_by_the_startup_coordinator() {
         let (_dir, store, mut record, mut segments, file, digest) = fixture();
         let target = run(
             &store,
@@ -581,10 +602,32 @@ mod tests {
         )
         .unwrap();
         fs::remove_file(target).unwrap();
+        let outcome = store.startup_reconcile().unwrap();
+        assert_eq!(outcome.removed, 1);
+        assert!(store.get_task(1).unwrap().is_none());
+    }
+
+    #[test]
+    fn settled_committed_missing_artifact_is_left_to_the_startup_coordinator() {
+        let (_dir, store, mut record, mut segments, file, digest) = fixture();
+        let target = run(
+            &store,
+            &mut record,
+            &mut segments,
+            &file,
+            digest,
+            |_| Ok(()),
+        )
+        .unwrap();
+        fs::remove_file(target).unwrap();
+        // The transaction recovery pass no longer polices settled history.
         recover(&store).unwrap();
-        let failed = store.get_task(1).unwrap().unwrap();
-        assert_eq!(failed.state, TaskState::Failed);
-        assert!(failed.error.unwrap().contains("missing or replaced"));
+        let settled = store.get_task(1).unwrap().unwrap();
+        assert_eq!(settled.state, TaskState::Completed);
+        // The startup coordinator applies the owner's existence rule.
+        let outcome = store.startup_reconcile().unwrap();
+        assert_eq!(outcome.removed, 1);
+        assert!(store.get_task(1).unwrap().is_none());
     }
 
     #[test]
