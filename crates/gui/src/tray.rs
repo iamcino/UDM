@@ -135,7 +135,7 @@ mod imp {
         "udm.tray.summary_file_1",
         "udm.tray.summary_file_2",
     ];
-    pub const DEFAULT_TOOLTIP: &str = "UDM \u{2014} Universal Download Manager";
+    pub const DEFAULT_TOOLTIP: &str = "UDM - Universal Download Manager";
     const ID_POPUP: &str = "udm.tray.popup";
     const ID_CHECK_UPDATES: &str = "udm.tray.check_updates";
 
@@ -201,7 +201,7 @@ mod imp {
             let icon_handle = TrayIconBuilder::new()
                 .with_menu(Box::new(menu))
                 .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
-                .with_tooltip("UDM — Universal Download Manager")
+                .with_tooltip("UDM - Universal Download Manager")
                 .with_icon(icon)
                 .build()
                 .ok()?;
