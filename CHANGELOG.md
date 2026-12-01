@@ -2,6 +2,12 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.3.4
+
+- Completed downloads whose file was moved or deleted now disappear from the list automatically, instead of turning into a failed entry on restart.
+- The download detail window now repaints fully and shows current figures after being minimized and restored.
+- The tray tooltip uses a plain hyphen.
+
 ## 0.3.3
 
 - **Update mechanism, rebuilt**: the updater now discovers new versions from a `version.json` file published with each release, and a minimum accepted version (0.3.2) is compiled into the app.
