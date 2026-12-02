@@ -343,10 +343,19 @@ export component HandoffWindow inherits Window {
                         clicked => { root.dismiss(); }
                     }
                     HorizontalLayout { horizontal-stretch: 1; }
-                    ActionButton {
-                        label: I18n.tr("Add");
-                        is-enabled: !root.expired;
-                        clicked => { root.add-paused(); }
+                    VerticalLayout {
+                        spacing: 2px;
+                        ActionButton {
+                            label: I18n.tr("Add");
+                            is-enabled: !root.expired;
+                            clicked => { root.add-paused(); }
+                        }
+                        Text {
+                            text: I18n.tr("Starts paused in UDM");
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                        }
                     }
                     ActionButton {
                         label: I18n.tr("Download");
