@@ -43,6 +43,7 @@ pub fn vi(key: &str) -> &str {
         "The browser download has been handed to UDM. Cancel discards this file." => "Lượt tải phía trình duyệt đã được bàn giao cho UDM. Hủy sẽ bỏ hẳn tệp này.",
         "This handoff has expired. Closing this window does not save or discard it." => "Lượt bàn giao đã hết hạn. Đóng cửa sổ này không lưu và cũng không hủy giao dịch.",
         "Use category" => "Dùng danh mục",
+        "Remember folder for this category" => "Ghi nhớ thư mục cho danh mục này",
         "Copy" => "Sao chép",
         "Save to" => "Lưu vào",
         "File name" => "Tên tệp",
