@@ -4,7 +4,7 @@
 //! engine's own snapshot API is lock-free and cheap) and only shows native
 //! dialogs (folder pickers) modally, which is what users expect on Windows.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -24,8 +24,11 @@ use usagi::store::UiPreferences;
 use usagi::updater::{CheckKind, InstallLayout};
 use usagi::util;
 
+use crate::parity::commands::{command_state, Command};
 use crate::task_actions::{caps_for_state, StripCaps};
-use crate::{AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, StatusInfo, TaskDetail, TaskRow};
+use crate::{
+    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail, TaskRow,
+};
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
@@ -151,6 +154,14 @@ pub struct Gui {
     /// Per-download detail windows. Session only: closing one does not
     /// cancel the task, and a restart does not reopen them.
     pub detail: RefCell<crate::detail_window::DetailSession>,
+    /// A1 manual detail windows, keyed by task id. Separate bookkeeping from
+    /// the browser association book above: an explicit Show details command
+    /// opens one, and closing it needs a new command to come back.
+    pub manual_detail: RefCell<crate::detail_manual::ManualSession>,
+    /// A1 Ctrl-F: set when the command had to switch to the task list first.
+    /// The filter band is a conditional element, so it does not exist yet at
+    /// command time; the next poll re-issues the focus token once it does.
+    filter_focus_pending: Cell<bool>,
     /// Browser integration (items 1-3): the data root the browser
     /// rows read (registry keys, journal, manifests); the browsers
     /// the startup repair could not repoint (their rows show the
@@ -321,6 +332,8 @@ pub fn setup(
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
+        manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
+        filter_focus_pending: Cell::new(false),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -689,6 +702,21 @@ pub fn setup(
         }
     });
 
+    // A1 menu bar. Ids resolve through the same table that paints enablement;
+    // an unknown id is dropped, never guessed at.
+    let g = gui.clone();
+    ui.on_menu_command(move |id| {
+        if let Some(command) = Command::from_id(id.as_str()) {
+            invoke_command(&g, command);
+        }
+    });
+    let g = gui.clone();
+    ui.on_find_requested(move || focus_filter(&g));
+    // The shell scope must hold focus once at startup: Slint routes key events
+    // by walking up from the focus item, so with nothing focused no capture
+    // handler runs and Ctrl-F would be dead until the first click.
+    ui.invoke_focus_root();
+
     let g = gui.clone();
     ui.on_add_dir_edited(move || {
         // G2: typing in the Add destination field is an explicit user
@@ -807,6 +835,7 @@ pub fn setup(
             poll_update_checks(&gui);
             poll_browser_rows(&gui);
             refresh(&gui);
+            refresh_focus(&gui);
         },
     );
     // The timer must outlive `main`; it stops when the event loop ends.
@@ -1849,6 +1878,7 @@ fn refresh(g: &Rc<Gui>) {
     let selected = g.selected.borrow().clone();
     ui.set_selected_count(selected.len() as i32);
     publish_strip(&ui, &snapshots, &selected);
+    publish_menu(&ui, &snapshots, &selected);
     let mut rows: Vec<TaskRow> = visible
         .iter()
         .map(|s| row_from(s, ui.get_language_index() == 1, selected.contains(&s.id)))
@@ -2001,6 +2031,9 @@ fn refresh(g: &Rc<Gui>) {
     // Detail windows share this snapshot. A list filter does not hide them,
     // and this call does not move or focus them.
     crate::detail_window::sync(g, &snapshots);
+    // A1 manual windows share the same snapshot and the same rules: a list
+    // filter does not hide them, and this call does not move or focus them.
+    crate::detail_manual::sync(g, &snapshots);
 }
 
 /// Row title: the resolved filename once known, else the best guess from the
@@ -2284,18 +2317,18 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
 /// Pause, Resume, or Remove only when every selected task accepts that
 /// action; Cancel, Open, Folder, and Copy stay off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct StripEnablement {
-    resume: bool,
-    retry: bool,
-    pause: bool,
-    cancel: bool,
-    remove: bool,
-    open_file: bool,
-    open_folder: bool,
-    copy_url: bool,
+pub(crate) struct StripEnablement {
+    pub(crate) resume: bool,
+    pub(crate) retry: bool,
+    pub(crate) pause: bool,
+    pub(crate) cancel: bool,
+    pub(crate) remove: bool,
+    pub(crate) open_file: bool,
+    pub(crate) open_folder: bool,
+    pub(crate) copy_url: bool,
 }
 
-fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
+pub(crate) fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
     let off = StripEnablement {
         resume: false,
         retry: false,
@@ -2346,6 +2379,80 @@ fn publish_strip(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet
     ui.set_can_strip_folder(enable.open_folder);
     ui.set_can_strip_copy(enable.copy_url);
     ui.set_can_strip_retry(enable.retry);
+}
+
+/// A1 menu enablement. Same snapshot, same pruned selection as the strip, and
+/// the same capability model, so a greyed menu item and a refused command id
+/// can never disagree.
+fn publish_menu(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) {
+    let state = command_state(snapshots, selected);
+    ui.set_menu_state(MenuState {
+        add_url: state.add_url,
+        batch: state.batch,
+        import: state.import,
+        pause_all: state.pause_all,
+        resume_all: state.resume_all,
+        scheduler: state.scheduler,
+        speed_limit: state.speed_limit,
+        columns: state.columns,
+        categories: state.categories,
+        show_details: state.show_details,
+        find: state.find,
+        about: state.about,
+    });
+}
+
+/// Run one menu command id. The guard is the same projection that painted the
+/// item, so a disabled command cannot be invoked through its alias - not by a
+/// stale popup, not by a hand-written id.
+fn invoke_command(g: &Rc<Gui>, command: Command) {
+    let snapshots = g.engine.snapshot();
+    let selected = g.selected.borrow().clone();
+    if !command_state(&snapshots, &selected).enabled(command) {
+        tracing::debug!(id = command.id(), "menu command refused: disabled");
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else { return };
+    match command {
+        Command::AddUrl => ui.set_view(1),
+        Command::Columns => ui.invoke_show_columns(),
+        Command::Categories => ui.set_view(2),
+        Command::About => ui.set_view(3),
+        Command::Find => focus_filter(g),
+        Command::PauseAll => all_act(g, true),
+        Command::ResumeAll => all_act(g, false),
+        Command::ShowDetails => {
+            if let Some(id) = sole_selected(g) {
+                crate::detail_manual::open(g, id);
+            }
+        }
+        // Placeholders are refused by the guard above; nothing dispatches them.
+        Command::Batch | Command::Import | Command::Scheduler | Command::SpeedLimit => {}
+    }
+}
+
+/// Ctrl-F and View > Find land on the existing filter field. When the command
+/// had to leave another view first, the conditional filter band does not exist
+/// yet, so the next poll re-issues the token once it does.
+fn focus_filter(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let switched = ui.get_view() != 0;
+    ui.invoke_focus_filter();
+    g.filter_focus_pending.set(switched);
+}
+
+fn refresh_focus(g: &Rc<Gui>) {
+    if !g.filter_focus_pending.get() {
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else { return };
+    g.filter_focus_pending.set(false);
+    // The command already switched to the task list, so a different view here
+    // means the user navigated away since: the request is dropped, not queued.
+    if ui.get_view() != 0 {
+        return;
+    }
+    ui.invoke_focus_filter();
 }
 
 fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
@@ -3882,6 +3989,8 @@ pub(crate) fn gui_for_test_with_ui(
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
+        manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
+        filter_focus_pending: Cell::new(false),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -4442,6 +4551,594 @@ mod a3_render_tests {
 
         ui.hide().unwrap();
         engine.shutdown();
+    }
+}
+
+/// A1 acceptance. Every menu and keyboard alias runs through the same guard the
+/// toolbar strip uses, Show details owns a separate manual book, and the bar
+/// renders at min/normal/max in EN/VI and light/dark. Pixel counts stand in for
+/// eyeballing here; the PNGs under UDM_A1_RENDER_DIR are the evidence for QA.
+#[cfg(all(test, windows))]
+mod a1_render_tests {
+    use super::test_platform;
+    use super::*;
+    use crate::parity::commands::CommandState;
+    use slint::platform::software_renderer::MinimalSoftwareWindow;
+    use slint::platform::{Key, PointerEventButton, WindowEvent};
+
+    const MIN: (u32, u32) = (800, 460);
+    const NORMAL: (u32, u32) = (1280, 760);
+    const MAX: (u32, u32) = (1600, 1000);
+    // The sidebar is a fixed 220px (app.slint). Its nav scrollbar fades with
+    // pointer movement, so byte-exact frame comparisons cover the content
+    // column, which is the surface A1 adds to.
+    const SIDEBAR_W: u32 = 220;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        // The clock alone is not enough: the two tests start on parallel
+        // threads and Windows' timestamp granularity let them collide on one
+        // redb file, which the second open reports as DatabaseLocked.
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a1-render-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: AppWindow,
+        window: Rc<MinimalSoftwareWindow>,
+        ids: Vec<u64>,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        // theme-pref 1 is light; apply-native-theme resolves index from pref,
+        // so the render does not depend on the host OS colour scheme.
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        ui.set_view(0);
+
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        // Two paused tasks plus one the idle engine leaves Queued: Pause all and
+        // Resume all are both live, and no transfer can start on its own.
+        let mut ids = Vec::new();
+        for name in ["alpha.bin", "beta.bin"] {
+            ids.push(
+                engine
+                    .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
+                    .unwrap(),
+            );
+        }
+        ids.push(
+            engine
+                .add(AddRequest::new("http://127.0.0.1:9/gamma.bin"))
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+        // The same three wirings setup() installs, so the tests drive the real
+        // Slint callbacks instead of calling the Rust helpers directly.
+        let gc = g.clone();
+        ui.on_menu_command(move |id| {
+            if let Some(command) = Command::from_id(id.as_str()) {
+                invoke_command(&gc, command);
+            }
+        });
+        let gc = g.clone();
+        ui.on_find_requested(move || focus_filter(&gc));
+        ui.invoke_focus_root();
+        refresh_ui(&g);
+        // Park the pointer on the empty bar. Hover is pointer-driven and the
+        // sidebar scrollbar reacts to it, so every baseline frame has to start
+        // from the same position or unrelated pixels differ.
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(700.0, 13.0),
+        });
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+            window,
+            ids,
+        }
+    }
+
+    fn menu_from(state: CommandState) -> MenuState {
+        MenuState {
+            add_url: state.add_url,
+            batch: state.batch,
+            import: state.import,
+            pause_all: state.pause_all,
+            resume_all: state.resume_all,
+            scheduler: state.scheduler,
+            speed_limit: state.speed_limit,
+            columns: state.columns,
+            categories: state.categories,
+            show_details: state.show_details,
+            find: state.find,
+            about: state.about,
+        }
+    }
+
+    /// Count differing pixels inside one logical band, each buffer indexed with
+    /// its own stride so renders of different sizes stay comparable.
+    fn band(
+        a: &[slint::Rgb8Pixel],
+        aw: u32,
+        b: &[slint::Rgb8Pixel],
+        bw: u32,
+        x0: u32,
+        x1: u32,
+        y0: u32,
+        y1: u32,
+    ) -> usize {
+        let mut n = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if a[(y * aw + x) as usize] != b[(y * bw + x) as usize] {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    impl Fixture {
+        fn select(&self, ids: &[u64]) {
+            {
+                let mut sel = self.g.selected.borrow_mut();
+                sel.clear();
+                sel.extend(ids.iter().copied());
+            }
+            refresh_ui(&self.g);
+        }
+
+        /// Engine verbs are queued on the supervisor. save_settings replies on
+        /// the same command channel, so its return is a barrier; the repaint
+        /// afterwards is what the poll tick does in production.
+        fn settle(&self) {
+            self.engine.save_settings(self.engine.settings()).unwrap();
+            refresh_ui(&self.g);
+        }
+
+        fn states(&self) -> Vec<(u64, usagi::TaskState)> {
+            let mut v: Vec<_> = self
+                .engine
+                .snapshot()
+                .iter()
+                .map(|t| (t.id, t.state))
+                .collect();
+            v.sort_by_key(|(id, _)| *id);
+            v
+        }
+
+        fn render(&self, tag: &str, size: (u32, u32)) -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = size;
+            self.window.set_size(slint::PhysicalSize::new(w, h));
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            // Two passes: a resize settles layout on the first draw (the sidebar
+            // scrollbar only appears once the nav content is measured), so the
+            // frame under test is the second. Settled frames compare byte-exact.
+            for _ in 0..2 {
+                self.window.request_redraw();
+                assert!(self.window.draw_if_needed(|r| {
+                    r.render(&mut pixels, w as usize);
+                }));
+            }
+            if let Some(root) = std::env::var_os("UDM_A1_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        }
+
+        fn click(&self, x: f32, y: f32) {
+            let position = slint::LogicalPosition::new(x, y);
+            self.window
+                .dispatch_event(WindowEvent::PointerMoved { position });
+            self.window.dispatch_event(WindowEvent::PointerPressed {
+                position,
+                button: PointerEventButton::Left,
+            });
+            self.window.dispatch_event(WindowEvent::PointerReleased {
+                position,
+                button: PointerEventButton::Left,
+            });
+        }
+
+        /// A real Ctrl-F: the modifier arrives as its own key event, exactly as
+        /// a backend delivers it, so the capture sees modifiers.control set.
+        fn ctrl_f(&self) {
+            self.window.dispatch_event(WindowEvent::KeyPressed {
+                text: Key::Control.into(),
+            });
+            self.window
+                .dispatch_event(WindowEvent::KeyPressed { text: "f".into() });
+            self.window
+                .dispatch_event(WindowEvent::KeyReleased { text: "f".into() });
+            self.window.dispatch_event(WindowEvent::KeyReleased {
+                text: Key::Control.into(),
+            });
+        }
+    }
+
+    #[test]
+    fn a1_aliases_share_one_guard_and_show_details_owns_its_own_book() {
+        let f = fixture();
+        let g = &f.g;
+        let ui = &f.ui;
+        assert_eq!(g.tasks.row_count(), 3);
+
+        // The painted menu is the projection, for every selection shape.
+        for (sel, want_details) in [
+            (vec![], false),
+            (vec![f.ids[0]], true),
+            (f.ids.clone(), false),
+            (vec![999_999], false),
+        ] {
+            f.select(&sel);
+            let painted = ui.get_menu_state();
+            assert_eq!(painted.show_details, want_details, "selection {sel:?}");
+            assert!(painted.pause_all && painted.resume_all);
+            assert!(painted.add_url && painted.columns && painted.categories);
+            assert!(painted.find && painted.about);
+            assert!(!painted.batch && !painted.import);
+            assert!(!painted.scheduler && !painted.speed_limit);
+            let snaps = f.engine.snapshot();
+            assert_eq!(
+                painted,
+                menu_from(command_state(&snaps, &g.selected.borrow())),
+                "the bar and the guard read one projection"
+            );
+        }
+
+        // Disabled ids are refused before dispatch, whatever the alias.
+        f.select(&[]);
+        for id in ["batch", "import", "scheduler", "speed-limit", "show-details"] {
+            ui.invoke_menu_command(id.into());
+        }
+        assert!(g.manual_detail.borrow().book.is_empty());
+        assert_eq!(ui.get_view(), 0);
+        f.select(&f.ids[..2]);
+        ui.invoke_menu_command("show-details".into());
+        assert!(g.manual_detail.borrow().book.is_empty(), "two selected");
+        // Unknown ids are dropped, never guessed at.
+        ui.invoke_menu_command("delete-file".into());
+        ui.invoke_menu_command("".into());
+        assert_eq!(ui.get_view(), 0);
+
+        // A stale selection that refresh has not pruned yet is still refused:
+        // the guard re-reads the live snapshot, not the painted state.
+        {
+            let mut sel = g.selected.borrow_mut();
+            sel.clear();
+            sel.insert(999_999);
+        }
+        ui.invoke_menu_command("show-details".into());
+        assert!(g.manual_detail.borrow().book.is_empty());
+
+        // One real selected task opens exactly one manual slot, and the browser
+        // association book stays empty: separate identity bookkeeping.
+        f.select(&[f.ids[0]]);
+        ui.invoke_menu_command("show-details".into());
+        assert!(g.manual_detail.borrow().book.is_open(f.ids[0]));
+        assert_eq!(g.manual_detail.borrow().book.len(), 1);
+        assert!(g.detail.borrow().book.open_slots().is_empty());
+        ui.invoke_menu_command("show-details".into());
+        assert_eq!(
+            g.manual_detail.borrow().book.len(),
+            1,
+            "a repeat command focuses, it never duplicates"
+        );
+        assert_eq!(g.manual_detail.borrow().book.ids(), vec![f.ids[0]]);
+        f.select(&[f.ids[1]]);
+        ui.invoke_menu_command("show-details".into());
+        assert_eq!(g.manual_detail.borrow().book.len(), 2);
+        assert!(g.detail.borrow().book.open_slots().is_empty());
+
+        // The task leaves the list: the slot survives, refresh must not panic,
+        // and the shared model builder renders the gone state in both languages.
+        f.engine.remove(f.ids[1], false).unwrap();
+        f.settle();
+        assert!(!f.states().iter().any(|(id, _)| *id == f.ids[1]));
+        assert!(g.manual_detail.borrow().book.is_open(f.ids[1]));
+        {
+            let session = g.manual_detail.borrow();
+            let slot = session.book.slot(f.ids[1]).unwrap();
+            let identity = crate::detail_assoc::DetailIdentity {
+                filename: &slot.filename,
+                url: &slot.url,
+                action_error: &slot.action_error,
+            };
+            let en = crate::detail_assoc::manual_view_model(f.ids[1], &identity, None, "", false);
+            assert_eq!(en.status.as_str(), "Task no longer in list");
+            let vi = crate::detail_assoc::manual_view_model(f.ids[1], &identity, None, "", true);
+            assert_eq!(
+                vi.status.as_str(),
+                crate::i18n::vi("Task no longer in list")
+            );
+        }
+        f.select(&[f.ids[1]]);
+        assert!(!ui.get_menu_state().show_details, "a vanished id cannot reopen");
+
+        // Navigation aliases land on the existing views, inventing no surface.
+        ui.invoke_menu_command("add-url".into());
+        assert_eq!(ui.get_view(), 1);
+        ui.invoke_menu_command("categories".into());
+        assert_eq!(ui.get_view(), 2);
+        ui.invoke_menu_command("about".into());
+        assert_eq!(ui.get_view(), 3);
+        ui.invoke_menu_command("columns".into());
+        assert_eq!(ui.get_view(), 0);
+
+        // Find from another view switches first, then re-issues the token on the
+        // next poll because the conditional filter band did not exist yet.
+        ui.set_view(3);
+        let token = ui.get_filter_focus_token();
+        ui.invoke_menu_command("find".into());
+        assert_eq!(ui.get_view(), 0);
+        assert_eq!(ui.get_filter_focus_token(), token + 1);
+        assert!(g.filter_focus_pending.get());
+        refresh_focus(g);
+        assert!(!g.filter_focus_pending.get());
+        assert_eq!(ui.get_filter_focus_token(), token + 2);
+
+        // Navigating away drops the pending request instead of queueing it.
+        ui.set_view(3);
+        ui.invoke_menu_command("find".into());
+        let token = ui.get_filter_focus_token();
+        ui.set_view(2);
+        refresh_focus(g);
+        assert!(!g.filter_focus_pending.get());
+        assert_eq!(
+            ui.get_filter_focus_token(),
+            token,
+            "a dropped request must not steal focus later"
+        );
+        assert_eq!(ui.get_view(), 2);
+
+        // Already on the list: one token, nothing pending.
+        ui.set_view(0);
+        let token = ui.get_filter_focus_token();
+        ui.invoke_menu_command("find".into());
+        assert_eq!(ui.get_filter_focus_token(), token + 1);
+        assert!(!g.filter_focus_pending.get());
+
+        // The keyboard alias is the same Rust path, driven by real key events.
+        ui.set_view(3);
+        let token = ui.get_filter_focus_token();
+        f.ctrl_f();
+        assert_eq!(ui.get_view(), 0, "Ctrl-F must reach the shell capture");
+        assert_eq!(ui.get_filter_focus_token(), token + 1);
+        assert!(g.filter_focus_pending.get());
+        refresh_focus(g);
+        assert!(!g.filter_focus_pending.get());
+
+        // Pause all / Resume all through the menu equal the tray/bulk path, and
+        // the painted enablement flips with the same predicate.
+        f.select(&[]);
+        let start = f.states();
+        ui.invoke_menu_command("pause-all".into());
+        f.settle();
+        let via_menu = f.states();
+        assert_ne!(via_menu, start);
+        assert!(via_menu.iter().all(|(_, s)| *s == usagi::TaskState::Paused));
+        assert!(!ui.get_menu_state().pause_all);
+        assert!(ui.get_menu_state().resume_all);
+        // Pause lands on a fixed state, so it compares exactly. Resume restarts
+        // real probes, whose transient state (Probing, then Queued or Failed)
+        // is not pinnable; the stable claim is which ids left Paused.
+        let resumed = |v: &[(u64, usagi::TaskState)]| -> Vec<u64> {
+            v.iter()
+                .filter(|(_, s)| *s != usagi::TaskState::Paused)
+                .map(|(id, _)| *id)
+                .collect()
+        };
+        let every: Vec<u64> = via_menu.iter().map(|(id, _)| *id).collect();
+        assert!(resumed(&via_menu).is_empty());
+        all_act(g, false);
+        f.settle();
+        let via_shared = f.states();
+        assert_ne!(via_shared, via_menu);
+        assert_eq!(resumed(&via_shared), every);
+        assert!(ui.get_menu_state().pause_all);
+        assert!(!ui.get_menu_state().resume_all);
+        all_act(g, true);
+        f.settle();
+        assert_eq!(
+            f.states(),
+            via_menu,
+            "menu Pause all and the tray/bulk path agree"
+        );
+        ui.invoke_menu_command("resume-all".into());
+        f.settle();
+        assert_eq!(
+            resumed(&f.states()),
+            resumed(&via_shared),
+            "menu Resume all and the tray/bulk path agree"
+        );
+    }
+
+    #[test]
+    fn a1_menu_bar_renders_at_min_normal_max_in_both_languages_and_themes() {
+        let f = fixture();
+        let ui = &f.ui;
+        // Bulk selection: the strip and the bar paint the multi-selection shape.
+        f.select(&f.ids);
+
+        let min = f.render("a1-min-en-light", MIN);
+        let normal = f.render("a1-normal-en-light", NORMAL);
+        let max = f.render("a1-max-en-light", MAX);
+        assert!(band(&min, MIN.0, &normal, NORMAL.0, 0, MIN.0, 0, MIN.1) > 100);
+        assert!(band(&normal, NORMAL.0, &max, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+
+        // The bar is left-aligned with fixed-width entries, so its 26px band must
+        // be identical at min and normal width: nothing clips or reflows at 800px.
+        assert_eq!(
+            band(&min, MIN.0, &normal, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the menu bar must not clip or reflow at the minimum width"
+        );
+
+        // A real pointer click on the Tasks title paints its dropdown into the
+        // same buffer (the headless adapter renders popups inline).
+        f.click(245.0, 13.0);
+        let open = f.render("a1-normal-tasks-menu-open", NORMAL);
+        assert!(
+            band(&normal, NORMAL.0, &open, NORMAL.0, 236, 430, 26, 140) > 200,
+            "clicking the Tasks title must paint its dropdown"
+        );
+        // An outside click on the empty bar closes it again, byte for byte.
+        f.click(700.0, 13.0);
+        let closed = f.render("a1-normal-tasks-menu-closed", NORMAL);
+        assert_eq!(
+            band(&normal, NORMAL.0, &closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
+            0,
+            "an outside click must restore the closed content column"
+        );
+
+        // The Columns alias returns to the list and opens the existing chooser.
+        ui.set_view(3);
+        ui.invoke_menu_command("columns".into());
+        assert_eq!(ui.get_view(), 0);
+        let chooser = f.render("a1-normal-columns-chooser", NORMAL);
+        assert!(
+            band(&normal, NORMAL.0, &chooser, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 200,
+            "the Columns alias must open the existing chooser"
+        );
+        f.click(700.0, 13.0);
+        let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
+        assert_eq!(
+            band(&normal, NORMAL.0, &chooser_closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
+            0,
+            "closing the chooser must restore the baseline content column"
+        );
+
+        // Vietnamese: wider titles, still no clipping at the minimum width.
+        ui.set_language_index(1);
+        refresh_ui(&f.g);
+        let vi = f.render("a1-normal-vi-light", NORMAL);
+        assert!(band(&normal, NORMAL.0, &vi, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        let vi_min = f.render("a1-min-vi-light", MIN);
+        assert_eq!(
+            band(&vi_min, MIN.0, &vi, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "Vietnamese titles must not clip at the minimum width"
+        );
+        f.click(245.0, 13.0);
+        let vi_open = f.render("a1-min-vi-tasks-menu-open", MIN);
+        assert!(
+            band(&vi_min, MIN.0, &vi_open, MIN.0, 236, 430, 26, 140) > 200,
+            "the Vietnamese dropdown must paint at the minimum width"
+        );
+        f.click(700.0, 13.0);
+        let vi_max = f.render("a1-max-vi-light", MAX);
+        assert_eq!(
+            band(&vi_min, MIN.0, &vi_max, MAX.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the Vietnamese bar is left-anchored, so it cannot reflow with width"
+        );
+
+        // Dark: theme-pref 0 resolves to index 0, independent of the host OS.
+        ui.set_theme_pref(0);
+        ui.invoke_apply_native_theme();
+        refresh_ui(&f.g);
+        let vi_dark = f.render("a1-normal-vi-dark", NORMAL);
+        assert!(band(&vi, NORMAL.0, &vi_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        let vi_min_dark = f.render("a1-min-vi-dark", MIN);
+        assert_eq!(
+            band(&vi_min_dark, MIN.0, &vi_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the Vietnamese dark bar must not clip at the minimum width"
+        );
+        let vi_max_dark = f.render("a1-max-vi-dark", MAX);
+        assert!(band(&vi_dark, NORMAL.0, &vi_max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        ui.set_language_index(0);
+        refresh_ui(&f.g);
+        let en_dark = f.render("a1-normal-en-dark", NORMAL);
+        assert!(band(&vi_dark, NORMAL.0, &en_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 0);
+        let min_dark = f.render("a1-min-en-dark", MIN);
+        assert!(band(&min, MIN.0, &min_dark, MIN.0, 0, MIN.0, 0, MIN.1) > 100);
+        assert_eq!(
+            band(&min_dark, MIN.0, &en_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the dark bar must not clip at the minimum width either"
+        );
+        let max_dark = f.render("a1-max-en-dark", MAX);
+        assert!(band(&en_dark, NORMAL.0, &max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
     }
 }
 

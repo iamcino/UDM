@@ -1,0 +1,159 @@
+// A1 menu bar. Deliberately a separate compilation unit from app.slint: that
+// file imports the custom tray PopupWindow from popup.slint, which shadows the
+// builtin one. Menus need the builtin PopupWindow (anchored, closes on outside
+// click), so this file must never import popup.slint.
+//
+// Every item's enabled state comes from MenuState, the same Rust projection
+// that guards invocation. A greyed item has no TouchArea, and the Rust guard
+// refuses the id anyway, so no alias can reach a disabled action.
+
+import { I18n } from "i18n.slint";
+import { Theme } from "theme.slint";
+import { MenuState } from "model.slint";
+import { ContextMenuItem } from "widgets.slint";
+
+// One menu title plus its dropdown. The dropdown body is supplied by the
+// caller through @children so each menu keeps its own item list and order.
+component MenuEntry inherits Rectangle {
+    in property <string> label;
+    height: 24px;
+    width: label-m.preferred-width + 18px;
+    background: touch.has-hover ? Theme.row-hover : transparent;
+    border-radius: Theme.radius-sm;
+    label-m := Text {
+        visible: false;
+        font-size: 12px;
+        text: root.label;
+    }
+    Text {
+        x: 9px;
+        width: parent.width - 18px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.label;
+        font-size: 12px;
+        color: touch.has-hover ? Theme.text : Theme.text-dim;
+        overflow: elide;
+    }
+    public function close-menu() { popup.close(); }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 2px;
+        width: 190px;
+        Rectangle {
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.border;
+            border-radius: Theme.radius-sm;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: #00000088;
+            clip: true;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                @children
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+}
+
+component MenuSeparator inherits Rectangle {
+    height: 1px;
+    background: Theme.border-soft;
+}
+
+export component AppMenuBar inherits Rectangle {
+    in property <MenuState> state;
+    // Stable command ids (parity::commands::Command::id), never localised.
+    callback command(string);
+    height: 26px;
+    HorizontalLayout {
+        padding-left: Theme.pad;
+        padding-right: Theme.pad;
+        spacing: 2px;
+        alignment: start;
+
+        tasks-menu := MenuEntry {
+            label: I18n.tr("Tasks");
+            ContextMenuItem {
+                label: I18n.tr("Add URL");
+                is-enabled: root.state.add-url;
+                clicked => { tasks-menu.close-menu(); root.command("add-url"); }
+            }
+            ContextMenuItem {
+                label: I18n.tr("Batch download");
+                is-enabled: root.state.batch;
+                clicked => { tasks-menu.close-menu(); root.command("batch"); }
+            }
+            ContextMenuItem {
+                label: I18n.tr("Import");
+                is-enabled: root.state.import;
+                clicked => { tasks-menu.close-menu(); root.command("import"); }
+            }
+        }
+
+        downloads-menu := MenuEntry {
+            label: I18n.tr("Downloads");
+            ContextMenuItem {
+                label: I18n.tr("Pause all");
+                is-enabled: root.state.pause-all;
+                clicked => { downloads-menu.close-menu(); root.command("pause-all"); }
+            }
+            ContextMenuItem {
+                label: I18n.tr("Resume all");
+                is-enabled: root.state.resume-all;
+                clicked => { downloads-menu.close-menu(); root.command("resume-all"); }
+            }
+            MenuSeparator {}
+            ContextMenuItem {
+                label: I18n.tr("Scheduler");
+                is-enabled: root.state.scheduler;
+                clicked => { downloads-menu.close-menu(); root.command("scheduler"); }
+            }
+            ContextMenuItem {
+                label: I18n.tr("Speed limit");
+                is-enabled: root.state.speed-limit;
+                clicked => { downloads-menu.close-menu(); root.command("speed-limit"); }
+            }
+        }
+
+        view-menu := MenuEntry {
+            label: I18n.tr("View");
+            ContextMenuItem {
+                label: I18n.tr("Columns");
+                is-enabled: root.state.columns;
+                clicked => { view-menu.close-menu(); root.command("columns"); }
+            }
+            ContextMenuItem {
+                label: I18n.tr("Categories");
+                is-enabled: root.state.categories;
+                clicked => { view-menu.close-menu(); root.command("categories"); }
+            }
+            MenuSeparator {}
+            ContextMenuItem {
+                label: I18n.tr("Show details");
+                is-enabled: root.state.show-details;
+                clicked => { view-menu.close-menu(); root.command("show-details"); }
+            }
+            MenuSeparator {}
+            ContextMenuItem {
+                label: I18n.tr("Find");
+                is-enabled: root.state.find;
+                clicked => { view-menu.close-menu(); root.command("find"); }
+            }
+        }
+
+        help-menu := MenuEntry {
+            label: I18n.tr("Help");
+            ContextMenuItem {
+                label: I18n.tr("About");
+                is-enabled: root.state.about;
+                clicked => { help-menu.close-menu(); root.command("about"); }
+            }
+        }
+    }
+}

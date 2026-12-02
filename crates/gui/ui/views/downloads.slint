@@ -804,6 +804,9 @@ export component DownloadsView inherits Rectangle {
     // A3 column chooser: right-click any header. Toggling hides/shows a
     // physical column (width collapses to 0); Restore default returns every
     // column to the shipped dynamic width, visibility and unsorted order.
+    // A1 View > Columns is an alias of the header right-click: same popup,
+    // same anchor, same toggles. It adds no second chooser surface.
+    public function show-column-chooser() { chooser.show(); }
     chooser := PopupWindow {
         x: Theme.pad + 64px;
         y: 44px;

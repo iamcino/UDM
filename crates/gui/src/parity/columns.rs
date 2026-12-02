@@ -43,10 +43,6 @@ const PHYSICAL: &[&str] = &[NAME, SIZE, STATE, RATE, CREATED];
 /// so the store accepts a default-layout save.
 const NOMINAL_WIDTH: f32 = 120.0;
 
-pub fn canonical_ids() -> &'static [&'static str] {
-    CANONICAL
-}
-
 pub fn is_known(id: &str) -> bool {
     CANONICAL.contains(&id)
 }

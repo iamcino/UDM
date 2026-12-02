@@ -59,7 +59,7 @@ struct LiveWindow {
 /// three flips have odd parity, so successive completed bursts end on opposite
 /// values, exactly like the main window's guard.
 #[derive(Default)]
-struct RestorePulse {
+pub(crate) struct RestorePulse {
     was_minimized: bool,
     pulses_remaining: u8,
     pulse: bool,
@@ -68,7 +68,7 @@ struct RestorePulse {
 impl RestorePulse {
     /// Sample one visible poll. Returns `Some(new_value)` when the window's
     /// pulse bool should flip and a redraw requested on this tick.
-    fn sample(&mut self, minimized: bool) -> Option<bool> {
+    pub(crate) fn sample(&mut self, minimized: bool) -> Option<bool> {
         if self.was_minimized && !minimized {
             self.pulses_remaining = 3;
         }
@@ -326,7 +326,7 @@ fn transport_clicked(g: &Rc<Gui>, key: &AssocKey, request: TransportRequest) {
 /// Open Folder uses the toolbar helper. A task that disappeared between
 /// paint and click never reaches the shell: the same NotFound text the
 /// engine returns for pause/resume/cancel is shown in this window.
-fn folder_outcome(g: &Rc<Gui>, id: u64) -> Result<(), String> {
+pub(crate) fn folder_outcome(g: &Rc<Gui>, id: u64) -> Result<(), String> {
     if g.engine.task(id).is_none() {
         let message = usagi::Error::NotFound(id).to_string();
         show_toast(g, message.clone(), true);
@@ -486,7 +486,7 @@ fn place_window(g: &Gui, key: &AssocKey) {
     }
 }
 
-fn native_window_settled(window: &crate::DetailWindow) -> bool {
+pub(crate) fn native_window_settled(window: &crate::DetailWindow) -> bool {
     use slint::winit_030::WinitWindowAccessor;
     window
         .window()
@@ -597,7 +597,7 @@ struct PaintJob {
     accent: i32,
 }
 
-fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
+pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_filename_text(SharedString::from(model.title.as_str()));
     window.set_url_text(SharedString::from(model.url.as_str()));
     window.set_status_text(SharedString::from(model.status.as_str()));
