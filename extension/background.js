@@ -89,6 +89,19 @@ function migrateStoredLog() {
   });
 }
 
+// U5: the attention log surfaces on the toolbar icon. Guarded so a fake
+// or a browser without the action namespace is a silent no-op; the badge
+// only reflects the log, never a modal or an error code.
+function setAttentionBadge(count) {
+  if (!api.action || typeof api.action.setBadgeText !== "function") return;
+  try {
+    const r = api.action.setBadgeText({ text: count > 0 ? String(count) : "" });
+    if (r && typeof r.catch === "function") r.catch(() => {});
+  } catch {
+    /* a badge failure must never break log recording */
+  }
+}
+
 async function record(entry) {
   return mutateLog(async (stored) => {
     const migrated = H.migrateHandoffLog(stored);
@@ -103,7 +116,9 @@ async function record(entry) {
     }
     const base = migrated ? migrated.slice() : [];
     base.unshift(entry);
-    await api.storage.local.set({ [LOG_KEY]: base.slice(0, LOG_CAP) });
+    const next = base.slice(0, LOG_CAP);
+    await api.storage.local.set({ [LOG_KEY]: next });
+    setAttentionBadge(next.length);
   });
 }
 
