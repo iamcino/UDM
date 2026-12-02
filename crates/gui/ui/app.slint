@@ -474,6 +474,26 @@ export component AppWindow inherits Window {
     in property <int> selected-count: 0;
     in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
+    // A3: persisted column layout + sort projection (presentation only).
+    callback sort-column(string);
+    callback resize-column(string, length);
+    callback toggle-column(string);
+    callback restore-columns();
+    in property <length> col-name-override: -1px;
+    in property <length> col-size-override: -1px;
+    in property <length> col-status-override: -1px;
+    in property <length> col-speed-override: -1px;
+    in property <length> col-added-override: -1px;
+    in property <bool> col-name-visible: true;
+    in property <bool> col-size-visible: true;
+    in property <bool> col-status-visible: true;
+    in property <bool> col-speed-visible: true;
+    in property <bool> col-added-visible: true;
+    in property <int> col-name-sort: 0;
+    in property <int> col-size-sort: 0;
+    in property <int> col-status-sort: 0;
+    in property <int> col-speed-sort: 0;
+    in property <int> col-added-sort: 0;
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
     callback select-all;
@@ -998,6 +1018,25 @@ export component AppWindow inherits Window {
                             tasks: root.tasks;
                             selected-count: root.selected-count;
                             fit-column(index) => { root.fit-column(index) }
+                            sort-column(id) => { root.sort-column(id); }
+                            resize-column(id, w) => { root.resize-column(id, w); }
+                            toggle-column(id) => { root.toggle-column(id); }
+                            restore-columns => { root.restore-columns(); }
+                            name-override: root.col-name-override;
+                            size-override: root.col-size-override;
+                            status-override: root.col-status-override;
+                            speed-override: root.col-speed-override;
+                            added-override: root.col-added-override;
+                            name-visible: root.col-name-visible;
+                            size-visible: root.col-size-visible;
+                            status-visible: root.col-status-visible;
+                            speed-visible: root.col-speed-visible;
+                            added-visible: root.col-added-visible;
+                            name-sort: root.col-name-sort;
+                            size-sort: root.col-size-sort;
+                            status-sort: root.col-status-sort;
+                            speed-sort: root.col-speed-sort;
+                            added-sort: root.col-added-sort;
                             toggle-selection(key) => { root.toggle-selection(key); }
                             row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
                             select-all => { root.select-all(); }

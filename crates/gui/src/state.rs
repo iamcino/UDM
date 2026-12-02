@@ -20,6 +20,7 @@ use usagi::engine::{AddRequest, Engine, Event, TaskSnapshot};
 use usagi::handoff::{Coordinator, DiscoveryEntry, RecoveryEntry};
 use usagi::hash::ExpectedHash;
 use usagi::store::records::TaskState;
+use usagi::store::UiPreferences;
 use usagi::updater::{CheckKind, InstallLayout};
 use usagi::util;
 
@@ -191,6 +192,11 @@ pub struct Gui {
     notice_dismissed: RefCell<BTreeSet<(String, String)>>,
     notice_cache: RefCell<Vec<ExpiredNotice>>,
     notice_polled_at: RefCell<Instant>,
+    /// A3: the persisted column layout + sort projection (presentation only).
+    /// Loaded from the store at startup and reconciled against the shipped
+    /// columns. refresh() applies `sort` to the display vector, never to
+    /// engine admission order; widths/visibility are pushed to the Slint view.
+    pub ui_prefs: RefCell<UiPreferences>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -335,6 +341,7 @@ pub fn setup(
                 .checked_sub(NOTICE_POLL)
                 .unwrap_or_else(Instant::now),
         ),
+        ui_prefs: RefCell::new(initial_ui_prefs(&engine)),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -344,6 +351,7 @@ pub fn setup(
     }
 
     push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
+    push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
 
     // The update offer is session state in the Yeager model: a check
@@ -474,6 +482,18 @@ pub fn setup(
         // Status includes the percentage beside its label, plus a gap.
         width + if column == 2 { 60.0 } else { 24.0 }
     });
+
+    // A3: header left-click cycles the sort projection (none/asc/desc); a
+    // divider drag/auto-fit persists a fixed width; the chooser toggles a
+    // column; restore-default resets the layout. Each persists to redb.
+    let g = gui.clone();
+    ui.on_sort_column(move |id| sort_column(&g, id.as_str()));
+    let g = gui.clone();
+    ui.on_resize_column(move |id, width| resize_column(&g, id.as_str(), width));
+    let g = gui.clone();
+    ui.on_toggle_column(move |id| toggle_column(&g, id.as_str()));
+    let g = gui.clone();
+    ui.on_restore_columns(move || restore_columns(&g));
 
     // ------------------------------------------------------------- callbacks
     let g = gui.clone();
@@ -1639,6 +1659,133 @@ fn dismiss_expired_notice(g: &Gui, caller: &str, tx: &str) {
         .retain(|notice| notice.caller != caller || notice.tx != tx);
 }
 
+/// A3: load the persisted layout, reconciling it against the shipped columns
+/// so a record from an older or newer build still yields a complete, valid
+/// layout. A missing or corrupt record falls back to the shipped default;
+/// the default projection is `sort: None`, which leaves engine order intact.
+fn initial_ui_prefs(engine: &Engine) -> UiPreferences {
+    match engine.store().load_ui_preferences() {
+        Ok(Some(saved)) => crate::parity::columns::reconcile(saved),
+        Ok(None) => crate::parity::columns::default_layout(),
+        Err(e) => {
+            tracing::warn!(error = %e, "ui_preferences unreadable; using default layout");
+            crate::parity::columns::default_layout()
+        }
+    }
+}
+
+/// A3: push the persisted layout into the Slint view. A dynamic column
+/// (fixed=false) gets the -1px override sentinel so the view keeps its
+/// shipped, language-probed width; a fixed column gets its stored width
+/// verbatim. Visibility and the active sort direction follow the record.
+fn push_columns_to_ui(ui: &AppWindow, prefs: &UiPreferences) {
+    use crate::parity::columns::{CREATED, NAME, RATE, SIZE, STATE};
+    let sort_dir = |id: &str| -> i32 {
+        match prefs.sort.as_ref() {
+            Some(s) if s.column == id => {
+                if s.descending {
+                    2
+                } else {
+                    1
+                }
+            }
+            _ => 0,
+        }
+    };
+    for col in &prefs.columns {
+        let override_w = if col.fixed { col.width } else { -1.0 };
+        let dir = sort_dir(&col.id);
+        match col.id.as_str() {
+            NAME => {
+                ui.set_col_name_override(override_w);
+                ui.set_col_name_visible(col.visible);
+                ui.set_col_name_sort(dir);
+            }
+            SIZE => {
+                ui.set_col_size_override(override_w);
+                ui.set_col_size_visible(col.visible);
+                ui.set_col_size_sort(dir);
+            }
+            STATE => {
+                ui.set_col_status_override(override_w);
+                ui.set_col_status_visible(col.visible);
+                ui.set_col_status_sort(dir);
+            }
+            RATE => {
+                ui.set_col_speed_override(override_w);
+                ui.set_col_speed_visible(col.visible);
+                ui.set_col_speed_sort(dir);
+            }
+            CREATED => {
+                ui.set_col_added_override(override_w);
+                ui.set_col_added_visible(col.visible);
+                ui.set_col_added_sort(dir);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A3: durably save the presentation layout. A refused save (e.g. an invalid
+/// width) leaves the previous record intact and is logged, never fatal.
+fn persist_ui_prefs(g: &Rc<Gui>) {
+    let prefs = g.ui_prefs.borrow().clone();
+    if let Err(e) = g.engine.store().save_ui_preferences(&prefs) {
+        tracing::warn!(error = %e, "cannot persist ui_preferences");
+    }
+}
+
+/// A3: cycle the sort projection for a clicked header column. Only the display
+/// vector reorders; engine admission order and the store's task order stay put.
+fn sort_column(g: &Rc<Gui>, id: &str) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let next = crate::parity::columns::cycle_sort(g.ui_prefs.borrow().sort.as_ref(), id);
+    g.ui_prefs.borrow_mut().sort = next;
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+    refresh(g);
+}
+
+/// A3: a divider drag or auto-fit settles on a width; mark it fixed and persist
+/// it verbatim. Dynamic (un-resized) columns keep the -1 sentinel.
+fn resize_column(g: &Rc<Gui>, id: &str, width: f32) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    {
+        let mut prefs = g.ui_prefs.borrow_mut();
+        if let Some(col) = prefs.columns.iter_mut().find(|c| c.id == id) {
+            col.width = width;
+            col.fixed = true;
+        }
+    }
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+}
+
+/// A3: the chooser toggles a physical column's visibility. A hidden column
+/// collapses to 0px and the offset chain shifts the rest left.
+fn toggle_column(g: &Rc<Gui>, id: &str) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    {
+        let mut prefs = g.ui_prefs.borrow_mut();
+        if let Some(col) = prefs.columns.iter_mut().find(|c| c.id == id) {
+            col.visible = !col.visible;
+        }
+    }
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+    refresh(g);
+}
+
+/// A3: restore-default returns every column to the shipped dynamic width,
+/// visibility and unsorted (engine) order, and persists that reset.
+fn restore_columns(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    *g.ui_prefs.borrow_mut() = crate::parity::columns::default_layout();
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+    refresh(g);
+}
+
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
@@ -1683,11 +1830,16 @@ fn refresh(g: &Rc<Gui>) {
     let counts = listed.counts;
     publish_category_nav(g, &ui, &rules, &counts);
     publish_category_rules(g, &ui, &rules);
-    let visible: Vec<&TaskSnapshot> = listed
+    let mut visible: Vec<&TaskSnapshot> = listed
         .visible
         .iter()
         .map(|&index| &snapshots[index])
         .collect();
+    // A3: apply the persisted sort to the *display projection only*. With the
+    // default `sort: None` this is a no-op, so the shipped engine order is
+    // preserved byte-for-byte. Engine admission order and the store are never
+    // touched; selection below is by id, so it survives the reorder.
+    crate::parity::columns::sort_projection(&mut visible, g.ui_prefs.borrow().sort.as_ref());
     // Prune selection to currently visible rows, so bulk actions never
     // silently affect a hidden row, and removed tasks drop out.
     let visible_ids: BTreeSet<u64> = visible.iter().map(|s| s.id).collect();
@@ -3750,6 +3902,7 @@ pub(crate) fn gui_for_test_with_ui(
                 .checked_sub(NOTICE_POLL)
                 .unwrap_or_else(Instant::now),
         ),
+        ui_prefs: RefCell::new(initial_ui_prefs(&engine)),
     })
 }
 
@@ -4109,6 +4262,183 @@ mod a2_render_tests {
         refresh_ui(&g);
         let vi = render("categories-vi");
         assert!(differs(&minimal, &vi) > 0, "language must change the render");
+
+        ui.hide().unwrap();
+        engine.shutdown();
+    }
+}
+
+/// A3 sort/column layout through the real window: the handlers reorder only
+/// the display projection, persist order/visibility/width/sort to redb, and
+/// restore-default returns to a byte-identical default render. This seat
+/// cannot read images, so the render is verified programmatically (default is
+/// a fixed point of restore; sort/toggle/resize each change it) and PNGs are
+/// preserved under UDM_A3_RENDER_DIR for visual review.
+#[cfg(all(test, windows))]
+mod a3_render_tests {
+    use super::test_platform;
+    use super::*;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-a3-render-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    #[test]
+    fn a3_column_layout_handlers_and_headless_render() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_index(0);
+        ui.set_theme_pref(0);
+        ui.invoke_apply_native_theme();
+        ui.set_view(0);
+
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        // Paused tasks whose name order differs from admission order, so a name
+        // sort visibly reorders the projection without touching engine order.
+        for name in ["zebra.mp3", "apple.mp3", "mango.mp3"] {
+            engine
+                .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
+                .unwrap();
+        }
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        // Apply the default layout exactly as setup() does, then populate rows.
+        push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+        refresh_ui(&g);
+        assert_eq!(g.tasks.row_count(), 3);
+
+        let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = (1000u32, 1000u32);
+            window.set_size(slint::PhysicalSize::new(w, h));
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut pixels, w as usize);
+            }));
+            if let Some(root) = std::env::var_os("UDM_A3_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        };
+        let differs = |a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]| {
+            a.iter().zip(b).filter(|(x, y)| x != y).count()
+        };
+        let names = |g: &Rc<Gui>| -> Vec<String> {
+            g.tasks.iter().map(|r| r.name.to_string()).collect()
+        };
+
+        // Default resting render: no sort indicator, every column dynamic/visible.
+        // The projection preserves the engine's own order (newest-first here).
+        let default_names = names(&g);
+        let default = render("a3-default");
+        assert_eq!(ui.get_col_name_sort(), 0);
+        assert_eq!(ui.get_col_size_sort(), 0);
+        assert!(ui.get_col_name_visible());
+        assert_eq!(ui.get_col_name_override(), -1.0);
+
+        // Sort by added ascending: created_at is populated at add time, so the
+        // projection reorders (engine order is newest-first) and the indicator
+        // appears on the Added header. Paused tasks have no probed filename yet,
+        // so name keys are Unknown; created is the reliable populated field.
+        sort_column(&g, "created");
+        assert_eq!(ui.get_col_added_sort(), 1);
+        assert_eq!(names(&g), vec!["zebra.mp3", "apple.mp3", "mango.mp3"]);
+        let sorted = render("a3-sorted-created");
+        assert!(differs(&default, &sorted) > 100, "created sort must change the render");
+
+        // Restore default: byte-identical to the original default render.
+        restore_columns(&g);
+        assert_eq!(ui.get_col_added_sort(), 0);
+        assert_eq!(names(&g), default_names, "restore returns to engine order");
+        let restored = render("a3-restored");
+        assert_eq!(differs(&default, &restored), 0, "restore must return to the identical default render");
+
+        // Hide the size column: width collapses, the offset chain shifts left.
+        toggle_column(&g, "size");
+        assert!(!ui.get_col_size_visible());
+        let hidden = render("a3-size-hidden");
+        assert!(differs(&default, &hidden) > 100, "hiding a column must change the render");
+        restore_columns(&g);
+        assert_eq!(differs(&default, &render("a3-restored2")), 0);
+
+        // Resize the name column to a fixed width: applied verbatim and persisted.
+        resize_column(&g, "name", 320.0);
+        assert_eq!(ui.get_col_name_override(), 320.0);
+        let resized = render("a3-name-resized");
+        assert!(differs(&default, &resized) > 100, "a fixed width must change the render");
+        let saved = engine.store().load_ui_preferences().unwrap().unwrap();
+        let name_col = saved.columns.iter().find(|c| c.id == "name").unwrap();
+        assert!(name_col.fixed);
+        assert_eq!(name_col.width, 320.0);
+        restore_columns(&g);
+        assert_eq!(differs(&default, &render("a3-restored3")), 0);
+
+        // Vietnamese: the default layout still renders (localization survives).
+        ui.set_language_index(1);
+        push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+        refresh_ui(&g);
+        let vi = render("a3-default-vi");
+        assert!(differs(&default, &vi) > 0, "language must change the render");
 
         ui.hide().unwrap();
         engine.shutdown();

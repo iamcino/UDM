@@ -9,15 +9,26 @@ import { ActionButton, ProgressBar, Pill, ContextMenuItem } from "../widgets.sli
 import { ListView, ScrollView } from "std-widgets.slint";
 
 // Header dividers own the column width shared by every virtualized row.
+// A3: the body is a sort affordance (left-click cycles asc/desc/none) and a
+// column-chooser entry (right-click). The sort indicator only exists while a
+// sort is active, so the unsorted default renders exactly as before. Resize
+// and auto-fit report the settled width through `resized` so the GUI can
+// persist it as a fixed width; the displayed width stays a one-way binding
+// to the view's effective (override-or-dynamic) width.
 component ColumnHeader inherits Rectangle {
     in property <string> label;
-    in-out property <length> column-width;
+    in property <string> column-id;
+    in property <length> column-width;
     in property <length> minimum: 64px;
     in property <TextHorizontalAlignment> text-align: left;
+    in property <int> sort-dir: 0;
     callback fit() -> length;
+    callback sort-clicked();
+    callback resized(length);
+    callback header-context();
     width: root.column-width;
     height: 34px;
-    background: handle.has-hover || handle.pressed ? Theme.panel-hi : Theme.panel;
+    background: handle.has-hover || handle.pressed || body.has-hover ? Theme.panel-hi : Theme.panel;
     clip: true;
     Text {
         x: 8px; width: parent.width - 16px; height: 100%;
@@ -25,19 +36,38 @@ component ColumnHeader inherits Rectangle {
         font-weight: 600; vertical-alignment: center; overflow: elide;
         horizontal-alignment: root.text-align;
     }
+    if root.sort-dir != 0: Text {
+        x: parent.width - 20px; width: 12px; height: 100%;
+        text: root.sort-dir == 1 ? "▲" : "▼";
+        color: Theme.accent; font-size: 8px;
+        vertical-alignment: center; horizontal-alignment: center;
+    }
     Rectangle {
         x: parent.width - 1px; width: 1px; height: 100%;
         background: handle.has-hover || handle.pressed ? Theme.accent : Theme.border;
+    }
+    body := TouchArea {
+        x: 0px; width: parent.width - 7px; height: 100%;
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                if (event.button == PointerEventButton.left) {
+                    root.sort-clicked();
+                } else if (event.button == PointerEventButton.right) {
+                    root.header-context();
+                }
+            }
+        }
     }
     handle := TouchArea {
         x: parent.width - 7px; width: 7px; height: 100%;
         mouse-cursor: ew-resize;
         moved => {
             if self.pressed {
-                root.column-width = max(root.minimum, root.column-width + self.mouse-x - self.pressed-x);
+                root.resized(max(root.minimum, root.column-width + self.mouse-x - self.pressed-x));
             }
         }
-        double-clicked => { root.column-width = max(root.minimum, root.fit()); }
+        double-clicked => { root.resized(max(root.minimum, root.fit())); }
     }
 }
 
@@ -503,9 +533,34 @@ export component DownloadsView inherits Rectangle {
     callback copy-url(float);
     callback open-file(float);
     callback open-folder(float);
+    // A3: column layout + sort projection (presentation only, persisted in redb).
+    callback sort-column(string);
+    callback resize-column(string, length);
+    callback toggle-column(string);
+    callback restore-columns();
+
+    // A3 per-column persisted state. override < 0px means "use the shipped
+    // dynamic width"; visible=false collapses the column to 0px (cells clip).
+    // sort-dir: 0 none, 1 ascending, 2 descending. Defaults reproduce the
+    // pre-A3 layout exactly, so the unsorted, all-visible render is unchanged.
+    in property <length> name-override: -1px;
+    in property <length> size-override: -1px;
+    in property <length> status-override: -1px;
+    in property <length> speed-override: -1px;
+    in property <length> added-override: -1px;
+    in property <bool> name-visible: true;
+    in property <bool> size-visible: true;
+    in property <bool> status-visible: true;
+    in property <bool> speed-visible: true;
+    in property <bool> added-visible: true;
+    in property <int> name-sort: 0;
+    in property <int> size-sort: 0;
+    in property <int> status-sort: 0;
+    in property <int> speed-sort: 0;
+    in property <int> added-sort: 0;
 
     // Column widths: GUI session state. Tuned for zero horizontal overflow at standard 1040x640 window.
-    property <length> size-width: I18n.language == 1 ? 95px : 75px;
+    property <length> size-width: root.size-visible ? (root.size-override >= 0px ? root.size-override : (I18n.language == 1 ? 95px : 75px)) : 0px;
     // Status column: sized from hidden font-metric probes (same pattern as
     // the actions column below): the widest state label at 11px/500 in the
     // current language (EN "Contacting server", VI "Đang kết nối máy chủ")
@@ -515,14 +570,14 @@ export component DownloadsView inherits Rectangle {
     // at every window width — owner screenshot review 2026-11-09.)
     status-m := Text { visible: false; font-size: 11px; font-weight: 500; text: I18n.language == 1 ? "Đang kết nối máy chủ" : "Contacting server"; }
     percent-m := Text { visible: false; font-size: 10px; text: "100%"; }
-    property <length> status-width: max(I18n.language == 1 ? 140px : 120px,
-        status-m.preferred-width + percent-m.preferred-width + 26px);
-    property <length> speed-width: 75px;
+    property <length> status-width: root.status-visible ? (root.status-override >= 0px ? root.status-override : max(I18n.language == 1 ? 140px : 120px,
+        status-m.preferred-width + percent-m.preferred-width + 26px)) : 0px;
+    property <length> speed-width: root.speed-visible ? (root.speed-override >= 0px ? root.speed-override : 75px) : 0px;
     // Added column: the timestamp is a fixed-format 16-character string
     // ("2026-11-09 14:17") at 11px; probe it and return the slack to the
     // Name column. Floored at 104px so the format never elides.
     added-m := Text { visible: false; font-size: 11px; text: "2026-11-09 14:17"; }
-    property <length> added-width: max(104px, added-m.preferred-width + 20px);
+    property <length> added-width: root.added-visible ? (root.added-override >= 0px ? root.added-override : max(104px, added-m.preferred-width + 20px)) : 0px;
     // Row actions column: sized from hidden 12px font-metric probes of the
     // action labels in the current language (same pattern as the G1 toolbar
     // budget in app.slint). A row shows at most two labelled buttons plus
@@ -537,7 +592,7 @@ export component DownloadsView inherits Rectangle {
     resume-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Tiếp tục" : I18n.tr("Resume"); }
     property <length> actions-width: max(I18n.language == 1 ? 190px : 165px,
         max(open-m.preferred-width, resume-m.preferred-width) + folder-m.preferred-width + 62px);
-    property <length> name-width: max(140px, root.width - 2 * Theme.pad - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width);
+    property <length> name-width: root.name-visible ? (root.name-override >= 0px ? root.name-override : max(140px, root.width - 2 * Theme.pad - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width)) : 0px;
 
     // Shared column coordinate offsets: mathematically guarantees header and rows never drift.
     property <length> name-x: 64px;
@@ -624,47 +679,72 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.name-x; y: 0px;
                     label: I18n.tr("NAME");
+                    column-id: "name";
                     minimum: 120px;
-                    column-width <=> root.name-width;
+                    sort-dir: root.name-sort;
+                    column-width: root.name-width;
                     fit => { root.fit-column(0) }
+                    sort-clicked => { root.sort-column("name"); }
+                    resized(w) => { root.resize-column("name", w); }
+                    header-context => { chooser.show(); }
                 }
 
                 // SIZE column header
                 ColumnHeader {
                     x: root.size-x; y: 0px;
                     label: I18n.tr("SIZE");
+                    column-id: "size";
                     minimum: I18n.language == 1 ? 85px : 65px;
                     text-align: right;
-                    column-width <=> root.size-width;
+                    sort-dir: root.size-sort;
+                    column-width: root.size-width;
                     fit => { root.fit-column(1) }
+                    sort-clicked => { root.sort-column("size"); }
+                    resized(w) => { root.resize-column("size", w); }
+                    header-context => { chooser.show(); }
                 }
 
                 // STATUS column header
                 ColumnHeader {
                     x: root.status-x; y: 0px;
                     label: I18n.tr("STATUS");
+                    column-id: "state";
                     minimum: 100px;
-                    column-width <=> root.status-width;
+                    sort-dir: root.status-sort;
+                    column-width: root.status-width;
                     fit => { root.fit-column(2) }
+                    sort-clicked => { root.sort-column("state"); }
+                    resized(w) => { root.resize-column("state", w); }
+                    header-context => { chooser.show(); }
                 }
 
                 // SPEED column header
                 ColumnHeader {
                     x: root.speed-x; y: 0px;
                     label: I18n.tr("SPEED");
+                    column-id: "rate";
                     minimum: 65px;
                     text-align: right;
-                    column-width <=> root.speed-width;
+                    sort-dir: root.speed-sort;
+                    column-width: root.speed-width;
                     fit => { root.fit-column(3) }
+                    sort-clicked => { root.sort-column("rate"); }
+                    resized(w) => { root.resize-column("rate", w); }
+                    header-context => { chooser.show(); }
                 }
 
                 // ADDED column header
                 ColumnHeader {
                     x: root.added-x; y: 0px;
                     label: I18n.tr("ADDED");
+                    column-id: "created";
                     minimum: 110px;
-                    column-width <=> root.added-width;
+                    sort-dir: root.added-sort;
+                    column-width: root.added-width;
                     fit => { root.fit-column(4) }
+                    sort-clicked => { root.sort-column("created"); }
+                    resized(w) => { root.resize-column("created", w); }
+                    header-context => { chooser.show(); }
                 }
 
                 // ACTIONS column header
@@ -717,6 +797,53 @@ export component DownloadsView inherits Rectangle {
                 x: 16px; y: 60px;
                 text: I18n.tr("No downloads here. Paste a URL above or open Add Download.");
                 color: Theme.text-dim; font-size: 13px;
+            }
+        }
+    }
+
+    // A3 column chooser: right-click any header. Toggling hides/shows a
+    // physical column (width collapses to 0); Restore default returns every
+    // column to the shipped dynamic width, visibility and unsorted order.
+    chooser := PopupWindow {
+        x: Theme.pad + 64px;
+        y: 44px;
+        width: 200px;
+        Rectangle {
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.border;
+            border-radius: Theme.radius-sm;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: #00000088;
+            clip: true;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                ContextMenuItem {
+                    label: (root.name-visible ? "✓ " : "     ") + I18n.tr("NAME");
+                    clicked => { root.toggle-column("name"); }
+                }
+                ContextMenuItem {
+                    label: (root.size-visible ? "✓ " : "     ") + I18n.tr("SIZE");
+                    clicked => { root.toggle-column("size"); }
+                }
+                ContextMenuItem {
+                    label: (root.status-visible ? "✓ " : "     ") + I18n.tr("STATUS");
+                    clicked => { root.toggle-column("state"); }
+                }
+                ContextMenuItem {
+                    label: (root.speed-visible ? "✓ " : "     ") + I18n.tr("SPEED");
+                    clicked => { root.toggle-column("rate"); }
+                }
+                ContextMenuItem {
+                    label: (root.added-visible ? "✓ " : "     ") + I18n.tr("ADDED");
+                    clicked => { root.toggle-column("created"); }
+                }
+                Rectangle { height: 1px; background: Theme.border-soft; }
+                ContextMenuItem {
+                    label: I18n.tr("Restore default columns");
+                    clicked => { root.restore-columns(); }
+                }
             }
         }
     }

@@ -155,8 +155,9 @@ fn pending_commit_record(tx: &str) -> HandoffRecord {
 }
 
 #[test]
-fn schema_version_is_three_for_the_handoff_marker_fence() {
-    assert_eq!(SCHEMA_VERSION, 3);
+fn schema_version_is_four_for_the_ui_preferences_fence() {
+    // v3 was the handoff-marker fence; v4 adds ui_preferences.v1 (A3).
+    assert_eq!(SCHEMA_VERSION, 4);
 }
 
 #[test]

@@ -316,7 +316,8 @@ pub const HEADER_SCOPE_NONE: &str = "none";
 /// `None` on the record is not a wildcard: coverage stored without a bound
 /// is not reused. `total_size: None` matches only another unknown length,
 /// except the one upgrade allowed before any byte has been flushed.
-/// `SCHEMA_VERSION` stays 2; old rows omit this object and deserialize as none.
+/// Old rows omit this object and deserialize as none; the schema marker is
+/// upgraded independently of this additive field.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepresentationBound {
     pub final_url: String,
@@ -531,6 +532,43 @@ pub fn is_part_file(path: &Path) -> bool {
         .and_then(|n| n.to_str())
         .map(|n| n.ends_with(".udm.part"))
         .unwrap_or(false)
+}
+
+/// One column's persisted presentation: a stable id, visibility and width in
+/// logical pixels. Presentation only - never engine order, admission or routing.
+///
+/// `fixed` distinguishes a user-resized width from the shipped dynamic default.
+/// When `false` (the serde default, so older records load as dynamic) the GUI
+/// keeps its responsive, language-probed width binding and treats `width` as
+/// informational; when `true` the GUI applies `width` verbatim. This keeps a
+/// sort-only save from freezing language-dependent column widths.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ColumnLayout {
+    pub id: String,
+    pub visible: bool,
+    pub width: f32,
+    #[serde(default)]
+    pub fixed: bool,
+}
+
+/// Persisted sort: a stable column id and direction. `None` keeps the shipped
+/// default order (engine admission order, unsorted).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SortLayout {
+    pub column: String,
+    pub descending: bool,
+}
+
+/// Presentation preferences persisted in `ui_preferences.v1` (schema 4).
+/// Additive: a store written before schema 4 has no row and loads as `None`,
+/// so the GUI falls back to its shipped default layout. Column ids are opaque
+/// strings here; the GUI owns the stable id set, defaults and comparators.
+/// Unknown ids from a newer build are stored verbatim, never coerced.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct UiPreferences {
+    pub columns: Vec<ColumnLayout>,
+    #[serde(default)]
+    pub sort: Option<SortLayout>,
 }
 
 #[cfg(test)]
