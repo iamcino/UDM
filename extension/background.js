@@ -11,6 +11,7 @@
 if (typeof importScripts === "function") {
   try {
     importScripts("handoff.js");
+    importScripts("menus.js");
   } catch {
     /* Firefox script-list loading already provided UdmHandoff. */
   }
@@ -277,6 +278,10 @@ const client = H.createHandoffClient(
   { onDisconnect: scheduleResume },
 );
 const flow = H.createHandoffFlow(client, fx);
+
+// Guarded: the Firefox test model loads only handoff.js + background.js,
+// so UdmMenus may be absent; the real Firefox script list provides it.
+if (globalThis.UdmMenus) globalThis.UdmMenus.init(api, H);
 
 const inFlight = new Set();
 api.downloads.onCreated.addListener((item) => {
