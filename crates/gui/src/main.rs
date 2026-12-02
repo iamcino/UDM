@@ -36,6 +36,7 @@
 
 mod browser;
 mod detail_assoc;
+mod detail_manual;
 mod detail_window;
 mod handoff_boot;
 mod handoff_dialog;

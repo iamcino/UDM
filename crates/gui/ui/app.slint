@@ -143,6 +143,12 @@ component ToolbarField inherits Rectangle {
     in property <string> placeholder;
     in property <length> field-width: 240px;
     callback submit;
+    // A1 Ctrl-F target. Elements inside an `if` cannot be named from outside,
+    // so the focus request travels in as a token: `changed` fires only on a
+    // real change (never at init), which keeps a view switch from stealing
+    // focus on its own.
+    in property <int> focus-token: 0;
+    changed focus-token => { input.focus(); }
     height: 28px;
     width: root.field-width;
     background: Theme.input-bg;
@@ -332,8 +338,9 @@ component UtilityCluster inherits Rectangle {
 // second header inside the views.
 
 import { Theme } from "theme.slint";
-import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow } from "model.slint";
+import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow, MenuState } from "model.slint";
 import { ActionButton, Pill, ProgressBar, KeyValue } from "widgets.slint";
+import { AppMenuBar } from "menubar.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView } from "views/settings.slint";
@@ -466,6 +473,36 @@ export component AppWindow inherits Window {
     callback strip-open-file();
     callback strip-open-folder();
     callback strip-copy-url();
+
+    // A1 menu bar. `menu-state` is the same Rust projection that guards
+    // invocation (parity::commands), published beside the strip so a greyed
+    // menu item and a refused command can never disagree.
+    in property <MenuState> menu-state;
+    callback menu-command(string);
+    // Ctrl-F focuses the existing filter field. It creates no second search
+    // surface and mutates no transfer. The view switch comes first because
+    // the filter band only exists on the task list; when it had to change,
+    // Rust re-issues the token on the next poll tick (state::refresh_focus).
+    in-out property <int> filter-focus-token: 0;
+    callback find-requested();
+    public function focus-filter() {
+        root.view = 0;
+        root.filter-focus-token = root.filter-focus-token + 1;
+    }
+    public function show-columns() {
+        root.view = 0;
+        downloads.show-column-chooser();
+    }
+    // Slint fires no capture callback while nothing has focus, so Rust grabs
+    // this scope once at startup (see state::setup).
+    public function focus-root() { shell-scope.focus(); }
+    // Leaving the list destroys the conditional subtree that held focus (the
+    // filter field, the table scope), and an orphaned focus item routes no key
+    // events at all. Re-grab the shell so Ctrl-F still works without a click.
+    // Returning to the list is left alone: focus-filter owns that direction.
+    changed view => {
+        if (root.view != 0) { shell-scope.focus(); }
+    }
 
     in property <[TaskRow]> tasks;
     in property <TaskDetail> detail;
@@ -625,6 +662,27 @@ export component AppWindow inherits Window {
 
     // Absolute shell bounds keep view-specific layout hints from resizing the
     // native window during a redraw. Only the content inside this shell flexes.
+    //
+    // A1: the shell sits inside a capture-only FocusScope so Ctrl-F reaches the
+    // filter from any view and any focused control. Capture runs before the
+    // focused item's own handler; every other key is rejected untouched, so
+    // Ctrl+A, Escape and plain typing keep their shipped behaviour. The scope
+    // takes neither click nor tab focus, and the inner Rectangle keeps its
+    // original bounds and indentation.
+    shell-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.modifiers.control
+                && (event.text == "f" || event.text == "F" || event.text == "\u{6}")) {
+                root.find-requested();
+                accept
+            } else {
+                reject
+            }
+        }
     Rectangle {
         // A real painted surface invalidates the entire software-rendered frame
         // when the palette changes, including transparent gaps between controls.
@@ -851,6 +909,14 @@ export component AppWindow inherits Window {
                     width: 100%;
                     height: 100%;
                     vertical-stretch: 1;
+                    // A1 menu bar. In-content, not the native MenuBar builtin:
+                    // a native bar would redefine the Window client area and
+                    // move every pinned vertical offset. Skinned like the rest
+                    // of the shell and present on every view.
+                    AppMenuBar {
+                        state: root.menu-state;
+                        command(id) => { root.menu-command(id); }
+                    }
                     // Toolbar stays in the tree on every view so Add Download
                     // remains reachable from Add, Settings, and About. The
                     // action, URL, and filter bands are the task list only.
@@ -963,6 +1029,7 @@ export component AppWindow inherits Window {
                                 ToolbarField {
                                     field-width: root.filter-w;
                                     text <=> root.filter;
+                                    focus-token: root.filter-focus-token;
                                     placeholder: I18n.tr("Filter downloads");
                                 }
                                 UtilityCluster {
@@ -981,6 +1048,7 @@ export component AppWindow inherits Window {
                                     ToolbarField {
                                         field-width: root.filter-w;
                                         text <=> root.filter;
+                                        focus-token: root.filter-focus-token;
                                         placeholder: I18n.tr("Filter downloads");
                                     }
                                     Rectangle { horizontal-stretch: 1; }
@@ -1314,5 +1382,6 @@ export component AppWindow inherits Window {
                 HorizontalLayout { horizontal-stretch: 1; }
             }
         }
+    }
     }
 }

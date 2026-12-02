@@ -4,3 +4,5 @@
 //! routing; they only project the already-admitted task list for display.
 
 pub mod columns;
+pub mod commands;
+pub mod detail_book;
