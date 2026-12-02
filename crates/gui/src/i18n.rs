@@ -109,6 +109,7 @@ pub fn vi(key: &str) -> &str {
         "private" => "riêng tư",
         "QUEUE" => "HÀNG ĐỢI",
         "Remove from List" => "Xóa khỏi danh sách",
+        "Restore default columns" => "Khôi phục cột mặc định",
         "Restore defaults" => "Khôi phục mặc định",
         "Resume" => "Tiếp tục",
         "Retry" => "Thử lại",
