@@ -6,3 +6,4 @@
 pub mod columns;
 pub mod commands;
 pub mod detail_book;
+pub mod draft;

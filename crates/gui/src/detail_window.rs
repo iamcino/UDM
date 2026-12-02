@@ -366,7 +366,7 @@ fn present_once(g: &Rc<Gui>, key: &AssocKey) {
         let Some(live) = session.windows.iter().find(|live| &live.key == key) else {
             return;
         };
-        native_window_settled(&live.window)
+        native_window_settled(live.window.as_ref())
     };
     let decision = {
         let mut session = g.detail.borrow_mut();
@@ -486,7 +486,7 @@ fn place_window(g: &Gui, key: &AssocKey) {
     }
 }
 
-pub(crate) fn native_window_settled(window: &crate::DetailWindow) -> bool {
+pub(crate) fn native_window_settled(window: &impl slint::ComponentHandle) -> bool {
     use slint::winit_030::WinitWindowAccessor;
     window
         .window()

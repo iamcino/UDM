@@ -3364,7 +3364,7 @@ mod tests {
             folder: "Compressed".to_string(),
             suffixes: vec![".zip".to_string()],
         }]);
-        engine.update_settings(settings).unwrap();
+        engine.save_settings(settings).unwrap();
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);
@@ -3422,7 +3422,7 @@ mod tests {
             folder: "Compressed".to_string(),
             suffixes: vec![".zip".to_string()],
         }]);
-        engine.update_settings(settings).unwrap();
+        engine.save_settings(settings).unwrap();
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);
@@ -3490,7 +3490,7 @@ mod tests {
             folder: "Compressed".to_string(),
             suffixes: vec![".zip".to_string()],
         }]);
-        engine.update_settings(settings).unwrap();
+        engine.save_settings(settings).unwrap();
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);
@@ -3594,7 +3594,7 @@ mod tests {
             folder: "Compressed".to_string(),
             suffixes: vec![".zip".to_string()],
         }]);
-        engine.update_settings(settings).unwrap();
+        engine.save_settings(settings).unwrap();
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);
@@ -3656,7 +3656,7 @@ mod tests {
             folder: "Compressed".to_string(),
             suffixes: vec![".zip".to_string()],
         }]);
-        engine.update_settings(settings).unwrap();
+        engine.save_settings(settings).unwrap();
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);

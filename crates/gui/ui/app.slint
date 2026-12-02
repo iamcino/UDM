@@ -351,6 +351,8 @@ import { HandoffWindow } from "handoff.slint";
 export { HandoffWindow }
 import { DetailWindow } from "detail.slint";
 export { DetailWindow }
+import { QuickAddWindow, DuplicateRow } from "quickadd.slint";
+export { QuickAddWindow, DuplicateRow }
 import { IconExportProof } from "icon_export_proof.slint";
 import { IconGalleryCapture } from "icon_gallery_capture.slint";
 export { IconGalleryCapture }
@@ -632,6 +634,7 @@ export component AppWindow inherits Window {
     callback open-file(float);
     callback open-folder(float);
     callback add-submitted;
+    callback quick-add-requested;
     callback add-pick-dir;
     callback add-dir-edited;
     callback add-urls-edited;
@@ -936,7 +939,7 @@ export component AppWindow inherits Window {
                                     primary: true;
                                     icon: Icons.download;
                                     label: I18n.tr("Add Download");
-                                    clicked => { root.view = 1; }
+                                    clicked => { root.quick-add-requested(); }
                                 }
                                 if root.view == 0: HorizontalLayout {
                                     spacing: 2px;

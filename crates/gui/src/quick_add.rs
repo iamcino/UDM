@@ -1,0 +1,1593 @@
+//! A5 quick-add draft dialog: one reviewed intake window opened by the
+//! Tasks > Add URL command or the toolbar Add Download button.
+//!
+//! Contracts: one draft at a time (a second open focuses, never stacks);
+//! the poll repaints but never moves or focuses; Start/Later with an
+//! existing task for the same URL opens the in-window duplicate review
+//! and nothing is admitted until the user answers; Later commits paused
+//! only (GA3 — no queue association in 0.4.0, `handoff_tx` never set);
+//! Preview reads metadata through `NetStack::probe` and never payload
+//! (GA4); an admission failure keeps the window, the draft and the real
+//! error. Ids stay u64 in Rust and travel to Slint as decimal strings.
+
+use std::panic::AssertUnwindSafe;
+use std::rc::Rc;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+use usagi::util;
+
+use crate::detail_window::{native_window_settled, RestorePulse};
+use crate::handoff_dialog::{
+    appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
+};
+use crate::parity::draft::{self, Draft, DuplicateDecision};
+use crate::state::{category_item_label, refresh_ui, show_toast, Gui};
+
+pub struct QuickAddSession {
+    window: Option<Rc<crate::QuickAddWindow>>,
+    /// Hidden windows the user already closed, kept so a close callback
+    /// does not drop the component it is running on. Never shown again.
+    retired: Vec<Rc<crate::QuickAddWindow>>,
+    draft: Draft,
+    /// The user edited the name field; URL edits and probe hints stop
+    /// overwriting it.
+    filename_touched: bool,
+    monitor: Option<MonitorSnap>,
+    placed: bool,
+    appearance_applied: bool,
+    pulse: RestorePulse,
+    review: Option<Review>,
+    probe_generation: u64,
+    probe_rx: Option<mpsc::Receiver<ProbeDone>>,
+    probe_busy: bool,
+    preview_text: String,
+    error: String,
+    /// Guards the `changed` callbacks while Rust writes fields.
+    suppress: bool,
+}
+
+impl Default for QuickAddSession {
+    fn default() -> Self {
+        QuickAddSession {
+            window: None,
+            retired: Vec::new(),
+            draft: Draft::default(),
+            filename_touched: false,
+            monitor: None,
+            placed: false,
+            appearance_applied: false,
+            pulse: RestorePulse::default(),
+            review: None,
+            probe_generation: 0,
+            probe_rx: None,
+            probe_busy: false,
+            preview_text: String::new(),
+            error: String::new(),
+            suppress: false,
+        }
+    }
+}
+
+impl QuickAddSession {
+    pub fn is_open(&self) -> bool {
+        self.window.is_some()
+    }
+}
+
+/// The pending admission held while the duplicate review is on screen.
+struct Review {
+    start_paused: bool,
+    /// Ids captured when the review opened; labels refresh from the
+    /// snapshot, a vanished task renders "Task no longer in list".
+    rows: Vec<(u64, String)>,
+}
+
+struct ProbeDone {
+    generation: u64,
+    landed: bool,
+    filename: Option<String>,
+    size: Option<u64>,
+}
+
+fn window(g: &Gui) -> Option<Rc<crate::QuickAddWindow>> {
+    g.quick_add.borrow().window.clone()
+}
+
+fn tr(g: &Gui, key: &str) -> String {
+    g.ui.upgrade()
+        .map(|ui| ui.invoke_translate(key.into()).to_string())
+        .unwrap_or_else(|| key.to_string())
+}
+
+/// Open (or focus) the quick-add draft. An explicit user command, so
+/// focusing an already-open window is allowed.
+pub fn open(g: &Rc<Gui>) {
+    if g.quick_add.borrow().is_open() {
+        focus_existing(g);
+        return;
+    }
+    let monitor = crate::handoff_dialog::presentation_target().1;
+    let created = match crate::QuickAddWindow::new() {
+        Ok(window) => window,
+        Err(error) => {
+            tracing::error!(%error, "quick-add: cannot create the window");
+            return;
+        }
+    };
+    created
+        .global::<crate::I18n>()
+        .on_translate(|text, language| {
+            if language == 1 {
+                crate::i18n::vi(text.as_str()).into()
+            } else {
+                text
+            }
+        });
+    wire(&created, g);
+    let window = Rc::new(created);
+    {
+        let mut session = g.quick_add.borrow_mut();
+        session.draft = Draft::default();
+        session.draft.dest_dir = util::display_path(&g.engine.settings().download_dir());
+        session.filename_touched = false;
+        session.monitor = Some(monitor);
+        session.placed = false;
+        session.appearance_applied = false;
+        session.review = None;
+        session.preview_text = String::new();
+        session.error = String::new();
+        session.window = Some(Rc::clone(&window));
+    }
+    paint(g);
+    let _ = window.show();
+    present(g);
+    tracing::info!("quick-add draft opened");
+}
+
+fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
+    let weak = Rc::downgrade(g);
+    created.window().on_close_requested(move || {
+        if let Some(g) = weak.upgrade() {
+            close(&g, false);
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
+    let weak = Rc::downgrade(g);
+    created.on_dismiss(move || {
+        if let Some(g) = weak.upgrade() {
+            close(&g, true);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_url_edited(move || {
+        if let Some(g) = weak.upgrade() {
+            url_edited(&g);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_filename_edited(move || {
+        if let Some(g) = weak.upgrade() {
+            if g.quick_add.borrow().suppress {
+                return;
+            }
+            let Some(window) = window(&g) else { return };
+            let mut session = g.quick_add.borrow_mut();
+            session.filename_touched = true;
+            session.draft.filename = window.get_filename_text().to_string();
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_dir_edited(move || {
+        if let Some(g) = weak.upgrade() {
+            if g.quick_add.borrow().suppress {
+                return;
+            }
+            let Some(window) = window(&g) else { return };
+            let text = window.get_dir_text().to_string();
+            let mut session = g.quick_add.borrow_mut();
+            session.draft.dest_dir = text;
+            // G2: typing is an explicit choice even when it equals the default.
+            session.draft.dest_explicit = true;
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_browse(move || {
+        if let Some(g) = weak.upgrade() {
+            browse_dir(&g);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_category_picked(move |index| {
+        if let Some(g) = weak.upgrade() {
+            category_picked(&g, index);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_paste_url(move || {
+        if let Some(g) = weak.upgrade() {
+            paste_url(&g);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_preview(move || {
+        if let Some(g) = weak.upgrade() {
+            start_preview(&g);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_start(move || {
+        if let Some(g) = weak.upgrade() {
+            attempt_admit(&g, false);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_later(move || {
+        if let Some(g) = weak.upgrade() {
+            attempt_admit(&g, true);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_show_existing(move |id| {
+        if let Some(g) = weak.upgrade() {
+            // The id arrives as a decimal string and parses back to the
+            // exact u64 — no float ever carries it.
+            if let Ok(task_id) = id.as_str().parse::<u64>() {
+                answer_review(&g, DuplicateDecision::ShowExisting(task_id));
+            }
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_add_another(move || {
+        if let Some(g) = weak.upgrade() {
+            answer_review(&g, DuplicateDecision::AddAnother);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_fresh_restart(move || {
+        if let Some(g) = weak.upgrade() {
+            answer_review(&g, DuplicateDecision::FreshRestart);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_review_cancel(move || {
+        if let Some(g) = weak.upgrade() {
+            answer_review(&g, DuplicateDecision::Cancel);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_open_advanced(move || {
+        if let Some(g) = weak.upgrade() {
+            open_advanced(&g);
+        }
+    });
+}
+
+fn url_edited(g: &Rc<Gui>) {
+    if g.quick_add.borrow().suppress {
+        return;
+    }
+    let Some(window) = window(g) else { return };
+    let url = window.get_url_text().to_string();
+    let suggestion = if g.quick_add.borrow().filename_touched {
+        None
+    } else {
+        draft::suggest_filename(&url)
+    };
+    {
+        let mut session = g.quick_add.borrow_mut();
+        session.draft.url = url;
+        session.error.clear();
+        // A changed URL invalidates an open review and a stale preview.
+        session.review = None;
+        session.preview_text.clear();
+        if let Some(name) = suggestion {
+            session.draft.filename = name;
+        } else if !session.filename_touched {
+            session.draft.filename = String::new();
+        }
+    }
+    paint(g);
+}
+
+fn browse_dir(g: &Rc<Gui>) {
+    let title = tr(g, "Choose a download folder");
+    let Some(dir) = rfd::FileDialog::new().set_title(title).pick_folder() else {
+        return;
+    };
+    let text = dir.to_string_lossy().to_string();
+    {
+        let mut session = g.quick_add.borrow_mut();
+        session.draft.dest_dir = text.clone();
+        session.draft.dest_explicit = true;
+    }
+    if let Some(window) = window(g) {
+        set_suppressed(g, true);
+        window.set_dir_text(SharedString::from(text));
+        set_suppressed(g, false);
+    }
+}
+
+/// DEC3: the category combo is an explicit per-intake destination choice.
+/// Index 0 (Auto) hands routing back to the engine; a picked category
+/// pins its folder (the remembered override when one exists, U4).
+fn category_picked(g: &Rc<Gui>, index: i32) {
+    if g.quick_add.borrow().suppress || index < 0 {
+        return;
+    }
+    let settings = g.engine.settings();
+    let dir = if index == 0 {
+        let mut session = g.quick_add.borrow_mut();
+        session.draft.dest_explicit = false;
+        util::display_path(&settings.download_dir())
+    } else {
+        let rules = settings.category_rules();
+        let Some(rule) = rules.get(index as usize - 1) else {
+            return;
+        };
+        let dir = settings
+            .remember_dir_by_category
+            .get(&rule.id)
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| settings.download_dir().join(&rule.folder));
+        let text = util::display_path(&dir);
+        let mut session = g.quick_add.borrow_mut();
+        session.draft.dest_dir = text.clone();
+        session.draft.dest_explicit = true;
+        text
+    };
+    if let Some(window) = window(g) {
+        set_suppressed(g, true);
+        window.set_dir_text(SharedString::from(dir));
+        set_suppressed(g, false);
+    }
+}
+
+fn paste_url(g: &Rc<Gui>) {
+    let Some(text) = crate::state::read_clipboard_text() else {
+        set_error(g, &tr(g, "The clipboard is empty."));
+        return;
+    };
+    let text = text.trim().to_string();
+    if draft::validate_url(&text).is_err() {
+        set_error(g, &tr(g, "The clipboard does not contain a download URL."));
+        return;
+    }
+    if let Some(window) = window(g) {
+        set_suppressed(g, true);
+        window.set_url_text(SharedString::from(text));
+        set_suppressed(g, false);
+    }
+    // Drive the edit path directly so a program write refreshes the draft
+    // and suggestion without depending on changed-callback delivery timing.
+    url_edited(g);
+}
+
+/// GA4: metadata preview. Explicit button, probe only, labeled result,
+/// honest unknown on failure. The thread pattern is the handoff probe's.
+fn start_preview(g: &Rc<Gui>) {
+    let url = g.quick_add.borrow().draft.url.trim().to_string();
+    if let Err(error) = draft::validate_url(&url) {
+        set_error(g, &error);
+        return;
+    }
+    let generation = {
+        let mut session = g.quick_add.borrow_mut();
+        session.probe_generation = session.probe_generation.wrapping_add(1);
+        session.probe_busy = true;
+        session.preview_text.clear();
+        session.error.clear();
+        session.probe_generation
+    };
+    let net = g.engine.net();
+    let pref = g.engine.settings().transport_pref;
+    let timeout = Duration::from_secs(g.engine.settings().connect_timeout_secs.max(1));
+    let (sender, receiver) = mpsc::channel();
+    g.quick_add.borrow_mut().probe_rx = Some(receiver);
+    if std::thread::Builder::new()
+        .name("udm-quickadd-probe".into())
+        .spawn(move || {
+            let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                probe_blocking(net, &url, pref, timeout)
+            }));
+            let (landed, filename, size) = match result {
+                Ok(Some((filename, size))) => (true, filename, size),
+                Ok(None) => (false, None, None),
+                Err(_) => {
+                    tracing::warn!("quick-add: probe thread panicked");
+                    (false, None, None)
+                }
+            };
+            let _ = sender.send(ProbeDone {
+                generation,
+                landed,
+                filename,
+                size,
+            });
+        })
+        .is_err()
+    {
+        tracing::warn!("quick-add: could not start the probe thread");
+        g.quick_add.borrow_mut().probe_busy = false;
+    }
+    paint(g);
+}
+
+fn probe_blocking(
+    net: usagi::net::NetStack,
+    url: &str,
+    pref: usagi::config::TransportPref,
+    timeout: Duration,
+) -> Option<(Option<String>, Option<u64>)> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    runtime.block_on(async {
+        match tokio::time::timeout(timeout, net.probe(url, pref)).await {
+            Ok(Ok(info)) => Some((info.filename_hint, info.size)),
+            _ => None,
+        }
+    })
+}
+
+fn drain_probe(g: &Rc<Gui>) {
+    let pending = {
+        let session = g.quick_add.borrow();
+        let Some(rx) = session.probe_rx.as_ref() else {
+            return;
+        };
+        let mut pending = Vec::new();
+        while let Ok(item) = rx.try_recv() {
+            pending.push(item);
+        }
+        pending
+    };
+    if pending.is_empty() {
+        return;
+    }
+    let mut dirty = false;
+    for item in pending {
+        let mut session = g.quick_add.borrow_mut();
+        if item.generation != session.probe_generation {
+            continue;
+        }
+        session.probe_busy = false;
+        dirty = true;
+        if item.landed {
+            let hint = item.filename.filter(|hint| !hint.trim().is_empty());
+            let name = hint
+                .clone()
+                .or_else(|| draft::suggest_filename(&session.draft.url));
+            session.preview_text = format!(
+                "{}: {} — {}",
+                tr(g, "Metadata"),
+                name.unwrap_or_else(|| tr(g, "(unknown)")),
+                util::human_bytes_opt(item.size)
+            );
+            if !session.filename_touched {
+                if let Some(hint) = hint {
+                    session.draft.filename = hint;
+                }
+            }
+        } else {
+            session.preview_text =
+                tr(g, "Metadata unavailable - the server did not answer. The download may still work.");
+        }
+    }
+    if dirty {
+        paint(g);
+    }
+}
+
+/// Start/Later pressed. Validates, rechecks duplicates at admission time
+/// (two drafts can race), and either opens the review or admits.
+fn attempt_admit(g: &Rc<Gui>, start_paused: bool) {
+    let Some(window) = window(g) else { return };
+    {
+        let mut session = g.quick_add.borrow_mut();
+        session.draft.note = window.get_note_text().to_string();
+        session.draft.transport_index = window.get_transport_index();
+        session.draft.hash_spec = window.get_hash_text().to_string();
+        session.draft.show_details = window.get_show_details();
+        let segments = window.get_segments_text().to_string();
+        let segments = segments.trim();
+        if segments.is_empty() {
+            session.draft.segments = 0;
+        } else {
+            match segments.parse::<u32>() {
+                Ok(n) => session.draft.segments = n,
+                Err(_) => {
+                    session.error = tr(g, "Segments must be a whole number.");
+                    drop(session);
+                    paint(g);
+                    return;
+                }
+            }
+        }
+    }
+    let request = {
+        let session = g.quick_add.borrow();
+        match draft::admission_request(&session.draft, start_paused) {
+            Ok(request) => request,
+            Err(error) => {
+                drop(session);
+                set_error(g, &error);
+                return;
+            }
+        }
+    };
+    let snapshots = g.engine.snapshot();
+    let duplicates = draft::find_duplicates(&request.url, &snapshots);
+    if !duplicates.is_empty() {
+        let rows = duplicates
+            .iter()
+            .map(|snapshot| (snapshot.id, snapshot.filename.clone()))
+            .collect();
+        g.quick_add.borrow_mut().review = Some(Review { start_paused, rows });
+        paint(g);
+        return;
+    }
+    admit(g, request, start_paused);
+}
+
+/// Add another / Start fresh: the user answered the review. Both admit
+/// one new task; the engine's conflict policy owns the on-disk name and
+/// the existing task and its partial are never touched.
+fn answer_review(g: &Rc<Gui>, decision: DuplicateDecision) {
+    match &decision {
+        DuplicateDecision::ShowExisting(task_id) => {
+            show_existing(g, *task_id);
+            return;
+        }
+        DuplicateDecision::Cancel => {
+            g.quick_add.borrow_mut().review = None;
+            paint(g);
+            return;
+        }
+        _ => {}
+    }
+    if !decision.admits_new_task() {
+        return;
+    }
+    let paused = {
+        let mut session = g.quick_add.borrow_mut();
+        let Some(review) = session.review.take() else {
+            return;
+        };
+        review.start_paused
+    };
+    let request = {
+        let session = g.quick_add.borrow();
+        match draft::admission_request(&session.draft, paused) {
+            Ok(request) => request,
+            Err(error) => {
+                drop(session);
+                set_error(g, &error);
+                return;
+            }
+        }
+    };
+    admit(g, request, paused);
+}
+
+fn admit(g: &Rc<Gui>, request: usagi::engine::AddRequest, start_paused: bool) {
+    let show_details = g.quick_add.borrow().draft.show_details;
+    match g.engine.add(request) {
+        Ok(id) => {
+            close(g, true);
+            show_toast(
+                g,
+                if start_paused {
+                    tr(g, "Added paused")
+                } else {
+                    tr(g, "download added")
+                },
+                false,
+            );
+            refresh_ui(g);
+            // DEC2: manual progress opens only on the opt-in checkbox,
+            // and never for a Later (paused) admission.
+            if show_details && !start_paused {
+                crate::detail_manual::open(g, id);
+            }
+        }
+        Err(error) => {
+            set_error(g, &error.to_string());
+        }
+    }
+}
+
+/// Show existing: close the draft and open the A1 manual detail window
+/// for that task.
+fn show_existing(g: &Rc<Gui>, task_id: u64) {
+    let snapshots = g.engine.snapshot();
+    if !snapshots.iter().any(|snapshot| snapshot.id == task_id) {
+        set_error(g, &tr(g, "Task no longer in list"));
+        return;
+    }
+    close(g, true);
+    crate::detail_manual::open(g, task_id);
+}
+
+fn open_advanced(g: &Rc<Gui>) {
+    let url = g.quick_add.borrow().draft.url.clone();
+    if let Some(ui) = g.ui.upgrade() {
+        if !url.trim().is_empty() {
+            ui.set_add_urls(SharedString::from(url));
+        }
+        ui.set_view(1);
+    }
+    close(g, true);
+}
+
+fn set_error(g: &Rc<Gui>, message: &str) {
+    g.quick_add.borrow_mut().error = message.to_string();
+    paint(g);
+}
+
+fn set_suppressed(g: &Gui, value: bool) {
+    g.quick_add.borrow_mut().suppress = value;
+}
+
+/// Poll path. Drains the probe, repaints appearance and review labels.
+/// Never moves, never focuses.
+pub fn sync(g: &Rc<Gui>) {
+    if g.quick_add.borrow().window.is_none() {
+        return;
+    }
+    drain_probe(g);
+    sample_repaint_pulse(g);
+    paint(g);
+}
+
+fn sample_repaint_pulse(g: &Gui) {
+    let window = g.quick_add.borrow().window.clone();
+    let Some(window) = window else { return };
+    let minimized = window.window().is_minimized();
+    let mut session = g.quick_add.borrow_mut();
+    if let Some(pulse) = session.pulse.sample(minimized) {
+        window.set_repaint_pulse(pulse);
+        window.window().request_redraw();
+    }
+}
+
+fn paint(g: &Rc<Gui>) {
+    let Some(window) = window(g) else { return };
+    let lang = g.ui.upgrade().map(|ui| ui.get_language_index()).unwrap_or(0);
+    let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
+    let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
+    let vietnamese = lang == 1;
+    let settings = g.engine.settings();
+    let rules = settings.category_rules();
+    let mut category_labels: Vec<SharedString> = vec![SharedString::from(tr(g, "Auto (by type)"))];
+    category_labels.extend(
+        rules
+            .iter()
+            .map(|rule| SharedString::from(category_item_label(&rule.id, vietnamese))),
+    );
+    let transport_labels: Vec<SharedString> = [
+        "Auto - HTTP/3 when offered",
+        "Prefer HTTP/3",
+        "HTTP/3 only",
+        "Never HTTP/3",
+    ]
+    .iter()
+    .map(|key| SharedString::from(tr(g, key)))
+    .collect();
+
+    let (draft, review_rows, review_open, preview_text, preview_busy, error, apply_appearance) = {
+        let session = g.quick_add.borrow();
+        let review_rows: Vec<crate::DuplicateRow> = session
+            .review
+            .as_ref()
+            .map(|review| {
+                let snapshots = g.engine.snapshot();
+                review
+                    .rows
+                    .iter()
+                    .map(|(id, filename)| {
+                        let state_label = snapshots
+                            .iter()
+                            .find(|snapshot| snapshot.id == *id)
+                            .map(|snapshot| {
+                                if vietnamese {
+                                    crate::i18n::vi(&snapshot.state_label).to_string()
+                                } else {
+                                    snapshot.state_label.clone()
+                                }
+                            })
+                            .unwrap_or_else(|| tr(g, "Task no longer in list"));
+                        crate::DuplicateRow {
+                            id: SharedString::from(id.to_string()),
+                            state_label: SharedString::from(state_label),
+                            filename: SharedString::from(filename.clone()),
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let differs = window.get_language_index() != lang
+            || window.get_theme_index() != theme
+            || window.get_accent_index() != accent;
+        (
+            session.draft.clone(),
+            review_rows,
+            session.review.is_some(),
+            session.preview_text.clone(),
+            session.probe_busy,
+            session.error.clone(),
+            appearance_pending(session.appearance_applied, differs),
+        )
+    };
+
+    set_suppressed(g, true);
+    if apply_appearance {
+        window.set_language_index(lang);
+        window.set_theme_index(theme);
+        window.set_accent_index(accent);
+        window.invoke_apply_appearance();
+    }
+    window.set_url_text(SharedString::from(draft.url.clone()));
+    window.set_filename_text(SharedString::from(draft.filename.clone()));
+    window.set_dir_text(SharedString::from(draft.dest_dir.clone()));
+    window.set_category_labels(ModelRc::new(VecModel::from(category_labels)));
+    window.set_transport_labels(ModelRc::new(VecModel::from(transport_labels)));
+    window.set_transport_index(draft.transport_index);
+    window.set_preview_text(SharedString::from(preview_text));
+    window.set_preview_busy(preview_busy);
+    window.set_review_open(review_open);
+    window.set_review_text(SharedString::from(tr(
+        g,
+        "This URL is already in the list. Show an existing task, or add a new one - the old download and its partial file are kept.",
+    )));
+    window.set_duplicates(ModelRc::new(VecModel::from(review_rows)));
+    window.set_error_text(SharedString::from(error));
+    set_suppressed(g, false);
+
+    if apply_appearance {
+        g.quick_add.borrow_mut().appearance_applied = true;
+    }
+}
+
+pub(crate) fn close(g: &Rc<Gui>, hide: bool) {
+    let removed = {
+        let mut session = g.quick_add.borrow_mut();
+        let Some(window) = session.window.take() else {
+            return;
+        };
+        session.probe_generation = session.probe_generation.wrapping_add(1);
+        session.probe_rx = None;
+        session.probe_busy = false;
+        session.review = None;
+        session.draft = Draft::default();
+        session.filename_touched = false;
+        session.preview_text.clear();
+        session.error.clear();
+        window
+    };
+    if hide {
+        let _ = removed.hide();
+    }
+    g.quick_add.borrow_mut().retired.push(removed);
+    tracing::info!("quick-add draft closed");
+}
+
+fn focus_existing(g: &Gui) {
+    let Some(window) = window(g) else { return };
+    use slint::winit_030::WinitWindowAccessor;
+    let _ = window.window().with_winit_window(|winit_window| {
+        winit_window.focus_window();
+    });
+    window.invoke_grab_focus();
+}
+
+fn present(g: &Rc<Gui>) {
+    let settled = {
+        let session = g.quick_add.borrow();
+        let Some(window) = session.window.as_ref() else {
+            return;
+        };
+        native_window_settled(window.as_ref())
+    };
+    if settled {
+        place_window(g);
+    } else {
+        defer_present(g);
+    }
+}
+
+/// The winit backend materialises the native window only once the event
+/// loop runs; one continuation, like the detail windows'.
+fn defer_present(g: &Rc<Gui>) {
+    let Some(window) = window(g) else { return };
+    let weak = window.as_weak();
+    let gui = Rc::downgrade(g);
+    if let Err(error) = slint::spawn_local(async move {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        let ready = {
+            use slint::winit_030::WinitWindowAccessor;
+            window.window().winit_window().await.is_ok()
+        };
+        if !ready {
+            tracing::error!("quick-add: presentation continuation lost the native window");
+            return;
+        }
+        let Some(g) = gui.upgrade() else {
+            return;
+        };
+        let pending = {
+            let session = g.quick_add.borrow();
+            session.window.is_some() && !session.placed
+        };
+        if pending {
+            place_window(&g);
+        }
+    }) {
+        tracing::error!(%error, "quick-add: the presentation continuation was not scheduled");
+    }
+}
+
+fn place_window(g: &Gui) {
+    let (window, monitor) = {
+        let session = g.quick_add.borrow();
+        let Some(window) = session.window.as_ref() else {
+            return;
+        };
+        let Some(monitor) = session.monitor else {
+            return;
+        };
+        (Rc::clone(window), monitor)
+    };
+    use slint::winit_030::WinitWindowAccessor;
+    let placed = window.window().with_winit_window(|winit_window| {
+        let inner = winit_window.inner_size();
+        let outer = winit_window.outer_size();
+        let native = if native_size_settled(inner.width, inner.height, outer.width, outer.height) {
+            NativeSize {
+                inner_width: inner.width,
+                inner_height: inner.height,
+                outer_width: outer.width,
+                outer_height: outer.height,
+            }
+        } else {
+            NativeSize {
+                inner_width: 0,
+                inner_height: 0,
+                outer_width: 0,
+                outer_height: 0,
+            }
+        };
+        let placed = crate::detail_assoc::detail_placement(&monitor, native, 0);
+        apply_placement(winit_window, placed);
+        winit_window.focus_window();
+        placed
+    });
+    if let Some(placed) = placed {
+        window.invoke_grab_focus();
+        g.quick_add.borrow_mut().placed = true;
+        tracing::info!(x = placed.x, y = placed.y, "quick-add window placed once");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{gui_for_test_with_ui, test_platform};
+    use slint::platform::WindowEvent;
+    use slint::Model;
+    use std::sync::Arc;
+    use std::time::Instant;
+    use usagi::engine::AddRequest;
+    use usagi::TaskState;
+
+    #[test]
+    fn session_starts_closed() {
+        let session = QuickAddSession::default();
+        assert!(!session.is_open());
+        assert!(session.review.is_none());
+        assert!(!session.draft.show_details);
+        assert!(!session.draft.dest_explicit);
+    }
+
+    pub(super) struct Dir {
+        pub root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    pub(super) fn fresh_dir() -> Dir {
+        // Parallel test threads need distinct redb files; the clock alone
+        // collided on Windows' timestamp granularity (see a1_render_tests).
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a5-test-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    pub(super) fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    pub(super) struct Fixture {
+        pub _dir: Dir,
+        pub engine: Arc<usagi::Engine>,
+        pub g: Rc<Gui>,
+        pub ui: crate::AppWindow,
+        pub ids: Vec<u64>,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            close(&self.g, true);
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    pub(super) fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = crate::AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        // theme-pref 1 is light, host-independent (same trick as A1).
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let mut ids = Vec::new();
+        for name in ["alpha.bin", "beta.bin"] {
+            ids.push(
+                engine
+                    .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
+                    .unwrap(),
+            );
+        }
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+            ids,
+        }
+    }
+
+    pub(super) fn quick(g: &Rc<Gui>) -> Rc<crate::QuickAddWindow> {
+        g.quick_add.borrow().window.clone().expect("draft open")
+    }
+
+    /// Engine verbs are queued; save_settings replies on the same command
+    /// channel, so its return is a barrier (the A1 settle pattern).
+    fn settle(f: &Fixture) {
+        f.engine.save_settings(f.engine.settings()).unwrap();
+        refresh_ui(&f.g);
+    }
+
+    fn task_count(f: &Fixture) -> usize {
+        f.engine.snapshot().len()
+    }
+
+    /// Headless edit driving: set the property, then fire the change signal
+    /// the UI emits on a user edit. The software platform does not deliver
+    /// `changed` callbacks from Rust setters synchronously, so the test
+    /// invokes the same callback the TextField binding would.
+    pub(super) fn edit_url(w: &crate::QuickAddWindow, text: &str) {
+        w.set_url_text(text.into());
+        w.invoke_url_edited();
+    }
+
+    pub(super) fn edit_dir(w: &crate::QuickAddWindow, text: &str) {
+        w.set_dir_text(text.into());
+        w.invoke_dir_edited();
+    }
+
+    #[test]
+    fn cancel_and_title_close_create_nothing_later_commits_paused() {
+        let f = fixture();
+        let g = &f.g;
+        let base = task_count(&f);
+
+        // Cancel button: nothing admitted, draft discarded.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, "http://127.0.0.1:9/new.bin");
+        assert_eq!(g.quick_add.borrow().draft.filename, "new.bin");
+        w.invoke_dismiss();
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(task_count(&f), base);
+
+        // Title-bar close: same contract, nothing admitted.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, "http://127.0.0.1:9/new.bin");
+        w.window().dispatch_event(WindowEvent::CloseRequested);
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(task_count(&f), base);
+
+        // Later: exactly one new task, paused, no browser association.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, "http://127.0.0.1:9/later.bin");
+        w.invoke_later();
+        settle(&f);
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(task_count(&f), base + 1);
+        let snaps = f.engine.snapshot();
+        let later = snaps
+            .iter()
+            .find(|s| s.url.ends_with("later.bin"))
+            .expect("later task");
+        assert_eq!(later.state, TaskState::Paused);
+        assert!(g.detail.borrow().book.open_slots().is_empty());
+
+        // Start: exactly one new task, admitted active (not paused). The
+        // supervisor may already have moved it Queued -> Probing by the
+        // settle barrier, so the contract is "not paused", not a fixed state.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, "http://127.0.0.1:9/start.bin");
+        w.invoke_start();
+        settle(&f);
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(task_count(&f), base + 2);
+        let snaps = f.engine.snapshot();
+        let started = snaps
+            .iter()
+            .find(|s| s.url.ends_with("start.bin"))
+            .expect("start task");
+        assert_ne!(started.state, TaskState::Paused);
+
+        // A second open focuses the one draft, never stacks a window.
+        open(g);
+        let first = quick(g);
+        open(g);
+        assert!(Rc::ptr_eq(&first, &quick(g)));
+    }
+
+    #[test]
+    fn duplicate_review_gates_admission_until_answered() {
+        let f = fixture();
+        let g = &f.g;
+        let base = task_count(&f);
+        let alpha = format!("http://127.0.0.1:9/alpha.bin");
+
+        open(g);
+        let w = quick(g);
+        edit_url(&w, &alpha);
+        w.invoke_start();
+        // Review open, nothing admitted, the existing id painted exactly.
+        assert!(w.get_review_open());
+        assert_eq!(w.get_duplicates().row_count(), 1);
+        assert_eq!(
+            w.get_duplicates().row_data(0).unwrap().id.as_str(),
+            f.ids[0].to_string()
+        );
+        assert_eq!(task_count(&f), base);
+
+        // Editing the URL invalidates the stale review.
+        edit_url(&w, "http://127.0.0.1:9/other.bin");
+        assert!(!w.get_review_open());
+        edit_url(&w, &alpha);
+        w.invoke_start();
+        assert!(w.get_review_open());
+
+        // Cancel keeps the draft and admits nothing.
+        w.invoke_review_cancel();
+        assert!(!w.get_review_open());
+        assert_eq!(g.quick_add.borrow().draft.url, alpha);
+        assert_eq!(task_count(&f), base);
+
+        // Add another admits exactly one; the old task is untouched.
+        w.invoke_start();
+        w.invoke_add_another();
+        settle(&f);
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(task_count(&f), base + 1);
+        assert_eq!(f.engine.task(f.ids[0]).unwrap().state, TaskState::Paused);
+
+        // Start fresh through Later keeps the paused intent.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, &alpha);
+        w.invoke_later();
+        assert!(w.get_review_open());
+        w.invoke_fresh_restart();
+        settle(&f);
+        assert_eq!(task_count(&f), base + 2);
+        let snaps = f.engine.snapshot();
+        let newest = snaps
+            .iter()
+            .filter(|s| s.url == alpha)
+            .max_by_key(|s| s.id)
+            .unwrap();
+        assert_eq!(newest.state, TaskState::Paused);
+
+        // Show existing closes the draft and opens the A1 manual detail.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, &alpha);
+        w.invoke_start();
+        w.invoke_show_existing(f.ids[0].to_string().into());
+        assert!(!g.quick_add.borrow().is_open());
+        assert!(g.manual_detail.borrow().book.is_open(f.ids[0]));
+        assert_eq!(task_count(&f), base + 2);
+    }
+
+    #[test]
+    fn failed_admission_keeps_the_draft_and_the_real_error() {
+        let f = fixture();
+        let g = &f.g;
+        let base = task_count(&f);
+
+        open(g);
+        let w = quick(g);
+        // Empty URL: engine-grade validation refuses, dialog stays.
+        w.invoke_start();
+        assert!(g.quick_add.borrow().is_open());
+        assert!(!w.get_error_text().is_empty());
+        assert_eq!(task_count(&f), base);
+
+        // Non-numeric segments: the parse error is shown, nothing admitted.
+        edit_url(&w, "http://127.0.0.1:9/ok.bin");
+        w.set_segments_text("abc".into());
+        w.invoke_start();
+        assert!(g.quick_add.borrow().is_open());
+        assert_eq!(w.get_error_text().as_str(), "Segments must be a whole number.");
+        assert_eq!(task_count(&f), base);
+
+        // Directory failure: dest is an existing file, create_dir_all fails.
+        // The draft and the window survive with the engine's real error.
+        let blocker = f._dir.root.join("blocker");
+        std::fs::write(&blocker, b"x").unwrap();
+        w.set_segments_text("".into());
+        edit_dir(&w, &blocker.to_string_lossy());
+        w.invoke_start();
+        assert!(g.quick_add.borrow().is_open());
+        assert!(!w.get_error_text().is_empty());
+        assert_eq!(
+            g.quick_add.borrow().draft.url,
+            "http://127.0.0.1:9/ok.bin"
+        );
+        assert_eq!(task_count(&f), base);
+    }
+
+    #[test]
+    fn review_ids_cross_the_slint_boundary_as_exact_decimal_strings() {
+        let f = fixture();
+        let g = &f.g;
+        open(g);
+        let w = quick(g);
+        // 2^53 + 1: the first integer a JS/Slint float cannot carry.
+        let big: u64 = 9_007_199_254_740_993;
+        g.quick_add.borrow_mut().review = Some(Review {
+            start_paused: false,
+            rows: vec![(big, "big.bin".into())],
+        });
+        paint(g);
+        assert!(w.get_review_open());
+        let row = w.get_duplicates().row_data(0).unwrap();
+        assert_eq!(row.id.as_str(), "9007199254740993");
+        // A vanished task renders the honest label, never a forged state.
+        assert_eq!(row.state_label.as_str(), "Task no longer in list");
+        // Show existing parses the decimal back to the exact u64; the task
+        // is gone, so the dialog stays with the honest error.
+        w.invoke_show_existing(row.id.clone());
+        assert!(g.quick_add.borrow().is_open());
+        assert_eq!(w.get_error_text().as_str(), "Task no longer in list");
+    }
+
+    /// A local HTTP server that records every request method. HEAD answers
+    /// metadata only; GET serves the payload. The stop flag ends the loop.
+    struct Server {
+        port: u16,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn server(payload: Vec<u8>) -> Server {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_tx = seen.clone();
+        let stop_rx = stop.clone();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                // On Windows the accepted socket inherits the listener's
+                // non-blocking mode; read_exact would then fail with
+                // WouldBlock before the client finishes sending. Block it.
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                let method = head.split(' ').next().unwrap_or("").to_string();
+                seen_tx.lock().unwrap().push(method.clone());
+                if method == "HEAD" {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nContent-Disposition: attachment; filename=\"served.bin\"\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        Server {
+            port,
+            seen,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    #[test]
+    fn preview_reads_metadata_only_then_start_downloads_with_checksum() {
+        test_platform::install();
+        let ui = crate::AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+
+        let payload = vec![0x5Au8; 32 * 1024];
+        let mut hasher = usagi::hash::hasher(usagi::HashAlgo::Sha256);
+        hasher.update(&payload);
+        let digest = hasher.finish_hex();
+        let srv = server(payload.clone());
+        let url = format!("http://127.0.0.1:{}/served.bin", srv.port);
+
+        let dir = fresh_dir();
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            verify_checksums: true,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .build()
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+
+        open(&g);
+        let w = quick(&g);
+        edit_url(&w, &url);
+        assert_eq!(engine.snapshot().len(), 0);
+
+        // GA4: Preview probes metadata. The server must see HEAD only and
+        // no task may exist before the user commits.
+        w.invoke_preview();
+        assert!(w.get_preview_busy());
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            sync(&g);
+            if !w.get_preview_text().is_empty() {
+                break;
+            }
+            assert!(Instant::now() < deadline, "preview never landed");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!w.get_preview_busy());
+        assert!(
+            w.get_preview_text().as_str().contains("served.bin"),
+            "preview: {}",
+            w.get_preview_text()
+        );
+        // The probe hint fills the untouched name field.
+        assert_eq!(g.quick_add.borrow().draft.filename, "served.bin");
+        assert!(
+            srv.seen.lock().unwrap().iter().all(|m| m == "HEAD"),
+            "payload fetched before commit: {:?}",
+            srv.seen.lock().unwrap()
+        );
+        assert_eq!(engine.snapshot().len(), 0);
+
+        // Start with the real checksum: one task, downloaded and verified.
+        w.set_hash_text(format!("sha256:{digest}").into());
+        w.invoke_start();
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(engine.snapshot().len(), 1);
+        let id = engine.snapshot()[0].id;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let task = loop {
+            let task = engine.task(id).unwrap();
+            if task.state.is_terminal() {
+                break task;
+            }
+            assert!(Instant::now() < deadline, "download never finished");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(task.state, TaskState::Completed);
+        assert_eq!(task.computed_hash.as_deref(), Some(digest.as_str()));
+        let downloaded = std::fs::read(&task.final_path).unwrap();
+        assert_eq!(downloaded, payload);
+        assert!(
+            srv.seen.lock().unwrap().iter().any(|m| m == "GET"),
+            "commit never fetched the payload"
+        );
+
+        close(&g, true);
+        let _ = ui.hide();
+        engine.shutdown();
+    }
+}
+
+/// A5 render evidence: the quick-add draft drawn through the software
+/// renderer at min/normal/wide sizes, EN/VI, light/dark, plus the review,
+/// advanced and error states. Pixel-diff assertions stand in for eyes at
+/// this seat; PNGs land in UDM_A5_RENDER_DIR for the Windows reviewer.
+#[cfg(all(test, windows))]
+mod a5_render_tests {
+    use super::tests::{edit_url, fresh_dir, idle_engine, Dir};
+    use super::*;
+    use crate::state::{gui_for_test_with_ui, test_platform};
+    use slint::platform::software_renderer::MinimalSoftwareWindow;
+    use slint::platform::WindowEvent;
+    use slint::Model;
+    use std::sync::Arc;
+    use usagi::engine::AddRequest;
+
+    const MIN: (u32, u32) = (480, 420);
+    const NORMAL: (u32, u32) = (560, 540);
+    const WIDE: (u32, u32) = (900, 700);
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: crate::AppWindow,
+        quick: Rc<crate::QuickAddWindow>,
+        window: Rc<MinimalSoftwareWindow>,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            close(&self.g, true);
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = crate::AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        for name in ["alpha.bin", "beta.bin"] {
+            engine
+                .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
+                .unwrap();
+        }
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+        open(&g);
+        let quick = g.quick_add.borrow().window.clone().expect("draft open");
+        // open() created the quick-add window last, so its software adapter
+        // is the one under test.
+        let window = test_platform::latest_window();
+        // Park the pointer on the outer padding: hover is pointer-driven and
+        // every baseline frame must start from the same position.
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(5.0, 5.0),
+        });
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+            quick,
+            window,
+        }
+    }
+
+    impl Fixture {
+        fn render(&self, tag: &str, size: (u32, u32)) -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = size;
+            self.window.set_size(slint::PhysicalSize::new(w, h));
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            // Two passes: the first settles layout after a resize, the second
+            // is the frame under test (the A1 pattern).
+            for _ in 0..2 {
+                self.window.request_redraw();
+                assert!(self.window.draw_if_needed(|r| {
+                    r.render(&mut pixels, w as usize);
+                }));
+            }
+            if let Some(root) = std::env::var_os("UDM_A5_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        }
+    }
+
+    fn diff(a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]) -> usize {
+        assert_eq!(a.len(), b.len());
+        a.iter().zip(b).filter(|(x, y)| x != y).count()
+    }
+
+    /// Pixels that differ from the window background (the corner pixel),
+    /// i.e. actual drawn content rather than an empty surface.
+    fn content(frame: &[slint::Rgb8Pixel]) -> usize {
+        let bg = frame[0];
+        frame.iter().filter(|p| **p != bg).count()
+    }
+
+    #[test]
+    fn a5_draft_renders_en_vi_light_dark_min_normal_wide() {
+        let f = fixture();
+        let en_light = f.render("a5-en-light-normal", NORMAL);
+        // Settled frames are deterministic: a repeat draw is byte-exact.
+        let repeat = f.render("a5-en-light-normal-repeat", NORMAL);
+        assert_eq!(en_light, repeat, "settled frame must be deterministic");
+        assert!(content(&en_light) > 1000, "normal frame is blank");
+
+        // Vietnamese repaints the labels.
+        f.ui.set_language_index(1);
+        sync(&f.g);
+        let vi_light = f.render("a5-vi-light-normal", NORMAL);
+        assert!(diff(&en_light, &vi_light) > 200, "VI labels did not repaint");
+
+        // Dark theme repaints the surface.
+        f.ui.set_language_index(0);
+        f.ui.set_theme_index(0);
+        sync(&f.g);
+        let en_dark = f.render("a5-en-dark-normal", NORMAL);
+        assert!(diff(&en_light, &en_dark) > 5000, "dark theme did not repaint");
+
+        // Min and wide both draw real content.
+        f.ui.set_theme_index(1);
+        sync(&f.g);
+        let min = f.render("a5-en-light-min", MIN);
+        let wide = f.render("a5-en-light-wide", WIDE);
+        assert!(content(&min) > 1000, "min frame is blank");
+        assert!(content(&wide) > 1000, "wide frame is blank");
+    }
+
+    #[test]
+    fn a5_review_advanced_and_error_states_render() {
+        let f = fixture();
+        let base = f.render("a5-review-base", NORMAL);
+
+        // The duplicate review through the real Start callback.
+        edit_url(&f.quick, "http://127.0.0.1:9/alpha.bin");
+        f.quick.invoke_start();
+        assert!(f.quick.get_review_open());
+        assert_eq!(f.quick.get_duplicates().row_count(), 1);
+        let review = f.render("a5-review-open", NORMAL);
+        assert!(diff(&base, &review) > 200, "review did not repaint");
+
+        // Advanced options expand the form.
+        f.quick.invoke_review_cancel();
+        f.quick.set_advanced_open(true);
+        let advanced = f.render("a5-advanced-open", NORMAL);
+        assert!(diff(&base, &advanced) > 100, "advanced section did not repaint");
+
+        // A refused admission paints the error line.
+        edit_url(&f.quick, "not a url");
+        f.quick.invoke_start();
+        assert!(!f.quick.get_error_text().is_empty());
+        let error = f.render("a5-error", NORMAL);
+        assert!(diff(&advanced, &error) > 50, "error line did not repaint");
+    }
+}
