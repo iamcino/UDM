@@ -21,6 +21,7 @@ pub fn vi(key: &str) -> &str {
         "Add" => "Thêm",
         "Add Download" => "Thêm lượt tải",
         "Add paused (do not start now)" => "Thêm ở trạng thái tạm dừng",
+        "Starts paused in UDM" => "Bắt đầu tạm dừng trong UDM",
         "Provisional destination" => "Đích dự kiến",
         "Sort downloads into category subfolders" => "Tự phân loại vào thư mục con theo loại tệp",
         "Add to queue" => "Thêm vào hàng đợi",

@@ -3157,4 +3157,71 @@ mod tests {
         assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
         let _ = std::fs::remove_dir_all(root);
     }
+
+    /// U3: Add keeps its label and carries a "Starts paused in UDM" hint.
+    /// Renders the live dialog offscreen in English and Vietnamese;
+    /// UDM_U3_RENDER_DIR saves both frames as PNG evidence.
+    #[test]
+    fn add_hint_renders_in_english_and_vietnamese() {
+        let slint_source = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("ui")
+                .join("handoff.slint"),
+        )
+        .unwrap();
+        assert!(slint_source.contains(r#"label: I18n.tr("Add");"#));
+        assert!(slint_source.contains(r#"text: I18n.tr("Starts paused in UDM");"#));
+        assert_ne!(
+            crate::i18n::vi("Starts paused in UDM"),
+            "Starts paused in UDM",
+            "the hint needs a Vietnamese entry"
+        );
+
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u3hint");
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/report.pdf", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-u3", intent, true).unwrap();
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-u3"));
+        let ui = g.handoff_ui.borrow().window.clone().unwrap();
+        let window = crate::state::test_platform::latest_window();
+        let (width, height) = (560u32, 460u32);
+        window.set_size(slint::PhysicalSize::new(width, height));
+        let mut frames = Vec::new();
+        for language in [0, 1] {
+            ui.set_language_index(language);
+            ui.invoke_apply_appearance();
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+            assert!(window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, width as usize);
+            }));
+            if let Some(dir) = std::env::var_os("UDM_U3_RENDER_DIR") {
+                let dir = std::path::PathBuf::from(dir);
+                std::fs::create_dir_all(&dir).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    dir.join(if language == 0 {
+                        "u3-handoff-en.png"
+                    } else {
+                        "u3-handoff-vi.png"
+                    }),
+                    &bytes,
+                    width,
+                    height,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            frames.push(pixels);
+        }
+        assert_ne!(frames[0], frames[1], "English and Vietnamese frames differ");
+        drop(ui);
+        let _ = std::fs::remove_dir_all(root);
+    }
 }
