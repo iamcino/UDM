@@ -158,6 +158,9 @@ pub struct Gui {
     /// the browser association book above: an explicit Show details command
     /// opens one, and closing it needs a new command to come back.
     pub manual_detail: RefCell<crate::detail_manual::ManualSession>,
+    /// A5 quick-add draft dialog. One at a time; session only, never
+    /// persisted. Start/Later admit through the reviewed draft path.
+    pub quick_add: RefCell<crate::quick_add::QuickAddSession>,
     /// A1 Ctrl-F: set when the command had to switch to the task list first.
     /// The filter band is a conditional element, so it does not exist yet at
     /// command time; the next poll re-issues the focus token once it does.
@@ -333,6 +336,7 @@ pub fn setup(
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
+        quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         filter_focus_pending: Cell::new(false),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
@@ -734,6 +738,12 @@ pub fn setup(
 
     let g = gui.clone();
     ui.on_add_submitted(move || submit_add(&g));
+    let weak = Rc::downgrade(&gui);
+    ui.on_quick_add_requested(move || {
+        if let Some(g) = weak.upgrade() {
+            crate::quick_add::open(&g);
+        }
+    });
     let g = gui.clone();
     ui.on_settings_saved(move || save_settings(&g));
     let g = gui.clone();
@@ -2034,6 +2044,9 @@ fn refresh(g: &Rc<Gui>) {
     // A1 manual windows share the same snapshot and the same rules: a list
     // filter does not hide them, and this call does not move or focus them.
     crate::detail_manual::sync(g, &snapshots);
+    // A5 quick-add: drains the probe reply and repaints. Never moves or
+    // focuses the dialog.
+    crate::quick_add::sync(g);
 }
 
 /// Row title: the resolved filename once known, else the best guess from the
@@ -2414,7 +2427,7 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
     }
     let Some(ui) = g.ui.upgrade() else { return };
     match command {
-        Command::AddUrl => ui.set_view(1),
+        Command::AddUrl => crate::quick_add::open(g),
         Command::Columns => ui.invoke_show_columns(),
         Command::Categories => ui.set_view(2),
         Command::About => ui.set_view(3),
@@ -3711,12 +3724,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
 }
 
 fn transport_from_index(i: i32) -> TransportPref {
-    match i {
-        1 => TransportPref::PreferHttp3,
-        2 => TransportPref::Http3Only,
-        3 => TransportPref::NoHttp3,
-        _ => TransportPref::Auto,
-    }
+    crate::parity::draft::transport_from_index(i)
 }
 
 fn pick_into(g: &Rc<Gui>, add_form: bool) {
@@ -3787,6 +3795,68 @@ pub fn copy_to_clipboard(text: &str) {
                 let _ = stdin.write_all(text.as_bytes());
             }
             let _ = child.wait();
+        }
+    }
+}
+
+/// Read the clipboard as text, for the A5 Paste command (and later A4).
+/// Windows reads CF_UNICODETEXT directly; elsewhere the same external tools
+/// the copy path uses. `None` when the clipboard holds no text.
+pub fn read_clipboard_text() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::DataExchange::{
+            CloseClipboard, GetClipboardData, OpenClipboard,
+        };
+        use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+        use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
+        unsafe {
+            if OpenClipboard(0) == 0 {
+                return None;
+            }
+            let handle = GetClipboardData(CF_UNICODETEXT as u32);
+            let text = if handle == 0 {
+                None
+            } else {
+                let ptr = GlobalLock(handle as *mut _) as *const u16;
+                if ptr.is_null() {
+                    None
+                } else {
+                    let mut len = 0usize;
+                    while *ptr.add(len) != 0 {
+                        len += 1;
+                    }
+                    let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len));
+                    GlobalUnlock(handle as *mut _);
+                    Some(text)
+                }
+            };
+            CloseClipboard();
+            text
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let wayland = std::process::Command::new("which")
+            .arg("wl-paste")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        let mut command = std::process::Command::new(if wayland { "wl-paste" } else { "xclip" });
+        if wayland {
+            command.arg("--no-newline");
+        } else {
+            command.args(["-selection", "clipboard", "-o"]);
+        }
+        let output = command.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        if text.is_empty() {
+            None
+        } else {
+            Some(text)
         }
     }
 }
@@ -3990,6 +4060,7 @@ pub(crate) fn gui_for_test_with_ui(
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
+        quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         filter_focus_pending: Cell::new(false),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
@@ -4935,8 +5006,12 @@ mod a1_render_tests {
         assert!(!ui.get_menu_state().show_details, "a vanished id cannot reopen");
 
         // Navigation aliases land on the existing views, inventing no surface.
+        // A5: add-url opens the quick-add dialog instead of switching views.
         ui.invoke_menu_command("add-url".into());
-        assert_eq!(ui.get_view(), 1);
+        assert!(g.quick_add.borrow().is_open());
+        assert_eq!(ui.get_view(), 0);
+        crate::quick_add::close(g, true);
+        assert!(!g.quick_add.borrow().is_open());
         ui.invoke_menu_command("categories".into());
         assert_eq!(ui.get_view(), 2);
         ui.invoke_menu_command("about".into());

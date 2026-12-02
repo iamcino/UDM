@@ -265,7 +265,7 @@ fn present(g: &Rc<Gui>, task_id: u64) {
         let Some(live) = session.windows.iter().find(|live| live.task_id == task_id) else {
             return;
         };
-        native_window_settled(&live.window)
+        native_window_settled(live.window.as_ref())
     };
     if settled {
         place_window(g, task_id);

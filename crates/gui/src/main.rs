@@ -42,6 +42,7 @@ mod handoff_boot;
 mod handoff_dialog;
 mod i18n;
 mod parity;
+mod quick_add;
 mod startup;
 mod state;
 mod task_actions;
