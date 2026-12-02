@@ -24,7 +24,7 @@ use usagi::updater::{CheckKind, InstallLayout};
 use usagi::util;
 
 use crate::task_actions::{caps_for_state, StripCaps};
-use crate::{AppWindow, CategoryNav, EndpointRow, StatusInfo, TaskDetail, TaskRow};
+use crate::{AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, StatusInfo, TaskDetail, TaskRow};
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
@@ -182,6 +182,8 @@ pub struct Gui {
     pub update_apply_running: Arc<AtomicBool>,
     /// CATEGORIES sidebar rows: All, each effective rule, Finished, Unfinished.
     pub category_nav: Rc<VecModel<CategoryNav>>,
+    /// Settings category-editor rows: one per effective rule, in rule order.
+    category_rules: Rc<VecModel<CategoryRuleRow>>,
     /// Filename → category id. Cleared when the effective rules change.
     category_cache: RefCell<CategoryCache>,
     /// Session dismissals of expired-handoff notices, keyed by (caller, tx).
@@ -282,9 +284,11 @@ pub fn setup(
     let tasks = Rc::new(VecModel::<TaskRow>::default());
     let endpoints = Rc::new(VecModel::<EndpointRow>::default());
     let category_nav = Rc::new(VecModel::<CategoryNav>::default());
+    let category_rules = Rc::new(VecModel::<CategoryRuleRow>::default());
     ui.set_tasks(ModelRc::from(tasks.clone()));
     ui.set_endpoints(ModelRc::from(endpoints.clone()));
     ui.set_category_nav(ModelRc::from(category_nav.clone()));
+    ui.set_set_category_rules(ModelRc::from(category_rules.clone()));
     ui.set_version_text(SharedString::from(env!("CARGO_PKG_VERSION")));
     ui.set_http3_available(engine.net().http3_available());
 
@@ -322,6 +326,7 @@ pub fn setup(
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
         category_nav: category_nav.clone(),
+        category_rules: category_rules.clone(),
         category_cache: RefCell::new(CategoryCache::new()),
         notice_dismissed: RefCell::new(BTreeSet::new()),
         notice_cache: RefCell::new(Vec::new()),
@@ -703,6 +708,21 @@ pub fn setup(
         };
         apply_sidebar_toggle(&g, which);
     });
+
+    // A2: the category editor. New/Edit/Remove overlay only the category
+    // set onto the latest live settings and persist synchronously, exactly
+    // like the sidebar toggle and quick-add. Validation runs before save;
+    // a failure leaves the form open with the reason and the store intact.
+    let g = gui.clone();
+    ui.on_set_category_new(move || open_category_editor(&g, None));
+    let g = gui.clone();
+    ui.on_set_category_edit(move |id| open_category_editor(&g, Some(id.as_str())));
+    let g = gui.clone();
+    ui.on_set_category_remove(move |id| remove_category(&g, id.as_str()));
+    let g = gui.clone();
+    ui.on_set_category_save(move || save_category_edit(&g));
+    let g = gui.clone();
+    ui.on_set_category_cancel(move || cancel_category_edit(&g));
 
     // Wiring W2 (design section 2.2): the updater surface. The checkbox
     // writes the install-base flag file directly - never through
@@ -1662,6 +1682,7 @@ fn refresh(g: &Rc<Gui>) {
     // Badge totals from this same walk. Search does not narrow them.
     let counts = listed.counts;
     publish_category_nav(g, &ui, &rules, &counts);
+    publish_category_rules(g, &ui, &rules);
     let visible: Vec<&TaskSnapshot> = listed
         .visible
         .iter()
@@ -2684,6 +2705,149 @@ fn save_settings(g: &Rc<Gui>) {
     ui.set_http3_available(g.engine.net().http3_available());
 }
 
+// ------------------------------------------------- category editor (A2)
+
+/// Project the effective rules into editor rows. Built-in ids are localized
+/// for display while the id underneath stays stable across rename and
+/// language. "Other" is the fallthrough: no suffix list, not removable.
+fn category_rule_rows(rules: &[CategoryRule], vietnamese: bool) -> Vec<CategoryRuleRow> {
+    rules
+        .iter()
+        .map(|rule| CategoryRuleRow {
+            id: SharedString::from(rule.id.as_str()),
+            label: SharedString::from(category_item_label(&rule.id, vietnamese)),
+            folder: SharedString::from(rule.folder.as_str()),
+            suffixes: SharedString::from(rule.suffixes.join(", ")),
+            removable: rule.id != "other",
+            fallthrough: rule.id == "other",
+        })
+        .collect()
+}
+
+fn publish_category_rules(g: &Gui, ui: &AppWindow, rules: &[CategoryRule]) {
+    let rows = category_rule_rows(rules, ui.get_language_index() == 1);
+    if g.category_rules.row_count() == rows.len() {
+        for (index, row) in rows.into_iter().enumerate() {
+            g.category_rules.set_row_data(index, row);
+        }
+    } else {
+        g.category_rules.set_vec(rows);
+    }
+}
+
+/// Open the editor form. `None` starts a blank New; `Some(id)` loads that
+/// rule for Edit. Form state lives in window properties, separate from the
+/// list model, so a list rebuild never resets an open form.
+fn open_category_editor(g: &Rc<Gui>, id: Option<&str>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let rules = g.engine.settings().category_rules();
+    match id {
+        None => {
+            ui.set_set_category_edit_id(SharedString::default());
+            ui.set_set_category_edit_folder(SharedString::default());
+            ui.set_set_category_edit_suffixes(SharedString::default());
+            ui.set_set_category_edit_is_new(true);
+            ui.set_set_category_edit_fallthrough(false);
+        }
+        Some(id) => {
+            let Some(rule) = rules.iter().find(|r| r.id == id) else {
+                toast(g, format!("category `{id}` no longer exists"), true);
+                return;
+            };
+            ui.set_set_category_edit_id(SharedString::from(rule.id.as_str()));
+            ui.set_set_category_edit_folder(SharedString::from(rule.folder.as_str()));
+            ui.set_set_category_edit_suffixes(SharedString::from(rule.suffixes.join(", ")));
+            ui.set_set_category_edit_is_new(false);
+            ui.set_set_category_edit_fallthrough(rule.id == "other");
+        }
+    }
+    ui.set_set_category_edit_error(SharedString::default());
+    ui.set_set_category_editor_open(true);
+}
+
+fn cancel_category_edit(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    ui.set_set_category_editor_open(false);
+    ui.set_set_category_edit_error(SharedString::default());
+}
+
+/// Persist the form. Read the latest live settings once, overlay only the
+/// category set, validate before save, then save synchronously - the same
+/// path as the sidebar toggle and quick-add. A validation or store failure
+/// leaves the form open with the reason and the durable store untouched.
+/// Success closes the form and refreshes the sidebar and editor projections.
+fn save_category_edit(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let folder = ui.get_set_category_edit_folder().to_string();
+    let suffixes = ui.get_set_category_edit_suffixes().to_string();
+    let is_new = ui.get_set_category_edit_is_new();
+    let id = ui.get_set_category_edit_id().to_string();
+    let mut settings = g.engine.settings();
+    let rules = settings.category_rules();
+    let edit = if is_new {
+        crate::handoff_dialog::CategoryEdit::New {
+            folder: &folder,
+            suffixes: &suffixes,
+        }
+    } else {
+        crate::handoff_dialog::CategoryEdit::Edit {
+            id: &id,
+            folder: &folder,
+            suffixes: &suffixes,
+        }
+    };
+    let next = match crate::handoff_dialog::apply_category_edit(&rules, edit) {
+        Ok(next) => next,
+        Err(error) => {
+            ui.set_set_category_edit_error(SharedString::from(error));
+            return;
+        }
+    };
+    settings.categories = Some(next);
+    if let Err(error) = g.engine.save_settings(settings) {
+        ui.set_set_category_edit_error(SharedString::from(error.to_string()));
+        return;
+    }
+    ui.set_set_category_editor_open(false);
+    ui.set_set_category_edit_error(SharedString::default());
+    toast(g, "category saved".into(), false);
+    refresh_ui(g);
+}
+
+/// Remove a category. "Other" is refused by the overlay. The same
+/// read-latest + synchronous save path applies; on success the sidebar
+/// selection falls back to All if it pointed at the removed id, and an
+/// editor open on that id closes.
+fn remove_category(g: &Rc<Gui>, id: &str) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let mut settings = g.engine.settings();
+    let rules = settings.category_rules();
+    let next = match crate::handoff_dialog::apply_category_edit(
+        &rules,
+        crate::handoff_dialog::CategoryEdit::Remove { id },
+    ) {
+        Ok(next) => next,
+        Err(error) => {
+            toast(g, error, true);
+            return;
+        }
+    };
+    settings.categories = Some(next);
+    if let Err(error) = g.engine.save_settings(settings) {
+        toast(g, error.to_string(), true);
+        return;
+    }
+    if ui.get_category().as_str() == id {
+        ui.set_category(SharedString::default());
+    }
+    if ui.get_set_category_editor_open() && ui.get_set_category_edit_id().as_str() == id {
+        ui.set_set_category_editor_open(false);
+        ui.set_set_category_edit_error(SharedString::default());
+    }
+    toast(g, "category removed".into(), false);
+    refresh_ui(g);
+}
+
 // ------------------------------------------------- updater surface (W2)
 
 /// Write the checks flag on the install base. Checks resolve on by default;
@@ -3528,9 +3692,21 @@ pub(crate) mod test_platform {
 /// its own component. No tray and no registry calls.
 #[cfg(test)]
 pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>>) -> Rc<Gui> {
+    gui_for_test_with_ui(engine, handoff, Weak::default())
+}
+
+/// A `Gui` bound to a real window, for render/integration tests that drive
+/// the actual handlers. No tray and no registry calls.
+#[cfg(test)]
+pub(crate) fn gui_for_test_with_ui(
+    engine: Arc<Engine>,
+    handoff: Option<Arc<Coordinator>>,
+    ui: Weak<AppWindow>,
+) -> Rc<Gui> {
     let tasks = Rc::new(VecModel::<TaskRow>::default());
     let endpoints = Rc::new(VecModel::<EndpointRow>::default());
     let category_nav = Rc::new(VecModel::<CategoryNav>::default());
+    let category_rules = Rc::new(VecModel::<CategoryRuleRow>::default());
     Rc::new(Gui {
         engine: engine.clone(),
         tasks,
@@ -3539,7 +3715,7 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
         focused: RefCell::new(None),
         tray: RefCell::new(None),
         endpoints,
-        ui: Weak::default(),
+        ui,
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
         toast_until: RefCell::new(Instant::now()),
         add_dir_explicit: RefCell::new(false),
@@ -3565,6 +3741,7 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
         category_nav,
+        category_rules,
         category_cache: RefCell::new(CategoryCache::new()),
         notice_dismissed: RefCell::new(BTreeSet::new()),
         notice_cache: RefCell::new(Vec::new()),
@@ -3743,6 +3920,198 @@ mod s2_render_tests {
         assert!(detail.transport_label.contains("IPv4: H3/H2 (ready)"));
         assert!(detail.transport_label.contains("IPv6: H2 (active)"));
         ui.hide().unwrap();
+    }
+}
+
+/// A2 category editor through the real window: the handlers read and write
+/// the live AppWindow properties, persist via the synchronous save path,
+/// and the CATEGORIES section renders headless. This seat cannot read
+/// images, so the render is verified programmatically (open vs closed and
+/// populated vs minimal must differ) and PNGs are preserved under
+/// UDM_A2_RENDER_DIR for visual review.
+#[cfg(all(test, windows))]
+mod a2_render_tests {
+    use super::test_platform;
+    use super::*;
+    use usagi::category::default_categories;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-a2-render-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    #[test]
+    fn a2_category_editor_handlers_and_headless_render() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_index(0);
+        ui.set_theme_pref(0);
+        ui.invoke_apply_native_theme();
+        ui.set_view(2);
+
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        refresh_ui(&g);
+
+        let base = default_categories();
+        assert_eq!(g.category_rules.row_count(), base.len());
+
+        // New: blank form, save persists and closes, list grows by one.
+        open_category_editor(&g, None);
+        assert!(ui.get_set_category_editor_open());
+        assert!(ui.get_set_category_edit_is_new());
+        ui.set_set_category_edit_folder("Notes".into());
+        ui.set_set_category_edit_suffixes(".note, .memo".into());
+        save_category_edit(&g);
+        assert!(!ui.get_set_category_editor_open());
+        assert_eq!(ui.get_set_category_edit_error().as_str(), "");
+        assert!(engine.settings().category_rules().iter().any(|r| r.id == "notes"));
+        assert_eq!(g.category_rules.row_count(), base.len() + 1);
+
+        // Edit a built-in: the id survives the folder rename.
+        open_category_editor(&g, Some("documents"));
+        assert!(!ui.get_set_category_edit_is_new());
+        assert_eq!(ui.get_set_category_edit_id().as_str(), "documents");
+        ui.set_set_category_edit_folder("Papers".into());
+        save_category_edit(&g);
+        let doc = engine
+            .settings()
+            .category_rules()
+            .into_iter()
+            .find(|r| r.id == "documents")
+            .unwrap();
+        assert_eq!(doc.folder, "Papers");
+
+        // Invalid folder: the form stays open with the reason, store untouched.
+        let before_invalid = engine.settings().category_rules();
+        open_category_editor(&g, None);
+        ui.set_set_category_edit_folder("../evil".into());
+        ui.set_set_category_edit_suffixes(".x".into());
+        save_category_edit(&g);
+        assert!(ui.get_set_category_editor_open());
+        assert!(ui.get_set_category_edit_error().as_str().contains("invalid folder"));
+        assert_eq!(engine.settings().category_rules(), before_invalid);
+        cancel_category_edit(&g);
+        assert!(!ui.get_set_category_editor_open());
+        assert_eq!(ui.get_set_category_edit_error().as_str(), "");
+
+        // Remove: the sidebar selection falls back to All; Other is refused.
+        ui.set_category("music".into());
+        remove_category(&g, "music");
+        assert!(!engine.settings().category_rules().iter().any(|r| r.id == "music"));
+        assert_eq!(ui.get_category().as_str(), "");
+        remove_category(&g, "other");
+        assert!(engine.settings().category_rules().iter().any(|r| r.id == "other"));
+
+        let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = (1000u32, 2000u32);
+            window.set_size(slint::PhysicalSize::new(w, h));
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut pixels, w as usize);
+            }));
+            if let Some(root) = std::env::var_os("UDM_A2_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        };
+        let differs = |a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]| {
+            a.iter().zip(b).filter(|(x, y)| x != y).count()
+        };
+
+        // Populated list, editor closed vs open: the inline form must render.
+        refresh_ui(&g);
+        ui.set_set_category_editor_open(false);
+        let closed = render("categories-closed");
+        open_category_editor(&g, None);
+        let open = render("categories-editor-open");
+        let d1 = differs(&closed, &open);
+        assert!(d1 > 1000, "editor form must change the render, diff={d1}");
+
+        // Minimal list (fallthrough only) vs populated: the repeater must render.
+        let mut s = engine.settings();
+        s.categories = Some(vec![CategoryRule {
+            id: "other".into(),
+            folder: "Other".into(),
+            suffixes: vec![],
+        }]);
+        engine.save_settings(s).unwrap();
+        refresh_ui(&g);
+        cancel_category_edit(&g);
+        assert_eq!(g.category_rules.row_count(), 1);
+        let minimal = render("categories-minimal");
+        let d2 = differs(&closed, &minimal);
+        assert!(d2 > 1000, "list row count must change the render, diff={d2}");
+
+        // Vietnamese: the section still renders (localization survives).
+        ui.set_language_index(1);
+        refresh_ui(&g);
+        let vi = render("categories-vi");
+        assert!(differs(&minimal, &vi) > 0, "language must change the render");
+
+        ui.hide().unwrap();
+        engine.shutdown();
     }
 }
 
@@ -4409,6 +4778,400 @@ mod sidebar_collapse_tests {
             Settings::default().segments_per_task
         );
         assert_ne!(reset.segments_per_task, 20);
+    }
+}
+
+/// A2 category editor: the pure overlay (validate-before-save), the row
+/// projection, and the durable read-latest + synchronous save path. The
+/// engine's authoritative routing and no-reroute guarantee stay pinned by
+/// the unmodified core suite; the freeze test below re-checks it through
+/// the editor's own save path.
+#[cfg(test)]
+mod category_editor_tests {
+    use super::{category_rule_rows, CategoryRule};
+    use crate::handoff_dialog::{apply_category_edit, CategoryEdit};
+    use usagi::category::default_categories;
+    use usagi::engine::AddRequest;
+    use usagi::store::records::RouteState;
+
+    fn rule(id: &str, folder: &str, suffixes: &[&str]) -> CategoryRule {
+        CategoryRule {
+            id: id.to_string(),
+            folder: folder.to_string(),
+            suffixes: suffixes.iter().map(|s| (*s).to_string()).collect(),
+        }
+    }
+
+    fn ids(rules: &[CategoryRule]) -> Vec<String> {
+        rules.iter().map(|r| r.id.clone()).collect()
+    }
+
+    // ---- pure overlay: positives ----
+
+    #[test]
+    fn new_inserts_before_other_and_derives_a_stable_id() {
+        let base = default_categories();
+        let next = apply_category_edit(
+            &base,
+            CategoryEdit::New {
+                folder: "Notes",
+                suffixes: ".note, .memo",
+            },
+        )
+        .unwrap();
+        assert_eq!(next.len(), base.len() + 1);
+        let pos = next.iter().position(|r| r.id == "notes").unwrap();
+        let other = next.iter().position(|r| r.id == "other").unwrap();
+        assert!(pos < other, "new rule must precede the fallthrough");
+        assert_eq!(next[pos].folder, "Notes");
+        assert_eq!(next[pos].suffixes, vec![".note", ".memo"]);
+    }
+
+    #[test]
+    fn edit_renames_the_folder_but_keeps_the_id() {
+        let base = default_categories();
+        let next = apply_category_edit(
+            &base,
+            CategoryEdit::Edit {
+                id: "documents",
+                folder: "Papers",
+                suffixes: ".pdf, .docx",
+            },
+        )
+        .unwrap();
+        let doc = next.iter().find(|r| r.id == "documents").unwrap();
+        assert_eq!(doc.folder, "Papers");
+        assert_eq!(doc.suffixes, vec![".pdf", ".docx"]);
+        assert_eq!(ids(&next), ids(&base), "rename must not re-key or reorder");
+    }
+
+    #[test]
+    fn edit_other_forces_empty_suffixes() {
+        let next = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::Edit {
+                id: "other",
+                folder: "Misc",
+                suffixes: ".pdf, .xyz",
+            },
+        )
+        .unwrap();
+        let other = next.iter().find(|r| r.id == "other").unwrap();
+        assert_eq!(other.folder, "Misc");
+        assert!(
+            other.suffixes.is_empty(),
+            "the fallthrough never carries suffixes"
+        );
+    }
+
+    #[test]
+    fn remove_drops_a_builtin_and_keeps_other() {
+        let base = default_categories();
+        let next = apply_category_edit(&base, CategoryEdit::Remove { id: "music" }).unwrap();
+        assert!(!next.iter().any(|r| r.id == "music"));
+        assert!(next.iter().any(|r| r.id == "other"));
+        assert_eq!(next.len(), base.len() - 1);
+    }
+
+    // ---- pure overlay: negatives fail before any save ----
+
+    #[test]
+    fn new_rejects_empty_folder() {
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::New {
+                folder: "   ",
+                suffixes: ".x",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("empty"), "{err}");
+    }
+
+    #[test]
+    fn new_rejects_a_duplicate_id() {
+        // "Documents" derives id "documents", which already exists.
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::New {
+                folder: "Documents",
+                suffixes: ".zzz",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("duplicated"), "{err}");
+    }
+
+    #[test]
+    fn new_rejects_a_conflicting_suffix() {
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::New {
+                folder: "Fresh",
+                suffixes: ".pdf",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("claimed by both"), "{err}");
+    }
+
+    #[test]
+    fn edit_rejects_traversal_separators_and_reserved_names() {
+        for folder in ["../evil", "a\\b", "a/b", "..", "CON"] {
+            let err = apply_category_edit(
+                &default_categories(),
+                CategoryEdit::Edit {
+                    id: "music",
+                    folder,
+                    suffixes: ".mp3",
+                },
+            )
+            .unwrap_err();
+            assert!(err.contains("invalid folder"), "{folder}: {err}");
+        }
+    }
+
+    #[test]
+    fn edit_rejects_a_conflicting_suffix() {
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::Edit {
+                id: "music",
+                folder: "Music",
+                suffixes: ".pdf",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("claimed by both"), "{err}");
+    }
+
+    #[test]
+    fn edit_and_remove_reject_a_missing_id() {
+        let base = default_categories();
+        let e1 = apply_category_edit(
+            &base,
+            CategoryEdit::Edit {
+                id: "ghost",
+                folder: "Ghost",
+                suffixes: ".g",
+            },
+        )
+        .unwrap_err();
+        assert!(e1.contains("no longer exists"), "{e1}");
+        let e2 = apply_category_edit(&base, CategoryEdit::Remove { id: "ghost" }).unwrap_err();
+        assert!(e2.contains("no longer exists"), "{e2}");
+    }
+
+    #[test]
+    fn remove_other_is_refused() {
+        let err =
+            apply_category_edit(&default_categories(), CategoryEdit::Remove { id: "other" })
+                .unwrap_err();
+        assert!(err.contains("fallthrough"), "{err}");
+    }
+
+    // ---- projection ----
+
+    #[test]
+    fn projection_localizes_builtin_keeps_custom_and_marks_other() {
+        let mut rules = default_categories();
+        let other = rules.iter().position(|r| r.id == "other").unwrap();
+        rules.insert(other, rule("my-stuff", "My Stuff", &[".stuff"]));
+        let en = category_rule_rows(&rules, false);
+        let vi = category_rule_rows(&rules, true);
+        let other_en = en.iter().find(|r| r.id == "other").unwrap();
+        assert!(other_en.fallthrough && !other_en.removable);
+        assert_eq!(other_en.suffixes.as_str(), "");
+        let custom = en.iter().find(|r| r.id == "my-stuff").unwrap();
+        assert_eq!(custom.label.as_str(), "my-stuff", "custom id is its own label");
+        assert!(custom.removable && !custom.fallthrough);
+        assert_eq!(custom.suffixes.as_str(), ".stuff");
+        // Built-in label is localized; the id underneath is identical.
+        let doc_en = en.iter().find(|r| r.id == "documents").unwrap();
+        let doc_vi = vi.iter().find(|r| r.id == "documents").unwrap();
+        assert_eq!(doc_en.id, doc_vi.id);
+        assert_ne!(doc_en.label, doc_vi.label);
+        assert_eq!(doc_en.label.as_str(), "Documents");
+        assert_eq!(doc_vi.label.as_str(), "Tài liệu");
+    }
+
+    // ---- durable save path (read-latest + synchronous) ----
+
+    struct EngineDir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for EngineDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> EngineDir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-a2-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or(0)
+        ));
+        EngineDir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    /// The handler's core without a window: read latest, overlay only the
+    /// category set, validate, then save synchronously.
+    fn apply_edit(
+        engine: &usagi::Engine,
+        edit: CategoryEdit<'_>,
+    ) -> Result<Vec<CategoryRule>, String> {
+        let mut settings = engine.settings();
+        let rules = settings.category_rules();
+        let next = apply_category_edit(&rules, edit)?;
+        settings.categories = Some(next.clone());
+        engine.save_settings(settings).map_err(|e| e.to_string())?;
+        Ok(next)
+    }
+
+    #[test]
+    fn edit_round_trips_through_a_reload() {
+        let dir = fresh_dir();
+        let expected = {
+            let engine = idle_engine(&dir.root);
+            let next = apply_edit(
+                &engine,
+                CategoryEdit::Edit {
+                    id: "documents",
+                    folder: "Papers",
+                    suffixes: ".pdf, .docx",
+                },
+            )
+            .unwrap();
+            assert_eq!(engine.settings().category_rules(), next);
+            engine.shutdown();
+            next
+        };
+        let engine = idle_engine(&dir.root);
+        assert_eq!(engine.settings().category_rules(), expected);
+        let doc = engine
+            .settings()
+            .category_rules()
+            .into_iter()
+            .find(|r| r.id == "documents")
+            .unwrap();
+        assert_eq!(doc.folder, "Papers");
+        engine.shutdown();
+    }
+
+    #[test]
+    fn failed_save_leaves_memory_and_disk_unchanged() {
+        let dir = fresh_dir();
+        let before = {
+            let engine = idle_engine(&dir.root);
+            let before = engine.settings().category_rules();
+            engine.store().fail_next_settings_saves(1);
+            let err = apply_edit(
+                &engine,
+                CategoryEdit::New {
+                    folder: "Notes",
+                    suffixes: ".note",
+                },
+            )
+            .unwrap_err();
+            assert!(err.contains("injected settings save failure"), "{err}");
+            assert_eq!(
+                engine.settings().category_rules(),
+                before,
+                "in-memory set untouched on failure"
+            );
+            engine.shutdown();
+            before
+        };
+        let engine = idle_engine(&dir.root);
+        assert_eq!(
+            engine.settings().category_rules(),
+            before,
+            "disk untouched on failure"
+        );
+        engine.shutdown();
+    }
+
+    #[test]
+    fn overlay_reads_the_latest_settings_and_preserves_other_fields() {
+        let dir = fresh_dir();
+        let engine = idle_engine(&dir.root);
+        // An unrelated immediate preference lands first.
+        let mut s = engine.settings();
+        s.segments_per_task = 7;
+        engine.save_settings(s).unwrap();
+        // The editor reads latest, so the overlay must not clobber it.
+        apply_edit(
+            &engine,
+            CategoryEdit::New {
+                folder: "Notes",
+                suffixes: ".note",
+            },
+        )
+        .unwrap();
+        let live = engine.settings();
+        assert_eq!(live.segments_per_task, 7);
+        assert!(live.category_rules().iter().any(|r| r.id == "notes"));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn a_paused_task_route_snapshot_is_byte_identical_after_an_edit() {
+        let dir = fresh_dir();
+        let engine = idle_engine(&dir.root);
+        // Auto-categorize defaults off; turn it on so enqueue freezes a route.
+        let mut s = engine.settings();
+        s.auto_categorize = true;
+        engine.save_settings(s).unwrap();
+        let id = engine
+            .add(AddRequest::new("http://127.0.0.1:9/song.mp3").start_paused(true))
+            .unwrap();
+        let before = engine.store().get_task(id).unwrap().unwrap();
+        let before_route = before.route.clone();
+        let before_dest = before.dest_dir.clone();
+        assert!(
+            matches!(before_route, RouteState::Pending { .. }),
+            "expected a frozen pending route, got {before_route:?}"
+        );
+        // Rename the matching category through the editor's own save path.
+        apply_edit(
+            &engine,
+            CategoryEdit::Edit {
+                id: "music",
+                folder: "AudioX",
+                suffixes: ".mp3",
+            },
+        )
+        .unwrap();
+        let after = engine.store().get_task(id).unwrap().unwrap();
+        assert_eq!(
+            after.route, before_route,
+            "route snapshot must stay byte-identical"
+        );
+        assert_eq!(after.dest_dir, before_dest);
+        engine.shutdown();
     }
 }
 

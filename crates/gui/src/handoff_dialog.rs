@@ -721,6 +721,71 @@ pub fn commit_quick_add(
     }
 }
 
+/// One category-editor action, applied to a copy of the effective rules.
+///
+/// `New` reuses the quick-add path: a stable id is derived from the folder and
+/// the rule is inserted before `other`. `Edit` keeps the id fixed while the
+/// folder and suffixes change, so a rename never re-keys an existing category;
+/// `other` is the fallthrough and never carries suffixes. `Remove` drops a
+/// built-in or custom rule but never `other`. Every action validates the whole
+/// set, so duplicate ids/suffixes, invalid folders/traversal and conflicting
+/// suffix ownership fail here, before any settings write is attempted.
+pub enum CategoryEdit<'a> {
+    New {
+        folder: &'a str,
+        suffixes: &'a str,
+    },
+    Edit {
+        id: &'a str,
+        folder: &'a str,
+        suffixes: &'a str,
+    },
+    Remove {
+        id: &'a str,
+    },
+}
+
+pub fn apply_category_edit(
+    rules: &[CategoryRule],
+    edit: CategoryEdit<'_>,
+) -> Result<Vec<CategoryRule>, String> {
+    match edit {
+        CategoryEdit::New { folder, suffixes } => quick_add_rules(rules, folder, suffixes),
+        CategoryEdit::Edit {
+            id,
+            folder,
+            suffixes,
+        } => {
+            let index = category_index(rules, Some(id))
+                .ok_or_else(|| format!("category `{id}` no longer exists"))?;
+            let suffixes = if id == "other" {
+                Vec::new()
+            } else {
+                parse_extensions(suffixes)
+            };
+            let mut next = rules.to_vec();
+            next[index] = CategoryRule {
+                id: id.to_string(),
+                folder: folder.trim().to_string(),
+                suffixes,
+            };
+            validate_categories(&next).map_err(|error| error.to_string())
+        }
+        CategoryEdit::Remove { id } => {
+            if id == "other" {
+                return Err(
+                    "the Other category is the fallthrough and cannot be removed".into(),
+                );
+            }
+            let index = category_index(rules, Some(id))
+                .ok_or_else(|| format!("category `{id}` no longer exists"))?;
+            let mut next = rules.to_vec();
+            next.remove(index);
+            validate_categories(&next).map_err(|error| error.to_string())
+        }
+    }
+}
+
 /// Most-recent-first, duplicates removed, capped at [`RECENT_DIR_CAP`].
 /// An empty directory does not change the list.
 pub fn push_recent_dir(existing: &[String], dir: &str) -> Vec<String> {

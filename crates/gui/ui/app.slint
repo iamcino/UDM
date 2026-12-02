@@ -332,7 +332,7 @@ component UtilityCluster inherits Rectangle {
 // second header inside the views.
 
 import { Theme } from "theme.slint";
-import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav } from "model.slint";
+import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow } from "model.slint";
 import { ActionButton, Pill, ProgressBar, KeyValue } from "widgets.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
@@ -526,6 +526,18 @@ export component AppWindow inherits Window {
     in-out property <string> set-user-agent;
     in-out property <int> set-log-index: 3;
 
+    // Category editor (A2). The list mirrors the effective rules; the form
+    // is session state. Saves go through the engine's synchronous settings
+    // write, never the queued Save path, so a conflict fails before it lands.
+    in property <[CategoryRuleRow]> set-category-rules;
+    in-out property <bool> set-category-editor-open: false;
+    in-out property <string> set-category-edit-id;
+    in-out property <string> set-category-edit-folder;
+    in-out property <string> set-category-edit-suffixes;
+    in-out property <string> set-category-edit-error;
+    in property <bool> set-category-edit-is-new: false;
+    in property <bool> set-category-edit-fallthrough: false;
+
     // updater surface (wiring W2). The checkbox mirrors the flag file on
     // the install base; it is not a Settings field and Save never writes it.
     in-out property <bool> set-checks-enabled: false;
@@ -569,6 +581,11 @@ export component AppWindow inherits Window {
     callback settings-pick-dir;
     callback settings-saved;
     callback settings-reset;
+    callback set-category-new;
+    callback set-category-edit(string);
+    callback set-category-remove(string);
+    callback set-category-save;
+    callback set-category-cancel;
     callback set-checks-toggled(bool);
     callback set-browser-toggled(string, bool);
     callback set-browser-hint-dismissed;
@@ -1035,6 +1052,19 @@ export component AppWindow inherits Window {
                             proxy <=> root.set-proxy;
                             verify <=> root.set-verify;
                             auto-categorize <=> root.set-auto-categorize;
+                            category-rules: root.set-category-rules;
+                            category-editor-open <=> root.set-category-editor-open;
+                            category-edit-id <=> root.set-category-edit-id;
+                            category-edit-folder <=> root.set-category-edit-folder;
+                            category-edit-suffixes <=> root.set-category-edit-suffixes;
+                            category-edit-error <=> root.set-category-edit-error;
+                            category-edit-is-new: root.set-category-edit-is-new;
+                            category-edit-fallthrough: root.set-category-edit-fallthrough;
+                            category-new => { root.set-category-new(); }
+                            category-edit(id) => { root.set-category-edit(id); }
+                            category-remove(id) => { root.set-category-remove(id); }
+                            category-save => { root.set-category-save(); }
+                            category-cancel => { root.set-category-cancel(); }
                             user-agent <=> root.set-user-agent;
                             log-index <=> root.set-log-index;
                             pick-dir => { root.settings-pick-dir(); }
