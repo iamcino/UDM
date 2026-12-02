@@ -94,3 +94,15 @@ export struct CategoryNav {
     glyph: string,
     kind: int,
 }
+
+// One row in the settings category editor. `id` is the stable key (never
+// localised); `label` is the translated built-in name or the raw custom id.
+// `other` is the fallthrough: not removable, no suffixes.
+export struct CategoryRuleRow {
+    id: string,
+    label: string,
+    folder: string,
+    suffixes: string,
+    removable: bool,
+    fallthrough: bool,
+}

@@ -1,5 +1,6 @@
 import { AppearanceGroup, TextField, Icon, Icons } from "@cino-ui";
 import { I18n } from "../i18n.slint";
+import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
 // engine, which persists them into the redb file.
 
@@ -60,6 +61,23 @@ export component SettingsView inherits Rectangle {
     in property <bool> browser-hint-visible;
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
+
+    // Category editor (A2). The list mirrors the effective rules; the form
+    // is session state. New/Edit/Remove validate the whole set and persist
+    // through the engine's synchronous settings write before the list moves.
+    in property <[CategoryRuleRow]> category-rules;
+    in-out property <bool> category-editor-open;
+    in-out property <string> category-edit-id;
+    in-out property <string> category-edit-folder;
+    in-out property <string> category-edit-suffixes;
+    in-out property <string> category-edit-error;
+    in property <bool> category-edit-is-new;
+    in property <bool> category-edit-fallthrough;
+    callback category-new;
+    callback category-edit(string);
+    callback category-remove(string);
+    callback category-save;
+    callback category-cancel;
 
     // User-Agent width is the rendered text plus 24px, clamped to
     // 180..420 and then to the form. Extension ID is 32 monospace cells
@@ -201,6 +219,112 @@ export component SettingsView inherits Rectangle {
                     CheckBox {
                         text: I18n.tr("Sort downloads into category subfolders");
                         checked <=> root.auto-categorize;
+                    }
+
+                    SectionTitle { label: I18n.tr("CATEGORIES"); }
+                    Text {
+                        width: min(root.width - 48px, 580px);
+                        text: I18n.tr("Each category routes matching files into one child folder of the download root. Editing a category changes future downloads only; tasks already added keep their folder.");
+                        color: Theme.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        for rule in root.category-rules: HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: rule.label; color: Theme.text; font-size: 13px; font-weight: 600; }
+                                    Text { text: rule.id; color: Theme.text-faint; font-size: 11px; font-family: "Consolas"; vertical-alignment: center; }
+                                    if rule.fallthrough: Text { text: I18n.tr("fallthrough"); color: Theme.text-dim; font-size: 10px; vertical-alignment: center; }
+                                }
+                                Text { text: rule.folder; color: Theme.text-dim; font-size: 11px; }
+                                Text { text: rule.suffixes; color: Theme.text-faint; font-size: 11px; wrap: word-wrap; min-width: 0px; }
+                            }
+                            ActionButton { label: I18n.tr("Edit"); compact: true; clicked => { root.category-edit(rule.id); } }
+                            if rule.removable: ActionButton { label: I18n.tr("Remove"); compact: true; clicked => { root.category-remove(rule.id); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        ActionButton { label: I18n.tr("New category"); clicked => { root.category-new(); } }
+                    }
+                    if root.category-editor-open: VerticalLayout {
+                        spacing: 8px;
+                        Rectangle { height: 1px; background: Theme.border-soft; }
+                        Text {
+                            text: root.category-edit-is-new ? I18n.tr("New category") : I18n.tr("Edit category");
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        if !root.category-edit-is-new: HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: I18n.tr("Id"); color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                            Text { text: root.category-edit-id; color: Theme.text-faint; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text { text: I18n.tr("Folder name"); color: Theme.text-dim; font-size: 12px; }
+                            Rectangle {
+                                height: 30px;
+                                background: Theme.input-bg;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                TextField {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.category-edit-folder;
+                                    placeholder: I18n.tr("e.g. Documents");
+                                }
+                            }
+                        }
+                        if !root.category-edit-fallthrough: VerticalLayout {
+                            spacing: 6px;
+                            Text { text: I18n.tr("Extensions, comma-separated"); color: Theme.text-dim; font-size: 12px; }
+                            Rectangle {
+                                height: 30px;
+                                background: Theme.input-bg;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                TextField {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.category-edit-suffixes;
+                                    placeholder: ".pdf, .docx";
+                                }
+                            }
+                        }
+                        if root.category-edit-fallthrough: Text {
+                            width: min(root.width - 48px, 580px);
+                            text: I18n.tr("Other is the fallthrough for files that match no category. It has no suffixes and cannot be removed.");
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                        if root.category-edit-error != "": Text {
+                            width: min(root.width - 48px, 580px);
+                            text: root.category-edit-error;
+                            color: Theme.warn;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            ActionButton { label: I18n.tr("Save category"); primary: true; clicked => { root.category-save(); } }
+                            ActionButton { label: I18n.tr("Cancel"); clicked => { root.category-cancel(); } }
+                        }
                     }
 
                     SectionTitle { label: I18n.tr("TRANSPORT"); }
