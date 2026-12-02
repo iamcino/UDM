@@ -14,6 +14,8 @@ document.title = `${T.title} - ${T.options}`;
 document.getElementById("title").textContent = T.title;
 document.getElementById("enabledLabel").textContent = T.enabled;
 document.getElementById("enabledHint").textContent = T.enabledHint;
+document.getElementById("hideShelfLabel").textContent = T.hideShelf;
+document.getElementById("hideShelfHint").textContent = T.hideShelfHint;
 document.getElementById("exclusionsLabel").textContent = T.exclusions;
 document.getElementById("exclusionsHint").textContent = T.exclusionsHint;
 document.getElementById("save").textContent = T.save;
@@ -28,12 +30,14 @@ document.getElementById("registrationHint").textContent =
 document.getElementById("registrationCmd").textContent = api.runtime.id;
 
 const enabledBox = document.getElementById("enabled");
+const hideShelfBox = document.getElementById("hideShelf");
 const exclusionsBox = document.getElementById("exclusions");
 
 async function load() {
   const got = await api.storage.local.get(SETTINGS_KEY);
   const s = got[SETTINGS_KEY] || {};
   enabledBox.checked = s.enabled !== false;
+  hideShelfBox.checked = s.hideShelf !== false;
   exclusionsBox.value = (Array.isArray(s.exclusions) ? s.exclusions : []).join("\n");
 }
 
@@ -42,9 +46,14 @@ document.getElementById("save").addEventListener("click", async () => {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
-  await api.storage.local.set({
-    [SETTINGS_KEY]: { enabled: enabledBox.checked, exclusions },
-  });
+  // Read-modify-write (popup.js pattern): a full replace here would wipe
+  // keys this page does not render.
+  const got = await api.storage.local.get(SETTINGS_KEY);
+  const s = got[SETTINGS_KEY] || {};
+  s.enabled = enabledBox.checked;
+  s.exclusions = exclusions;
+  s.hideShelf = hideShelfBox.checked;
+  await api.storage.local.set({ [SETTINGS_KEY]: s });
   const saved = document.getElementById("saved");
   saved.style.opacity = "1";
   setTimeout(() => (saved.style.opacity = "0"), 1500);
