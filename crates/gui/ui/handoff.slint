@@ -52,6 +52,8 @@ export component HandoffWindow inherits Window {
     in property <[string]> recent-labels;
     in-out property <int> recent-index: -1;
 
+    in-out property <bool> remember-dir: false;
+
     in-out property <string> filename-text;
 
     in-out property <bool> quick-open: false;
@@ -65,6 +67,7 @@ export component HandoffWindow inherits Window {
     callback dir-edited;
     callback browse;
     callback recent-picked(string);
+    callback remember-dir-toggled(bool);
     callback filename-edited;
     callback download;
     callback add-paused;
@@ -91,6 +94,9 @@ export component HandoffWindow inherits Window {
     }
     changed dir-text => {
         root.dir-edited();
+    }
+    changed remember-dir => {
+        root.remember-dir-toggled(root.remember-dir);
     }
     changed filename-text => {
         root.filename-edited();
@@ -293,6 +299,11 @@ export component HandoffWindow inherits Window {
                                 current-index: root.recent-index;
                                 selected(value) => { root.recent-picked(value); }
                             }
+                        }
+
+                        CheckBox {
+                            text: I18n.tr("Remember folder for this category");
+                            checked <=> root.remember-dir;
                         }
 
                         SectionTitle { label: I18n.tr("File name"); }

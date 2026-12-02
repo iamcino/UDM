@@ -1,6 +1,7 @@
 //! User settings. Everything is stored locally in the redb database; nothing is
 //! ever sent anywhere.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -177,6 +178,13 @@ pub struct Settings {
     /// the dialog writes it through settings.
     #[serde(default)]
     pub recent_download_dirs: Vec<String>,
+    /// U4: last confirmed save directory per category id, written by the
+    /// handoff dialog only when "Remember folder for this category" is
+    /// checked, and preselected on the next handoff of that category.
+    /// Empty for pre-0.4.0 configs. Core does not consume the map; the
+    /// dialog reads and writes it through settings.
+    #[serde(default)]
+    pub remember_dir_by_category: BTreeMap<String, String>,
     /// Chrome extension ID for browser integration item 1, copied
     /// from the extension options page (chrome.runtime.id) into the
     /// Settings row. Empty means the Chrome toggle cannot turn on.
@@ -240,6 +248,7 @@ impl Default for Settings {
             log_level: "info".to_string(),
             handoff_lease_secs: Some(60),
             recent_download_dirs: Vec::new(),
+            remember_dir_by_category: BTreeMap::new(),
             chrome_extension_id: String::new(),
             browser_hint_dismissed: false,
             close_to_tray: true,
@@ -316,6 +325,10 @@ impl Settings {
                 self.categories = None;
             }
         }
+        // U4: a remembered folder is only meaningful with both a category
+        // id and a non-empty path; drop blank entries from hand-edited db.
+        self.remember_dir_by_category
+            .retain(|id, dir| !id.trim().is_empty() && !dir.trim().is_empty());
         if !self.http3_enabled {
             self.transport_pref = TransportPref::NoHttp3;
         }
@@ -435,6 +448,14 @@ impl Settings {
                     .map_err(|e| Error::Other(format!("`categories` is not valid JSON: {e}")))?;
                 crate::category::validate_categories(&rules)?;
                 self.categories = Some(rules);
+            }
+            "remember_dir_by_category" => {
+                // U4: the whole map as JSON (same shape as stored). Parsed
+                // strictly; blank entries are dropped by sanitize below.
+                let map: BTreeMap<String, String> = serde_json::from_str(value).map_err(|e| {
+                    Error::Other(format!("`remember_dir_by_category` is not valid JSON: {e}"))
+                })?;
+                self.remember_dir_by_category = map;
             }
             "user_agent" => self.user_agent = value.to_string(),
             "theme" => self.theme = value.to_string(),
@@ -625,6 +646,80 @@ mod tests {
         assert_eq!(
             set.recent_download_dirs,
             vec!["C:/a".to_string(), "D:/b".to_string()]
+        );
+    }
+
+    #[test]
+    fn remember_dir_by_category_default_empty_and_round_trip() {
+        // U4 / GA3: a new core Settings JSON field, default empty, loads
+        // empty for pre-0.4.0 configs, and round-trips through serde.
+        assert!(Settings::default().remember_dir_by_category.is_empty());
+        let fresh: Settings = serde_json::from_str("{}").unwrap();
+        assert!(fresh.remember_dir_by_category.is_empty());
+        let legacy: Settings = serde_json::from_str(r#"{"theme": "auto"}"#).unwrap();
+        assert!(legacy.remember_dir_by_category.is_empty());
+        let set: Settings = serde_json::from_str(
+            r#"{"remember_dir_by_category":{"compressed":"C:/dl/Compressed"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            set.remember_dir_by_category.get("compressed").map(String::as_str),
+            Some("C:/dl/Compressed")
+        );
+        let json = serde_json::to_string(&set).unwrap();
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.remember_dir_by_category, set.remember_dir_by_category);
+    }
+
+    #[test]
+    fn remember_dir_by_category_sanitize_drops_blank_entries() {
+        let mut s = Settings::default();
+        s.remember_dir_by_category
+            .insert("compressed".to_string(), "C:/dl/Compressed".to_string());
+        s.remember_dir_by_category
+            .insert("".to_string(), "C:/dl/x".to_string());
+        s.remember_dir_by_category
+            .insert("  ".to_string(), "C:/dl/y".to_string());
+        s.remember_dir_by_category
+            .insert("video".to_string(), "".to_string());
+        s.remember_dir_by_category
+            .insert("audio".to_string(), "   ".to_string());
+        s.sanitize();
+        assert_eq!(s.remember_dir_by_category.len(), 1);
+        assert_eq!(
+            s.remember_dir_by_category.get("compressed").map(String::as_str),
+            Some("C:/dl/Compressed")
+        );
+    }
+
+    #[test]
+    fn remember_dir_by_category_apply_pair_and_to_pairs() {
+        let mut s = Settings::default();
+        s.apply_pair(
+            "remember_dir_by_category",
+            r#"{"compressed":"C:/dl/Compressed"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            s.remember_dir_by_category.get("compressed").map(String::as_str),
+            Some("C:/dl/Compressed")
+        );
+        // Strict JSON: malformed input and non-string values are rejected.
+        assert!(s.apply_pair("remember_dir_by_category", "{not json").is_err());
+        assert!(s
+            .apply_pair("remember_dir_by_category", r#"{"compressed":5}"#)
+            .is_err());
+        // The key/value view exposes the field as a JSON object string.
+        let pairs = s.to_pairs();
+        let value = pairs
+            .iter()
+            .find(|(k, _)| k == "remember_dir_by_category")
+            .map(|(_, v)| v.clone());
+        assert!(value.is_some());
+        let parsed: BTreeMap<String, String> = serde_json::from_str(&value.unwrap()).unwrap();
+        assert_eq!(
+            parsed.get("compressed").map(String::as_str),
+            Some("C:/dl/Compressed")
         );
     }
 
