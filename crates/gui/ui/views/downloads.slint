@@ -585,7 +585,12 @@ export component DownloadsView inherits Rectangle {
     in property <int> speed-sort: 0;
     in property <int> added-sort: 0;
 
-    // Column widths: GUI session state. Tuned for zero horizontal overflow at standard 1040x640 window.
+    // Column widths. English naturals already sum to the 1040px viewport
+    // with the name column on its 140px floor, so they are not reduced at
+    // any width. Vietnamese size/status/actions are wider; once the name
+    // hits that floor the table used to run past scroll.visible-width and
+    // clip the actions header and the remove mark. The surplus comes out
+    // of status, down to the header label, and Added is not part of it.
     property <length> size-width: root.size-visible ? (root.size-override >= 0px ? root.size-override : (I18n.language == 1 ? 95px : 75px)) : 0px;
     // Status column: sized from hidden font-metric probes (same pattern as
     // the actions column below): the widest state label at 11px/500 in the
@@ -596,13 +601,20 @@ export component DownloadsView inherits Rectangle {
     // at every window width — owner screenshot review 2026-11-09.)
     status-m := Text { visible: false; font-size: 11px; font-weight: 500; text: I18n.language == 1 ? "Đang kết nối máy chủ" : "Contacting server"; }
     percent-m := Text { visible: false; font-size: 10px; text: "100%"; }
-    property <length> status-width: root.status-visible ? (root.status-override >= 0px ? root.status-override : max(I18n.language == 1 ? 140px : 120px,
-        status-m.preferred-width + percent-m.preferred-width + 26px)) : 0px;
+    // Header label, same 11px/600 as ColumnHeader. The fit below will not
+    // take the column narrower than this text plus the 16px inset.
+    status-h := Text { visible: false; font-size: 11px; font-weight: 600; text: I18n.tr("STATUS"); }
+    property <length> status-pref: max(I18n.language == 1 ? 140px : 120px,
+        status-m.preferred-width + percent-m.preferred-width + 26px);
+    // English floor is the natural width, so the fit is a no-op there.
+    // Vietnamese may fall to the header label plus the 16px inset.
+    property <length> status-floor: I18n.language == 1 ? status-h.preferred-width + 16px : root.status-pref;
     property <length> speed-width: root.speed-visible ? (root.speed-override >= 0px ? root.speed-override : 75px) : 0px;
-    // Added column: fixed-format "YYYY-MM-DD HH:MM" at 11px. The VI 1040px
-    // software frame (2026-12-03) shows the full timestamp, so no extra slack.
-    added-m := Text { visible: false; font-size: 11px; text: "2026-11-09 14:17"; }
-    property <length> added-width: root.added-visible ? (root.added-override >= 0px ? root.added-override : max(104px, added-m.preferred-width + 20px)) : 0px;
+    // Added column: fixed-format "YYYY-MM-DD HH:MM" at 11px. The probe uses
+    // wide digits (4 and 8); a string of narrow 1s fitted the old column
+    // and then a later clock ellipsized. Not given back to the actions fit.
+    added-m := Text { visible: false; font-size: 11px; text: "2024-10-28 23:48"; }
+    property <length> added-width: root.added-visible ? (root.added-override >= 0px ? root.added-override : max(104px, added-m.preferred-width + 16px)) : 0px;
     // Each slot is its widest label plus the 12px compact padding. The
     // column is the three slots, two 4px gaps, and the row's 16px inset.
     open-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Mở" : I18n.tr("Open"); }
@@ -620,8 +632,12 @@ export component DownloadsView inherits Rectangle {
     property <length> slot-x-width: x-m.preferred-width + 12px;
     property <length> actions-width: max(I18n.language == 1 ? 190px : 165px,
         root.slot-a-width + root.slot-b-width + root.slot-x-width + 24px);
-    // visible-width excludes the vertical scrollbar, so the x button is
-    // not clipped when the list scrolls.
+    // How far the natural columns, with the name on its 140px floor, stick
+    // out past the scroll viewport. A user-resized status column is already
+    // final and is not asked to give width back.
+    property <length> status-basis: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : root.status-pref;
+    property <length> column-overflow: 64px + (root.name-visible ? 140px : 0px) + root.size-width + root.status-basis + root.speed-width + root.added-width + root.actions-width - scroll.visible-width;
+    property <length> status-width: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : max(root.status-floor, root.status-pref - max(0px, root.column-overflow));
     property <length> name-width: root.name-visible ? (root.name-override >= 0px ? root.name-override : max(140px, scroll.visible-width - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width)) : 0px;
 
     // Shared column coordinate offsets: mathematically guarantees header and rows never drift.

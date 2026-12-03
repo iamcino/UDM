@@ -2693,3 +2693,16 @@ Worktree `C:\projects\UDM-VIKW`, branch `viktor/field-fixes-050`, base `b80aa24`
 Rig notes for the next seat: launching `udm.exe` with `UDM_DATA_DIR` set calls `set_key_value` and overwrites the Firefox HKCU native-messaging key. It was restored to `C:\projects\udm-idm\rig040\data\handoff\host-manifest-firefox.json`. The Chrome key was never changed. PrintWindow from this shell returns a black bitmap; software-renderer evidence is the in-process PNGs under `C:\projects\udm-050\viktor-shots`. A live toggle click and a loaded Chrome popup were not run. Do not download the pixeldrain file.
 
 Suites at this seat, all exit 0, no flake in the runs: `cargo test -p usagi --offline --locked --no-fail-fast` 545 passed / 0 failed / 4 ignored (lib 346/0/1); `cargo test -p udm-gui --offline --locked --no-fail-fast` 199/0/0 plus `icon_matte` 1/0, and the same with `--no-default-features`. Extension node suites 76/76: popup-log 5, shelf 10, menus 11, handoff 26, badge 8, background-load 16. The known load-flake family (`0xc0000142`, `g2_category_routing::cancel_does_not_clear_a_locked_route`) did not appear.
+
+## 2026-12-04 - Viktor item 3 revision after Darius FAIL on 5868569
+
+Darius was right. The earlier claim that the VI 1040 frame shows the × at x=1023 was the header bar's right edge, not the remove mark. VI size 95 + status 168 + actions 190 put the name column on the 140px floor, and the table ran 59px past `scroll.visible-width`. `THAO TÁC` and the × were past that edge. Evidence he cited: `C:\projects\udm-050\viktor-shots\a3-1040\a3-default-vi-right.png` and `s2\mixed-vi-0-1040.png`.
+
+Fix in `downloads.slint`: when the natural columns plus the 140px name floor exceed the scroll viewport, the surplus comes out of status, down to the header label plus the 16px inset. English status floor stays the natural probe, so English size 75 / status 149 / speed 75 / actions 165 do not move. Added is not one of the columns that gives width back. The Added probe is now `2024-10-28 23:48` (wide digits) plus the 16px cell inset; the old probe was full of narrow `1`s, so a later clock ellipsized a timestamp the column had been claiming to show. That extra 5px is the name slack above the 140px floor, and the English actions column still ends on the header bar.
+
+Proof, software renderer, 1040px, `C:\projects\udm-050\viktor-shots\item3-1040\`:
+- `mixed-vi-0-1040.png`: `THAO TÁC` ink ends at x=1014, header bar at x=1023, remove-mark ink ends at x=993. Added width 120px, timestamp glyphs are digits, not an ellipsis.
+- `mixed-en-0-1040.png`: `ACTIONS` and the × are inside the same bar.
+- `a3-default.png` / `a3-default-vi.png`: the a3 test asserts both frames. English separators stay size 75, status 149, speed 75, added end x=858, actions 165 ending at x=1023, × ink still ending at x=1000. Vietnamese status is 104px (was 168) so the 190px actions column ends at x=1023.
+
+Suites at this revision, all exit 0: `cargo test -p udm-gui --offline --locked --no-fail-fast` 199/0/0 plus `icon_matte` 1/0; the same with `--no-default-features`; `cargo test -p usagi --offline --locked --no-fail-fast` 545/0/4 (lib 346/0/1). No merge. Darius re-gates item 3.
