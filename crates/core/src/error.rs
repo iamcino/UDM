@@ -57,6 +57,12 @@ pub enum Error {
     #[error("operation timed out after {secs}s")]
     Timeout { secs: u64 },
 
+    /// Internal segment-supervisor signal: a policy appeared on a response
+    /// whose reqwest read guard would mistake the first credit wait for a
+    /// network stall. Reopen it on the unguarded client before budgeting.
+    #[error("budget activated; reopening the response without the transport read timeout")]
+    BudgetClientReopen,
+
     #[error("checksum mismatch ({algo}): expected {expected}, computed {actual}")]
     ChecksumMismatch {
         algo: String,
@@ -125,6 +131,7 @@ impl Error {
                 | Error::Dns(_)
                 | Error::Stall { .. }
                 | Error::Timeout { .. }
+                | Error::BudgetClientReopen
                 | Error::Http3(_)
                 | Error::Io(_)
                 | Error::IoPath { .. }

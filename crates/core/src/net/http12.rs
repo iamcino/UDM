@@ -64,6 +64,7 @@ pub struct Http12Client {
     client: Client,
     family: Option<Family>,
     h2_only: bool,
+    read_timeout: bool,
     redirect_limit: u32,
     // Serial entry through headers also bounds cold pre-ALPN opens.
     // This is a request-entry bound, never a socket census.
@@ -75,13 +76,37 @@ impl Http12Client {
         Self::build(settings, &[], None)
     }
 
+    /// Budgeted payload reads wait for credit between network polls. Reqwest's
+    /// wall-clock read timeout would count that deliberate wait as a stall, so
+    /// this variant leaves the engine's per-chunk timeout as the only guard.
+    pub(crate) fn new_no_read_timeout(settings: &NetSettings) -> Result<Self> {
+        Self::build_protocol(settings, &[], None, false, false)
+    }
+
     pub(crate) fn family(settings: &NetSettings, roots: &[&[u8]], family: Family) -> Result<Self> {
+        Self::family_impl(settings, roots, family, true)
+    }
+
+    pub(crate) fn family_no_read_timeout(
+        settings: &NetSettings,
+        roots: &[&[u8]],
+        family: Family,
+    ) -> Result<Self> {
+        Self::family_impl(settings, roots, family, false)
+    }
+
+    fn family_impl(
+        settings: &NetSettings,
+        roots: &[&[u8]],
+        family: Family,
+        read_timeout: bool,
+    ) -> Result<Self> {
         if settings.use_system_proxy {
             return Err(Error::Unsupported(
                 "family paths ineligible with proxy support enabled".into(),
             ));
         }
-        Self::build(settings, roots, Some(family))
+        Self::build_protocol(settings, roots, Some(family), false, read_timeout)
     }
 
     /// S3 local experiment: each call builds an independent H2-only pool.
@@ -91,12 +116,29 @@ impl Http12Client {
         roots: &[&[u8]],
         family: Family,
     ) -> Result<Self> {
+        Self::h2_experiment_impl(settings, roots, family, true)
+    }
+
+    pub(crate) fn h2_experiment_no_read_timeout(
+        settings: &NetSettings,
+        roots: &[&[u8]],
+        family: Family,
+    ) -> Result<Self> {
+        Self::h2_experiment_impl(settings, roots, family, false)
+    }
+
+    fn h2_experiment_impl(
+        settings: &NetSettings,
+        roots: &[&[u8]],
+        family: Family,
+        read_timeout: bool,
+    ) -> Result<Self> {
         if settings.use_system_proxy {
             return Err(Error::Unsupported(
                 "H2 experiment ineligible with proxy".into(),
             ));
         }
-        Self::build_protocol(settings, roots, Some(family), true)
+        Self::build_protocol(settings, roots, Some(family), true, read_timeout)
     }
 
     /// Rebuild with new settings (called when the user edits them).
@@ -104,7 +146,7 @@ impl Http12Client {
     /// A root installed by [`Self::install_extra_root_der`] is not kept.
     /// Settings changes go back to the operating-system trust store alone.
     pub fn rebuild(&mut self, settings: &NetSettings) -> Result<()> {
-        *self = Http12Client::new(settings)?;
+        *self = Self::build_protocol(settings, &[], None, self.h2_only, self.read_timeout)?;
         Ok(())
     }
 
@@ -113,7 +155,7 @@ impl Http12Client {
     /// Production never calls this. It does not write the OS trust store.
     /// The QUIC pool is a separate client and is not changed here.
     pub fn install_extra_root_der(&mut self, settings: &NetSettings, der: &[u8]) -> Result<()> {
-        *self = Self::build(settings, &[der], None)?;
+        *self = Self::build_protocol(settings, &[der], None, self.h2_only, self.read_timeout)?;
         Ok(())
     }
 
@@ -122,7 +164,7 @@ impl Http12Client {
         extra_roots: &[&[u8]],
         family: Option<Family>,
     ) -> Result<Self> {
-        Self::build_protocol(settings, extra_roots, family, false)
+        Self::build_protocol(settings, extra_roots, family, false, true)
     }
 
     fn build_protocol(
@@ -130,6 +172,7 @@ impl Http12Client {
         extra_roots: &[&[u8]],
         family: Option<Family>,
         h2_only: bool,
+        read_timeout: bool,
     ) -> Result<Self> {
         crate::net::tls::install_default_provider();
 
@@ -150,14 +193,17 @@ impl Http12Client {
         let mut builder = Client::builder()
             .default_headers(headers)
             .connect_timeout(settings.connect_timeout)
-            // Per-read stall guard; the engine additionally wraps every chunk
-            // read in a timeout so HTTP/3 behaves identically.
-            .read_timeout(settings.stall_timeout)
             .redirect(Policy::limited(settings.max_redirects as usize))
             .tcp_nodelay(true)
             .pool_max_idle_per_host(8)
             .use_rustls_tls();
 
+        if read_timeout {
+            // Per-read stall guard; the engine additionally wraps every chunk
+            // read in a timeout so HTTP/3 behaves identically. Budgeted payload
+            // clients omit this guard because their credit wait is not silence.
+            builder = builder.read_timeout(settings.stall_timeout);
+        }
         if let Some(family) = family {
             builder = builder
                 .dns_resolver(Arc::new(FamilyResolver(family)))
@@ -188,9 +234,14 @@ impl Http12Client {
             client,
             family,
             h2_only,
+            read_timeout,
             redirect_limit: settings.max_redirects,
             headers_gate: Arc::new(tokio::sync::Mutex::new(())),
         })
+    }
+
+    pub(crate) fn has_read_timeout(&self) -> bool {
+        self.read_timeout
     }
 
     /// Issue a request. Redirects are followed by reqwest; `Response::url()`
