@@ -5,6 +5,7 @@
 //! The intake models (draft, clipboard) build reviewed requests but never
 //! touch the network themselves.
 
+pub mod batch;
 pub mod clipboard;
 pub mod columns;
 pub mod commands;
