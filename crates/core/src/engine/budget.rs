@@ -166,6 +166,8 @@ struct Inner {
     /// Committed delivered bytes per scope; survives bucket removal so a
     /// disable cannot erase measurement history.
     committed: HashMap<Scope, u64>,
+    /// Limit-induced wait per task, deliberately outside stall/retry accounting.
+    throttle_wait_ns: HashMap<u64, u128>,
     generations: HashMap<u64, u64>,
     waiters: HashMap<u64, VecDeque<Waiter>>,
     /// Round-robin rotation over tasks with waiters.
@@ -269,6 +271,17 @@ impl BudgetContext {
     pub async fn request(&self, max_bytes: u64, cancel: &CancellationToken) -> Result<Permit> {
         self.service.request(self, max_bytes, cancel).await
     }
+
+    /// Attribute a limit-induced wait to this task, outside stall/retry accounting.
+    pub fn note_throttle_wait(&self, wait: Duration) {
+        self.service.note_throttle_wait(self.task_id, wait);
+    }
+
+    /// False once every applicable scope is disabled: the consumer drains its
+    /// pending bytes unthrottled and returns to the original raw read loop.
+    pub fn is_active(&self) -> bool {
+        self.service.is_active()
+    }
 }
 
 impl PayloadBudgetService {
@@ -279,6 +292,7 @@ impl PayloadBudgetService {
                 policies: SpeedPolicies::default(),
                 buckets: HashMap::new(),
                 committed: HashMap::new(),
+                throttle_wait_ns: HashMap::new(),
                 generations: HashMap::new(),
                 waiters: HashMap::new(),
                 rr: VecDeque::new(),
@@ -440,6 +454,25 @@ impl PayloadBudgetService {
 
     pub fn waiter_count(&self) -> usize {
         self.inner.lock().waiter_count
+    }
+
+    /// Record time a consumer spent waiting for budget. This is not a network
+    /// stall and never spends retry allowance; GA5 requires the two accountings
+    /// stay separable.
+    pub fn note_throttle_wait(&self, task_id: u64, wait: Duration) {
+        let mut state = self.inner.lock();
+        *state.throttle_wait_ns.entry(task_id).or_insert(0) += wait.as_nanos();
+    }
+
+    pub fn throttle_wait(&self, task_id: u64) -> Duration {
+        let nanos = self
+            .inner
+            .lock()
+            .throttle_wait_ns
+            .get(&task_id)
+            .copied()
+            .unwrap_or(0);
+        Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
     }
 
     async fn request(
