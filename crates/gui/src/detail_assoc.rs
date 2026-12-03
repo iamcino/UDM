@@ -350,30 +350,75 @@ pub struct DetailModel {
     pub resume_label: &'static str,
 }
 
+/// The identity fields both detail books render from. The browser book keeps
+/// them on its `(caller, tx)` association slot; the A1 manual book keeps them
+/// on a task-id slot. Rendering reads only these three strings, so neither
+/// book can reach into the other's keying.
+#[derive(Clone, Copy, Debug)]
+pub struct DetailIdentity<'a> {
+    pub filename: &'a str,
+    pub url: &'a str,
+    pub action_error: &'a str,
+}
+
+impl<'a> DetailIdentity<'a> {
+    fn of_slot(slot: &'a Slot) -> Self {
+        Self {
+            filename: &slot.filename,
+            url: &slot.url,
+            action_error: &slot.action_error,
+        }
+    }
+}
+
 pub fn view_model(
     slot: &Slot,
     snapshot: Option<&TaskSnapshot>,
     category: &str,
     vietnamese: bool,
 ) -> DetailModel {
+    let identity = DetailIdentity::of_slot(slot);
     match &slot.phase {
         Phase::Bound { task_id } => match snapshot {
             Some(snapshot) if snapshot.id == *task_id => {
-                live_model(slot, snapshot, category, vietnamese)
+                live_model(&identity, snapshot, category, vietnamese)
             }
-            _ => gone_model(slot, vietnamese),
+            _ => gone_model(&identity, vietnamese),
         },
-        Phase::TaskGone { .. } => gone_model(slot, vietnamese),
-        Phase::HandoffClosed { message } => closed_model(slot, message, vietnamese),
-        Phase::Waiting { materialize_error } => waiting_model(slot, materialize_error, vietnamese),
+        Phase::TaskGone { .. } => gone_model(&identity, vietnamese),
+        Phase::HandoffClosed { message } => closed_model(&identity, message, vietnamese),
+        Phase::Waiting { materialize_error } => waiting_model(&identity, materialize_error, vietnamese),
     }
 }
 
-fn waiting_model(slot: &Slot, materialize_error: &str, vietnamese: bool) -> DetailModel {
+/// A1: the manual book's projection, through the same model builders as the
+/// browser window. A task id is the whole identity, so there is no waiting or
+/// handoff-closed phase: the task is either in the snapshot or no longer in
+/// the list. A mismatched id renders gone rather than another task's data.
+pub fn manual_view_model(
+    task_id: u64,
+    identity: &DetailIdentity<'_>,
+    snapshot: Option<&TaskSnapshot>,
+    category: &str,
+    vietnamese: bool,
+) -> DetailModel {
+    match snapshot {
+        Some(snapshot) if snapshot.id == task_id => {
+            live_model(identity, snapshot, category, vietnamese)
+        }
+        _ => gone_model(identity, vietnamese),
+    }
+}
+
+fn waiting_model(
+    identity: &DetailIdentity<'_>,
+    materialize_error: &str,
+    vietnamese: bool,
+) -> DetailModel {
     let unknown = text("unknown", vietnamese);
     DetailModel {
-        title: title_or_waiting(&slot.filename, vietnamese),
-        url: slot.url.clone(),
+        title: title_or_waiting(identity.filename, vietnamese),
+        url: identity.url.to_string(),
         status: text("Waiting for recovery", vietnamese),
         size_text: unknown.clone(),
         downloaded_text: unknown.clone(),
@@ -386,7 +431,7 @@ fn waiting_model(slot: &Slot, materialize_error: &str, vietnamese: bool) -> Deta
         destination: text("unknown", vietnamese),
         category: text("unknown", vietnamese),
         notice: materialize_error.to_string(),
-        error: shown_action_error("", &slot.action_error, vietnamese),
+        error: shown_action_error("", identity.action_error, vietnamese),
         waiting: true,
         failed: false,
         done: false,
@@ -399,10 +444,14 @@ fn waiting_model(slot: &Slot, materialize_error: &str, vietnamese: bool) -> Deta
     }
 }
 
-fn closed_model(slot: &Slot, message: &str, vietnamese: bool) -> DetailModel {
+fn closed_model(
+    identity: &DetailIdentity<'_>,
+    message: &str,
+    vietnamese: bool,
+) -> DetailModel {
     DetailModel {
-        title: title_or_waiting(&slot.filename, vietnamese),
-        url: slot.url.clone(),
+        title: title_or_waiting(identity.filename, vietnamese),
+        url: identity.url.to_string(),
         status: text(message, vietnamese),
         size_text: MISSING.into(),
         downloaded_text: MISSING.into(),
@@ -415,7 +464,7 @@ fn closed_model(slot: &Slot, message: &str, vietnamese: bool) -> DetailModel {
         destination: MISSING.into(),
         category: MISSING.into(),
         notice: String::new(),
-        error: shown_action_error("", &slot.action_error, vietnamese),
+        error: shown_action_error("", identity.action_error, vietnamese),
         waiting: false,
         failed: false,
         done: false,
@@ -428,10 +477,10 @@ fn closed_model(slot: &Slot, message: &str, vietnamese: bool) -> DetailModel {
     }
 }
 
-fn gone_model(slot: &Slot, vietnamese: bool) -> DetailModel {
+fn gone_model(identity: &DetailIdentity<'_>, vietnamese: bool) -> DetailModel {
     DetailModel {
-        title: title_or_waiting(&slot.filename, vietnamese),
-        url: slot.url.clone(),
+        title: title_or_waiting(identity.filename, vietnamese),
+        url: identity.url.to_string(),
         status: text("Task no longer in list", vietnamese),
         size_text: MISSING.into(),
         downloaded_text: MISSING.into(),
@@ -444,7 +493,7 @@ fn gone_model(slot: &Slot, vietnamese: bool) -> DetailModel {
         destination: MISSING.into(),
         category: MISSING.into(),
         notice: String::new(),
-        error: shown_action_error("", &slot.action_error, vietnamese),
+        error: shown_action_error("", identity.action_error, vietnamese),
         waiting: false,
         failed: false,
         done: false,
@@ -458,7 +507,7 @@ fn gone_model(slot: &Slot, vietnamese: bool) -> DetailModel {
 }
 
 fn live_model(
-    slot: &Slot,
+    identity: &DetailIdentity<'_>,
     snapshot: &TaskSnapshot,
     category: &str,
     vietnamese: bool,
@@ -466,7 +515,7 @@ fn live_model(
     let title = if !snapshot.filename.is_empty() {
         snapshot.filename.clone()
     } else {
-        title_or_waiting(&slot.filename, vietnamese)
+        title_or_waiting(identity.filename, vietnamese)
     };
     let (percent, percent_text) = if snapshot.state == TaskState::Completed {
         (1.0, "100%".to_string())
@@ -517,7 +566,7 @@ fn live_model(
             category.to_string()
         },
         notice: String::new(),
-        error: shown_action_error(&task_error, &slot.action_error, vietnamese),
+        error: shown_action_error(&task_error, identity.action_error, vietnamese),
         waiting: false,
         failed: snapshot.state == TaskState::Failed,
         done: snapshot.state == TaskState::Completed,
@@ -570,13 +619,24 @@ pub fn decide_transport(
     let Phase::Bound { task_id } = &slot.phase else {
         return blocked();
     };
+    decide_transport_for_id(*task_id, snapshot, request)
+}
+
+/// A1: the same decision for a manual detail window, whose identity is a task
+/// id rather than an association. One predicate, so a control the browser
+/// window refuses is refused here too.
+pub fn decide_transport_for_id(
+    task_id: u64,
+    snapshot: Option<&TaskSnapshot>,
+    request: TransportRequest,
+) -> TransportDecision {
     let Some(snapshot) = snapshot else {
         return TransportDecision {
             call: Some(call_without_state(request)),
             error: None,
         };
     };
-    if snapshot.id != *task_id {
+    if snapshot.id != task_id {
         return blocked();
     }
     let caps = caps_for_state(snapshot.state);

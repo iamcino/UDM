@@ -34,12 +34,17 @@
 // The slint 1.6 code generator still emits `core::usize::MAX`; silence that.
 #![allow(deprecated)]
 
+mod batch;
 mod browser;
 mod detail_assoc;
+mod detail_manual;
 mod detail_window;
+mod drop_target;
 mod handoff_boot;
 mod handoff_dialog;
 mod i18n;
+mod parity;
+mod quick_add;
 mod startup;
 mod state;
 mod task_actions;

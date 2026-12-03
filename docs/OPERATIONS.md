@@ -8,7 +8,7 @@ see [Build](BUILD.md) to produce the binaries and packages.
 
 | Form | How to run it | Default application data |
 |---|---|---|
-| Per-user installer | Run `udm-0.3.4-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\udm` and creates shortcuts. | `%LOCALAPPDATA%\udm` |
+| Per-user installer | Run `udm-0.4.0-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\udm` and creates shortcuts. | `%LOCALAPPDATA%\udm` |
 | Portable ZIP | Extract the archive, then run `udm.exe` inside the extracted program folder with its `udm.portable` marker. | `data\` beside the executable |
 | Bare executable | Put `udm.exe` in a user-writable location and run it without a portable marker. | `%LOCALAPPDATA%\udm` |
 
@@ -44,6 +44,14 @@ Settings → Browser integration registers the browsers: each row has a
 toggle, a status light and an Install extension button. The toggle
 registers or unregisters immediately (no Save, no restart); the status
 light reads the registration and the handoff journal directly.
+
+Settings → Clipboard & drop offers opt-in clipboard monitoring (off by
+default) and an **Open Drop Target** button. With monitoring on, copying
+an HTTP(S) link opens the review draft — a list of links opens the batch
+preview — and nothing downloads until you press Start. Copies made from
+UDM itself are ignored. The drop target is a small floating window for
+URL text; files and programs are never accepted or run. Turning
+monitoring off stops the watch immediately and drops its pending text.
 
 **Start with Windows** writes the `UDM` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, using the quoted

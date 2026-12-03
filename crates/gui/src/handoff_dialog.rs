@@ -721,6 +721,71 @@ pub fn commit_quick_add(
     }
 }
 
+/// One category-editor action, applied to a copy of the effective rules.
+///
+/// `New` reuses the quick-add path: a stable id is derived from the folder and
+/// the rule is inserted before `other`. `Edit` keeps the id fixed while the
+/// folder and suffixes change, so a rename never re-keys an existing category;
+/// `other` is the fallthrough and never carries suffixes. `Remove` drops a
+/// built-in or custom rule but never `other`. Every action validates the whole
+/// set, so duplicate ids/suffixes, invalid folders/traversal and conflicting
+/// suffix ownership fail here, before any settings write is attempted.
+pub enum CategoryEdit<'a> {
+    New {
+        folder: &'a str,
+        suffixes: &'a str,
+    },
+    Edit {
+        id: &'a str,
+        folder: &'a str,
+        suffixes: &'a str,
+    },
+    Remove {
+        id: &'a str,
+    },
+}
+
+pub fn apply_category_edit(
+    rules: &[CategoryRule],
+    edit: CategoryEdit<'_>,
+) -> Result<Vec<CategoryRule>, String> {
+    match edit {
+        CategoryEdit::New { folder, suffixes } => quick_add_rules(rules, folder, suffixes),
+        CategoryEdit::Edit {
+            id,
+            folder,
+            suffixes,
+        } => {
+            let index = category_index(rules, Some(id))
+                .ok_or_else(|| format!("category `{id}` no longer exists"))?;
+            let suffixes = if id == "other" {
+                Vec::new()
+            } else {
+                parse_extensions(suffixes)
+            };
+            let mut next = rules.to_vec();
+            next[index] = CategoryRule {
+                id: id.to_string(),
+                folder: folder.trim().to_string(),
+                suffixes,
+            };
+            validate_categories(&next).map_err(|error| error.to_string())
+        }
+        CategoryEdit::Remove { id } => {
+            if id == "other" {
+                return Err(
+                    "the Other category is the fallthrough and cannot be removed".into(),
+                );
+            }
+            let index = category_index(rules, Some(id))
+                .ok_or_else(|| format!("category `{id}` no longer exists"))?;
+            let mut next = rules.to_vec();
+            next.remove(index);
+            validate_categories(&next).map_err(|error| error.to_string())
+        }
+    }
+}
+
 /// Most-recent-first, duplicates removed, capped at [`RECENT_DIR_CAP`].
 /// An empty directory does not change the list.
 pub fn push_recent_dir(existing: &[String], dir: &str) -> Vec<String> {
@@ -784,6 +849,9 @@ pub struct DialogSession {
     suppress_name: bool,
     suppress_category: bool,
     suppress_use: bool,
+    /// U4: "Remember folder for this category" is checked for this handoff.
+    remember_dir: bool,
+    suppress_remember: bool,
     closing: bool,
     close_quietly: bool,
     quick_open: bool,
@@ -821,6 +889,8 @@ impl Default for DialogSession {
             suppress_name: false,
             suppress_category: false,
             suppress_use: false,
+            remember_dir: false,
+            suppress_remember: false,
             closing: false,
             close_quietly: false,
             quick_open: false,
@@ -946,6 +1016,13 @@ fn ensure_window(g: &Rc<Gui>) {
         gui.handoff_ui.borrow_mut().draft.use_category = checked;
     });
     let gui = Rc::clone(g);
+    created.on_remember_dir_toggled(move |checked| {
+        if gui.handoff_ui.borrow().suppress_remember {
+            return;
+        }
+        gui.handoff_ui.borrow_mut().remember_dir = checked;
+    });
+    let gui = Rc::clone(g);
     created.on_category_picked(move |index| {
         if gui.handoff_ui.borrow().suppress_category || index < 0 {
             return;
@@ -1067,6 +1144,18 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         adopt_rules(&settings, &mut ui);
         let rules = ui.rules.clone();
         ui.draft = DialogDraft::initial(settings.auto_categorize, &filename, &rules);
+        // U4: the checkbox starts off for every handoff; a remembered folder
+        // (if any) is preselected as a sticky manual override so the next
+        // handoff of the same category lands in the last confirmed directory.
+        ui.remember_dir = false;
+        if let Some(dir) = ui
+            .draft
+            .category_id
+            .as_deref()
+            .and_then(|id| settings.remember_dir_by_category.get(id))
+        {
+            ui.draft.note_dir_edit(dir);
+        }
         ui.probed = None;
         ui.error.clear();
         ui.status.clear();
@@ -1597,6 +1686,7 @@ fn paint(g: &Gui) {
             status: ui.status.clone(),
             expired: locked,
             use_category: ui.draft.use_category,
+            remember: ui.remember_dir,
             category_model,
             category_index,
             dir,
@@ -1645,6 +1735,7 @@ fn paint(g: &Gui) {
         ui.suppress_category = true;
         ui.suppress_dir = true;
         ui.suppress_name = true;
+        ui.suppress_remember = true;
     }
     if let Some(labels) = snap.category_model {
         window.set_category_labels(string_model(&labels));
@@ -1653,6 +1744,7 @@ fn paint(g: &Gui) {
         window.set_recent_labels(string_model(&labels));
     }
     window.set_use_category(snap.use_category);
+    window.set_remember_dir(snap.remember);
     if window.get_category_index() != snap.category_index {
         window.set_category_index(snap.category_index);
     }
@@ -1668,6 +1760,7 @@ fn paint(g: &Gui) {
         ui.suppress_category = false;
         ui.suppress_dir = false;
         ui.suppress_name = false;
+        ui.suppress_remember = false;
     }
 }
 
@@ -1681,6 +1774,7 @@ struct Paint {
     status: String,
     expired: bool,
     use_category: bool,
+    remember: bool,
     category_model: Option<Vec<String>>,
     category_index: i32,
     dir: String,
@@ -1727,6 +1821,7 @@ fn copy_url(g: &Gui) {
     if url.is_empty() {
         return;
     }
+    g.clipboard.borrow_mut().note_self_copy(&url);
     crate::state::copy_to_clipboard(&url);
     let mut ui = g.handoff_ui.borrow_mut();
     ui.status = tr(g, "URL copied");
@@ -1829,10 +1924,18 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
             return;
         }
     }
-    let decision = {
+    let (decision, remember_category) = {
         let ui = g.handoff_ui.borrow();
         let root = g.engine.settings().download_dir();
-        ui.draft.decision(&root, &ui.rules, start_paused)
+        let decision = ui.draft.decision(&root, &ui.rules, start_paused);
+        // U4: capture the category before abandon() clears the draft, so a
+        // checked commit can remember the confirmed folder for it.
+        let remember_category = if ui.remember_dir {
+            ui.draft.category_id.clone()
+        } else {
+            None
+        };
+        (decision, remember_category)
     };
     let reply = match coordinator.commit(&caller, &tx, true, Some(decision.clone())) {
         Ok(reply) => reply,
@@ -1874,7 +1977,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
         } else {
             (String::new(), String::new(), None, false, String::new())
         };
-        remember_dir(g, &decision.dest_dir);
+        remember_dir(g, &decision.dest_dir, remember_category.as_deref());
         // The next handoff, when there is one, is shown and focused here,
         // before the detail window. The detail window then stays off the
         // center focus so that dialog keeps the foreground.
@@ -2043,15 +2146,29 @@ fn reload_discovery(g: &Gui) {
     note_discovery(g, &all, &failed);
 }
 
-fn remember_dir(g: &Gui, dir: &str) {
+/// Record the confirmed save directory: push it onto the recent list and,
+/// when the remember box was checked, store it for the category. Both ride
+/// one settings snapshot so the async queue cannot apply one write over a
+/// stale read of the other.
+fn remember_dir(g: &Gui, dir: &str, category: Option<&str>) {
     let mut settings = g.engine.settings();
     let next = push_recent_dir(&settings.recent_download_dirs, dir);
-    if next == settings.recent_download_dirs {
+    let recent_changed = next != settings.recent_download_dirs;
+    settings.recent_download_dirs = next;
+    let remember_changed = match category {
+        Some(id) if settings.remember_dir_by_category.get(id).map(String::as_str) != Some(dir) => {
+            settings
+                .remember_dir_by_category
+                .insert(id.to_string(), dir.to_string());
+            true
+        }
+        _ => false,
+    };
+    if !recent_changed && !remember_changed {
         return;
     }
-    settings.recent_download_dirs = next;
     if let Err(error) = g.engine.update_settings(settings) {
-        tracing::warn!(%error, "handoff: recent directory was not saved");
+        tracing::warn!(%error, "handoff: confirmed directory was not saved");
     }
 }
 
@@ -3155,6 +3272,443 @@ mod tests {
         assert!(g.handoff_ui.borrow().window.is_some());
         tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U3: Add keeps its label and carries a "Starts paused in UDM" hint.
+    /// Renders the live dialog offscreen in English and Vietnamese;
+    /// UDM_U3_RENDER_DIR saves both frames as PNG evidence.
+    #[test]
+    fn add_hint_renders_in_english_and_vietnamese() {
+        let slint_source = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("ui")
+                .join("handoff.slint"),
+        )
+        .unwrap();
+        assert!(slint_source.contains(r#"label: I18n.tr("Add");"#));
+        assert!(slint_source.contains(r#"text: I18n.tr("Starts paused in UDM");"#));
+        assert_ne!(
+            crate::i18n::vi("Starts paused in UDM"),
+            "Starts paused in UDM",
+            "the hint needs a Vietnamese entry"
+        );
+
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u3hint");
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/report.pdf", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-u3", intent, true).unwrap();
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-u3"));
+        let ui = g.handoff_ui.borrow().window.clone().unwrap();
+        let window = crate::state::test_platform::latest_window();
+        let (width, height) = (560u32, 460u32);
+        window.set_size(slint::PhysicalSize::new(width, height));
+        let mut frames = Vec::new();
+        for language in [0, 1] {
+            ui.set_language_index(language);
+            ui.invoke_apply_appearance();
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+            assert!(window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, width as usize);
+            }));
+            if let Some(dir) = std::env::var_os("UDM_U3_RENDER_DIR") {
+                let dir = std::path::PathBuf::from(dir);
+                std::fs::create_dir_all(&dir).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    dir.join(if language == 0 {
+                        "u3-handoff-en.png"
+                    } else {
+                        "u3-handoff-vi.png"
+                    }),
+                    &bytes,
+                    width,
+                    height,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            frames.push(pixels);
+        }
+        assert_ne!(frames[0], frames[1], "English and Vietnamese frames differ");
+        drop(ui);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U4 characterization: with no remembered folders, a zip handoff
+    /// routes to the category folder and a commit only updates the
+    /// recent-directory list.
+    ///
+    /// Pre-existing quirk pinned here: Slint runs `changed` handlers at
+    /// `show()` (ensure_tree_instantiated), after `paint` has cleared
+    /// `suppress_dir`. So the `changed dir-text` handler fires unsuppressed
+    /// on first show and writes the painted preview dir back through
+    /// `note_dir_edit`, leaving `dir_override == true` with `manual_dir`
+    /// equal to the routed preview. The destination is unchanged; U4 must
+    /// not disturb this.
+    #[test]
+    fn zip_open_routes_by_category_without_remembered_folder() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u4char");
+        let mut settings = engine.settings();
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "compressed".to_string(),
+            folder: "Compressed".to_string(),
+            suffixes: vec![".zip".to_string()],
+        }]);
+        engine.save_settings(settings).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-char", intent, true).unwrap();
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-char"));
+        let download_root = engine.settings().download_dir();
+        let expected = display_path(&download_root.join("Compressed"));
+        {
+            let ui = g.handoff_ui.borrow();
+            assert_eq!(ui.draft.category_id.as_deref(), Some("compressed"));
+            assert_eq!(
+                ui.draft.preview(&download_root, &ui.rules).dest_dir,
+                expected
+            );
+            // Show-time write-back (see test doc): the routed preview is
+            // re-noted as a manual override of the same value.
+            assert!(ui.draft.dir_override);
+            assert_eq!(ui.draft.manual_dir, expected);
+        }
+        submit(&g, true);
+        assert_eq!(
+            coordinator.query(CALLER, "tx-char").unwrap().status,
+            HandoffStatus::Committed
+        );
+        // remember_dir uses the async update_settings queue; wait for the
+        // supervisor to apply it before reading the recent list back.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let recent = loop {
+            let recent = engine.settings().recent_download_dirs;
+            if !recent.is_empty() || std::time::Instant::now() >= deadline {
+                break recent;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert_eq!(recent.first().map(String::as_str), Some(expected.as_str()));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U4 rig: a checked commit stores the confirmed folder for the category,
+    /// and the next handoff of that category preselects it with the checkbox
+    /// reset to off. Download and Add share this path (one remember write
+    /// before the detail-window branch); Add is used to stay headless.
+    #[test]
+    fn checked_commit_remembers_folder_and_next_zip_preselects_it() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u4rem");
+        let mut settings = engine.settings();
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "compressed".to_string(),
+            folder: "Compressed".to_string(),
+            suffixes: vec![".zip".to_string()],
+        }]);
+        engine.save_settings(settings).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent1 = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
+        intent1.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-rem1", intent1, true).unwrap();
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-rem1"));
+        let download_root = engine.settings().download_dir();
+        let expected = display_path(&download_root.join("Compressed"));
+        // The checkbox starts off for every handoff.
+        assert!(!g.handoff_ui.borrow().remember_dir);
+        // Check it through the real callback handler.
+        window(&g).unwrap().invoke_remember_dir_toggled(true);
+        assert!(g.handoff_ui.borrow().remember_dir);
+        submit(&g, true);
+        assert_eq!(
+            coordinator.query(CALLER, "tx-rem1").unwrap().status,
+            HandoffStatus::Committed
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let stored = loop {
+            let map = engine.settings().remember_dir_by_category;
+            if map.get("compressed").is_some() || std::time::Instant::now() >= deadline {
+                break map;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert_eq!(
+            stored.get("compressed").map(String::as_str),
+            Some(expected.as_str())
+        );
+        // A second zip preselects the remembered folder; the checkbox is off.
+        let mut intent2 = intent("http://127.0.0.1:1/other.zip", None, Some(3_000_017));
+        intent2.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-rem2", intent2, true).unwrap();
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-rem2"));
+        {
+            let ui = g.handoff_ui.borrow();
+            assert!(!ui.remember_dir);
+            assert_eq!(ui.draft.category_id.as_deref(), Some("compressed"));
+            assert!(ui.draft.dir_override);
+            assert_eq!(ui.draft.manual_dir, expected);
+            assert_eq!(
+                ui.draft.preview(&download_root, &ui.rules).dest_dir,
+                expected
+            );
+        }
+        assert_eq!(window(&g).unwrap().get_dir_text().to_string(), expected);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U4 rig: an unchecked commit (the default) writes no remembered folder,
+    /// while the recent-directory list still updates as before.
+    #[test]
+    fn unchecked_commit_writes_no_remembered_folder() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u4off");
+        let mut settings = engine.settings();
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "compressed".to_string(),
+            folder: "Compressed".to_string(),
+            suffixes: vec![".zip".to_string()],
+        }]);
+        engine.save_settings(settings).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-off", intent, true).unwrap();
+        discover_and_tick(&g);
+        let download_root = engine.settings().download_dir();
+        let expected = display_path(&download_root.join("Compressed"));
+        assert!(!g.handoff_ui.borrow().remember_dir);
+        submit(&g, true);
+        assert_eq!(
+            coordinator.query(CALLER, "tx-off").unwrap().status,
+            HandoffStatus::Committed
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let recent = loop {
+            let recent = engine.settings().recent_download_dirs;
+            if !recent.is_empty() || std::time::Instant::now() >= deadline {
+                break recent;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert_eq!(recent.first().map(String::as_str), Some(expected.as_str()));
+        assert!(engine.settings().remember_dir_by_category.is_empty());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U4 rig: an unchecked commit to a different folder leaves an existing
+    /// remembered entry untouched (no overwrite when the box is off).
+    #[test]
+    fn unchecked_commit_keeps_existing_remembered_folder() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u4keep");
+        let download_root = engine.settings().download_dir();
+        let existing = display_path(&download_root.join("Existing"));
+        let other = display_path(&download_root.join("Other"));
+        let mut settings = engine.settings();
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "compressed".to_string(),
+            folder: "Compressed".to_string(),
+            suffixes: vec![".zip".to_string()],
+        }]);
+        settings
+            .remember_dir_by_category
+            .insert("compressed".to_string(), existing.clone());
+        engine.save_settings(settings).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-keep", intent, true).unwrap();
+        discover_and_tick(&g);
+        // The existing entry is preselected on open.
+        assert_eq!(g.handoff_ui.borrow().draft.manual_dir, existing);
+        // The user picks a different folder and leaves the box unchecked.
+        g.handoff_ui.borrow_mut().draft.note_dir_edit(&other);
+        assert!(!g.handoff_ui.borrow().remember_dir);
+        submit(&g, true);
+        assert_eq!(
+            coordinator.query(CALLER, "tx-keep").unwrap().status,
+            HandoffStatus::Committed
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let recent = loop {
+            let recent = engine.settings().recent_download_dirs;
+            if recent.first().map(String::as_str) == Some(other.as_str())
+                || std::time::Instant::now() >= deadline
+            {
+                break recent;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert_eq!(recent.first().map(String::as_str), Some(other.as_str()));
+        assert_eq!(
+            engine
+                .settings()
+                .remember_dir_by_category
+                .get("compressed")
+                .map(String::as_str),
+            Some(existing.as_str())
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U4 rig: a checked commit remembers the folder the user actually
+    /// confirmed, including a manual override that differs from the category
+    /// folder.
+    #[test]
+    fn checked_commit_remembers_manual_override_dir() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u4manual");
+        let mut settings = engine.settings();
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "compressed".to_string(),
+            folder: "Compressed".to_string(),
+            suffixes: vec![".zip".to_string()],
+        }]);
+        engine.save_settings(settings).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-manual", intent, true).unwrap();
+        discover_and_tick(&g);
+        let download_root = engine.settings().download_dir();
+        let custom = display_path(&download_root.join("MyBundles"));
+        g.handoff_ui.borrow_mut().draft.note_dir_edit(&custom);
+        window(&g).unwrap().invoke_remember_dir_toggled(true);
+        submit(&g, true);
+        assert_eq!(
+            coordinator.query(CALLER, "tx-manual").unwrap().status,
+            HandoffStatus::Committed
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let stored = loop {
+            let map = engine.settings().remember_dir_by_category;
+            if map.get("compressed").is_some() || std::time::Instant::now() >= deadline {
+                break map;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert_eq!(
+            stored.get("compressed").map(String::as_str),
+            Some(custom.as_str())
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U4: the "Remember folder for this category" checkbox renders offscreen
+    /// unchecked and checked in English, and checked in Vietnamese.
+    /// UDM_U4_RENDER_DIR saves the three frames as PNG evidence.
+    #[test]
+    fn remember_checkbox_renders_unchecked_checked_and_vietnamese() {
+        let slint_source = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("ui")
+                .join("handoff.slint"),
+        )
+        .unwrap();
+        assert!(slint_source
+            .contains(r#"text: I18n.tr("Remember folder for this category");"#));
+        assert!(slint_source.contains("checked <=> root.remember-dir;"));
+        assert_ne!(
+            crate::i18n::vi("Remember folder for this category"),
+            "Remember folder for this category",
+            "the checkbox needs a Vietnamese entry"
+        );
+
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = handoff_engine("u4render");
+        let mut settings = engine.settings();
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "compressed".to_string(),
+            folder: "Compressed".to_string(),
+            suffixes: vec![".zip".to_string()],
+        }]);
+        engine.save_settings(settings).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
+        intent.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-u4", intent, true).unwrap();
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-u4"));
+        let ui = g.handoff_ui.borrow().window.clone().unwrap();
+        let window = crate::state::test_platform::latest_window();
+        let (width, height) = (560u32, 500u32);
+        window.set_size(slint::PhysicalSize::new(width, height));
+        let render = |name: &str, frames: &mut Vec<Vec<slint::Rgb8Pixel>>| {
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+            assert!(window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, width as usize);
+            }));
+            if let Some(dir) = std::env::var_os("UDM_U4_RENDER_DIR") {
+                let dir = std::path::PathBuf::from(dir);
+                std::fs::create_dir_all(&dir).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    dir.join(name),
+                    &bytes,
+                    width,
+                    height,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            frames.push(pixels);
+        };
+        let mut frames = Vec::new();
+        // English, unchecked (the default).
+        ui.set_language_index(0);
+        ui.invoke_apply_appearance();
+        assert!(!ui.get_remember_dir());
+        render("u4-handoff-en-unchecked.png", &mut frames);
+        // English, checked through the real handler + a repaint.
+        ui.invoke_remember_dir_toggled(true);
+        paint(&g);
+        assert!(ui.get_remember_dir());
+        render("u4-handoff-en-checked.png", &mut frames);
+        // Vietnamese, checked.
+        ui.set_language_index(1);
+        ui.invoke_apply_appearance();
+        render("u4-handoff-vi.png", &mut frames);
+        assert_ne!(frames[0], frames[1], "unchecked and checked frames differ");
+        assert_ne!(frames[1], frames[2], "English and Vietnamese frames differ");
+        drop(ui);
         let _ = std::fs::remove_dir_all(root);
     }
 }

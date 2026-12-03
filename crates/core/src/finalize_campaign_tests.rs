@@ -561,7 +561,9 @@ fn campaign_paths(root: &Path) -> crate::Paths {
 }
 
 fn open_once(root: &Path) -> Opened {
-    assert_eq!(crate::store::SCHEMA_VERSION, 3);
+    // v4 adds the presentation-only ui_preferences.v1 table (A3); the
+    // restart campaign still round-trips every task/segment/handoff record.
+    assert_eq!(crate::store::SCHEMA_VERSION, 4);
     let engine = crate::EngineBuilder::new()
         .paths(campaign_paths(root))
         .idle(true)

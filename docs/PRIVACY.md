@@ -136,7 +136,7 @@ is what removes these files.
 
 | Data | Contents and location |
 |---|---|
-| Task database | `udm.redb`: URLs, file paths/names, task history/state, settings, segment coverage, remote validators, hashes, local recovery metadata and optional browser transaction markers. |
+| Task database | `udm.redb`: URLs, file paths/names, task history/state, settings, the clipboard-monitoring opt-in, segment coverage, remote validators, hashes, local recovery metadata and optional browser transaction markers. |
 | Alt-Svc cache | In the database: learned HTTP/3 services, expiry and failure state, keyed by origin. It supports transport selection and is not uploaded. |
 | Download files | Completed files and `<filename>.udm.part` partials in your selected download destination. |
 | Desktop log | `logs\udm.log`: local tracing output, errors and GUI panic diagnostics/backtraces. |
@@ -191,6 +191,36 @@ settings carry a 60-second prepare lease, but no coordinator starts without
 registered callers; an explicitly stored `null` lease remains disabled.
 The journal preserves intents and ownership transitions locally for recovery.
 See [the extension guide](../extension/README.md) for setup and current limits.
+
+## Clipboard and drop intake
+
+Clipboard monitoring is **opt-in and off by default** (Settings → Clipboard &
+drop). A fresh install, and an upgrade from a version without the feature,
+reads nothing from the clipboard. The choice is stored locally in the task
+database; it is never sent anywhere.
+
+When you turn it on, UDM registers a Windows clipboard-format listener and
+reads the clipboard's text only when the clipboard changes. It looks for
+HTTP(S) URLs: one eligible URL opens the review draft, a list of URLs opens
+the batch preview. Text that is not a download URL is discarded. Intake
+makes **no network request** — nothing is probed or downloaded until you
+press Start in the review window. Copies made from UDM itself (Copy URL)
+are recognized and ignored, so the app never prompts you about your own
+copy-out.
+
+Rejected or ignored clipboard text is never written to the log, the
+database or any file. While monitoring is on, UDM keeps a small bounded
+in-memory set of URL dedup keys so one copy prompts once; turning
+monitoring off unregisters the listener immediately and drops that
+ephemeral state. There are no global keyboard hooks and no background
+clipboard history.
+
+The **Drop Target** is a small floating window opened only by its explicit
+Settings button and closed by its own close button or Escape. It accepts
+URL text (paste) and routes it through the same reviewed draft/batch
+intake. File or executable content is classified and rejected: it is never
+run, never inspected beyond the URL-text classification, and never turned
+into a task. Closing the window drops its field text.
 
 ## Windows privileges and registrations
 

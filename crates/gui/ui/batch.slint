@@ -1,0 +1,251 @@
+// A6 batch download builder. An explicit generator window opened from the
+// Add view: one `*` wildcard over an integer range (with zero-pad width) or
+// a same-case letter range. The preview (first/second/last, total, capped
+// rows with per-item name/destination and duplicate flags) is computed
+// locally — nothing here touches the network before Start/Later (GA4).
+// The literal multi-URL Add form is unchanged and never interprets `*`.
+
+import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { Theme } from "theme.slint";
+import { ActionButton, SectionTitle } from "widgets.slint";
+import { LineEdit, CheckBox, ListView } from "std-widgets.slint";
+
+export struct BatchRow {
+    url: string,
+    name: string,
+    dest: string,
+    flag: string,
+}
+
+export component BatchWindow inherits Window {
+    title: I18n.tr("Batch Download");
+    icon: @image-url("../assets/icon.png");
+    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+    default-font-family: Theme.family;
+    default-font-size: 13px;
+    preferred-width: 680px;
+    preferred-height: 660px;
+    min-width: 560px;
+    min-height: 480px;
+    max-width: 100000px;
+    max-height: 100000px;
+
+    in-out property <int> language-index: 0;
+    in-out property <int> theme-index: 0;
+    in-out property <int> accent-index: 0;
+    in-out property <bool> repaint-pulse: false;
+
+    in-out property <string> pattern-text;
+    in-out property <string> range-text;
+    in-out property <string> width-text;
+    in-out property <string> dest-text;
+    in-out property <bool> skip-duplicates: true;
+    in-out property <bool> ack-large: false;
+
+    in property <string> preview-text;
+    in property <[BatchRow]> rows;
+    in property <bool> needs-ack: false;
+    in property <bool> can-submit: false;
+    in property <string> error-text;
+    in property <string> result-text;
+    in property <bool> result-error: false;
+    in property <bool> can-retry: false;
+
+    callback edited;
+    callback start;
+    callback later;
+    callback retry;
+    callback dismiss;
+
+    public function apply-appearance() {
+        CinoTheme.dark = root.theme-index == 0;
+        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Lang.english = root.language-index == 0;
+    }
+
+    public function grab-focus() {
+        fs.focus();
+    }
+
+    changed pattern-text => { root.edited(); }
+    changed range-text => { root.edited(); }
+    changed width-text => { root.edited(); }
+    changed dest-text => { root.edited(); }
+    changed skip-duplicates => { root.edited(); }
+    changed ack-large => { root.edited(); }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+
+        fs := FocusScope {
+            width: 100%;
+            height: 100%;
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.dismiss();
+                    return accept;
+                }
+                return reject;
+            }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: I18n.tr("Batch Download");
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    ActionButton {
+                        label: "\u{00d7}";
+                        compact: true;
+                        clicked => { root.dismiss(); }
+                    }
+                }
+
+                Text {
+                    text: I18n.tr("One * wildcard, expanded over a range. Nothing is probed or downloaded until you press Start or Later.");
+                    color: Theme.text-faint;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                SectionTitle { label: I18n.tr("URL PATTERN"); }
+                LineEdit {
+                    text <=> root.pattern-text;
+                    placeholder-text: "https://example.com/file*.bin";
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        SectionTitle { label: I18n.tr("RANGE (INCLUSIVE)"); }
+                        LineEdit {
+                            text <=> root.range-text;
+                            placeholder-text: "1..100 " + I18n.tr("or") + " A..Z";
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        SectionTitle { label: I18n.tr("ZERO-PAD WIDTH"); }
+                        LineEdit {
+                            width: 110px;
+                            text <=> root.width-text;
+                            placeholder-text: "0";
+                        }
+                    }
+                }
+
+                if root.preview-text != "": Text {
+                    text: root.preview-text;
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                if root.error-text != "": Text {
+                    text: root.error-text;
+                    color: Theme.err;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    min-height: 90px;
+                    background: Theme.input-bg;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    clip: true;
+                    ListView {
+                        width: 100%;
+                        height: 100%;
+                        for row in root.rows: VerticalLayout {
+                            padding: 6px;
+                            spacing: 2px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: row.url;
+                                    color: Theme.text;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                                if row.flag != "": Text {
+                                    text: row.flag;
+                                    color: Theme.warn;
+                                    font-size: 10px;
+                                }
+                            }
+                            Text {
+                                text: row.name + "  →  " + row.dest;
+                                color: Theme.text-faint;
+                                font-size: 10px;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+
+                if root.needs-ack: CheckBox {
+                    text: I18n.tr("This is a large batch. I reviewed the total and want to create all these tasks.");
+                    checked <=> root.ack-large;
+                }
+                CheckBox {
+                    text: I18n.tr("Skip URLs that are already in the task list");
+                    checked <=> root.skip-duplicates;
+                }
+
+                SectionTitle { label: I18n.tr("SAVE TO (EMPTY = DEFAULT)"); }
+                LineEdit {
+                    text <=> root.dest-text;
+                    placeholder-text: I18n.tr("Default download folder");
+                }
+
+                if root.result-text != "": Text {
+                    text: root.result-text;
+                    color: root.result-error ? Theme.err : Theme.text-dim;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        label: I18n.tr("Start Download");
+                        primary: true;
+                        is-enabled: root.can-submit;
+                        clicked => { root.start(); }
+                    }
+                    ActionButton {
+                        label: I18n.tr("Download Later");
+                        is-enabled: root.can-submit;
+                        clicked => { root.later(); }
+                    }
+                    ActionButton {
+                        label: I18n.tr("Retry failed");
+                        shown: root.can-retry;
+                        clicked => { root.retry(); }
+                    }
+                    HorizontalLayout { horizontal-stretch: 1; }
+                    ActionButton {
+                        label: I18n.tr("Cancel");
+                        clicked => { root.dismiss(); }
+                    }
+                }
+            }
+        }
+    }
+}

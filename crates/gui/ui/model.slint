@@ -64,6 +64,24 @@ export struct TaskDetail {
     ranges-observed: bool,
 }
 
+// A1 menu-bar enablement. Every field is projected by the same Rust action
+// model that guards invocation (parity::commands), so a greyed menu item and
+// a refused command can never disagree. "Later" fields stay false.
+export struct MenuState {
+    add-url: bool,
+    batch: bool,
+    import: bool,
+    pause-all: bool,
+    resume-all: bool,
+    scheduler: bool,
+    speed-limit: bool,
+    columns: bool,
+    categories: bool,
+    show-details: bool,
+    find: bool,
+    about: bool,
+}
+
 export struct StatusInfo {
     active-count: int,
     queued-count: int,
@@ -93,4 +111,16 @@ export struct CategoryNav {
     badge: string,
     glyph: string,
     kind: int,
+}
+
+// One row in the settings category editor. `id` is the stable key (never
+// localised); `label` is the translated built-in name or the raw custom id.
+// `other` is the fallthrough: not removable, no suffixes.
+export struct CategoryRuleRow {
+    id: string,
+    label: string,
+    folder: string,
+    suffixes: string,
+    removable: bool,
+    fallthrough: bool,
 }

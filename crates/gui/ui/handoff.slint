@@ -52,6 +52,8 @@ export component HandoffWindow inherits Window {
     in property <[string]> recent-labels;
     in-out property <int> recent-index: -1;
 
+    in-out property <bool> remember-dir: false;
+
     in-out property <string> filename-text;
 
     in-out property <bool> quick-open: false;
@@ -65,6 +67,7 @@ export component HandoffWindow inherits Window {
     callback dir-edited;
     callback browse;
     callback recent-picked(string);
+    callback remember-dir-toggled(bool);
     callback filename-edited;
     callback download;
     callback add-paused;
@@ -91,6 +94,9 @@ export component HandoffWindow inherits Window {
     }
     changed dir-text => {
         root.dir-edited();
+    }
+    changed remember-dir => {
+        root.remember-dir-toggled(root.remember-dir);
     }
     changed filename-text => {
         root.filename-edited();
@@ -295,6 +301,11 @@ export component HandoffWindow inherits Window {
                             }
                         }
 
+                        CheckBox {
+                            text: I18n.tr("Remember folder for this category");
+                            checked <=> root.remember-dir;
+                        }
+
                         SectionTitle { label: I18n.tr("File name"); }
                         Rectangle {
                             height: 30px;
@@ -343,10 +354,19 @@ export component HandoffWindow inherits Window {
                         clicked => { root.dismiss(); }
                     }
                     HorizontalLayout { horizontal-stretch: 1; }
-                    ActionButton {
-                        label: I18n.tr("Add");
-                        is-enabled: !root.expired;
-                        clicked => { root.add-paused(); }
+                    VerticalLayout {
+                        spacing: 2px;
+                        ActionButton {
+                            label: I18n.tr("Add");
+                            is-enabled: !root.expired;
+                            clicked => { root.add-paused(); }
+                        }
+                        Text {
+                            text: I18n.tr("Starts paused in UDM");
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                        }
                     }
                     ActionButton {
                         label: I18n.tr("Download");
