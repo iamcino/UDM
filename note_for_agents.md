@@ -2714,3 +2714,12 @@ Garen's live leg on tip `fb09142`: `udm-cli queue create Main` on a fresh store 
 A first create whose trimmed name is `Main` now keeps that minted queue, applies the requested cap, persists, and returns its id. The CLI success line is `created queue {id} Main`. A later create of Main is still a duplicate. Creating any other name first still mints Main and then that name. Do not "fix" this by skipping Main on enable, or by treating every Main create as success after the feature is already on.
 
 Verified serial, `--offline --locked`: `engine::managed::tests` 3/3, `cargo test -p udm-cli --test queue` 5/5. No version bump, no merge.
+## 2026-12-03 — Zed claims tray popover 2027
+Assigned worktree UDM-TRAYW, branch zed/tray-popover-2027; clean at claim, base b80aa24 on garen/0.5.0-queues-speed. Scope: popup restyle, click anchor/DPI/work-area placement, native focus loss, tests and Windows rig proof. No merge/version bump. Gateway claim 20261203T160849-18f612.
+
+
+## 2026-12-03 — Zed tray popover 2027 handoff
+
+Source complete on `zed/tray-popover-2027` from clean assigned `b80aa24`. See [handoff](review-artifacts/zed-tray-popover-2027-2026-12-03.md) for changed behavior, placement algorithm, Weak focus mechanism and exact outstanding rig acceptance. No engine edits, version bump or merge. GUI 203/0; regenerate + native MSVC build + generated-source no-default-features check PASS; final complete core 539/0/4. The first core run's unchanged B1 lane-completion timeout is recorded rather than concealed; isolated target 8/0 and final complete rerun passed.
+
+Local-only binary, final EN/VI 598/360 PNGs and logs: `udm-artifacts/tray-popover-2027/`. Actual Windows tray-click/focus-loss/live-speed/second-DPI acceptance is **OPEN**, not PASS. The helper could capture but twice failed activation (`failed to activate captured window`) after fresh recovery, and did not expose the taskbar. Manual click requested from user and reported to Garen. Final isolated rig `C:/projects/udm-tray/rig/udm.exe` and server `127.0.0.1:18767` are left running deliberately; its DB/download dirs are test-only and updater checks are off. Garen/Darius: perform the physical checks listed in the handoff; do not interpret headless render fixtures as native interaction proof. Shared Icon API will receive the separately coordinated glass asset integration; no candidate/browser assets changed here.

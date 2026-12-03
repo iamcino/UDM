@@ -44,6 +44,8 @@ mod handoff_boot;
 mod handoff_dialog;
 mod i18n;
 mod parity;
+#[cfg(test)]
+mod popup_tests;
 mod quick_add;
 mod startup;
 mod state;

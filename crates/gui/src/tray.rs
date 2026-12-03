@@ -1,43 +1,14 @@
-//! System tray integration (Phase 2 spike, Windows first).
-//!
-//! Scope for this first version, following the popup/tray research and the
-//! Codex review of it (review-artifacts/qwen-popup-tray-extension-response-
-//! 2026-11-04.md, codex-qwen-popup-tray-review-2026-11-04.md):
-//!
-//! * Tray icon + minimal menu only: Show/Hide, Pause all, Resume all, Exit
-//!   (research table B10). No "Add URL" yet, no completion notifications,
-//!   no tooltip-as-notification promises.
-//! * Window lifecycle policy (close/minimise to tray, start hidden) was
-//!   an open product decision at spike time; the owner settled it in the
-//!   G3 package and it is implemented in state.rs via Settings. The tray
-//!   itself only owns the icon, the menu (including the read-only summary
-//!   block added by G3) and the Show/Hide label state.
-//! * G3 menu summary: disabled items at the top of the menu carry a totals
-//!   line plus up to three active-file lines, refreshed through
-//!   `Tray::set_summary` from the GUI poll (throttled in state.rs).
-//! * No second GUI runtime: menu/icon events are drained from the
-//!   `tray-icon` channels inside the existing 150 ms GUI poll in state.rs.
-//! * No registry writes, no admin rights, no global hotkeys.
-//! * Tray creation failure must never take the app down: `Tray::new`
-//!   returns `None` and the app simply runs without a tray icon.
-//!
-//! The icon is the 32 px tray PNG from the logo set, embedded in the
-//! binary (the dist folder does not ship the assets directory) and decoded
-//! with the `image` crate (PNG only).
-//!
-//! Non-Windows platforms get an inert stub for now; a Linux tray (ksni)
-//! is out of scope for this spike.
+//! Windows tray integration. Both button releases open the Slint popover
+//! using the event's physical click point and icon rect. Events are drained
+//! non-blockingly by the existing GUI poll; no worker or second runtime.
+//! The icon and update badge retain their lifetime and failure behavior.
+//! No native mouse menu is attached: it would steal focus from the popover.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
-    /// Left-button release, or a left double-click: show the main window.
-    /// Idempotent. An already-visible window is raised and focused, never
-    /// hidden and never opened a second time. Right click keeps the menu.
-    Show,
-    /// "Active downloads..." menu item: toggle the downloads popup. The
-    /// popup opens only from explicit menu choices (here and in the app's
-    /// main menu), never from an icon click.
+    /// Explicit main-window Active downloads command.
     ShowPopup,
+    ClickPopup(ClickAnchor),
     /// "Show UDM" / "Hide UDM" menu item.
     ToggleShowHide,
     PauseAll,
@@ -48,9 +19,7 @@ pub enum TrayAction {
     Exit,
 }
 
-/// Left click does not open the menu. Right click still does, which is
-/// tray-icon's behavior when this flag is false (Windows: menu on
-/// `WM_RBUTTONDOWN` only).
+/// The Slint popover handles clicks; native menus are not attached.
 #[cfg(windows)]
 pub const MENU_ON_LEFT_CLICK: bool = false;
 
@@ -71,22 +40,81 @@ pub fn after_show(_before: ShownWindow) -> ShownWindow {
     }
 }
 
-/// Map one tray-icon event to a window action. Only a left-button
-/// release and a left double-click show the window. Right click, other
-/// buttons, and press-down are left to the native menu or ignored.
+/// A tray click captured in physical virtual-desktop pixels. Never sample
+/// the cursor later: the user may have moved it before the GUI poll runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClickAnchor {
+    pub point: (i32, i32),
+    pub icon: (i32, i32, i32, i32),
+}
+
+/// Place beside the taskbar edge containing the icon, then clamp within
+/// that monitor's work area. Only local sizes/margins are DPI-scaled;
+/// absolute desktop coordinates (including negative ones) stay physical.
+pub fn popup_position(
+    anchor: ClickAnchor,
+    area: (i32, i32, i32, i32),
+    size: (i32, i32),
+    scale: f32,
+) -> (i32, i32) {
+    let (l, t, r, b) = area;
+    let (w, h) = size;
+    let gap = (8.0
+        * if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        })
+    .round() as i32;
+    let (il, it, ir, ib) = if anchor.icon.2 > anchor.icon.0 && anchor.icon.3 > anchor.icon.1 {
+        anchor.icon
+    } else {
+        (
+            anchor.point.0,
+            anchor.point.1,
+            anchor.point.0 + 1,
+            anchor.point.1 + 1,
+        )
+    };
+    let (cx, cy) = anchor.point;
+    let (x, y) = if ib <= t {
+        (cx - w / 2, t + gap) // top taskbar
+    } else if ir <= l {
+        (l + gap, cy - h / 2) // left taskbar
+    } else if il >= r {
+        (r - w - gap, cy - h / 2) // right taskbar
+    } else {
+        (cx - w / 2, it.min(b) - h - gap) // bottom, auto-hidden, or overflow icon
+    };
+    (x.clamp(l, (r - w).max(l)), y.clamp(t, (b - h).max(t)))
+}
+
+pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
+    (
+        (logical.0 * scale).round() as i32,
+        (logical.1 * scale).round() as i32,
+    )
+}
+
 #[cfg(windows)]
 pub fn action_for_icon_event(event: &tray_icon::TrayIconEvent) -> Option<TrayAction> {
     use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
     match event {
         TrayIconEvent::Click {
-            button: MouseButton::Left,
+            button: MouseButton::Left | MouseButton::Right,
             button_state: MouseButtonState::Up,
+            position,
+            rect,
             ..
-        } => Some(TrayAction::Show),
-        TrayIconEvent::DoubleClick {
-            button: MouseButton::Left,
-            ..
-        } => Some(TrayAction::Show),
+        } => Some(TrayAction::ClickPopup(ClickAnchor {
+            point: (position.x.round() as i32, position.y.round() as i32),
+            icon: (
+                rect.position.x.round() as i32,
+                rect.position.y.round() as i32,
+                (rect.position.x + rect.size.width as f64).round() as i32,
+                (rect.position.y + rect.size.height as f64).round() as i32,
+            ),
+        })),
         _ => None,
     }
 }
@@ -199,7 +227,9 @@ mod imp {
             ])
             .ok()?;
             let icon_handle = TrayIconBuilder::new()
-                .with_menu(Box::new(menu))
+                // Both mouse buttons open the Slint popover; a native right menu
+                // would steal focus before its click event is drained.
+                // Existing commands remain available in the main window.
                 .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
                 .with_tooltip("UDM - Universal Download Manager")
                 .with_icon(icon)
@@ -310,14 +340,14 @@ mod imp {
     }
 
     /// Work area (physical pixels, virtual-screen coordinates) of the
-    /// monitor under the cursor - the monitor whose tray menu was just
-    /// clicked - as (left, top, right, bottom). Falls back to the
+    /// monitor at the captured click point (or cursor for non-tray callers),
+    /// as (left, top, right, bottom). Falls back to the
     /// primary work area when the monitor cannot be determined. The
     /// downloads popup anchors inside this rectangle and clamps to it,
     /// so it can never straddle two monitors (field case 2026-11-16:
     /// first open landed across the seam - placement used only the
     /// primary work area with a not-yet-settled first-show size).
-    pub fn cursor_work_area() -> (i32, i32, i32, i32) {
+    pub fn work_area_at(point: Option<(i32, i32)>) -> (i32, i32, i32, i32) {
         use windows_sys::Win32::Foundation::{POINT, RECT};
         use windows_sys::Win32::Graphics::Gdi::{
             GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
@@ -327,7 +357,10 @@ mod imp {
         };
         unsafe {
             let mut pt = POINT { x: 0, y: 0 };
-            if GetCursorPos(&mut pt) != 0 {
+            if let Some((x, y)) = point {
+                pt = POINT { x, y };
+            }
+            if point.is_some() || GetCursorPos(&mut pt) != 0 {
                 let monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
                 if monitor != 0 {
                     let mut info = MONITORINFO {
@@ -453,18 +486,23 @@ mod imp {
         pub fn set_update_badge(&mut self, _on: bool) {}
     }
 
-    pub fn cursor_work_area() -> (i32, i32, i32, i32) {
+    pub fn work_area_at(point: Option<(i32, i32)>) -> (i32, i32, i32, i32) {
         (0, 0, 1920, 1040)
     }
 
     pub fn set_menu_theme(_dark: bool) {}
 }
 
-pub use imp::{cursor_work_area, set_menu_theme, Tray};
+pub use imp::{set_menu_theme, work_area_at, Tray};
+
+/// Cursor fallback for non-tray surfaces such as the drop target.
+pub fn cursor_work_area() -> (i32, i32, i32, i32) {
+    work_area_at(None)
+}
 
 #[cfg(test)]
 mod tests {
-    use super::{after_show, ShownWindow};
+    use super::{after_show, physical_size, popup_position, ClickAnchor, ShownWindow, TrayAction};
 
     #[test]
     fn show_is_idempotent_and_never_hides() {
@@ -490,66 +528,121 @@ mod tests {
         assert!(!already.minimized);
     }
 
+    #[test]
+    fn anchors_all_taskbar_edges() {
+        let area = (0, 40, 1920, 1040);
+        let at = |point, icon| popup_position(ClickAnchor { point, icon }, area, (392, 400), 1.0);
+        assert_eq!(at((1700, 1060), (1680, 1040, 1720, 1080)), (1504, 632));
+        assert_eq!(at((500, 20), (480, 0, 520, 40)), (304, 48));
+        assert_eq!(at((-20, 500), (-40, 480, 0, 520)), (8, 300));
+        assert_eq!(at((1940, 500), (1920, 480, 1960, 520)), (1520, 300));
+    }
+
+    #[test]
+    fn dpi_and_negative_monitor_coordinates_are_not_double_scaled() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let size = physical_size((392.0, 418.0), scale);
+            let area = (-2560, -720, 0, 680);
+            let anchor = ClickAnchor {
+                point: (-80, 700),
+                icon: (-100, 680, -60, 720),
+            };
+            let (x, y) = popup_position(anchor, area, size, scale);
+            assert_eq!(x, -size.0);
+            assert_eq!(y, 680 - size.1 - (8.0 * scale).round() as i32);
+            assert!(x >= area.0 && y >= area.1);
+        }
+    }
+
+    #[test]
+    fn clamps_corners_and_oversized_window_without_panicking() {
+        let a = ClickAnchor {
+            point: (9999, -999),
+            icon: (9990, 50, 10000, 60),
+        };
+        assert_eq!(
+            popup_position(a, (100, 100, 500, 500), (200, 200), 1.0),
+            (300, 108)
+        );
+        assert_eq!(
+            popup_position(a, (100, 100, 500, 500), (800, 800), 1.0),
+            (100, 100)
+        );
+    }
+
+    #[test]
+    fn all_edges_at_fractional_dpi_on_offset_monitors_stay_in_work_area() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            for (l, t) in [(-2560, -1440), (-1920, 0), (1920, 300), (0, 0)] {
+                let area = (l, t, l + 1920, t + 1040);
+                let size = physical_size((392.0, 418.0), scale);
+                let anchors = [
+                    ClickAnchor {
+                        point: (l + 1800, t + 1060),
+                        icon: (l + 1780, t + 1040, l + 1820, t + 1080),
+                    },
+                    ClickAnchor {
+                        point: (l + 500, t - 20),
+                        icon: (l + 480, t - 40, l + 520, t),
+                    },
+                    ClickAnchor {
+                        point: (l - 20, t + 500),
+                        icon: (l - 40, t + 480, l, t + 520),
+                    },
+                    ClickAnchor {
+                        point: (l + 1940, t + 500),
+                        icon: (l + 1920, t + 480, l + 1960, t + 520),
+                    },
+                ];
+                for a in anchors {
+                    let (x, y) = popup_position(a, area, size, scale);
+                    assert!(
+                        x >= l && y >= t && x + size.0 <= area.2 && y + size.1 <= area.3,
+                        "{a:?} {area:?} {scale} -> {x},{y}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn missing_icon_rect_uses_click_point_instead_of_desktop_origin() {
+        let a = ClickAnchor {
+            point: (-500, 1060),
+            icon: (0, 0, 0, 0),
+        };
+        assert_eq!(
+            popup_position(a, (-1920, 0, 0, 1040), (392, 400), 1.25),
+            (-696, 630)
+        );
+    }
+
     #[cfg(windows)]
     #[test]
-    fn left_up_and_left_double_click_show_and_other_buttons_do_not() {
+    fn both_button_releases_preserve_exact_anchor_and_down_is_ignored() {
         use tray_icon::{dpi, MouseButton, MouseButtonState, Rect, TrayIconEvent, TrayIconId};
-
-        use super::{action_for_icon_event, TrayAction, MENU_ON_LEFT_CLICK};
-
-        assert!(
-            !MENU_ON_LEFT_CLICK,
-            "left click must not open the tray menu"
-        );
-
-        fn click(button: MouseButton, state: MouseButtonState) -> TrayIconEvent {
-            TrayIconEvent::Click {
-                id: TrayIconId::new("udm"),
-                position: dpi::PhysicalPosition::default(),
-                rect: Rect::default(),
-                button,
-                button_state: state,
+        for button in [MouseButton::Left, MouseButton::Right] {
+            for state in [MouseButtonState::Up, MouseButtonState::Down] {
+                let event = TrayIconEvent::Click {
+                    id: TrayIconId::new("udm"),
+                    position: dpi::PhysicalPosition::new(-123.0, 1050.0),
+                    rect: Rect {
+                        position: dpi::PhysicalPosition::new(-140.0, 1040.0),
+                        size: dpi::PhysicalSize::new(24, 40),
+                    },
+                    button,
+                    button_state: state,
+                };
+                let expected = if state == MouseButtonState::Up {
+                    Some(TrayAction::ClickPopup(ClickAnchor {
+                        point: (-123, 1050),
+                        icon: (-140, 1040, -116, 1080),
+                    }))
+                } else {
+                    None
+                };
+                assert_eq!(super::action_for_icon_event(&event), expected);
             }
         }
-
-        fn double(button: MouseButton) -> TrayIconEvent {
-            TrayIconEvent::DoubleClick {
-                id: TrayIconId::new("udm"),
-                position: dpi::PhysicalPosition::default(),
-                rect: Rect::default(),
-                button,
-            }
-        }
-
-        assert_eq!(
-            action_for_icon_event(&click(MouseButton::Left, MouseButtonState::Up)),
-            Some(TrayAction::Show)
-        );
-        assert_eq!(
-            action_for_icon_event(&double(MouseButton::Left)),
-            Some(TrayAction::Show)
-        );
-        assert_eq!(
-            action_for_icon_event(&click(MouseButton::Left, MouseButtonState::Down)),
-            None
-        );
-        assert_eq!(
-            action_for_icon_event(&click(MouseButton::Right, MouseButtonState::Up)),
-            None
-        );
-        assert_eq!(
-            action_for_icon_event(&click(MouseButton::Right, MouseButtonState::Down)),
-            None
-        );
-        assert_eq!(action_for_icon_event(&double(MouseButton::Right)), None);
-        assert_eq!(action_for_icon_event(&double(MouseButton::Middle)), None);
-        assert_eq!(
-            action_for_icon_event(&TrayIconEvent::Enter {
-                id: TrayIconId::new("udm"),
-                position: dpi::PhysicalPosition::default(),
-                rect: Rect::default(),
-            }),
-            None
-        );
     }
 }
