@@ -22,7 +22,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::queue::{QueueId, QueueTable, TaskId};
+use super::queue::{QueueError, QueueId, QueueTable, TaskId};
 use super::schedule::Revision;
 
 pub const MIN_APP_CAP: u32 = 1;
@@ -79,12 +79,27 @@ pub struct Reservation {
     pub seq: u64,
 }
 
+/// What a queue stop must do, in order. The gate is already closed by the
+/// time this is returned.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StopPlan {
+    /// Coordinator-owned active members. Pause these as Held.
+    pub pause: Vec<TaskId>,
+    /// Active members the user started. Left running.
+    pub spared: Vec<TaskId>,
+    /// In-flight reservations withdrawn so nothing slips into a slot.
+    pub withdrawn: Vec<TaskId>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Coordinator {
     app_cap: u32,
     pending: BTreeMap<TaskId, Reservation>,
     last_seq: u64,
     next_intent: u64,
+    /// Tasks the coordinator itself started. A user-initiated start is not
+    /// owned, so a queue stop must not pause it.
+    owned: BTreeSet<TaskId>,
 }
 
 impl Coordinator {
@@ -94,7 +109,12 @@ impl Coordinator {
             pending: BTreeMap::new(),
             last_seq: 0,
             next_intent: 0,
+            owned: BTreeSet::new(),
         }
+    }
+
+    pub fn is_owned(&self, task: TaskId) -> bool {
+        self.owned.contains(&task)
     }
 
     pub fn app_cap(&self) -> u32 {
@@ -136,7 +156,72 @@ impl Coordinator {
             .map(|f| f.id)
             .collect();
         self.pending.retain(|t, _| unresolved.contains(t));
+        let live: BTreeSet<TaskId> = snap
+            .tasks
+            .iter()
+            .filter(|f| !f.phase.is_terminal() && f.phase != Phase::UserPaused)
+            .map(|f| f.id)
+            .collect();
+        self.owned.retain(|t| live.contains(t));
         true
+    }
+
+    /// Closes admission FIRST, then reports which active members to pause.
+    /// Only coordinator-owned work is paused; a user-started transfer keeps
+    /// running and a user-paused item is not made eligible again.
+    pub fn stop_queue(
+        &mut self,
+        table: &mut QueueTable,
+        id: QueueId,
+        snap: &Snapshot,
+    ) -> Result<StopPlan, QueueError> {
+        let members = table.close_admission(id)?;
+        let member_set: BTreeSet<TaskId> = members.iter().copied().collect();
+        let mut pause = Vec::new();
+        let mut spared = Vec::new();
+        for f in &snap.tasks {
+            if !member_set.contains(&f.id) || !f.phase.occupies_slot() {
+                continue;
+            }
+            if self.is_owned(f.id) {
+                pause.push(f.id);
+            } else {
+                spared.push(f.id);
+            }
+        }
+        let withdrawn: Vec<TaskId> = self
+            .pending
+            .keys()
+            .copied()
+            .filter(|t| member_set.contains(t))
+            .collect();
+        for t in &withdrawn {
+            self.pending.remove(t);
+        }
+        Ok(StopPlan {
+            pause,
+            spared,
+            withdrawn,
+        })
+    }
+
+    /// Opens admission and returns the held members to requeue. The caller
+    /// sets them Queued and then plans, so caps still bind. User-paused and
+    /// canceled members are never returned.
+    pub fn start_queue(
+        &mut self,
+        table: &mut QueueTable,
+        id: QueueId,
+        snap: &Snapshot,
+    ) -> Result<Vec<TaskId>, QueueError> {
+        table.open_admission(id)?;
+        let members: BTreeSet<TaskId> = table.members(id).iter().copied().collect();
+        Ok(snap
+            .tasks
+            .iter()
+            .filter(|f| members.contains(&f.id) && f.phase == Phase::Held)
+            .map(|f| f.id)
+            .collect())
     }
 
     /// A user pause or cancel arriving before the snapshot lands. Drops the
@@ -220,7 +305,7 @@ impl Coordinator {
                 lane.candidates.retain(|x| *x != t);
                 lane.free -= 1;
                 free_global -= 1;
-                out.push(self.issue(t, lane.queue, snap.seq));
+                out.push(self.issue(t, lane.queue, snap.seq, true));
             }
         }
 
@@ -238,7 +323,7 @@ impl Coordinator {
                 lane.free -= 1;
                 free_global -= 1;
                 progressed = true;
-                out.push(self.issue(t, lane.queue, snap.seq));
+                out.push(self.issue(t, lane.queue, snap.seq, false));
             }
             if !progressed {
                 break;
@@ -247,8 +332,17 @@ impl Coordinator {
         out
     }
 
-    fn issue(&mut self, task: TaskId, queue: Option<QueueId>, seq: u64) -> Reservation {
+    fn issue(
+        &mut self,
+        task: TaskId,
+        queue: Option<QueueId>,
+        seq: u64,
+        user_initiated: bool,
+    ) -> Reservation {
         self.next_intent += 1;
+        if !user_initiated {
+            self.owned.insert(task);
+        }
         let r = Reservation {
             task,
             queue,
@@ -750,5 +844,142 @@ mod tests {
             0,
             "a completed drain left reservations behind"
         );
+    }
+
+    fn one_queue(name: &str) -> (QueueTable, QueueId) {
+        let mut t = QueueTable::default();
+        t.enable();
+        let q = t.create(name, QueueCap::Inherit).unwrap();
+        (t, q)
+    }
+
+    #[test]
+    fn a_queue_stop_pauses_only_coordinator_owned_active_work() {
+        let (mut table, q) = one_queue("A");
+        table.add(q, TaskId(1)).unwrap();
+        table.add(q, TaskId(2)).unwrap();
+        let mut c = Coordinator::new(2);
+        c.plan(&table, &queued(&[1, 2]), None);
+        assert!(c.is_owned(TaskId(1)));
+        let active = Snapshot {
+            seq: 2,
+            tasks: vec![f(1, Phase::Active, 1), f(2, Phase::Active, 2)],
+        };
+        c.acknowledge(&active);
+        let plan = c.stop_queue(&mut table, q, &active).unwrap();
+        assert_eq!(plan.pause, vec![TaskId(1), TaskId(2)]);
+        assert!(plan.spared.is_empty());
+        assert!(!table.meta(q).unwrap().admitting);
+    }
+
+    #[test]
+    fn a_user_initiated_start_is_spared_by_a_queue_stop() {
+        let (mut table, q) = one_queue("A");
+        table.add(q, TaskId(1)).unwrap();
+        table.add(q, TaskId(2)).unwrap();
+        let mut c = Coordinator::new(2);
+        // The user explicitly started 1; the coordinator chose 2.
+        c.plan(&table, &queued(&[1, 2]), Some(TaskId(1)));
+        assert!(!c.is_owned(TaskId(1)), "a user start was claimed as owned");
+        assert!(c.is_owned(TaskId(2)));
+        let active = Snapshot {
+            seq: 2,
+            tasks: vec![f(1, Phase::Active, 1), f(2, Phase::Active, 2)],
+        };
+        c.acknowledge(&active);
+        let plan = c.stop_queue(&mut table, q, &active).unwrap();
+        assert_eq!(plan.pause, vec![TaskId(2)]);
+        assert_eq!(
+            plan.spared,
+            vec![TaskId(1)],
+            "a user-started transfer was stopped"
+        );
+    }
+
+    #[test]
+    fn a_queue_stop_spares_unrelated_work_entirely() {
+        let (mut table, q) = one_queue("A");
+        table.add(q, TaskId(1)).unwrap();
+        let mut c = Coordinator::new(3);
+        c.plan(&table, &queued(&[1]), None);
+        let active = Snapshot {
+            seq: 2,
+            tasks: vec![f(1, Phase::Active, 1), f(99, Phase::Active, 99)],
+        };
+        c.acknowledge(&active);
+        let plan = c.stop_queue(&mut table, q, &active).unwrap();
+        assert_eq!(plan.pause, vec![TaskId(1)]);
+        assert!(
+            plan.spared.is_empty(),
+            "an unrelated task was listed as queue work"
+        );
+        assert_eq!(table.queue_of(TaskId(99)), None);
+    }
+
+    #[test]
+    fn a_queue_stop_withdraws_in_flight_reservations() {
+        let (mut table, q) = one_queue("A");
+        table.add(q, TaskId(1)).unwrap();
+        table.add(q, TaskId(2)).unwrap();
+        let mut c = Coordinator::new(1);
+        let snap = queued(&[1, 2]);
+        c.plan(&table, &snap, None);
+        assert!(c.is_pending(TaskId(1)));
+        let plan = c.stop_queue(&mut table, q, &snap).unwrap();
+        assert_eq!(plan.withdrawn, vec![TaskId(1)]);
+        assert!(
+            plan.pause.is_empty(),
+            "a task that never started cannot be paused"
+        );
+        assert_eq!(c.pending_len(), 0);
+        assert!(
+            c.plan(&table, &snap, None).is_empty(),
+            "the closed gate still admitted"
+        );
+    }
+
+    #[test]
+    fn starting_a_queue_requeues_held_members_and_nothing_else() {
+        let (mut table, q) = one_queue("A");
+        for i in 1..=4u64 {
+            table.add(q, TaskId(i)).unwrap();
+        }
+        table.close_admission(q).unwrap();
+        let mut c = Coordinator::new(4);
+        let snap = Snapshot {
+            seq: 1,
+            tasks: vec![
+                f(1, Phase::Held, 1),
+                f(2, Phase::UserPaused, 2),
+                f(3, Phase::Canceled, 3),
+                f(4, Phase::Completed, 4),
+            ],
+        };
+        let requeue = c.start_queue(&mut table, q, &snap).unwrap();
+        assert_eq!(requeue, vec![TaskId(1)], "only held members come back");
+        assert!(table.meta(q).unwrap().admitting);
+        assert_eq!(
+            table.close_admission(QueueId(999)),
+            Err(QueueError::UnknownQueue(QueueId(999)))
+        );
+    }
+
+    #[test]
+    fn ownership_ends_when_the_task_finishes_or_the_user_takes_it() {
+        let (mut table, q) = one_queue("A");
+        table.add(q, TaskId(1)).unwrap();
+        table.add(q, TaskId(2)).unwrap();
+        let mut c = Coordinator::new(2);
+        c.plan(&table, &queued(&[1, 2]), None);
+        let next = Snapshot {
+            seq: 2,
+            tasks: vec![f(1, Phase::Completed, 1), f(2, Phase::UserPaused, 2)],
+        };
+        c.acknowledge(&next);
+        assert!(!c.is_owned(TaskId(1)));
+        assert!(!c.is_owned(TaskId(2)));
+        let plan = c.stop_queue(&mut table, q, &next).unwrap();
+        assert!(plan.pause.is_empty());
+        assert!(plan.spared.is_empty());
     }
 }
