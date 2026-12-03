@@ -45,6 +45,6 @@ Native final binary started, initialized its tray and entered its event loop; sc
 
 Remaining Garen/Darius acceptance: left and right tray clicks open anchored popup; resume a row and capture two live speed/progress samples while open; click outside hides; Open UDM and Quit work; second physical DPI/monitor if available. Actual second-DPI and multi-monitor native acceptance is NOT RUN. Native Windows build substitutes for the Linux cross-build protocol; no Linux/MinGW cross-build was claimed.
 
-Gateway claim `20261203T160849-18f612`; component-compiles `20261203T161552-f67349`; rig blocker/status `20261203T162346-ab16b2`. Final checkpoint follows with commit and full test result.
+Gateway claim `20261203T160849-18f612`; component-compiles `20261203T161552-f67349`; rig blocker/status `20261203T162346-ab16b2`. Source landed as `1bf65fb`, pushed to `origin/zed/tray-popover-2027`; working tree was clean after push.
 
-Final rig-status repost attempt after all GUI gates timed out connecting to the gateway. Earlier claim, component and blocker receipts above remain valid; final landing report is retried after commit. The isolated rig and localhost server are intentionally left running for the requested manual acceptance.
+Both the final rig-status repost and the post-push landing report failed with SSH connection timeouts to the gateway. Earlier claim, component and blocker receipts above remain valid. The pushed branch and this committed handoff carry the final result. The isolated rig and localhost server are intentionally left running for the requested manual acceptance.
