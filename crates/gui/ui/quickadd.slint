@@ -1,0 +1,420 @@
+// A5 quick-add draft dialog. A separate top-level window opened by the
+// Tasks > Add URL command and the toolbar Add Download button. One draft
+// at a time; a second open focuses this window instead of stacking.
+// Rust places it once; the poll repaints but never moves or focuses it.
+//
+// The duplicate review is part of this window: Start/Later with an
+// existing task for the same URL switches the action row into review
+// (Show existing / Add another / Start fresh / Cancel). Nothing is
+// admitted until the user answers. Ids travel as decimal strings.
+//
+// GA4: the Preview button reads metadata only (NetStack::probe); the
+// caption says so and no payload is ever fetched here.
+
+import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { TextField } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { Theme } from "theme.slint";
+import { ActionButton, SectionTitle } from "widgets.slint";
+import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+
+export struct DuplicateRow {
+    id: string,
+    state-label: string,
+    filename: string,
+}
+
+export component QuickAddWindow inherits Window {
+    title: I18n.tr("Add Download");
+    icon: @image-url("../assets/icon.png");
+    // Restore-repaint pulse, same trick as the detail windows.
+    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+    default-font-family: Theme.family;
+    default-font-size: 13px;
+    preferred-width: 560px;
+    preferred-height: 540px;
+    min-width: 480px;
+    min-height: 420px;
+    max-width: 100000px;
+    max-height: 100000px;
+
+    in-out property <int> language-index: 0;
+    in-out property <int> theme-index: 0;
+    in-out property <int> accent-index: 0;
+    in-out property <bool> repaint-pulse: false;
+
+    in-out property <string> url-text;
+    in-out property <string> filename-text;
+    in-out property <string> dir-text;
+    in property <[string]> category-labels;
+    in-out property <int> category-index: 0;
+    in-out property <string> note-text;
+
+    in-out property <bool> advanced-open: false;
+    in-out property <string> segments-text;
+    in property <[string]> transport-labels;
+    in-out property <int> transport-index: 0;
+    in-out property <string> hash-text;
+    in-out property <bool> show-details: false;
+
+    in property <string> preview-text;
+    in property <bool> preview-busy: false;
+
+    in property <bool> review-open: false;
+    in property <string> review-text;
+    in property <[DuplicateRow]> duplicates;
+
+    in property <string> error-text;
+    in property <string> status-text;
+
+    callback url-edited;
+    callback filename-edited;
+    callback dir-edited;
+    callback browse;
+    callback category-picked(int);
+    callback paste-url;
+    callback preview;
+    callback show-existing(string);
+    callback add-another;
+    callback fresh-restart;
+    callback review-cancel;
+    callback start;
+    callback later;
+    callback dismiss;
+    callback open-advanced;
+
+    public function apply-appearance() {
+        CinoTheme.dark = root.theme-index == 0;
+        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Lang.english = root.language-index == 0;
+    }
+
+    public function grab-focus() {
+        fs.focus();
+    }
+
+    changed url-text => { root.url-edited(); }
+    changed filename-text => { root.filename-edited(); }
+    changed dir-text => { root.dir-edited(); }
+    changed category-index => { root.category-picked(root.category-index); }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+
+        fs := FocusScope {
+            width: 100%;
+            height: 100%;
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.dismiss();
+                    return accept;
+                }
+                return reject;
+            }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                width: 100%;
+                height: 100%;
+
+                body := ScrollView {
+                    vertical-stretch: 1;
+                    horizontal-stretch: 1;
+
+                    VerticalLayout {
+                        width: root.width - 32px;
+                        spacing: 8px;
+                        padding-right: 8px;
+
+                        SectionTitle { label: I18n.tr("URL"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 30px;
+                                background: Theme.input-bg;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                TextField {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.url-text;
+                                    placeholder: "https://";
+                                }
+                            }
+                            ActionButton {
+                                label: I18n.tr("Paste");
+                                clicked => { root.paste-url(); }
+                            }
+                        }
+
+                        SectionTitle { label: I18n.tr("File name"); }
+                        Rectangle {
+                            height: 30px;
+                            background: Theme.input-bg;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            TextField {
+                                x: 0px;
+                                y: 0px;
+                                width: 100%;
+                                height: 100%;
+                                text <=> root.filename-text;
+                            }
+                        }
+                        Text {
+                            text: I18n.tr("Suggested from the URL. Leave empty to let the server name the file.");
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+
+                        SectionTitle { label: I18n.tr("Save to"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 30px;
+                                background: Theme.input-bg;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                TextField {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.dir-text;
+                                }
+                            }
+                            ActionButton {
+                                label: I18n.tr("Browse...");
+                                clicked => { root.browse(); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: I18n.tr("Category");
+                                color: Theme.text-dim;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                height: 30px;
+                                model: root.category-labels;
+                                current-index <=> root.category-index;
+                            }
+                        }
+
+                        Rectangle {
+                            height: 30px;
+                            background: Theme.input-bg;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            TextField {
+                                x: 0px;
+                                y: 0px;
+                                width: 100%;
+                                height: 100%;
+                                text <=> root.note-text;
+                                placeholder: I18n.tr("Description (optional)");
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ActionButton {
+                                label: I18n.tr("Preview");
+                                is-enabled: !root.preview-busy;
+                                clicked => { root.preview(); }
+                            }
+                            Text {
+                                text: root.preview-busy ? I18n.tr("Reading metadata...") : I18n.tr("Reads name and size only — never file data.");
+                                color: Theme.text-faint;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if root.preview-text != "": Text {
+                            text: root.preview-text;
+                            color: Theme.text-dim;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        CheckBox {
+                            text: I18n.tr("Advanced options");
+                            checked <=> root.advanced-open;
+                        }
+                        if root.advanced-open: VerticalLayout {
+                            width: 100%;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: I18n.tr("Segments");
+                                    color: Theme.text-dim;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle {
+                                    width: 80px;
+                                    height: 30px;
+                                    background: Theme.input-bg;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+                                    TextField {
+                                        x: 0px;
+                                        y: 0px;
+                                        width: 100%;
+                                        height: 100%;
+                                        text <=> root.segments-text;
+                                        placeholder: "0";
+                                    }
+                                }
+                                Text {
+                                    text: I18n.tr("Transport");
+                                    color: Theme.text-dim;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                                ComboBox {
+                                    horizontal-stretch: 1;
+                                    height: 30px;
+                                    model: root.transport-labels;
+                                    current-index <=> root.transport-index;
+                                }
+                            }
+                            Rectangle {
+                                height: 30px;
+                                background: Theme.input-bg;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                TextField {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.hash-text;
+                                    placeholder: I18n.tr("Checksum (sha256:..., optional)");
+                                }
+                            }
+                        }
+
+                        CheckBox {
+                            text: I18n.tr("Show details when the download starts");
+                            checked <=> root.show-details;
+                        }
+
+                        if root.error-text != "": Text {
+                            text: root.error-text;
+                            color: Theme.err;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        if root.status-text != "": Text {
+                            text: root.status-text;
+                            color: Theme.text-dim;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // The duplicate review lives outside the scroll body: when it
+                // opens, Later/Start below dim, so the review must be visible
+                // without scrolling or the dialog looks dead (brief 5).
+                if root.review-open: VerticalLayout {
+                    width: 100%;
+                    spacing: 6px;
+                    SectionTitle { label: I18n.tr("Already in the list"); }
+                    Text {
+                        text: root.review-text;
+                        color: Theme.warn;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    for row in root.duplicates: HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: row.filename + " — " + row.state-label;
+                            color: Theme.text;
+                            font-size: 12px;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        ActionButton {
+                            label: I18n.tr("Show existing");
+                            compact: true;
+                            clicked => { root.show-existing(row.id); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ActionButton {
+                            label: I18n.tr("Add another");
+                            clicked => { root.add-another(); }
+                        }
+                        ActionButton {
+                            label: I18n.tr("Start fresh");
+                            clicked => { root.fresh-restart(); }
+                        }
+                        HorizontalLayout { horizontal-stretch: 1; }
+                        ActionButton {
+                            label: I18n.tr("Cancel");
+                            clicked => { root.review-cancel(); }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        label: I18n.tr("Cancel");
+                        clicked => { root.dismiss(); }
+                    }
+                    ActionButton {
+                        label: I18n.tr("Advanced...");
+                        clicked => { root.open-advanced(); }
+                    }
+                    HorizontalLayout { horizontal-stretch: 1; }
+                    VerticalLayout {
+                        spacing: 2px;
+                        ActionButton {
+                            label: I18n.tr("Later");
+                            is-enabled: !root.review-open;
+                            clicked => { root.later(); }
+                        }
+                        Text {
+                            text: I18n.tr("Adds paused");
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    ActionButton {
+                        label: I18n.tr("Start Download");
+                        primary: true;
+                        is-enabled: !root.review-open;
+                        clicked => { root.start(); }
+                    }
+                }
+            }
+        }
+    }
+}

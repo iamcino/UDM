@@ -2,6 +2,18 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.4.0
+
+- New menu bar (Downloads, Tasks, View, Help) with keyboard shortcuts such as Ctrl+F to find, and the same commands in the task list.
+- New Add Download dialog: paste one or many links, preview the file name and size, and review duplicates before anything starts. "Later" adds the download paused.
+- Batch download builder: numbered file patterns (for example file001 to file100) with a preview before adding.
+- Optional clipboard watching: when you copy a download link, UDM offers to add it. Off by default.
+- Category editor: rename categories, change their folders and file types, add your own.
+- Column settings for the download list, remembered across restarts.
+- Open a detail window for any download from the list, not only for browser downloads.
+- Browser extension: right-click menus for links, pages, and images; the browser download shelf stays hidden while capture is on; the toolbar button shows a badge when a download needs attention.
+- UDM can remember the folder you chose per category.
+
 ## 0.3.4
 
 - Completed downloads whose file was moved or deleted now disappear from the list automatically, instead of turning into a failed entry on restart.

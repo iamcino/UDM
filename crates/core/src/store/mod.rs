@@ -29,17 +29,19 @@ use crate::error::{Error, Result};
 use crate::net::AltSvcEntry;
 
 pub use records::{
-    is_part_file, RepresentationBound, RouteState, SegmentState, TaskRecord, TaskState,
-    TransportKind, HEADER_SCOPE_NONE, OPEN_ENDED,
+    is_part_file, ColumnLayout, IntakePreferences, RepresentationBound, RouteState, SegmentState,
+    SortLayout, TaskRecord, TaskState, TransportKind, UiPreferences, HEADER_SCOPE_NONE, OPEN_ENDED,
 };
 
 /// Version 2 prevents older engines from ignoring a pending finalize intent.
 /// Version 3 is the handoff-marker fence: a pre-change v2 executable would
 /// accept a v2 store, ignore the only remaining dedup evidence and re-add a
-/// download after a lost association write. Existing v1-named tables/rows are
-/// retained when the schema marker is upgraded. This is an internal store
+/// download after a lost association write. Version 4 adds the presentation-only
+/// `ui_preferences.v1` table (A3 column/sort layout); it changes no task,
+/// segment, route, finalization or handoff record. Existing v1-named tables/rows
+/// are retained when the schema marker is upgraded. This is an internal store
 /// change, not the product version.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 const TASKS: TableDefinition<u64, &[u8]> = TableDefinition::new("tasks.v1");
 const SEGMENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("segments.v1");
@@ -50,10 +52,18 @@ const ALT_SVC: TableDefinition<&str, &[u8]> = TableDefinition::new("alt_svc.v1")
 /// Keyed by transaction id, value is the original task id. The marker lives
 /// as long as the coordinator journal entry for the same transaction.
 const HANDOFF_MARKERS: TableDefinition<&str, u64> = TableDefinition::new("handoff_markers.v1");
+/// Presentation-only column/sort layout (A3, schema 4). Never read by the
+/// engine's transfer, admission or routing paths.
+const UI_PREFERENCES: TableDefinition<&str, &[u8]> = TableDefinition::new("ui_preferences.v1");
 
 const SETTINGS_KEY: &str = "settings";
 const SCHEMA_KEY: &str = "schema_version";
 const TASK_ID_COUNTER: &str = "task_id";
+const UI_PREFERENCES_KEY: &str = "layout";
+/// A4 intake opt-in rides the same `ui_preferences.v1` table under its own
+/// key, additive at schema 4: no migration, and the A3 layout record and its
+/// acceptance tests are untouched.
+const INTAKE_PREFERENCES_KEY: &str = "intake";
 
 /// A task together with its segment layout, as loaded from disk.
 #[derive(Clone, Debug)]
@@ -208,6 +218,10 @@ impl Store {
         // receives the marker table in the same transaction that records the
         // schema version.
         drop(txn.open_table(HANDOFF_MARKERS).map_err(map_table)?);
+        // Schema 4: the presentation-only layout table is created in the same
+        // durable transaction that bumps the marker, so a v3 store upgrades
+        // atomically. Failure leaves the old version and every record intact.
+        drop(txn.open_table(UI_PREFERENCES).map_err(map_table)?);
         let existing: Option<u32> = {
             let meta = txn.open_table(META).map_err(map_table)?;
             // Bind first: a match-scrutinee temporary in tail position would
@@ -578,6 +592,78 @@ impl Store {
         Ok(())
     }
 
+    // -------------------------------------------------------- ui preferences
+
+    /// Presentation-only column/sort layout (A3). `None` on a store that has
+    /// never saved a layout (including one upgraded from schema 3), so the GUI
+    /// falls back to its shipped default. Never read by transfer/admission/routing.
+    pub fn load_ui_preferences(&self) -> Result<Option<UiPreferences>> {
+        let txn = self.db.begin_read().map_err(map_txn)?;
+        let table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
+        Ok(match table.get(UI_PREFERENCES_KEY).map_err(map_table)? {
+            Some(guard) => Some(serde_json::from_slice(guard.value()).map_err(|e| {
+                Error::Storage(format!("ui_preferences record is corrupt: {e}"))
+            })?),
+            None => None,
+        })
+    }
+
+    /// Durably persist the column/sort layout in one transaction. Widths must
+    /// be finite and positive; an invalid record is refused, never coerced to a
+    /// permissive default. A failed commit leaves the previous layout intact.
+    pub fn save_ui_preferences(&self, prefs: &UiPreferences) -> Result<()> {
+        for col in &prefs.columns {
+            if !col.width.is_finite() || col.width <= 0.0 {
+                return Err(Error::Storage(format!(
+                    "invalid width {} for column '{}'; refusing to save",
+                    col.width, col.id
+                )));
+            }
+        }
+        let json = serde_json::to_vec(prefs)
+            .map_err(|e| Error::Storage(format!("ui_preferences serialize: {e}")))?;
+        let txn = self.db.begin_write().map_err(map_txn)?;
+        {
+            let mut table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
+            table
+                .insert(UI_PREFERENCES_KEY, &json[..])
+                .map_err(map_table)?;
+        }
+        txn.commit().map_err(map_commit)?;
+        Ok(())
+    }
+
+    /// A4 clipboard/drop intake opt-in, an additive key in `ui_preferences.v1`.
+    /// `None` on a store that never saved it (including one upgraded from an
+    /// older schema), so monitoring defaults off. Never read by transfer,
+    /// admission or routing.
+    pub fn load_intake_preferences(&self) -> Result<Option<IntakePreferences>> {
+        let txn = self.db.begin_read().map_err(map_txn)?;
+        let table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
+        Ok(match table.get(INTAKE_PREFERENCES_KEY).map_err(map_table)? {
+            Some(guard) => Some(serde_json::from_slice(guard.value()).map_err(|e| {
+                Error::Storage(format!("intake_preferences record is corrupt: {e}"))
+            })?),
+            None => None,
+        })
+    }
+
+    /// Durably persist the intake opt-in in one transaction. A failed commit
+    /// leaves the previous record intact.
+    pub fn save_intake_preferences(&self, prefs: &IntakePreferences) -> Result<()> {
+        let json = serde_json::to_vec(prefs)
+            .map_err(|e| Error::Storage(format!("intake_preferences serialize: {e}")))?;
+        let txn = self.db.begin_write().map_err(map_txn)?;
+        {
+            let mut table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
+            table
+                .insert(INTAKE_PREFERENCES_KEY, &json[..])
+                .map_err(map_table)?;
+        }
+        txn.commit().map_err(map_commit)?;
+        Ok(())
+    }
+
     // ---------------------------------------------------------------- alt-svc
 
     fn load_alt_svc_cache(&self) -> Result<()> {
@@ -799,9 +885,9 @@ mod tests {
             let mut meta = transaction.open_table(META).unwrap();
             assert_eq!(
                 meta.get(SCHEMA_KEY).unwrap().unwrap().value(),
-                &3u32.to_le_bytes()
+                &4u32.to_le_bytes()
             );
-            meta.insert(SCHEMA_KEY, 4u32.to_le_bytes().as_slice())
+            meta.insert(SCHEMA_KEY, 5u32.to_le_bytes().as_slice())
                 .unwrap();
         }
         transaction.commit().unwrap();
@@ -1022,5 +1108,258 @@ mod tests {
         }
         txn.commit().unwrap();
         assert!(store.handoff_task_id("tx-any").is_err());
+    }
+
+    // ---------------------------------------------------------- A3 (schema 4)
+    //
+    // GA2 acceptance: the 3->4 upgrade adds the presentation-only
+    // ui_preferences.v1 table and bumps the marker in one durable transaction,
+    // leaving every task, segment, checkpoint, route, finalization and handoff
+    // record byte-identical. A strictly newer schema is refused cleanly.
+
+    /// Raw key/value bytes of every durable table except the schema marker, so
+    /// two snapshots compare equal iff the upgrade touched nothing but META's
+    /// SCHEMA_KEY. Sorted for deterministic comparison.
+    fn raw_snapshot(store: &Store) -> Vec<(&'static str, Vec<(Vec<u8>, Vec<u8>)>)> {
+        let txn = store.db.begin_read().unwrap();
+        let mut out: Vec<(&'static str, Vec<(Vec<u8>, Vec<u8>)>)> = Vec::new();
+        {
+            let t = txn.open_table(TASKS).unwrap();
+            let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
+                .iter()
+                .unwrap()
+                .map(|e| {
+                    let (k, v) = e.unwrap();
+                    (k.value().to_le_bytes().to_vec(), v.value().to_vec())
+                })
+                .collect();
+            rows.sort();
+            out.push(("tasks", rows));
+        }
+        {
+            let t = txn.open_table(SEGMENTS).unwrap();
+            let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
+                .iter()
+                .unwrap()
+                .map(|e| {
+                    let (k, v) = e.unwrap();
+                    (k.value().to_le_bytes().to_vec(), v.value().to_vec())
+                })
+                .collect();
+            rows.sort();
+            out.push(("segments", rows));
+        }
+        {
+            let t = txn.open_table(HANDOFF_MARKERS).unwrap();
+            let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
+                .iter()
+                .unwrap()
+                .map(|e| {
+                    let (k, v) = e.unwrap();
+                    (k.value().as_bytes().to_vec(), v.value().to_le_bytes().to_vec())
+                })
+                .collect();
+            rows.sort();
+            out.push(("handoff_markers", rows));
+        }
+        {
+            let t = txn.open_table(COUNTERS).unwrap();
+            let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
+                .iter()
+                .unwrap()
+                .map(|e| {
+                    let (k, v) = e.unwrap();
+                    (k.value().as_bytes().to_vec(), v.value().to_le_bytes().to_vec())
+                })
+                .collect();
+            rows.sort();
+            out.push(("counters", rows));
+        }
+        {
+            let t = txn.open_table(ALT_SVC).unwrap();
+            let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
+                .iter()
+                .unwrap()
+                .map(|e| {
+                    let (k, v) = e.unwrap();
+                    (k.value().as_bytes().to_vec(), v.value().to_vec())
+                })
+                .collect();
+            rows.sort();
+            out.push(("alt_svc", rows));
+        }
+        {
+            let t = txn.open_table(META).unwrap();
+            let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
+                .iter()
+                .unwrap()
+                .filter_map(|e| {
+                    let (k, v) = e.unwrap();
+                    if k.value() == SCHEMA_KEY {
+                        None
+                    } else {
+                        Some((k.value().as_bytes().to_vec(), v.value().to_vec()))
+                    }
+                })
+                .collect();
+            rows.sort();
+            out.push(("meta", rows));
+        }
+        out
+    }
+
+    fn set_schema_marker(store: &Store, version: u32) {
+        let txn = store.db.begin_write().unwrap();
+        {
+            let mut meta = txn.open_table(META).unwrap();
+            meta.insert(SCHEMA_KEY, version.to_le_bytes().as_slice())
+                .unwrap();
+        }
+        txn.commit().unwrap();
+    }
+
+    fn schema_marker(store: &Store) -> u32 {
+        let txn = store.db.begin_read().unwrap();
+        let meta = txn.open_table(META).unwrap();
+        let raw = meta.get(SCHEMA_KEY).unwrap().unwrap();
+        u32::from_le_bytes(raw.value().try_into().unwrap())
+    }
+
+    #[test]
+    fn schema3_to_4_upgrade_preserves_every_record_byte_for_byte() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("upgrade.redb");
+        let store = Store::open(&path).unwrap();
+
+        // A real, loadable record carrying a locked route and a handoff marker.
+        let mut record = TaskRecord::new(
+            1,
+            "https://example.test/file.bin",
+            dir.path(),
+            Some("file.bin".into()),
+        );
+        record.total_size = Some(4096);
+        record.state = TaskState::Completed;
+        record.handoff_tx = Some("tx-upgrade".into());
+        record.route = RouteState::Locked {
+            category_id: "video".into(),
+            root: dir.path().display().to_string(),
+        };
+        store.put_task(&record).unwrap();
+        store
+            .save(&[], &[(1, vec![SegmentState::new(0, 0, 4095)])], true)
+            .unwrap();
+        store.save_settings(&Settings::default()).unwrap();
+
+        // An opaque pre-existing row whose finalization / progress_checkpoint /
+        // representation_bound fields are present. The upgrade must not rewrite
+        // these bytes; we compare them raw rather than deserializing them.
+        let opaque = serde_json::json!({
+            "id": 2,
+            "url": "https://example.test/opaque.bin",
+            "final_url": "https://example.test/opaque.bin",
+            "filename": "opaque.bin",
+            "dest_dir": dir.path().display().to_string(),
+            "state": "paused",
+            "total_size": 99,
+            "accept_ranges": true,
+            "created_at": 1,
+            "attempts": 0,
+            "transport_pref": "auto",
+            "note": "",
+            "segments_planned": 1,
+            "route": { "Locked": { "category_id": "video", "root": "/r" } },
+            "finalization": { "version": 1, "phase": "Prepared", "length": 99 },
+            "progress_checkpoint": { "version": 1, "snapshot": "abc" },
+            "representation_bound": { "coverage": "full" },
+            "handoff_tx": "tx-opaque"
+        });
+        let txn = store.db.begin_write().unwrap();
+        {
+            let mut tasks = txn.open_table(TASKS).unwrap();
+            tasks
+                .insert(2u64, serde_json::to_vec(&opaque).unwrap().as_slice())
+                .unwrap();
+            let mut markers = txn.open_table(HANDOFF_MARKERS).unwrap();
+            markers.insert("tx-upgrade", 1u64).unwrap();
+            markers.insert("tx-opaque", 2u64).unwrap();
+            let mut alt = txn.open_table(ALT_SVC).unwrap();
+            alt.insert("example.test:443", b"opaque-alt-svc".as_slice())
+                .unwrap();
+        }
+        txn.commit().unwrap();
+
+        // Simulate a pre-A3 (schema 3) store, then snapshot every durable byte.
+        set_schema_marker(&store, 3);
+        let before = raw_snapshot(&store);
+        assert_eq!(schema_marker(&store), 3);
+        drop(store);
+
+        // Reopen triggers the 3->4 migration.
+        let upgraded = Store::open(&path).unwrap();
+        assert_eq!(schema_marker(&upgraded), 4);
+        let after = raw_snapshot(&upgraded);
+        assert_eq!(before, after, "upgrade must touch nothing but the marker");
+
+        // The presentation-only table now exists and starts empty.
+        assert_eq!(upgraded.load_ui_preferences().unwrap(), None);
+        // Every named record class survives and still loads.
+        assert_eq!(upgraded.get_task(1).unwrap().unwrap().url, record.url);
+        assert_eq!(
+            upgraded.get_task(1).unwrap().unwrap().route,
+            RouteState::Locked {
+                category_id: "video".into(),
+                root: dir.path().display().to_string(),
+            }
+        );
+        assert_eq!(upgraded.get_segments(1).unwrap().len(), 1);
+        assert!(upgraded.load_settings().unwrap().is_some());
+        // Handoff markers and the opaque row are compared as raw bytes: the
+        // opaque row intentionally carries a partial finalization stub, so it
+        // is not deserialized here (handoff_task_id scans every row). The
+        // marker table and the opaque task bytes must be exactly as written.
+        let txn = upgraded.db.begin_read().unwrap();
+        let markers = txn.open_table(HANDOFF_MARKERS).unwrap();
+        assert_eq!(markers.get("tx-upgrade").unwrap().unwrap().value(), 1);
+        assert_eq!(markers.get("tx-opaque").unwrap().unwrap().value(), 2);
+        let tasks = txn.open_table(TASKS).unwrap();
+        assert_eq!(
+            tasks.get(2u64).unwrap().unwrap().value(),
+            serde_json::to_vec(&opaque).unwrap().as_slice()
+        );
+    }
+
+    #[test]
+    fn newer_schema_is_refused_cleanly_and_leaves_data_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("downgrade.redb");
+        let store = Store::open(&path).unwrap();
+        let record = TaskRecord::new(5, "https://example.test/x", dir.path(), Some("x".into()));
+        store.put_task(&record).unwrap();
+        let before = raw_snapshot(&store);
+        // A future build's marker (5) is newer than this build supports (4).
+        set_schema_marker(&store, 5);
+        drop(store);
+
+        let refused = Store::open(&path);
+        assert!(
+            matches!(refused, Err(Error::Storage(ref m)) if m.contains("newer than this build")),
+            "expected clean newer-schema refusal, got {refused:?}"
+        );
+        // The refusal drops its write transaction without committing, so the
+        // durable records are untouched. Reopen at the supported marker to read
+        // them back and prove nothing was lost or coerced.
+        let probe = Store::open(&path);
+        assert!(probe.is_err());
+        let txn = Database::open(&path).unwrap().begin_write().unwrap();
+        {
+            let mut meta = txn.open_table(META).unwrap();
+            meta.insert(SCHEMA_KEY, 4u32.to_le_bytes().as_slice())
+                .unwrap();
+        }
+        txn.commit().unwrap();
+        let reopened = Store::open(&path).unwrap();
+        assert_eq!(raw_snapshot(&reopened), before);
+        assert_eq!(reopened.get_task(5).unwrap().unwrap().url, record.url);
     }
 }

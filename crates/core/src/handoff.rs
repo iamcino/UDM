@@ -14,7 +14,8 @@
 //!
 //! Invariants held here: transaction IDs are opaque strings; engine task
 //! IDs stay `u64` (the wire sees them only as decimal-string `task_ref`);
-//! `SCHEMA_VERSION` stays 2; the lease is an injected configuration
+//! the schema marker is upgraded independently of these additive handoff
+//! records; the lease is an injected configuration
 //! parameter with no default (its production value is an open owner
 //! decision, freeze §5); a lost commit surfaces as `recovery_required`
 //! and nothing else — there is no `HandoffPending` engine state and no

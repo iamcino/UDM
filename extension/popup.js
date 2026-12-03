@@ -49,6 +49,18 @@ async function attentionLog(stored) {
   return cleaned || [];
 }
 
+// U5: opening the popup acknowledges the attention badge. Guarded: the
+// popup test fake has no action namespace.
+function clearBadge() {
+  if (!api.action || typeof api.action.setBadgeText !== "function") return;
+  try {
+    const r = api.action.setBadgeText({ text: "" });
+    if (r && typeof r.catch === "function") r.catch(() => {});
+  } catch {
+    /* nothing to clear without the action API */
+  }
+}
+
 async function load() {
   const got = await api.storage.local.get([SETTINGS_KEY, LOG_KEY, PENDING_KEY]);
   const s = got[SETTINGS_KEY] || {};
@@ -73,6 +85,7 @@ async function load() {
     li.append(name, status);
     ul.append(li);
   }
+  clearBadge();
 }
 
 enabledBox.addEventListener("change", async () => {

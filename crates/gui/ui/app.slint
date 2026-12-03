@@ -143,6 +143,12 @@ component ToolbarField inherits Rectangle {
     in property <string> placeholder;
     in property <length> field-width: 240px;
     callback submit;
+    // A1 Ctrl-F target. Elements inside an `if` cannot be named from outside,
+    // so the focus request travels in as a token: `changed` fires only on a
+    // real change (never at init), which keeps a view switch from stealing
+    // focus on its own.
+    in property <int> focus-token: 0;
+    changed focus-token => { input.focus(); }
     height: 28px;
     width: root.field-width;
     background: Theme.input-bg;
@@ -332,8 +338,9 @@ component UtilityCluster inherits Rectangle {
 // second header inside the views.
 
 import { Theme } from "theme.slint";
-import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav } from "model.slint";
+import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow, MenuState } from "model.slint";
 import { ActionButton, Pill, ProgressBar, KeyValue } from "widgets.slint";
+import { AppMenuBar } from "menubar.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView } from "views/settings.slint";
@@ -344,6 +351,12 @@ import { HandoffWindow } from "handoff.slint";
 export { HandoffWindow }
 import { DetailWindow } from "detail.slint";
 export { DetailWindow }
+import { QuickAddWindow, DuplicateRow } from "quickadd.slint";
+import { DropTargetWindow } from "droptarget.slint";
+import { BatchWindow, BatchRow } from "batch.slint";
+export { QuickAddWindow, DuplicateRow }
+export { DropTargetWindow }
+export { BatchWindow, BatchRow }
 import { IconExportProof } from "icon_export_proof.slint";
 import { IconGalleryCapture } from "icon_gallery_capture.slint";
 export { IconGalleryCapture }
@@ -467,6 +480,36 @@ export component AppWindow inherits Window {
     callback strip-open-folder();
     callback strip-copy-url();
 
+    // A1 menu bar. `menu-state` is the same Rust projection that guards
+    // invocation (parity::commands), published beside the strip so a greyed
+    // menu item and a refused command can never disagree.
+    in property <MenuState> menu-state;
+    callback menu-command(string);
+    // Ctrl-F focuses the existing filter field. It creates no second search
+    // surface and mutates no transfer. The view switch comes first because
+    // the filter band only exists on the task list; when it had to change,
+    // Rust re-issues the token on the next poll tick (state::refresh_focus).
+    in-out property <int> filter-focus-token: 0;
+    callback find-requested();
+    public function focus-filter() {
+        root.view = 0;
+        root.filter-focus-token = root.filter-focus-token + 1;
+    }
+    public function show-columns() {
+        root.view = 0;
+        downloads.show-column-chooser();
+    }
+    // Slint fires no capture callback while nothing has focus, so Rust grabs
+    // this scope once at startup (see state::setup).
+    public function focus-root() { shell-scope.focus(); }
+    // Leaving the list destroys the conditional subtree that held focus (the
+    // filter field, the table scope), and an orphaned focus item routes no key
+    // events at all. Re-grab the shell so Ctrl-F still works without a click.
+    // Returning to the list is left alone: focus-filter owns that direction.
+    changed view => {
+        if (root.view != 0) { shell-scope.focus(); }
+    }
+
     in property <[TaskRow]> tasks;
     in property <TaskDetail> detail;
     in-out property <bool> detail-visible: false;
@@ -474,6 +517,26 @@ export component AppWindow inherits Window {
     in property <int> selected-count: 0;
     in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
+    // A3: persisted column layout + sort projection (presentation only).
+    callback sort-column(string);
+    callback resize-column(string, length);
+    callback toggle-column(string);
+    callback restore-columns();
+    in property <length> col-name-override: -1px;
+    in property <length> col-size-override: -1px;
+    in property <length> col-status-override: -1px;
+    in property <length> col-speed-override: -1px;
+    in property <length> col-added-override: -1px;
+    in property <bool> col-name-visible: true;
+    in property <bool> col-size-visible: true;
+    in property <bool> col-status-visible: true;
+    in property <bool> col-speed-visible: true;
+    in property <bool> col-added-visible: true;
+    in property <int> col-name-sort: 0;
+    in property <int> col-size-sort: 0;
+    in property <int> col-status-sort: 0;
+    in property <int> col-speed-sort: 0;
+    in property <int> col-added-sort: 0;
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
     callback select-all;
@@ -526,12 +589,28 @@ export component AppWindow inherits Window {
     in-out property <string> set-user-agent;
     in-out property <int> set-log-index: 3;
 
+    // Category editor (A2). The list mirrors the effective rules; the form
+    // is session state. Saves go through the engine's synchronous settings
+    // write, never the queued Save path, so a conflict fails before it lands.
+    in property <[CategoryRuleRow]> set-category-rules;
+    in-out property <bool> set-category-editor-open: false;
+    in-out property <string> set-category-edit-id;
+    in-out property <string> set-category-edit-folder;
+    in-out property <string> set-category-edit-suffixes;
+    in-out property <string> set-category-edit-error;
+    in property <bool> set-category-edit-is-new: false;
+    in property <bool> set-category-edit-fallthrough: false;
+
     // updater surface (wiring W2). The checkbox mirrors the flag file on
     // the install base; it is not a Settings field and Save never writes it.
     in-out property <bool> set-checks-enabled: false;
     in-out property <bool> update-available: false;
     in-out property <bool> update-check-busy: false;
     in-out property <string> update-result: "";
+
+    // A4 clipboard intake: opt-in mirror of the Settings checkbox. Off by
+    // default; the toggle is an immediate callback, never Save-gated.
+    in-out property <bool> set-clipboard-monitor: false;
 
     // Browser integration (envelope rev.5 items 1-2): mirror of the
     // SettingsView browser rows. Toggles are immediate callbacks.
@@ -563,13 +642,22 @@ export component AppWindow inherits Window {
     callback open-file(float);
     callback open-folder(float);
     callback add-submitted;
+    callback quick-add-requested;
     callback add-pick-dir;
     callback add-dir-edited;
     callback add-urls-edited;
     callback settings-pick-dir;
     callback settings-saved;
     callback settings-reset;
+    callback set-category-new;
+    callback set-category-edit(string);
+    callback set-category-remove(string);
+    callback set-category-save;
+    callback set-category-cancel;
     callback set-checks-toggled(bool);
+    callback set-clipboard-monitor-toggled(bool);
+    callback drop-target-requested;
+    callback batch-requested;
     callback set-browser-toggled(string, bool);
     callback set-browser-hint-dismissed;
     callback update-check-clicked;
@@ -588,6 +676,27 @@ export component AppWindow inherits Window {
 
     // Absolute shell bounds keep view-specific layout hints from resizing the
     // native window during a redraw. Only the content inside this shell flexes.
+    //
+    // A1: the shell sits inside a capture-only FocusScope so Ctrl-F reaches the
+    // filter from any view and any focused control. Capture runs before the
+    // focused item's own handler; every other key is rejected untouched, so
+    // Ctrl+A, Escape and plain typing keep their shipped behaviour. The scope
+    // takes neither click nor tab focus, and the inner Rectangle keeps its
+    // original bounds and indentation.
+    shell-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.modifiers.control
+                && (event.text == "f" || event.text == "F" || event.text == "\u{6}")) {
+                root.find-requested();
+                accept
+            } else {
+                reject
+            }
+        }
     Rectangle {
         // A real painted surface invalidates the entire software-rendered frame
         // when the palette changes, including transparent gaps between controls.
@@ -814,6 +923,14 @@ export component AppWindow inherits Window {
                     width: 100%;
                     height: 100%;
                     vertical-stretch: 1;
+                    // A1 menu bar. In-content, not the native MenuBar builtin:
+                    // a native bar would redefine the Window client area and
+                    // move every pinned vertical offset. Skinned like the rest
+                    // of the shell and present on every view.
+                    AppMenuBar {
+                        state: root.menu-state;
+                        command(id) => { root.menu-command(id); }
+                    }
                     // Toolbar stays in the tree on every view so Add Download
                     // remains reachable from Add, Settings, and About. The
                     // action, URL, and filter bands are the task list only.
@@ -833,7 +950,7 @@ export component AppWindow inherits Window {
                                     primary: true;
                                     icon: Icons.download;
                                     label: I18n.tr("Add Download");
-                                    clicked => { root.view = 1; }
+                                    clicked => { root.quick-add-requested(); }
                                 }
                                 if root.view == 0: HorizontalLayout {
                                     spacing: 2px;
@@ -926,6 +1043,7 @@ export component AppWindow inherits Window {
                                 ToolbarField {
                                     field-width: root.filter-w;
                                     text <=> root.filter;
+                                    focus-token: root.filter-focus-token;
                                     placeholder: I18n.tr("Filter downloads");
                                 }
                                 UtilityCluster {
@@ -944,6 +1062,7 @@ export component AppWindow inherits Window {
                                     ToolbarField {
                                         field-width: root.filter-w;
                                         text <=> root.filter;
+                                        focus-token: root.filter-focus-token;
                                         placeholder: I18n.tr("Filter downloads");
                                     }
                                     Rectangle { horizontal-stretch: 1; }
@@ -981,6 +1100,25 @@ export component AppWindow inherits Window {
                             tasks: root.tasks;
                             selected-count: root.selected-count;
                             fit-column(index) => { root.fit-column(index) }
+                            sort-column(id) => { root.sort-column(id); }
+                            resize-column(id, w) => { root.resize-column(id, w); }
+                            toggle-column(id) => { root.toggle-column(id); }
+                            restore-columns => { root.restore-columns(); }
+                            name-override: root.col-name-override;
+                            size-override: root.col-size-override;
+                            status-override: root.col-status-override;
+                            speed-override: root.col-speed-override;
+                            added-override: root.col-added-override;
+                            name-visible: root.col-name-visible;
+                            size-visible: root.col-size-visible;
+                            status-visible: root.col-status-visible;
+                            speed-visible: root.col-speed-visible;
+                            added-visible: root.col-added-visible;
+                            name-sort: root.col-name-sort;
+                            size-sort: root.col-size-sort;
+                            status-sort: root.col-status-sort;
+                            speed-sort: root.col-speed-sort;
+                            added-sort: root.col-added-sort;
                             toggle-selection(key) => { root.toggle-selection(key); }
                             row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
                             select-all => { root.select-all(); }
@@ -1011,6 +1149,7 @@ export component AppWindow inherits Window {
                             urls-edited => { root.add-urls-edited(); }
                             pick-dir => { root.add-pick-dir(); }
                             submitted => { root.add-submitted(); }
+                            batch-clicked => { root.batch-requested(); }
                         }
                         SettingsView {
                             width: 100%;
@@ -1035,6 +1174,19 @@ export component AppWindow inherits Window {
                             proxy <=> root.set-proxy;
                             verify <=> root.set-verify;
                             auto-categorize <=> root.set-auto-categorize;
+                            category-rules: root.set-category-rules;
+                            category-editor-open <=> root.set-category-editor-open;
+                            category-edit-id <=> root.set-category-edit-id;
+                            category-edit-folder <=> root.set-category-edit-folder;
+                            category-edit-suffixes <=> root.set-category-edit-suffixes;
+                            category-edit-error <=> root.set-category-edit-error;
+                            category-edit-is-new: root.set-category-edit-is-new;
+                            category-edit-fallthrough: root.set-category-edit-fallthrough;
+                            category-new => { root.set-category-new(); }
+                            category-edit(id) => { root.set-category-edit(id); }
+                            category-remove(id) => { root.set-category-remove(id); }
+                            category-save => { root.set-category-save(); }
+                            category-cancel => { root.set-category-cancel(); }
                             user-agent <=> root.set-user-agent;
                             log-index <=> root.set-log-index;
                             pick-dir => { root.settings-pick-dir(); }
@@ -1047,6 +1199,9 @@ export component AppWindow inherits Window {
                             checks-toggled(on) => { root.set-checks-toggled(on); }
                             check-clicked => { root.update-check-clicked(); }
                             apply-clicked => { root.update-apply-clicked(); }
+                            clipboard-monitor <=> root.set-clipboard-monitor;
+                            clipboard-monitor-toggled(on) => { root.set-clipboard-monitor-toggled(on); }
+                            drop-target-clicked => { root.drop-target-requested(); }
                             chrome-enabled <=> root.set-chrome-enabled;
                             firefox-enabled <=> root.set-firefox-enabled;
                             chrome-extension-id <=> root.set-chrome-extension-id;
@@ -1245,5 +1400,6 @@ export component AppWindow inherits Window {
                 HorizontalLayout { horizontal-stretch: 1; }
             }
         }
+    }
     }
 }

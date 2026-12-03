@@ -4,7 +4,7 @@
 //! engine's own snapshot API is lock-free and cheap) and only shows native
 //! dialogs (folder pickers) modally, which is what users expect on Windows.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -20,11 +20,15 @@ use usagi::engine::{AddRequest, Engine, Event, TaskSnapshot};
 use usagi::handoff::{Coordinator, DiscoveryEntry, RecoveryEntry};
 use usagi::hash::ExpectedHash;
 use usagi::store::records::TaskState;
+use usagi::store::UiPreferences;
 use usagi::updater::{CheckKind, InstallLayout};
 use usagi::util;
 
+use crate::parity::commands::{command_state, Command};
 use crate::task_actions::{caps_for_state, StripCaps};
-use crate::{AppWindow, CategoryNav, EndpointRow, StatusInfo, TaskDetail, TaskRow};
+use crate::{
+    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail, TaskRow,
+};
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
@@ -150,6 +154,17 @@ pub struct Gui {
     /// Per-download detail windows. Session only: closing one does not
     /// cancel the task, and a restart does not reopen them.
     pub detail: RefCell<crate::detail_window::DetailSession>,
+    /// A1 manual detail windows, keyed by task id. Separate bookkeeping from
+    /// the browser association book above: an explicit Show details command
+    /// opens one, and closing it needs a new command to come back.
+    pub manual_detail: RefCell<crate::detail_manual::ManualSession>,
+    /// A5 quick-add draft dialog. One at a time; session only, never
+    /// persisted. Start/Later admit through the reviewed draft path.
+    pub quick_add: RefCell<crate::quick_add::QuickAddSession>,
+    /// A1 Ctrl-F: set when the command had to switch to the task list first.
+    /// The filter band is a conditional element, so it does not exist yet at
+    /// command time; the next poll re-issues the focus token once it does.
+    filter_focus_pending: Cell<bool>,
     /// Browser integration (items 1-3): the data root the browser
     /// rows read (registry keys, journal, manifests); the browsers
     /// the startup repair could not repoint (their rows show the
@@ -182,6 +197,8 @@ pub struct Gui {
     pub update_apply_running: Arc<AtomicBool>,
     /// CATEGORIES sidebar rows: All, each effective rule, Finished, Unfinished.
     pub category_nav: Rc<VecModel<CategoryNav>>,
+    /// Settings category-editor rows: one per effective rule, in rule order.
+    category_rules: Rc<VecModel<CategoryRuleRow>>,
     /// Filename → category id. Cleared when the effective rules change.
     category_cache: RefCell<CategoryCache>,
     /// Session dismissals of expired-handoff notices, keyed by (caller, tx).
@@ -189,6 +206,22 @@ pub struct Gui {
     notice_dismissed: RefCell<BTreeSet<(String, String)>>,
     notice_cache: RefCell<Vec<ExpiredNotice>>,
     notice_polled_at: RefCell<Instant>,
+    /// A3: the persisted column layout + sort projection (presentation only).
+    /// Loaded from the store at startup and reconciled against the shipped
+    /// columns. refresh() applies `sort` to the display vector, never to
+    /// engine admission order; widths/visibility are pushed to the Slint view.
+    pub ui_prefs: RefCell<UiPreferences>,
+    /// A4 clipboard intake: the opt-in monitor (bounded in-memory dedup keys
+    /// only, never raw clipboard text), the Windows listener handle and the
+    /// channel refresh drains. Session state; the durable opt-in lives in the
+    /// store's additive intake key. Off by default; reads only after enable.
+    pub clipboard: RefCell<crate::parity::clipboard::ClipboardMonitor>,
+    clipboard_listener: RefCell<Option<crate::parity::clipboard::native::Listener>>,
+    clipboard_rx: RefCell<Option<std::sync::mpsc::Receiver<String>>>,
+    /// A4 floating drop target: explicit open/close, URL-text intake only.
+    pub drop_target: RefCell<crate::drop_target::DropTargetSession>,
+    /// A6 batch builder: explicit open from the Add view, whole-plan review.
+    pub batch: RefCell<crate::batch::BatchSession>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -282,9 +315,11 @@ pub fn setup(
     let tasks = Rc::new(VecModel::<TaskRow>::default());
     let endpoints = Rc::new(VecModel::<EndpointRow>::default());
     let category_nav = Rc::new(VecModel::<CategoryNav>::default());
+    let category_rules = Rc::new(VecModel::<CategoryRuleRow>::default());
     ui.set_tasks(ModelRc::from(tasks.clone()));
     ui.set_endpoints(ModelRc::from(endpoints.clone()));
     ui.set_category_nav(ModelRc::from(category_nav.clone()));
+    ui.set_set_category_rules(ModelRc::from(category_rules.clone()));
     ui.set_version_text(SharedString::from(env!("CARGO_PKG_VERSION")));
     ui.set_http3_available(engine.net().http3_available());
 
@@ -311,6 +346,9 @@ pub fn setup(
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
+        manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
+        quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
+        filter_focus_pending: Cell::new(false),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -322,6 +360,7 @@ pub fn setup(
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
         category_nav: category_nav.clone(),
+        category_rules: category_rules.clone(),
         category_cache: RefCell::new(CategoryCache::new()),
         notice_dismissed: RefCell::new(BTreeSet::new()),
         notice_cache: RefCell::new(Vec::new()),
@@ -330,6 +369,12 @@ pub fn setup(
                 .checked_sub(NOTICE_POLL)
                 .unwrap_or_else(Instant::now),
         ),
+        ui_prefs: RefCell::new(initial_ui_prefs(&engine)),
+        clipboard: RefCell::new(crate::parity::clipboard::ClipboardMonitor::default()),
+        clipboard_listener: RefCell::new(None),
+        clipboard_rx: RefCell::new(None),
+        drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
+        batch: RefCell::new(crate::batch::BatchSession::default()),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -339,7 +384,9 @@ pub fn setup(
     }
 
     push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
+    push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
+    init_clipboard(&gui);
 
     // The update offer is session state in the Yeager model: a check
     // stores nothing and no candidate is held on disk between sessions,
@@ -469,6 +516,18 @@ pub fn setup(
         // Status includes the percentage beside its label, plus a gap.
         width + if column == 2 { 60.0 } else { 24.0 }
     });
+
+    // A3: header left-click cycles the sort projection (none/asc/desc); a
+    // divider drag/auto-fit persists a fixed width; the chooser toggles a
+    // column; restore-default resets the layout. Each persists to redb.
+    let g = gui.clone();
+    ui.on_sort_column(move |id| sort_column(&g, id.as_str()));
+    let g = gui.clone();
+    ui.on_resize_column(move |id, width| resize_column(&g, id.as_str(), width));
+    let g = gui.clone();
+    ui.on_toggle_column(move |id| toggle_column(&g, id.as_str()));
+    let g = gui.clone();
+    ui.on_restore_columns(move || restore_columns(&g));
 
     // ------------------------------------------------------------- callbacks
     let g = gui.clone();
@@ -664,6 +723,21 @@ pub fn setup(
         }
     });
 
+    // A1 menu bar. Ids resolve through the same table that paints enablement;
+    // an unknown id is dropped, never guessed at.
+    let g = gui.clone();
+    ui.on_menu_command(move |id| {
+        if let Some(command) = Command::from_id(id.as_str()) {
+            invoke_command(&g, command);
+        }
+    });
+    let g = gui.clone();
+    ui.on_find_requested(move || focus_filter(&g));
+    // The shell scope must hold focus once at startup: Slint routes key events
+    // by walking up from the focus item, so with nothing focused no capture
+    // handler runs and Ctrl-F would be dead until the first click.
+    ui.invoke_focus_root();
+
     let g = gui.clone();
     ui.on_add_dir_edited(move || {
         // G2: typing in the Add destination field is an explicit user
@@ -681,6 +755,12 @@ pub fn setup(
 
     let g = gui.clone();
     ui.on_add_submitted(move || submit_add(&g));
+    let weak = Rc::downgrade(&gui);
+    ui.on_quick_add_requested(move || {
+        if let Some(g) = weak.upgrade() {
+            crate::quick_add::open(&g);
+        }
+    });
     let g = gui.clone();
     ui.on_settings_saved(move || save_settings(&g));
     let g = gui.clone();
@@ -704,6 +784,21 @@ pub fn setup(
         apply_sidebar_toggle(&g, which);
     });
 
+    // A2: the category editor. New/Edit/Remove overlay only the category
+    // set onto the latest live settings and persist synchronously, exactly
+    // like the sidebar toggle and quick-add. Validation runs before save;
+    // a failure leaves the form open with the reason and the store intact.
+    let g = gui.clone();
+    ui.on_set_category_new(move || open_category_editor(&g, None));
+    let g = gui.clone();
+    ui.on_set_category_edit(move |id| open_category_editor(&g, Some(id.as_str())));
+    let g = gui.clone();
+    ui.on_set_category_remove(move |id| remove_category(&g, id.as_str()));
+    let g = gui.clone();
+    ui.on_set_category_save(move || save_category_edit(&g));
+    let g = gui.clone();
+    ui.on_set_category_cancel(move || cancel_category_edit(&g));
+
     // Wiring W2 (design section 2.2): the updater surface. The checkbox
     // writes the install-base flag file directly - never through
     // Settings/engine.update_settings - and the check button is the only
@@ -711,6 +806,19 @@ pub fn setup(
     // path that swaps anything.
     let g = gui.clone();
     ui.on_set_checks_toggled(move |enabled| set_update_checks(&g, enabled));
+
+    // A4 clipboard monitoring is an immediate opt-in like checks-toggled:
+    // it arms intake and persists the choice, never waiting on Save.
+    let g = gui.clone();
+    ui.on_set_clipboard_monitor_toggled(move |enabled| set_clipboard_monitor(&g, enabled));
+
+    // A4 drop target: opens only from this explicit Settings command.
+    let g = gui.clone();
+    ui.on_drop_target_requested(move || crate::drop_target::open(&g));
+
+    // A6 batch builder: opens only from this explicit Add-view command.
+    let g = gui.clone();
+    ui.on_batch_requested(move || crate::batch::open(&g));
 
     // Browser integration (item 1): the toggles are immediate
     // callbacks like checks-toggled, never values waiting on Save.
@@ -767,6 +875,7 @@ pub fn setup(
             poll_update_checks(&gui);
             poll_browser_rows(&gui);
             refresh(&gui);
+            refresh_focus(&gui);
         },
     );
     // The timer must outlive `main`; it stops when the event loop ends.
@@ -1619,6 +1728,133 @@ fn dismiss_expired_notice(g: &Gui, caller: &str, tx: &str) {
         .retain(|notice| notice.caller != caller || notice.tx != tx);
 }
 
+/// A3: load the persisted layout, reconciling it against the shipped columns
+/// so a record from an older or newer build still yields a complete, valid
+/// layout. A missing or corrupt record falls back to the shipped default;
+/// the default projection is `sort: None`, which leaves engine order intact.
+fn initial_ui_prefs(engine: &Engine) -> UiPreferences {
+    match engine.store().load_ui_preferences() {
+        Ok(Some(saved)) => crate::parity::columns::reconcile(saved),
+        Ok(None) => crate::parity::columns::default_layout(),
+        Err(e) => {
+            tracing::warn!(error = %e, "ui_preferences unreadable; using default layout");
+            crate::parity::columns::default_layout()
+        }
+    }
+}
+
+/// A3: push the persisted layout into the Slint view. A dynamic column
+/// (fixed=false) gets the -1px override sentinel so the view keeps its
+/// shipped, language-probed width; a fixed column gets its stored width
+/// verbatim. Visibility and the active sort direction follow the record.
+fn push_columns_to_ui(ui: &AppWindow, prefs: &UiPreferences) {
+    use crate::parity::columns::{CREATED, NAME, RATE, SIZE, STATE};
+    let sort_dir = |id: &str| -> i32 {
+        match prefs.sort.as_ref() {
+            Some(s) if s.column == id => {
+                if s.descending {
+                    2
+                } else {
+                    1
+                }
+            }
+            _ => 0,
+        }
+    };
+    for col in &prefs.columns {
+        let override_w = if col.fixed { col.width } else { -1.0 };
+        let dir = sort_dir(&col.id);
+        match col.id.as_str() {
+            NAME => {
+                ui.set_col_name_override(override_w);
+                ui.set_col_name_visible(col.visible);
+                ui.set_col_name_sort(dir);
+            }
+            SIZE => {
+                ui.set_col_size_override(override_w);
+                ui.set_col_size_visible(col.visible);
+                ui.set_col_size_sort(dir);
+            }
+            STATE => {
+                ui.set_col_status_override(override_w);
+                ui.set_col_status_visible(col.visible);
+                ui.set_col_status_sort(dir);
+            }
+            RATE => {
+                ui.set_col_speed_override(override_w);
+                ui.set_col_speed_visible(col.visible);
+                ui.set_col_speed_sort(dir);
+            }
+            CREATED => {
+                ui.set_col_added_override(override_w);
+                ui.set_col_added_visible(col.visible);
+                ui.set_col_added_sort(dir);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A3: durably save the presentation layout. A refused save (e.g. an invalid
+/// width) leaves the previous record intact and is logged, never fatal.
+fn persist_ui_prefs(g: &Rc<Gui>) {
+    let prefs = g.ui_prefs.borrow().clone();
+    if let Err(e) = g.engine.store().save_ui_preferences(&prefs) {
+        tracing::warn!(error = %e, "cannot persist ui_preferences");
+    }
+}
+
+/// A3: cycle the sort projection for a clicked header column. Only the display
+/// vector reorders; engine admission order and the store's task order stay put.
+fn sort_column(g: &Rc<Gui>, id: &str) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let next = crate::parity::columns::cycle_sort(g.ui_prefs.borrow().sort.as_ref(), id);
+    g.ui_prefs.borrow_mut().sort = next;
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+    refresh(g);
+}
+
+/// A3: a divider drag or auto-fit settles on a width; mark it fixed and persist
+/// it verbatim. Dynamic (un-resized) columns keep the -1 sentinel.
+fn resize_column(g: &Rc<Gui>, id: &str, width: f32) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    {
+        let mut prefs = g.ui_prefs.borrow_mut();
+        if let Some(col) = prefs.columns.iter_mut().find(|c| c.id == id) {
+            col.width = width;
+            col.fixed = true;
+        }
+    }
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+}
+
+/// A3: the chooser toggles a physical column's visibility. A hidden column
+/// collapses to 0px and the offset chain shifts the rest left.
+fn toggle_column(g: &Rc<Gui>, id: &str) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    {
+        let mut prefs = g.ui_prefs.borrow_mut();
+        if let Some(col) = prefs.columns.iter_mut().find(|c| c.id == id) {
+            col.visible = !col.visible;
+        }
+    }
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+    refresh(g);
+}
+
+/// A3: restore-default returns every column to the shipped dynamic width,
+/// visibility and unsorted (engine) order, and persists that reset.
+fn restore_columns(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    *g.ui_prefs.borrow_mut() = crate::parity::columns::default_layout();
+    persist_ui_prefs(g);
+    push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+    refresh(g);
+}
+
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
@@ -1662,11 +1898,17 @@ fn refresh(g: &Rc<Gui>) {
     // Badge totals from this same walk. Search does not narrow them.
     let counts = listed.counts;
     publish_category_nav(g, &ui, &rules, &counts);
-    let visible: Vec<&TaskSnapshot> = listed
+    publish_category_rules(g, &ui, &rules);
+    let mut visible: Vec<&TaskSnapshot> = listed
         .visible
         .iter()
         .map(|&index| &snapshots[index])
         .collect();
+    // A3: apply the persisted sort to the *display projection only*. With the
+    // default `sort: None` this is a no-op, so the shipped engine order is
+    // preserved byte-for-byte. Engine admission order and the store are never
+    // touched; selection below is by id, so it survives the reorder.
+    crate::parity::columns::sort_projection(&mut visible, g.ui_prefs.borrow().sort.as_ref());
     // Prune selection to currently visible rows, so bulk actions never
     // silently affect a hidden row, and removed tasks drop out.
     let visible_ids: BTreeSet<u64> = visible.iter().map(|s| s.id).collect();
@@ -1676,6 +1918,7 @@ fn refresh(g: &Rc<Gui>) {
     let selected = g.selected.borrow().clone();
     ui.set_selected_count(selected.len() as i32);
     publish_strip(&ui, &snapshots, &selected);
+    publish_menu(&ui, &snapshots, &selected);
     let mut rows: Vec<TaskRow> = visible
         .iter()
         .map(|s| row_from(s, ui.get_language_index() == 1, selected.contains(&s.id)))
@@ -1828,6 +2071,19 @@ fn refresh(g: &Rc<Gui>) {
     // Detail windows share this snapshot. A list filter does not hide them,
     // and this call does not move or focus them.
     crate::detail_window::sync(g, &snapshots);
+    // A1 manual windows share the same snapshot and the same rules: a list
+    // filter does not hide them, and this call does not move or focus them.
+    crate::detail_manual::sync(g, &snapshots);
+    // A5 quick-add: drains the probe reply and repaints. Never moves or
+    // focuses the dialog.
+    crate::quick_add::sync(g);
+    // A4 clipboard intake: drain listener texts through the opt-in monitor.
+    // Opens the reviewed draft / batch preview only; never probes or downloads.
+    drain_clipboard(g);
+    // A4 drop target: appearance repaint while open; closed means no work.
+    crate::drop_target::refresh(g);
+    // A6 batch builder: appearance repaint while open; closed means no work.
+    crate::batch::refresh(g);
 }
 
 /// Row title: the resolved filename once known, else the best guess from the
@@ -2111,18 +2367,18 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
 /// Pause, Resume, or Remove only when every selected task accepts that
 /// action; Cancel, Open, Folder, and Copy stay off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct StripEnablement {
-    resume: bool,
-    retry: bool,
-    pause: bool,
-    cancel: bool,
-    remove: bool,
-    open_file: bool,
-    open_folder: bool,
-    copy_url: bool,
+pub(crate) struct StripEnablement {
+    pub(crate) resume: bool,
+    pub(crate) retry: bool,
+    pub(crate) pause: bool,
+    pub(crate) cancel: bool,
+    pub(crate) remove: bool,
+    pub(crate) open_file: bool,
+    pub(crate) open_folder: bool,
+    pub(crate) copy_url: bool,
 }
 
-fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
+pub(crate) fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
     let off = StripEnablement {
         resume: false,
         retry: false,
@@ -2173,6 +2429,80 @@ fn publish_strip(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet
     ui.set_can_strip_folder(enable.open_folder);
     ui.set_can_strip_copy(enable.copy_url);
     ui.set_can_strip_retry(enable.retry);
+}
+
+/// A1 menu enablement. Same snapshot, same pruned selection as the strip, and
+/// the same capability model, so a greyed menu item and a refused command id
+/// can never disagree.
+fn publish_menu(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) {
+    let state = command_state(snapshots, selected);
+    ui.set_menu_state(MenuState {
+        add_url: state.add_url,
+        batch: state.batch,
+        import: state.import,
+        pause_all: state.pause_all,
+        resume_all: state.resume_all,
+        scheduler: state.scheduler,
+        speed_limit: state.speed_limit,
+        columns: state.columns,
+        categories: state.categories,
+        show_details: state.show_details,
+        find: state.find,
+        about: state.about,
+    });
+}
+
+/// Run one menu command id. The guard is the same projection that painted the
+/// item, so a disabled command cannot be invoked through its alias - not by a
+/// stale popup, not by a hand-written id.
+fn invoke_command(g: &Rc<Gui>, command: Command) {
+    let snapshots = g.engine.snapshot();
+    let selected = g.selected.borrow().clone();
+    if !command_state(&snapshots, &selected).enabled(command) {
+        tracing::debug!(id = command.id(), "menu command refused: disabled");
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else { return };
+    match command {
+        Command::AddUrl => crate::quick_add::open(g),
+        Command::Columns => ui.invoke_show_columns(),
+        Command::Categories => ui.set_view(2),
+        Command::About => ui.set_view(3),
+        Command::Find => focus_filter(g),
+        Command::PauseAll => all_act(g, true),
+        Command::ResumeAll => all_act(g, false),
+        Command::ShowDetails => {
+            if let Some(id) = sole_selected(g) {
+                crate::detail_manual::open(g, id);
+            }
+        }
+        // Placeholders are refused by the guard above; nothing dispatches them.
+        Command::Batch | Command::Import | Command::Scheduler | Command::SpeedLimit => {}
+    }
+}
+
+/// Ctrl-F and View > Find land on the existing filter field. When the command
+/// had to leave another view first, the conditional filter band does not exist
+/// yet, so the next poll re-issues the token once it does.
+fn focus_filter(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let switched = ui.get_view() != 0;
+    ui.invoke_focus_filter();
+    g.filter_focus_pending.set(switched);
+}
+
+fn refresh_focus(g: &Rc<Gui>) {
+    if !g.filter_focus_pending.get() {
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else { return };
+    g.filter_focus_pending.set(false);
+    // The command already switched to the task list, so a different view here
+    // means the user navigated away since: the request is dropped, not queued.
+    if ui.get_view() != 0 {
+        return;
+    }
+    ui.invoke_focus_filter();
 }
 
 fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
@@ -2684,6 +3014,149 @@ fn save_settings(g: &Rc<Gui>) {
     ui.set_http3_available(g.engine.net().http3_available());
 }
 
+// ------------------------------------------------- category editor (A2)
+
+/// Project the effective rules into editor rows. Built-in ids are localized
+/// for display while the id underneath stays stable across rename and
+/// language. "Other" is the fallthrough: no suffix list, not removable.
+fn category_rule_rows(rules: &[CategoryRule], vietnamese: bool) -> Vec<CategoryRuleRow> {
+    rules
+        .iter()
+        .map(|rule| CategoryRuleRow {
+            id: SharedString::from(rule.id.as_str()),
+            label: SharedString::from(category_item_label(&rule.id, vietnamese)),
+            folder: SharedString::from(rule.folder.as_str()),
+            suffixes: SharedString::from(rule.suffixes.join(", ")),
+            removable: rule.id != "other",
+            fallthrough: rule.id == "other",
+        })
+        .collect()
+}
+
+fn publish_category_rules(g: &Gui, ui: &AppWindow, rules: &[CategoryRule]) {
+    let rows = category_rule_rows(rules, ui.get_language_index() == 1);
+    if g.category_rules.row_count() == rows.len() {
+        for (index, row) in rows.into_iter().enumerate() {
+            g.category_rules.set_row_data(index, row);
+        }
+    } else {
+        g.category_rules.set_vec(rows);
+    }
+}
+
+/// Open the editor form. `None` starts a blank New; `Some(id)` loads that
+/// rule for Edit. Form state lives in window properties, separate from the
+/// list model, so a list rebuild never resets an open form.
+fn open_category_editor(g: &Rc<Gui>, id: Option<&str>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let rules = g.engine.settings().category_rules();
+    match id {
+        None => {
+            ui.set_set_category_edit_id(SharedString::default());
+            ui.set_set_category_edit_folder(SharedString::default());
+            ui.set_set_category_edit_suffixes(SharedString::default());
+            ui.set_set_category_edit_is_new(true);
+            ui.set_set_category_edit_fallthrough(false);
+        }
+        Some(id) => {
+            let Some(rule) = rules.iter().find(|r| r.id == id) else {
+                toast(g, format!("category `{id}` no longer exists"), true);
+                return;
+            };
+            ui.set_set_category_edit_id(SharedString::from(rule.id.as_str()));
+            ui.set_set_category_edit_folder(SharedString::from(rule.folder.as_str()));
+            ui.set_set_category_edit_suffixes(SharedString::from(rule.suffixes.join(", ")));
+            ui.set_set_category_edit_is_new(false);
+            ui.set_set_category_edit_fallthrough(rule.id == "other");
+        }
+    }
+    ui.set_set_category_edit_error(SharedString::default());
+    ui.set_set_category_editor_open(true);
+}
+
+fn cancel_category_edit(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    ui.set_set_category_editor_open(false);
+    ui.set_set_category_edit_error(SharedString::default());
+}
+
+/// Persist the form. Read the latest live settings once, overlay only the
+/// category set, validate before save, then save synchronously - the same
+/// path as the sidebar toggle and quick-add. A validation or store failure
+/// leaves the form open with the reason and the durable store untouched.
+/// Success closes the form and refreshes the sidebar and editor projections.
+fn save_category_edit(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let folder = ui.get_set_category_edit_folder().to_string();
+    let suffixes = ui.get_set_category_edit_suffixes().to_string();
+    let is_new = ui.get_set_category_edit_is_new();
+    let id = ui.get_set_category_edit_id().to_string();
+    let mut settings = g.engine.settings();
+    let rules = settings.category_rules();
+    let edit = if is_new {
+        crate::handoff_dialog::CategoryEdit::New {
+            folder: &folder,
+            suffixes: &suffixes,
+        }
+    } else {
+        crate::handoff_dialog::CategoryEdit::Edit {
+            id: &id,
+            folder: &folder,
+            suffixes: &suffixes,
+        }
+    };
+    let next = match crate::handoff_dialog::apply_category_edit(&rules, edit) {
+        Ok(next) => next,
+        Err(error) => {
+            ui.set_set_category_edit_error(SharedString::from(error));
+            return;
+        }
+    };
+    settings.categories = Some(next);
+    if let Err(error) = g.engine.save_settings(settings) {
+        ui.set_set_category_edit_error(SharedString::from(error.to_string()));
+        return;
+    }
+    ui.set_set_category_editor_open(false);
+    ui.set_set_category_edit_error(SharedString::default());
+    toast(g, "category saved".into(), false);
+    refresh_ui(g);
+}
+
+/// Remove a category. "Other" is refused by the overlay. The same
+/// read-latest + synchronous save path applies; on success the sidebar
+/// selection falls back to All if it pointed at the removed id, and an
+/// editor open on that id closes.
+fn remove_category(g: &Rc<Gui>, id: &str) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let mut settings = g.engine.settings();
+    let rules = settings.category_rules();
+    let next = match crate::handoff_dialog::apply_category_edit(
+        &rules,
+        crate::handoff_dialog::CategoryEdit::Remove { id },
+    ) {
+        Ok(next) => next,
+        Err(error) => {
+            toast(g, error, true);
+            return;
+        }
+    };
+    settings.categories = Some(next);
+    if let Err(error) = g.engine.save_settings(settings) {
+        toast(g, error.to_string(), true);
+        return;
+    }
+    if ui.get_category().as_str() == id {
+        ui.set_category(SharedString::default());
+    }
+    if ui.get_set_category_editor_open() && ui.get_set_category_edit_id().as_str() == id {
+        ui.set_set_category_editor_open(false);
+        ui.set_set_category_edit_error(SharedString::default());
+    }
+    toast(g, "category removed".into(), false);
+    refresh_ui(g);
+}
+
 // ------------------------------------------------- updater surface (W2)
 
 /// Write the checks flag on the install base. Checks resolve on by default;
@@ -2721,6 +3194,120 @@ fn set_update_checks(g: &Rc<Gui>, enabled: bool) {
                 ui.set_set_checks_enabled(!enabled);
             }
             toast(g, e.to_string(), true);
+        }
+    }
+}
+
+// ------------------------------------------------- clipboard intake (A4)
+
+/// Start or stop the Windows clipboard listener to match the opt-in. On a
+/// listener-start failure monitoring reverts to off (the checkbox follows),
+/// so the app never claims to watch a clipboard it cannot read. Stopping
+/// unregisters the listener and drops the channel; the monitor's ephemeral
+/// dedup keys are cleared by `set_enabled(false)`.
+fn apply_clipboard_listener(g: &Rc<Gui>, enabled: bool) {
+    if enabled {
+        if g.clipboard_listener.borrow().is_none() {
+            match crate::parity::clipboard::native::Listener::start() {
+                Some((listener, rx)) => {
+                    *g.clipboard_listener.borrow_mut() = Some(listener);
+                    *g.clipboard_rx.borrow_mut() = Some(rx);
+                }
+                None => {
+                    tracing::warn!("clipboard listener could not start; monitoring stays off");
+                    g.clipboard.borrow_mut().set_enabled(false);
+                    if let Some(ui) = g.ui.upgrade() {
+                        ui.set_set_clipboard_monitor(false);
+                    }
+                }
+            }
+        }
+    } else {
+        let taken = g.clipboard_listener.borrow_mut().take();
+        if let Some(mut listener) = taken {
+            listener.stop();
+        }
+        *g.clipboard_rx.borrow_mut() = None;
+    }
+}
+
+/// The Settings opt-in toggle. Persists the durable choice in the store's
+/// additive intake key, starts/stops the listener and discloses the state.
+/// GA4: enabling only arms intake; no probe or download happens here.
+pub fn set_clipboard_monitor(g: &Rc<Gui>, enabled: bool) {
+    g.clipboard.borrow_mut().set_enabled(enabled);
+    apply_clipboard_listener(g, enabled);
+    let actual = g.clipboard.borrow().is_enabled();
+    let prefs = usagi::store::IntakePreferences {
+        clipboard_monitor: actual,
+    };
+    if let Err(e) = g.engine.store().save_intake_preferences(&prefs) {
+        tracing::warn!(error = %e, "cannot persist intake preferences");
+    }
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_set_clipboard_monitor(actual);
+    }
+    toast(
+        g,
+        if actual {
+            "clipboard monitoring on"
+        } else {
+            "clipboard monitoring off"
+        }
+        .into(),
+        false,
+    );
+}
+
+/// Apply the persisted opt-in at startup. A store with no intake key (or one
+/// upgraded from an older schema) defaults off, so a restart while off stays
+/// off and never reads the clipboard.
+fn init_clipboard(g: &Rc<Gui>) {
+    let saved = g
+        .engine
+        .store()
+        .load_intake_preferences()
+        .ok()
+        .flatten()
+        .map(|p| p.clipboard_monitor)
+        .unwrap_or(false);
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_set_clipboard_monitor(saved);
+    }
+    if saved {
+        g.clipboard.borrow_mut().set_enabled(true);
+        apply_clipboard_listener(g, true);
+    }
+}
+
+/// Refresh path: drain clipboard texts the listener forwarded and run them
+/// through the opt-in monitor. One eligible URL opens the reviewed draft; a
+/// list opens the explicit batch preview. Rejected text is dropped, never
+/// logged or stored. Nothing here touches the network (GA4).
+fn drain_clipboard(g: &Rc<Gui>) {
+    if !g.clipboard.borrow().is_enabled() {
+        return;
+    }
+    let mut texts = Vec::new();
+    {
+        let rx = g.clipboard_rx.borrow();
+        let Some(rx) = rx.as_ref() else { return };
+        while let Ok(text) = rx.try_recv() {
+            texts.push(text);
+        }
+    }
+    for text in texts {
+        let intake = g.clipboard.borrow_mut().ingest(&text);
+        if let crate::parity::clipboard::Intake::Urls(urls) = intake {
+            match crate::parity::clipboard::route(urls) {
+                Some(crate::parity::clipboard::Route::Draft(url)) => {
+                    crate::quick_add::open_with_url(g, &url)
+                }
+                Some(crate::parity::clipboard::Route::Batch(list)) => {
+                    crate::quick_add::open_batch(g, &list)
+                }
+                None => {}
+            }
         }
     }
 }
@@ -3288,12 +3875,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
 }
 
 fn transport_from_index(i: i32) -> TransportPref {
-    match i {
-        1 => TransportPref::PreferHttp3,
-        2 => TransportPref::Http3Only,
-        3 => TransportPref::NoHttp3,
-        _ => TransportPref::Auto,
-    }
+    crate::parity::draft::transport_from_index(i)
 }
 
 fn pick_into(g: &Rc<Gui>, add_form: bool) {
@@ -3319,6 +3901,8 @@ fn pick_into(g: &Rc<Gui>, add_form: bool) {
 
 fn copy_task_url(g: &Rc<Gui>, id: u64) {
     let Some(s) = g.engine.task(id) else { return };
+    // A4: suppress our own copy-out so the listener does not prompt on it.
+    g.clipboard.borrow_mut().note_self_copy(&s.url);
     copy_to_clipboard(&s.url);
     toast(g, "URL copied to clipboard".into(), false);
 }
@@ -3364,6 +3948,68 @@ pub fn copy_to_clipboard(text: &str) {
                 let _ = stdin.write_all(text.as_bytes());
             }
             let _ = child.wait();
+        }
+    }
+}
+
+/// Read the clipboard as text, for the A5 Paste command (and later A4).
+/// Windows reads CF_UNICODETEXT directly; elsewhere the same external tools
+/// the copy path uses. `None` when the clipboard holds no text.
+pub fn read_clipboard_text() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::DataExchange::{
+            CloseClipboard, GetClipboardData, OpenClipboard,
+        };
+        use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+        use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
+        unsafe {
+            if OpenClipboard(0) == 0 {
+                return None;
+            }
+            let handle = GetClipboardData(CF_UNICODETEXT as u32);
+            let text = if handle == 0 {
+                None
+            } else {
+                let ptr = GlobalLock(handle as *mut _) as *const u16;
+                if ptr.is_null() {
+                    None
+                } else {
+                    let mut len = 0usize;
+                    while *ptr.add(len) != 0 {
+                        len += 1;
+                    }
+                    let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len));
+                    GlobalUnlock(handle as *mut _);
+                    Some(text)
+                }
+            };
+            CloseClipboard();
+            text
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let wayland = std::process::Command::new("which")
+            .arg("wl-paste")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        let mut command = std::process::Command::new(if wayland { "wl-paste" } else { "xclip" });
+        if wayland {
+            command.arg("--no-newline");
+        } else {
+            command.args(["-selection", "clipboard", "-o"]);
+        }
+        let output = command.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        if text.is_empty() {
+            None
+        } else {
+            Some(text)
         }
     }
 }
@@ -3528,9 +4174,21 @@ pub(crate) mod test_platform {
 /// its own component. No tray and no registry calls.
 #[cfg(test)]
 pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>>) -> Rc<Gui> {
+    gui_for_test_with_ui(engine, handoff, Weak::default())
+}
+
+/// A `Gui` bound to a real window, for render/integration tests that drive
+/// the actual handlers. No tray and no registry calls.
+#[cfg(test)]
+pub(crate) fn gui_for_test_with_ui(
+    engine: Arc<Engine>,
+    handoff: Option<Arc<Coordinator>>,
+    ui: Weak<AppWindow>,
+) -> Rc<Gui> {
     let tasks = Rc::new(VecModel::<TaskRow>::default());
     let endpoints = Rc::new(VecModel::<EndpointRow>::default());
     let category_nav = Rc::new(VecModel::<CategoryNav>::default());
+    let category_rules = Rc::new(VecModel::<CategoryRuleRow>::default());
     Rc::new(Gui {
         engine: engine.clone(),
         tasks,
@@ -3539,7 +4197,7 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
         focused: RefCell::new(None),
         tray: RefCell::new(None),
         endpoints,
-        ui: Weak::default(),
+        ui,
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
         toast_until: RefCell::new(Instant::now()),
         add_dir_explicit: RefCell::new(false),
@@ -3554,6 +4212,9 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
+        manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
+        quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
+        filter_focus_pending: Cell::new(false),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -3565,6 +4226,7 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
         category_nav,
+        category_rules,
         category_cache: RefCell::new(CategoryCache::new()),
         notice_dismissed: RefCell::new(BTreeSet::new()),
         notice_cache: RefCell::new(Vec::new()),
@@ -3573,6 +4235,12 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
                 .checked_sub(NOTICE_POLL)
                 .unwrap_or_else(Instant::now),
         ),
+        ui_prefs: RefCell::new(initial_ui_prefs(&engine)),
+        clipboard: RefCell::new(crate::parity::clipboard::ClipboardMonitor::default()),
+        clipboard_listener: RefCell::new(None),
+        clipboard_rx: RefCell::new(None),
+        drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
+        batch: RefCell::new(crate::batch::BatchSession::default()),
     })
 }
 
@@ -3743,6 +4411,967 @@ mod s2_render_tests {
         assert!(detail.transport_label.contains("IPv4: H3/H2 (ready)"));
         assert!(detail.transport_label.contains("IPv6: H2 (active)"));
         ui.hide().unwrap();
+    }
+}
+
+/// A2 category editor through the real window: the handlers read and write
+/// the live AppWindow properties, persist via the synchronous save path,
+/// and the CATEGORIES section renders headless. This seat cannot read
+/// images, so the render is verified programmatically (open vs closed and
+/// populated vs minimal must differ) and PNGs are preserved under
+/// UDM_A2_RENDER_DIR for Darius's visual review.
+#[cfg(all(test, windows))]
+mod a2_render_tests {
+    use super::test_platform;
+    use super::*;
+    use usagi::category::default_categories;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-a2-render-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    #[test]
+    fn a2_category_editor_handlers_and_headless_render() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_index(0);
+        ui.set_theme_pref(0);
+        ui.invoke_apply_native_theme();
+        ui.set_view(2);
+
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        refresh_ui(&g);
+
+        let base = default_categories();
+        assert_eq!(g.category_rules.row_count(), base.len());
+
+        // New: blank form, save persists and closes, list grows by one.
+        open_category_editor(&g, None);
+        assert!(ui.get_set_category_editor_open());
+        assert!(ui.get_set_category_edit_is_new());
+        ui.set_set_category_edit_folder("Notes".into());
+        ui.set_set_category_edit_suffixes(".note, .memo".into());
+        save_category_edit(&g);
+        assert!(!ui.get_set_category_editor_open());
+        assert_eq!(ui.get_set_category_edit_error().as_str(), "");
+        assert!(engine.settings().category_rules().iter().any(|r| r.id == "notes"));
+        assert_eq!(g.category_rules.row_count(), base.len() + 1);
+
+        // Edit a built-in: the id survives the folder rename.
+        open_category_editor(&g, Some("documents"));
+        assert!(!ui.get_set_category_edit_is_new());
+        assert_eq!(ui.get_set_category_edit_id().as_str(), "documents");
+        ui.set_set_category_edit_folder("Papers".into());
+        save_category_edit(&g);
+        let doc = engine
+            .settings()
+            .category_rules()
+            .into_iter()
+            .find(|r| r.id == "documents")
+            .unwrap();
+        assert_eq!(doc.folder, "Papers");
+
+        // Invalid folder: the form stays open with the reason, store untouched.
+        let before_invalid = engine.settings().category_rules();
+        open_category_editor(&g, None);
+        ui.set_set_category_edit_folder("../evil".into());
+        ui.set_set_category_edit_suffixes(".x".into());
+        save_category_edit(&g);
+        assert!(ui.get_set_category_editor_open());
+        assert!(ui.get_set_category_edit_error().as_str().contains("invalid folder"));
+        assert_eq!(engine.settings().category_rules(), before_invalid);
+        cancel_category_edit(&g);
+        assert!(!ui.get_set_category_editor_open());
+        assert_eq!(ui.get_set_category_edit_error().as_str(), "");
+
+        // Remove: the sidebar selection falls back to All; Other is refused.
+        ui.set_category("music".into());
+        remove_category(&g, "music");
+        assert!(!engine.settings().category_rules().iter().any(|r| r.id == "music"));
+        assert_eq!(ui.get_category().as_str(), "");
+        remove_category(&g, "other");
+        assert!(engine.settings().category_rules().iter().any(|r| r.id == "other"));
+
+        let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = (1000u32, 2000u32);
+            window.set_size(slint::PhysicalSize::new(w, h));
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut pixels, w as usize);
+            }));
+            if let Some(root) = std::env::var_os("UDM_A2_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        };
+        let differs = |a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]| {
+            a.iter().zip(b).filter(|(x, y)| x != y).count()
+        };
+
+        // Populated list, editor closed vs open: the inline form must render.
+        refresh_ui(&g);
+        ui.set_set_category_editor_open(false);
+        let closed = render("categories-closed");
+        open_category_editor(&g, None);
+        let open = render("categories-editor-open");
+        let d1 = differs(&closed, &open);
+        assert!(d1 > 1000, "editor form must change the render, diff={d1}");
+
+        // Minimal list (fallthrough only) vs populated: the repeater must render.
+        let mut s = engine.settings();
+        s.categories = Some(vec![CategoryRule {
+            id: "other".into(),
+            folder: "Other".into(),
+            suffixes: vec![],
+        }]);
+        engine.save_settings(s).unwrap();
+        refresh_ui(&g);
+        cancel_category_edit(&g);
+        assert_eq!(g.category_rules.row_count(), 1);
+        let minimal = render("categories-minimal");
+        let d2 = differs(&closed, &minimal);
+        assert!(d2 > 1000, "list row count must change the render, diff={d2}");
+
+        // Vietnamese: the section still renders (localization survives).
+        ui.set_language_index(1);
+        refresh_ui(&g);
+        let vi = render("categories-vi");
+        assert!(differs(&minimal, &vi) > 0, "language must change the render");
+
+        ui.hide().unwrap();
+        engine.shutdown();
+    }
+}
+
+/// A3 sort/column layout through the real window: the handlers reorder only
+/// the display projection, persist order/visibility/width/sort to redb, and
+/// restore-default returns to a byte-identical default render. This seat
+/// cannot read images, so the render is verified programmatically (default is
+/// a fixed point of restore; sort/toggle/resize each change it) and PNGs are
+/// preserved under UDM_A3_RENDER_DIR for Darius's visual review.
+#[cfg(all(test, windows))]
+mod a3_render_tests {
+    use super::test_platform;
+    use super::*;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-a3-render-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    #[test]
+    fn a3_column_layout_handlers_and_headless_render() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_index(0);
+        ui.set_theme_pref(0);
+        ui.invoke_apply_native_theme();
+        ui.set_view(0);
+
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        // Paused tasks whose name order differs from admission order, so a name
+        // sort visibly reorders the projection without touching engine order.
+        for name in ["zebra.mp3", "apple.mp3", "mango.mp3"] {
+            engine
+                .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
+                .unwrap();
+        }
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        // Apply the default layout exactly as setup() does, then populate rows.
+        push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+        refresh_ui(&g);
+        assert_eq!(g.tasks.row_count(), 3);
+
+        let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = (1000u32, 1000u32);
+            window.set_size(slint::PhysicalSize::new(w, h));
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut pixels, w as usize);
+            }));
+            if let Some(root) = std::env::var_os("UDM_A3_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        };
+        let differs = |a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]| {
+            a.iter().zip(b).filter(|(x, y)| x != y).count()
+        };
+        let names = |g: &Rc<Gui>| -> Vec<String> {
+            g.tasks.iter().map(|r| r.name.to_string()).collect()
+        };
+
+        // Default resting render: no sort indicator, every column dynamic/visible.
+        // The projection preserves the engine's own order (newest-first here).
+        let default_names = names(&g);
+        let default = render("a3-default");
+        assert_eq!(ui.get_col_name_sort(), 0);
+        assert_eq!(ui.get_col_size_sort(), 0);
+        assert!(ui.get_col_name_visible());
+        assert_eq!(ui.get_col_name_override(), -1.0);
+
+        // Sort by added ascending: created_at is populated at add time, so the
+        // projection reorders (engine order is newest-first) and the indicator
+        // appears on the Added header. Paused tasks have no probed filename yet,
+        // so name keys are Unknown; created is the reliable populated field.
+        sort_column(&g, "created");
+        assert_eq!(ui.get_col_added_sort(), 1);
+        assert_eq!(names(&g), vec!["zebra.mp3", "apple.mp3", "mango.mp3"]);
+        let sorted = render("a3-sorted-created");
+        assert!(differs(&default, &sorted) > 100, "created sort must change the render");
+
+        // Restore default: byte-identical to the original default render.
+        restore_columns(&g);
+        assert_eq!(ui.get_col_added_sort(), 0);
+        assert_eq!(names(&g), default_names, "restore returns to engine order");
+        let restored = render("a3-restored");
+        assert_eq!(differs(&default, &restored), 0, "restore must return to the identical default render");
+
+        // Hide the size column: width collapses, the offset chain shifts left.
+        toggle_column(&g, "size");
+        assert!(!ui.get_col_size_visible());
+        let hidden = render("a3-size-hidden");
+        assert!(differs(&default, &hidden) > 100, "hiding a column must change the render");
+        restore_columns(&g);
+        assert_eq!(differs(&default, &render("a3-restored2")), 0);
+
+        // Resize the name column to a fixed width: applied verbatim and persisted.
+        resize_column(&g, "name", 320.0);
+        assert_eq!(ui.get_col_name_override(), 320.0);
+        let resized = render("a3-name-resized");
+        assert!(differs(&default, &resized) > 100, "a fixed width must change the render");
+        let saved = engine.store().load_ui_preferences().unwrap().unwrap();
+        let name_col = saved.columns.iter().find(|c| c.id == "name").unwrap();
+        assert!(name_col.fixed);
+        assert_eq!(name_col.width, 320.0);
+        restore_columns(&g);
+        assert_eq!(differs(&default, &render("a3-restored3")), 0);
+
+        // Vietnamese: the default layout still renders (localization survives).
+        ui.set_language_index(1);
+        push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+        refresh_ui(&g);
+        let vi = render("a3-default-vi");
+        assert!(differs(&default, &vi) > 0, "language must change the render");
+
+        ui.hide().unwrap();
+        engine.shutdown();
+    }
+}
+
+/// A1 acceptance. Every menu and keyboard alias runs through the same guard the
+/// toolbar strip uses, Show details owns a separate manual book, and the bar
+/// renders at min/normal/max in EN/VI and light/dark. Pixel counts stand in for
+/// eyeballing here; the PNGs under UDM_A1_RENDER_DIR are the evidence for QA.
+#[cfg(all(test, windows))]
+mod a1_render_tests {
+    use super::test_platform;
+    use super::*;
+    use crate::parity::commands::CommandState;
+    use slint::platform::software_renderer::MinimalSoftwareWindow;
+    use slint::platform::{Key, PointerEventButton, WindowEvent};
+
+    const MIN: (u32, u32) = (800, 460);
+    const NORMAL: (u32, u32) = (1280, 760);
+    const MAX: (u32, u32) = (1600, 1000);
+    // The sidebar is a fixed 220px (app.slint). Its nav scrollbar fades with
+    // pointer movement, so byte-exact frame comparisons cover the content
+    // column, which is the surface A1 adds to.
+    const SIDEBAR_W: u32 = 220;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        // The clock alone is not enough: the two tests start on parallel
+        // threads and Windows' timestamp granularity let them collide on one
+        // redb file, which the second open reports as DatabaseLocked.
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a1-render-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: AppWindow,
+        window: Rc<MinimalSoftwareWindow>,
+        ids: Vec<u64>,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let window = test_platform::latest_window();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        // theme-pref 1 is light; apply-native-theme resolves index from pref,
+        // so the render does not depend on the host OS colour scheme.
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        ui.set_view(0);
+
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        // Two paused tasks plus one the idle engine leaves Queued: Pause all and
+        // Resume all are both live, and no transfer can start on its own.
+        let mut ids = Vec::new();
+        for name in ["alpha.bin", "beta.bin"] {
+            ids.push(
+                engine
+                    .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
+                    .unwrap(),
+            );
+        }
+        ids.push(
+            engine
+                .add(AddRequest::new("http://127.0.0.1:9/gamma.bin"))
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        push_columns_to_ui(&ui, &g.ui_prefs.borrow());
+        // The same three wirings setup() installs, so the tests drive the real
+        // Slint callbacks instead of calling the Rust helpers directly.
+        let gc = g.clone();
+        ui.on_menu_command(move |id| {
+            if let Some(command) = Command::from_id(id.as_str()) {
+                invoke_command(&gc, command);
+            }
+        });
+        let gc = g.clone();
+        ui.on_find_requested(move || focus_filter(&gc));
+        ui.invoke_focus_root();
+        refresh_ui(&g);
+        // Park the pointer on the empty bar. Hover is pointer-driven and the
+        // sidebar scrollbar reacts to it, so every baseline frame has to start
+        // from the same position or unrelated pixels differ.
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(700.0, 13.0),
+        });
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+            window,
+            ids,
+        }
+    }
+
+    fn menu_from(state: CommandState) -> MenuState {
+        MenuState {
+            add_url: state.add_url,
+            batch: state.batch,
+            import: state.import,
+            pause_all: state.pause_all,
+            resume_all: state.resume_all,
+            scheduler: state.scheduler,
+            speed_limit: state.speed_limit,
+            columns: state.columns,
+            categories: state.categories,
+            show_details: state.show_details,
+            find: state.find,
+            about: state.about,
+        }
+    }
+
+    /// Count differing pixels inside one logical band, each buffer indexed with
+    /// its own stride so renders of different sizes stay comparable.
+    fn band(
+        a: &[slint::Rgb8Pixel],
+        aw: u32,
+        b: &[slint::Rgb8Pixel],
+        bw: u32,
+        x0: u32,
+        x1: u32,
+        y0: u32,
+        y1: u32,
+    ) -> usize {
+        let mut n = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if a[(y * aw + x) as usize] != b[(y * bw + x) as usize] {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    impl Fixture {
+        fn select(&self, ids: &[u64]) {
+            {
+                let mut sel = self.g.selected.borrow_mut();
+                sel.clear();
+                sel.extend(ids.iter().copied());
+            }
+            refresh_ui(&self.g);
+        }
+
+        /// Engine verbs are queued on the supervisor. save_settings replies on
+        /// the same command channel, so its return is a barrier; the repaint
+        /// afterwards is what the poll tick does in production.
+        fn settle(&self) {
+            self.engine.save_settings(self.engine.settings()).unwrap();
+            refresh_ui(&self.g);
+        }
+
+        fn states(&self) -> Vec<(u64, usagi::TaskState)> {
+            let mut v: Vec<_> = self
+                .engine
+                .snapshot()
+                .iter()
+                .map(|t| (t.id, t.state))
+                .collect();
+            v.sort_by_key(|(id, _)| *id);
+            v
+        }
+
+        fn render(&self, tag: &str, size: (u32, u32)) -> Vec<slint::Rgb8Pixel> {
+            let (w, h) = size;
+            self.window.set_size(slint::PhysicalSize::new(w, h));
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            // Two passes: a resize settles layout on the first draw (the sidebar
+            // scrollbar only appears once the nav content is measured), so the
+            // frame under test is the second. Settled frames compare byte-exact.
+            for _ in 0..2 {
+                self.window.request_redraw();
+                assert!(self.window.draw_if_needed(|r| {
+                    r.render(&mut pixels, w as usize);
+                }));
+            }
+            if let Some(root) = std::env::var_os("UDM_A1_RENDER_DIR") {
+                let root = std::path::PathBuf::from(root);
+                std::fs::create_dir_all(&root).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    w,
+                    h,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            pixels
+        }
+
+        fn click(&self, x: f32, y: f32) {
+            let position = slint::LogicalPosition::new(x, y);
+            self.window
+                .dispatch_event(WindowEvent::PointerMoved { position });
+            self.window.dispatch_event(WindowEvent::PointerPressed {
+                position,
+                button: PointerEventButton::Left,
+            });
+            self.window.dispatch_event(WindowEvent::PointerReleased {
+                position,
+                button: PointerEventButton::Left,
+            });
+        }
+
+        /// A real Ctrl-F: the modifier arrives as its own key event, exactly as
+        /// a backend delivers it, so the capture sees modifiers.control set.
+        fn ctrl_f(&self) {
+            self.window.dispatch_event(WindowEvent::KeyPressed {
+                text: Key::Control.into(),
+            });
+            self.window
+                .dispatch_event(WindowEvent::KeyPressed { text: "f".into() });
+            self.window
+                .dispatch_event(WindowEvent::KeyReleased { text: "f".into() });
+            self.window.dispatch_event(WindowEvent::KeyReleased {
+                text: Key::Control.into(),
+            });
+        }
+    }
+
+    #[test]
+    fn a1_aliases_share_one_guard_and_show_details_owns_its_own_book() {
+        let f = fixture();
+        let g = &f.g;
+        let ui = &f.ui;
+        assert_eq!(g.tasks.row_count(), 3);
+
+        // The painted menu is the projection, for every selection shape.
+        for (sel, want_details) in [
+            (vec![], false),
+            (vec![f.ids[0]], true),
+            (f.ids.clone(), false),
+            (vec![999_999], false),
+        ] {
+            f.select(&sel);
+            let painted = ui.get_menu_state();
+            assert_eq!(painted.show_details, want_details, "selection {sel:?}");
+            assert!(painted.pause_all && painted.resume_all);
+            assert!(painted.add_url && painted.columns && painted.categories);
+            assert!(painted.find && painted.about);
+            assert!(!painted.batch && !painted.import);
+            assert!(!painted.scheduler && !painted.speed_limit);
+            let snaps = f.engine.snapshot();
+            assert_eq!(
+                painted,
+                menu_from(command_state(&snaps, &g.selected.borrow())),
+                "the bar and the guard read one projection"
+            );
+        }
+
+        // Disabled ids are refused before dispatch, whatever the alias.
+        f.select(&[]);
+        for id in ["batch", "import", "scheduler", "speed-limit", "show-details"] {
+            ui.invoke_menu_command(id.into());
+        }
+        assert!(g.manual_detail.borrow().book.is_empty());
+        assert_eq!(ui.get_view(), 0);
+        f.select(&f.ids[..2]);
+        ui.invoke_menu_command("show-details".into());
+        assert!(g.manual_detail.borrow().book.is_empty(), "two selected");
+        // Unknown ids are dropped, never guessed at.
+        ui.invoke_menu_command("delete-file".into());
+        ui.invoke_menu_command("".into());
+        assert_eq!(ui.get_view(), 0);
+
+        // A stale selection that refresh has not pruned yet is still refused:
+        // the guard re-reads the live snapshot, not the painted state.
+        {
+            let mut sel = g.selected.borrow_mut();
+            sel.clear();
+            sel.insert(999_999);
+        }
+        ui.invoke_menu_command("show-details".into());
+        assert!(g.manual_detail.borrow().book.is_empty());
+
+        // One real selected task opens exactly one manual slot, and the browser
+        // association book stays empty: separate identity bookkeeping.
+        f.select(&[f.ids[0]]);
+        ui.invoke_menu_command("show-details".into());
+        assert!(g.manual_detail.borrow().book.is_open(f.ids[0]));
+        assert_eq!(g.manual_detail.borrow().book.len(), 1);
+        assert!(g.detail.borrow().book.open_slots().is_empty());
+        ui.invoke_menu_command("show-details".into());
+        assert_eq!(
+            g.manual_detail.borrow().book.len(),
+            1,
+            "a repeat command focuses, it never duplicates"
+        );
+        assert_eq!(g.manual_detail.borrow().book.ids(), vec![f.ids[0]]);
+        f.select(&[f.ids[1]]);
+        ui.invoke_menu_command("show-details".into());
+        assert_eq!(g.manual_detail.borrow().book.len(), 2);
+        assert!(g.detail.borrow().book.open_slots().is_empty());
+
+        // The task leaves the list: the slot survives, refresh must not panic,
+        // and the shared model builder renders the gone state in both languages.
+        f.engine.remove(f.ids[1], false).unwrap();
+        f.settle();
+        assert!(!f.states().iter().any(|(id, _)| *id == f.ids[1]));
+        assert!(g.manual_detail.borrow().book.is_open(f.ids[1]));
+        {
+            let session = g.manual_detail.borrow();
+            let slot = session.book.slot(f.ids[1]).unwrap();
+            let identity = crate::detail_assoc::DetailIdentity {
+                filename: &slot.filename,
+                url: &slot.url,
+                action_error: &slot.action_error,
+            };
+            let en = crate::detail_assoc::manual_view_model(f.ids[1], &identity, None, "", false);
+            assert_eq!(en.status.as_str(), "Task no longer in list");
+            let vi = crate::detail_assoc::manual_view_model(f.ids[1], &identity, None, "", true);
+            assert_eq!(
+                vi.status.as_str(),
+                crate::i18n::vi("Task no longer in list")
+            );
+        }
+        f.select(&[f.ids[1]]);
+        assert!(!ui.get_menu_state().show_details, "a vanished id cannot reopen");
+
+        // Navigation aliases land on the existing views, inventing no surface.
+        // A5: add-url opens the quick-add dialog instead of switching views.
+        ui.invoke_menu_command("add-url".into());
+        assert!(g.quick_add.borrow().is_open());
+        assert_eq!(ui.get_view(), 0);
+        crate::quick_add::close(g, true);
+        assert!(!g.quick_add.borrow().is_open());
+        ui.invoke_menu_command("categories".into());
+        assert_eq!(ui.get_view(), 2);
+        ui.invoke_menu_command("about".into());
+        assert_eq!(ui.get_view(), 3);
+        ui.invoke_menu_command("columns".into());
+        assert_eq!(ui.get_view(), 0);
+
+        // Find from another view switches first, then re-issues the token on the
+        // next poll because the conditional filter band did not exist yet.
+        ui.set_view(3);
+        let token = ui.get_filter_focus_token();
+        ui.invoke_menu_command("find".into());
+        assert_eq!(ui.get_view(), 0);
+        assert_eq!(ui.get_filter_focus_token(), token + 1);
+        assert!(g.filter_focus_pending.get());
+        refresh_focus(g);
+        assert!(!g.filter_focus_pending.get());
+        assert_eq!(ui.get_filter_focus_token(), token + 2);
+
+        // Navigating away drops the pending request instead of queueing it.
+        ui.set_view(3);
+        ui.invoke_menu_command("find".into());
+        let token = ui.get_filter_focus_token();
+        ui.set_view(2);
+        refresh_focus(g);
+        assert!(!g.filter_focus_pending.get());
+        assert_eq!(
+            ui.get_filter_focus_token(),
+            token,
+            "a dropped request must not steal focus later"
+        );
+        assert_eq!(ui.get_view(), 2);
+
+        // Already on the list: one token, nothing pending.
+        ui.set_view(0);
+        let token = ui.get_filter_focus_token();
+        ui.invoke_menu_command("find".into());
+        assert_eq!(ui.get_filter_focus_token(), token + 1);
+        assert!(!g.filter_focus_pending.get());
+
+        // The keyboard alias is the same Rust path, driven by real key events.
+        ui.set_view(3);
+        let token = ui.get_filter_focus_token();
+        f.ctrl_f();
+        assert_eq!(ui.get_view(), 0, "Ctrl-F must reach the shell capture");
+        assert_eq!(ui.get_filter_focus_token(), token + 1);
+        assert!(g.filter_focus_pending.get());
+        refresh_focus(g);
+        assert!(!g.filter_focus_pending.get());
+
+        // Pause all / Resume all through the menu equal the tray/bulk path, and
+        // the painted enablement flips with the same predicate.
+        f.select(&[]);
+        let start = f.states();
+        ui.invoke_menu_command("pause-all".into());
+        f.settle();
+        let via_menu = f.states();
+        assert_ne!(via_menu, start);
+        assert!(via_menu.iter().all(|(_, s)| *s == usagi::TaskState::Paused));
+        assert!(!ui.get_menu_state().pause_all);
+        assert!(ui.get_menu_state().resume_all);
+        // Pause lands on a fixed state, so it compares exactly. Resume restarts
+        // real probes, whose transient state (Probing, then Queued or Failed)
+        // is not pinnable; the stable claim is which ids left Paused.
+        let resumed = |v: &[(u64, usagi::TaskState)]| -> Vec<u64> {
+            v.iter()
+                .filter(|(_, s)| *s != usagi::TaskState::Paused)
+                .map(|(id, _)| *id)
+                .collect()
+        };
+        let every: Vec<u64> = via_menu.iter().map(|(id, _)| *id).collect();
+        assert!(resumed(&via_menu).is_empty());
+        all_act(g, false);
+        f.settle();
+        let via_shared = f.states();
+        assert_ne!(via_shared, via_menu);
+        assert_eq!(resumed(&via_shared), every);
+        assert!(ui.get_menu_state().pause_all);
+        assert!(!ui.get_menu_state().resume_all);
+        all_act(g, true);
+        f.settle();
+        assert_eq!(
+            f.states(),
+            via_menu,
+            "menu Pause all and the tray/bulk path agree"
+        );
+        ui.invoke_menu_command("resume-all".into());
+        f.settle();
+        assert_eq!(
+            resumed(&f.states()),
+            resumed(&via_shared),
+            "menu Resume all and the tray/bulk path agree"
+        );
+    }
+
+    #[test]
+    fn a1_menu_bar_renders_at_min_normal_max_in_both_languages_and_themes() {
+        let f = fixture();
+        let ui = &f.ui;
+        // Bulk selection: the strip and the bar paint the multi-selection shape.
+        f.select(&f.ids);
+
+        let min = f.render("a1-min-en-light", MIN);
+        let normal = f.render("a1-normal-en-light", NORMAL);
+        let max = f.render("a1-max-en-light", MAX);
+        assert!(band(&min, MIN.0, &normal, NORMAL.0, 0, MIN.0, 0, MIN.1) > 100);
+        assert!(band(&normal, NORMAL.0, &max, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+
+        // The bar is left-aligned with fixed-width entries, so its 26px band must
+        // be identical at min and normal width: nothing clips or reflows at 800px.
+        assert_eq!(
+            band(&min, MIN.0, &normal, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the menu bar must not clip or reflow at the minimum width"
+        );
+
+        // A real pointer click on the Tasks title paints its dropdown into the
+        // same buffer (the headless adapter renders popups inline).
+        f.click(245.0, 13.0);
+        let open = f.render("a1-normal-tasks-menu-open", NORMAL);
+        assert!(
+            band(&normal, NORMAL.0, &open, NORMAL.0, 236, 430, 26, 140) > 200,
+            "clicking the Tasks title must paint its dropdown"
+        );
+        // An outside click on the empty bar closes it again, byte for byte.
+        f.click(700.0, 13.0);
+        let closed = f.render("a1-normal-tasks-menu-closed", NORMAL);
+        assert_eq!(
+            band(&normal, NORMAL.0, &closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
+            0,
+            "an outside click must restore the closed content column"
+        );
+
+        // The Columns alias returns to the list and opens the existing chooser.
+        ui.set_view(3);
+        ui.invoke_menu_command("columns".into());
+        assert_eq!(ui.get_view(), 0);
+        let chooser = f.render("a1-normal-columns-chooser", NORMAL);
+        assert!(
+            band(&normal, NORMAL.0, &chooser, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 200,
+            "the Columns alias must open the existing chooser"
+        );
+        f.click(700.0, 13.0);
+        let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
+        assert_eq!(
+            band(&normal, NORMAL.0, &chooser_closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
+            0,
+            "closing the chooser must restore the baseline content column"
+        );
+
+        // Vietnamese: wider titles, still no clipping at the minimum width.
+        ui.set_language_index(1);
+        refresh_ui(&f.g);
+        let vi = f.render("a1-normal-vi-light", NORMAL);
+        assert!(band(&normal, NORMAL.0, &vi, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        let vi_min = f.render("a1-min-vi-light", MIN);
+        assert_eq!(
+            band(&vi_min, MIN.0, &vi, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "Vietnamese titles must not clip at the minimum width"
+        );
+        f.click(245.0, 13.0);
+        let vi_open = f.render("a1-min-vi-tasks-menu-open", MIN);
+        assert!(
+            band(&vi_min, MIN.0, &vi_open, MIN.0, 236, 430, 26, 140) > 200,
+            "the Vietnamese dropdown must paint at the minimum width"
+        );
+        f.click(700.0, 13.0);
+        let vi_max = f.render("a1-max-vi-light", MAX);
+        assert_eq!(
+            band(&vi_min, MIN.0, &vi_max, MAX.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the Vietnamese bar is left-anchored, so it cannot reflow with width"
+        );
+
+        // Dark: theme-pref 0 resolves to index 0, independent of the host OS.
+        ui.set_theme_pref(0);
+        ui.invoke_apply_native_theme();
+        refresh_ui(&f.g);
+        let vi_dark = f.render("a1-normal-vi-dark", NORMAL);
+        assert!(band(&vi, NORMAL.0, &vi_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        let vi_min_dark = f.render("a1-min-vi-dark", MIN);
+        assert_eq!(
+            band(&vi_min_dark, MIN.0, &vi_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the Vietnamese dark bar must not clip at the minimum width"
+        );
+        let vi_max_dark = f.render("a1-max-vi-dark", MAX);
+        assert!(band(&vi_dark, NORMAL.0, &vi_max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        ui.set_language_index(0);
+        refresh_ui(&f.g);
+        let en_dark = f.render("a1-normal-en-dark", NORMAL);
+        assert!(band(&vi_dark, NORMAL.0, &en_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 0);
+        let min_dark = f.render("a1-min-en-dark", MIN);
+        assert!(band(&min, MIN.0, &min_dark, MIN.0, 0, MIN.0, 0, MIN.1) > 100);
+        assert_eq!(
+            band(&min_dark, MIN.0, &en_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            0,
+            "the dark bar must not clip at the minimum width either"
+        );
+        let max_dark = f.render("a1-max-en-dark", MAX);
+        assert!(band(&en_dark, NORMAL.0, &max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
     }
 }
 
@@ -4412,6 +6041,400 @@ mod sidebar_collapse_tests {
     }
 }
 
+/// A2 category editor: the pure overlay (validate-before-save), the row
+/// projection, and the durable read-latest + synchronous save path. The
+/// engine's authoritative routing and no-reroute guarantee stay pinned by
+/// the unmodified core suite; the freeze test below re-checks it through
+/// the editor's own save path.
+#[cfg(test)]
+mod category_editor_tests {
+    use super::{category_rule_rows, CategoryRule};
+    use crate::handoff_dialog::{apply_category_edit, CategoryEdit};
+    use usagi::category::default_categories;
+    use usagi::engine::AddRequest;
+    use usagi::store::records::RouteState;
+
+    fn rule(id: &str, folder: &str, suffixes: &[&str]) -> CategoryRule {
+        CategoryRule {
+            id: id.to_string(),
+            folder: folder.to_string(),
+            suffixes: suffixes.iter().map(|s| (*s).to_string()).collect(),
+        }
+    }
+
+    fn ids(rules: &[CategoryRule]) -> Vec<String> {
+        rules.iter().map(|r| r.id.clone()).collect()
+    }
+
+    // ---- pure overlay: positives ----
+
+    #[test]
+    fn new_inserts_before_other_and_derives_a_stable_id() {
+        let base = default_categories();
+        let next = apply_category_edit(
+            &base,
+            CategoryEdit::New {
+                folder: "Notes",
+                suffixes: ".note, .memo",
+            },
+        )
+        .unwrap();
+        assert_eq!(next.len(), base.len() + 1);
+        let pos = next.iter().position(|r| r.id == "notes").unwrap();
+        let other = next.iter().position(|r| r.id == "other").unwrap();
+        assert!(pos < other, "new rule must precede the fallthrough");
+        assert_eq!(next[pos].folder, "Notes");
+        assert_eq!(next[pos].suffixes, vec![".note", ".memo"]);
+    }
+
+    #[test]
+    fn edit_renames_the_folder_but_keeps_the_id() {
+        let base = default_categories();
+        let next = apply_category_edit(
+            &base,
+            CategoryEdit::Edit {
+                id: "documents",
+                folder: "Papers",
+                suffixes: ".pdf, .docx",
+            },
+        )
+        .unwrap();
+        let doc = next.iter().find(|r| r.id == "documents").unwrap();
+        assert_eq!(doc.folder, "Papers");
+        assert_eq!(doc.suffixes, vec![".pdf", ".docx"]);
+        assert_eq!(ids(&next), ids(&base), "rename must not re-key or reorder");
+    }
+
+    #[test]
+    fn edit_other_forces_empty_suffixes() {
+        let next = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::Edit {
+                id: "other",
+                folder: "Misc",
+                suffixes: ".pdf, .xyz",
+            },
+        )
+        .unwrap();
+        let other = next.iter().find(|r| r.id == "other").unwrap();
+        assert_eq!(other.folder, "Misc");
+        assert!(
+            other.suffixes.is_empty(),
+            "the fallthrough never carries suffixes"
+        );
+    }
+
+    #[test]
+    fn remove_drops_a_builtin_and_keeps_other() {
+        let base = default_categories();
+        let next = apply_category_edit(&base, CategoryEdit::Remove { id: "music" }).unwrap();
+        assert!(!next.iter().any(|r| r.id == "music"));
+        assert!(next.iter().any(|r| r.id == "other"));
+        assert_eq!(next.len(), base.len() - 1);
+    }
+
+    // ---- pure overlay: negatives fail before any save ----
+
+    #[test]
+    fn new_rejects_empty_folder() {
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::New {
+                folder: "   ",
+                suffixes: ".x",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("empty"), "{err}");
+    }
+
+    #[test]
+    fn new_rejects_a_duplicate_id() {
+        // "Documents" derives id "documents", which already exists.
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::New {
+                folder: "Documents",
+                suffixes: ".zzz",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("duplicated"), "{err}");
+    }
+
+    #[test]
+    fn new_rejects_a_conflicting_suffix() {
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::New {
+                folder: "Fresh",
+                suffixes: ".pdf",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("claimed by both"), "{err}");
+    }
+
+    #[test]
+    fn edit_rejects_traversal_separators_and_reserved_names() {
+        for folder in ["../evil", "a\\b", "a/b", "..", "CON"] {
+            let err = apply_category_edit(
+                &default_categories(),
+                CategoryEdit::Edit {
+                    id: "music",
+                    folder,
+                    suffixes: ".mp3",
+                },
+            )
+            .unwrap_err();
+            assert!(err.contains("invalid folder"), "{folder}: {err}");
+        }
+    }
+
+    #[test]
+    fn edit_rejects_a_conflicting_suffix() {
+        let err = apply_category_edit(
+            &default_categories(),
+            CategoryEdit::Edit {
+                id: "music",
+                folder: "Music",
+                suffixes: ".pdf",
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("claimed by both"), "{err}");
+    }
+
+    #[test]
+    fn edit_and_remove_reject_a_missing_id() {
+        let base = default_categories();
+        let e1 = apply_category_edit(
+            &base,
+            CategoryEdit::Edit {
+                id: "ghost",
+                folder: "Ghost",
+                suffixes: ".g",
+            },
+        )
+        .unwrap_err();
+        assert!(e1.contains("no longer exists"), "{e1}");
+        let e2 = apply_category_edit(&base, CategoryEdit::Remove { id: "ghost" }).unwrap_err();
+        assert!(e2.contains("no longer exists"), "{e2}");
+    }
+
+    #[test]
+    fn remove_other_is_refused() {
+        let err =
+            apply_category_edit(&default_categories(), CategoryEdit::Remove { id: "other" })
+                .unwrap_err();
+        assert!(err.contains("fallthrough"), "{err}");
+    }
+
+    // ---- projection ----
+
+    #[test]
+    fn projection_localizes_builtin_keeps_custom_and_marks_other() {
+        let mut rules = default_categories();
+        let other = rules.iter().position(|r| r.id == "other").unwrap();
+        rules.insert(other, rule("my-stuff", "My Stuff", &[".stuff"]));
+        let en = category_rule_rows(&rules, false);
+        let vi = category_rule_rows(&rules, true);
+        let other_en = en.iter().find(|r| r.id == "other").unwrap();
+        assert!(other_en.fallthrough && !other_en.removable);
+        assert_eq!(other_en.suffixes.as_str(), "");
+        let custom = en.iter().find(|r| r.id == "my-stuff").unwrap();
+        assert_eq!(custom.label.as_str(), "my-stuff", "custom id is its own label");
+        assert!(custom.removable && !custom.fallthrough);
+        assert_eq!(custom.suffixes.as_str(), ".stuff");
+        // Built-in label is localized; the id underneath is identical.
+        let doc_en = en.iter().find(|r| r.id == "documents").unwrap();
+        let doc_vi = vi.iter().find(|r| r.id == "documents").unwrap();
+        assert_eq!(doc_en.id, doc_vi.id);
+        assert_ne!(doc_en.label, doc_vi.label);
+        assert_eq!(doc_en.label.as_str(), "Documents");
+        assert_eq!(doc_vi.label.as_str(), "Tài liệu");
+    }
+
+    // ---- durable save path (read-latest + synchronous) ----
+
+    struct EngineDir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for EngineDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> EngineDir {
+        let root = std::env::temp_dir().join(format!(
+            "udm-a2-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or(0)
+        ));
+        EngineDir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    /// The handler's core without a window: read latest, overlay only the
+    /// category set, validate, then save synchronously.
+    fn apply_edit(
+        engine: &usagi::Engine,
+        edit: CategoryEdit<'_>,
+    ) -> Result<Vec<CategoryRule>, String> {
+        let mut settings = engine.settings();
+        let rules = settings.category_rules();
+        let next = apply_category_edit(&rules, edit)?;
+        settings.categories = Some(next.clone());
+        engine.save_settings(settings).map_err(|e| e.to_string())?;
+        Ok(next)
+    }
+
+    #[test]
+    fn edit_round_trips_through_a_reload() {
+        let dir = fresh_dir();
+        let expected = {
+            let engine = idle_engine(&dir.root);
+            let next = apply_edit(
+                &engine,
+                CategoryEdit::Edit {
+                    id: "documents",
+                    folder: "Papers",
+                    suffixes: ".pdf, .docx",
+                },
+            )
+            .unwrap();
+            assert_eq!(engine.settings().category_rules(), next);
+            engine.shutdown();
+            next
+        };
+        let engine = idle_engine(&dir.root);
+        assert_eq!(engine.settings().category_rules(), expected);
+        let doc = engine
+            .settings()
+            .category_rules()
+            .into_iter()
+            .find(|r| r.id == "documents")
+            .unwrap();
+        assert_eq!(doc.folder, "Papers");
+        engine.shutdown();
+    }
+
+    #[test]
+    fn failed_save_leaves_memory_and_disk_unchanged() {
+        let dir = fresh_dir();
+        let before = {
+            let engine = idle_engine(&dir.root);
+            let before = engine.settings().category_rules();
+            engine.store().fail_next_settings_saves(1);
+            let err = apply_edit(
+                &engine,
+                CategoryEdit::New {
+                    folder: "Notes",
+                    suffixes: ".note",
+                },
+            )
+            .unwrap_err();
+            assert!(err.contains("injected settings save failure"), "{err}");
+            assert_eq!(
+                engine.settings().category_rules(),
+                before,
+                "in-memory set untouched on failure"
+            );
+            engine.shutdown();
+            before
+        };
+        let engine = idle_engine(&dir.root);
+        assert_eq!(
+            engine.settings().category_rules(),
+            before,
+            "disk untouched on failure"
+        );
+        engine.shutdown();
+    }
+
+    #[test]
+    fn overlay_reads_the_latest_settings_and_preserves_other_fields() {
+        let dir = fresh_dir();
+        let engine = idle_engine(&dir.root);
+        // An unrelated immediate preference lands first.
+        let mut s = engine.settings();
+        s.segments_per_task = 7;
+        engine.save_settings(s).unwrap();
+        // The editor reads latest, so the overlay must not clobber it.
+        apply_edit(
+            &engine,
+            CategoryEdit::New {
+                folder: "Notes",
+                suffixes: ".note",
+            },
+        )
+        .unwrap();
+        let live = engine.settings();
+        assert_eq!(live.segments_per_task, 7);
+        assert!(live.category_rules().iter().any(|r| r.id == "notes"));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn a_paused_task_route_snapshot_is_byte_identical_after_an_edit() {
+        let dir = fresh_dir();
+        let engine = idle_engine(&dir.root);
+        // Auto-categorize defaults off; turn it on so enqueue freezes a route.
+        let mut s = engine.settings();
+        s.auto_categorize = true;
+        engine.save_settings(s).unwrap();
+        let id = engine
+            .add(AddRequest::new("http://127.0.0.1:9/song.mp3").start_paused(true))
+            .unwrap();
+        let before = engine.store().get_task(id).unwrap().unwrap();
+        let before_route = before.route.clone();
+        let before_dest = before.dest_dir.clone();
+        assert!(
+            matches!(before_route, RouteState::Pending { .. }),
+            "expected a frozen pending route, got {before_route:?}"
+        );
+        // Rename the matching category through the editor's own save path.
+        apply_edit(
+            &engine,
+            CategoryEdit::Edit {
+                id: "music",
+                folder: "AudioX",
+                suffixes: ".mp3",
+            },
+        )
+        .unwrap();
+        let after = engine.store().get_task(id).unwrap().unwrap();
+        assert_eq!(
+            after.route, before_route,
+            "route snapshot must stay byte-identical"
+        );
+        assert_eq!(after.dest_dir, before_dest);
+        engine.shutdown();
+    }
+}
+
 /// Settings field widths from U5. The same clamps are written in
 /// `views/settings.slint` (`ua-w`, `id-w`); these lock the numbers.
 #[cfg(test)]
@@ -4564,5 +6587,708 @@ mod toolbar_tests {
         let both_done = strip_enablement(&states(&[TaskState::Completed, TaskState::Completed]));
         assert!(both_done.remove);
         assert!(!both_done.open_file && !both_done.open_folder && !both_done.copy_url);
+    }
+}
+
+/// A4 clipboard intake wiring: opt-in persistence, listener lifecycle,
+/// drain routing into the reviewed draft/batch, self-copy suppression and
+/// GA4 (the server observes nothing until Start). Render evidence for the
+/// new surfaces lives in drop_target::a4_render_tests.
+#[cfg(test)]
+mod a4_intake_tests {
+    use super::test_platform;
+    use super::*;
+    use crate::parity::clipboard::Intake;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a4-intake-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: AppWindow,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            set_clipboard_monitor(&self.g, false);
+            crate::quick_add::close(&self.g, true);
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+        }
+    }
+
+    /// Enable the monitor with a test-owned channel standing in for the
+    /// Windows listener, so drain can be fed deterministic text.
+    fn arm_channel(g: &Rc<Gui>) -> std::sync::mpsc::Sender<String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        g.clipboard.borrow_mut().set_enabled(true);
+        *g.clipboard_rx.borrow_mut() = Some(rx);
+        tx
+    }
+
+    #[test]
+    fn fresh_defaults_off_and_restart_while_off_stays_off() {
+        let f = fixture();
+        assert!(!f.g.clipboard.borrow().is_enabled());
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(!f.ui.get_set_clipboard_monitor());
+        assert_eq!(f.engine.store().load_intake_preferences().unwrap(), None);
+        // The startup path on a store that never saved the key stays off.
+        init_clipboard(&f.g);
+        assert!(!f.g.clipboard.borrow().is_enabled());
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(!f.ui.get_set_clipboard_monitor());
+    }
+
+    #[test]
+    fn opt_in_persists_and_listener_follows_the_toggle() {
+        let f = fixture();
+        set_clipboard_monitor(&f.g, true);
+        #[cfg(windows)]
+        {
+            assert!(f.g.clipboard.borrow().is_enabled());
+            assert!(f.g.clipboard_listener.borrow().is_some());
+            assert!(f.ui.get_set_clipboard_monitor());
+            assert_eq!(
+                f.engine.store().load_intake_preferences().unwrap(),
+                Some(usagi::store::IntakePreferences {
+                    clipboard_monitor: true
+                })
+            );
+        }
+        #[cfg(not(windows))]
+        {
+            // No listener surface exists: the toggle honestly reverts to off
+            // rather than claiming to watch a clipboard it cannot read.
+            assert!(!f.g.clipboard.borrow().is_enabled());
+            assert!(!f.ui.get_set_clipboard_monitor());
+        }
+        set_clipboard_monitor(&f.g, false);
+        assert!(!f.g.clipboard.borrow().is_enabled());
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(f.g.clipboard_rx.borrow().is_none());
+        assert!(!f.ui.get_set_clipboard_monitor());
+        assert_eq!(
+            f.engine.store().load_intake_preferences().unwrap(),
+            Some(usagi::store::IntakePreferences {
+                clipboard_monitor: false
+            })
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn restart_while_on_restores_the_watch() {
+        let f = fixture();
+        set_clipboard_monitor(&f.g, true);
+        // A second Gui over the same store stands in for an app restart.
+        let g2 = gui_for_test_with_ui(f.engine.clone(), None, f.ui.as_weak());
+        init_clipboard(&g2);
+        assert!(g2.clipboard.borrow().is_enabled());
+        assert!(g2.clipboard_listener.borrow().is_some());
+        assert!(f.ui.get_set_clipboard_monitor());
+        set_clipboard_monitor(&g2, false);
+        set_clipboard_monitor(&f.g, false);
+    }
+
+    #[test]
+    fn drain_routes_single_to_draft_and_list_to_batch() {
+        let f = fixture();
+        let tx = arm_channel(&f.g);
+        tx.send("https://a.test/x.bin".into()).unwrap();
+        drain_clipboard(&f.g);
+        assert!(f.g.quick_add.borrow().is_open());
+        let w = crate::quick_add::window(&f.g).expect("draft window");
+        assert_eq!(w.get_url_text().as_str(), "https://a.test/x.bin");
+        assert_eq!(f.engine.snapshot().len(), 0, "intake admitted a task");
+        crate::quick_add::close(&f.g, true);
+
+        tx.send("https://a.test/y.bin\nhttps://a.test/z.bin".into())
+            .unwrap();
+        drain_clipboard(&f.g);
+        assert!(!f.g.quick_add.borrow().is_open());
+        assert_eq!(f.ui.get_view(), 1, "list must open the batch preview");
+        let add = f.ui.get_add_urls().to_string();
+        assert!(add.contains("https://a.test/y.bin"));
+        assert!(add.contains("https://a.test/z.bin"));
+        assert_eq!(f.engine.snapshot().len(), 0);
+    }
+
+    #[test]
+    fn self_copy_private_and_rejected_text_are_dropped() {
+        let f = fixture();
+        let tx = arm_channel(&f.g);
+        f.g.clipboard
+            .borrow_mut()
+            .note_self_copy("https://a.test/self.bin");
+        tx.send("https://a.test/self.bin".into()).unwrap();
+        tx.send(
+            "file:///C:/secret.txt javascript:alert(1) plain notes C:\\Users\\me\\app.exe".into(),
+        )
+        .unwrap();
+        drain_clipboard(&f.g);
+        assert!(!f.g.quick_add.borrow().is_open());
+        assert_eq!(f.ui.get_view(), 0);
+        assert_eq!(f.engine.snapshot().len(), 0);
+        // The durable record holds only the opt-in boolean, never text.
+        set_clipboard_monitor(&f.g, false);
+        let prefs = f.engine.store().load_intake_preferences().unwrap().unwrap();
+        assert_eq!(
+            prefs,
+            usagi::store::IntakePreferences {
+                clipboard_monitor: false
+            }
+        );
+        let shown = format!("{prefs:?}");
+        assert!(!shown.contains("a.test") && !shown.contains("secret"));
+    }
+
+    #[test]
+    fn disable_mid_prompt_stops_watch_and_keeps_draft() {
+        let f = fixture();
+        let tx = arm_channel(&f.g);
+        tx.send("https://a.test/x.bin".into()).unwrap();
+        drain_clipboard(&f.g);
+        assert!(f.g.quick_add.borrow().is_open());
+        set_clipboard_monitor(&f.g, false);
+        assert!(
+            f.g.quick_add.borrow().is_open(),
+            "the reviewed draft survives disable"
+        );
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(f.g.clipboard_rx.borrow().is_none());
+        // Text arriving after disable is not drained into a new prompt;
+        // disable dropped the receiver, so the send itself fails.
+        let _ = tx.send("https://a.test/new.bin".into());
+        drain_clipboard(&f.g);
+        let w = crate::quick_add::window(&f.g).expect("draft window");
+        assert_eq!(w.get_url_text().as_str(), "https://a.test/x.bin");
+        // Ephemeral keys were dropped on disable: after re-enable the same
+        // resource is fresh again.
+        f.g.clipboard.borrow_mut().set_enabled(true);
+        assert_eq!(
+            f.g.clipboard.borrow_mut().ingest("https://a.test/x.bin"),
+            Intake::Urls(vec!["https://a.test/x.bin".into()])
+        );
+    }
+
+    /// A local HTTP server that records every request method (the A5 E2E
+    /// pattern): HEAD answers metadata only, GET serves the payload.
+    struct Server {
+        port: u16,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn server(payload: Vec<u8>) -> Server {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_tx = seen.clone();
+        let stop_rx = stop.clone();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                let method = head.split(' ').next().unwrap_or("").to_string();
+                seen_tx.lock().unwrap().push(method.clone());
+                if method == "HEAD" {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        Server {
+            port,
+            seen,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    /// GA4: clipboard intake opens the reviewed draft and the server
+    /// observes nothing — not even a HEAD — until the user presses Start.
+    #[test]
+    fn intake_makes_no_request_until_start() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+
+        let payload = vec![0x5Au8; 32 * 1024];
+        let mut hasher = usagi::hash::hasher(usagi::HashAlgo::Sha256);
+        hasher.update(&payload);
+        let digest = hasher.finish_hex();
+        let srv = server(payload.clone());
+        let url = format!("http://127.0.0.1:{}/served.bin", srv.port);
+
+        let dir = fresh_dir();
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            verify_checksums: true,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .build()
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+
+        let tx = arm_channel(&g);
+        tx.send(url.clone()).unwrap();
+        drain_clipboard(&g);
+        assert!(g.quick_add.borrow().is_open());
+        let w = crate::quick_add::window(&g).expect("draft window");
+        assert_eq!(w.get_url_text().as_str(), url);
+        // Give any stray request time to land, then assert the server saw
+        // nothing and no task exists before the explicit commit.
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            srv.seen.lock().unwrap().is_empty(),
+            "intake contacted the server: {:?}",
+            srv.seen.lock().unwrap()
+        );
+        assert_eq!(engine.snapshot().len(), 0);
+
+        w.set_hash_text(format!("sha256:{digest}").into());
+        w.invoke_start();
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(engine.snapshot().len(), 1);
+        let id = engine.snapshot()[0].id;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let task = loop {
+            let task = engine.task(id).unwrap();
+            if task.state.is_terminal() {
+                break task;
+            }
+            assert!(Instant::now() < deadline, "download never finished");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(task.state, usagi::TaskState::Completed);
+        assert_eq!(task.computed_hash.as_deref(), Some(digest.as_str()));
+        assert_eq!(std::fs::read(&task.final_path).unwrap(), payload);
+        assert!(srv.seen.lock().unwrap().iter().any(|m| m == "GET"));
+
+        crate::quick_add::close(&g, true);
+        let _ = ui.hide();
+        engine.shutdown();
+    }
+}
+
+/// A6 batch generation: characterization of the existing literal multi-URL
+/// Add path (pinned before the generator lands), then the generator session
+/// contract — whole-plan validation, zero network before submission, exact
+/// accepted-id reporting and retry of only unresolved items (GA4).
+#[cfg(test)]
+mod a6_batch_tests {
+    use super::test_platform;
+    use super::*;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a6-batch-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: AppWindow,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            crate::batch::close(&self.g);
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+        }
+    }
+
+    /// Characterization (existing behavior, pinned before A6): the literal
+    /// multi-URL Add path never interprets `*`. A wildcard-looking URL is
+    /// admitted as exactly one task whose URL stays literal; comment and
+    /// blank lines are skipped; no expansion happens anywhere.
+    #[test]
+    fn literal_add_never_expands_wildcards() {
+        let f = fixture();
+        f.ui.set_add_urls(
+            "https://a.test/file*.bin\n# a comment line\n\nhttps://a.test/other[1].bin".into(),
+        );
+        submit_add(&f.g);
+        let snap = f.engine.snapshot();
+        assert_eq!(snap.len(), 2, "literal lines only, no expansion");
+        assert!(
+            snap.iter().any(|s| s.url.contains("file*.bin")),
+            "the wildcard URL must stay literal: {:?}",
+            snap.iter().map(|s| &s.url).collect::<Vec<_>>()
+        );
+        assert!(snap.iter().any(|s| s.url.contains("other[1].bin")));
+        assert!(!snap.iter().any(|s| s.url.contains("comment")));
+    }
+
+    struct Server {
+        port: u16,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn server(payload: Vec<u8>) -> Server {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_tx = seen.clone();
+        let stop_rx = stop.clone();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                let method = head.split(' ').next().unwrap_or("").to_string();
+                seen_tx.lock().unwrap().push(method.clone());
+                if method == "HEAD" {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        Server { port, seen, stop, handle: Some(handle) }
+    }
+
+    /// GA4: the batch builder reviews a whole plan locally and the server
+    /// observes nothing — not even a HEAD — until Start. Then every
+    /// candidate downloads to completion with the exact served bytes.
+    #[test]
+    fn batch_makes_no_request_until_start() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+
+        let payload = vec![0x5Au8; 16 * 1024];
+        let srv = server(payload.clone());
+
+        let dir = fresh_dir();
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            verify_checksums: true,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .build()
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+
+        crate::batch::open(&g);
+        let w = crate::batch::window(&g).expect("batch window");
+        w.set_pattern_text(format!("http://127.0.0.1:{}/b*.bin", srv.port).into());
+        w.set_range_text("0..2".into());
+        w.set_width_text("0".into());
+        w.invoke_edited();
+        assert!(w.get_can_submit());
+        assert!(w.get_preview_text().to_string().contains("Total: 3"));
+        // Give any stray request time to land: the review touched nothing.
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            srv.seen.lock().unwrap().is_empty(),
+            "batch review contacted the server: {:?}",
+            srv.seen.lock().unwrap()
+        );
+        assert_eq!(engine.snapshot().len(), 0);
+
+        w.invoke_start();
+        assert_eq!(engine.snapshot().len(), 3);
+        let ids: Vec<u64> = engine.snapshot().iter().map(|s| s.id).collect();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        for id in ids {
+            let task = loop {
+                let task = engine.task(id).unwrap();
+                if task.state.is_terminal() {
+                    break task;
+                }
+                assert!(Instant::now() < deadline, "download never finished");
+                std::thread::sleep(Duration::from_millis(20));
+            };
+            assert_eq!(task.state, usagi::TaskState::Completed);
+            // Batch items carry no expected checksum, so the engine does not
+            // populate computed_hash; exact served bytes are the integrity proof.
+            assert_eq!(std::fs::read(&task.final_path).unwrap(), payload);
+        }
+        assert!(srv.seen.lock().unwrap().iter().any(|m| m == "GET"));
+
+        crate::batch::close(&g);
+        let _ = ui.hide();
+        engine.shutdown();
     }
 }

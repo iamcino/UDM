@@ -11,6 +11,7 @@
 if (typeof importScripts === "function") {
   try {
     importScripts("handoff.js");
+    importScripts("menus.js");
   } catch {
     /* Firefox script-list loading already provided UdmHandoff. */
   }
@@ -39,7 +40,25 @@ async function getSettings() {
   return {
     enabled: s.enabled !== false, // auto-capture when the extension is enabled (product contract)
     exclusions: Array.isArray(s.exclusions) ? s.exclusions : [],
+    hideShelf: s.hideShelf !== false, // suppress the browser shelf while capture is on (U2 default)
   };
+}
+
+// Chrome-only: keep the downloads shelf from flashing under the handoff
+// dialog. setUiOptions is the current API; setShelfEnabled is the older
+// one. Firefox has neither and needs nothing - its shelf is already
+// suppressed by cancel-first timing. Every branch is feature-detected so
+// a browser (or test fake) without the surface is a silent no-op.
+function applyShelfPreference(settings) {
+  const hide = settings.enabled && settings.hideShelf;
+  const d = api.downloads;
+  if (typeof d.setUiOptions === "function") {
+    return invoke(d.setUiOptions, d, [{ enabled: !hide }]).catch(() => {});
+  }
+  if (typeof d.setShelfEnabled === "function") {
+    return invoke(d.setShelfEnabled, d, [!hide]).catch(() => {});
+  }
+  return Promise.resolve();
 }
 
 // Log writes share one chain so a migration and a new attention row cannot
@@ -70,6 +89,19 @@ function migrateStoredLog() {
   });
 }
 
+// U5: the attention log surfaces on the toolbar icon. Guarded so a fake
+// or a browser without the action namespace is a silent no-op; the badge
+// only reflects the log, never a modal or an error code.
+function setAttentionBadge(count) {
+  if (!api.action || typeof api.action.setBadgeText !== "function") return;
+  try {
+    const r = api.action.setBadgeText({ text: count > 0 ? String(count) : "" });
+    if (r && typeof r.catch === "function") r.catch(() => {});
+  } catch {
+    /* a badge failure must never break log recording */
+  }
+}
+
 async function record(entry) {
   return mutateLog(async (stored) => {
     const migrated = H.migrateHandoffLog(stored);
@@ -84,7 +116,9 @@ async function record(entry) {
     }
     const base = migrated ? migrated.slice() : [];
     base.unshift(entry);
-    await api.storage.local.set({ [LOG_KEY]: base.slice(0, LOG_CAP) });
+    const next = base.slice(0, LOG_CAP);
+    await api.storage.local.set({ [LOG_KEY]: next });
+    setAttentionBadge(next.length);
   });
 }
 
@@ -260,6 +294,10 @@ const client = H.createHandoffClient(
 );
 const flow = H.createHandoffFlow(client, fx);
 
+// Guarded: the Firefox test model loads only handoff.js + background.js,
+// so UdmMenus may be absent; the real Firefox script list provides it.
+if (globalThis.UdmMenus) globalThis.UdmMenus.init(api, H);
+
 const inFlight = new Set();
 api.downloads.onCreated.addListener((item) => {
   const reissued = reissuedAt.get(item.url);
@@ -272,6 +310,7 @@ api.downloads.onCreated.addListener((item) => {
   (async () => {
     try {
       const settings = await getSettings();
+      await applyShelfPreference(settings);
       if (!H.isEligible(item, settings)) return;
       // Same browser download already has a transaction. Resume that
       // record instead of allocating a second one.
@@ -299,3 +338,15 @@ migrateStoredLog().then(
   () => resumePending(),
   () => resumePending(),
 );
+
+getSettings().then(applyShelfPreference).catch(() => {});
+
+// Options/popup are pure storage writers; re-apply the shelf preference
+// when their udmSettings write lands. Guarded: the test fake (and any
+// browser without the event) simply skips registration.
+if (api.storage.onChanged) {
+  api.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes[SETTINGS_KEY]) return;
+    getSettings().then(applyShelfPreference).catch(() => {});
+  });
+}
