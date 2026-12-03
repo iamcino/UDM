@@ -1,21 +1,5 @@
+import { Icon, Icons } from "@cino-ui";
 import { TaskRow } from "model.slint";
-
-// A common 20-unit grid preserves the surrounding whitespace at every DPI.
-// The triangle's visual mass is left of its bounds, so its tip extends right.
-component TrayGlyph inherits Path {
-    in property <string> icon;
-    width: 20px; height: 20px;
-    viewbox-width: 20; viewbox-height: 20;
-    stroke: #cbd5e1;
-    stroke-width: 1.8px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    commands: icon == "pause" ? "M 6.5 4 v 12 M 13.5 4 v 12"
-        : icon == "play" ? "M 6 3.5 L 16.5 10 L 6 16.5 Z"
-        : icon == "open" ? "M 2.5 6 V 16 H 17.5 V 6 H 10 L 8 4 H 2.5 Z M 2.5 8 H 17.5"
-        : icon == "gear" ? "M 8.5 2.5 H 11.5 L 12 4.5 L 13.4 5.1 L 15.2 4.2 L 17.3 7.8 L 15.7 9.1 V 10.9 L 17.3 12.2 L 15.2 15.8 L 13.4 14.9 L 12 15.5 L 11.5 17.5 H 8.5 L 8 15.5 L 6.6 14.9 L 4.8 15.8 L 2.7 12.2 L 4.3 10.9 V 9.1 L 2.7 7.8 L 4.8 4.2 L 6.6 5.1 L 8 4.5 Z M 13 10 A 3 3 0 1 1 7 10 A 3 3 0 1 1 13 10"
-        : "M 4 4 L 16 16 M 16 4 L 4 16";
-}
 
 // Local vector controls keep their silhouettes sharp at fractional DPI.
 component TrayButton inherits Rectangle {
@@ -39,10 +23,15 @@ component TrayButton inherits Rectangle {
         // 16px layout slot symmetrically into the existing 10px padding.
         if root.icon != "": Rectangle {
             width: 16px; height: root.height;
-            TrayGlyph {
+            Icon {
+                width: 20px; height: 20px; color: #cbd5e1;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                icon: root.icon;
+                icon: root.icon == "pause" ? Icons.pause
+                    : root.icon == "play" ? Icons.play
+                    : root.icon == "open" ? Icons.folder
+                    : root.icon == "gear" ? Icons.udm-sliders
+                    : Icons.close;
             }
         }
         if root.label != "": Text { text: root.label; color: #e7edf8; font-size: 12px; vertical-alignment: center; }
