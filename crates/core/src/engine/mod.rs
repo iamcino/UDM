@@ -14,6 +14,7 @@
 
 pub mod budget;
 pub mod proof;
+pub mod queue;
 pub mod retry;
 pub mod schedule;
 pub mod speed;
