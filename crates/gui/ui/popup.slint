@@ -1,144 +1,133 @@
-// G3 part C1: the active-downloads popup. A borderless secondary window
-// owned by state.rs; it opens ONLY from explicit choices (the tray menu
-// item or the sidebar item in the main window), never from a tray icon
-// click, and it closes on Escape, on focus loss, or when the main
-// window is raised. While open it is refreshed from the same 150 ms GUI
-// poll as everything else; closed means no updates and no timers.
-
-import { Theme } from "theme.slint";
+import { Icon, Icons } from "@cino-ui";
 import { TaskRow } from "model.slint";
-import { ActionButton, ProgressBar } from "widgets.slint";
+
+// Local vector controls keep their silhouettes sharp at fractional DPI.
+component TrayButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> primary;
+    in property <string> description: label;
+    accessible-role: button;
+    accessible-label: description;
+    callback clicked;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #ffffff14;
+    background: hit.has-hover ? #24344d : (primary ? #1c3964 : #131822);
+    animate background { duration: 120ms; }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 7px;
+        if root.icon != "": Icon {
+            width: 16px; height: 16px; color: #cbd5e1;
+            icon: root.icon == "pause" ? Icons.pause : root.icon == "play" ? Icons.play : root.icon == "open" ? Icons.folder : Icons.close;
+        }
+        if root.label != "": Text { text: root.label; color: #e7edf8; font-size: 12px; vertical-alignment: center; }
+    }
+    hit := TouchArea { clicked => { root.clicked(); } }
+}
 
 export component PopupWindow inherits Window {
     title: "UDM";
     no-frame: true;
     always-on-top: true;
-    width: 348px;
-    height: 336px;
-    background: Theme.bg;
-
+    width: min(392px, root.available-width);
+    height: min(root.available-height, 148px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 20px : 0px));
+    in property <length> available-height: 800px;
+    in property <length> available-width: 392px;
+    background: #0B0E14;
     in property <[TaskRow]> rows;
     in property <string> total-text;
     in property <string> more-text;
-    // Strings arrive as properties from Rust: the I18n global's translate
-    // callback is registered on the main window's instance only, so
-    // I18n.tr() in this window would return empty text.
     in property <string> open-label;
+    in property <string> quit-label;
     in property <string> empty-text;
+    in property <string> pause-label;
+    in property <string> resume-label;
+    in property <string> folder-label;
+    in property <string> update-text;
     callback open-main;
+    callback quit;
     callback close-popup;
     callback pause-row(float);
     callback resume-row(float);
-
-    public function grab-focus() {
-        fs.focus();
-    }
-
+    callback open-row(float);
+    public function grab-focus() { fs.focus(); }
     Rectangle {
-        width: 100%;
-        height: 100%;
-        background: Theme.bg;
+        border-radius: 14px;
         border-width: 1px;
-        border-color: Theme.border;
-        border-radius: 8px;
-
+        border-color: #ffffff14;
+        background: #0B0E14;
         fs := FocusScope {
-            width: 100%;
-            height: 100%;
             key-pressed(event) => {
-                if (event.text == Key.Escape) {
-                    root.close-popup();
-                    return accept;
-                }
+                if (event.text == Key.Escape) { root.close-popup(); return accept; }
                 return reject;
             }
-            changed has-focus => {
-                if (!self.has-focus) {
-                    root.close-popup();
-                }
-            }
-
             VerticalLayout {
-                padding: 10px;
-                spacing: 8px;
-
+                padding: 16px; spacing: 12px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle { width: 4px; height: 28px; border-radius: 2px; background: #3B82F6; }
+                    VerticalLayout {
+                        horizontal-stretch: 1; spacing: 3px;
+                        Text { text: "UDM"; color: #f1f5ff; font-size: 15px; font-weight: 700; }
+                        Text { text: root.total-text; color: #91a2bc; font-size: 11px; overflow: elide; }
+                    }
+                    TrayButton { icon: "close"; clicked => { root.close-popup(); } }
+                }
+                if root.update-text != "": Text { text: root.update-text; color: #60a5fa; font-size: 11px; }
+                Flickable {
+                    vertical-stretch: 1;
+                    content-width: self.width;
+                    content-height: max(1, root.rows.length) * 90px;
+                    VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        for row in root.rows: Rectangle {
+                            height: 82px;
+                            border-radius: 10px; border-width: 1px; border-color: #ffffff14;
+                            background: row-hit.has-hover ? #192232 : #131822;
+                            animate background { duration: 120ms; }
+                            row-hit := TouchArea { clicked => { root.open-row(row.id); } }
+                            VerticalLayout {
+                                padding: 12px; spacing: 7px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1; spacing: 5px;
+                                        Text { text: row.name; color: #e7edf8; font-size: 12px; font-weight: 600; overflow: elide; }
+                                        HorizontalLayout {
+                                            Text { text: row.speed-text; color: #60a5fa; font-family: "Consolas"; font-size: 10px; }
+                                            Text { text: row.eta-text; color: #91a2bc; font-family: "Consolas"; font-size: 10px; horizontal-alignment: right; }
+                                        }
+                                    }
+                                    if row.can-pause: TrayButton { icon: "pause"; description: root.pause-label; clicked => { root.pause-row(row.id); } }
+                                    if row.can-resume: TrayButton { icon: "play"; description: root.resume-label; clicked => { root.resume-row(row.id); } }
+                                    if row.can-open-folder: TrayButton { icon: "open"; description: root.folder-label; clicked => { root.open-row(row.id); } }
+                                }
+                                Rectangle {
+                                    height: 4px; border-radius: 2px; background: #ffffff0d;
+                                    Rectangle {
+                                        x: 0px; y: 0px;
+                                        width: parent.width * max(0, min(1, row.percent)); height: 100%; border-radius: 2px;
+                                        background: @linear-gradient(90deg, #2563eb, #60a5fa);
+                                        animate width { duration: 150ms; }
+                                    }
+                                }
+                            }
+                        }
+                        if root.rows.length == 0: Rectangle {
+                            height: 82px; border-radius: 10px; background: #131822;
+                            Text { text: root.empty-text; color: #91a2bc; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                }
+                if root.more-text != "": Text { text: root.more-text; color: #91a2bc; font-size: 11px; }
                 HorizontalLayout {
                     spacing: 8px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: root.total-text;
-                        color: Theme.text;
-                        font-size: 13px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    ActionButton {
-                        label: "\u{00d7}";
-                        compact: true;
-                        clicked => { root.close-popup(); }
-                    }
-                }
-
-                Rectangle { height: 1px; background: Theme.border; }
-
-                VerticalLayout {
-                    spacing: 6px;
-                    vertical-stretch: 1;
-                    for row in root.rows: HorizontalLayout {
-                        spacing: 8px;
-                        height: 40px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: 12px;
-                                overflow: elide;
-                            }
-                            ProgressBar {
-                                fraction: max(row.percent, 0);
-                                failed: row.state == "failed";
-                                done: row.state == "completed";
-                            }
-                        }
-                        Text {
-                            text: row.speed-text;
-                            color: Theme.text-dim;
-                            font-size: 11px;
-                            vertical-alignment: center;
-                            width: 74px;
-                            horizontal-alignment: right;
-                        }
-                        if row.can-pause: ActionButton {
-                            label: "\u{275a}\u{275a}";
-                            compact: true;
-                            clicked => { root.pause-row(row.id); }
-                        }
-                        if row.can-resume: ActionButton {
-                            label: "\u{25b6}";
-                            compact: true;
-                            clicked => { root.resume-row(row.id); }
-                        }
-                    }
-                    if root.rows.length == 0: Text {
-                        text: root.empty-text;
-                        color: Theme.text-faint;
-                        font-size: 12px;
-                    }
-                }
-
-                if root.more-text != "": Text {
-                    text: root.more-text;
-                    color: Theme.text-faint;
-                    font-size: 11px;
-                }
-
-                ActionButton {
-                    label: root.open-label;
-                    primary: true;
-                    clicked => { root.open-main(); }
+                    TrayButton { horizontal-stretch: 1; label: root.open-label; primary: true; clicked => { root.open-main(); } }
+                    TrayButton { label: root.quit-label; clicked => { root.quit(); } }
                 }
             }
         }

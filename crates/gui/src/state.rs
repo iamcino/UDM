@@ -144,6 +144,7 @@ pub struct Gui {
     /// from, captured at open time; placement clamps inside it so the
     /// popup can never straddle two monitors.
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
+    pub popup_anchor: RefCell<Option<crate::tray::ClickAnchor>>,
     /// G5-closing: the live handoff coordinator, when one is serving.
     /// Recovery rows stay read-only. The handoff dialog commits and
     /// discards through this same instance, and it does not hold the
@@ -350,6 +351,7 @@ pub fn setup(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
@@ -1069,11 +1071,11 @@ fn tray_poll(g: &Rc<Gui>) {
     for action in actions {
         tracing::info!(?action, "tray action handled");
         match action {
-            TrayAction::Show => {
-                close_popup(g);
-                show_main_window(g);
-            }
             TrayAction::ShowPopup => toggle_popup(g),
+            TrayAction::ClickPopup(anchor) => {
+                *g.popup_anchor.borrow_mut() = Some(anchor);
+                open_popup(g);
+            }
             TrayAction::ToggleShowHide => {
                 let visible = g
                     .tray
@@ -1208,15 +1210,50 @@ fn open_popup(g: &Rc<Gui>) {
                 act_verb(&g, id as u64, TaskVerb::Resume);
             }
         });
+        let gw = Rc::downgrade(g);
+        pop.on_open_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                open_task_file(&g, id as u64, true);
+            }
+        });
+        pop.on_quit(|| {
+            let _ = slint::quit_event_loop();
+        });
+        // The native focus event is authoritative; FocusScope describes
+        // keyboard focus within Slint and can change between child controls.
+        // Queue the hide to avoid re-entering the native event dispatcher.
+        use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
+        let weak = pop.as_weak();
+        pop.window().on_winit_window_event(move |_, event| {
+            if matches!(event, winit::event::WindowEvent::Focused(false)) {
+                let weak = weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(pop) = weak.upgrade() {
+                        // Ignore a queued loss from before a later tray activation.
+                        let focused = pop
+                            .window()
+                            .with_winit_window(|w| w.has_focus())
+                            .unwrap_or(false);
+                        if !focused {
+                            pop.invoke_close_popup();
+                        }
+                    }
+                });
+            }
+            EventResult::Propagate
+        });
         *g.popup.borrow_mut() = Some(pop);
     }
-    *g.popup_area.borrow_mut() = Some(crate::tray::cursor_work_area());
+    *g.popup_area.borrow_mut() = Some(crate::tray::work_area_at(
+        g.popup_anchor.borrow().map(|a| a.point),
+    ));
     refresh_popup(g);
     if let Some(pop) = g.popup.borrow().as_ref() {
         // Show first: an unrealised window reports a zero size, which
         // would anchor the popup almost entirely off-screen.
         let _ = pop.show();
         place_popup(pop, g);
+        focus_native_window(pop.window());
         pop.invoke_grab_focus();
     }
     *g.popup_open.borrow_mut() = true;
@@ -1228,6 +1265,7 @@ fn close_popup(g: &Rc<Gui>) {
     }
     *g.popup_open.borrow_mut() = false;
     *g.popup_area.borrow_mut() = None;
+    *g.popup_anchor.borrow_mut() = None;
 }
 
 /// Rebuild the popup model from the shared snapshot. Runs only while the
@@ -1245,6 +1283,36 @@ fn refresh_popup(g: &Rc<Gui>) {
         return;
     };
     pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
+    let held = g
+        .update_offered
+        .lock()
+        .map(|s| s.is_some())
+        .unwrap_or(false);
+    pop.set_update_text(SharedString::from(if held {
+        if vi {
+            "Có bản cập nhật mới"
+        } else {
+            "Update available"
+        }
+    } else {
+        ""
+    }));
+    pop.set_quit_label(SharedString::from(if vi { "Thoát" } else { "Quit" }));
+    pop.set_pause_label(SharedString::from(if vi {
+        "Tạm dừng"
+    } else {
+        "Pause"
+    }));
+    pop.set_resume_label(SharedString::from(if vi {
+        "Tiếp tục"
+    } else {
+        "Resume"
+    }));
+    pop.set_folder_label(SharedString::from(if vi {
+        "Mở thư mục"
+    } else {
+        "Open folder"
+    }));
     pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
@@ -1260,12 +1328,30 @@ fn refresh_popup(g: &Rc<Gui>) {
     } else {
         String::new()
     }));
-    let model = Rc::new(VecModel::from(rows.into_iter().take(5).collect::<Vec<_>>()));
-    pop.set_rows(ModelRc::from(model));
+    set_popup_rows(pop, rows.into_iter().take(5).collect());
     place_popup(pop, g);
 }
 
-/// Anchor the downloads popup at the bottom-right of the work area
+/// Keep the model and repeated controls alive between speed samples. Replacing
+/// the entire ModelRc every 150 ms restarts progress/hover transitions.
+pub(crate) fn set_popup_rows(pop: &crate::PopupWindow, rows: Vec<TaskRow>) {
+    let existing = pop.get_rows();
+    if let Some(model) = existing.as_any().downcast_ref::<VecModel<TaskRow>>() {
+        if model.row_count() == rows.len() {
+            for (index, row) in rows.into_iter().enumerate() {
+                if model.row_data(index).as_ref() != Some(&row) {
+                    model.set_row_data(index, row);
+                }
+            }
+        } else {
+            model.set_vec(rows);
+        }
+    } else {
+        pop.set_rows(ModelRc::new(VecModel::from(rows)));
+    }
+}
+
+/// Anchor the downloads popup beside the captured tray click in the work area
 /// captured when it was opened, clamped so the whole window stays
 /// inside that one monitor. Re-run on every refresh while open: the
 /// first show can report a size that has not settled yet, and the row
@@ -1276,13 +1362,38 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
     let Some((left, top, right, bottom)) = *g.popup_area.borrow() else {
         return;
     };
-    let size = pop.window().size();
-    let (w, h) = (size.width as i32, size.height as i32);
-    if w <= 0 || h <= 0 {
-        return;
+    let scale = pop.window().scale_factor();
+    pop.set_available_height(((bottom - top - 16).max(1) as f32) / scale);
+    pop.set_available_width(((right - left - 16).max(1) as f32) / scale);
+    // Re-apply the logical design size at the window's current monitor DPI.
+    // A move to another monitor may settle asynchronously; the next refresh
+    // repeats this with its new scale without scaling desktop coordinates.
+    let height = 148.0
+        + pop.get_rows().row_count().max(1) as f32 * 90.0
+        + if pop.get_more_text().is_empty() {
+            0.0
+        } else {
+            20.0
+        };
+    let (w, h) = crate::tray::physical_size((392.0, height), scale);
+    let (w, h) = (
+        w.min((right - left - 16).max(1)),
+        h.min((bottom - top - 16).max(1)),
+    );
+    let size = slint::PhysicalSize::new(w as u32, h as u32);
+    if pop.window().size() != size {
+        pop.window().set_size(size);
     }
-    let x = (right - w - 12).clamp(left, (right - w).max(left));
-    let y = (bottom - h - 12).clamp(top, (bottom - h).max(top));
+    let anchor = g.popup_anchor.borrow().unwrap_or(crate::tray::ClickAnchor {
+        point: (right - 24, bottom + 1),
+        icon: (right - 40, bottom, right, bottom + 32),
+    });
+    let (x, y) = crate::tray::popup_position(
+        anchor,
+        (left, top, right, bottom),
+        (w, h),
+        pop.window().scale_factor(),
+    );
     let pos = slint::PhysicalPosition::new(x, y);
     if pop.window().position() != pos {
         pop.window().set_position(pos);
@@ -4285,6 +4396,7 @@ pub(crate) fn gui_for_test_with_ui(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
