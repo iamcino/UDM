@@ -353,8 +353,10 @@ import { DetailWindow } from "detail.slint";
 export { DetailWindow }
 import { QuickAddWindow, DuplicateRow } from "quickadd.slint";
 import { DropTargetWindow } from "droptarget.slint";
+import { BatchWindow, BatchRow } from "batch.slint";
 export { QuickAddWindow, DuplicateRow }
 export { DropTargetWindow }
+export { BatchWindow, BatchRow }
 import { IconExportProof } from "icon_export_proof.slint";
 import { IconGalleryCapture } from "icon_gallery_capture.slint";
 export { IconGalleryCapture }
@@ -655,6 +657,7 @@ export component AppWindow inherits Window {
     callback set-checks-toggled(bool);
     callback set-clipboard-monitor-toggled(bool);
     callback drop-target-requested;
+    callback batch-requested;
     callback set-browser-toggled(string, bool);
     callback set-browser-hint-dismissed;
     callback update-check-clicked;
@@ -1146,6 +1149,7 @@ export component AppWindow inherits Window {
                             urls-edited => { root.add-urls-edited(); }
                             pick-dir => { root.add-pick-dir(); }
                             submitted => { root.add-submitted(); }
+                            batch-clicked => { root.batch-requested(); }
                         }
                         SettingsView {
                             width: 100%;

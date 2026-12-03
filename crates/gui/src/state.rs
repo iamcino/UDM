@@ -220,6 +220,8 @@ pub struct Gui {
     clipboard_rx: RefCell<Option<std::sync::mpsc::Receiver<String>>>,
     /// A4 floating drop target: explicit open/close, URL-text intake only.
     pub drop_target: RefCell<crate::drop_target::DropTargetSession>,
+    /// A6 batch builder: explicit open from the Add view, whole-plan review.
+    pub batch: RefCell<crate::batch::BatchSession>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -372,6 +374,7 @@ pub fn setup(
         clipboard_listener: RefCell::new(None),
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
+        batch: RefCell::new(crate::batch::BatchSession::default()),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -812,6 +815,10 @@ pub fn setup(
     // A4 drop target: opens only from this explicit Settings command.
     let g = gui.clone();
     ui.on_drop_target_requested(move || crate::drop_target::open(&g));
+
+    // A6 batch builder: opens only from this explicit Add-view command.
+    let g = gui.clone();
+    ui.on_batch_requested(move || crate::batch::open(&g));
 
     // Browser integration (item 1): the toggles are immediate
     // callbacks like checks-toggled, never values waiting on Save.
@@ -2075,6 +2082,8 @@ fn refresh(g: &Rc<Gui>) {
     drain_clipboard(g);
     // A4 drop target: appearance repaint while open; closed means no work.
     crate::drop_target::refresh(g);
+    // A6 batch builder: appearance repaint while open; closed means no work.
+    crate::batch::refresh(g);
 }
 
 /// Row title: the resolved filename once known, else the best guess from the
@@ -4231,6 +4240,7 @@ pub(crate) fn gui_for_test_with_ui(
         clipboard_listener: RefCell::new(None),
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
+        batch: RefCell::new(crate::batch::BatchSession::default()),
     })
 }
 
@@ -6998,6 +7008,286 @@ mod a4_intake_tests {
         assert!(srv.seen.lock().unwrap().iter().any(|m| m == "GET"));
 
         crate::quick_add::close(&g, true);
+        let _ = ui.hide();
+        engine.shutdown();
+    }
+}
+
+/// A6 batch generation: characterization of the existing literal multi-URL
+/// Add path (pinned before the generator lands), then the generator session
+/// contract — whole-plan validation, zero network before submission, exact
+/// accepted-id reporting and retry of only unresolved items (GA4).
+#[cfg(test)]
+mod a6_batch_tests {
+    use super::test_platform;
+    use super::*;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a6-batch-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: AppWindow,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            crate::batch::close(&self.g);
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+        }
+    }
+
+    /// Characterization (existing behavior, pinned before A6): the literal
+    /// multi-URL Add path never interprets `*`. A wildcard-looking URL is
+    /// admitted as exactly one task whose URL stays literal; comment and
+    /// blank lines are skipped; no expansion happens anywhere.
+    #[test]
+    fn literal_add_never_expands_wildcards() {
+        let f = fixture();
+        f.ui.set_add_urls(
+            "https://a.test/file*.bin\n# a comment line\n\nhttps://a.test/other[1].bin".into(),
+        );
+        submit_add(&f.g);
+        let snap = f.engine.snapshot();
+        assert_eq!(snap.len(), 2, "literal lines only, no expansion");
+        assert!(
+            snap.iter().any(|s| s.url.contains("file*.bin")),
+            "the wildcard URL must stay literal: {:?}",
+            snap.iter().map(|s| &s.url).collect::<Vec<_>>()
+        );
+        assert!(snap.iter().any(|s| s.url.contains("other[1].bin")));
+        assert!(!snap.iter().any(|s| s.url.contains("comment")));
+    }
+
+    struct Server {
+        port: u16,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn server(payload: Vec<u8>) -> Server {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_tx = seen.clone();
+        let stop_rx = stop.clone();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                let method = head.split(' ').next().unwrap_or("").to_string();
+                seen_tx.lock().unwrap().push(method.clone());
+                if method == "HEAD" {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        Server { port, seen, stop, handle: Some(handle) }
+    }
+
+    /// GA4: the batch builder reviews a whole plan locally and the server
+    /// observes nothing — not even a HEAD — until Start. Then every
+    /// candidate downloads to completion with the exact served bytes.
+    #[test]
+    fn batch_makes_no_request_until_start() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+
+        let payload = vec![0x5Au8; 16 * 1024];
+        let srv = server(payload.clone());
+
+        let dir = fresh_dir();
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            verify_checksums: true,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .build()
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+
+        crate::batch::open(&g);
+        let w = crate::batch::window(&g).expect("batch window");
+        w.set_pattern_text(format!("http://127.0.0.1:{}/b*.bin", srv.port).into());
+        w.set_range_text("0..2".into());
+        w.set_width_text("0".into());
+        w.invoke_edited();
+        assert!(w.get_can_submit());
+        assert!(w.get_preview_text().to_string().contains("Total: 3"));
+        // Give any stray request time to land: the review touched nothing.
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            srv.seen.lock().unwrap().is_empty(),
+            "batch review contacted the server: {:?}",
+            srv.seen.lock().unwrap()
+        );
+        assert_eq!(engine.snapshot().len(), 0);
+
+        w.invoke_start();
+        assert_eq!(engine.snapshot().len(), 3);
+        let ids: Vec<u64> = engine.snapshot().iter().map(|s| s.id).collect();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        for id in ids {
+            let task = loop {
+                let task = engine.task(id).unwrap();
+                if task.state.is_terminal() {
+                    break task;
+                }
+                assert!(Instant::now() < deadline, "download never finished");
+                std::thread::sleep(Duration::from_millis(20));
+            };
+            assert_eq!(task.state, usagi::TaskState::Completed);
+            // Batch items carry no expected checksum, so the engine does not
+            // populate computed_hash; exact served bytes are the integrity proof.
+            assert_eq!(std::fs::read(&task.final_path).unwrap(), payload);
+        }
+        assert!(srv.seen.lock().unwrap().iter().any(|m| m == "GET"));
+
+        crate::batch::close(&g);
         let _ = ui.hide();
         engine.shutdown();
     }

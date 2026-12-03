@@ -18,6 +18,7 @@ export component AddView inherits Rectangle {
     callback submitted;
     callback dir-edited;
     callback urls-edited;
+    callback batch-clicked;
 
     // TextField/TextEdit have no `edited` callback in this Slint version:
     // a changed-handler on the bound property is the change signal. Program
@@ -39,7 +40,18 @@ export component AddView inherits Rectangle {
         padding: Theme.pad;
         spacing: 12px;
 
-        SectionTitle { label: I18n.tr("URLS - ONE PER LINE"); }
+        HorizontalLayout {
+            spacing: 8px;
+            SectionTitle {
+                horizontal-stretch: 1;
+                label: I18n.tr("URLS - ONE PER LINE");
+            }
+            ActionButton {
+                label: I18n.tr("Batch generator...");
+                compact: true;
+                clicked => { root.batch-clicked(); }
+            }
+        }
 
         Rectangle {
             vertical-stretch: 1;
