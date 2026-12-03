@@ -51,6 +51,9 @@ pub struct QueueMeta {
     pub id: QueueId,
     pub name: String,
     pub cap: QueueCap,
+    /// Admission gate. Stop closes this BEFORE pausing active tasks, so no
+    /// task can slip into a slot during the stop.
+    pub admitting: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -170,6 +173,19 @@ impl QueueTable {
         Ok(())
     }
 
+    /// Closes admission durably. Returns the members the caller may then
+    /// pause; it does not decide ownership, and it never touches unrelated
+    /// tasks or re-eligibles a user-paused one.
+    pub fn close_admission(&mut self, id: QueueId) -> Result<Vec<TaskId>, QueueError> {
+        self.meta_mut(id)?.admitting = false;
+        Ok(self.members(id).to_vec())
+    }
+
+    pub fn open_admission(&mut self, id: QueueId) -> Result<(), QueueError> {
+        self.meta_mut(id)?.admitting = true;
+        Ok(())
+    }
+
     /// Removes metadata and membership only. The caller applies the
     /// disposition to real tasks; no file is touched here.
     pub fn delete(
@@ -286,6 +302,7 @@ impl QueueTable {
                 id,
                 name: name.to_string(),
                 cap,
+                admitting: true,
             },
         );
         self.queue_order.push(id);
@@ -565,6 +582,15 @@ mod tests {
         assert_eq!(t.rename(ghost, "x"), Err(QueueError::UnknownQueue(ghost)));
         assert_eq!(t.members(ghost), &[]);
         assert_eq!(t.ordinal(main, TaskId(1)), None);
+        assert_eq!(
+            t.close_admission(ghost),
+            Err(QueueError::UnknownQueue(ghost))
+        );
+        assert_eq!(
+            t.open_admission(ghost),
+            Err(QueueError::UnknownQueue(ghost))
+        );
+        assert!(t.meta(main).unwrap().admitting, "a new queue starts open");
     }
 
     #[test]

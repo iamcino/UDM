@@ -12,6 +12,7 @@
 //!   [`TaskCell`], which the UI reads with [`Engine::snapshot`] - no callbacks
 //!   crossing into the UI thread except [`Event`]s.
 
+pub mod admission;
 pub mod budget;
 pub mod proof;
 pub mod queue;
