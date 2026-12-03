@@ -96,6 +96,9 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
     cell.record.write().transport_summary = crate::store::records::TransportSummary::Unknown;
     cell.uses_family_paths.store(false, Ordering::Release);
     cell.lanes.start_run(ctx.generation);
+    // B3: register the run generation once per run so a policy enabled mid-run
+    // can hand out a context. Preserves scope buckets: retries mint no burst.
+    ctx.state.budget.begin_run(id, ctx.generation);
 
     loop {
         if token.is_cancelled() {
@@ -1176,6 +1179,93 @@ impl AsyncSeek for FaultFile {
     }
 }
 
+/// B3 enabled-path payload adapter (DEC5). The raw transport wait stays under
+/// the existing stall timeout; the budget wait sits outside it, so a
+/// limit-induced sleep is never mistaken for a stalled origin and never spends
+/// retry allowance. Holds at most one pending transport chunk: no read-ahead.
+struct BudgetedPayload {
+    ctx: crate::engine::budget::BudgetContext,
+    /// One upstream chunk and the offset already published from it.
+    pending: Option<(bytes::Bytes, usize)>,
+    /// Revocation is a terminal like cancel, not like EOF: the caller still
+    /// owns unflushed bytes, so it must not take the EOF flush path.
+    revoked: bool,
+}
+
+impl BudgetedPayload {
+    fn new(ctx: crate::engine::budget::BudgetContext) -> Self {
+        BudgetedPayload {
+            ctx,
+            pending: None,
+            revoked: false,
+        }
+    }
+
+    /// Next payload slice, `None` at EOF or revocation. A policy wait never
+    /// surfaces as a fake empty chunk.
+    async fn next(
+        &mut self,
+        body: &mut crate::net::stack::Body,
+        token: &CancellationToken,
+        stall: Duration,
+    ) -> Result<Option<bytes::Bytes>> {
+        loop {
+            if let Some((chunk, off)) = self.pending.take() {
+                if !self.ctx.is_active() {
+                    // Live disable: hand back the rest of this chunk with no
+                    // further throttling. Upstream boundaries already split
+                    // while enabled are not reconstructed.
+                    return Ok(Some(chunk.slice(off..)));
+                }
+                let remain = chunk.len() - off;
+                let want = remain.min(crate::engine::budget::READ_QUANTUM as usize);
+                let started = tokio::time::Instant::now();
+                let permit = match self.ctx.request(want as u64, token).await {
+                    Ok(permit) => permit,
+                    // Revocation exits exactly like the raw loop's cancel arm.
+                    Err(Error::Cancelled) => {
+                        self.revoked = true;
+                        return Ok(None);
+                    }
+                    Err(e) => return Err(e),
+                };
+                self.ctx.note_throttle_wait(started.elapsed());
+                if token.is_cancelled() {
+                    self.revoked = true;
+                    return Ok(None);
+                }
+                // The service grants at most `want`, so the whole permit is
+                // publishable. Commit synchronously and publish with no await
+                // between; any remainder stays pending for the next turn.
+                let len = permit.len;
+                let out = chunk.slice(off..off + len);
+                permit.commit();
+                if off + len < chunk.len() {
+                    self.pending = Some((chunk, off + len));
+                }
+                return Ok(Some(out));
+            }
+            // No budget credit is reserved across this network wait.
+            let chunk = tokio::select! {
+                biased;
+                _ = token.cancelled() => {
+                    self.revoked = true;
+                    return Ok(None);
+                }
+                chunk = tokio::time::timeout(stall, body.chunk()) => chunk
+                    .map_err(|_| Error::Stall {
+                        secs: stall.as_secs(),
+                    })??,
+            };
+            match chunk {
+                None => return Ok(None),
+                Some(c) if c.is_empty() => continue,
+                Some(c) => self.pending = Some((c, 0)),
+            }
+        }
+    }
+}
+
 async fn run_segment(
     ctx: Arc<RunCtx>,
     cell: Arc<TaskCell>,
@@ -1294,22 +1384,48 @@ async fn run_segment(
     let mut network_eof = false;
     let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
 
+    // B3 (DEC5): `None` runs the original raw read loop with no service
+    // interaction. The only hot-path addition is the policy-presence branch.
+    let mut budgeted: Option<BudgetedPayload> = None;
+
     loop {
         if token.is_cancelled() {
             break;
+        }
+        if budgeted.is_none() && ctx.state.budget.is_active() {
+            budgeted = ctx
+                .state
+                .budget
+                .context_for(cell.id, ctx.generation)
+                .map(BudgetedPayload::new);
         }
         // Only the network read races revocation (F1). File writes below are
         // never raced or dropped mid-flight: a write that was submitted is
         // awaited to completion, so draining a revoked run leaves no unknown
         // write behind it.
-        let chunk = tokio::select! {
-            biased;
-            _ = token.cancelled() => break,
-            chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
-                .map_err(|_| Error::Stall {
-                    secs: stall.as_secs(),
-                })??,
+        let mut bypass = false;
+        let chunk = match budgeted.as_mut() {
+            None => tokio::select! {
+                biased;
+                _ = token.cancelled() => break,
+                chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
+                    .map_err(|_| Error::Stall {
+                        secs: stall.as_secs(),
+                    })??,
+            },
+            Some(payload) => {
+                let out = payload.next(&mut opened.body, &token, stall).await?;
+                if payload.revoked {
+                    break;
+                }
+                // Pending bytes are drained above; from here the raw loop runs.
+                bypass = !ctx.state.budget.is_active();
+                out
+            }
         };
+        if bypass {
+            budgeted = None;
+        }
         let Some(chunk) = chunk else {
             network_eof = true;
             break;

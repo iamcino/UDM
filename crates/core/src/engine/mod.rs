@@ -1627,6 +1627,11 @@ impl Engine {
         self.state.net.clone()
     }
 
+    /// B3 byte-budget owner shared by GUI/CLI/queues/transports (DEC5).
+    pub fn budget(&self) -> Arc<budget::PayloadBudgetService> {
+        self.state.budget.clone()
+    }
+
     /// Build an HTTP/3 pool on this engine's runtime and install it.
     ///
     /// [`EngineBuilder::build`] still calls [`NetStack::new`], which calls
@@ -2654,6 +2659,7 @@ fn reap_removals(state: &Arc<SharedState>) {
             remove_file_quietly(state, &final_path);
         }
         state.cells.write().remove(&id);
+        state.budget.retire_task(id);
         state.order.write().retain(|x| *x != id);
         state.pending_removals.lock().remove(&id);
         state.emit(Event::TaskRemoved { id });
