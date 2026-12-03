@@ -71,9 +71,12 @@ impl FailureClass {
                 _ if err.is_retryable() => Self::Transport,
                 _ => Self::Permanent,
             },
-            E::Connect(_) | E::Dns(_) | E::Stall { .. } | E::Timeout { .. } | E::Http3(_) => {
-                Self::Transport
-            }
+            E::Connect(_)
+            | E::Dns(_)
+            | E::Stall { .. }
+            | E::Timeout { .. }
+            | E::BudgetClientReopen
+            | E::Http3(_) => Self::Transport,
             _ => Self::Permanent,
         }
     }

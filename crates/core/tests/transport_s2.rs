@@ -166,6 +166,7 @@ async fn a1_a7_a8_s2_mixed_success_keeps_v6_and_frozen_endpoint() {
                     .with_range(0, Some(0))
                     .with_if_range(Some(ETAG.into())),
                 TransportPref::Auto,
+                false,
             )
             .await
             .unwrap();
@@ -294,6 +295,7 @@ async fn a6_s2_relative_redirect_uses_logical_base_on_every_hop() {
             .open(
                 &RequestSpec::get(&url).with_range(0, Some(0)),
                 TransportPref::Auto,
+                false,
             )
             .await
             .unwrap();

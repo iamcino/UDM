@@ -703,7 +703,9 @@ async fn transfer(
                 }
                 paths.clone()
             } else {
-                ctx.state.net.family_paths(&plan.request_url, plan.pref)?
+                ctx.state
+                    .net
+                    .family_paths(&plan.request_url, plan.pref, false)?
             };
             // Conditional small range probes admit no coverage. All headers,
             // bound and actual peers are checked before any writer is granted.
@@ -715,7 +717,7 @@ async fn transfer(
                     .with_family_route(Some(route.clone()));
                 let response = tokio::select! {
                     _ = token.cancelled() => return Ok(Outcome::Stopped),
-                    result = ctx.state.net.open(&spec, plan.pref) => result,
+                    result = ctx.state.net.open(&spec, plan.pref, false) => result,
                 };
                 match response {
                     Ok(mut opened) => {
@@ -767,7 +769,23 @@ async fn transfer(
                 }
             }
             if admitted {
-                plan.family_paths = Some(paths);
+                // Control probes above always use the guarded routes. Select
+                // unguarded payload routes only after admission and only when
+                // this task actually has an applicable budget.
+                let payload_paths = if applicable_budget(ctx, cell).is_some() {
+                    if experiment.is_some() {
+                        ctx.state
+                            .net
+                            .build_h2_experiment_paths(paths.0[0].family, true)?
+                    } else {
+                        ctx.state
+                            .net
+                            .family_paths(&plan.request_url, plan.pref, true)?
+                    }
+                } else {
+                    paths
+                };
+                plan.family_paths = Some(payload_paths);
             }
         } else {
             ctx.state.log(
@@ -786,7 +804,7 @@ async fn transfer(
     }
     if plan.family_paths.is_some() {
         cell.uses_family_paths.store(true, Ordering::Release);
-        return transfer_families(ctx, cell, &plan, token).await;
+        return transfer_families(ctx, cell, &plan, token, experiment.is_some()).await;
     }
     let plan = &plan;
     *cell.segment_retry.lock() = None;
@@ -872,6 +890,7 @@ async fn transfer(
                 | Error::Connect(_)
                 | Error::Dns(_)
                 | Error::Http3(_)
+                | Error::BudgetClientReopen
         );
         let give_up = abort
             || token.is_cancelled()
@@ -941,11 +960,12 @@ async fn transfer_families(
     cell: &Arc<TaskCell>,
     plan: &Plan,
     token: &CancellationToken,
+    h2_experiment: bool,
 ) -> Result<Outcome> {
     use std::collections::VecDeque;
-    let paths = plan
+    let mut paths = plan
         .family_paths
-        .as_ref()
+        .clone()
         .ok_or_else(|| Error::Other("missing family paths".into()))?;
     let count = cell.segments.read().len();
     let mut queue: VecDeque<_> = (0..count).collect();
@@ -993,6 +1013,7 @@ async fn transfer_families(
                 cell.lanes
                     .allocation(ctx.generation, index, epoch, "joined", done);
                 if let Err(error) = result {
+                    let budget_reopen = matches!(error, Error::BudgetClientReopen);
                     // Storage and representation failures are never route loss.
                     let route_loss = matches!(
                         error,
@@ -1002,17 +1023,43 @@ async fn transfer_families(
                             | Error::Stall { .. }
                             | Error::Http3(_)
                     );
-                    if route_loss && alive[1 - family] && failure.is_none() && !token.is_cancelled()
+                    if (budget_reopen || (route_loss && alive[1 - family]))
+                        && failure.is_none()
+                        && !token.is_cancelled()
                     {
-                        alive[family] = false;
-                        if let Some(gate) =
-                            cell.proof_gate(crate::engine::proof::ProofPoint::BeforeReclaim)
-                        {
-                            gate.wait_async(index as u64).await;
+                        if budget_reopen {
+                            // A policy transition is not a dead family. Rebuild
+                            // the same routes without reqwest's read guard and
+                            // requeue this range after the old writer has joined.
+                            let rebuilt = if h2_experiment {
+                                ctx.state.net.build_h2_experiment_paths(
+                                    paths.0[family].family,
+                                    true,
+                                )
+                            } else {
+                                ctx.state.net.family_paths(
+                                    &plan.request_url,
+                                    plan.pref,
+                                    true,
+                                )
+                            };
+                            match rebuilt {
+                                Ok(next) => paths = next,
+                                Err(e) => failure = Some(e),
+                            }
+                        } else {
+                            alive[family] = false;
                         }
-                        match ctx.state.reclaim_range(cell, ctx.generation, index) {
-                            Ok(_) => queue.push_front(index),
-                            Err(e) => failure = Some(e),
+                        if failure.is_none() {
+                            if let Some(gate) =
+                                cell.proof_gate(crate::engine::proof::ProofPoint::BeforeReclaim)
+                            {
+                                gate.wait_async(index as u64).await;
+                            }
+                            match ctx.state.reclaim_range(cell, ctx.generation, index) {
+                                Ok(_) => queue.push_front(index),
+                                Err(e) => failure = Some(e),
+                            }
                         }
                     } else if failure.is_none() {
                         failure = Some(error);
@@ -1266,6 +1313,19 @@ impl BudgetedPayload {
     }
 }
 
+/// Return a context only when a cap applies to this task, not merely because
+/// an unrelated task has enabled some other scope. This distinction keeps the
+/// continuously-disabled path guarded and prevents pointless segment reopens.
+fn applicable_budget(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+) -> Option<crate::engine::budget::BudgetContext> {
+    if !ctx.state.budget.is_active() {
+        return None;
+    }
+    ctx.state.budget.context_for(cell.id, ctx.generation)
+}
+
 async fn run_segment(
     ctx: Arc<RunCtx>,
     cell: Arc<TaskCell>,
@@ -1319,6 +1379,7 @@ async fn run_segment(
         .await
         .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
+    let initial_budget = applicable_budget(&ctx, &cell);
     let spec = RequestSpec::get(&plan.request_url)
         .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
         .with_if_range(plan.if_range.clone())
@@ -1329,7 +1390,15 @@ async fn run_segment(
     let mut opened = tokio::select! {
         biased;
         _ = token.cancelled() => return Ok(()),
-        opened = ctx.state.net.open_observed(&spec, plan.pref, &cell.lanes, cell.id, ctx.generation, index) => opened?,
+        opened = ctx.state.net.open_observed(
+            &spec,
+            plan.pref,
+            &cell.lanes,
+            cell.id,
+            ctx.generation,
+            index,
+            initial_budget.is_some(),
+        ) => opened?,
     };
     let active_request = ActiveRequest::new(&cell);
 
@@ -1386,18 +1455,27 @@ async fn run_segment(
 
     // B3 (DEC5): `None` runs the original raw read loop with no service
     // interaction. The only hot-path addition is the policy-presence branch.
+    // Re-evaluate after the response arrives: the policy may have changed
+    // during open, and a family route planned earlier may still be guarded.
+    // The loop below reopens that actual guarded response before attaching.
     let mut budgeted: Option<BudgetedPayload> = None;
 
     loop {
         if token.is_cancelled() {
             break;
         }
-        if budgeted.is_none() && ctx.state.budget.is_active() {
-            budgeted = ctx
-                .state
-                .budget
-                .context_for(cell.id, ctx.generation)
-                .map(BudgetedPayload::new);
+        if budgeted.is_none() {
+            if let Some(next) = applicable_budget(&ctx, &cell) {
+                if opened.h12_read_timeout {
+                    // This response was opened before the cap appeared. Its
+                    // reqwest read guard would count the first credit wait as
+                    // silence, so let the existing segment supervisor reopen
+                    // from the committed offset on the unguarded client.
+                    opened.body.end_network();
+                    return Err(Error::BudgetClientReopen);
+                }
+                budgeted = Some(BudgetedPayload::new(next));
+            }
         }
         // Only the network read races revocation (F1). File writes below are
         // never raced or dropped mid-flight: a write that was submitted is
