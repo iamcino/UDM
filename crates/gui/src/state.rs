@@ -211,6 +211,15 @@ pub struct Gui {
     /// columns. refresh() applies `sort` to the display vector, never to
     /// engine admission order; widths/visibility are pushed to the Slint view.
     pub ui_prefs: RefCell<UiPreferences>,
+    /// A4 clipboard intake: the opt-in monitor (bounded in-memory dedup keys
+    /// only, never raw clipboard text), the Windows listener handle and the
+    /// channel refresh drains. Session state; the durable opt-in lives in the
+    /// store's additive intake key. Off by default; reads only after enable.
+    pub clipboard: RefCell<crate::parity::clipboard::ClipboardMonitor>,
+    clipboard_listener: RefCell<Option<crate::parity::clipboard::native::Listener>>,
+    clipboard_rx: RefCell<Option<std::sync::mpsc::Receiver<String>>>,
+    /// A4 floating drop target: explicit open/close, URL-text intake only.
+    pub drop_target: RefCell<crate::drop_target::DropTargetSession>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -359,6 +368,10 @@ pub fn setup(
                 .unwrap_or_else(Instant::now),
         ),
         ui_prefs: RefCell::new(initial_ui_prefs(&engine)),
+        clipboard: RefCell::new(crate::parity::clipboard::ClipboardMonitor::default()),
+        clipboard_listener: RefCell::new(None),
+        clipboard_rx: RefCell::new(None),
+        drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -370,6 +383,7 @@ pub fn setup(
     push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
     push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
+    init_clipboard(&gui);
 
     // The update offer is session state in the Yeager model: a check
     // stores nothing and no candidate is held on disk between sessions,
@@ -789,6 +803,15 @@ pub fn setup(
     // path that swaps anything.
     let g = gui.clone();
     ui.on_set_checks_toggled(move |enabled| set_update_checks(&g, enabled));
+
+    // A4 clipboard monitoring is an immediate opt-in like checks-toggled:
+    // it arms intake and persists the choice, never waiting on Save.
+    let g = gui.clone();
+    ui.on_set_clipboard_monitor_toggled(move |enabled| set_clipboard_monitor(&g, enabled));
+
+    // A4 drop target: opens only from this explicit Settings command.
+    let g = gui.clone();
+    ui.on_drop_target_requested(move || crate::drop_target::open(&g));
 
     // Browser integration (item 1): the toggles are immediate
     // callbacks like checks-toggled, never values waiting on Save.
@@ -2047,6 +2070,11 @@ fn refresh(g: &Rc<Gui>) {
     // A5 quick-add: drains the probe reply and repaints. Never moves or
     // focuses the dialog.
     crate::quick_add::sync(g);
+    // A4 clipboard intake: drain listener texts through the opt-in monitor.
+    // Opens the reviewed draft / batch preview only; never probes or downloads.
+    drain_clipboard(g);
+    // A4 drop target: appearance repaint while open; closed means no work.
+    crate::drop_target::refresh(g);
 }
 
 /// Row title: the resolved filename once known, else the best guess from the
@@ -3161,6 +3189,120 @@ fn set_update_checks(g: &Rc<Gui>, enabled: bool) {
     }
 }
 
+// ------------------------------------------------- clipboard intake (A4)
+
+/// Start or stop the Windows clipboard listener to match the opt-in. On a
+/// listener-start failure monitoring reverts to off (the checkbox follows),
+/// so the app never claims to watch a clipboard it cannot read. Stopping
+/// unregisters the listener and drops the channel; the monitor's ephemeral
+/// dedup keys are cleared by `set_enabled(false)`.
+fn apply_clipboard_listener(g: &Rc<Gui>, enabled: bool) {
+    if enabled {
+        if g.clipboard_listener.borrow().is_none() {
+            match crate::parity::clipboard::native::Listener::start() {
+                Some((listener, rx)) => {
+                    *g.clipboard_listener.borrow_mut() = Some(listener);
+                    *g.clipboard_rx.borrow_mut() = Some(rx);
+                }
+                None => {
+                    tracing::warn!("clipboard listener could not start; monitoring stays off");
+                    g.clipboard.borrow_mut().set_enabled(false);
+                    if let Some(ui) = g.ui.upgrade() {
+                        ui.set_set_clipboard_monitor(false);
+                    }
+                }
+            }
+        }
+    } else {
+        let taken = g.clipboard_listener.borrow_mut().take();
+        if let Some(mut listener) = taken {
+            listener.stop();
+        }
+        *g.clipboard_rx.borrow_mut() = None;
+    }
+}
+
+/// The Settings opt-in toggle. Persists the durable choice in the store's
+/// additive intake key, starts/stops the listener and discloses the state.
+/// GA4: enabling only arms intake; no probe or download happens here.
+pub fn set_clipboard_monitor(g: &Rc<Gui>, enabled: bool) {
+    g.clipboard.borrow_mut().set_enabled(enabled);
+    apply_clipboard_listener(g, enabled);
+    let actual = g.clipboard.borrow().is_enabled();
+    let prefs = usagi::store::IntakePreferences {
+        clipboard_monitor: actual,
+    };
+    if let Err(e) = g.engine.store().save_intake_preferences(&prefs) {
+        tracing::warn!(error = %e, "cannot persist intake preferences");
+    }
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_set_clipboard_monitor(actual);
+    }
+    toast(
+        g,
+        if actual {
+            "clipboard monitoring on"
+        } else {
+            "clipboard monitoring off"
+        }
+        .into(),
+        false,
+    );
+}
+
+/// Apply the persisted opt-in at startup. A store with no intake key (or one
+/// upgraded from an older schema) defaults off, so a restart while off stays
+/// off and never reads the clipboard.
+fn init_clipboard(g: &Rc<Gui>) {
+    let saved = g
+        .engine
+        .store()
+        .load_intake_preferences()
+        .ok()
+        .flatten()
+        .map(|p| p.clipboard_monitor)
+        .unwrap_or(false);
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_set_clipboard_monitor(saved);
+    }
+    if saved {
+        g.clipboard.borrow_mut().set_enabled(true);
+        apply_clipboard_listener(g, true);
+    }
+}
+
+/// Refresh path: drain clipboard texts the listener forwarded and run them
+/// through the opt-in monitor. One eligible URL opens the reviewed draft; a
+/// list opens the explicit batch preview. Rejected text is dropped, never
+/// logged or stored. Nothing here touches the network (GA4).
+fn drain_clipboard(g: &Rc<Gui>) {
+    if !g.clipboard.borrow().is_enabled() {
+        return;
+    }
+    let mut texts = Vec::new();
+    {
+        let rx = g.clipboard_rx.borrow();
+        let Some(rx) = rx.as_ref() else { return };
+        while let Ok(text) = rx.try_recv() {
+            texts.push(text);
+        }
+    }
+    for text in texts {
+        let intake = g.clipboard.borrow_mut().ingest(&text);
+        if let crate::parity::clipboard::Intake::Urls(urls) = intake {
+            match crate::parity::clipboard::route(urls) {
+                Some(crate::parity::clipboard::Route::Draft(url)) => {
+                    crate::quick_add::open_with_url(g, &url)
+                }
+                Some(crate::parity::clipboard::Route::Batch(list)) => {
+                    crate::quick_add::open_batch(g, &list)
+                }
+                None => {}
+            }
+        }
+    }
+}
+
 // ------------------------------------------------- browser integration (items 1-3)
 
 /// Push the browser rows' live state into the Settings view (item 2):
@@ -3750,6 +3892,8 @@ fn pick_into(g: &Rc<Gui>, add_form: bool) {
 
 fn copy_task_url(g: &Rc<Gui>, id: u64) {
     let Some(s) = g.engine.task(id) else { return };
+    // A4: suppress our own copy-out so the listener does not prompt on it.
+    g.clipboard.borrow_mut().note_self_copy(&s.url);
     copy_to_clipboard(&s.url);
     toast(g, "URL copied to clipboard".into(), false);
 }
@@ -4083,6 +4227,10 @@ pub(crate) fn gui_for_test_with_ui(
                 .unwrap_or_else(Instant::now),
         ),
         ui_prefs: RefCell::new(initial_ui_prefs(&engine)),
+        clipboard: RefCell::new(crate::parity::clipboard::ClipboardMonitor::default()),
+        clipboard_listener: RefCell::new(None),
+        clipboard_rx: RefCell::new(None),
+        drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
     })
 }
 
@@ -6429,5 +6577,428 @@ mod toolbar_tests {
         let both_done = strip_enablement(&states(&[TaskState::Completed, TaskState::Completed]));
         assert!(both_done.remove);
         assert!(!both_done.open_file && !both_done.open_folder && !both_done.copy_url);
+    }
+}
+
+/// A4 clipboard intake wiring: opt-in persistence, listener lifecycle,
+/// drain routing into the reviewed draft/batch, self-copy suppression and
+/// GA4 (the server observes nothing until Start). Render evidence for the
+/// new surfaces lives in drop_target::a4_render_tests.
+#[cfg(test)]
+mod a4_intake_tests {
+    use super::test_platform;
+    use super::*;
+    use crate::parity::clipboard::Intake;
+
+    struct Dir {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn fresh_dir() -> Dir {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-a4-intake-{}-{}-{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        Dir { root }
+    }
+
+    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        usagi::EngineBuilder::new()
+            .paths(usagi::Paths {
+                root: root.to_path_buf(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs").join("test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.to_path_buf()),
+            })
+            .idle(true)
+            .worker_threads(2)
+            .build()
+            .expect("idle engine")
+    }
+
+    struct Fixture {
+        _dir: Dir,
+        engine: Arc<usagi::Engine>,
+        g: Rc<Gui>,
+        ui: AppWindow,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            set_clipboard_monitor(&self.g, false);
+            crate::quick_add::close(&self.g, true);
+            let _ = self.ui.hide();
+            self.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> Fixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        let dir = fresh_dir();
+        let engine = Arc::new(idle_engine(&dir.root));
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+        }
+    }
+
+    /// Enable the monitor with a test-owned channel standing in for the
+    /// Windows listener, so drain can be fed deterministic text.
+    fn arm_channel(g: &Rc<Gui>) -> std::sync::mpsc::Sender<String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        g.clipboard.borrow_mut().set_enabled(true);
+        *g.clipboard_rx.borrow_mut() = Some(rx);
+        tx
+    }
+
+    #[test]
+    fn fresh_defaults_off_and_restart_while_off_stays_off() {
+        let f = fixture();
+        assert!(!f.g.clipboard.borrow().is_enabled());
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(!f.ui.get_set_clipboard_monitor());
+        assert_eq!(f.engine.store().load_intake_preferences().unwrap(), None);
+        // The startup path on a store that never saved the key stays off.
+        init_clipboard(&f.g);
+        assert!(!f.g.clipboard.borrow().is_enabled());
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(!f.ui.get_set_clipboard_monitor());
+    }
+
+    #[test]
+    fn opt_in_persists_and_listener_follows_the_toggle() {
+        let f = fixture();
+        set_clipboard_monitor(&f.g, true);
+        #[cfg(windows)]
+        {
+            assert!(f.g.clipboard.borrow().is_enabled());
+            assert!(f.g.clipboard_listener.borrow().is_some());
+            assert!(f.ui.get_set_clipboard_monitor());
+            assert_eq!(
+                f.engine.store().load_intake_preferences().unwrap(),
+                Some(usagi::store::IntakePreferences {
+                    clipboard_monitor: true
+                })
+            );
+        }
+        #[cfg(not(windows))]
+        {
+            // No listener surface exists: the toggle honestly reverts to off
+            // rather than claiming to watch a clipboard it cannot read.
+            assert!(!f.g.clipboard.borrow().is_enabled());
+            assert!(!f.ui.get_set_clipboard_monitor());
+        }
+        set_clipboard_monitor(&f.g, false);
+        assert!(!f.g.clipboard.borrow().is_enabled());
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(f.g.clipboard_rx.borrow().is_none());
+        assert!(!f.ui.get_set_clipboard_monitor());
+        assert_eq!(
+            f.engine.store().load_intake_preferences().unwrap(),
+            Some(usagi::store::IntakePreferences {
+                clipboard_monitor: false
+            })
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn restart_while_on_restores_the_watch() {
+        let f = fixture();
+        set_clipboard_monitor(&f.g, true);
+        // A second Gui over the same store stands in for an app restart.
+        let g2 = gui_for_test_with_ui(f.engine.clone(), None, f.ui.as_weak());
+        init_clipboard(&g2);
+        assert!(g2.clipboard.borrow().is_enabled());
+        assert!(g2.clipboard_listener.borrow().is_some());
+        assert!(f.ui.get_set_clipboard_monitor());
+        set_clipboard_monitor(&g2, false);
+        set_clipboard_monitor(&f.g, false);
+    }
+
+    #[test]
+    fn drain_routes_single_to_draft_and_list_to_batch() {
+        let f = fixture();
+        let tx = arm_channel(&f.g);
+        tx.send("https://a.test/x.bin".into()).unwrap();
+        drain_clipboard(&f.g);
+        assert!(f.g.quick_add.borrow().is_open());
+        let w = crate::quick_add::window(&f.g).expect("draft window");
+        assert_eq!(w.get_url_text().as_str(), "https://a.test/x.bin");
+        assert_eq!(f.engine.snapshot().len(), 0, "intake admitted a task");
+        crate::quick_add::close(&f.g, true);
+
+        tx.send("https://a.test/y.bin\nhttps://a.test/z.bin".into())
+            .unwrap();
+        drain_clipboard(&f.g);
+        assert!(!f.g.quick_add.borrow().is_open());
+        assert_eq!(f.ui.get_view(), 1, "list must open the batch preview");
+        let add = f.ui.get_add_urls().to_string();
+        assert!(add.contains("https://a.test/y.bin"));
+        assert!(add.contains("https://a.test/z.bin"));
+        assert_eq!(f.engine.snapshot().len(), 0);
+    }
+
+    #[test]
+    fn self_copy_private_and_rejected_text_are_dropped() {
+        let f = fixture();
+        let tx = arm_channel(&f.g);
+        f.g.clipboard
+            .borrow_mut()
+            .note_self_copy("https://a.test/self.bin");
+        tx.send("https://a.test/self.bin".into()).unwrap();
+        tx.send(
+            "file:///C:/secret.txt javascript:alert(1) plain notes C:\\Users\\me\\app.exe".into(),
+        )
+        .unwrap();
+        drain_clipboard(&f.g);
+        assert!(!f.g.quick_add.borrow().is_open());
+        assert_eq!(f.ui.get_view(), 0);
+        assert_eq!(f.engine.snapshot().len(), 0);
+        // The durable record holds only the opt-in boolean, never text.
+        set_clipboard_monitor(&f.g, false);
+        let prefs = f.engine.store().load_intake_preferences().unwrap().unwrap();
+        assert_eq!(
+            prefs,
+            usagi::store::IntakePreferences {
+                clipboard_monitor: false
+            }
+        );
+        let shown = format!("{prefs:?}");
+        assert!(!shown.contains("a.test") && !shown.contains("secret"));
+    }
+
+    #[test]
+    fn disable_mid_prompt_stops_watch_and_keeps_draft() {
+        let f = fixture();
+        let tx = arm_channel(&f.g);
+        tx.send("https://a.test/x.bin".into()).unwrap();
+        drain_clipboard(&f.g);
+        assert!(f.g.quick_add.borrow().is_open());
+        set_clipboard_monitor(&f.g, false);
+        assert!(
+            f.g.quick_add.borrow().is_open(),
+            "the reviewed draft survives disable"
+        );
+        assert!(f.g.clipboard_listener.borrow().is_none());
+        assert!(f.g.clipboard_rx.borrow().is_none());
+        // Text arriving after disable is not drained into a new prompt;
+        // disable dropped the receiver, so the send itself fails.
+        let _ = tx.send("https://a.test/new.bin".into());
+        drain_clipboard(&f.g);
+        let w = crate::quick_add::window(&f.g).expect("draft window");
+        assert_eq!(w.get_url_text().as_str(), "https://a.test/x.bin");
+        // Ephemeral keys were dropped on disable: after re-enable the same
+        // resource is fresh again.
+        f.g.clipboard.borrow_mut().set_enabled(true);
+        assert_eq!(
+            f.g.clipboard.borrow_mut().ingest("https://a.test/x.bin"),
+            Intake::Urls(vec!["https://a.test/x.bin".into()])
+        );
+    }
+
+    /// A local HTTP server that records every request method (the A5 E2E
+    /// pattern): HEAD answers metadata only, GET serves the payload.
+    struct Server {
+        port: u16,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn server(payload: Vec<u8>) -> Server {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_tx = seen.clone();
+        let stop_rx = stop.clone();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                let method = head.split(' ').next().unwrap_or("").to_string();
+                seen_tx.lock().unwrap().push(method.clone());
+                if method == "HEAD" {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        Server {
+            port,
+            seen,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    /// GA4: clipboard intake opens the reviewed draft and the server
+    /// observes nothing — not even a HEAD — until the user presses Start.
+    #[test]
+    fn intake_makes_no_request_until_start() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+
+        let payload = vec![0x5Au8; 32 * 1024];
+        let mut hasher = usagi::hash::hasher(usagi::HashAlgo::Sha256);
+        hasher.update(&payload);
+        let digest = hasher.finish_hex();
+        let srv = server(payload.clone());
+        let url = format!("http://127.0.0.1:{}/served.bin", srv.port);
+
+        let dir = fresh_dir();
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            verify_checksums: true,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .build()
+                .unwrap(),
+        );
+        let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
+        refresh_ui(&g);
+
+        let tx = arm_channel(&g);
+        tx.send(url.clone()).unwrap();
+        drain_clipboard(&g);
+        assert!(g.quick_add.borrow().is_open());
+        let w = crate::quick_add::window(&g).expect("draft window");
+        assert_eq!(w.get_url_text().as_str(), url);
+        // Give any stray request time to land, then assert the server saw
+        // nothing and no task exists before the explicit commit.
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            srv.seen.lock().unwrap().is_empty(),
+            "intake contacted the server: {:?}",
+            srv.seen.lock().unwrap()
+        );
+        assert_eq!(engine.snapshot().len(), 0);
+
+        w.set_hash_text(format!("sha256:{digest}").into());
+        w.invoke_start();
+        assert!(!g.quick_add.borrow().is_open());
+        assert_eq!(engine.snapshot().len(), 1);
+        let id = engine.snapshot()[0].id;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let task = loop {
+            let task = engine.task(id).unwrap();
+            if task.state.is_terminal() {
+                break task;
+            }
+            assert!(Instant::now() < deadline, "download never finished");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(task.state, usagi::TaskState::Completed);
+        assert_eq!(task.computed_hash.as_deref(), Some(digest.as_str()));
+        assert_eq!(std::fs::read(&task.final_path).unwrap(), payload);
+        assert!(srv.seen.lock().unwrap().iter().any(|m| m == "GET"));
+
+        crate::quick_add::close(&g, true);
+        let _ = ui.hide();
+        engine.shutdown();
     }
 }

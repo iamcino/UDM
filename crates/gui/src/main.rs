@@ -38,6 +38,7 @@ mod browser;
 mod detail_assoc;
 mod detail_manual;
 mod detail_window;
+mod drop_target;
 mod handoff_boot;
 mod handoff_dialog;
 mod i18n;

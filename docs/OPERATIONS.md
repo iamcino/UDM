@@ -45,6 +45,14 @@ toggle, a status light and an Install extension button. The toggle
 registers or unregisters immediately (no Save, no restart); the status
 light reads the registration and the handoff journal directly.
 
+Settings → Clipboard & drop offers opt-in clipboard monitoring (off by
+default) and an **Open Drop Target** button. With monitoring on, copying
+an HTTP(S) link opens the review draft — a list of links opens the batch
+preview — and nothing downloads until you press Start. Copies made from
+UDM itself are ignored. The drop target is a small floating window for
+URL text; files and programs are never accepted or run. Turning
+monitoring off stops the watch immediately and drops its pending text.
+
 **Start with Windows** writes the `UDM` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, using the quoted
 current executable path and `--minimized` when selected. Disabling the option

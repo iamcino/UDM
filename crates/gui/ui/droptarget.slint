@@ -1,0 +1,137 @@
+// A4 floating drop target. A small always-on-top window opened ONLY by the
+// explicit Settings button (or its close/Escape). It accepts URL text —
+// pasted or dropped as text — and routes it to the same reviewed intake as
+// everything else: one URL opens the quick-add draft, a list opens the batch
+// preview. File or executable content is classified and rejected, never run
+// and never turned into a task. Nothing here touches the network (GA4).
+//
+// OS-level drag-drop reception onto this surface is the CS3/4 gap reported
+// not-verified at the headless seat; the text intake path (paste + classify)
+// is what ships and is tested.
+
+import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { Theme } from "theme.slint";
+import { ActionButton } from "widgets.slint";
+import { TextEdit } from "std-widgets.slint";
+
+export component DropTargetWindow inherits Window {
+    title: I18n.tr("Drop Target");
+    icon: @image-url("../assets/icon.png");
+    no-frame: true;
+    always-on-top: true;
+    width: 420px;
+    height: 300px;
+    background: Theme.bg;
+    default-font-family: Theme.family;
+    default-font-size: 13px;
+
+    in-out property <int> language-index: 0;
+    in-out property <int> theme-index: 0;
+    in-out property <int> accent-index: 0;
+
+    in-out property <string> drop-text;
+    in property <string> status-text;
+    in property <bool> status-error: false;
+
+    callback paste-requested;
+    callback review-requested;
+    callback dismiss;
+
+    public function apply-appearance() {
+        CinoTheme.dark = root.theme-index == 0;
+        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Lang.english = root.language-index == 0;
+    }
+
+    public function grab-focus() {
+        fs.focus();
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+        border-radius: 8px;
+
+        fs := FocusScope {
+            width: 100%;
+            height: 100%;
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.dismiss();
+                    return accept;
+                }
+                return reject;
+            }
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: I18n.tr("Drop Target");
+                        color: Theme.text;
+                        font-size: 13px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    ActionButton {
+                        label: "\u{00d7}";
+                        compact: true;
+                        clicked => { root.dismiss(); }
+                    }
+                }
+
+                Text {
+                    text: I18n.tr("Paste URL text here. One URL opens the review draft; a list opens the batch preview. Files and programs are never accepted or run, and nothing downloads until you press Start.");
+                    color: Theme.text-faint;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    min-height: 80px;
+                    background: Theme.input-bg;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    clip: true;
+                    TextEdit {
+                        width: 100%;
+                        height: 100%;
+                        text <=> root.drop-text;
+                    }
+                }
+
+                if root.status-text != "": Text {
+                    text: root.status-text;
+                    color: root.status-error ? Theme.err : Theme.text-dim;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        label: I18n.tr("Paste");
+                        clicked => { root.paste-requested(); }
+                    }
+                    HorizontalLayout { horizontal-stretch: 1; }
+                    ActionButton {
+                        label: I18n.tr("Review URLs");
+                        primary: true;
+                        clicked => { root.review-requested(); }
+                    }
+                }
+            }
+        }
+    }
+}

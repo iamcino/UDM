@@ -29,8 +29,8 @@ use crate::error::{Error, Result};
 use crate::net::AltSvcEntry;
 
 pub use records::{
-    is_part_file, ColumnLayout, RepresentationBound, RouteState, SegmentState, SortLayout,
-    TaskRecord, TaskState, TransportKind, UiPreferences, HEADER_SCOPE_NONE, OPEN_ENDED,
+    is_part_file, ColumnLayout, IntakePreferences, RepresentationBound, RouteState, SegmentState,
+    SortLayout, TaskRecord, TaskState, TransportKind, UiPreferences, HEADER_SCOPE_NONE, OPEN_ENDED,
 };
 
 /// Version 2 prevents older engines from ignoring a pending finalize intent.
@@ -60,6 +60,10 @@ const SETTINGS_KEY: &str = "settings";
 const SCHEMA_KEY: &str = "schema_version";
 const TASK_ID_COUNTER: &str = "task_id";
 const UI_PREFERENCES_KEY: &str = "layout";
+/// A4 intake opt-in rides the same `ui_preferences.v1` table under its own
+/// key, additive at schema 4: no migration, and the A3 layout record and its
+/// acceptance tests are untouched.
+const INTAKE_PREFERENCES_KEY: &str = "intake";
 
 /// A task together with its segment layout, as loaded from disk.
 #[derive(Clone, Debug)]
@@ -623,6 +627,37 @@ impl Store {
             let mut table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
             table
                 .insert(UI_PREFERENCES_KEY, &json[..])
+                .map_err(map_table)?;
+        }
+        txn.commit().map_err(map_commit)?;
+        Ok(())
+    }
+
+    /// A4 clipboard/drop intake opt-in, an additive key in `ui_preferences.v1`.
+    /// `None` on a store that never saved it (including one upgraded from an
+    /// older schema), so monitoring defaults off. Never read by transfer,
+    /// admission or routing.
+    pub fn load_intake_preferences(&self) -> Result<Option<IntakePreferences>> {
+        let txn = self.db.begin_read().map_err(map_txn)?;
+        let table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
+        Ok(match table.get(INTAKE_PREFERENCES_KEY).map_err(map_table)? {
+            Some(guard) => Some(serde_json::from_slice(guard.value()).map_err(|e| {
+                Error::Storage(format!("intake_preferences record is corrupt: {e}"))
+            })?),
+            None => None,
+        })
+    }
+
+    /// Durably persist the intake opt-in in one transaction. A failed commit
+    /// leaves the previous record intact.
+    pub fn save_intake_preferences(&self, prefs: &IntakePreferences) -> Result<()> {
+        let json = serde_json::to_vec(prefs)
+            .map_err(|e| Error::Storage(format!("intake_preferences serialize: {e}")))?;
+        let txn = self.db.begin_write().map_err(map_txn)?;
+        {
+            let mut table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
+            table
+                .insert(INTAKE_PREFERENCES_KEY, &json[..])
                 .map_err(map_table)?;
         }
         txn.commit().map_err(map_commit)?;

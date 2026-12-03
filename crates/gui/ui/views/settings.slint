@@ -42,6 +42,11 @@ export component SettingsView inherits Rectangle {
     callback checks-toggled(bool);
     callback check-clicked;
     callback apply-clicked;
+    // A4 clipboard & drop intake: the monitor is an immediate opt-in like
+    // checks-toggled; the drop target opens only from its explicit button.
+    in-out property <bool> clipboard-monitor;
+    callback clipboard-monitor-toggled(bool);
+    callback drop-target-clicked;
     // Browser integration (items 1-2): two rows, each a toggle, a
     // status light and an Install extension button. Toggles are
     // immediate callbacks, never Save-gated. Status tiers: 1 = no
@@ -427,6 +432,31 @@ export component SettingsView inherits Rectangle {
                         width: min(root.width - 48px, 580px);
                         text: root.update-result;
                         color: Theme.text-dim;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+
+                    SectionTitle { label: I18n.tr("CLIPBOARD & DROP"); }
+                    CheckBox {
+                        text: I18n.tr("Watch the clipboard for download URLs");
+                        checked <=> root.clipboard-monitor;
+                        toggled => { root.clipboard-monitor-toggled(root.clipboard-monitor); }
+                    }
+                    Text {
+                        width: min(root.width - 48px, 580px);
+                        text: I18n.tr("Off by default. When on, UDM reads clipboard text only to find HTTP(S) URLs: one URL opens the review draft, a list opens the batch preview. Nothing downloads until you press Start. Copies made from UDM itself are ignored, rejected text is never stored or logged, and turning this off stops the watch immediately.");
+                        color: Theme.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    ActionButton {
+                        label: I18n.tr("Open Drop Target");
+                        clicked => { root.drop-target-clicked(); }
+                    }
+                    Text {
+                        width: min(root.width - 48px, 580px);
+                        text: I18n.tr("A small floating window for URL text. Files and programs are never accepted or run.");
+                        color: Theme.text-faint;
                         font-size: 11px;
                         wrap: word-wrap;
                     }
