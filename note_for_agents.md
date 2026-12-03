@@ -2575,3 +2575,19 @@ Design facts worth keeping:
 
 Still no engine change. `http12.rs` untouched.
 
+## 2026-12-03 - Yumi 0.5.0 B2 queue retry landed; B2 zone source is an open owner decision
+
+**B2 queue retry: `crates/core/src/engine/retry.rs`, 16/16 green.** Additive only - one `pub mod retry;` line. Pure, no engine/store/OS access, no schema bump, no new dependency.
+
+- This is the QUEUE's retry-after-failure budget and is deliberately separate from the transport's segment/task budget. `total_possible_attempts(transport_attempts_per_run)` takes the transport count as a **parameter**; this module never reads the transport budget, so the two cannot drift into each other.
+- `ExtraAttempts` is tagged `None | Extra(NonZeroU32)`. Zero extra is `None`, there is **no unlimited arm**, and the bound is `MAX_EXTRA_ATTEMPTS = 100`. Out-of-range is refused, not clamped.
+- `FailureClass::{Auth, Checksum, Storage, Canceled}` are non-retryable and return a **named** `GiveUpReason::NotRetryable(class)`. That is how "must not loop invisibly" is satisfied: the refusal is data the UI can show, not a silent decline. A refusal does **not** consume the budget (pinned by `a_refusal_does_not_consume_the_budget`).
+- `on_user_interrupt` clears the timer **and** sets `vetoed`, which blocks re-arming for the rest of the run. Only `begin_run` clears the veto. This is the acceptance's "user-stop veto".
+- `PendingRetry` carries `run` and `revision`, so a timer from an earlier run or an older policy is recognised as `Void` **without spending an attempt**. `next_retry()` also filters stale timers so the UI cannot show a dead timer.
+- Delay must be non-zero (`ZeroDelay` refused) - a zero-delay re-arm would be a spin, not a retry. Constant delay, no invented backoff.
+- The caller classifies the failure; this module only decides. I deliberately did **not** write a string-matching classifier from engine error text - that mapping needs its own characterization in the wiring unit.
+
+**Open owner decision `20261203T133108-88cc1e` (B2 zone source).** Verified facts: usagi has no chrono/chrono-tz/time/iana-time-zone dependency; chrono and iana-time-zone are in the lock only transitively via `i-slint-core`; **chrono-tz is not in the lock at all**; `crates/core/Cargo.toml:65` denies `unsafe_code`, so core cannot call the OS time API. `crates/gui` and `crates/host` allow unsafe and already depend on `windows-sys 0.52`, whose vendored source already exposes `GetDynamicTimeZoneInformation`, `EnumDynamicTimeZoneInformation`, `GetDynamicTimeZoneInformationEffectiveYears`, `TzSpecificLocalTimeToSystemTimeEx`, `SystemTimeToTzSpecificLocalTimeEx`. Recommended option A: OS-backed `Zone` in `crates/host` behind added *features* (no new crate, no lock change), core keeps the injected trait. Sub-questions: Windows zone key names vs IANA ids, and whether non-Windows B2 is in scope. **Do not add a crate or relax the unsafe ban before Garen rules.**
+
+Gateway posts this stretch, all `gw show`-verified: B2 checkpoint `20261203T132614-d06ab0`, B2 zone blocker `20261203T133108-88cc1e`, B3 battery evidence `20261203T133520-65654f`.
+
