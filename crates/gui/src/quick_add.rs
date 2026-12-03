@@ -200,9 +200,15 @@ fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
                 return;
             }
             let Some(window) = window(&g) else { return };
+            let text = window.get_filename_text().to_string();
             let mut session = g.quick_add.borrow_mut();
+            // A deferred echo of our own repaint is not a user edit; only a
+            // real change marks the name touched (see url_edited).
+            if text == session.draft.filename {
+                return;
+            }
             session.filename_touched = true;
-            session.draft.filename = window.get_filename_text().to_string();
+            session.draft.filename = text;
         }
     });
     let weak = Rc::downgrade(g);
@@ -214,6 +220,10 @@ fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
             let Some(window) = window(&g) else { return };
             let text = window.get_dir_text().to_string();
             let mut session = g.quick_add.borrow_mut();
+            // Deferred repaint echo, not typing (see url_edited).
+            if text == session.draft.dest_dir {
+                return;
+            }
             session.draft.dest_dir = text;
             // G2: typing is an explicit choice even when it equals the default.
             session.draft.dest_explicit = true;
@@ -297,6 +307,13 @@ fn url_edited(g: &Rc<Gui>) {
     }
     let Some(window) = window(g) else { return };
     let url = window.get_url_text().to_string();
+    // Slint delivers `changed` callbacks deferred, after paint() has reset
+    // `suppress`, so the flag alone cannot tell a programmatic repaint echo
+    // from a user edit. A write that leaves the field equal to the draft is
+    // our own echo: ignore it, or it clears the review and repaints forever.
+    if url == g.quick_add.borrow().draft.url {
+        return;
+    }
     let suggestion = if g.quick_add.borrow().filename_touched {
         None
     } else {
@@ -1177,6 +1194,67 @@ mod tests {
         assert!(!g.quick_add.borrow().is_open());
         assert!(g.manual_detail.borrow().book.is_open(f.ids[0]));
         assert_eq!(task_count(&f), base + 2);
+    }
+
+    /// Regression for the live duplicate-admission hang (brief 5). The
+    /// unit tests above invoke callbacks directly and never deliver the
+    /// deferred Slint `changed` callbacks the real event loop runs. This
+    /// drives the same path the GUI uses: open the duplicate review, then
+    /// pump the event loop (change handlers + the 150 ms poll) exactly as
+    /// winit does. The review must reach a stable fixed point — still open,
+    /// draft intact, nothing admitted — not churn or tear itself down.
+    #[test]
+    fn duplicate_review_survives_the_live_event_loop() {
+        let f = fixture();
+        let g = &f.g;
+        let base = task_count(&f);
+        let alpha = "http://127.0.0.1:9/alpha.bin".to_string();
+
+        // All three live legs from brief 5: Later, Start, clipboard draft.
+        for leg in 0..3 {
+            let w = if leg == 2 {
+                open_with_url(g, &alpha);
+                let w = quick(g);
+                w.invoke_start();
+                w
+            } else {
+                open(g);
+                let w = quick(g);
+                edit_url(&w, &alpha);
+                if leg == 0 {
+                    w.invoke_later();
+                } else {
+                    w.invoke_start();
+                }
+                w
+            };
+            assert!(w.get_review_open(), "leg {leg}: review must open");
+            assert_eq!(w.get_duplicates().row_count(), 1);
+
+            // Pump the loop the way the running GUI does: each iteration
+            // runs the deferred changed callbacks, then the poll repaint.
+            // A busy feedback loop shows up as the review being torn down
+            // or the draft mutating while no user input arrives.
+            for _ in 0..40 {
+                slint::platform::update_timers_and_animations();
+                sync(g);
+            }
+
+            assert!(
+                w.get_review_open(),
+                "leg {leg}: review must stay open across the live poll"
+            );
+            assert_eq!(w.get_duplicates().row_count(), 1);
+            let session = g.quick_add.borrow();
+            assert_eq!(session.draft.url, alpha);
+            assert!(
+                !session.filename_touched,
+                "leg {leg}: repaint echo must not mark the name touched"
+            );
+            drop(session);
+            assert_eq!(task_count(&f), base, "leg {leg}: nothing admitted");
+            close(g, true);
+        }
     }
 
     #[test]
