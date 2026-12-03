@@ -39,9 +39,45 @@ pub enum FailureClass {
     Storage,
     /// The user canceled the work.
     Canceled,
+    /// A permanent failure that is none of the above: a bad URL, a changed
+    /// remote, a TLS refusal, an unsupported coding. Retrying cannot fix it.
+    Permanent,
 }
 
 impl FailureClass {
+    /// Map a real engine error to a queue failure class.
+    ///
+    /// This is NOT [`crate::error::Error::is_retryable`]. That method answers
+    /// "may the transport retry this segment"; this answers "may the QUEUE
+    /// retry the whole run". They diverge on purpose: an I/O error is
+    /// transport-retryable but is a storage failure here, because the spec
+    /// requires storage failures not to loop invisibly.
+    ///
+    /// The HTTP status list is the one place this defers to the transport's
+    /// classifier, so the two cannot drift on which statuses are transient.
+    pub fn of(err: &crate::error::Error) -> Self {
+        use crate::error::Error as E;
+        match err {
+            E::Cancelled => Self::Canceled,
+            E::ChecksumMismatch { .. } => Self::Checksum,
+            E::Storage(_)
+            | E::DatabaseLocked(_)
+            | E::Io(_)
+            | E::IoPath { .. }
+            | E::Conflict(_)
+            | E::Finalize(_) => Self::Storage,
+            E::HttpStatus { status, .. } => match status {
+                401 | 403 | 407 => Self::Auth,
+                _ if err.is_retryable() => Self::Transport,
+                _ => Self::Permanent,
+            },
+            E::Connect(_) | E::Dns(_) | E::Stall { .. } | E::Timeout { .. } | E::Http3(_) => {
+                Self::Transport
+            }
+            _ => Self::Permanent,
+        }
+    }
+
     pub fn is_retryable(self) -> bool {
         matches!(self, Self::Transport)
     }
@@ -54,6 +90,7 @@ impl FailureClass {
             Self::Checksum => "checksum",
             Self::Storage => "storage",
             Self::Canceled => "canceled",
+            Self::Permanent => "permanent",
         }
     }
 }
@@ -575,5 +612,165 @@ mod tests {
         let mut l = ledger();
         assert_eq!(s.on_timer(1000, &mut l), RetryDecision::Idle);
         assert_eq!(l, ledger());
+    }
+
+    mod classification {
+        use super::*;
+        use crate::error::Error as E;
+        use std::path::PathBuf;
+
+        fn http(status: u16) -> E {
+            E::HttpStatus {
+                status,
+                url: "https://example.test/f".into(),
+            }
+        }
+
+        #[test]
+        fn auth_failures_are_named_and_never_retried() {
+            for status in [401u16, 403, 407] {
+                assert_eq!(FailureClass::of(&http(status)), FailureClass::Auth);
+            }
+            assert!(!FailureClass::Auth.is_retryable());
+            assert_eq!(FailureClass::Auth.as_str(), "auth");
+        }
+
+        #[test]
+        fn a_checksum_mismatch_is_named_and_never_retried() {
+            let e = E::ChecksumMismatch {
+                algo: "sha256".into(),
+                expected: "aa".into(),
+                actual: "bb".into(),
+            };
+            assert_eq!(FailureClass::of(&e), FailureClass::Checksum);
+            assert!(!FailureClass::Checksum.is_retryable());
+        }
+
+        #[test]
+        fn storage_and_io_failures_are_storage_even_though_transport_retries_them() {
+            let io = E::Io(std::io::Error::other("disk full"));
+            let path = E::io(
+                PathBuf::from("C:/dl/f.bin"),
+                std::io::Error::other("denied"),
+            );
+            // The divergence that makes the two budgets separate policies.
+            assert!(io.is_retryable(), "transport budget changed under us");
+            assert!(path.is_retryable());
+            assert_eq!(FailureClass::of(&io), FailureClass::Storage);
+            assert_eq!(FailureClass::of(&path), FailureClass::Storage);
+            assert!(!FailureClass::Storage.is_retryable());
+            for e in [
+                E::storage("db is corrupt"),
+                E::DatabaseLocked(PathBuf::from("C:/db")),
+                E::Conflict(PathBuf::from("C:/dl/f.bin")),
+                E::Finalize("needs recovery".into()),
+            ] {
+                assert_eq!(FailureClass::of(&e), FailureClass::Storage);
+            }
+        }
+
+        #[test]
+        fn transient_transport_failures_are_the_only_retryable_class() {
+            for e in [
+                E::Connect("refused".into()),
+                E::Dns("example.test".into()),
+                E::Stall { secs: 30 },
+                E::Timeout { secs: 0 },
+                E::Http3("stream reset".into()),
+            ] {
+                assert_eq!(FailureClass::of(&e), FailureClass::Transport, "{e}");
+            }
+            for status in [408u16, 425, 429, 500, 502, 503, 504, 509, 520, 527] {
+                assert_eq!(FailureClass::of(&http(status)), FailureClass::Transport);
+            }
+            assert!(FailureClass::Transport.is_retryable());
+        }
+
+        #[test]
+        fn permanent_failures_are_not_disguised_as_transport() {
+            for e in [
+                E::InvalidUrl("nope".into()),
+                E::UnsupportedScheme("ftp".into()),
+                E::RemoteChanged,
+                E::RangeIgnored,
+                E::RangeNotSatisfiable,
+                E::UnsupportedCoding,
+                E::InvalidResponse("bad".into()),
+                E::Tls("certificate expired".into()),
+                E::UnknownHashAlgo("crc".into()),
+                E::InvalidHashSpec("zz".into()),
+                E::NotFound(7),
+                E::StaleGeneration {
+                    stale: 1,
+                    current: 2,
+                },
+                E::Route("no category".into()),
+                E::BadState("completed".into()),
+                E::Unsupported("nope".into()),
+                E::Other("misc".into()),
+                E::NoRangeSupport,
+            ] {
+                assert_eq!(FailureClass::of(&e), FailureClass::Permanent, "{e}");
+            }
+            for status in [400u16, 404, 410, 416, 451, 501, 505] {
+                assert_eq!(FailureClass::of(&http(status)), FailureClass::Permanent);
+            }
+            assert!(!FailureClass::Permanent.is_retryable());
+            assert_eq!(FailureClass::Permanent.as_str(), "permanent");
+        }
+
+        #[test]
+        fn a_user_cancellation_is_its_own_class() {
+            assert_eq!(FailureClass::of(&E::Cancelled), FailureClass::Canceled);
+            assert!(!FailureClass::Canceled.is_retryable());
+        }
+
+        #[test]
+        fn every_non_transport_class_gives_up_with_a_named_reason() {
+            let s = RetryScheduler::new(policy(3, 60)).unwrap();
+            for class in [
+                FailureClass::Auth,
+                FailureClass::Checksum,
+                FailureClass::Storage,
+                FailureClass::Canceled,
+                FailureClass::Permanent,
+            ] {
+                let mut l = ledger();
+                assert_eq!(
+                    s.on_failure(1000, class, &mut l),
+                    RetryDecision::GiveUp(GiveUpReason::NotRetryable(class)),
+                    "{} looped instead of refusing",
+                    class.as_str()
+                );
+                assert!(l.pending.is_none(), "{} armed a timer", class.as_str());
+            }
+        }
+
+        #[test]
+        fn a_real_io_failure_ends_the_run_instead_of_looping() {
+            let s = RetryScheduler::new(policy(5, 60)).unwrap();
+            let mut l = ledger();
+            let err = E::Io(std::io::Error::other("disk full"));
+            let class = FailureClass::of(&err);
+            assert_eq!(
+                s.on_failure(1000, class, &mut l),
+                RetryDecision::GiveUp(GiveUpReason::NotRetryable(FailureClass::Storage))
+            );
+            assert_eq!(l.extra_used, 0, "a storage failure consumed retry budget");
+        }
+
+        #[test]
+        fn a_real_timeout_still_earns_its_bounded_retry() {
+            let s = RetryScheduler::new(policy(2, 60)).unwrap();
+            let mut l = ledger();
+            let class = FailureClass::of(&E::Timeout { secs: 0 });
+            match s.on_failure(1000, class, &mut l) {
+                RetryDecision::Schedule(p) => {
+                    assert_eq!(p.due, 1060);
+                    assert_eq!(p.attempt, 1);
+                }
+                other => panic!("a transient timeout was refused: {other:?}"),
+            }
+        }
     }
 }
