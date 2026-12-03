@@ -92,7 +92,7 @@ struct ProbeDone {
     size: Option<u64>,
 }
 
-fn window(g: &Gui) -> Option<Rc<crate::QuickAddWindow>> {
+pub(crate) fn window(g: &Gui) -> Option<Rc<crate::QuickAddWindow>> {
     g.quick_add.borrow().window.clone()
 }
 
@@ -145,6 +145,32 @@ pub fn open(g: &Rc<Gui>) {
     let _ = window.show();
     present(g);
     tracing::info!("quick-add draft opened");
+}
+
+/// A4 clipboard/drop intake: open the reviewed draft prefilled with one
+/// eligible URL. Same reviewed path as a manual open + paste — nothing is
+/// admitted and no request is made until the user presses Start/Later (GA4).
+pub fn open_with_url(g: &Rc<Gui>, url: &str) {
+    open(g);
+    if !g.quick_add.borrow().is_open() {
+        return;
+    }
+    if let Some(window) = window(g) {
+        set_suppressed(g, true);
+        window.set_url_text(SharedString::from(url));
+        set_suppressed(g, false);
+    }
+    url_edited(g);
+}
+
+/// A4 long-list intake: route a URL list to the explicit batch preview (the
+/// advanced multi-URL Add form). A6 later adds the `*` generator on top of
+/// this same reviewed intake; nothing here probes or downloads.
+pub fn open_batch(g: &Rc<Gui>, urls: &[String]) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    ui.set_add_urls(SharedString::from(urls.join("\n")));
+    ui.set_view(1);
+    ui.invoke_add_urls_edited();
 }
 
 fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {

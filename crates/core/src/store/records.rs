@@ -571,6 +571,18 @@ pub struct UiPreferences {
     pub sort: Option<SortLayout>,
 }
 
+/// A4 intake opt-in preferences, persisted additively in `ui_preferences.v1`
+/// (schema 4) under a separate key so the A3 column/sort record and its
+/// acceptance tests stay untouched. A store written before this key existed
+/// loads as `None`, so monitoring defaults off. Presentation only: never read
+/// by transfer, admission or routing, and the clipboard listener reads only
+/// after the user opts in.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct IntakePreferences {
+    #[serde(default)]
+    pub clipboard_monitor: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

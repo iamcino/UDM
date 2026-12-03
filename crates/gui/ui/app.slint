@@ -352,7 +352,9 @@ export { HandoffWindow }
 import { DetailWindow } from "detail.slint";
 export { DetailWindow }
 import { QuickAddWindow, DuplicateRow } from "quickadd.slint";
+import { DropTargetWindow } from "droptarget.slint";
 export { QuickAddWindow, DuplicateRow }
+export { DropTargetWindow }
 import { IconExportProof } from "icon_export_proof.slint";
 import { IconGalleryCapture } from "icon_gallery_capture.slint";
 export { IconGalleryCapture }
@@ -604,6 +606,10 @@ export component AppWindow inherits Window {
     in-out property <bool> update-check-busy: false;
     in-out property <string> update-result: "";
 
+    // A4 clipboard intake: opt-in mirror of the Settings checkbox. Off by
+    // default; the toggle is an immediate callback, never Save-gated.
+    in-out property <bool> set-clipboard-monitor: false;
+
     // Browser integration (envelope rev.5 items 1-2): mirror of the
     // SettingsView browser rows. Toggles are immediate callbacks.
     in-out property <bool> set-chrome-enabled: false;
@@ -647,6 +653,8 @@ export component AppWindow inherits Window {
     callback set-category-save;
     callback set-category-cancel;
     callback set-checks-toggled(bool);
+    callback set-clipboard-monitor-toggled(bool);
+    callback drop-target-requested;
     callback set-browser-toggled(string, bool);
     callback set-browser-hint-dismissed;
     callback update-check-clicked;
@@ -1187,6 +1195,9 @@ export component AppWindow inherits Window {
                             checks-toggled(on) => { root.set-checks-toggled(on); }
                             check-clicked => { root.update-check-clicked(); }
                             apply-clicked => { root.update-apply-clicked(); }
+                            clipboard-monitor <=> root.set-clipboard-monitor;
+                            clipboard-monitor-toggled(on) => { root.set-clipboard-monitor-toggled(on); }
+                            drop-target-clicked => { root.drop-target-requested(); }
                             chrome-enabled <=> root.set-chrome-enabled;
                             firefox-enabled <=> root.set-firefox-enabled;
                             chrome-extension-id <=> root.set-chrome-extension-id;

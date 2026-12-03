@@ -1821,6 +1821,7 @@ fn copy_url(g: &Gui) {
     if url.is_empty() {
         return;
     }
+    g.clipboard.borrow_mut().note_self_copy(&url);
     crate::state::copy_to_clipboard(&url);
     let mut ui = g.handoff_ui.borrow_mut();
     ui.status = tr(g, "URL copied");
