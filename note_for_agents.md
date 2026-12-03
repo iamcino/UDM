@@ -2591,3 +2591,26 @@ Still no engine change. `http12.rs` untouched.
 
 Gateway posts this stretch, all `gw show`-verified: B2 checkpoint `20261203T132614-d06ab0`, B2 zone blocker `20261203T133108-88cc1e`, B3 battery evidence `20261203T133520-65654f`.
 
+
+## 2026-12-03 - Yumi 0.5.0 B1 pure surface complete; B2 failure classification landed
+
+**B1's whole pure decision surface is landed and green, in three commits.** No engine wiring, no store change, no `SCHEMA_VERSION` bump, no pin edited, no new dependency, no `unsafe`. Everything below is additive: three `pub mod` lines plus new files.
+
+- **`engine/queue.rs` (6b72796, 15/15).** Stable `QueueId`/`TaskId`; Main minted only when the feature is enabled. Membership and ordinal are side tables, separate from queue display order. `reorder` takes stable ids and must be an **exact permutation** of current members - dropping, duplicating or introducing an id is refused and leaves order untouched. `delete` returns a `DeleteOutcome{Hold|Release, tasks}` and **never touches a file**; `Hold` keeps tasks in a held set distinguishable from a user pause. `QueueCap` is tagged `Inherit | Capped(NonZeroU32)`; `effective(app_cap) = min(queue, app)` computed on read, so queue 4 under app 3 displays 3 and `max_concurrent_tasks` is **never rewritten**. No default of 4 anywhere.
+- **`engine/admission.rs` (20d1016 + ef24b98, 24/24).** Reservations occupy capacity from issue until an authoritative snapshot acknowledges the task left `Queued` - that is the anti-double-admission mechanism, pinned by five repeat plans against an unchanged snapshot issuing nothing further. Stale snapshots (seq regression) change nothing. `veto` drops an in-flight reservation. Unrelated active work consumes global slots; lowering a cap never preempts; app cap clamped 1..=32.
+- **`engine/runledger.rs` (ef24b98, 13/13).** The rule: an intent whose command was **issued but whose outcome is unknown is never re-issued**. `Pending` replays for its exact task id, `Issued` waits for a snapshot, `Acknowledged`/`Aborted` discard. Crash at each step is tested explicitly. A `Stop` is answered by `Held`, not `Active`; a `Start` is **not** answered by a still-`Queued` task. A task absent from the snapshot is `Aborted`, not credited. Newest intent per task supersedes older; a policy revision change voids the rest.
+
+**Two semantics worth not "fixing" later:**
+
+1. **The expedite hint is not remembered.** `plan(.., expedite)` honours an explicit resume only at the instant it is made. If no slot is free then, the hint is dropped and the task takes its place in FIFO like any other. This single rule reproduces both characterized orders, `[3,0,1,2]` and `[0,1,2,3]`. Do not turn it into a priority queue.
+2. **Lane rotation is round-robin with the unmanaged lane first.** Acceptance B1 requires fairness but the spec does not fix the rotation order; this is a stated choice, flagged to Garen, not a spec quote. Within a managed queue the user's ordinal wins over insertion order.
+
+**A user-initiated start is not coordinator-owned.** `stop_queue` closes the admission gate **first**, then pauses only owned active members, spares user-started and unrelated transfers, and withdraws in-flight reservations. `start_queue` requeues **held members only** - never a user-paused or canceled one - and returns them to requeue rather than resuming, so caps still bind.
+
+**B2 failure classification: `FailureClass::of` (ec730bd, retry now 25/25).** Maps the real `crate::error::Error` at the boundary, replacing the caller-supplied class. Added a `Permanent` class so a bad URL, changed remote or TLS refusal is not disguised as transport. **The mapping is deliberately not `Error::is_retryable`:** an I/O error is transport-retryable but is `Storage` here, so a disk failure ends the run instead of looping invisibly. Only the HTTP status list defers to the transport classifier, so the two cannot drift on which statuses are transient. 401/403/407 are `Auth`. `Tls` maps to `Permanent`, matching the transport's existing refusal to retry it - I did not broaden retry behaviour.
+
+**Invariant proven, not asserted:** `b1_admission_characterization` still 8/8 unchanged after every one of these commits. Full core lib 342/0 (1 pre-existing ignore). No existing test modified.
+
+**Three owner rulings still outstanding, none pre-empted:** `20261203T130710-e3e017` (B1 schema 4->5 pins) gates all B1 persistence, CLI endpoints and the migration; `20261203T125707-bb4ac6` (B3 read_timeout) gates the battery going green, `http12.rs` untouched; `20261203T133108-88cc1e` (B2 zone source) gates the OS zone binding, no crate added and core's `unsafe_code = "deny"` intact.
+
+Gateway posts this stretch, all `gw show`-verified: B1 metadata `20261203T134959-5bf37d`, B1 admission `20261203T135722-5b8156`, B1 ownership+ledger `20261203T140458-c2694e`.
