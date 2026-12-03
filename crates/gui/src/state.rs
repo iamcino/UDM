@@ -4862,6 +4862,49 @@ mod a3_render_tests {
         let vi = render("a3-default-vi");
         assert!(differs(&default, &vi) > 0, "language must change the render");
 
+        // Item 3: at 1040 the actions header is right-aligned in its column,
+        // so its ink ends within the header bar, and the remove mark (the
+        // red × on a paused row) is inside that same bar. English already
+        // fitted; Vietnamese used to clip both past the bar.
+        let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
+            let w = 1040usize;
+            let mut bar_right = 0usize;
+            for x in 0..w {
+                let p = frame[170 * w + x];
+                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b) {
+                    bar_right = x;
+                }
+            }
+            let mut text_right = 0usize;
+            for y in 156..190 {
+                for x in 0..w {
+                    let p = frame[y * w + x];
+                    if p.r > 180 && p.g > 180 && p.b > 180 {
+                        text_right = text_right.max(x);
+                    }
+                }
+            }
+            assert!(
+                bar_right > 900 && text_right + 20 >= bar_right && text_right <= bar_right,
+                "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
+            );
+            let mut mark_right = 0usize;
+            for y in 200..250 {
+                for x in 0..w {
+                    let p = frame[y * w + x];
+                    if p.r > 140 && p.r > p.g.saturating_add(40) && p.r > p.b.saturating_add(40) {
+                        mark_right = mark_right.max(x);
+                    }
+                }
+            }
+            assert!(
+                mark_right > 0 && mark_right <= bar_right,
+                "{label}: remove mark ends at x={mark_right}, header bar at x={bar_right}"
+            );
+        };
+        actions_inside(&default, "en 1040");
+        actions_inside(&vi, "vi 1040");
+
         ui.hide().unwrap();
         engine.shutdown();
     }
