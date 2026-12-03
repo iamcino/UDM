@@ -53157,19 +53157,19 @@ mod slint_generatedAppWindow {
              # ! [allow (unused)] let _self = self ;
              match orientation {
                  sp :: Orientation :: Horizontal => (InnerPopupMenuImpl_root_1994 :: FIELD_OFFSETS . r#root_1994_layoutinfo_h ()) . apply_pin (_self) . get () , sp :: Orientation :: Vertical => {
-                     let r#inlined_fn_arg_50_0 = (((InnerPopupMenuImpl_root_1994 :: FIELD_OFFSETS . r#root_1994_layoutinfo_h ()) . apply_pin (_self) . get ()) . r#preferred) . clone () ;
+                     let r#inlined_fn_arg_49_0 = (((InnerPopupMenuImpl_root_1994 :: FIELD_OFFSETS . r#root_1994_layoutinfo_h ()) . apply_pin (_self) . get ()) . r#preferred) . clone () ;
                      ((sp :: Item :: layout_info ((InnerPopupMenuImpl_root_1994 :: FIELD_OFFSETS . r#root_1994 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())))) + (({
-                         let r#inlined_fn_arg_51_0 = (r#inlined_fn_arg_50_0) . clone () ;
+                         let r#inlined_fn_arg_50_0 = (r#inlined_fn_arg_49_0) . clone () ;
                          ((sp :: LayoutInfo {
                              r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                         )) + (({
-                             let r#inlined_fn_arg_52_0 = (r#inlined_fn_arg_51_0) . clone () ;
+                             let r#inlined_fn_arg_51_0 = (r#inlined_fn_arg_50_0) . clone () ;
                              ((sp :: LayoutInfo {
                                  r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                             )) + ((({
-                                 let r#inlined_fn_arg_53_0 = (r#inlined_fn_arg_52_0) . clone () ;
+                                 let r#inlined_fn_arg_52_0 = (r#inlined_fn_arg_51_0) . clone () ;
                                  {
-                                     let box_cross_size = ((((((((r#inlined_fn_arg_53_0) . clone ()) as f64) - ((5f64) as f64))) as f64) - ((5f64) as f64))) as f32 ;
+                                     let box_cross_size = ((((((((r#inlined_fn_arg_52_0) . clone ()) as f64) - ((5f64) as f64))) as f64) - ((5f64) as f64))) as f32 ;
                                      let mut items_vec = sp :: Vec :: with_capacity (0usize + _self . repeater0 . len ()) ;
                                      InnerPopupMenuImpl_root_1994 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
                                      for i in 0 .. _self . repeater0 . len () {
@@ -120385,7 +120385,7 @@ mod slint_generatedAppWindow {
              self . 0 . globals . get () . unwrap () . window_adapter_ref () . unwrap () . window () }
          }
      # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] pub struct InnerQuickAddWindow {
-         r#root_1844 : sp :: r#WindowItem , r#rectangle_1845 : sp :: r#Rectangle , r#fs_1846 : sp :: r#FocusScope , r#body_1848 : sp :: r#Empty , r#flickable_1849 : sp :: r#Flickable , r#flickable_content_1850 : sp :: r#Empty , r#empty_1851 : sp :: r#Empty , r#empty_1853 : sp :: r#Empty , r#rectangle_1854 : sp :: r#BasicBorderRectangle , r#_Opacity_1856 : sp :: r#Opacity , r#_visibility_1857 : sp :: r#Clip , r#rectangle_1858 : sp :: r#BasicBorderRectangle , r#_clip_1859 : sp :: r#Clip , r#label_text_1860 : sp :: r#ComplexText , r#touch_1861 : sp :: r#TouchArea , r#rectangle_1863 : sp :: r#BasicBorderRectangle , r#text_1865 : sp :: r#ComplexText , r#empty_1867 : sp :: r#Empty , r#rectangle_1868 : sp :: r#BasicBorderRectangle , r#_Opacity_1870 : sp :: r#Opacity , r#_visibility_1871 : sp :: r#Clip , r#rectangle_1872 : sp :: r#BasicBorderRectangle , r#_clip_1873 : sp :: r#Clip , r#label_text_1874 : sp :: r#ComplexText , r#touch_1875 : sp :: r#TouchArea , r#empty_1876 : sp :: r#Empty , r#text_1877 : sp :: r#SimpleText , r#rectangle_1879 : sp :: r#BasicBorderRectangle , r#empty_1881 : sp :: r#Empty , r#_Opacity_1882 : sp :: r#Opacity , r#_visibility_1883 : sp :: r#Clip , r#rectangle_1884 : sp :: r#BasicBorderRectangle , r#_clip_1885 : sp :: r#Clip , r#label_text_1886 : sp :: r#ComplexText , r#touch_1887 : sp :: r#TouchArea , r#text_1888 : sp :: r#ComplexText , r#vertical_bar_visibility_1940 : sp :: r#Clip , r#vertical_bar_1941 : sp :: r#BasicBorderRectangle , r#vertical_bar_clip_1942 : sp :: r#Clip , r#thumb_1943 : sp :: r#BasicBorderRectangle , r#touch_area_1944 : sp :: r#TouchArea , r#up_scroll_button_Opacity_1945 : sp :: r#Opacity , r#up_scroll_button_1946 : sp :: r#TouchArea , r#icon_Opacity_1947 : sp :: r#Opacity , r#icon_1948 : sp :: r#ImageItem , r#down_scroll_button_Opacity_1949 : sp :: r#Opacity , r#down_scroll_button_1950 : sp :: r#TouchArea , r#icon_Opacity_1951 : sp :: r#Opacity , r#icon_1952 : sp :: r#ImageItem , r#horizontal_bar_visibility_1953 : sp :: r#Clip , r#horizontal_bar_1954 : sp :: r#BasicBorderRectangle , r#horizontal_bar_clip_1955 : sp :: r#Clip , r#thumb_1956 : sp :: r#BasicBorderRectangle , r#touch_area_1957 : sp :: r#TouchArea , r#up_scroll_button_Opacity_1958 : sp :: r#Opacity , r#up_scroll_button_1959 : sp :: r#TouchArea , r#icon_Opacity_1960 : sp :: r#Opacity , r#icon_1961 : sp :: r#ImageItem , r#down_scroll_button_Opacity_1962 : sp :: r#Opacity , r#down_scroll_button_1963 : sp :: r#TouchArea , r#icon_Opacity_1964 : sp :: r#Opacity , r#icon_1965 : sp :: r#ImageItem , r#empty_1966 : sp :: r#Empty , r#_Opacity_1967 : sp :: r#Opacity , r#_visibility_1968 : sp :: r#Clip , r#rectangle_1969 : sp :: r#BasicBorderRectangle , r#_clip_1970 : sp :: r#Clip , r#label_text_1971 : sp :: r#ComplexText , r#touch_1972 : sp :: r#TouchArea , r#_Opacity_1973 : sp :: r#Opacity , r#_visibility_1974 : sp :: r#Clip , r#rectangle_1975 : sp :: r#BasicBorderRectangle , r#_clip_1976 : sp :: r#Clip , r#label_text_1977 : sp :: r#ComplexText , r#touch_1978 : sp :: r#TouchArea , r#empty_1979 : sp :: r#Empty , r#empty_1980 : sp :: r#Empty , r#_Opacity_1981 : sp :: r#Opacity , r#_visibility_1982 : sp :: r#Clip , r#rectangle_1983 : sp :: r#BasicBorderRectangle , r#_clip_1984 : sp :: r#Clip , r#label_text_1985 : sp :: r#ComplexText , r#touch_1986 : sp :: r#TouchArea , r#text_1987 : sp :: r#SimpleText , r#_Opacity_1988 : sp :: r#Opacity , r#_visibility_1989 : sp :: r#Clip , r#rectangle_1990 : sp :: r#BasicBorderRectangle , r#_clip_1991 : sp :: r#Clip , r#label_text_1992 : sp :: r#ComplexText , r#touch_1993 : sp :: r#TouchArea , r#sectiontitle_1852 : InnerSectionTitle_root_481 , r#textfield_1855 : InnerTextField_root_522 , r#sectiontitle_1862 : InnerSectionTitle_root_481 , r#textfield_1864 : InnerTextField_root_522 , r#sectiontitle_1866 : InnerSectionTitle_root_481 , r#textfield_1869 : InnerTextField_root_522 , r#combobox_1878 : InnerComboBox_root_550 , r#textfield_1880 : InnerTextField_root_522 , r#checkbox_1891 : InnerCheckBox_root_602 , r#checkbox_1902 : InnerCheckBox_root_602 , r#root_1844_accent_index : sp :: Property < i32 > , r#root_1844_body_1848_horizontal_scrollbar_policy : sp :: Property < sp :: r#ScrollBarPolicy > , r#root_1844_body_1848_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_body_1848_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_body_1848_vertical_scrollbar_policy : sp :: Property < sp :: r#ScrollBarPolicy > , r#root_1844_body_1848_visible_height : sp :: Property < sp :: LogicalLength > , r#root_1844_body_1848_visible_width : sp :: Property < sp :: LogicalLength > , r#root_1844_category_labels : sp :: Property < sp :: ModelRc < sp :: SharedString > > , r#root_1844_down_scroll_button_1950_state : sp :: Property < i32 > , r#root_1844_down_scroll_button_1963_state : sp :: Property < i32 > , r#root_1844_duplicates : sp :: Property < sp :: ModelRc < r#DuplicateRow > > , r#root_1844_empty_1847_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1847_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1847_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1851_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1851_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1851_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1851_x : sp :: Property < sp :: LogicalLength > , r#root_1844_empty_1853_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1853_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1853_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1867_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1867_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1867_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1876_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1876_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1876_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1881_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1881_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1881_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1966_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1966_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1966_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1979_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1979_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1980_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1980_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1980_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1980_width : sp :: Property < sp :: LogicalLength > , r#root_1844_error_text : sp :: Property < sp :: SharedString > , r#root_1844_flickable_1849_horizontal_stretch : sp :: Property < f32 > , r#root_1844_flickable_1849_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_vertical_stretch : sp :: Property < f32 > , r#root_1844_fs_1846_width : sp :: Property < sp :: LogicalLength > , r#root_1844_hash_text : sp :: Property < sp :: SharedString > , r#root_1844_horizontal_bar_1954_maximum : sp :: Property < sp :: LogicalLength > , r#root_1844_horizontal_bar_1954_size : sp :: Property < sp :: LogicalLength > , r#root_1844_horizontal_bar_1954_state : sp :: Property < i32 > , r#root_1844_horizontal_bar_1954_visible : sp :: Property < bool > , r#root_1844_horizontal_bar_1954_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1860_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1874_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1874_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1886_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1886_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1971_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1971_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1977_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1977_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1985_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1985_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1992_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1992_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_vertical_stretch : sp :: Property < f32 > , r#root_1844_language_index : sp :: Property < i32 > , r#root_1844_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_preview_busy : sp :: Property < bool > , r#root_1844_preview_text : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1845_height : sp :: Property < sp :: LogicalLength > , r#root_1844_rectangle_1845_width : sp :: Property < sp :: LogicalLength > , r#root_1844_rectangle_1858_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1858_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1858_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1872_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1872_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1872_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1884_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1884_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1884_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1969_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1969_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1969_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1975_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1975_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1975_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1983_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1983_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1983_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1990_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1990_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1990_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_repaint_pulse : sp :: Property < bool > , r#root_1844_review_open : sp :: Property < bool > , r#root_1844_review_text : sp :: Property < sp :: SharedString > , r#root_1844_segments_text : sp :: Property < sp :: SharedString > , r#root_1844_status_text : sp :: Property < sp :: SharedString > , r#root_1844_theme_index : sp :: Property < i32 > , r#root_1844_thumb_1943_height : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1943_width : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1943_y : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1956_height : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1956_width : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1956_x : sp :: Property < sp :: LogicalLength > , r#root_1844_touch_area_1944_saved_values : sp :: Property < (sp :: Coord , sp :: Coord , sp :: Coord , sp :: Coord ,) > , r#root_1844_touch_area_1957_saved_values : sp :: Property < (sp :: Coord , sp :: Coord , sp :: Coord , sp :: Coord ,) > , r#root_1844_transport_index : sp :: Property < i32 > , r#root_1844_transport_labels : sp :: Property < sp :: ModelRc < sp :: SharedString > > , r#root_1844_up_scroll_button_1946_state : sp :: Property < i32 > , r#root_1844_up_scroll_button_1959_state : sp :: Property < i32 > , r#root_1844_vertical_bar_1941_height : sp :: Property < sp :: LogicalLength > , r#root_1844_vertical_bar_1941_maximum : sp :: Property < sp :: LogicalLength > , r#root_1844_vertical_bar_1941_size : sp :: Property < sp :: LogicalLength > , r#root_1844_vertical_bar_1941_state : sp :: Property < i32 > , r#root_1844_vertical_bar_1941_visible : sp :: Property < bool > , r#root_1844_add_another : sp :: Callback < () , () > , r#root_1844_browse : sp :: Callback < () , () > , r#root_1844_category_picked : sp :: Callback < (i32 ,) , () > , r#root_1844_dir_edited : sp :: Callback < () , () > , r#root_1844_dismiss : sp :: Callback < () , () > , r#root_1844_filename_edited : sp :: Callback < () , () > , r#root_1844_fresh_restart : sp :: Callback < () , () > , r#root_1844_horizontal_bar_1954_scrolled : sp :: Callback < () , () > , r#root_1844_later : sp :: Callback < () , () > , r#root_1844_open_advanced : sp :: Callback < () , () > , r#root_1844_paste_url : sp :: Callback < () , () > , r#root_1844_preview : sp :: Callback < () , () > , r#root_1844_rectangle_1858_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1872_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1884_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1969_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1975_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1983_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1990_clicked : sp :: Callback < () , () > , r#root_1844_review_cancel : sp :: Callback < () , () > , r#root_1844_show_existing : sp :: Callback < (sp :: SharedString ,) , () > , r#root_1844_start : sp :: Callback < () , () > , r#root_1844_url_edited : sp :: Callback < () , () > , r#root_1844_vertical_bar_1941_scrolled : sp :: Callback < () , () > , callback_tracker_root_1844_add_another : sp :: Property < () > , callback_tracker_root_1844_browse : sp :: Property < () > , callback_tracker_root_1844_category_picked : sp :: Property < () > , callback_tracker_root_1844_dir_edited : sp :: Property < () > , callback_tracker_root_1844_dismiss : sp :: Property < () > , callback_tracker_root_1844_filename_edited : sp :: Property < () > , callback_tracker_root_1844_fresh_restart : sp :: Property < () > , callback_tracker_root_1844_later : sp :: Property < () > , callback_tracker_root_1844_open_advanced : sp :: Property < () > , callback_tracker_root_1844_paste_url : sp :: Property < () > , callback_tracker_root_1844_preview : sp :: Property < () > , callback_tracker_root_1844_review_cancel : sp :: Property < () > , callback_tracker_root_1844_show_existing : sp :: Property < () > , callback_tracker_root_1844_start : sp :: Property < () > , callback_tracker_root_1844_url_edited : sp :: Property < () > , repeater0 : sp :: Conditional < InnerComponent_text_1889 > , repeater1 : sp :: Conditional < InnerComponent_empty_1892 > , repeater2 : sp :: Conditional < InnerComponent_empty_1903 > , repeater3 : sp :: Conditional < InnerComponent_text_1936 > , repeater4 : sp :: Conditional < InnerComponent_text_1938 > , change_tracker0 : sp :: ChangeTracker , change_tracker1 : sp :: ChangeTracker , change_tracker2 : sp :: ChangeTracker , change_tracker3 : sp :: ChangeTracker , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerQuickAddWindow >> , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
+         r#root_1844 : sp :: r#WindowItem , r#rectangle_1845 : sp :: r#Rectangle , r#fs_1846 : sp :: r#FocusScope , r#body_1848 : sp :: r#Empty , r#flickable_1849 : sp :: r#Flickable , r#flickable_content_1850 : sp :: r#Empty , r#empty_1851 : sp :: r#Empty , r#empty_1853 : sp :: r#Empty , r#rectangle_1854 : sp :: r#BasicBorderRectangle , r#_Opacity_1856 : sp :: r#Opacity , r#_visibility_1857 : sp :: r#Clip , r#rectangle_1858 : sp :: r#BasicBorderRectangle , r#_clip_1859 : sp :: r#Clip , r#label_text_1860 : sp :: r#ComplexText , r#touch_1861 : sp :: r#TouchArea , r#rectangle_1863 : sp :: r#BasicBorderRectangle , r#text_1865 : sp :: r#ComplexText , r#empty_1867 : sp :: r#Empty , r#rectangle_1868 : sp :: r#BasicBorderRectangle , r#_Opacity_1870 : sp :: r#Opacity , r#_visibility_1871 : sp :: r#Clip , r#rectangle_1872 : sp :: r#BasicBorderRectangle , r#_clip_1873 : sp :: r#Clip , r#label_text_1874 : sp :: r#ComplexText , r#touch_1875 : sp :: r#TouchArea , r#empty_1876 : sp :: r#Empty , r#text_1877 : sp :: r#SimpleText , r#rectangle_1879 : sp :: r#BasicBorderRectangle , r#empty_1881 : sp :: r#Empty , r#_Opacity_1882 : sp :: r#Opacity , r#_visibility_1883 : sp :: r#Clip , r#rectangle_1884 : sp :: r#BasicBorderRectangle , r#_clip_1885 : sp :: r#Clip , r#label_text_1886 : sp :: r#ComplexText , r#touch_1887 : sp :: r#TouchArea , r#text_1888 : sp :: r#ComplexText , r#vertical_bar_visibility_1907 : sp :: r#Clip , r#vertical_bar_1908 : sp :: r#BasicBorderRectangle , r#vertical_bar_clip_1909 : sp :: r#Clip , r#thumb_1910 : sp :: r#BasicBorderRectangle , r#touch_area_1911 : sp :: r#TouchArea , r#up_scroll_button_Opacity_1912 : sp :: r#Opacity , r#up_scroll_button_1913 : sp :: r#TouchArea , r#icon_Opacity_1914 : sp :: r#Opacity , r#icon_1915 : sp :: r#ImageItem , r#down_scroll_button_Opacity_1916 : sp :: r#Opacity , r#down_scroll_button_1917 : sp :: r#TouchArea , r#icon_Opacity_1918 : sp :: r#Opacity , r#icon_1919 : sp :: r#ImageItem , r#horizontal_bar_visibility_1920 : sp :: r#Clip , r#horizontal_bar_1921 : sp :: r#BasicBorderRectangle , r#horizontal_bar_clip_1922 : sp :: r#Clip , r#thumb_1923 : sp :: r#BasicBorderRectangle , r#touch_area_1924 : sp :: r#TouchArea , r#up_scroll_button_Opacity_1925 : sp :: r#Opacity , r#up_scroll_button_1926 : sp :: r#TouchArea , r#icon_Opacity_1927 : sp :: r#Opacity , r#icon_1928 : sp :: r#ImageItem , r#down_scroll_button_Opacity_1929 : sp :: r#Opacity , r#down_scroll_button_1930 : sp :: r#TouchArea , r#icon_Opacity_1931 : sp :: r#Opacity , r#icon_1932 : sp :: r#ImageItem , r#empty_1966 : sp :: r#Empty , r#_Opacity_1967 : sp :: r#Opacity , r#_visibility_1968 : sp :: r#Clip , r#rectangle_1969 : sp :: r#BasicBorderRectangle , r#_clip_1970 : sp :: r#Clip , r#label_text_1971 : sp :: r#ComplexText , r#touch_1972 : sp :: r#TouchArea , r#_Opacity_1973 : sp :: r#Opacity , r#_visibility_1974 : sp :: r#Clip , r#rectangle_1975 : sp :: r#BasicBorderRectangle , r#_clip_1976 : sp :: r#Clip , r#label_text_1977 : sp :: r#ComplexText , r#touch_1978 : sp :: r#TouchArea , r#empty_1979 : sp :: r#Empty , r#empty_1980 : sp :: r#Empty , r#_Opacity_1981 : sp :: r#Opacity , r#_visibility_1982 : sp :: r#Clip , r#rectangle_1983 : sp :: r#BasicBorderRectangle , r#_clip_1984 : sp :: r#Clip , r#label_text_1985 : sp :: r#ComplexText , r#touch_1986 : sp :: r#TouchArea , r#text_1987 : sp :: r#SimpleText , r#_Opacity_1988 : sp :: r#Opacity , r#_visibility_1989 : sp :: r#Clip , r#rectangle_1990 : sp :: r#BasicBorderRectangle , r#_clip_1991 : sp :: r#Clip , r#label_text_1992 : sp :: r#ComplexText , r#touch_1993 : sp :: r#TouchArea , r#sectiontitle_1852 : InnerSectionTitle_root_481 , r#textfield_1855 : InnerTextField_root_522 , r#sectiontitle_1862 : InnerSectionTitle_root_481 , r#textfield_1864 : InnerTextField_root_522 , r#sectiontitle_1866 : InnerSectionTitle_root_481 , r#textfield_1869 : InnerTextField_root_522 , r#combobox_1878 : InnerComboBox_root_550 , r#textfield_1880 : InnerTextField_root_522 , r#checkbox_1891 : InnerCheckBox_root_602 , r#checkbox_1902 : InnerCheckBox_root_602 , r#root_1844_accent_index : sp :: Property < i32 > , r#root_1844_body_1848_horizontal_scrollbar_policy : sp :: Property < sp :: r#ScrollBarPolicy > , r#root_1844_body_1848_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_body_1848_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_body_1848_vertical_scrollbar_policy : sp :: Property < sp :: r#ScrollBarPolicy > , r#root_1844_body_1848_visible_height : sp :: Property < sp :: LogicalLength > , r#root_1844_body_1848_visible_width : sp :: Property < sp :: LogicalLength > , r#root_1844_category_labels : sp :: Property < sp :: ModelRc < sp :: SharedString > > , r#root_1844_down_scroll_button_1917_state : sp :: Property < i32 > , r#root_1844_down_scroll_button_1930_state : sp :: Property < i32 > , r#root_1844_duplicates : sp :: Property < sp :: ModelRc < r#DuplicateRow > > , r#root_1844_empty_1847_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1847_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1847_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1851_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1851_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1851_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1851_x : sp :: Property < sp :: LogicalLength > , r#root_1844_empty_1853_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1853_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1853_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1867_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1867_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1867_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1876_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1876_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1876_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1881_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1881_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1881_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1966_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1966_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1966_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1979_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1979_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1980_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#root_1844_empty_1980_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1980_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_empty_1980_width : sp :: Property < sp :: LogicalLength > , r#root_1844_error_text : sp :: Property < sp :: SharedString > , r#root_1844_flickable_1849_horizontal_stretch : sp :: Property < f32 > , r#root_1844_flickable_1849_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_flickable_1849_vertical_stretch : sp :: Property < f32 > , r#root_1844_fs_1846_width : sp :: Property < sp :: LogicalLength > , r#root_1844_hash_text : sp :: Property < sp :: SharedString > , r#root_1844_horizontal_bar_1921_maximum : sp :: Property < sp :: LogicalLength > , r#root_1844_horizontal_bar_1921_size : sp :: Property < sp :: LogicalLength > , r#root_1844_horizontal_bar_1921_state : sp :: Property < i32 > , r#root_1844_horizontal_bar_1921_visible : sp :: Property < bool > , r#root_1844_horizontal_bar_1921_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1860_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1860_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1874_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1874_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1874_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1886_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1886_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1886_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1971_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1971_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1971_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1977_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1977_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1977_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1985_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1985_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1985_vertical_stretch : sp :: Property < f32 > , r#root_1844_label_text_1992_horizontal_stretch : sp :: Property < f32 > , r#root_1844_label_text_1992_max_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_max_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_min_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_min_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_preferred_height : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_preferred_width : sp :: Property < sp :: LogicalLength > , r#root_1844_label_text_1992_vertical_stretch : sp :: Property < f32 > , r#root_1844_language_index : sp :: Property < i32 > , r#root_1844_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_preview_busy : sp :: Property < bool > , r#root_1844_preview_text : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1845_height : sp :: Property < sp :: LogicalLength > , r#root_1844_rectangle_1845_width : sp :: Property < sp :: LogicalLength > , r#root_1844_rectangle_1858_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1858_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1858_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1872_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1872_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1872_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1884_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1884_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1884_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1969_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1969_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1969_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1975_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1975_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1975_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1983_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1983_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1983_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1990_label : sp :: Property < sp :: SharedString > , r#root_1844_rectangle_1990_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#root_1844_rectangle_1990_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#root_1844_repaint_pulse : sp :: Property < bool > , r#root_1844_review_open : sp :: Property < bool > , r#root_1844_review_text : sp :: Property < sp :: SharedString > , r#root_1844_segments_text : sp :: Property < sp :: SharedString > , r#root_1844_status_text : sp :: Property < sp :: SharedString > , r#root_1844_theme_index : sp :: Property < i32 > , r#root_1844_thumb_1910_height : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1910_width : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1910_y : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1923_height : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1923_width : sp :: Property < sp :: LogicalLength > , r#root_1844_thumb_1923_x : sp :: Property < sp :: LogicalLength > , r#root_1844_touch_area_1911_saved_values : sp :: Property < (sp :: Coord , sp :: Coord , sp :: Coord , sp :: Coord ,) > , r#root_1844_touch_area_1924_saved_values : sp :: Property < (sp :: Coord , sp :: Coord , sp :: Coord , sp :: Coord ,) > , r#root_1844_transport_index : sp :: Property < i32 > , r#root_1844_transport_labels : sp :: Property < sp :: ModelRc < sp :: SharedString > > , r#root_1844_up_scroll_button_1913_state : sp :: Property < i32 > , r#root_1844_up_scroll_button_1926_state : sp :: Property < i32 > , r#root_1844_vertical_bar_1908_height : sp :: Property < sp :: LogicalLength > , r#root_1844_vertical_bar_1908_maximum : sp :: Property < sp :: LogicalLength > , r#root_1844_vertical_bar_1908_size : sp :: Property < sp :: LogicalLength > , r#root_1844_vertical_bar_1908_state : sp :: Property < i32 > , r#root_1844_vertical_bar_1908_visible : sp :: Property < bool > , r#root_1844_add_another : sp :: Callback < () , () > , r#root_1844_browse : sp :: Callback < () , () > , r#root_1844_category_picked : sp :: Callback < (i32 ,) , () > , r#root_1844_dir_edited : sp :: Callback < () , () > , r#root_1844_dismiss : sp :: Callback < () , () > , r#root_1844_filename_edited : sp :: Callback < () , () > , r#root_1844_fresh_restart : sp :: Callback < () , () > , r#root_1844_horizontal_bar_1921_scrolled : sp :: Callback < () , () > , r#root_1844_later : sp :: Callback < () , () > , r#root_1844_open_advanced : sp :: Callback < () , () > , r#root_1844_paste_url : sp :: Callback < () , () > , r#root_1844_preview : sp :: Callback < () , () > , r#root_1844_rectangle_1858_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1872_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1884_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1969_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1975_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1983_clicked : sp :: Callback < () , () > , r#root_1844_rectangle_1990_clicked : sp :: Callback < () , () > , r#root_1844_review_cancel : sp :: Callback < () , () > , r#root_1844_show_existing : sp :: Callback < (sp :: SharedString ,) , () > , r#root_1844_start : sp :: Callback < () , () > , r#root_1844_url_edited : sp :: Callback < () , () > , r#root_1844_vertical_bar_1908_scrolled : sp :: Callback < () , () > , callback_tracker_root_1844_add_another : sp :: Property < () > , callback_tracker_root_1844_browse : sp :: Property < () > , callback_tracker_root_1844_category_picked : sp :: Property < () > , callback_tracker_root_1844_dir_edited : sp :: Property < () > , callback_tracker_root_1844_dismiss : sp :: Property < () > , callback_tracker_root_1844_filename_edited : sp :: Property < () > , callback_tracker_root_1844_fresh_restart : sp :: Property < () > , callback_tracker_root_1844_later : sp :: Property < () > , callback_tracker_root_1844_open_advanced : sp :: Property < () > , callback_tracker_root_1844_paste_url : sp :: Property < () > , callback_tracker_root_1844_preview : sp :: Property < () > , callback_tracker_root_1844_review_cancel : sp :: Property < () > , callback_tracker_root_1844_show_existing : sp :: Property < () > , callback_tracker_root_1844_start : sp :: Property < () > , callback_tracker_root_1844_url_edited : sp :: Property < () > , repeater0 : sp :: Conditional < InnerComponent_text_1889 > , repeater1 : sp :: Conditional < InnerComponent_empty_1892 > , repeater2 : sp :: Conditional < InnerComponent_text_1903 > , repeater3 : sp :: Conditional < InnerComponent_text_1905 > , repeater4 : sp :: Conditional < InnerComponent_empty_1933 > , change_tracker0 : sp :: ChangeTracker , change_tracker1 : sp :: ChangeTracker , change_tracker2 : sp :: ChangeTracker , change_tracker3 : sp :: ChangeTracker , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerQuickAddWindow >> , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
      impl InnerQuickAddWindow {
          # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
              self . globals . get () . unwrap () }
@@ -120531,7 +120531,7 @@ mod slint_generatedAppWindow {
                  move || {
                      let self_rc = self_weak . upgrade () . unwrap () ;
                      let _self = self_rc . as_pin_ref () ;
-                     ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_open ()) . apply_pin (_self) . get ()) as _ }
+                     (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_error_text ()) . apply_pin (_self) . get ())) != ((sp :: SharedString :: from (""))))) as _ }
                  }
             ) ;
              _self . repeater3 . set_model_binding ({
@@ -120539,7 +120539,7 @@ mod slint_generatedAppWindow {
                  move || {
                      let self_rc = self_weak . upgrade () . unwrap () ;
                      let _self = self_rc . as_pin_ref () ;
-                     (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_error_text ()) . apply_pin (_self) . get ())) != ((sp :: SharedString :: from (""))))) as _ }
+                     (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_status_text ()) . apply_pin (_self) . get ())) != ((sp :: SharedString :: from (""))))) as _ }
                  }
             ) ;
              _self . repeater4 . set_model_binding ({
@@ -120547,19 +120547,19 @@ mod slint_generatedAppWindow {
                  move || {
                      let self_rc = self_weak . upgrade () . unwrap () ;
                      let _self = self_rc . as_pin_ref () ;
-                     (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_status_text ()) . apply_pin (_self) . get ())) != ((sp :: SharedString :: from (""))))) as _ }
+                     ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_open ()) . apply_pin (_self) . get ()) as _ }
                  }
             ) ;
-             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 10u32 - 1 , tree_index_of_first_child + 27u32 - 1) ? ;
+             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 11u32 - 1 , tree_index_of_first_child + 27u32 - 1) ? ;
              InnerTextField_root_522 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 29u32 - 1 , tree_index_of_first_child + 30u32 - 1) ? ;
-             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 12u32 - 1 , tree_index_of_first_child + 38u32 - 1) ? ;
+             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 13u32 - 1 , tree_index_of_first_child + 38u32 - 1) ? ;
              InnerTextField_root_522 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 38u32 - 1 , tree_index_of_first_child + 39u32 - 1) ? ;
-             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 15u32 - 1 , tree_index_of_first_child + 42u32 - 1) ? ;
+             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 16u32 - 1 , tree_index_of_first_child + 42u32 - 1) ? ;
              InnerTextField_root_522 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 44u32 - 1 , tree_index_of_first_child + 45u32 - 1) ? ;
              InnerComboBox_root_550 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 54u32 - 1 , tree_index_of_first_child + 55u32 - 1) ? ;
              InnerTextField_root_522 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 62u32 - 1 , tree_index_of_first_child + 63u32 - 1) ? ;
-             InnerCheckBox_root_602 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 21u32 - 1 , tree_index_of_first_child + 73u32 - 1) ? ;
-             InnerCheckBox_root_602 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 23u32 - 1 , tree_index_of_first_child + 81u32 - 1) ? ;
+             InnerCheckBox_root_602 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 22u32 - 1 , tree_index_of_first_child + 73u32 - 1) ? ;
+             InnerCheckBox_root_602 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 24u32 - 1 , tree_index_of_first_child + 81u32 - 1) ? ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_accent_index ()) . apply_pin (_self) . set ({
                  (((0f64) as i32)) as i32 }
             ) ;
@@ -120607,10 +120607,10 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (13f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1950_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1917_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      (1f64) as _ }
                  else {
-                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          (2f64) as _ }
                      else {
                          0f64 }
@@ -120618,10 +120618,10 @@ mod slint_generatedAppWindow {
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1963_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1930_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      (1f64) as _ }
                  else {
-                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          (2f64) as _ }
                      else {
                          0f64 }
@@ -120629,55 +120629,106 @@ mod slint_generatedAppWindow {
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
-                     r#alignment : sp :: r#LayoutAlignment :: r#Stretch as _ , r#cells : sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                     let mut r#repeated_indices = [0u32 ;
+                     2usize] ;
+                     let box_cross_size = ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_fs_1846_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f32 ;
+                     let mut items_vec = sp :: Vec :: with_capacity (2usize + _self . repeater4 . len ()) ;
+                     items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : {
                              let r#layout_info = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_layoutinfo_v ()) . apply_pin (_self) . get () ;
                              sp :: LayoutInfo {
                                  r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
-                     , sp :: LayoutItemInfo {
+                    ) ;
+                     InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
+                     r#repeated_indices [0usize] = r#items_vec . len () as u32 ;
+                     r#repeated_indices [0usize + 1] = _self . repeater4 . len () as u32 ;
+                     for i in 0 .. _self . repeater4 . len () {
+                         if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
+                             items_vec . push (sub_comp . as_pin_ref () . layout_item_info_at_cross_width (box_cross_size)) ;
+                             }
+                         else {
+                             items_vec . push (:: core :: default :: Default :: default ()) ;
+                             }
+                         }
+                     items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
-                    ]) as _ , r#padding : sp :: Padding {
+                    ) ;
+                     let r#cells = sp :: Slice :: from_slice (& items_vec) ;
+                     let r#repeated_indices = sp :: Slice :: from_slice (& r#repeated_indices) ;
+                     sp :: r#solve_box_layout (& sp :: BoxLayoutData {
+                         r#alignment : sp :: r#LayoutAlignment :: r#Stretch as _ , r#cells : (r#cells) . clone () as _ , r#padding : sp :: Padding {
+                             r#begin : 16f64 as _ , r#end : 16f64 as _ , }
+                         as _ , r#size : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1845_height ()) . apply_pin (_self) . get () . get () as _ , r#spacing : 8f64 as _ , }
+                     as _ , r#repeated_indices as _) }
+                ) as _) ;
+                 }
+             {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                     let mut items_vec = sp :: Vec :: with_capacity (2usize + _self . repeater4 . len ()) ;
+                     items_vec . push (sp :: LayoutItemInfo {
+                         r#constraint : {
+                             let r#layout_info = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                             sp :: LayoutInfo {
+                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
+                             }
+                         as _ , .. :: core :: default :: Default :: default () }
+                    ) ;
+                     InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
+                     for i in 0 .. _self . repeater4 . len () {
+                         if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
+                             items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Horizontal , None)) ;
+                             }
+                         else {
+                             items_vec . push (:: core :: default :: Default :: default ()) ;
+                             }
+                         }
+                     items_vec . push (sp :: LayoutItemInfo {
+                         r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_h ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                    ) ;
+                     let r#cells = sp :: Slice :: from_slice (& items_vec) ;
+                     sp :: r#box_layout_info_ortho (r#cells as _ , & sp :: Padding {
                          r#begin : 16f64 as _ , r#end : 16f64 as _ , }
-                     as _ , r#size : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1845_height ()) . apply_pin (_self) . get () . get () as _ , r#spacing : 8f64 as _ , }
-                 as _ , sp :: Slice :: from_slice (& []) as _)) as _) ;
+                     as _) }
+                ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
-                     r#constraint : {
-                         let r#layout_info = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_layoutinfo_h ()) . apply_pin (_self) . get () ;
-                         sp :: LayoutInfo {
-                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                     let mut items_vec = sp :: Vec :: with_capacity (2usize + _self . repeater4 . len ()) ;
+                     items_vec . push (sp :: LayoutItemInfo {
+                         r#constraint : {
+                             let r#layout_info = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_layoutinfo_v ()) . apply_pin (_self) . get () ;
+                             sp :: LayoutInfo {
+                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
+                             }
+                         as _ , .. :: core :: default :: Default :: default () }
+                    ) ;
+                     InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
+                     for i in 0 .. _self . repeater4 . len () {
+                         if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
+                             items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Vertical , None)) ;
+                             }
+                         else {
+                             items_vec . push (:: core :: default :: Default :: default ()) ;
+                             }
                          }
-                     as _ , .. :: core :: default :: Default :: default () }
-                 , sp :: LayoutItemInfo {
-                     r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_h ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
-                ]) as _ , & sp :: Padding {
-                     r#begin : 16f64 as _ , r#end : 16f64 as _ , }
-                 as _)) as _) ;
-                 }
-             {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
-                     r#constraint : {
-                         let r#layout_info = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_layoutinfo_v ()) . apply_pin (_self) . get () ;
-                         sp :: LayoutInfo {
-                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
-                         }
-                     as _ , .. :: core :: default :: Default :: default () }
-                 , sp :: LayoutItemInfo {
-                     r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
-                ]) as _ , 8f64 as _ , & sp :: Padding {
-                     r#begin : 16f64 as _ , r#end : 16f64 as _ , }
-                 as _ , sp :: r#LayoutAlignment :: r#Stretch as _)) as _) ;
+                     items_vec . push (sp :: LayoutItemInfo {
+                         r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                    ) ;
+                     let r#cells = sp :: Slice :: from_slice (& items_vec) ;
+                     sp :: r#box_layout_info (r#cells as _ , 8f64 as _ , & sp :: Padding {
+                         r#begin : 16f64 as _ , r#end : 16f64 as _ , }
+                     as _ , sp :: r#LayoutAlignment :: r#Stretch as _) }
+                ) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let mut r#repeated_indices = [0u32 ;
-                     10usize] ;
+                     8usize] ;
                      let box_cross_size = ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) as f32 ;
-                     let mut items_vec = sp :: Vec :: with_capacity (12usize + _self . repeater0 . len () + _self . repeater1 . len () + _self . repeater2 . len () + _self . repeater3 . len () + _self . repeater4 . len ()) ;
+                     let mut items_vec = sp :: Vec :: with_capacity (12usize + _self . repeater0 . len () + _self . repeater1 . len () + _self . repeater2 . len () + _self . repeater3 . len ()) ;
                      items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1852 . origin_rc () , _self . r#sectiontitle_1852 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
@@ -120698,7 +120749,7 @@ mod slint_generatedAppWindow {
                          as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 14u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 15u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1866 . origin_rc () , _self . r#sectiontitle_1866 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
@@ -120782,17 +120833,6 @@ mod slint_generatedAppWindow {
                              items_vec . push (:: core :: default :: Default :: default ()) ;
                              }
                          }
-                     InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
-                     r#repeated_indices [8usize] = r#items_vec . len () as u32 ;
-                     r#repeated_indices [8usize + 1] = _self . repeater4 . len () as u32 ;
-                     for i in 0 .. _self . repeater4 . len () {
-                         if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
-                             items_vec . push (sub_comp . as_pin_ref () . layout_item_info_at_cross_width (box_cross_size)) ;
-                             }
-                         else {
-                             items_vec . push (:: core :: default :: Default :: default ()) ;
-                             }
-                         }
                      let r#cells = sp :: Slice :: from_slice (& items_vec) ;
                      let r#repeated_indices = sp :: Slice :: from_slice (& r#repeated_indices) ;
                      sp :: r#solve_box_layout (& sp :: BoxLayoutData {
@@ -120804,7 +120844,7 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
-                     let mut items_vec = sp :: Vec :: with_capacity (12usize + _self . repeater0 . len () + _self . repeater1 . len () + _self . repeater2 . len () + _self . repeater3 . len () + _self . repeater4 . len ()) ;
+                     let mut items_vec = sp :: Vec :: with_capacity (12usize + _self . repeater0 . len () + _self . repeater1 . len () + _self . repeater2 . len () + _self . repeater3 . len ()) ;
                      items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1852 . origin_rc () , _self . r#sectiontitle_1852 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
@@ -120820,7 +120860,7 @@ mod slint_generatedAppWindow {
                          as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 14u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 15u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1866 . origin_rc () , _self . r#sectiontitle_1866 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
@@ -120885,15 +120925,6 @@ mod slint_generatedAppWindow {
                              items_vec . push (:: core :: default :: Default :: default ()) ;
                              }
                          }
-                     InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
-                     for i in 0 .. _self . repeater4 . len () {
-                         if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
-                             items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Horizontal , None)) ;
-                             }
-                         else {
-                             items_vec . push (:: core :: default :: Default :: default ()) ;
-                             }
-                         }
                      let r#cells = sp :: Slice :: from_slice (& items_vec) ;
                      sp :: r#box_layout_info_ortho (r#cells as _ , & sp :: Padding {
                          r#begin : 0f64 as _ , r#end : 8f64 as _ , }
@@ -120902,7 +120933,7 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
-                     let mut items_vec = sp :: Vec :: with_capacity (12usize + _self . repeater0 . len () + _self . repeater1 . len () + _self . repeater2 . len () + _self . repeater3 . len () + _self . repeater4 . len ()) ;
+                     let mut items_vec = sp :: Vec :: with_capacity (12usize + _self . repeater0 . len () + _self . repeater1 . len () + _self . repeater2 . len () + _self . repeater3 . len ()) ;
                      items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1852 . origin_rc () , _self . r#sectiontitle_1852 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
@@ -120923,7 +120954,7 @@ mod slint_generatedAppWindow {
                          as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 14u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 15u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1866 . origin_rc () , _self . r#sectiontitle_1866 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
@@ -120993,15 +121024,6 @@ mod slint_generatedAppWindow {
                      InnerQuickAddWindow :: FIELD_OFFSETS . repeater3 () . apply_pin (_self) . track_instance_changes () ;
                      for i in 0 .. _self . repeater3 . len () {
                          if let Some (sub_comp) = _self . repeater3 . instance_at (i) {
-                             items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Vertical , None)) ;
-                             }
-                         else {
-                             items_vec . push (:: core :: default :: Default :: default ()) ;
-                             }
-                         }
-                     InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
-                     for i in 0 .. _self . repeater4 . len () {
-                         if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
                              items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Vertical , None)) ;
                              }
                          else {
@@ -121370,7 +121392,7 @@ mod slint_generatedAppWindow {
                          r#constraint : sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1987 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 129u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                     ]) as _ , r#padding : sp :: Padding {
                          r#begin : 0f64 as _ , r#end : 0f64 as _ , }
-                     as _ , r#size : ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone () as _ , r#spacing : 2f64 as _ , }
+                     as _ , r#size : ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone () as _ , r#spacing : 2f64 as _ , }
                  as _ , sp :: Slice :: from_slice (& []) as _)) as _) ;
                  }
              {
@@ -121405,37 +121427,37 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize] as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 5u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#stretch) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_fs_1846_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_width ()) . apply_pin (_self) . get () . get ()) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_width ()) . apply_pin (_self) . get () . get ()) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_scrolled ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_scrolled ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#flicked ()) . apply_pin (_self) . call (& ()) ;
@@ -121446,7 +121468,7 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_size ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_size ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (6f64) as _ }
                  else {
                      2f64 }
@@ -121455,20 +121477,20 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if ((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ()))))) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if ((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ()))))) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) {
                      (1f64) as _ }
                  else {
                      0f64 }
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_visible ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_visible ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let r#tmp_root_1844_body_1848_horizontal_scrollbar_policy = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_horizontal_scrollbar_policy ()) . apply_pin (_self) . get () ;
-                     ((((((r#tmp_root_1844_body_1848_horizontal_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AlwaysOn))))) || ((((((((r#tmp_root_1844_body_1848_horizontal_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AsNeeded))))) && (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get ()) as f64) > ((0f64) as f64))))) }
+                     ((((((r#tmp_root_1844_body_1848_horizontal_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AlwaysOn))))) || ((((((((r#tmp_root_1844_body_1848_horizontal_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AsNeeded))))) && (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get ()) as f64) > ((0f64) as f64))))) }
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_visible ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_visible ()) . apply_pin (_self) . get () {
                      (((((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . max (50f64 as sp :: Coord)) . clone ()) as f64) - ((14f64) as f64))) as _ }
                  else {
                      ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . max (50f64 as sp :: Coord) }
@@ -121899,14 +121921,14 @@ mod slint_generatedAppWindow {
                  (((0f64) as i32)) as i32 }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
-                     let r#tmp_root_1844_vertical_bar_1941_maximum = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get () ;
-                     ((if (((r#tmp_root_1844_vertical_bar_1941_maximum) . clone ()) as f64) <= ((((0f64) as f64) / ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64)) as f64) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
+                     let r#tmp_root_1844_vertical_bar_1908_maximum = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get () ;
+                     ((if (((r#tmp_root_1844_vertical_bar_1908_maximum) . clone ()) as f64) <= ((((0f64) as f64) / ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64)) as f64) {
                          (0f64) as _ }
                      else {
                          {
-                             let r#tmp_root_1844_vertical_bar_1941_page_size = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get () ;
-                             (((((16f64 as sp :: Coord) . min ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord) . max ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) * (((((r#tmp_root_1844_vertical_bar_1941_page_size) . clone ()) as f64) / (((((r#tmp_root_1844_vertical_bar_1941_maximum) . clone ()) as f64) + (((r#tmp_root_1844_vertical_bar_1941_page_size) . clone ()) as f64)) as f64)) as f64)) as sp :: Coord)) . clone ()) as f64) * ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64) }
+                             let r#tmp_root_1844_vertical_bar_1908_page_size = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get () ;
+                             (((((16f64 as sp :: Coord) . min ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord) . max ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) * (((((r#tmp_root_1844_vertical_bar_1908_page_size) . clone ()) as f64) / (((((r#tmp_root_1844_vertical_bar_1908_maximum) . clone ()) as f64) + (((r#tmp_root_1844_vertical_bar_1908_page_size) . clone ()) as f64)) as f64)) as f64)) as sp :: Coord)) . clone ()) as f64) * ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64) }
                          }
                     ) as f64) / ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64) }
                  as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
@@ -121914,27 +121936,27 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_size ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_size ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((((16f64) as f64) + (((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) * ((((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) / (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((((16f64) as f64) + (((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) * ((((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) / (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_size ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_size ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
-                     let r#tmp_root_1844_horizontal_bar_1954_maximum = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get () ;
-                     ((if (((r#tmp_root_1844_horizontal_bar_1954_maximum) . clone ()) as f64) <= ((((0f64) as f64) / ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64)) as f64) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
+                     let r#tmp_root_1844_horizontal_bar_1921_maximum = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get () ;
+                     ((if (((r#tmp_root_1844_horizontal_bar_1921_maximum) . clone ()) as f64) <= ((((0f64) as f64) / ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64)) as f64) {
                          (0f64) as _ }
                      else {
                          {
-                             let r#tmp_root_1844_horizontal_bar_1954_page_size = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get () ;
-                             (((((16f64 as sp :: Coord) . min ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord) . max (((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) * (((r#tmp_root_1844_horizontal_bar_1954_page_size) . clone ()) as f64))) as f64) / (((((r#tmp_root_1844_horizontal_bar_1954_maximum) . clone ()) as f64) + (((r#tmp_root_1844_horizontal_bar_1954_page_size) . clone ()) as f64)) as f64)) as sp :: Coord)) . clone ()) as f64) * ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64) }
+                             let r#tmp_root_1844_horizontal_bar_1921_page_size = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get () ;
+                             (((((16f64 as sp :: Coord) . min ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get () as sp :: Coord) as sp :: Coord) . max (((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) * (((r#tmp_root_1844_horizontal_bar_1921_page_size) . clone ()) as f64))) as f64) / (((((r#tmp_root_1844_horizontal_bar_1921_maximum) . clone ()) as f64) + (((r#tmp_root_1844_horizontal_bar_1921_page_size) . clone ()) as f64)) as f64)) as sp :: Coord)) . clone ()) as f64) * ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64) }
                          }
                     ) as f64) / ((sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . scale_factor ()) as f64) }
                  as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
@@ -121942,7 +121964,7 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_x ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((((16f64) as f64) + (((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) * ((((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) / (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_x ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((((16f64) as f64) + (((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) * ((((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) / (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as sp :: Coord)) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#title ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Add Download") as _)) as _) ;
@@ -121951,10 +121973,10 @@ mod slint_generatedAppWindow {
                  (((0f64) as i32)) as i32 }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1946_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1913_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      (1f64) as _ }
                  else {
-                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          (2f64) as _ }
                      else {
                          0f64 }
@@ -121962,10 +121984,10 @@ mod slint_generatedAppWindow {
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1959_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1926_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      (1f64) as _ }
                  else {
-                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          (2f64) as _ }
                      else {
                          0f64 }
@@ -121973,17 +121995,17 @@ mod slint_generatedAppWindow {
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_visible ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_visible ()) . apply_pin (_self) . get () {
                      ((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) as f64) - ((14f64) as f64))) as _ }
                  else {
                      (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [1usize] }
                  as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_height ()) . apply_pin (_self) . get () . get ()) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_height ()) . apply_pin (_self) . get () . get ()) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_scrolled ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_scrolled ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#flicked ()) . apply_pin (_self) . call (& ()) ;
@@ -121994,7 +122016,7 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_size ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_size ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (6f64) as _ }
                  else {
                      2f64 }
@@ -122003,16 +122025,16 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if ((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ()))))) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_state ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if ((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ()))))) || (((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get ())) {
                      (1f64) as _ }
                  else {
                      0f64 }
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_visible ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_visible ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let r#tmp_root_1844_body_1848_vertical_scrollbar_policy = (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_vertical_scrollbar_policy ()) . apply_pin (_self) . get () ;
-                     ((((((r#tmp_root_1844_body_1848_vertical_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AlwaysOn))))) || ((((((((r#tmp_root_1844_body_1848_vertical_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AsNeeded))))) && (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get ()) as f64) > ((0f64) as f64))))) }
+                     ((((((r#tmp_root_1844_body_1848_vertical_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AlwaysOn))))) || ((((((((r#tmp_root_1844_body_1848_vertical_scrollbar_policy) . clone ())) == ((sp :: r#ScrollBarPolicy :: r#AsNeeded))))) && (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get ()) as f64) > ((0f64) as f64))))) }
                 ) as _) ;
                  }
              {
@@ -122675,13 +122697,13 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [26usize] as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((! (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_visible ()) . apply_pin (_self) . get ())) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((! (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_visible ()) . apply_pin (_self) . get ())) as _) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
                          * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                      . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
@@ -122693,32 +122715,32 @@ mod slint_generatedAppWindow {
                      slint :: Brush :: SolidColor (sp :: Color :: from_argb_encoded ((0f64) as u32)) }
                 ) as _) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1943 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                  . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
                      (sp :: Color :: from_argb_encoded ((352321535f64) as u32)) as _ }
@@ -122727,27 +122749,27 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1943 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_width ()) . apply_pin (_self) . get () . get ()) as f64) / ((2f64) as f64)) as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_width ()) . apply_pin (_self) . get () . get ()) as f64) / ((2f64) as f64)) as sp :: Coord)) as _) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#moved ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#moved ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
-                         (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                         (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                              ({
-                                 if ! sp :: ApproxEq :: < f64 > :: approx_eq (& ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1944_saved_values ()) . apply_pin (_self) . get ()) . 0) . clone () as f64) , & ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get () as f64)) {
-                                     (_self . r#fn_touch_area_1944_update_saved_values ()) ;
+                                 if ! sp :: ApproxEq :: < f64 > :: approx_eq (& ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1911_saved_values ()) . apply_pin (_self) . get ()) . 0) . clone () as f64) , & ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get () as f64)) {
+                                     (_self . r#fn_touch_area_1911_update_saved_values ()) ;
                                      }
                                  else {
                                      {
                                          }
                                      }
                                  ;
-                                 (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new ((- (0f64 as sp :: Coord) . max (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get () as sp :: Coord) . min (((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1944_saved_values ()) . apply_pin (_self) . get ()) . 1) . clone ()) as f64) + ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_y ()) . apply_pin (_self) . get () . get ()) as f64) - (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1944_saved_values ()) . apply_pin (_self) . get ()) . 3) . clone ()) as f64))) as f64) * (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get ()) as f64) / ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_height ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as f64)) as sp :: Coord) as sp :: Coord)) as sp :: Coord) as _) ;
+                                 (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new ((- (0f64 as sp :: Coord) . max (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get () as sp :: Coord) . min (((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1911_saved_values ()) . apply_pin (_self) . get ()) . 1) . clone ()) as f64) + ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_y ()) . apply_pin (_self) . get () . get ()) as f64) - (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1911_saved_values ()) . apply_pin (_self) . get ()) . 3) . clone ()) as f64))) as f64) * (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get ()) as f64) / ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_height ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as f64)) as sp :: Coord) as sp :: Coord)) as sp :: Coord) as _) ;
                                  {
-                                     (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_scrolled ()) . apply_pin (_self) . call (& ()) ;
+                                     (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_scrolled ()) . apply_pin (_self) . call (& ()) ;
                                      }
                                  }
                             ) ;
@@ -122762,10 +122784,10 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pointer_event ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pointer_event ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          (if (((((((args . 0 . clone ()) . r#button) . clone ())) == ((sp :: r#PointerEventButton :: r#Left))))) && ((((((args . 0 . clone ()) . r#kind) . clone ())) == ((sp :: r#PointerEventKind :: r#Down)))) {
-                             (_self . r#fn_touch_area_1944_update_saved_values ()) ;
+                             (_self . r#fn_touch_area_1911_update_saved_values ()) ;
                              }
                          else {
                              {
@@ -122777,7 +122799,7 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#scroll_event ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#scroll_event ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              let r#returned_expression74 = {
@@ -122785,7 +122807,7 @@ mod slint_generatedAppWindow {
                                      (((true) . clone () , (sp :: r#EventResult :: r#Reject) . clone () ,)) as _ }
                                  else {
                                      ((false) . clone () , ({
-                                         (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max ((0f64 as sp :: Coord) . min (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) + ((((args . 0 . clone ()) . r#delta_y) . clone ()) as f64)) as sp :: Coord) as sp :: Coord) as sp :: Coord) as _) ;
+                                         (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max ((0f64 as sp :: Coord) . min (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) + ((((args . 0 . clone ()) . r#delta_y) . clone ()) as f64)) as sp :: Coord) as sp :: Coord) as sp :: Coord) as _) ;
                                          sp :: r#EventResult :: r#Accept }
                                     ) . clone () ,) }
                                  ;
@@ -122805,28 +122827,28 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1945 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1912 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (1f64) as _ }
                  else {
                      0f64 }
                 ) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new ((0f64 as sp :: Coord) . min (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) + ((10f64) as f64)) as sp :: Coord) as sp :: Coord) as _)) ;
                          }
                      }
                 ) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1947 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1914 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1946_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1913_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
                          * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                      . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
@@ -122847,18 +122869,18 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
                      let r#image_implicit_size = sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_2 . into () , sp :: Slice :: from_slice (b"svg")) . size () ;
                      ((((r#image_implicit_size) . r#height) . clone ()) as f64) / ((((r#image_implicit_size) . r#width) . clone ()) as f64) }
-                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
+                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
                  (sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_2 . into () , sp :: Slice :: from_slice (b"svg"))) as sp :: Image }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1946_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1913_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (6f64) as _ }
                  else {
                      8f64 }
@@ -122867,28 +122889,28 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1949 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1916 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (1f64) as _ }
                  else {
                      0f64 }
                 ) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
-                         ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) - ((10f64) as f64)) as sp :: Coord) as sp :: Coord) as _)) ;
+                         ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) as f64) - ((10f64) as f64)) as sp :: Coord) as sp :: Coord) as _)) ;
                          }
                      }
                 ) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1951 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1918 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1950_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1917_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
                          * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                      . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
@@ -122909,18 +122931,18 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
                      let r#image_implicit_size = sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_0 . into () , sp :: Slice :: from_slice (b"svg")) . size () ;
                      ((((r#image_implicit_size) . r#height) . clone ()) as f64) / ((((r#image_implicit_size) . r#width) . clone ()) as f64) }
-                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
+                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
                  (sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_0 . into () , sp :: Slice :: from_slice (b"svg"))) as sp :: Image }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1950_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1917_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (6f64) as _ }
                  else {
                      8f64 }
@@ -122929,13 +122951,13 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((! (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_visible ()) . apply_pin (_self) . get ())) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((! (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_visible ()) . apply_pin (_self) . get ())) as _) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
                          * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                      . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
@@ -122950,32 +122972,32 @@ mod slint_generatedAppWindow {
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_3 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1956 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1923 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                  . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
                      (sp :: Color :: from_argb_encoded ((352321535f64) as u32)) as _ }
@@ -122984,27 +123006,27 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1956 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_height ()) . apply_pin (_self) . get () . get ()) as f64) / ((2f64) as f64)) as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1923 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_height ()) . apply_pin (_self) . get () . get ()) as f64) / ((2f64) as f64)) as sp :: Coord)) as _) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#moved ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#moved ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
-                         (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                         (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                              ({
-                                 if ! sp :: ApproxEq :: < f64 > :: approx_eq (& ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1957_saved_values ()) . apply_pin (_self) . get ()) . 0) . clone () as f64) , & ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get () as f64)) {
-                                     (_self . r#fn_touch_area_1957_update_saved_values ()) ;
+                                 if ! sp :: ApproxEq :: < f64 > :: approx_eq (& ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1924_saved_values ()) . apply_pin (_self) . get ()) . 0) . clone () as f64) , & ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get () as f64)) {
+                                     (_self . r#fn_touch_area_1924_update_saved_values ()) ;
                                      }
                                  else {
                                      {
                                          }
                                      }
                                  ;
-                                 (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new ((- (0f64 as sp :: Coord) . max (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get () as sp :: Coord) . min (((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1957_saved_values ()) . apply_pin (_self) . get ()) . 1) . clone ()) as f64) + ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_x ()) . apply_pin (_self) . get () . get ()) as f64) - (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1957_saved_values ()) . apply_pin (_self) . get ()) . 2) . clone ()) as f64))) as f64) * (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get ()) as f64) / ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_width ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as f64)) as sp :: Coord) as sp :: Coord)) as sp :: Coord) as _) ;
+                                 (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new ((- (0f64 as sp :: Coord) . max (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get () as sp :: Coord) . min (((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1924_saved_values ()) . apply_pin (_self) . get ()) . 1) . clone ()) as f64) + ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_x ()) . apply_pin (_self) . get () . get ()) as f64) - (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1924_saved_values ()) . apply_pin (_self) . get ()) . 2) . clone ()) as f64))) as f64) * (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get ()) as f64) / ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_width ()) . apply_pin (_self) . get () . get ()) as f64)) as f64)) as f64)) as f64)) as sp :: Coord) as sp :: Coord)) as sp :: Coord) as _) ;
                                  {
-                                     (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_scrolled ()) . apply_pin (_self) . call (& ()) ;
+                                     (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_scrolled ()) . apply_pin (_self) . call (& ()) ;
                                      }
                                  }
                             ) ;
@@ -123019,10 +123041,10 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pointer_event ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pointer_event ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          (if (((((((args . 0 . clone ()) . r#button) . clone ())) == ((sp :: r#PointerEventButton :: r#Left))))) && ((((((args . 0 . clone ()) . r#kind) . clone ())) == ((sp :: r#PointerEventKind :: r#Down)))) {
-                             (_self . r#fn_touch_area_1957_update_saved_values ()) ;
+                             (_self . r#fn_touch_area_1924_update_saved_values ()) ;
                              }
                          else {
                              {
@@ -123034,13 +123056,13 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#scroll_event ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#scroll_event ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              let r#returned_expression76 = {
                                  let r#return_check_merge75 = if ! sp :: ApproxEq :: < f64 > :: approx_eq (& (((args . 0 . clone ()) . r#delta_x) . clone () as f64) , & (0f64 as f64)) {
                                      (((false) . clone () , ({
-                                         (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max ((0f64 as sp :: Coord) . min (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) + ((((args . 0 . clone ()) . r#delta_x) . clone ()) as f64)) as sp :: Coord) as sp :: Coord) as sp :: Coord) as _) ;
+                                         (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max ((0f64 as sp :: Coord) . min (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) + ((((args . 0 . clone ()) . r#delta_x) . clone ()) as f64)) as sp :: Coord) as sp :: Coord) as sp :: Coord) as _) ;
                                          sp :: r#EventResult :: r#Accept }
                                     ) . clone () ,)) as _ }
                                  else {
@@ -123062,28 +123084,28 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1958 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1925 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (1f64) as _ }
                  else {
                      0f64 }
                 ) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new ((0f64 as sp :: Coord) . min (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) + ((10f64) as f64)) as sp :: Coord) as sp :: Coord) as _)) ;
                          }
                      }
                 ) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1960 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1927 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1959_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1926_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
                          * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                      . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
@@ -123104,18 +123126,18 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
                      let r#image_implicit_size = sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_3 . into () , sp :: Slice :: from_slice (b"svg")) . size () ;
                      ((((r#image_implicit_size) . r#height) . clone ()) as f64) / ((((r#image_implicit_size) . r#width) . clone ()) as f64) }
-                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
+                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
                  (sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_3 . into () , sp :: Slice :: from_slice (b"svg"))) as sp :: Image }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1959_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_up_scroll_button_1926_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (4f64) as _ }
                  else {
                      6f64 }
@@ -123124,28 +123146,28 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1962 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1929 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (1f64) as _ }
                  else {
                      0f64 }
                 ) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
-                         ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) - ((10f64) as f64)) as sp :: Coord) as sp :: Coord) as _)) ;
+                         ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . set (sp :: LogicalLength :: new (((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get ()) as sp :: Coord) . max (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) as f64) - ((10f64) as f64)) as sp :: Coord) as sp :: Coord) as _)) ;
                          }
                      }
                 ) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1964 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1931 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1963_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#colorize ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1930_state ()) . apply_pin (_self) . get () as f64) , & (2f64 as f64)) {
                      (slint :: Brush :: SolidColor (if {
                          * & InnerFluentPalette_2013 :: FIELD_OFFSETS . r#dark_color_scheme () }
                      . apply_pin (_self . globals () . global_FluentPalette_2013 . as_ref ()) . get () {
@@ -123166,18 +123188,18 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((({
                      let r#image_implicit_size = sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_1 . into () , sp :: Slice :: from_slice (b"svg")) . size () ;
                      ((((r#image_implicit_size) . r#height) . clone ()) as f64) / ((((r#image_implicit_size) . r#width) . clone ()) as f64) }
-                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
+                ) as f64) * (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64)) as sp :: Coord)) as _ , move | _self , _ : & () | (sp :: PropertyAnimation {
                      r#delay : 0f64 as _ , r#direction : sp :: r#AnimationDirection :: r#Normal as _ , r#duration : 150f64 as _ , r#easing : sp :: EasingCurve :: CubicBezier ([0f32 , 0f32 , 0.58f32 , 1f32]) as _ , r#enabled : true as _ , r#iteration_count : 1f64 as _ , }
                  , None)) ;
                  }
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set ({
                  (sp :: load_image_from_embedded_data (SLINT_EMBEDDED_RESOURCE_1 . into () , sp :: Slice :: from_slice (b"svg"))) as sp :: Image }
             ) ;
              {
-                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1963_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
+                 sp :: set_animated_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_down_scroll_button_1930_state ()) . apply_pin (_self) . get () as f64) , & (1f64 as f64)) {
                      (4f64) as _ }
                  else {
                      6f64 }
@@ -123837,67 +123859,67 @@ mod slint_generatedAppWindow {
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1888 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_x ()) . apply_pin (_self) . set_constant () ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_x ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1943 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1943 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_6 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1956 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1956 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
-             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1923 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1923 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_fit ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#image_rendering ()) . apply_pin (_self) . set_constant () ;
+             (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#source ()) . apply_pin (_self) . set_constant () ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1968 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1968 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1968 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
@@ -124074,13 +124096,13 @@ mod slint_generatedAppWindow {
                  _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater1 () . apply_pin (_self) . ensure_updated (|| InnerComponent_empty_1892 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
                  }
              {
-                 _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater2 () . apply_pin (_self) . ensure_updated (|| InnerComponent_empty_1903 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
+                 _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater2 () . apply_pin (_self) . ensure_updated (|| InnerComponent_text_1903 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
                  }
              {
-                 _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater3 () . apply_pin (_self) . ensure_updated (|| InnerComponent_text_1936 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
+                 _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater3 () . apply_pin (_self) . ensure_updated (|| InnerComponent_text_1905 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
                  }
              {
-                 _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . ensure_updated (|| InnerComponent_text_1938 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
+                 _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . ensure_updated (|| InnerComponent_empty_1933 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
                  }
              _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . ensure_instantiated () ;
              _changed |= InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . ensure_instantiated () ;
@@ -124114,28 +124136,7 @@ mod slint_generatedAppWindow {
                                  let r#inlined_fn_arg_45_0 = (r#inlined_fn_arg_44_0) . clone () ;
                                  ((sp :: LayoutInfo {
                                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
-                                )) + (({
-                                     let r#inlined_fn_arg_46_0 = (r#inlined_fn_arg_45_0) . clone () ;
-                                     sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
-                                         r#constraint : {
-                                             let r#layout_info = {
-                                                 let r#inlined_fn_arg_47_0 = ((((((r#inlined_fn_arg_46_0) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64) ;
-                                                 ((sp :: LayoutInfo {
-                                                     r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
-                                                )) + ((sp :: LayoutInfo {
-                                                     r#max : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
-                                                )) }
-                                             ;
-                                             sp :: LayoutInfo {
-                                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
-                                             }
-                                         as _ , .. :: core :: default :: Default :: default () }
-                                     , sp :: LayoutItemInfo {
-                                         r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
-                                    ]) as _ , 8f64 as _ , & sp :: Padding {
-                                         r#begin : 16f64 as _ , r#end : 16f64 as _ , }
-                                     as _ , sp :: r#LayoutAlignment :: r#Stretch as _) }
-                                )) }
+                                )) + ((_self . r#fn_empty_1847_layoutinfo_v_with_constraint ((r#inlined_fn_arg_45_0) . clone () as _))) }
                             )) }
                         )) }
                      ;
@@ -124229,42 +124230,42 @@ mod slint_generatedAppWindow {
          fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
              # ! [allow (unused)] let _self = self ;
              let (h , w , x , y) = match index {
-                 0u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 1u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 2u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 3u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , ((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . max (50f64 as sp :: Coord)) . clone ()) . clone () as sp :: Coord , (16f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 4u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) . clone () as sp :: Coord , (16f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 5u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 6u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 7u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 8u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) , 9u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 10u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 11u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 12u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord ,) , 13u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord ,) , 14u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [8usize]) . clone ()) . clone () as sp :: Coord ,) , 15u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [11usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [10usize]) . clone ()) . clone () as sp :: Coord ,) , 16u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [13usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [12usize]) . clone ()) . clone () as sp :: Coord ,) , 17u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [15usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [14usize]) . clone ()) . clone () as sp :: Coord ,) , 18u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [16usize]) . clone ()) . clone () as sp :: Coord ,) , 19u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [19usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [18usize]) . clone ()) . clone () as sp :: Coord ,) , 21u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [23usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [22usize]) . clone ()) . clone () as sp :: Coord ,) , 23u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [27usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [26usize]) . clone ()) . clone () as sp :: Coord ,) , 27u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 28u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 29u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 33u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 34u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 35u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 36u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 37u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 38u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 42u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 43u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 44u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 48u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 49u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 50u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 51u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 52u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 53u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [15usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 54u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 62u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 66u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 67u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [19usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 68u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 69u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 70u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 71u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 72u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 89u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (14f64) . clone () as sp :: Coord , (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((14f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 90u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (14f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 91u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((((10f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_width ()) . apply_pin (_self) . get () . get ()) as f64))) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1943_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) , 92u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (14f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 93u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord , (4f64) . clone () as sp :: Coord ,) , 94u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((6f64) as f64))) as f64) - ((4f64) as f64))) . clone () as sp :: Coord ,) , 95u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 96u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 97u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 98u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 99u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 100u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 101u32 => ((14f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((14f64) as f64))) . clone () as sp :: Coord ,) , 102u32 => ((14f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 103u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((((10f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1956_height ()) . apply_pin (_self) . get () . get ()) as f64))) . clone () as sp :: Coord ,) , 104u32 => ((14f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 105u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , (4f64) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord ,) , 106u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((6f64) as f64))) as f64) - ((4f64) as f64))) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord ,) , 107u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 108u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 109u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 110u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 111u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 112u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 113u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 114u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 115u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 116u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 117u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [8usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 118u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 119u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 120u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 121u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 122u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 123u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 124u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 125u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 126u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 127u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 128u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 129u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 130u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 131u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 132u32 => ((28f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 133u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 134u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 135u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 136u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 137u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 138u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 139u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 30u32 ..= 32u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . item_geometry (index - 30u32 + 1) , 39u32 ..= 41u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . item_geometry (index - 39u32 + 1) , 45u32 ..= 47u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . item_geometry (index - 45u32 + 1) , 55u32 ..= 61u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . item_geometry (index - 55u32 + 1) , 63u32 ..= 65u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . item_geometry (index - 63u32 + 1) , 73u32 ..= 80u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . item_geometry (index - 73u32 + 1) , 81u32 ..= 88u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . item_geometry (index - 81u32 + 1) , _ => return :: core :: default :: Default :: default () }
+                 0u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 1u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 2u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 3u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , ((((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . max (50f64 as sp :: Coord)) . clone ()) . clone () as sp :: Coord , (16f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 5u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) . clone () as sp :: Coord , (16f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord ,) , 6u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 7u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 8u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 9u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) , 10u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 11u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 12u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 13u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord ,) , 14u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord ,) , 15u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [8usize]) . clone ()) . clone () as sp :: Coord ,) , 16u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [11usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [10usize]) . clone ()) . clone () as sp :: Coord ,) , 17u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [13usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [12usize]) . clone ()) . clone () as sp :: Coord ,) , 18u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [15usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [14usize]) . clone ()) . clone () as sp :: Coord ,) , 19u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [16usize]) . clone ()) . clone () as sp :: Coord ,) , 20u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [19usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [18usize]) . clone ()) . clone () as sp :: Coord ,) , 22u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [23usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [22usize]) . clone ()) . clone () as sp :: Coord ,) , 24u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [27usize]) . clone ()) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [26usize]) . clone ()) . clone () as sp :: Coord ,) , 27u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 28u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 29u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 33u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 34u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 35u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 36u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 37u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1853_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 38u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 42u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 43u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 44u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 48u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 49u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 50u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 51u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 52u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1867_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 53u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [15usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 54u32 => ((30f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1876_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 62u32 => ((30f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 66u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 67u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (_self) . get () [19usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 68u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 69u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 70u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 71u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 72u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1881_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 89u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (14f64) . clone () as sp :: Coord , (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((14f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 90u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (14f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 91u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((((10f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_width ()) . apply_pin (_self) . get () . get ()) as f64))) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1910_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) , 92u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (14f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 93u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord , (4f64) . clone () as sp :: Coord ,) , 94u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((6f64) as f64))) as f64) - ((4f64) as f64))) . clone () as sp :: Coord ,) , 95u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 96u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 97u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 98u32 => ((6f64) . clone () as sp :: Coord , (8f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 99u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 100u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 101u32 => ((14f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_body_1848_visible_height ()) . apply_pin (_self) . get () . get ()) as f64) - ((14f64) as f64))) . clone () as sp :: Coord ,) , 102u32 => ((14f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 103u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((((10f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_thumb_1923_height ()) . apply_pin (_self) . get () . get ()) as f64))) . clone () as sp :: Coord ,) , 104u32 => ((14f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 105u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , (4f64) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord ,) , 106u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , ((((((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_width ()) . apply_pin (_self) . get () . get ()) as f64) - ((6f64) as f64))) as f64) - ((4f64) as f64))) . clone () as sp :: Coord , (3f64) . clone () as sp :: Coord ,) , 107u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 108u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 109u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 110u32 => ((8f64) . clone () as sp :: Coord , (6f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 111u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((((((6f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord , (((((((8f64) as f64) - (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) as f64))) as f64) / ((2f64) as f64))) . clone () as sp :: Coord ,) , 112u32 => (((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 () + sp :: r#ImageItem :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 113u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 114u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 115u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 116u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 117u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [8usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 118u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 119u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 120u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 121u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 122u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 123u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 124u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 125u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 126u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 127u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 128u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 129u32 => ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 130u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 131u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 132u32 => ((28f64) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1980_width ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 133u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 134u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 135u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 136u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 137u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 138u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 139u32 => ((28f64) . clone () as sp :: Coord , (((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layout_cache ()) . apply_pin (_self) . get () [9usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 30u32 ..= 32u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . item_geometry (index - 30u32 + 1) , 39u32 ..= 41u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . item_geometry (index - 39u32 + 1) , 45u32 ..= 47u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . item_geometry (index - 45u32 + 1) , 55u32 ..= 61u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . item_geometry (index - 55u32 + 1) , 63u32 ..= 65u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . item_geometry (index - 63u32 + 1) , 73u32 ..= 80u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . item_geometry (index - 73u32 + 1) , 81u32 ..= 88u32 => return InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . item_geometry (index - 81u32 + 1) , _ => return :: core :: default :: Default :: default () }
              ;
              sp :: euclid :: rect (x , y , w , h) }
          fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
              # ! [allow (unused)] let _self = self ;
              match index {
-                 10u32 => sp :: r#AccessibleRole :: r#Text , 12u32 => sp :: r#AccessibleRole :: r#Text , 14u32 => sp :: r#AccessibleRole :: r#Text , 15u32 => sp :: r#AccessibleRole :: r#Text , 21u32 => sp :: r#AccessibleRole :: r#Checkbox , 23u32 => sp :: r#AccessibleRole :: r#Checkbox , 36u32 => sp :: r#AccessibleRole :: r#Text , 51u32 => sp :: r#AccessibleRole :: r#Text , 53u32 => sp :: r#AccessibleRole :: r#Text , 54u32 => sp :: r#AccessibleRole :: r#Combobox , 67u32 => sp :: r#AccessibleRole :: r#Text , 71u32 => sp :: r#AccessibleRole :: r#Text , 121u32 => sp :: r#AccessibleRole :: r#Text , 126u32 => sp :: r#AccessibleRole :: r#Text , 129u32 => sp :: r#AccessibleRole :: r#Text , 133u32 => sp :: r#AccessibleRole :: r#Text , 138u32 => sp :: r#AccessibleRole :: r#Text , 10u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . accessible_role (0) , 29u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_role (0) , 30u32 ..= 32u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_role (index - 30u32 + 1) , 12u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . accessible_role (0) , 38u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_role (0) , 39u32 ..= 41u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_role (index - 39u32 + 1) , 15u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . accessible_role (0) , 44u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_role (0) , 45u32 ..= 47u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_role (index - 45u32 + 1) , 54u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_role (0) , 55u32 ..= 61u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_role (index - 55u32 + 1) , 62u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_role (0) , 63u32 ..= 65u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_role (index - 63u32 + 1) , 21u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_role (0) , 73u32 ..= 80u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_role (index - 73u32 + 1) , 23u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_role (0) , 81u32 ..= 88u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_role (index - 81u32 + 1) , _ => sp :: AccessibleRole :: default () , }
+                 11u32 => sp :: r#AccessibleRole :: r#Text , 13u32 => sp :: r#AccessibleRole :: r#Text , 15u32 => sp :: r#AccessibleRole :: r#Text , 16u32 => sp :: r#AccessibleRole :: r#Text , 22u32 => sp :: r#AccessibleRole :: r#Checkbox , 24u32 => sp :: r#AccessibleRole :: r#Checkbox , 36u32 => sp :: r#AccessibleRole :: r#Text , 51u32 => sp :: r#AccessibleRole :: r#Text , 53u32 => sp :: r#AccessibleRole :: r#Text , 54u32 => sp :: r#AccessibleRole :: r#Combobox , 67u32 => sp :: r#AccessibleRole :: r#Text , 71u32 => sp :: r#AccessibleRole :: r#Text , 121u32 => sp :: r#AccessibleRole :: r#Text , 126u32 => sp :: r#AccessibleRole :: r#Text , 129u32 => sp :: r#AccessibleRole :: r#Text , 133u32 => sp :: r#AccessibleRole :: r#Text , 138u32 => sp :: r#AccessibleRole :: r#Text , 11u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . accessible_role (0) , 29u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_role (0) , 30u32 ..= 32u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_role (index - 30u32 + 1) , 13u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . accessible_role (0) , 38u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_role (0) , 39u32 ..= 41u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_role (index - 39u32 + 1) , 16u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . accessible_role (0) , 44u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_role (0) , 45u32 ..= 47u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_role (index - 45u32 + 1) , 54u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_role (0) , 55u32 ..= 61u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_role (index - 55u32 + 1) , 62u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_role (0) , 63u32 ..= 65u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_role (index - 63u32 + 1) , 22u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_role (0) , 73u32 ..= 80u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_role (index - 73u32 + 1) , 24u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_role (0) , 81u32 ..= 88u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_role (index - 81u32 + 1) , _ => sp :: AccessibleRole :: default () , }
              }
          fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
              # ! [allow (unused)] let _self = self ;
              match (index , what) {
-                 (10u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (12u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (14u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (15u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (21u32 , sp :: AccessibleStringProperty :: r#Checkable) => sp :: Some (if true {
+                 (11u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (13u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (15u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (16u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (22u32 , sp :: AccessibleStringProperty :: r#Checkable) => sp :: Some (if true {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (21u32 , sp :: AccessibleStringProperty :: r#Checked) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_accessible_checked ()) . apply_pin (_self) . get () {
+                ) , (22u32 , sp :: AccessibleStringProperty :: r#Checked) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_accessible_checked ()) . apply_pin (_self) . get () {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (21u32 , sp :: AccessibleStringProperty :: r#Enabled) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . get () {
+                ) , (22u32 , sp :: AccessibleStringProperty :: r#Enabled) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . get () {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (21u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_text ()) . apply_pin (_self) . get ()) , (23u32 , sp :: AccessibleStringProperty :: r#Checkable) => sp :: Some (if true {
+                ) , (22u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_text ()) . apply_pin (_self) . get ()) , (24u32 , sp :: AccessibleStringProperty :: r#Checkable) => sp :: Some (if true {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (23u32 , sp :: AccessibleStringProperty :: r#Checked) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_accessible_checked ()) . apply_pin (_self) . get () {
+                ) , (24u32 , sp :: AccessibleStringProperty :: r#Checked) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_accessible_checked ()) . apply_pin (_self) . get () {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (23u32 , sp :: AccessibleStringProperty :: r#Enabled) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . get () {
+                ) , (24u32 , sp :: AccessibleStringProperty :: r#Enabled) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . get () {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (23u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_text ()) . apply_pin (_self) . get ()) , (36u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1858_label ()) . apply_pin (_self) . get ()) , (51u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1872_label ()) . apply_pin (_self) . get ()) , (53u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1877 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (54u32 , sp :: AccessibleStringProperty :: r#Enabled) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () + InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () + InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#i_focus_scope_546 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . get () {
+                ) , (24u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_text ()) . apply_pin (_self) . get ()) , (36u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1858_label ()) . apply_pin (_self) . get ()) , (51u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1872_label ()) . apply_pin (_self) . get ()) , (53u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1877 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (54u32 , sp :: AccessibleStringProperty :: r#Enabled) => sp :: Some (if (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () + InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () + InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#i_focus_scope_546 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . get () {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
@@ -124276,17 +124277,17 @@ mod slint_generatedAppWindow {
                      (sp :: SharedString :: from ("true")) as _ }
                  else {
                      sp :: SharedString :: from ("false") }
-                ) , (54u32 , sp :: AccessibleStringProperty :: r#Value) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () + InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () + InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#root_545_current_value ()) . apply_pin (_self) . get ()) , (67u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1888 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (71u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1884_label ()) . apply_pin (_self) . get ()) , (121u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1969_label ()) . apply_pin (_self) . get ()) , (126u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1975_label ()) . apply_pin (_self) . get ()) , (129u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1987 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (133u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1983_label ()) . apply_pin (_self) . get ()) , (138u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1990_label ()) . apply_pin (_self) . get ()) , (10u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . accessible_string_property (0 , what) , (29u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_string_property (0 , what) , (30u32 ..= 32u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_string_property (index - 30u32 + 1 , what) , (12u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . accessible_string_property (0 , what) , (38u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_string_property (0 , what) , (39u32 ..= 41u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_string_property (index - 39u32 + 1 , what) , (15u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . accessible_string_property (0 , what) , (44u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_string_property (0 , what) , (45u32 ..= 47u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_string_property (index - 45u32 + 1 , what) , (54u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_string_property (0 , what) , (55u32 ..= 61u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_string_property (index - 55u32 + 1 , what) , (62u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_string_property (0 , what) , (63u32 ..= 65u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_string_property (index - 63u32 + 1 , what) , (21u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_string_property (0 , what) , (73u32 ..= 80u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_string_property (index - 73u32 + 1 , what) , (23u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_string_property (0 , what) , (81u32 ..= 88u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_string_property (index - 81u32 + 1 , what) , _ => sp :: None , }
+                ) , (54u32 , sp :: AccessibleStringProperty :: r#Value) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () + InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () + InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#root_545_current_value ()) . apply_pin (_self) . get ()) , (67u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1888 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (71u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1884_label ()) . apply_pin (_self) . get ()) , (121u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1969_label ()) . apply_pin (_self) . get ()) , (126u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1975_label ()) . apply_pin (_self) . get ()) , (129u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1987 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (133u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1983_label ()) . apply_pin (_self) . get ()) , (138u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1990_label ()) . apply_pin (_self) . get ()) , (11u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . accessible_string_property (0 , what) , (29u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_string_property (0 , what) , (30u32 ..= 32u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessible_string_property (index - 30u32 + 1 , what) , (13u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . accessible_string_property (0 , what) , (38u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_string_property (0 , what) , (39u32 ..= 41u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessible_string_property (index - 39u32 + 1 , what) , (16u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . accessible_string_property (0 , what) , (44u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_string_property (0 , what) , (45u32 ..= 47u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessible_string_property (index - 45u32 + 1 , what) , (54u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_string_property (0 , what) , (55u32 ..= 61u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessible_string_property (index - 55u32 + 1 , what) , (62u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_string_property (0 , what) , (63u32 ..= 65u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessible_string_property (index - 63u32 + 1 , what) , (22u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_string_property (0 , what) , (73u32 ..= 80u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessible_string_property (index - 73u32 + 1 , what) , (24u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_string_property (0 , what) , (81u32 ..= 88u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessible_string_property (index - 81u32 + 1 , what) , _ => sp :: None , }
              }
          fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
              # ! [allow (unused)] let _self = self ;
              match (index , action) {
-                 (21u32 , sp :: AccessibilityAction :: r#Default) => {
+                 (22u32 , sp :: AccessibilityAction :: r#Default) => {
                      {
                          (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_accessible_action_default ()) . apply_pin (_self) . call (& ()) ;
                          }
                      }
-                 (23u32 , sp :: AccessibilityAction :: r#Default) => {
+                 (24u32 , sp :: AccessibilityAction :: r#Default) => {
                      {
                          (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () + InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602_accessible_action_default ()) . apply_pin (_self) . call (& ()) ;
                          }
@@ -124296,12 +124297,12 @@ mod slint_generatedAppWindow {
                          (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () + InnerComboBox_root_550 :: FIELD_OFFSETS . r#root_550_accessible_action_expand ()) . apply_pin (_self) . call (& ()) ;
                          }
                      }
-                 (10u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . accessibility_action (0 , action) , (29u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessibility_action (0 , action) , (30u32 ..= 32u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessibility_action (index - 30u32 + 1 , action) , (12u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . accessibility_action (0 , action) , (38u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessibility_action (0 , action) , (39u32 ..= 41u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessibility_action (index - 39u32 + 1 , action) , (15u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . accessibility_action (0 , action) , (44u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessibility_action (0 , action) , (45u32 ..= 47u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessibility_action (index - 45u32 + 1 , action) , (54u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessibility_action (0 , action) , (55u32 ..= 61u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessibility_action (index - 55u32 + 1 , action) , (62u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessibility_action (0 , action) , (63u32 ..= 65u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessibility_action (index - 63u32 + 1 , action) , (21u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessibility_action (0 , action) , (73u32 ..= 80u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessibility_action (index - 73u32 + 1 , action) , (23u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessibility_action (0 , action) , (81u32 ..= 88u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessibility_action (index - 81u32 + 1 , action) , _ => () , }
+                 (11u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . accessibility_action (0 , action) , (29u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessibility_action (0 , action) , (30u32 ..= 32u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . accessibility_action (index - 30u32 + 1 , action) , (13u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . accessibility_action (0 , action) , (38u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessibility_action (0 , action) , (39u32 ..= 41u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . accessibility_action (index - 39u32 + 1 , action) , (16u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . accessibility_action (0 , action) , (44u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessibility_action (0 , action) , (45u32 ..= 47u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . accessibility_action (index - 45u32 + 1 , action) , (54u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessibility_action (0 , action) , (55u32 ..= 61u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . accessibility_action (index - 55u32 + 1 , action) , (62u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessibility_action (0 , action) , (63u32 ..= 65u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . accessibility_action (index - 63u32 + 1 , action) , (22u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessibility_action (0 , action) , (73u32 ..= 80u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . accessibility_action (index - 73u32 + 1 , action) , (24u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessibility_action (0 , action) , (81u32 ..= 88u32 , _) => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . accessibility_action (index - 81u32 + 1 , action) , _ => () , }
              }
          fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
              # ! [allow (unused)] let _self = self ;
              match index {
-                 21u32 => sp :: SupportedAccessibilityAction :: r#Default , 23u32 => sp :: SupportedAccessibilityAction :: r#Default , 54u32 => sp :: SupportedAccessibilityAction :: r#Expand , 10u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . supported_accessibility_actions (0) , 29u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . supported_accessibility_actions (0) , 30u32 ..= 32u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . supported_accessibility_actions (index - 30u32 + 1) , 12u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . supported_accessibility_actions (0) , 38u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . supported_accessibility_actions (0) , 39u32 ..= 41u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . supported_accessibility_actions (index - 39u32 + 1) , 15u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . supported_accessibility_actions (0) , 44u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . supported_accessibility_actions (0) , 45u32 ..= 47u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . supported_accessibility_actions (index - 45u32 + 1) , 54u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . supported_accessibility_actions (0) , 55u32 ..= 61u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . supported_accessibility_actions (index - 55u32 + 1) , 62u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . supported_accessibility_actions (0) , 63u32 ..= 65u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . supported_accessibility_actions (index - 63u32 + 1) , 21u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . supported_accessibility_actions (0) , 73u32 ..= 80u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . supported_accessibility_actions (index - 73u32 + 1) , 23u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . supported_accessibility_actions (0) , 81u32 ..= 88u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . supported_accessibility_actions (index - 81u32 + 1) , _ => :: core :: default :: Default :: default () , }
+                 22u32 => sp :: SupportedAccessibilityAction :: r#Default , 24u32 => sp :: SupportedAccessibilityAction :: r#Default , 54u32 => sp :: SupportedAccessibilityAction :: r#Expand , 11u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () . apply_pin (_self) . supported_accessibility_actions (0) , 29u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . supported_accessibility_actions (0) , 30u32 ..= 32u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () . apply_pin (_self) . supported_accessibility_actions (index - 30u32 + 1) , 13u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () . apply_pin (_self) . supported_accessibility_actions (0) , 38u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . supported_accessibility_actions (0) , 39u32 ..= 41u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () . apply_pin (_self) . supported_accessibility_actions (index - 39u32 + 1) , 16u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () . apply_pin (_self) . supported_accessibility_actions (0) , 44u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . supported_accessibility_actions (0) , 45u32 ..= 47u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () . apply_pin (_self) . supported_accessibility_actions (index - 45u32 + 1) , 54u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . supported_accessibility_actions (0) , 55u32 ..= 61u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () . apply_pin (_self) . supported_accessibility_actions (index - 55u32 + 1) , 62u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . supported_accessibility_actions (0) , 63u32 ..= 65u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () . apply_pin (_self) . supported_accessibility_actions (index - 63u32 + 1) , 22u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . supported_accessibility_actions (0) , 73u32 ..= 80u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () . apply_pin (_self) . supported_accessibility_actions (index - 73u32 + 1) , 24u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . supported_accessibility_actions (0) , 81u32 ..= 88u32 => InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () . apply_pin (_self) . supported_accessibility_actions (index - 81u32 + 1) , _ => :: core :: default :: Default :: default () , }
              }
          fn item_element_infos (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: Option < sp :: SharedString > {
              # ! [allow (unused)] let _self = self ;
@@ -124332,20 +124333,58 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Lang_2006 . as_ref ()) . set (sp :: ApproxEq :: < f64 > :: approx_eq (& ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_language_index ()) . apply_pin (_self) . get () as f64) , & (0f64 as f64)) as _) }
             ) ;
              }
+         # [allow (dead_code , unused)] pub fn r#fn_empty_1847_layoutinfo_v_with_constraint (self : :: core :: pin :: Pin < & Self > , arg_0 : sp :: Coord ,) -> sp :: LayoutInfo {
+             let _self = self ;
+             let args = (arg_0 ,) ;
+             ({
+                 let box_cross_size = (((((((args . 0 . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f32 ;
+                 let mut items_vec = sp :: Vec :: with_capacity (2usize + _self . repeater4 . len ()) ;
+                 items_vec . push (sp :: LayoutItemInfo {
+                     r#constraint : {
+                         let r#layout_info = {
+                             let r#inlined_fn_arg_46_0 = (((((args . 0 . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64) ;
+                             ((sp :: LayoutInfo {
+                                 r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
+                            )) + ((sp :: LayoutInfo {
+                                 r#max : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_flickable_1849_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
+                            )) }
+                         ;
+                         sp :: LayoutInfo {
+                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 50f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
+                         }
+                     as _ , .. :: core :: default :: Default :: default () }
+                ) ;
+                 InnerQuickAddWindow :: FIELD_OFFSETS . repeater4 () . apply_pin (_self) . track_instance_changes () ;
+                 for i in 0 .. _self . repeater4 . len () {
+                     if let Some (sub_comp) = _self . repeater4 . instance_at (i) {
+                         items_vec . push (sub_comp . as_pin_ref () . layout_item_info_at_cross_width (box_cross_size)) ;
+                         }
+                     else {
+                         items_vec . push (:: core :: default :: Default :: default ()) ;
+                         }
+                     }
+                 items_vec . push (sp :: LayoutItemInfo {
+                     r#constraint : (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1966_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                ) ;
+                 let r#cells = sp :: Slice :: from_slice (& items_vec) ;
+                 sp :: r#box_layout_info (r#cells as _ , 8f64 as _ , & sp :: Padding {
+                     r#begin : 16f64 as _ , r#end : 16f64 as _ , }
+                 as _ , sp :: r#LayoutAlignment :: r#Stretch as _) }
+            ) as _ }
          # [allow (dead_code , unused)] pub fn r#fn_grab_focus (self : :: core :: pin :: Pin < & Self > ,) -> () {
              let _self = self ;
              let args = () ;
              (sp :: WindowInner :: from_pub (& _self . globals () . window_adapter_impl () . window ()) . set_focus_item (& sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1) , true , sp :: FocusReason :: Programmatic)) ;
              }
-         # [allow (dead_code , unused)] pub fn r#fn_touch_area_1944_update_saved_values (self : :: core :: pin :: Pin < & Self > ,) -> () {
+         # [allow (dead_code , unused)] pub fn r#fn_touch_area_1911_update_saved_values (self : :: core :: pin :: Pin < & Self > ,) -> () {
              let _self = self ;
              let args = () ;
-             ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1944_saved_values ()) . apply_pin (_self) . set ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1941_maximum ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ())) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) as _)) ;
+             ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1911_saved_values ()) . apply_pin (_self) . set ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_vertical_bar_1908_maximum ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_y ()) . apply_pin (_self) . get () . get ())) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) as _)) ;
              }
-         # [allow (dead_code , unused)] pub fn r#fn_touch_area_1957_update_saved_values (self : :: core :: pin :: Pin < & Self > ,) -> () {
+         # [allow (dead_code , unused)] pub fn r#fn_touch_area_1924_update_saved_values (self : :: core :: pin :: Pin < & Self > ,) -> () {
              let _self = self ;
              let args = () ;
-             ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1957_saved_values ()) . apply_pin (_self) . set ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1954_maximum ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ())) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) as _)) ;
+             ((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_touch_area_1924_saved_values ()) . apply_pin (_self) . set ((((InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_horizontal_bar_1921_maximum ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((- (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 () + sp :: r#Flickable :: FIELD_OFFSETS . r#content_x ()) . apply_pin (_self) . get () . get ())) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_x ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , ((InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) as _)) ;
              }
          }
      # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_text_1889 {
@@ -124532,7 +124571,7 @@ mod slint_generatedAppWindow {
              self . index_property () }
          fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
              if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
-                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 20u32 - 1) . downgrade () ;
+                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 21u32 - 1) . downgrade () ;
                  }
              }
          fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
@@ -125013,7 +125052,7 @@ mod slint_generatedAppWindow {
              let args = (arg_0 ,) ;
              (sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
                  r#constraint : ({
-                     let r#inlined_fn_arg_48_0 = args . 0 . clone () ;
+                     let r#inlined_fn_arg_47_0 = args . 0 . clone () ;
                      {
                          let box_ortho_solved = sp :: solve_box_layout (& sp :: BoxLayoutData {
                              r#alignment : sp :: r#LayoutAlignment :: r#Stretch as _ , r#cells : sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
@@ -125038,7 +125077,7 @@ mod slint_generatedAppWindow {
                                  as _ , .. :: core :: default :: Default :: default () }
                             ]) as _ , r#padding : sp :: Padding {
                                  r#begin : 0f64 as _ , r#end : 0f64 as _ , }
-                             as _ , r#size : (r#inlined_fn_arg_48_0) . clone () as _ , r#spacing : 8f64 as _ , }
+                             as _ , r#size : (r#inlined_fn_arg_47_0) . clone () as _ , r#spacing : 8f64 as _ , }
                          , sp :: Slice :: from_slice (& [])) ;
                          let mut cells_vec = sp :: Vec :: with_capacity (4usize) ;
                          let mut cursor = 0usize ;
@@ -125214,7 +125253,7 @@ mod slint_generatedAppWindow {
              self . index_property () }
          fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
              if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
-                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 22u32 - 1) . downgrade () ;
+                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 23u32 - 1) . downgrade () ;
                  }
              }
          fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
@@ -125271,9 +125310,495 @@ mod slint_generatedAppWindow {
                  constraint : _self . r#fn_layoutinfo_v_with_constraint ((r#cross_width) . clone () as _) , .. :: core :: default :: Default :: default () }
              }
          }
-     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_empty_1903 {
-         r#empty_1903 : sp :: r#Empty , r#text_1905 : sp :: r#ComplexText , r#empty_1915 : sp :: r#Empty , r#_Opacity_1916 : sp :: r#Opacity , r#_visibility_1917 : sp :: r#Clip , r#rectangle_1918 : sp :: r#BasicBorderRectangle , r#_clip_1919 : sp :: r#Clip , r#label_text_1920 : sp :: r#ComplexText , r#touch_1921 : sp :: r#TouchArea , r#_Opacity_1922 : sp :: r#Opacity , r#_visibility_1923 : sp :: r#Clip , r#rectangle_1924 : sp :: r#BasicBorderRectangle , r#_clip_1925 : sp :: r#Clip , r#label_text_1926 : sp :: r#ComplexText , r#touch_1927 : sp :: r#TouchArea , r#empty_1928 : sp :: r#Empty , r#_Opacity_1929 : sp :: r#Opacity , r#_visibility_1930 : sp :: r#Clip , r#rectangle_1931 : sp :: r#BasicBorderRectangle , r#_clip_1932 : sp :: r#Clip , r#label_text_1933 : sp :: r#ComplexText , r#touch_1934 : sp :: r#TouchArea , r#sectiontitle_1904 : InnerSectionTitle_root_481 , r#empty_1903_empty_1915_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#empty_1903_empty_1915_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1903_empty_1915_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1903_empty_1928_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1903_empty_1928_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1903_label_text_1920_horizontal_stretch : sp :: Property < f32 > , r#empty_1903_label_text_1920_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1920_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1920_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1920_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1920_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1920_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1920_vertical_stretch : sp :: Property < f32 > , r#empty_1903_label_text_1926_horizontal_stretch : sp :: Property < f32 > , r#empty_1903_label_text_1926_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1926_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1926_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1926_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1926_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1926_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1926_vertical_stretch : sp :: Property < f32 > , r#empty_1903_label_text_1933_horizontal_stretch : sp :: Property < f32 > , r#empty_1903_label_text_1933_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1933_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1933_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1933_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1933_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1933_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_label_text_1933_vertical_stretch : sp :: Property < f32 > , r#empty_1903_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#empty_1903_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1903_rectangle_1918_label : sp :: Property < sp :: SharedString > , r#empty_1903_rectangle_1918_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1903_rectangle_1918_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1903_rectangle_1924_label : sp :: Property < sp :: SharedString > , r#empty_1903_rectangle_1924_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1903_rectangle_1924_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1903_rectangle_1931_label : sp :: Property < sp :: SharedString > , r#empty_1903_rectangle_1931_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1903_rectangle_1931_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1903_width : sp :: Property < sp :: LogicalLength > , r#empty_1903_rectangle_1918_clicked : sp :: Callback < () , () > , r#empty_1903_rectangle_1924_clicked : sp :: Callback < () , () > , r#empty_1903_rectangle_1931_clicked : sp :: Callback < () , () > , repeater0 : sp :: Repeater < InnerComponent_empty_1906 > , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_empty_1903 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
-     impl InnerComponent_empty_1903 {
+     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_text_1903 {
+         r#text_1903 : sp :: r#ComplexText , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_text_1903 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
+     impl InnerComponent_text_1903 {
+         # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
+             self . globals . get () . unwrap () }
+         # [allow (dead_code)] fn origin_rc (& self) -> sp :: ItemTreeRc {
+             sp :: VRcMapped :: origin (& self . self_weak . get () . unwrap () . upgrade () . unwrap ()) }
+         fn init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , globals : sp :: Rc < SharedGlobals > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             let _ = _self . self_weak . set (sp :: VRcMapped :: downgrade (& self_rc)) ;
+             let _ = _self . globals . set (globals) ;
+             _self . tree_index . set (tree_index) ;
+             _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
+                     * & InnerTheme_2008 :: FIELD_OFFSETS . r#dark () }
+                 . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () {
+                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
+                 else {
+                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
+                )) as _) ;
+                 }
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+                 (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
+            ) ;
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let cache = x . get () ;
+                     * cache . get ((cache [29usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default () as sp :: Coord)) as _) ;
+                 }
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+                 (1f64) as f32 }
+            ) ;
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_error_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _) ;
+                 }
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64)) as sp :: Coord)) as _) ;
+                 }
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set ({
+                 (sp :: r#TextWrap :: r#WordWrap) as sp :: r#TextWrap }
+            ) ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             :: core :: result :: Result :: Ok (()) }
+         fn user_init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self >) {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             }
+         fn visit_dynamic_children (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
+             # ! [allow (unused)] let _self = self ;
+             match dyn_index {
+                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
+             }
+         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
+             # ! [allow (unused)] let _self = self ;
+             let mut _changed = false ;
+             _changed }
+         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
+             # ! [allow (unused)] let _self = self ;
+             match orientation {
+                 sp :: Orientation :: Horizontal => sp :: Item :: layout_info ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , sp :: Orientation :: Vertical => sp :: Item :: layout_info ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , }
+             }
+         fn subtree_range (self : :: core :: pin :: Pin < & Self > , dyn_index : u32) -> sp :: IndexRange {
+             # ! [allow (unused)] let _self = self ;
+             match dyn_index {
+                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
+             }
+         fn subtree_component (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
+             # ! [allow (unused)] let _self = self ;
+             match dyn_index {
+                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
+             ;
+             }
+         fn index_property (self : :: core :: pin :: Pin < & Self >) -> usize {
+             # ! [allow (unused)] let _self = self ;
+             usize :: MAX }
+         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
+             # ! [allow (unused)] let _self = self ;
+             let (h , w , x , y) = match index {
+                 0u32 => (((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let cache = x . get () ;
+                     * cache . get ((cache [29usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord , (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let cache = x . get () ;
+                     * cache . get ((cache [28usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
+             ;
+             sp :: euclid :: rect (x , y , w , h) }
+         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
+             # ! [allow (unused)] let _self = self ;
+             match index {
+                 0u32 => sp :: r#AccessibleRole :: r#Text , _ => sp :: AccessibleRole :: default () , }
+             }
+         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
+             # ! [allow (unused)] let _self = self ;
+             match (index , what) {
+                 (0u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_error_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) , _ => sp :: None , }
+             }
+         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
+             # ! [allow (unused)] let _self = self ;
+             match (index , action) {
+                 _ => () , }
+             }
+         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
+             # ! [allow (unused)] let _self = self ;
+             match index {
+                 _ => :: core :: default :: Default :: default () , }
+             }
+         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: Option < sp :: SharedString > {
+             # ! [allow (unused)] let _self = self ;
+             match index {
+                 _ => {
+                     :: core :: default :: Default :: default () }
+                 }
+             }
+         }
+     impl InnerComponent_text_1903 {
+         fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
+             # ! [allow (unused)] let mut _self = Self :: default () ;
+             _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ;
+             let self_rc = sp :: VRc :: new (_self) ;
+             let self_dyn_rc = sp :: VRc :: into_dyn (self_rc . clone ()) ;
+             let globals = parent . upgrade () . unwrap () . globals . get () . unwrap () . clone () ;
+             sp :: register_item_tree (& self_dyn_rc , globals . maybe_window_adapter_impl ()) ;
+             Self :: init (sp :: VRc :: map (self_rc . clone () , | x | x) , globals , 0 , 1) ? ;
+             :: core :: result :: Result :: Ok (self_rc) }
+         fn item_tree () -> & 'static [sp :: ItemTreeNode] {
+             const ITEM_TREE : [sp :: ItemTreeNode ;
+             1usize] = [sp :: ItemTreeNode :: Item {
+                 is_accessible : true , children_count : 0u32 , children_index : 1u32 , parent_index : 0u32 , item_array_index : 0u32 , }
+            ] ;
+             & ITEM_TREE }
+         fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
+             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_text_1903 , sp :: ItemVTable , sp :: AllowPin > ;
+             1usize] = [sp :: VOffset :: new (InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 ())] ;
+             & ITEM_ARRAY }
+         }
+     const _ : () = {
+         use slint :: private_unstable_api :: re_exports :: * ;
+         ItemTreeVTable_static ! (static VT for self :: InnerComponent_text_1903) ;
+         }
+     ;
+     impl sp :: PinnedDrop for InnerComponent_text_1903 {
+         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_text_1903 >) {
+             sp :: vtable :: new_vref ! (let vref : VRef < sp :: ItemTreeVTable > for sp :: ItemTree = self . as_ref () . get_ref ()) ;
+             if let Some (wa) = self . globals . get () . unwrap () . maybe_window_adapter_impl () {
+                 sp :: unregister_item_tree (self . as_ref () , vref , Self :: item_array () , & wa) ;
+                 }
+             }
+         }
+     impl sp :: ItemTree for InnerComponent_text_1903 {
+         fn visit_children_item (self : :: core :: pin :: Pin < & Self > , index : isize , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
+             return sp :: visit_item_tree (& sp :: VRcMapped :: origin (& self . as_ref () . self_weak . get () . unwrap () . upgrade () . unwrap ()) , self . get_item_tree () . as_slice () , index , order , visitor , & mut | order , visitor , dyn_index | self . visit_dynamic_children (dyn_index , order , visitor) ,) ;
+             }
+         fn get_item_ref (self : :: core :: pin :: Pin < & Self > , index : u32) -> :: core :: pin :: Pin < sp :: ItemRef < '_ >> {
+             match & self . get_item_tree () . as_slice () [index as usize] {
+                 sp :: ItemTreeNode :: Item {
+                     item_array_index , .. }
+                 => {
+                     Self :: item_array () [* item_array_index as usize] . apply_pin (self) }
+                 sp :: ItemTreeNode :: DynamicTree {
+                     .. }
+                 => panic ! ("get_item_ref called on dynamic tree") , }
+             }
+         fn get_item_tree (self : :: core :: pin :: Pin < & Self >) -> sp :: Slice < '_ , sp :: ItemTreeNode > {
+             Self :: item_tree () . into () }
+         fn get_subtree_range (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: IndexRange {
+             self . subtree_range (index) }
+         fn get_subtree (self : :: core :: pin :: Pin < & Self > , index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
+             self . subtree_component (index , subtree_index , result) ;
+             }
+         fn subtree_index (self : :: core :: pin :: Pin < & Self >) -> usize {
+             self . index_property () }
+         fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
+             if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
+                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 25u32 - 1) . downgrade () ;
+                 }
+             }
+         fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
+             todo ! ("Components written in Rust can not get embedded yet.") }
+         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
+             self . layout_info (orientation) }
+         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
+             self . ensure_instantiated () }
+         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
+             self . item_geometry (index) }
+         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
+             self . accessible_role (index) }
+         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty , result : & mut sp :: SharedString ,) -> bool {
+             if let Some (r) = self . accessible_string_property (index , what) {
+                 * result = r ;
+                 true }
+             else {
+                 false }
+             }
+         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
+             self . accessibility_action (index , action) ;
+             }
+         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
+             self . supported_accessibility_actions (index) }
+         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , _index : u32 , _result : & mut sp :: SharedString ,) -> bool {
+             false }
+         fn window_adapter (self : :: core :: pin :: Pin < & Self > , do_create : bool , result : & mut sp :: Option < sp :: Rc < dyn sp :: WindowAdapter >> ,) {
+             if do_create {
+                 * result = sp :: Some (self . globals . get () . unwrap () . window_adapter_impl ()) ;
+                 }
+             else {
+                 * result = self . globals . get () . unwrap () . maybe_window_adapter_impl () ;
+                 }
+             }
+         }
+     impl sp :: RepeatedItemTree for InnerComponent_text_1903 {
+         type Data = () ;
+         fn update (& self , _index : usize , _data : Self :: Data) {
+             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
+             let _self = self_rc . as_pin_ref () ;
+             }
+         fn init (& self) {
+             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
+             InnerComponent_text_1903 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
+             }
+         fn layout_item_info (self : :: core :: pin :: Pin < & Self > , o : sp :: Orientation , _child_index : sp :: Option < usize > ,) -> sp :: LayoutItemInfo {
+             sp :: LayoutItemInfo {
+                 constraint : self . as_ref () . layout_info (o) , .. :: core :: default :: Default :: default () }
+             }
+         fn layout_item_info_at_cross_width (self : :: core :: pin :: Pin < & Self > , r#cross_width : f32 ,) -> sp :: LayoutItemInfo {
+             # [allow (unused)] let _self = self . as_ref () ;
+             # [allow (unused)] let o = sp :: Orientation :: Vertical ;
+             sp :: LayoutItemInfo {
+                 constraint : sp :: Item :: layout_info ((InnerComponent_text_1903 :: FIELD_OFFSETS . r#text_1903 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , r#cross_width as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , .. :: core :: default :: Default :: default () }
+             }
+         }
+     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_text_1905 {
+         r#text_1905 : sp :: r#ComplexText , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_text_1905 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
+     impl InnerComponent_text_1905 {
+         # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
+             self . globals . get () . unwrap () }
+         # [allow (dead_code)] fn origin_rc (& self) -> sp :: ItemTreeRc {
+             sp :: VRcMapped :: origin (& self . self_weak . get () . unwrap () . upgrade () . unwrap ()) }
+         fn init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , globals : sp :: Rc < SharedGlobals > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             let _ = _self . self_weak . set (sp :: VRcMapped :: downgrade (& self_rc)) ;
+             let _ = _self . globals . set (globals) ;
+             _self . tree_index . set (tree_index) ;
+             _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2008 :: FIELD_OFFSETS . r#label2 () }
+                 . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ())) as _) ;
+                 }
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+                 (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
+            ) ;
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let cache = x . get () ;
+                     * cache . get ((cache [31usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default () as sp :: Coord)) as _) ;
+                 }
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+                 (1f64) as f32 }
+            ) ;
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_status_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _) ;
+                 }
+             {
+                 sp :: set_property_binding_erased ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64)) as sp :: Coord)) as _) ;
+                 }
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set ({
+                 (sp :: r#TextWrap :: r#WordWrap) as sp :: r#TextWrap }
+            ) ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             :: core :: result :: Result :: Ok (()) }
+         fn user_init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self >) {
+             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
+             }
+         fn visit_dynamic_children (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
+             # ! [allow (unused)] let _self = self ;
+             match dyn_index {
+                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
+             }
+         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
+             # ! [allow (unused)] let _self = self ;
+             let mut _changed = false ;
+             _changed }
+         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
+             # ! [allow (unused)] let _self = self ;
+             match orientation {
+                 sp :: Orientation :: Horizontal => sp :: Item :: layout_info ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , sp :: Orientation :: Vertical => sp :: Item :: layout_info ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , }
+             }
+         fn subtree_range (self : :: core :: pin :: Pin < & Self > , dyn_index : u32) -> sp :: IndexRange {
+             # ! [allow (unused)] let _self = self ;
+             match dyn_index {
+                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
+             }
+         fn subtree_component (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
+             # ! [allow (unused)] let _self = self ;
+             match dyn_index {
+                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
+             ;
+             }
+         fn index_property (self : :: core :: pin :: Pin < & Self >) -> usize {
+             # ! [allow (unused)] let _self = self ;
+             usize :: MAX }
+         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
+             # ! [allow (unused)] let _self = self ;
+             let (h , w , x , y) = match index {
+                 0u32 => (((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let cache = x . get () ;
+                     * cache . get ((cache [31usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord , (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let cache = x . get () ;
+                     * cache . get ((cache [30usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
+             ;
+             sp :: euclid :: rect (x , y , w , h) }
+         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
+             # ! [allow (unused)] let _self = self ;
+             match index {
+                 0u32 => sp :: r#AccessibleRole :: r#Text , _ => sp :: AccessibleRole :: default () , }
+             }
+         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
+             # ! [allow (unused)] let _self = self ;
+             match (index , what) {
+                 (0u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_status_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) , _ => sp :: None , }
+             }
+         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
+             # ! [allow (unused)] let _self = self ;
+             match (index , action) {
+                 _ => () , }
+             }
+         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
+             # ! [allow (unused)] let _self = self ;
+             match index {
+                 _ => :: core :: default :: Default :: default () , }
+             }
+         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: Option < sp :: SharedString > {
+             # ! [allow (unused)] let _self = self ;
+             match index {
+                 _ => {
+                     :: core :: default :: Default :: default () }
+                 }
+             }
+         }
+     impl InnerComponent_text_1905 {
+         fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
+             # ! [allow (unused)] let mut _self = Self :: default () ;
+             _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ;
+             let self_rc = sp :: VRc :: new (_self) ;
+             let self_dyn_rc = sp :: VRc :: into_dyn (self_rc . clone ()) ;
+             let globals = parent . upgrade () . unwrap () . globals . get () . unwrap () . clone () ;
+             sp :: register_item_tree (& self_dyn_rc , globals . maybe_window_adapter_impl ()) ;
+             Self :: init (sp :: VRc :: map (self_rc . clone () , | x | x) , globals , 0 , 1) ? ;
+             :: core :: result :: Result :: Ok (self_rc) }
+         fn item_tree () -> & 'static [sp :: ItemTreeNode] {
+             const ITEM_TREE : [sp :: ItemTreeNode ;
+             1usize] = [sp :: ItemTreeNode :: Item {
+                 is_accessible : true , children_count : 0u32 , children_index : 1u32 , parent_index : 0u32 , item_array_index : 0u32 , }
+            ] ;
+             & ITEM_TREE }
+         fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
+             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_text_1905 , sp :: ItemVTable , sp :: AllowPin > ;
+             1usize] = [sp :: VOffset :: new (InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 ())] ;
+             & ITEM_ARRAY }
+         }
+     const _ : () = {
+         use slint :: private_unstable_api :: re_exports :: * ;
+         ItemTreeVTable_static ! (static VT for self :: InnerComponent_text_1905) ;
+         }
+     ;
+     impl sp :: PinnedDrop for InnerComponent_text_1905 {
+         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_text_1905 >) {
+             sp :: vtable :: new_vref ! (let vref : VRef < sp :: ItemTreeVTable > for sp :: ItemTree = self . as_ref () . get_ref ()) ;
+             if let Some (wa) = self . globals . get () . unwrap () . maybe_window_adapter_impl () {
+                 sp :: unregister_item_tree (self . as_ref () , vref , Self :: item_array () , & wa) ;
+                 }
+             }
+         }
+     impl sp :: ItemTree for InnerComponent_text_1905 {
+         fn visit_children_item (self : :: core :: pin :: Pin < & Self > , index : isize , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
+             return sp :: visit_item_tree (& sp :: VRcMapped :: origin (& self . as_ref () . self_weak . get () . unwrap () . upgrade () . unwrap ()) , self . get_item_tree () . as_slice () , index , order , visitor , & mut | order , visitor , dyn_index | self . visit_dynamic_children (dyn_index , order , visitor) ,) ;
+             }
+         fn get_item_ref (self : :: core :: pin :: Pin < & Self > , index : u32) -> :: core :: pin :: Pin < sp :: ItemRef < '_ >> {
+             match & self . get_item_tree () . as_slice () [index as usize] {
+                 sp :: ItemTreeNode :: Item {
+                     item_array_index , .. }
+                 => {
+                     Self :: item_array () [* item_array_index as usize] . apply_pin (self) }
+                 sp :: ItemTreeNode :: DynamicTree {
+                     .. }
+                 => panic ! ("get_item_ref called on dynamic tree") , }
+             }
+         fn get_item_tree (self : :: core :: pin :: Pin < & Self >) -> sp :: Slice < '_ , sp :: ItemTreeNode > {
+             Self :: item_tree () . into () }
+         fn get_subtree_range (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: IndexRange {
+             self . subtree_range (index) }
+         fn get_subtree (self : :: core :: pin :: Pin < & Self > , index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
+             self . subtree_component (index , subtree_index , result) ;
+             }
+         fn subtree_index (self : :: core :: pin :: Pin < & Self >) -> usize {
+             self . index_property () }
+         fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
+             if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
+                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 26u32 - 1) . downgrade () ;
+                 }
+             }
+         fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
+             todo ! ("Components written in Rust can not get embedded yet.") }
+         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
+             self . layout_info (orientation) }
+         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
+             self . ensure_instantiated () }
+         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
+             self . item_geometry (index) }
+         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
+             self . accessible_role (index) }
+         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty , result : & mut sp :: SharedString ,) -> bool {
+             if let Some (r) = self . accessible_string_property (index , what) {
+                 * result = r ;
+                 true }
+             else {
+                 false }
+             }
+         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
+             self . accessibility_action (index , action) ;
+             }
+         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
+             self . supported_accessibility_actions (index) }
+         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , _index : u32 , _result : & mut sp :: SharedString ,) -> bool {
+             false }
+         fn window_adapter (self : :: core :: pin :: Pin < & Self > , do_create : bool , result : & mut sp :: Option < sp :: Rc < dyn sp :: WindowAdapter >> ,) {
+             if do_create {
+                 * result = sp :: Some (self . globals . get () . unwrap () . window_adapter_impl ()) ;
+                 }
+             else {
+                 * result = self . globals . get () . unwrap () . maybe_window_adapter_impl () ;
+                 }
+             }
+         }
+     impl sp :: RepeatedItemTree for InnerComponent_text_1905 {
+         type Data = () ;
+         fn update (& self , _index : usize , _data : Self :: Data) {
+             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
+             let _self = self_rc . as_pin_ref () ;
+             }
+         fn init (& self) {
+             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
+             InnerComponent_text_1905 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
+             }
+         fn layout_item_info (self : :: core :: pin :: Pin < & Self > , o : sp :: Orientation , _child_index : sp :: Option < usize > ,) -> sp :: LayoutItemInfo {
+             sp :: LayoutItemInfo {
+                 constraint : self . as_ref () . layout_info (o) , .. :: core :: default :: Default :: default () }
+             }
+         fn layout_item_info_at_cross_width (self : :: core :: pin :: Pin < & Self > , r#cross_width : f32 ,) -> sp :: LayoutItemInfo {
+             # [allow (unused)] let _self = self . as_ref () ;
+             # [allow (unused)] let o = sp :: Orientation :: Vertical ;
+             sp :: LayoutItemInfo {
+                 constraint : sp :: Item :: layout_info ((InnerComponent_text_1905 :: FIELD_OFFSETS . r#text_1905 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , r#cross_width as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , .. :: core :: default :: Default :: default () }
+             }
+         }
+     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_empty_1933 {
+         r#empty_1933 : sp :: r#Empty , r#text_1935 : sp :: r#ComplexText , r#empty_1945 : sp :: r#Empty , r#_Opacity_1946 : sp :: r#Opacity , r#_visibility_1947 : sp :: r#Clip , r#rectangle_1948 : sp :: r#BasicBorderRectangle , r#_clip_1949 : sp :: r#Clip , r#label_text_1950 : sp :: r#ComplexText , r#touch_1951 : sp :: r#TouchArea , r#_Opacity_1952 : sp :: r#Opacity , r#_visibility_1953 : sp :: r#Clip , r#rectangle_1954 : sp :: r#BasicBorderRectangle , r#_clip_1955 : sp :: r#Clip , r#label_text_1956 : sp :: r#ComplexText , r#touch_1957 : sp :: r#TouchArea , r#empty_1958 : sp :: r#Empty , r#_Opacity_1959 : sp :: r#Opacity , r#_visibility_1960 : sp :: r#Clip , r#rectangle_1961 : sp :: r#BasicBorderRectangle , r#_clip_1962 : sp :: r#Clip , r#label_text_1963 : sp :: r#ComplexText , r#touch_1964 : sp :: r#TouchArea , r#sectiontitle_1934 : InnerSectionTitle_root_481 , r#empty_1933_empty_1945_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#empty_1933_empty_1945_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1933_empty_1945_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1933_empty_1958_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1933_empty_1958_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1933_label_text_1950_horizontal_stretch : sp :: Property < f32 > , r#empty_1933_label_text_1950_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1950_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1950_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1950_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1950_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1950_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1950_vertical_stretch : sp :: Property < f32 > , r#empty_1933_label_text_1956_horizontal_stretch : sp :: Property < f32 > , r#empty_1933_label_text_1956_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1956_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1956_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1956_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1956_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1956_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1956_vertical_stretch : sp :: Property < f32 > , r#empty_1933_label_text_1963_horizontal_stretch : sp :: Property < f32 > , r#empty_1933_label_text_1963_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1963_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1963_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1963_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1963_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1963_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_label_text_1963_vertical_stretch : sp :: Property < f32 > , r#empty_1933_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#empty_1933_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1933_rectangle_1948_label : sp :: Property < sp :: SharedString > , r#empty_1933_rectangle_1948_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1933_rectangle_1948_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1933_rectangle_1954_label : sp :: Property < sp :: SharedString > , r#empty_1933_rectangle_1954_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1933_rectangle_1954_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1933_rectangle_1961_label : sp :: Property < sp :: SharedString > , r#empty_1933_rectangle_1961_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1933_rectangle_1961_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1933_width : sp :: Property < sp :: LogicalLength > , r#empty_1933_rectangle_1948_clicked : sp :: Callback < () , () > , r#empty_1933_rectangle_1954_clicked : sp :: Callback < () , () > , r#empty_1933_rectangle_1961_clicked : sp :: Callback < () , () > , repeater0 : sp :: Repeater < InnerComponent_empty_1936 > , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_empty_1933 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
+     impl InnerComponent_empty_1933 {
          # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
              self . globals . get () . unwrap () }
          # [allow (dead_code)] fn origin_rc (& self) -> sp :: ItemTreeRc {
@@ -125289,7 +125814,7 @@ mod slint_generatedAppWindow {
              :: core :: result :: Result :: Ok (()) }
          fn user_init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self >) {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             InnerSectionTitle_root_481 :: user_init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () . apply_pin (x)) ,) ;
+             InnerSectionTitle_root_481 :: user_init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () . apply_pin (x)) ,) ;
              {
                  }
              ;
@@ -125310,69 +125835,69 @@ mod slint_generatedAppWindow {
                      (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_duplicates ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _ }
                  }
             ) ;
-             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 1u32 - 1 , tree_index_of_first_child + 5u32 - 1) ? ;
+             InnerSectionTitle_root_481 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () . apply_pin (x)) , _self . globals () . clone () , tree_index_of_first_child + 1u32 - 1 , tree_index_of_first_child + 5u32 - 1) ? ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
                      r#alignment : sp :: r#LayoutAlignment :: r#Stretch as _ , r#cells : sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
                          r#constraint : {
-                             let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                             let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_layoutinfo_h ()) . apply_pin (_self) . get () ;
                              sp :: LayoutInfo {
-                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
                      , sp :: LayoutItemInfo {
                          r#constraint : {
-                             let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                             let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_layoutinfo_h ()) . apply_pin (_self) . get () ;
                              sp :: LayoutInfo {
-                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
                      , sp :: LayoutItemInfo {
                          r#constraint : {
-                             let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1928_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                             let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1958_layoutinfo_h ()) . apply_pin (_self) . get () ;
                              sp :: LayoutInfo {
                                  r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
                      , sp :: LayoutItemInfo {
                          r#constraint : {
-                             let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                             let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_layoutinfo_h ()) . apply_pin (_self) . get () ;
                              sp :: LayoutInfo {
-                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
                     ]) as _ , r#padding : sp :: Padding {
                          r#begin : 0f64 as _ , r#end : 0f64 as _ , }
-                     as _ , r#size : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_width ()) . apply_pin (_self) . get () . get () as _ , r#spacing : 8f64 as _ , }
+                     as _ , r#size : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_width ()) . apply_pin (_self) . get () . get () as _ , r#spacing : 8f64 as _ , }
                  as _ , sp :: Slice :: from_slice (& []) as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_layoutinfo_h ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
-                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_layoutinfo_h ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
-                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1928_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1958_layoutinfo_h ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
                              r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_layoutinfo_h ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
-                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((22f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                 ]) as _ , 8f64 as _ , & sp :: Padding {
@@ -125380,25 +125905,25 @@ mod slint_generatedAppWindow {
                  as _ , sp :: r#LayoutAlignment :: r#Stretch as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_layoutinfo_v ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_layoutinfo_v ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
                              r#max : 28f64 as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 28f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_layoutinfo_v ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_layoutinfo_v ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
                              r#max : 28f64 as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 28f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
-                     r#constraint : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1928_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                     r#constraint : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1958_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_layoutinfo_v ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_layoutinfo_v ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
                              r#max : 28f64 as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 28f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
@@ -125408,99 +125933,99 @@ mod slint_generatedAppWindow {
                  as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1928_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& []) as _ , 0f64 as _ , & sp :: Padding {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1958_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& []) as _ , 0f64 as _ , & sp :: Padding {
                      r#begin : 0f64 as _ , r#end : 0f64 as _ , }
                  as _ , sp :: r#LayoutAlignment :: r#Stretch as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1928_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& []) as _ , & sp :: Padding {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1958_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& []) as _ , & sp :: Padding {
                      r#begin : 0f64 as _ , r#end : 0f64 as _ , }
                  as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 12u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 17u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 22u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let mut r#repeated_indices = [0u32 ;
                      2usize] ;
                      let mut items_vec = sp :: Vec :: with_capacity (3usize + _self . repeater0 . len ()) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1904 . origin_rc () , _self . r#sectiontitle_1904 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1934 . origin_rc () , _self . r#sectiontitle_1934 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
-                     InnerComponent_empty_1903 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
+                     InnerComponent_empty_1933 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
                      r#repeated_indices [0usize] = r#items_vec . len () as u32 ;
                      r#repeated_indices [0usize + 1] = _self . repeater0 . len () as u32 ;
                      for i in 0 .. _self . repeater0 . len () {
@@ -125512,30 +126037,30 @@ mod slint_generatedAppWindow {
                              }
                          }
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      let r#cells = sp :: Slice :: from_slice (& items_vec) ;
                      let r#repeated_indices = sp :: Slice :: from_slice (& r#repeated_indices) ;
                      sp :: r#solve_box_layout (& sp :: BoxLayoutData {
                          r#alignment : sp :: r#LayoutAlignment :: r#Stretch as _ , r#cells : (r#cells) . clone () as _ , r#padding : sp :: Padding {
                              r#begin : 0f64 as _ , r#end : 0f64 as _ , }
-                         as _ , r#size : (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                         as _ , r#size : (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
                              let cache = x . get () ;
-                             * cache . get ((cache [29usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                             * cache . get ((cache [3usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
                         ) . unwrap_or_default ()) . clone () as _ , r#spacing : 6f64 as _ , }
                      as _ , r#repeated_indices as _) }
                 ) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let mut items_vec = sp :: Vec :: with_capacity (3usize + _self . repeater0 . len ()) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1904 . origin_rc () , _self . r#sectiontitle_1904 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1934 . origin_rc () , _self . r#sectiontitle_1934 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                     ) ;
-                     InnerComponent_empty_1903 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
+                     InnerComponent_empty_1933 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
                      for i in 0 .. _self . repeater0 . len () {
                          if let Some (sub_comp) = _self . repeater0 . instance_at (i) {
                              items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Horizontal , None)) ;
@@ -125545,7 +126070,7 @@ mod slint_generatedAppWindow {
                              }
                          }
                      items_vec . push (sp :: LayoutItemInfo {
-                         r#constraint : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layoutinfo_h ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                         r#constraint : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layoutinfo_h ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
                     ) ;
                      let r#cells = sp :: Slice :: from_slice (& items_vec) ;
                      sp :: r#box_layout_info_ortho (r#cells as _ , & sp :: Padding {
@@ -125554,7 +126079,7 @@ mod slint_generatedAppWindow {
                 ) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              let _ = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_add_another ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
@@ -125574,24 +126099,24 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Add another") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Add another") as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1920_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1950_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              let _ = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_fresh_restart ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
@@ -125611,24 +126136,24 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Start fresh") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Start fresh") as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1926_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1956_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              let _ = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_cancel ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
@@ -125648,45 +126173,45 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Cancel") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Cancel") as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_label_text_1933_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_label_text_1963_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_rectangle_1845_width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
                  as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Already in the list") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Already in the list") as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
                  as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [0usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [0usize] as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2008 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () {
                      (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
@@ -125694,43 +126219,43 @@ mod slint_generatedAppWindow {
                      sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
                  as sp :: Coord)) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set ({
                  (sp :: r#TextWrap :: r#WordWrap) as sp :: r#TextWrap }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_Opacity_1916 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_Opacity_1946 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (false) as bool }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1918 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1948 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
                  else {
-                     if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          ({
                              * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                          . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -125739,26 +126264,26 @@ mod slint_generatedAppWindow {
                      }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1918 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1948 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -125768,70 +126293,70 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      (600f64) as _ }
                  else {
                      400f64 }
                 ) as i32)) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (28f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextHorizontalAlignment :: r#Center) as sp :: r#TextHorizontalAlignment }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
                  (sp :: r#TextOverflow :: r#Elide) as sp :: r#TextOverflow }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_label ()) . apply_pin (_self) . get ()) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_label ()) . apply_pin (_self) . get ()) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextVerticalAlignment :: r#Center) as sp :: r#TextVerticalAlignment }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
-                             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_clicked ()) . apply_pin (_self) . call (& ()) ;
+                             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_clicked ()) . apply_pin (_self) . call (& ()) ;
                              }
                         ) ;
                          }
                      }
                 ) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
                  (sp :: MouseCursorInner :: BuiltIn (sp :: r#BuiltInMouseCursor :: r#Pointer . clone ())) as sp :: MouseCursorInner }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_Opacity_1922 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_Opacity_1952 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (false) as bool }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1924 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
                  else {
-                     if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          ({
                              * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                          . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -125840,26 +126365,26 @@ mod slint_generatedAppWindow {
                      }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1924 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -125869,70 +126394,70 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      (600f64) as _ }
                  else {
                      400f64 }
                 ) as i32)) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (28f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextHorizontalAlignment :: r#Center) as sp :: r#TextHorizontalAlignment }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
                  (sp :: r#TextOverflow :: r#Elide) as sp :: r#TextOverflow }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_label ()) . apply_pin (_self) . get ()) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_label ()) . apply_pin (_self) . get ()) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextVerticalAlignment :: r#Center) as sp :: r#TextVerticalAlignment }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
-                             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_clicked ()) . apply_pin (_self) . call (& ()) ;
+                             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_clicked ()) . apply_pin (_self) . call (& ()) ;
                              }
                         ) ;
                          }
                      }
                 ) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
                  (sp :: MouseCursorInner :: BuiltIn (sp :: r#BuiltInMouseCursor :: r#Pointer . clone ())) as sp :: MouseCursorInner }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_Opacity_1929 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_Opacity_1959 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (false) as bool }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1931 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1961 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
                  else {
-                     if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          ({
                              * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                          . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -125941,26 +126466,26 @@ mod slint_generatedAppWindow {
                      }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1931 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1961 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -125970,212 +126495,212 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      (600f64) as _ }
                  else {
                      400f64 }
                 ) as i32)) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (28f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextHorizontalAlignment :: r#Center) as sp :: r#TextHorizontalAlignment }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
                  (sp :: r#TextOverflow :: r#Elide) as sp :: r#TextOverflow }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_label ()) . apply_pin (_self) . get ()) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_label ()) . apply_pin (_self) . get ()) as _) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextVerticalAlignment :: r#Center) as sp :: r#TextVerticalAlignment }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [7usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [7usize] as sp :: Coord)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
-                             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_clicked ()) . apply_pin (_self) . call (& ()) ;
+                             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_clicked ()) . apply_pin (_self) . call (& ()) ;
                              }
                         ) ;
                          }
                      }
                 ) ;
                  }
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
                  (sp :: MouseCursorInner :: BuiltIn (sp :: r#BuiltInMouseCursor :: r#Pointer . clone ())) as sp :: MouseCursorInner }
             ) ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_1 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_x ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1918 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1918 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1918 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1924 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1924 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1924 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1931 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1931 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1931 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_x ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1948 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1948 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1948 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1954 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1961 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1961 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1961 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          fn visit_dynamic_children (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
              # ! [allow (unused)] let _self = self ;
              match dyn_index {
                  0u32 => {
-                     InnerComponent_empty_1903 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . visit (order , visitor) }
+                     InnerComponent_empty_1933 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . visit (order , visitor) }
                  _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
              }
          fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
              # ! [allow (unused)] let _self = self ;
              let mut _changed = false ;
              {
-                 _changed |= InnerComponent_empty_1903 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . ensure_updated (|| InnerComponent_empty_1906 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
+                 _changed |= InnerComponent_empty_1933 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . ensure_updated (|| InnerComponent_empty_1936 :: new (_self . self_weak . get () . unwrap () . clone ()) . unwrap () . into ()) ;
                  }
              _changed }
          fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
              # ! [allow (unused)] let _self = self ;
              match orientation {
                  sp :: Orientation :: Horizontal => {
-                     let r#layout_info = (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                     let r#layout_info = (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layoutinfo_h ()) . apply_pin (_self) . get () ;
                      sp :: LayoutInfo {
                          r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : 100f64 as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : 100f64 as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                      }
-                 , sp :: Orientation :: Vertical => _self . r#fn_layoutinfo_v_with_constraint ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layoutinfo_h ()) . apply_pin (_self) . get ()) . r#preferred) . clone () as _) , }
+                 , sp :: Orientation :: Vertical => _self . r#fn_layoutinfo_v_with_constraint ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layoutinfo_h ()) . apply_pin (_self) . get ()) . r#preferred) . clone () as _) , }
              }
          fn subtree_range (self : :: core :: pin :: Pin < & Self > , dyn_index : u32) -> sp :: IndexRange {
              # ! [allow (unused)] let _self = self ;
              match dyn_index {
                  0u32 => {
-                     InnerComponent_empty_1903 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
+                     InnerComponent_empty_1933 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
                      sp :: IndexRange :: from (_self . repeater0 . range ()) }
                  _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
              }
@@ -126196,46 +126721,46 @@ mod slint_generatedAppWindow {
          fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
              # ! [allow (unused)] let _self = self ;
              let (h , w , x , y) = match index {
-                 0u32 => (((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                 0u32 => (((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
                      let cache = x . get () ;
-                     * cache . get ((cache [29usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                     * cache . get ((cache [3usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
                 ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord , (({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
-                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                ) . clone ()) . clone () as sp :: Coord , (16f64) . clone () as sp :: Coord , ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1847_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
                      let cache = x . get () ;
-                     * cache . get ((cache [28usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord ,) , 1u32 => ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
-                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 2u32 => ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
-                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 4u32 => ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
-                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord ,) , 5u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 6u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 7u32 => ((((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 8u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 9u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 10u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 11u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 12u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 13u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 14u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 15u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 16u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 17u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 18u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 19u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 20u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 21u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 22u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 23u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
+                     * cache . get ((cache [2usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
+                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord ,) , 1u32 => ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord ,) , 2u32 => ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord ,) , 4u32 => ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord ,) , 5u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 6u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 7u32 => ((((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [5usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [4usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 8u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [6usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 9u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 10u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 11u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 12u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 13u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 14u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 15u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 16u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 17u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 18u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 19u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 20u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 21u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 22u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 23u32 => ((28f64) . clone () as sp :: Coord , (((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layout_cache ()) . apply_pin (_self) . get () [7usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
              ;
              sp :: euclid :: rect (x , y , w , h) }
          fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
              # ! [allow (unused)] let _self = self ;
              match index {
-                 1u32 => sp :: r#AccessibleRole :: r#Text , 2u32 => sp :: r#AccessibleRole :: r#Text , 12u32 => sp :: r#AccessibleRole :: r#Text , 17u32 => sp :: r#AccessibleRole :: r#Text , 22u32 => sp :: r#AccessibleRole :: r#Text , 1u32 => InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () . apply_pin (_self) . accessible_role (0) , _ => sp :: AccessibleRole :: default () , }
+                 1u32 => sp :: r#AccessibleRole :: r#Text , 2u32 => sp :: r#AccessibleRole :: r#Text , 12u32 => sp :: r#AccessibleRole :: r#Text , 17u32 => sp :: r#AccessibleRole :: r#Text , 22u32 => sp :: r#AccessibleRole :: r#Text , 1u32 => InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () . apply_pin (_self) . accessible_role (0) , _ => sp :: AccessibleRole :: default () , }
              }
          fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
              # ! [allow (unused)] let _self = self ;
              match (index , what) {
-                 (1u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (2u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) , (12u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1918_label ()) . apply_pin (_self) . get ()) , (17u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1924_label ()) . apply_pin (_self) . get ()) , (22u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_rectangle_1931_label ()) . apply_pin (_self) . get ()) , (1u32 , _) => InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () . apply_pin (_self) . accessible_string_property (0 , what) , _ => sp :: None , }
+                 (1u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481_label ()) . apply_pin (_self) . get ()) , (2u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_review_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) , (12u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1948_label ()) . apply_pin (_self) . get ()) , (17u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1954_label ()) . apply_pin (_self) . get ()) , (22u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_rectangle_1961_label ()) . apply_pin (_self) . get ()) , (1u32 , _) => InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () . apply_pin (_self) . accessible_string_property (0 , what) , _ => sp :: None , }
              }
          fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
              # ! [allow (unused)] let _self = self ;
              match (index , action) {
-                 (1u32 , _) => InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () . apply_pin (_self) . accessibility_action (0 , action) , _ => () , }
+                 (1u32 , _) => InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () . apply_pin (_self) . accessibility_action (0 , action) , _ => () , }
              }
          fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
              # ! [allow (unused)] let _self = self ;
              match index {
-                 1u32 => InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () . apply_pin (_self) . supported_accessibility_actions (0) , _ => :: core :: default :: Default :: default () , }
+                 1u32 => InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () . apply_pin (_self) . supported_accessibility_actions (0) , _ => :: core :: default :: Default :: default () , }
              }
          fn item_element_infos (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: Option < sp :: SharedString > {
              # ! [allow (unused)] let _self = self ;
@@ -126250,12 +126775,12 @@ mod slint_generatedAppWindow {
              ({
                  let mut items_vec = sp :: Vec :: with_capacity (3usize + _self . repeater0 . len ()) ;
                  items_vec . push (sp :: LayoutItemInfo {
-                     r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , args . 0 . clone () as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1904 . origin_rc () , _self . r#sectiontitle_1904 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
+                     r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () + InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , args . 0 . clone () as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . r#sectiontitle_1934 . origin_rc () , _self . r#sectiontitle_1934 . tree_index . get ())) as _ , .. :: core :: default :: Default :: default () }
                 ) ;
                  items_vec . push (sp :: LayoutItemInfo {
-                     r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , args . 0 . clone () as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                     r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , args . 0 . clone () as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 2u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                 ) ;
-                 InnerComponent_empty_1903 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
+                 InnerComponent_empty_1933 :: FIELD_OFFSETS . repeater0 () . apply_pin (_self) . track_instance_changes () ;
                  for i in 0 .. _self . repeater0 . len () {
                      if let Some (sub_comp) = _self . repeater0 . instance_at (i) {
                          items_vec . push (sub_comp . as_pin_ref () . layout_item_info (sp :: Orientation :: Vertical , None)) ;
@@ -126265,7 +126790,7 @@ mod slint_generatedAppWindow {
                          }
                      }
                  items_vec . push (sp :: LayoutItemInfo {
-                     r#constraint : (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_empty_1915_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
+                     r#constraint : (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_empty_1945_layoutinfo_v ()) . apply_pin (_self) . get () as _ , .. :: core :: default :: Default :: default () }
                 ) ;
                  let r#cells = sp :: Slice :: from_slice (& items_vec) ;
                  sp :: r#box_layout_info (r#cells as _ , 6f64 as _ , & sp :: Padding {
@@ -126273,9 +126798,9 @@ mod slint_generatedAppWindow {
                  as _ , sp :: r#LayoutAlignment :: r#Stretch as _) }
             ) as _ }
          }
-     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_empty_1906 {
-         r#empty_1906 : sp :: r#Empty , r#text_1907 : sp :: r#ComplexText , r#_Opacity_1908 : sp :: r#Opacity , r#_visibility_1909 : sp :: r#Clip , r#rectangle_1910 : sp :: r#BasicBorderRectangle , r#_clip_1911 : sp :: r#Clip , r#label_text_1912 : sp :: r#ComplexText , r#touch_1913 : sp :: r#TouchArea , r#model_data : sp :: Property < r#DuplicateRow > , r#model_index : sp :: Property < i32 > , r#empty_1906_height : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_horizontal_stretch : sp :: Property < f32 > , r#empty_1906_label_text_1912_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1906_label_text_1912_vertical_stretch : sp :: Property < f32 > , r#empty_1906_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#empty_1906_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1906_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1906_rectangle_1910_label : sp :: Property < sp :: SharedString > , r#empty_1906_rectangle_1910_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1906_rectangle_1910_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1906_y : sp :: Property < sp :: LogicalLength > , r#empty_1906_rectangle_1910_clicked : sp :: Callback < () , () > , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_empty_1906 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerComponent_empty_1903 > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
-     impl InnerComponent_empty_1906 {
+     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_empty_1936 {
+         r#empty_1936 : sp :: r#Empty , r#text_1937 : sp :: r#ComplexText , r#_Opacity_1938 : sp :: r#Opacity , r#_visibility_1939 : sp :: r#Clip , r#rectangle_1940 : sp :: r#BasicBorderRectangle , r#_clip_1941 : sp :: r#Clip , r#label_text_1942 : sp :: r#ComplexText , r#touch_1943 : sp :: r#TouchArea , r#model_data : sp :: Property < r#DuplicateRow > , r#model_index : sp :: Property < i32 > , r#empty_1936_height : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_horizontal_stretch : sp :: Property < f32 > , r#empty_1936_label_text_1942_max_height : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_max_width : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_min_height : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_min_width : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_preferred_height : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_preferred_width : sp :: Property < sp :: LogicalLength > , r#empty_1936_label_text_1942_vertical_stretch : sp :: Property < f32 > , r#empty_1936_layout_cache : sp :: Property < sp :: SharedVector < sp :: Coord , > > , r#empty_1936_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1936_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1936_rectangle_1940_label : sp :: Property < sp :: SharedString > , r#empty_1936_rectangle_1940_layoutinfo_h : sp :: Property < sp :: LayoutInfo > , r#empty_1936_rectangle_1940_layoutinfo_v : sp :: Property < sp :: LayoutInfo > , r#empty_1936_y : sp :: Property < sp :: LogicalLength > , r#empty_1936_rectangle_1940_clicked : sp :: Callback < () , () > , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_empty_1936 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerComponent_empty_1933 > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
+     impl InnerComponent_empty_1936 {
          # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
              self . globals . get () . unwrap () }
          # [allow (dead_code)] fn origin_rc (& self) -> sp :: ItemTreeRc {
@@ -126287,69 +126812,69 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
                      let cache = x . get () ;
-                     * cache . get ((cache [5usize] as usize) + (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . get () as usize * 2usize) . unwrap_or (& (0 as _)) }
+                     * cache . get ((cache [5usize] as usize) + (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . get () as usize * 2usize) . unwrap_or (& (0 as _)) }
                 ) . unwrap_or_default () as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_horizontal_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_max_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#max as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_max_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#max as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_min_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#min as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_min_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#min as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_preferred_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_preferred_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#preferred as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#stretch) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 6u32 - 1))) . r#stretch) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
                      r#alignment : sp :: r#LayoutAlignment :: r#Stretch as _ , r#cells : sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
                          r#constraint : {
-                             let r#layout_info = sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 1u32 - 1)) ;
+                             let r#layout_info = sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 1u32 - 1)) ;
                              sp :: LayoutInfo {
                                  r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
                      , sp :: LayoutItemInfo {
                          r#constraint : {
-                             let r#layout_info = (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                             let r#layout_info = (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_layoutinfo_h ()) . apply_pin (_self) . get () ;
                              sp :: LayoutInfo {
-                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((12f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                                 r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((12f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                              }
                          as _ , .. :: core :: default :: Default :: default () }
                     ]) as _ , r#padding : sp :: Padding {
                          r#begin : 0f64 as _ , r#end : 0f64 as _ , }
-                     as _ , r#size : _self . parent . upgrade () . as_ref () . map (| x | (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () as _ , r#spacing : 8f64 as _ , }
+                     as _ , r#size : _self . parent . upgrade () . as_ref () . map (| x | (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () as _ , r#spacing : 8f64 as _ , }
                  as _ , sp :: Slice :: from_slice (& []) as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 1u32 - 1)) ;
+                         let r#layout_info = sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 1u32 - 1)) ;
                          sp :: LayoutInfo {
                              r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : 1f64 as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_layoutinfo_h ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_layoutinfo_h ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
-                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((12f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
+                             r#max : ((r#layout_info) . r#max) . clone () as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : ((r#layout_info) . r#min) . clone () as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_preferred_width ()) . apply_pin (_self) . get () . get ()) as f64) + ((12f64) as f64)) as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
                      as _ , .. :: core :: default :: Default :: default () }
                 ]) as _ , 8f64 as _ , & sp :: Padding {
@@ -126357,11 +126882,11 @@ mod slint_generatedAppWindow {
                  as _ , sp :: r#LayoutAlignment :: r#Stretch as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
-                     r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 1u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#box_layout_info_ortho (sp :: Slice :: from_slice (& [sp :: LayoutItemInfo {
+                     r#constraint : sp :: Item :: layout_info ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 1u32 - 1)) as _ , .. :: core :: default :: Default :: default () }
                  , sp :: LayoutItemInfo {
                      r#constraint : {
-                         let r#layout_info = (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_layoutinfo_v ()) . apply_pin (_self) . get () ;
+                         let r#layout_info = (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_layoutinfo_v ()) . apply_pin (_self) . get () ;
                          sp :: LayoutInfo {
                              r#max : 24f64 as _ , r#max_percent : ((r#layout_info) . r#max_percent) . clone () as _ , r#min : 24f64 as _ , r#min_percent : ((r#layout_info) . r#min_percent) . clone () as _ , r#preferred : ((r#layout_info) . r#preferred) . clone () as _ , r#stretch : ((r#layout_info) . r#stretch) . clone () as _ , }
                          }
@@ -126371,7 +126896,7 @@ mod slint_generatedAppWindow {
                  as _)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
                              let _ = _self . parent . upgrade () . and_then (| x | x . parent . upgrade ()) . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_show_existing ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
@@ -126381,7 +126906,7 @@ mod slint_generatedAppWindow {
                                          }
                                     ) ;
                                      }
-                                 x . call (& ((((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . get ()) . r#id) . clone () as _ ,)) ;
+                                 x . call (& ((((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . get ()) . r#id) . clone () as _ ,)) ;
                                  }
                             ) ;
                              }
@@ -126391,70 +126916,70 @@ mod slint_generatedAppWindow {
                 ) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Show existing") as _)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_label ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . globals () . global_I18n . as_ref () . r#fn_tr (sp :: SharedString :: from ("Show existing") as _)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_layoutinfo_h ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_max_width ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_min_width ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_preferred_width ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_horizontal_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_layoutinfo_v ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((sp :: LayoutInfo {
                      r#max : 340282346638528860000000000000000000000f64 as _ , r#max_percent : 100f64 as _ , r#min : 0f64 as _ , r#min_percent : 0f64 as _ , r#preferred : 0f64 as _ , r#stretch : 1f64 as _ , }
                 )) + ((sp :: LayoutInfo {
-                     r#max : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_label_text_1912_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
+                     r#max : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_max_height ()) . apply_pin (_self) . get () . get () as _ , r#max_percent : 100f64 as _ , r#min : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_min_height ()) . apply_pin (_self) . get () . get () as _ , r#min_percent : 0f64 as _ , r#preferred : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_preferred_height ()) . apply_pin (_self) . get () . get () as _ , r#stretch : (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_label_text_1942_vertical_stretch ()) . apply_pin (_self) . get () as _ , }
                 )))) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
                      let cache = x . get () ;
-                     * cache . get ((cache [4usize] as usize) + (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . get () as usize * 2usize) . unwrap_or (& (0 as _)) }
+                     * cache . get ((cache [4usize] as usize) + (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . get () as usize * 2usize) . unwrap_or (& (0 as _)) }
                 ) . unwrap_or_default () as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
                      * & InnerTheme_2008 :: FIELD_OFFSETS . r#label () }
                  . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ())) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_height ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_height ()) . apply_pin (_self) . get () . get () as sp :: Coord)) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
                  (sp :: r#TextOverflow :: r#Elide) as sp :: r#TextOverflow }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((((((((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . get ()) . r#filename) . clone ())) + ((sp :: SharedString :: from (" — ")) . as_str ())))) + (((((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . get ()) . r#state_label) . clone ()) . as_str ()))) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((((((((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . get ()) . r#filename) . clone ())) + ((sp :: SharedString :: from (" — ")) . as_str ())))) + (((((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . get ()) . r#state_label) . clone ()) . as_str ()))) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextVerticalAlignment :: r#Center) as sp :: r#TextVerticalAlignment }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_Opacity_1908 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_Opacity_1938 () + sp :: r#Opacity :: FIELD_OFFSETS . r#opacity ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (false) as bool }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#rectangle_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#rectangle_1940 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#pressed ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
                  else {
-                     if (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                     if (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                          ({
                              * & InnerTheme_2008 :: FIELD_OFFSETS . r#group_alt () }
                          . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -126463,26 +126988,26 @@ mod slint_generatedAppWindow {
                      }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#rectangle_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#rectangle_1940 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      ({
                          * & InnerTheme_2008 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ()) as _ }
@@ -126492,100 +127017,100 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () }
                 )) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((if (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                      (600f64) as _ }
                  else {
                      400f64 }
                 ) as i32)) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (24f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextHorizontalAlignment :: r#Center) as sp :: r#TextHorizontalAlignment }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
                  (1f64) as f32 }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set ({
                  (sp :: r#TextOverflow :: r#Elide) as sp :: r#TextOverflow }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_label ()) . apply_pin (_self) . get ()) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_label ()) . apply_pin (_self) . get ()) as _) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set ({
                  (sp :: r#TextVerticalAlignment :: r#Center) as sp :: r#TextVerticalAlignment }
             ) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
                  }
              {
-                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
+                 # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#clicked ()) . apply_pin (_self) , & self_rc , {
                      move | _self , args | {
                          ({
-                             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_clicked ()) . apply_pin (_self) . call (& ()) ;
+                             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_clicked ()) . apply_pin (_self) . call (& ()) ;
                              }
                         ) ;
                          }
                      }
                 ) ;
                  }
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set ({
                  (true) as bool }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set ({
                  (sp :: MouseCursorInner :: BuiltIn (sp :: r#BuiltInMouseCursor :: r#Pointer . clone ())) as sp :: MouseCursorInner }
             ) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#rectangle_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#rectangle_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#rectangle_1910 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#rectangle_1940 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#rectangle_1940 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#rectangle_1940 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 () + sp :: r#Clip :: FIELD_OFFSETS . r#is_visibility_clip ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#enabled ()) . apply_pin (_self) . set_constant () ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#mouse_cursor ()) . apply_pin (_self) . set_constant () ;
              :: core :: result :: Result :: Ok (()) }
          fn user_init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self >) {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
@@ -126605,7 +127130,7 @@ mod slint_generatedAppWindow {
          fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
              # ! [allow (unused)] let _self = self ;
              match orientation {
-                 sp :: Orientation :: Horizontal => (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layoutinfo_h ()) . apply_pin (_self) . get () , sp :: Orientation :: Vertical => (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layoutinfo_v ()) . apply_pin (_self) . get () , }
+                 sp :: Orientation :: Horizontal => (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layoutinfo_h ()) . apply_pin (_self) . get () , sp :: Orientation :: Vertical => (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layoutinfo_v ()) . apply_pin (_self) . get () , }
              }
          fn subtree_range (self : :: core :: pin :: Pin < & Self > , dyn_index : u32) -> sp :: IndexRange {
              # ! [allow (unused)] let _self = self ;
@@ -126620,14 +127145,14 @@ mod slint_generatedAppWindow {
              }
          fn index_property (self : :: core :: pin :: Pin < & Self >) -> usize {
              # ! [allow (unused)] let _self = self ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . get () as usize }
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . get () as usize }
          fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
              # ! [allow (unused)] let _self = self ;
              let (h , w , x , y) = match index {
-                 0u32 => (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (({
-                     let r#tmp_root_1844_empty_1851_width = ((_self . parent . upgrade () . and_then (| x | x . parent . upgrade ()) . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64) ;
-                     ((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64)) as sp :: Coord) . min (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max (((((((((((r#tmp_root_1844_empty_1851_width) . clone ()) as f64) - ((8f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
-                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) , 1u32 => (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 2u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 3u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 4u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 5u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 6u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 7u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
+                 0u32 => (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (({
+                     let r#tmp_root_1844_empty_1847_width = _self . parent . upgrade () . and_then (| x | x . parent . upgrade ()) . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get () ;
+                     (((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64)) as sp :: Coord) . min ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) as sp :: Coord) . max ((((((((((((((r#tmp_root_1844_empty_1847_width) . clone ()) as f64) - ((16f64) as f64))) as f64) - ((16f64) as f64))) as f64) * ((100f64) as f64))) as f64) / ((100f64) as f64)) as sp :: Coord) }
+                ) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_y ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord ,) , 1u32 => (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_height ()) . apply_pin (_self) . get () . get ()) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [1usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [0usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 2u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [2usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 3u32 => ((0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 4u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 5u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 6u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , 7u32 => ((24f64) . clone () as sp :: Coord , (((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_layout_cache ()) . apply_pin (_self) . get () [3usize]) . clone ()) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
              ;
              sp :: euclid :: rect (x , y , w , h) }
          fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
@@ -126638,7 +127163,7 @@ mod slint_generatedAppWindow {
          fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
              # ! [allow (unused)] let _self = self ;
              match (index , what) {
-                 (1u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (6u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906_rectangle_1910_label ()) . apply_pin (_self) . get ()) , _ => sp :: None , }
+                 (1u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ()) , (6u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some ((InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936_rectangle_1940_label ()) . apply_pin (_self) . get ()) , _ => sp :: None , }
              }
          fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
              # ! [allow (unused)] let _self = self ;
@@ -126658,10 +127183,10 @@ mod slint_generatedAppWindow {
                  }
              }
          }
-     impl InnerComponent_empty_1906 {
-         fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerComponent_empty_1903 > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
+     impl InnerComponent_empty_1936 {
+         fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerComponent_empty_1933 > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
              # ! [allow (unused)] let mut _self = Self :: default () ;
-             _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerComponent_empty_1903 > ;
+             _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerComponent_empty_1933 > ;
              let self_rc = sp :: VRc :: new (_self) ;
              let self_dyn_rc = sp :: VRc :: into_dyn (self_rc . clone ()) ;
              let globals = parent . upgrade () . unwrap () . globals . get () . unwrap () . clone () ;
@@ -126689,24 +127214,24 @@ mod slint_generatedAppWindow {
             ] ;
              & ITEM_TREE }
          fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
-             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_empty_1906 , sp :: ItemVTable , sp :: AllowPin > ;
-             8usize] = [sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#empty_1906 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#text_1907 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_Opacity_1908 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_visibility_1909 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#rectangle_1910 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#_clip_1911 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#label_text_1912 ()) , sp :: VOffset :: new (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#touch_1913 ())] ;
+             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_empty_1936 , sp :: ItemVTable , sp :: AllowPin > ;
+             8usize] = [sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#empty_1936 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#text_1937 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_Opacity_1938 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_visibility_1939 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#rectangle_1940 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#_clip_1941 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#label_text_1942 ()) , sp :: VOffset :: new (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#touch_1943 ())] ;
              & ITEM_ARRAY }
          }
      const _ : () = {
          use slint :: private_unstable_api :: re_exports :: * ;
-         ItemTreeVTable_static ! (static VT for self :: InnerComponent_empty_1906) ;
+         ItemTreeVTable_static ! (static VT for self :: InnerComponent_empty_1936) ;
          }
      ;
-     impl sp :: PinnedDrop for InnerComponent_empty_1906 {
-         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_empty_1906 >) {
+     impl sp :: PinnedDrop for InnerComponent_empty_1936 {
+         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_empty_1936 >) {
              sp :: vtable :: new_vref ! (let vref : VRef < sp :: ItemTreeVTable > for sp :: ItemTree = self . as_ref () . get_ref ()) ;
              if let Some (wa) = self . globals . get () . unwrap () . maybe_window_adapter_impl () {
                  sp :: unregister_item_tree (self . as_ref () , vref , Self :: item_array () , & wa) ;
                  }
              }
          }
-     impl sp :: ItemTree for InnerComponent_empty_1906 {
+     impl sp :: ItemTree for InnerComponent_empty_1936 {
          fn visit_children_item (self : :: core :: pin :: Pin < & Self > , index : isize , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
              return sp :: visit_item_tree (& sp :: VRcMapped :: origin (& self . as_ref () . self_weak . get () . unwrap () . upgrade () . unwrap ()) , self . get_item_tree () . as_slice () , index , order , visitor , & mut | order , visitor , dyn_index | self . visit_dynamic_children (dyn_index , order , visitor) ,) ;
              }
@@ -126767,24 +127292,24 @@ mod slint_generatedAppWindow {
                  }
              }
          }
-     impl sp :: RepeatedItemTree for InnerComponent_empty_1906 {
+     impl sp :: RepeatedItemTree for InnerComponent_empty_1936 {
          type Data = r#DuplicateRow ;
          fn update (& self , _index : usize , _data : Self :: Data) {
              let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
              let _self = self_rc . as_pin_ref () ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . set (_index as _) ;
-             (InnerComponent_empty_1906 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . set (_data) ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_index ()) . apply_pin (_self) . set (_index as _) ;
+             (InnerComponent_empty_1936 :: FIELD_OFFSETS . r#model_data ()) . apply_pin (_self) . set (_data) ;
              }
          fn init (& self) {
              let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
-             InnerComponent_empty_1906 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
+             InnerComponent_empty_1936 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
              }
          fn layout_item_info (self : :: core :: pin :: Pin < & Self > , o : sp :: Orientation , _child_index : sp :: Option < usize > ,) -> sp :: LayoutItemInfo {
              sp :: LayoutItemInfo {
                  constraint : self . as_ref () . layout_info (o) , .. :: core :: default :: Default :: default () }
              }
          }
-     impl InnerComponent_empty_1903 {
+     impl InnerComponent_empty_1933 {
          fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
              # ! [allow (unused)] let mut _self = Self :: default () ;
              _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ;
@@ -126847,24 +127372,24 @@ mod slint_generatedAppWindow {
             ] ;
              & ITEM_TREE }
          fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
-             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_empty_1903 , sp :: ItemVTable , sp :: AllowPin > ;
-             23usize] = [sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1903 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#sectiontitle_1904 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#text_1905 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1915 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_Opacity_1916 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_Opacity_1922 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#empty_1928 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_Opacity_1929 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1917 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1918 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1919 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1920 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1921 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1923 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1924 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1925 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1926 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1927 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_visibility_1930 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#rectangle_1931 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#_clip_1932 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#label_text_1933 ()) , sp :: VOffset :: new (InnerComponent_empty_1903 :: FIELD_OFFSETS . r#touch_1934 ())] ;
+             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_empty_1933 , sp :: ItemVTable , sp :: AllowPin > ;
+             23usize] = [sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1933 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#sectiontitle_1934 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#text_1935 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1945 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_Opacity_1946 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_Opacity_1952 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#empty_1958 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_Opacity_1959 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1947 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1948 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1949 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1950 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1951 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1953 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1954 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1955 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1956 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1957 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_visibility_1960 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#rectangle_1961 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#_clip_1962 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#label_text_1963 ()) , sp :: VOffset :: new (InnerComponent_empty_1933 :: FIELD_OFFSETS . r#touch_1964 ())] ;
              & ITEM_ARRAY }
          }
      const _ : () = {
          use slint :: private_unstable_api :: re_exports :: * ;
-         ItemTreeVTable_static ! (static VT for self :: InnerComponent_empty_1903) ;
+         ItemTreeVTable_static ! (static VT for self :: InnerComponent_empty_1933) ;
          }
      ;
-     impl sp :: PinnedDrop for InnerComponent_empty_1903 {
-         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_empty_1903 >) {
+     impl sp :: PinnedDrop for InnerComponent_empty_1933 {
+         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_empty_1933 >) {
              sp :: vtable :: new_vref ! (let vref : VRef < sp :: ItemTreeVTable > for sp :: ItemTree = self . as_ref () . get_ref ()) ;
              if let Some (wa) = self . globals . get () . unwrap () . maybe_window_adapter_impl () {
                  sp :: unregister_item_tree (self . as_ref () , vref , Self :: item_array () , & wa) ;
                  }
              }
          }
-     impl sp :: ItemTree for InnerComponent_empty_1903 {
+     impl sp :: ItemTree for InnerComponent_empty_1933 {
          fn visit_children_item (self : :: core :: pin :: Pin < & Self > , index : isize , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
              return sp :: visit_item_tree (& sp :: VRcMapped :: origin (& self . as_ref () . self_weak . get () . unwrap () . upgrade () . unwrap ()) , self . get_item_tree () . as_slice () , index , order , visitor , & mut | order , visitor , dyn_index | self . visit_dynamic_children (dyn_index , order , visitor) ,) ;
              }
@@ -126889,7 +127414,7 @@ mod slint_generatedAppWindow {
              self . index_property () }
          fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
              if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
-                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 24u32 - 1) . downgrade () ;
+                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 4u32 - 1) . downgrade () ;
                  }
              }
          fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
@@ -126925,7 +127450,7 @@ mod slint_generatedAppWindow {
                  }
              }
          }
-     impl sp :: RepeatedItemTree for InnerComponent_empty_1903 {
+     impl sp :: RepeatedItemTree for InnerComponent_empty_1933 {
          type Data = () ;
          fn update (& self , _index : usize , _data : Self :: Data) {
              let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
@@ -126933,7 +127458,7 @@ mod slint_generatedAppWindow {
              }
          fn init (& self) {
              let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
-             InnerComponent_empty_1903 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
+             InnerComponent_empty_1933 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
              }
          fn layout_item_info (self : :: core :: pin :: Pin < & Self > , o : sp :: Orientation , _child_index : sp :: Option < usize > ,) -> sp :: LayoutItemInfo {
              sp :: LayoutItemInfo {
@@ -126944,492 +127469,6 @@ mod slint_generatedAppWindow {
              # [allow (unused)] let o = sp :: Orientation :: Vertical ;
              sp :: LayoutItemInfo {
                  constraint : _self . r#fn_layoutinfo_v_with_constraint ((r#cross_width) . clone () as _) , .. :: core :: default :: Default :: default () }
-             }
-         }
-     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_text_1936 {
-         r#text_1936 : sp :: r#ComplexText , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_text_1936 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
-     impl InnerComponent_text_1936 {
-         # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
-             self . globals . get () . unwrap () }
-         # [allow (dead_code)] fn origin_rc (& self) -> sp :: ItemTreeRc {
-             sp :: VRcMapped :: origin (& self . self_weak . get () . unwrap () . upgrade () . unwrap ()) }
-         fn init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , globals : sp :: Rc < SharedGlobals > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             let _ = _self . self_weak . set (sp :: VRcMapped :: downgrade (& self_rc)) ;
-             let _ = _self . globals . set (globals) ;
-             _self . tree_index . set (tree_index) ;
-             _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2008 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
-                 }
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
-            ) ;
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
-                     let cache = x . get () ;
-                     * cache . get ((cache [31usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default () as sp :: Coord)) as _) ;
-                 }
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
-                 (1f64) as f32 }
-            ) ;
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_error_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _) ;
-                 }
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64)) as sp :: Coord)) as _) ;
-                 }
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set ({
-                 (sp :: r#TextWrap :: r#WordWrap) as sp :: r#TextWrap }
-            ) ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             :: core :: result :: Result :: Ok (()) }
-         fn user_init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self >) {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             }
-         fn visit_dynamic_children (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
-             # ! [allow (unused)] let _self = self ;
-             match dyn_index {
-                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
-             }
-         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
-             # ! [allow (unused)] let _self = self ;
-             let mut _changed = false ;
-             _changed }
-         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
-             # ! [allow (unused)] let _self = self ;
-             match orientation {
-                 sp :: Orientation :: Horizontal => sp :: Item :: layout_info ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , sp :: Orientation :: Vertical => sp :: Item :: layout_info ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , }
-             }
-         fn subtree_range (self : :: core :: pin :: Pin < & Self > , dyn_index : u32) -> sp :: IndexRange {
-             # ! [allow (unused)] let _self = self ;
-             match dyn_index {
-                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
-             }
-         fn subtree_component (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
-             # ! [allow (unused)] let _self = self ;
-             match dyn_index {
-                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
-             ;
-             }
-         fn index_property (self : :: core :: pin :: Pin < & Self >) -> usize {
-             # ! [allow (unused)] let _self = self ;
-             usize :: MAX }
-         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
-             # ! [allow (unused)] let _self = self ;
-             let (h , w , x , y) = match index {
-                 0u32 => (((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
-                     let cache = x . get () ;
-                     * cache . get ((cache [31usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord , (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
-                     let cache = x . get () ;
-                     * cache . get ((cache [30usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
-             ;
-             sp :: euclid :: rect (x , y , w , h) }
-         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
-             # ! [allow (unused)] let _self = self ;
-             match index {
-                 0u32 => sp :: r#AccessibleRole :: r#Text , _ => sp :: AccessibleRole :: default () , }
-             }
-         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
-             # ! [allow (unused)] let _self = self ;
-             match (index , what) {
-                 (0u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_error_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) , _ => sp :: None , }
-             }
-         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
-             # ! [allow (unused)] let _self = self ;
-             match (index , action) {
-                 _ => () , }
-             }
-         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
-             # ! [allow (unused)] let _self = self ;
-             match index {
-                 _ => :: core :: default :: Default :: default () , }
-             }
-         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: Option < sp :: SharedString > {
-             # ! [allow (unused)] let _self = self ;
-             match index {
-                 _ => {
-                     :: core :: default :: Default :: default () }
-                 }
-             }
-         }
-     impl InnerComponent_text_1936 {
-         fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
-             # ! [allow (unused)] let mut _self = Self :: default () ;
-             _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ;
-             let self_rc = sp :: VRc :: new (_self) ;
-             let self_dyn_rc = sp :: VRc :: into_dyn (self_rc . clone ()) ;
-             let globals = parent . upgrade () . unwrap () . globals . get () . unwrap () . clone () ;
-             sp :: register_item_tree (& self_dyn_rc , globals . maybe_window_adapter_impl ()) ;
-             Self :: init (sp :: VRc :: map (self_rc . clone () , | x | x) , globals , 0 , 1) ? ;
-             :: core :: result :: Result :: Ok (self_rc) }
-         fn item_tree () -> & 'static [sp :: ItemTreeNode] {
-             const ITEM_TREE : [sp :: ItemTreeNode ;
-             1usize] = [sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 1u32 , parent_index : 0u32 , item_array_index : 0u32 , }
-            ] ;
-             & ITEM_TREE }
-         fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
-             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_text_1936 , sp :: ItemVTable , sp :: AllowPin > ;
-             1usize] = [sp :: VOffset :: new (InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 ())] ;
-             & ITEM_ARRAY }
-         }
-     const _ : () = {
-         use slint :: private_unstable_api :: re_exports :: * ;
-         ItemTreeVTable_static ! (static VT for self :: InnerComponent_text_1936) ;
-         }
-     ;
-     impl sp :: PinnedDrop for InnerComponent_text_1936 {
-         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_text_1936 >) {
-             sp :: vtable :: new_vref ! (let vref : VRef < sp :: ItemTreeVTable > for sp :: ItemTree = self . as_ref () . get_ref ()) ;
-             if let Some (wa) = self . globals . get () . unwrap () . maybe_window_adapter_impl () {
-                 sp :: unregister_item_tree (self . as_ref () , vref , Self :: item_array () , & wa) ;
-                 }
-             }
-         }
-     impl sp :: ItemTree for InnerComponent_text_1936 {
-         fn visit_children_item (self : :: core :: pin :: Pin < & Self > , index : isize , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
-             return sp :: visit_item_tree (& sp :: VRcMapped :: origin (& self . as_ref () . self_weak . get () . unwrap () . upgrade () . unwrap ()) , self . get_item_tree () . as_slice () , index , order , visitor , & mut | order , visitor , dyn_index | self . visit_dynamic_children (dyn_index , order , visitor) ,) ;
-             }
-         fn get_item_ref (self : :: core :: pin :: Pin < & Self > , index : u32) -> :: core :: pin :: Pin < sp :: ItemRef < '_ >> {
-             match & self . get_item_tree () . as_slice () [index as usize] {
-                 sp :: ItemTreeNode :: Item {
-                     item_array_index , .. }
-                 => {
-                     Self :: item_array () [* item_array_index as usize] . apply_pin (self) }
-                 sp :: ItemTreeNode :: DynamicTree {
-                     .. }
-                 => panic ! ("get_item_ref called on dynamic tree") , }
-             }
-         fn get_item_tree (self : :: core :: pin :: Pin < & Self >) -> sp :: Slice < '_ , sp :: ItemTreeNode > {
-             Self :: item_tree () . into () }
-         fn get_subtree_range (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: IndexRange {
-             self . subtree_range (index) }
-         fn get_subtree (self : :: core :: pin :: Pin < & Self > , index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
-             self . subtree_component (index , subtree_index , result) ;
-             }
-         fn subtree_index (self : :: core :: pin :: Pin < & Self >) -> usize {
-             self . index_property () }
-         fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
-             if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
-                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 25u32 - 1) . downgrade () ;
-                 }
-             }
-         fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
-             todo ! ("Components written in Rust can not get embedded yet.") }
-         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
-             self . layout_info (orientation) }
-         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
-             self . ensure_instantiated () }
-         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
-             self . item_geometry (index) }
-         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
-             self . accessible_role (index) }
-         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty , result : & mut sp :: SharedString ,) -> bool {
-             if let Some (r) = self . accessible_string_property (index , what) {
-                 * result = r ;
-                 true }
-             else {
-                 false }
-             }
-         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
-             self . accessibility_action (index , action) ;
-             }
-         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
-             self . supported_accessibility_actions (index) }
-         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , _index : u32 , _result : & mut sp :: SharedString ,) -> bool {
-             false }
-         fn window_adapter (self : :: core :: pin :: Pin < & Self > , do_create : bool , result : & mut sp :: Option < sp :: Rc < dyn sp :: WindowAdapter >> ,) {
-             if do_create {
-                 * result = sp :: Some (self . globals . get () . unwrap () . window_adapter_impl ()) ;
-                 }
-             else {
-                 * result = self . globals . get () . unwrap () . maybe_window_adapter_impl () ;
-                 }
-             }
-         }
-     impl sp :: RepeatedItemTree for InnerComponent_text_1936 {
-         type Data = () ;
-         fn update (& self , _index : usize , _data : Self :: Data) {
-             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
-             let _self = self_rc . as_pin_ref () ;
-             }
-         fn init (& self) {
-             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
-             InnerComponent_text_1936 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
-             }
-         fn layout_item_info (self : :: core :: pin :: Pin < & Self > , o : sp :: Orientation , _child_index : sp :: Option < usize > ,) -> sp :: LayoutItemInfo {
-             sp :: LayoutItemInfo {
-                 constraint : self . as_ref () . layout_info (o) , .. :: core :: default :: Default :: default () }
-             }
-         fn layout_item_info_at_cross_width (self : :: core :: pin :: Pin < & Self > , r#cross_width : f32 ,) -> sp :: LayoutItemInfo {
-             # [allow (unused)] let _self = self . as_ref () ;
-             # [allow (unused)] let o = sp :: Orientation :: Vertical ;
-             sp :: LayoutItemInfo {
-                 constraint : sp :: Item :: layout_info ((InnerComponent_text_1936 :: FIELD_OFFSETS . r#text_1936 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , r#cross_width as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , .. :: core :: default :: Default :: default () }
-             }
-         }
-     # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin_drop] struct InnerComponent_text_1938 {
-         r#text_1938 : sp :: r#ComplexText , self_weak : sp :: OnceCell < sp :: VWeakMapped < sp :: ItemTreeVTable , InnerComponent_text_1938 >> , parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > , globals : sp :: OnceCell < sp :: Rc < SharedGlobals >> , tree_index : :: core :: cell :: Cell < u32 > , tree_index_of_first_child : :: core :: cell :: Cell < u32 > , }
-     impl InnerComponent_text_1938 {
-         # [allow (dead_code)] fn globals (& self) -> & sp :: Rc < SharedGlobals > {
-             self . globals . get () . unwrap () }
-         # [allow (dead_code)] fn origin_rc (& self) -> sp :: ItemTreeRc {
-             sp :: VRcMapped :: origin (& self . self_weak . get () . unwrap () . upgrade () . unwrap ()) }
-         fn init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , globals : sp :: Rc < SharedGlobals > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             let _ = _self . self_weak . set (sp :: VRcMapped :: downgrade (& self_rc)) ;
-             let _ = _self . globals . set (globals) ;
-             _self . tree_index . set (tree_index) ;
-             _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2008 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2008 . as_ref ()) . get ())) as _) ;
-                 }
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
-            ) ;
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
-                     let cache = x . get () ;
-                     * cache . get ((cache [33usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default () as sp :: Coord)) as _) ;
-                 }
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set ({
-                 (1f64) as f32 }
-            ) ;
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_status_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) as _) ;
-                 }
-             {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64)) as sp :: Coord)) as _) ;
-                 }
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set ({
-                 (sp :: r#TextWrap :: r#WordWrap) as sp :: r#TextWrap }
-            ) ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_italic ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_weight ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#horizontal_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#letter_spacing ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#line_height_factor ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#max_lines ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#overflow ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_style ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#stroke_width ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#vertical_alignment ()) . apply_pin (_self) . set_constant () ;
-             (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#wrap ()) . apply_pin (_self) . set_constant () ;
-             :: core :: result :: Result :: Ok (()) }
-         fn user_init (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self >) {
-             # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
-             }
-         fn visit_dynamic_children (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
-             # ! [allow (unused)] let _self = self ;
-             match dyn_index {
-                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
-             }
-         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
-             # ! [allow (unused)] let _self = self ;
-             let mut _changed = false ;
-             _changed }
-         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
-             # ! [allow (unused)] let _self = self ;
-             match orientation {
-                 sp :: Orientation :: Horizontal => sp :: Item :: layout_info ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 ()) . apply_pin (_self) , sp :: Orientation :: Horizontal , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , sp :: Orientation :: Vertical => sp :: Item :: layout_info ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , }
-             }
-         fn subtree_range (self : :: core :: pin :: Pin < & Self > , dyn_index : u32) -> sp :: IndexRange {
-             # ! [allow (unused)] let _self = self ;
-             match dyn_index {
-                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
-             }
-         fn subtree_component (self : :: core :: pin :: Pin < & Self > , dyn_index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
-             # ! [allow (unused)] let _self = self ;
-             match dyn_index {
-                 _ => panic ! ("invalid dyn_index {}" , dyn_index) , }
-             ;
-             }
-         fn index_property (self : :: core :: pin :: Pin < & Self >) -> usize {
-             # ! [allow (unused)] let _self = self ;
-             usize :: MAX }
-         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
-             # ! [allow (unused)] let _self = self ;
-             let (h , w , x , y) = match index {
-                 0u32 => (((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
-                     let cache = x . get () ;
-                     * cache . get ((cache [33usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord , (((((((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#width ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () . get ()) as f64) - ((32f64) as f64))) as f64) - ((8f64) as f64))) . clone () as sp :: Coord , (0f64) . clone () as sp :: Coord , ((_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_empty_1851_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | {
-                     let cache = x . get () ;
-                     * cache . get ((cache [32usize] as usize) + 0f64 as usize * 2usize) . unwrap_or (& (0 as _)) }
-                ) . unwrap_or_default ()) . clone ()) . clone () as sp :: Coord ,) , _ => return :: core :: default :: Default :: default () }
-             ;
-             sp :: euclid :: rect (x , y , w , h) }
-         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
-             # ! [allow (unused)] let _self = self ;
-             match index {
-                 0u32 => sp :: r#AccessibleRole :: r#Text , _ => sp :: AccessibleRole :: default () , }
-             }
-         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty ,) -> sp :: Option < sp :: SharedString > {
-             # ! [allow (unused)] let _self = self ;
-             match (index , what) {
-                 (0u32 , sp :: AccessibleStringProperty :: r#Label) => sp :: Some (_self . parent . upgrade () . as_ref () . map (| x | (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844_status_text ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) , _ => sp :: None , }
-             }
-         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
-             # ! [allow (unused)] let _self = self ;
-             match (index , action) {
-                 _ => () , }
-             }
-         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
-             # ! [allow (unused)] let _self = self ;
-             match index {
-                 _ => :: core :: default :: Default :: default () , }
-             }
-         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: Option < sp :: SharedString > {
-             # ! [allow (unused)] let _self = self ;
-             match index {
-                 _ => {
-                     :: core :: default :: Default :: default () }
-                 }
-             }
-         }
-     impl InnerComponent_text_1938 {
-         fn new (parent : sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ,) -> :: core :: result :: Result < sp :: VRc < sp :: ItemTreeVTable , Self > , slint :: PlatformError > {
-             # ! [allow (unused)] let mut _self = Self :: default () ;
-             _self . parent = parent . clone () as sp :: VWeakMapped :: < sp :: ItemTreeVTable , InnerQuickAddWindow > ;
-             let self_rc = sp :: VRc :: new (_self) ;
-             let self_dyn_rc = sp :: VRc :: into_dyn (self_rc . clone ()) ;
-             let globals = parent . upgrade () . unwrap () . globals . get () . unwrap () . clone () ;
-             sp :: register_item_tree (& self_dyn_rc , globals . maybe_window_adapter_impl ()) ;
-             Self :: init (sp :: VRc :: map (self_rc . clone () , | x | x) , globals , 0 , 1) ? ;
-             :: core :: result :: Result :: Ok (self_rc) }
-         fn item_tree () -> & 'static [sp :: ItemTreeNode] {
-             const ITEM_TREE : [sp :: ItemTreeNode ;
-             1usize] = [sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 1u32 , parent_index : 0u32 , item_array_index : 0u32 , }
-            ] ;
-             & ITEM_TREE }
-         fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
-             const ITEM_ARRAY : [sp :: VOffset < InnerComponent_text_1938 , sp :: ItemVTable , sp :: AllowPin > ;
-             1usize] = [sp :: VOffset :: new (InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 ())] ;
-             & ITEM_ARRAY }
-         }
-     const _ : () = {
-         use slint :: private_unstable_api :: re_exports :: * ;
-         ItemTreeVTable_static ! (static VT for self :: InnerComponent_text_1938) ;
-         }
-     ;
-     impl sp :: PinnedDrop for InnerComponent_text_1938 {
-         fn drop (self : :: core :: pin :: Pin < & mut InnerComponent_text_1938 >) {
-             sp :: vtable :: new_vref ! (let vref : VRef < sp :: ItemTreeVTable > for sp :: ItemTree = self . as_ref () . get_ref ()) ;
-             if let Some (wa) = self . globals . get () . unwrap () . maybe_window_adapter_impl () {
-                 sp :: unregister_item_tree (self . as_ref () , vref , Self :: item_array () , & wa) ;
-                 }
-             }
-         }
-     impl sp :: ItemTree for InnerComponent_text_1938 {
-         fn visit_children_item (self : :: core :: pin :: Pin < & Self > , index : isize , order : sp :: TraversalOrder , visitor : sp :: ItemVisitorRefMut < '_ >) -> sp :: VisitChildrenResult {
-             return sp :: visit_item_tree (& sp :: VRcMapped :: origin (& self . as_ref () . self_weak . get () . unwrap () . upgrade () . unwrap ()) , self . get_item_tree () . as_slice () , index , order , visitor , & mut | order , visitor , dyn_index | self . visit_dynamic_children (dyn_index , order , visitor) ,) ;
-             }
-         fn get_item_ref (self : :: core :: pin :: Pin < & Self > , index : u32) -> :: core :: pin :: Pin < sp :: ItemRef < '_ >> {
-             match & self . get_item_tree () . as_slice () [index as usize] {
-                 sp :: ItemTreeNode :: Item {
-                     item_array_index , .. }
-                 => {
-                     Self :: item_array () [* item_array_index as usize] . apply_pin (self) }
-                 sp :: ItemTreeNode :: DynamicTree {
-                     .. }
-                 => panic ! ("get_item_ref called on dynamic tree") , }
-             }
-         fn get_item_tree (self : :: core :: pin :: Pin < & Self >) -> sp :: Slice < '_ , sp :: ItemTreeNode > {
-             Self :: item_tree () . into () }
-         fn get_subtree_range (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: IndexRange {
-             self . subtree_range (index) }
-         fn get_subtree (self : :: core :: pin :: Pin < & Self > , index : u32 , subtree_index : usize , result : & mut sp :: ItemTreeWeak) {
-             self . subtree_component (index , subtree_index , result) ;
-             }
-         fn subtree_index (self : :: core :: pin :: Pin < & Self >) -> usize {
-             self . index_property () }
-         fn parent_node (self : :: core :: pin :: Pin < & Self > , _result : & mut sp :: ItemWeak) {
-             if let Some ((parent_component , parent_index)) = self . parent . clone () . upgrade () . map (| sc | (sp :: VRcMapped :: origin (& sc) , sc . tree_index_of_first_child . get ())) {
-                 * _result = sp :: ItemRc :: new (parent_component , parent_index + 26u32 - 1) . downgrade () ;
-                 }
-             }
-         fn embed_component (self : :: core :: pin :: Pin < & Self > , _parent_component : & sp :: ItemTreeWeak , _item_tree_index : u32) -> bool {
-             todo ! ("Components written in Rust can not get embedded yet.") }
-         fn layout_info (self : :: core :: pin :: Pin < & Self > , orientation : sp :: Orientation) -> sp :: LayoutInfo {
-             self . layout_info (orientation) }
-         fn ensure_instantiated (self : :: core :: pin :: Pin < & Self >) -> bool {
-             self . ensure_instantiated () }
-         fn item_geometry (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: LogicalRect {
-             self . item_geometry (index) }
-         fn accessible_role (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: AccessibleRole {
-             self . accessible_role (index) }
-         fn accessible_string_property (self : :: core :: pin :: Pin < & Self > , index : u32 , what : sp :: AccessibleStringProperty , result : & mut sp :: SharedString ,) -> bool {
-             if let Some (r) = self . accessible_string_property (index , what) {
-                 * result = r ;
-                 true }
-             else {
-                 false }
-             }
-         fn accessibility_action (self : :: core :: pin :: Pin < & Self > , index : u32 , action : & sp :: AccessibilityAction) {
-             self . accessibility_action (index , action) ;
-             }
-         fn supported_accessibility_actions (self : :: core :: pin :: Pin < & Self > , index : u32) -> sp :: SupportedAccessibilityAction {
-             self . supported_accessibility_actions (index) }
-         fn item_element_infos (self : :: core :: pin :: Pin < & Self > , _index : u32 , _result : & mut sp :: SharedString ,) -> bool {
-             false }
-         fn window_adapter (self : :: core :: pin :: Pin < & Self > , do_create : bool , result : & mut sp :: Option < sp :: Rc < dyn sp :: WindowAdapter >> ,) {
-             if do_create {
-                 * result = sp :: Some (self . globals . get () . unwrap () . window_adapter_impl ()) ;
-                 }
-             else {
-                 * result = self . globals . get () . unwrap () . maybe_window_adapter_impl () ;
-                 }
-             }
-         }
-     impl sp :: RepeatedItemTree for InnerComponent_text_1938 {
-         type Data = () ;
-         fn update (& self , _index : usize , _data : Self :: Data) {
-             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
-             let _self = self_rc . as_pin_ref () ;
-             }
-         fn init (& self) {
-             let self_rc = self . self_weak . get () . unwrap () . upgrade () . unwrap () ;
-             InnerComponent_text_1938 :: user_init (sp :: VRcMapped :: map (self_rc , | x | x) ,) ;
-             }
-         fn layout_item_info (self : :: core :: pin :: Pin < & Self > , o : sp :: Orientation , _child_index : sp :: Option < usize > ,) -> sp :: LayoutItemInfo {
-             sp :: LayoutItemInfo {
-                 constraint : self . as_ref () . layout_info (o) , .. :: core :: default :: Default :: default () }
-             }
-         fn layout_item_info_at_cross_width (self : :: core :: pin :: Pin < & Self > , r#cross_width : f32 ,) -> sp :: LayoutItemInfo {
-             # [allow (unused)] let _self = self . as_ref () ;
-             # [allow (unused)] let o = sp :: Orientation :: Vertical ;
-             sp :: LayoutItemInfo {
-                 constraint : sp :: Item :: layout_info ((InnerComponent_text_1938 :: FIELD_OFFSETS . r#text_1938 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , r#cross_width as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index . get ())) , .. :: core :: default :: Default :: default () }
              }
          }
      impl InnerQuickAddWindow {
@@ -127450,59 +127489,59 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 1u32 , children_index : 2u32 , parent_index : 0u32 , item_array_index : 1u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 3u32 , parent_index : 1u32 , item_array_index : 2u32 , }
+                 is_accessible : false , children_count : 3u32 , children_index : 3u32 , parent_index : 1u32 , item_array_index : 2u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 3u32 , children_index : 5u32 , parent_index : 2u32 , item_array_index : 3u32 , }
+                 is_accessible : false , children_count : 3u32 , children_index : 6u32 , parent_index : 2u32 , item_array_index : 3u32 , }
+             , sp :: ItemTreeNode :: DynamicTree {
+                 index : 4u32 , parent_index : 2u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 5u32 , children_index : 113u32 , parent_index : 2u32 , item_array_index : 4u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 8u32 , parent_index : 3u32 , item_array_index : 5u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 9u32 , parent_index : 3u32 , item_array_index : 5u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 1u32 , children_index : 89u32 , parent_index : 3u32 , item_array_index : 6u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 1u32 , children_index : 101u32 , parent_index : 3u32 , item_array_index : 7u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 9u32 , parent_index : 5u32 , item_array_index : 8u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 10u32 , parent_index : 6u32 , item_array_index : 8u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 17u32 , children_index : 10u32 , parent_index : 8u32 , item_array_index : 9u32 , }
+                 is_accessible : false , children_count : 16u32 , children_index : 11u32 , parent_index : 9u32 , item_array_index : 9u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 27u32 , parent_index : 9u32 , item_array_index : 10u32 , }
+                 is_accessible : true , children_count : 0u32 , children_index : 27u32 , parent_index : 10u32 , item_array_index : 10u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 27u32 , parent_index : 9u32 , item_array_index : 11u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 27u32 , parent_index : 10u32 , item_array_index : 11u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 38u32 , parent_index : 9u32 , item_array_index : 12u32 , }
+                 is_accessible : true , children_count : 0u32 , children_index : 38u32 , parent_index : 10u32 , item_array_index : 12u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 38u32 , parent_index : 9u32 , item_array_index : 13u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 38u32 , parent_index : 10u32 , item_array_index : 13u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 42u32 , parent_index : 9u32 , item_array_index : 14u32 , }
+                 is_accessible : true , children_count : 0u32 , children_index : 42u32 , parent_index : 10u32 , item_array_index : 14u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 42u32 , parent_index : 9u32 , item_array_index : 15u32 , }
+                 is_accessible : true , children_count : 0u32 , children_index : 42u32 , parent_index : 10u32 , item_array_index : 15u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 42u32 , parent_index : 9u32 , item_array_index : 16u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 42u32 , parent_index : 10u32 , item_array_index : 16u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 53u32 , parent_index : 9u32 , item_array_index : 17u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 53u32 , parent_index : 10u32 , item_array_index : 17u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 62u32 , parent_index : 9u32 , item_array_index : 18u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 62u32 , parent_index : 10u32 , item_array_index : 18u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 66u32 , parent_index : 9u32 , item_array_index : 19u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 66u32 , parent_index : 10u32 , item_array_index : 19u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 0u32 , parent_index : 9u32 , }
+                 index : 0u32 , parent_index : 10u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 5u32 , children_index : 73u32 , parent_index : 9u32 , item_array_index : 20u32 , }
+                 is_accessible : true , children_count : 5u32 , children_index : 73u32 , parent_index : 10u32 , item_array_index : 20u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 1u32 , parent_index : 9u32 , }
+                 index : 1u32 , parent_index : 10u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 5u32 , children_index : 81u32 , parent_index : 9u32 , item_array_index : 21u32 , }
+                 is_accessible : true , children_count : 5u32 , children_index : 81u32 , parent_index : 10u32 , item_array_index : 21u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 2u32 , parent_index : 9u32 , }
+                 index : 2u32 , parent_index : 10u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 3u32 , parent_index : 9u32 , }
-             , sp :: ItemTreeNode :: DynamicTree {
-                 index : 4u32 , parent_index : 9u32 , }
+                 index : 3u32 , parent_index : 10u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 29u32 , parent_index : 11u32 , item_array_index : 22u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 29u32 , parent_index : 12u32 , item_array_index : 22u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 33u32 , parent_index : 11u32 , item_array_index : 23u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 33u32 , parent_index : 12u32 , item_array_index : 23u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 3u32 , children_index : 30u32 , parent_index : 27u32 , item_array_index : 24u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127522,7 +127561,7 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 38u32 , parent_index : 35u32 , item_array_index : 31u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 3u32 , children_index : 39u32 , parent_index : 13u32 , item_array_index : 32u32 , }
+                 is_accessible : false , children_count : 3u32 , children_index : 39u32 , parent_index : 14u32 , item_array_index : 32u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 42u32 , parent_index : 38u32 , item_array_index : 33u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
@@ -127530,9 +127569,9 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : true , children_count : 0u32 , children_index : 42u32 , parent_index : 38u32 , item_array_index : 34u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 44u32 , parent_index : 16u32 , item_array_index : 35u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 44u32 , parent_index : 17u32 , item_array_index : 35u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 48u32 , parent_index : 16u32 , item_array_index : 36u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 48u32 , parent_index : 17u32 , item_array_index : 36u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 3u32 , children_index : 45u32 , parent_index : 42u32 , item_array_index : 37u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127552,9 +127591,9 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 53u32 , parent_index : 50u32 , item_array_index : 44u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 55u32 , parent_index : 17u32 , item_array_index : 45u32 , }
+                 is_accessible : true , children_count : 0u32 , children_index : 55u32 , parent_index : 18u32 , item_array_index : 45u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 3u32 , children_index : 55u32 , parent_index : 17u32 , item_array_index : 46u32 , }
+                 is_accessible : true , children_count : 3u32 , children_index : 55u32 , parent_index : 18u32 , item_array_index : 46u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 1u32 , children_index : 58u32 , parent_index : 54u32 , item_array_index : 47u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127570,7 +127609,7 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 62u32 , parent_index : 56u32 , item_array_index : 52u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 3u32 , children_index : 63u32 , parent_index : 18u32 , item_array_index : 53u32 , }
+                 is_accessible : false , children_count : 3u32 , children_index : 63u32 , parent_index : 19u32 , item_array_index : 53u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 66u32 , parent_index : 62u32 , item_array_index : 54u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
@@ -127578,9 +127617,9 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : true , children_count : 0u32 , children_index : 66u32 , parent_index : 62u32 , item_array_index : 55u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 68u32 , parent_index : 19u32 , item_array_index : 56u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 68u32 , parent_index : 20u32 , item_array_index : 56u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : true , children_count : 0u32 , children_index : 73u32 , parent_index : 19u32 , item_array_index : 57u32 , }
+                 is_accessible : true , children_count : 0u32 , children_index : 73u32 , parent_index : 20u32 , item_array_index : 57u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 1u32 , children_index : 69u32 , parent_index : 66u32 , item_array_index : 58u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127592,15 +127631,15 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 73u32 , parent_index : 70u32 , item_array_index : 62u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 78u32 , parent_index : 21u32 , item_array_index : 63u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 78u32 , parent_index : 22u32 , item_array_index : 63u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 10u32 , parent_index : 21u32 , }
+                 index : 10u32 , parent_index : 22u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 0u32 , children_index : 81u32 , parent_index : 21u32 , item_array_index : 64u32 , }
+                 is_accessible : false , children_count : 0u32 , children_index : 81u32 , parent_index : 22u32 , item_array_index : 64u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 0u32 , children_index : 81u32 , parent_index : 21u32 , item_array_index : 65u32 , }
+                 is_accessible : false , children_count : 0u32 , children_index : 81u32 , parent_index : 22u32 , item_array_index : 65u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 11u32 , parent_index : 21u32 , }
+                 index : 11u32 , parent_index : 22u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 80u32 , parent_index : 73u32 , item_array_index : 66u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127608,15 +127647,15 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 81u32 , parent_index : 79u32 , item_array_index : 68u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 86u32 , parent_index : 23u32 , item_array_index : 69u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 86u32 , parent_index : 24u32 , item_array_index : 69u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 12u32 , parent_index : 23u32 , }
+                 index : 12u32 , parent_index : 24u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 0u32 , children_index : 89u32 , parent_index : 23u32 , item_array_index : 70u32 , }
+                 is_accessible : false , children_count : 0u32 , children_index : 89u32 , parent_index : 24u32 , item_array_index : 70u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 0u32 , children_index : 89u32 , parent_index : 23u32 , item_array_index : 71u32 , }
+                 is_accessible : false , children_count : 0u32 , children_index : 89u32 , parent_index : 24u32 , item_array_index : 71u32 , }
              , sp :: ItemTreeNode :: DynamicTree {
-                 index : 13u32 , parent_index : 23u32 , }
+                 index : 13u32 , parent_index : 24u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 88u32 , parent_index : 81u32 , item_array_index : 72u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127624,7 +127663,7 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 89u32 , parent_index : 87u32 , item_array_index : 74u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 90u32 , parent_index : 6u32 , item_array_index : 75u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 90u32 , parent_index : 7u32 , item_array_index : 75u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 4u32 , children_index : 91u32 , parent_index : 89u32 , item_array_index : 76u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127648,7 +127687,7 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 101u32 , parent_index : 99u32 , item_array_index : 86u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 102u32 , parent_index : 7u32 , item_array_index : 87u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 102u32 , parent_index : 8u32 , item_array_index : 87u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 4u32 , children_index : 103u32 , parent_index : 101u32 , item_array_index : 88u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127672,15 +127711,15 @@ mod slint_generatedAppWindow {
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 0u32 , children_index : 113u32 , parent_index : 111u32 , item_array_index : 98u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 118u32 , parent_index : 4u32 , item_array_index : 99u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 118u32 , parent_index : 5u32 , item_array_index : 99u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 123u32 , parent_index : 4u32 , item_array_index : 100u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 123u32 , parent_index : 5u32 , item_array_index : 100u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 0u32 , children_index : 128u32 , parent_index : 4u32 , item_array_index : 101u32 , }
+                 is_accessible : false , children_count : 0u32 , children_index : 128u32 , parent_index : 5u32 , item_array_index : 101u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 2u32 , children_index : 128u32 , parent_index : 4u32 , item_array_index : 102u32 , }
+                 is_accessible : false , children_count : 2u32 , children_index : 128u32 , parent_index : 5u32 , item_array_index : 102u32 , }
              , sp :: ItemTreeNode :: Item {
-                 is_accessible : false , children_count : 1u32 , children_index : 135u32 , parent_index : 4u32 , item_array_index : 103u32 , }
+                 is_accessible : false , children_count : 1u32 , children_index : 135u32 , parent_index : 5u32 , item_array_index : 103u32 , }
              , sp :: ItemTreeNode :: Item {
                  is_accessible : false , children_count : 1u32 , children_index : 119u32 , parent_index : 113u32 , item_array_index : 104u32 , }
              , sp :: ItemTreeNode :: Item {
@@ -127729,7 +127768,7 @@ mod slint_generatedAppWindow {
              & ITEM_TREE }
          fn item_array () -> & 'static [sp :: VOffset < Self , sp :: ItemVTable , sp :: AllowPin >] {
              const ITEM_ARRAY : [sp :: VOffset < InnerQuickAddWindow , sp :: ItemVTable , sp :: AllowPin > ;
-             126usize] = [sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1845 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#fs_1846 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#body_1848 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1966 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1940 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1953 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_content_1850 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1851 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1853 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1863 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1867 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1876 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1879 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1881 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1854 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1856 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1857 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1858 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1859 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1860 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1861 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1868 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1870 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1871 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1872 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1873 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1874 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1875 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1877 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#root_550 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , sp :: compose_field_offsets (InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () , InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#root_545 ()))) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#background_552 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , sp :: compose_field_offsets (InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () , InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#i_focus_scope_546 ()))) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , sp :: compose_field_offsets (InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () , InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#i_touch_area_547 ()))) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#text_554 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#icon_555 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1882 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1888 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1883 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1884 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1885 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1886 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1887 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#background_604 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#touch_area_610 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#border_605 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_visibility_606 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_607 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#background_604 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#touch_area_610 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#border_605 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_visibility_606 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_607 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1941 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1942 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1943 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1944 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1945 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1949 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1946 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1947 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1948 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1950 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1951 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1952 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1954 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1955 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1956 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1957 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1958 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1962 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1959 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1960 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1961 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1963 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1964 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1965 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1967 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1973 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1979 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1980 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1988 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1968 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1969 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1970 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1971 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1972 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1974 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1975 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1976 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1977 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1978 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1981 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1987 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1982 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1983 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1984 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1985 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1986 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1989 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1990 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1991 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1992 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1993 ())] ;
+             126usize] = [sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#root_1844 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1845 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#fs_1846 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#body_1848 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1966 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_1849 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_visibility_1907 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_visibility_1920 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#flickable_content_1850 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1851 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1852 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1853 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1862 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1863 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1865 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#sectiontitle_1866 () , InnerSectionTitle_root_481 :: FIELD_OFFSETS . r#root_481 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1867 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1876 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1879 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1881 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#root_602 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1854 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1856 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1855 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1857 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1858 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1859 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1860 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1861 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1864 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1868 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1870 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1869 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1871 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1872 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1873 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1874 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1875 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1877 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#root_550 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , sp :: compose_field_offsets (InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () , InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#root_545 ()))) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#background_552 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , sp :: compose_field_offsets (InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () , InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#i_focus_scope_546 ()))) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , sp :: compose_field_offsets (InnerComboBox_root_550 :: FIELD_OFFSETS . r#base_551 () , InnerComboBoxBase_root_545 :: FIELD_OFFSETS . r#i_touch_area_547 ()))) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#text_554 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#combobox_1878 () , InnerComboBox_root_550 :: FIELD_OFFSETS . r#icon_555 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#root_522 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#rectangle_523 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#textfield_1880 () , InnerTextField_root_522 :: FIELD_OFFSETS . r#input_526 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1882 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1888 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1883 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1884 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1885 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1886 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1887 ()) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#background_604 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#touch_area_610 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#border_605 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_visibility_606 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1891 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_607 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#background_604 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#touch_area_610 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#focus_scope_611 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#border_605 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_visibility_606 ())) , sp :: VOffset :: new (sp :: compose_field_offsets (InnerQuickAddWindow :: FIELD_OFFSETS . r#checkbox_1902 () , InnerCheckBox_root_602 :: FIELD_OFFSETS . r#icon_607 ())) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_1908 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#vertical_bar_clip_1909 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1910 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1911 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1912 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1916 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1913 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1914 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1915 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1917 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1918 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1919 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_1921 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#horizontal_bar_clip_1922 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#thumb_1923 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_area_1924 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_Opacity_1925 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_Opacity_1929 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#up_scroll_button_1926 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1927 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1928 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#down_scroll_button_1930 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_Opacity_1931 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#icon_1932 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1967 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1973 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1979 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#empty_1980 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1988 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1968 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1969 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1970 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1971 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1972 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1974 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1975 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1976 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1977 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1978 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_Opacity_1981 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_1987 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1982 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1983 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1984 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1985 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1986 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_visibility_1989 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_1990 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_1991 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#label_text_1992 ()) , sp :: VOffset :: new (InnerQuickAddWindow :: FIELD_OFFSETS . r#touch_1993 ())] ;
              & ITEM_ARRAY }
          }
      const _ : () = {

@@ -320,50 +320,6 @@ export component QuickAddWindow inherits Window {
                             checked <=> root.show-details;
                         }
 
-                        if root.review-open: VerticalLayout {
-                            width: 100%;
-                            spacing: 6px;
-                            SectionTitle { label: I18n.tr("Already in the list"); }
-                            Text {
-                                text: root.review-text;
-                                color: Theme.warn;
-                                font-size: 12px;
-                                wrap: word-wrap;
-                            }
-                            for row in root.duplicates: HorizontalLayout {
-                                spacing: 8px;
-                                Text {
-                                    text: row.filename + " — " + row.state-label;
-                                    color: Theme.text;
-                                    font-size: 12px;
-                                    horizontal-stretch: 1;
-                                    overflow: elide;
-                                    vertical-alignment: center;
-                                }
-                                ActionButton {
-                                    label: I18n.tr("Show existing");
-                                    compact: true;
-                                    clicked => { root.show-existing(row.id); }
-                                }
-                            }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                ActionButton {
-                                    label: I18n.tr("Add another");
-                                    clicked => { root.add-another(); }
-                                }
-                                ActionButton {
-                                    label: I18n.tr("Start fresh");
-                                    clicked => { root.fresh-restart(); }
-                                }
-                                HorizontalLayout { horizontal-stretch: 1; }
-                                ActionButton {
-                                    label: I18n.tr("Cancel");
-                                    clicked => { root.review-cancel(); }
-                                }
-                            }
-                        }
-
                         if root.error-text != "": Text {
                             text: root.error-text;
                             color: Theme.err;
@@ -375,6 +331,53 @@ export component QuickAddWindow inherits Window {
                             color: Theme.text-dim;
                             font-size: 12px;
                             wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // The duplicate review lives outside the scroll body: when it
+                // opens, Later/Start below dim, so the review must be visible
+                // without scrolling or the dialog looks dead (brief 5).
+                if root.review-open: VerticalLayout {
+                    width: 100%;
+                    spacing: 6px;
+                    SectionTitle { label: I18n.tr("Already in the list"); }
+                    Text {
+                        text: root.review-text;
+                        color: Theme.warn;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    for row in root.duplicates: HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: row.filename + " — " + row.state-label;
+                            color: Theme.text;
+                            font-size: 12px;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        ActionButton {
+                            label: I18n.tr("Show existing");
+                            compact: true;
+                            clicked => { root.show-existing(row.id); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ActionButton {
+                            label: I18n.tr("Add another");
+                            clicked => { root.add-another(); }
+                        }
+                        ActionButton {
+                            label: I18n.tr("Start fresh");
+                            clicked => { root.fresh-restart(); }
+                        }
+                        HorizontalLayout { horizontal-stretch: 1; }
+                        ActionButton {
+                            label: I18n.tr("Cancel");
+                            clicked => { root.review-cancel(); }
                         }
                     }
                 }
