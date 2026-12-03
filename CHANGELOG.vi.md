@@ -2,6 +2,18 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.4.0
+
+- Thanh menu mới (Downloads, Tasks, View, Help) với phím tắt như Ctrl+F để tìm, và các lệnh tương tự trong danh sách tải.
+- Hộp thoại Add Download mới: dán một hoặc nhiều liên kết, xem trước tên file và dung lượng, kiểm tra trùng lặp trước khi bắt đầu. "Later" thêm lượt tải ở trạng thái tạm dừng.
+- Trình tạo tải hàng loạt: mẫu file đánh số (ví dụ file001 đến file100) với bản xem trước trước khi thêm.
+- Theo dõi clipboard tùy chọn: khi bạn sao chép liên kết tải, UDM đề nghị thêm vào. Mặc định tắt.
+- Trình sửa danh mục: đổi tên danh mục, thay thư mục và loại file, thêm danh mục riêng.
+- Cài đặt cột cho danh sách tải, được ghi nhớ qua các lần khởi động.
+- Mở cửa sổ chi tiết cho bất kỳ lượt tải nào từ danh sách, không chỉ lượt tải từ trình duyệt.
+- Tiện ích trình duyệt: menu chuột phải cho liên kết, trang và ảnh; thanh tải của trình duyệt ẩn khi tính năng bắt liên kết đang bật; nút trên thanh công cụ hiện huy hiệu khi có lượt tải cần chú ý.
+- UDM có thể ghi nhớ thư mục bạn chọn theo từng danh mục.
+
 ## 0.3.4
 
 - Các mục tải đã hoàn thành mà file bị di chuyển hoặc xoá nay tự biến mất khỏi danh sách, thay vì biến thành mục lỗi khi khởi động lại.
