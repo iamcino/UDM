@@ -14,6 +14,7 @@
 
 pub mod budget;
 pub mod proof;
+pub mod schedule;
 pub mod speed;
 pub(crate) mod task;
 

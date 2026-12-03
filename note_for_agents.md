@@ -2535,3 +2535,43 @@ A stop is durable in TWO steps (command handler saves the new state, then the dr
 Identical disabled artifacts alone cannot distinguish "hook disabled" from "hook never wired". `crates/core/tests/b3_hook_enabled.rs` (head-only, 4 tests) is the engagement contrast: real read-path throttling with `committed_bytes` per scope, `throttle_wait`, elapsed floor, Unlimited-under-aggregate, live disable drain, and ONE shared file bucket across four H2 segments. Keep both legs; neither is sufficient alone.
 
 **Named pre-existing load flake, not a hook regression:** `g2_category_routing::cancel_does_not_clear_a_locked_route` failed once in the first head full-suite run (`left: Downloading, right: Canceled` at :360). `Command::Cancel` (`engine/mod.rs:2441-2462`) publishes Canceled in the LIVE snapshot and only then persists, blocking on the persistence mutex (`mod.rs:802`) behind a worker checkpoint fsync; the test's fixed 500 ms settle (:358) can be overtaken under load. 44+ green reruns at head and pre-hook, including 16 head cancel-only loops during the live heavy transport phase (four stretched 0.61 s -> 2.23-3.19 s), and the final-tree full suite is green. The test never enables a policy, so the disabled hook adds only one atomic load per chunk on that path. Left untouched (no existing test modified); flagged for Garen/Darius.
+
+## 2026-12-03 - Yumi 0.5.0 B1 characterization landed (a0afeb5); schema 4->5 HELD on an owner ruling
+
+`crates/core/tests/b1_admission_characterization.rs` (8 tests, 2.97 s, all green) fences today's admission before B1 changes it. Additive only: zero engine source touched, zero existing test touched, `SCHEMA_VERSION` still 4. Facts a later seat must not assume away:
+- **`resume` is not a queue append.** `resume_task` (`engine/mod.rs:2580-2622`) calls `admit_queued` itself, so the first resume claims a free slot on the spot even when older tasks are resumed afterwards. Measured run order with cap 1 and four tasks resumed newest-first: `[3, 0, 1, 2]`, not `[0, 1, 2, 3]`. B1 reservations must account for this pump or they will double-admit.
+- With that pump removed, a freed slot goes to the oldest INSERTION, not the oldest resume: `SharedState.order` is newest-first (`insert(0, id)`) and `admit_queued` (`mod.rs:2340-2373`) iterates `.rev()`.
+- The cap is an ADMISSION gate, not a scheduler quota. Lowering it never preempts a running task; raising it admits waiters with no resume (`SetSettings` pumps `admit_queued`).
+- The slot is `cell.running: AtomicBool`, released by `RunningGuard::drop` (`task.rs:209-218`). There is **no freed->admit edge**: re-admission waits for the 200 ms supervisor tick (`mod.rs:1963/1978`). Tests must allow that latency.
+- Waiting is `TaskState::Queued`, never `Paused`. `start_paused` is a durable veto (no tick, settings change or sibling completion admits it). Completed/Failed/Canceled hold no slot. `max_concurrent_tasks` clamps to 1..32 (`config.rs:292`), default 3.
+
+**B1 schema 4->5 is HELD, not started.** Gateway owner-decision request `20261203T130710-e3e017` (gw show verified). GA1's five-pin allowed set (`spec-idm.md:336-340`) was enumerated for 3->4 and its completeness proof was a full-suite run; A3 then ADDED two store tests that hardcode 4 and 5, so a 4->5 bump breaks pins the spec never names:
+- `store/mod.rs:1300` in `schema3_to_4_upgrade_preserves_every_record_byte_for_byte` asserts the migrated marker is 4.
+- `store/mod.rs:1341` in `newer_schema_is_refused_cleanly_and_leaves_data_intact` uses 5 as the strictly-newer probe, and `:1357` restores 4 as the supported marker. Both invert at schema 5.
+Proposed mechanical flips (4->5, 5->6) are in the post; **do not apply them, and do not bump `SCHEMA_VERSION`, before Garen rules.** Also asked: five stale doc lines still say the schema marker is 2 (`docs/ARCHITECTURE.md:91,106`, `docs/OPERATIONS.md:74`, `docs/ENGINE.md:200`, `crates/core/src/lib.rs:39`) - wrong since 0.4.0, unnamed in any pin list.
+
+Reconciliation note for B1: the B3 budget ALREADY carries queue identity (`SpeedPolicies.membership: HashMap<u64, u64>`, `Scope::Queue(u64)`, `budget.rs:80-107`). B1's side tables must be the authoritative queue identity and project membership into `set_policies`; do not grow a second independent membership map.
+
+B3's GA5 battery remains held on the separate read_timeout blocker `20261203T125707-bb4ac6`. `crates/core/src/net/http12.rs` must not be touched without Garen's approval.
+
+## 2026-12-03 - Yumi 0.5.0 B2 schedule evaluator landed; B3 battery evidence tightened
+
+**B2 pure evaluator: `crates/core/src/engine/schedule.rs`, 21/21 green, no engine wiring.** Additive only - one `pub mod schedule;` line in `engine/mod.rs`. Nothing reads or writes the store, so this unit needs no schema bump and is unaffected by the held pin ruling.
+
+Design facts worth keeping:
+
+- An occurrence is keyed by its **local wall time** (`OccurrenceKey(Naive)`), never by an instant. That is what makes a repeated hour fire at most once: both instants of a fall-back 01:30 carry one key.
+- `Ledger` keeps only `running` and `last_fired`. Reconciliation looks at the **current window only** and never walks history, so a start missed while the machine slept is skipped, not replayed. `last_fired` also makes a user Stop permanent for that occurrence.
+- Windows are **half-open** (`now >= start && now < end`), so a stop and the next start never overlap.
+- A start with **no stop time is an open-ended window**. It stays active on later days until the user stops it. Two of my own tests initially failed by assuming otherwise; the behaviour is correct and is now pinned by `a_start_with_no_stop_time_stays_open_until_the_user_stops_it`. Do not "fix" the evaluator to close those windows.
+- DST: start in a spring-forward gap -> **skip the occurrence** (not deferred an hour). Stop in a gap -> window ends at the jump instant. Ambiguous start -> earlier instant; ambiguous stop -> later instant.
+- `Zone` is an injected trait (`offset_at`, `resolve -> Unique | Gap{resumes_at} | Ambiguous{earlier,later}`). Core owns **no tz database and no `unsafe`** (`[lints.rust] unsafe_code = "deny"`). `FixedZone` is the only concrete impl here. The OS-backed zone is a separate, still-open owner question - see the B2 zone-source post.
+- `Revision` fences timers: `edit()` bumps it and `timer_is_current(armed)` voids anything older. A rejected edit leaves policy and revision untouched.
+- The candidate search is bounded to +/-8 days around `now`, so a multi-year clock jump cannot make it unbounded.
+
+**B3 battery run3 (`review-artifacts/yumi-050-b3-battery-run3.log`): 5 passed / 5 failed.** The three test-side fixes worked - `resume_and_retry_keep_hashes_under_cap` and `stalled_origin_fails_while_throttled_tasks_complete` are now green. All five remaining failures are the **same** read_timeout defect, not five problems:
+
+`composed_caps_charge_each_scope_once`, `live_cap_edits_integrate_piecewise_rate`, `tiny_real_limit_progresses`, `unlimited_file_override_obeys_app_cap` all settle as `state=failed error="operation timed out after 0s"` with 8-120 s of accumulated throttle wait. The fifth, `real_segmented_measurement_battery`, was reporting only "task 1 terminal inside the window"; its assertion now prints the cause, and an **isolated** rerun (`-run4-isolated.log`, no parallel load) gives `state=failed error=Some("operation timed out after 0s") received=719953 throttle_wait_ns=106821036700`. So it is the same defect and **not** the known load-flake family.
+
+Still no engine change. `http12.rs` untouched.
+
