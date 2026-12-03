@@ -12,6 +12,7 @@
 //!   [`TaskCell`], which the UI reads with [`Engine::snapshot`] - no callbacks
 //!   crossing into the UI thread except [`Event`]s.
 
+pub mod budget;
 pub mod proof;
 pub mod speed;
 pub(crate) mod task;
@@ -606,6 +607,8 @@ impl CleanupState {
 pub(crate) struct SharedState {
     pub store: Arc<Store>,
     pub net: NetStack,
+    /// B3 payload byte-budget owner (DEC5); disabled by default.
+    pub budget: Arc<budget::PayloadBudgetService>,
     pub settings: RwLock<Settings>,
     pub cells: RwLock<HashMap<u64, Arc<TaskCell>>>,
     /// Task ids, newest first.
@@ -1454,6 +1457,7 @@ impl EngineBuilder {
         let state = Arc::new(SharedState {
             store: store.clone(),
             net,
+            budget: budget::PayloadBudgetService::new(),
             settings: RwLock::new(settings.clone()),
             cells: RwLock::new(HashMap::new()),
             order: RwLock::new(Vec::new()),
