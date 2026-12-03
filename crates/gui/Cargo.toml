@@ -48,6 +48,11 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# Render-dump tests save PNG frames on every platform; the runtime
+# dependency above is Windows-only (tray icon decoding).
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
 [build-dependencies]
 # default-features = false keeps the *compiler* lean on small CI boxes:
 # slint-build's default "renderer-software" pulls resvg/swash/skrifa/rayon into
