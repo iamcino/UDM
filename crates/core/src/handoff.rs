@@ -23,7 +23,7 @@
 //!
 //! The coordinator owns no transport. Slice 2 brings the named pipe, the
 //! pairing handshake that establishes the caller identity used here, and
-//! the `udm-host` bridge. Caller identity is therefore an input to every
+//! the `UDM-host` bridge. Caller identity is therefore an input to every
 //! operation, never a field of the request payload (freeze §6).
 //!
 //! Concurrency: every coordinator operation - including materialization and
@@ -1280,7 +1280,7 @@ pub fn generate_pairing_secret() -> String {
 }
 
 /// Read the registered caller list (`<data>/handoff/callers.json`, written
-/// by `udm-host --register`) - the coordinator's allow-list source. A
+/// by `UDM-host --register`) - the coordinator's allow-list source. A
 /// missing or malformed file means no callers.
 pub fn read_callers(paths: &crate::Paths) -> Vec<String> {
     let path = paths.root.join("handoff").join("callers.json");

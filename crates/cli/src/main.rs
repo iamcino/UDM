@@ -1,4 +1,4 @@
-//! # udm-cli: standalone command-line downloads with Usagi
+//! # UDM-cli: standalone command-line downloads with Usagi
 //!
 //! Uses the same `usagi` engine as Universal Download Manager's desktop
 //! app. Commands download/probe URLs, import lists, inspect or change tasks,
@@ -19,13 +19,13 @@
 //! not a read-only status command. `get --no-wait` does not leave a daemon.
 //!
 //! ```text
-//! udm-cli probe https://example.com/file.iso --h3
-//! udm-cli get https://example.com/file.iso --segments 8
-//! udm-cli list
-//! udm-cli settings --list
-//! udm-cli settings segments_per_task=12
-//! udm-cli doctor
-//! udm-cli update pin
+//! UDM-cli probe https://example.com/file.iso --h3
+//! UDM-cli get https://example.com/file.iso --segments 8
+//! UDM-cli list
+//! UDM-cli settings --list
+//! UDM-cli settings segments_per_task=12
+//! UDM-cli doctor
+//! UDM-cli update pin
 //! ```
 //!
 //! Replace example URLs with real file links. Segment limits describe
@@ -54,7 +54,7 @@ use usagi::util;
 
 #[derive(Parser)]
 #[command(
-    name = "udm-cli",
+    name = "UDM-cli",
     version = usagi::VERSION,
     about = "Download manager engine: HTTP/1.1, HTTP/2 and HTTP/3 (QUIC). No telemetry, no administrator rights.",
     long_about = None
@@ -64,7 +64,7 @@ struct Cli {
     #[command(subcommand)]
     command: Command,
 
-    /// Use this data directory instead of %LOCALAPPDATA%\udm.
+    /// Use this data directory instead of %LOCALAPPDATA%\UDM.
     #[arg(long, global = true, value_name = "DIR")]
     data_dir: Option<PathBuf>,
 
@@ -120,7 +120,7 @@ enum Command {
     ///
     /// Start opens admission and requeues members that queue held. It does
     /// not transfer files and it does not control a running UDM window.
-    /// `udm-cli watch` performs the transfers.
+    /// `UDM-cli watch` performs the transfers.
     Queue {
         #[command(subcommand)]
         action: QueueAction,
@@ -140,7 +140,7 @@ enum QueueAction {
         #[arg(long)]
         cap: Option<u32>,
     },
-    /// Add a URL to a queue, paused. `udm-cli watch` performs the transfer.
+    /// Add a URL to a queue, paused. `UDM-cli watch` performs the transfer.
     Add {
         /// Queue id or name.
         queue: String,
@@ -153,7 +153,7 @@ enum QueueAction {
     /// Open admission and requeue members this queue held.
     ///
     /// This does not transfer files and does not control a running UDM
-    /// window. `udm-cli watch` performs the transfers.
+    /// window. `UDM-cli watch` performs the transfers.
     Start {
         /// Queue id or name.
         queue: String,
@@ -350,7 +350,7 @@ async fn main() -> ExitCode {
     match result {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("udm-cli: {e}");
+            eprintln!("UDM-cli: {e}");
             ExitCode::from(1)
         }
     }
@@ -594,7 +594,7 @@ fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
                 );
             }
             println!(
-                "queue commands do not transfer files and do not control a running UDM window; `udm-cli watch` performs the transfers"
+                "queue commands do not transfer files and do not control a running UDM window; `UDM-cli watch` performs the transfers"
             );
         }
         QueueAction::Create { name, cap } => {
@@ -614,7 +614,7 @@ fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
                 );
             }
             println!(
-                "this does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers"
+                "this does not transfer files and does not control a running UDM window; `UDM-cli watch` performs the transfers"
             );
         }
         QueueAction::Add {
@@ -633,7 +633,7 @@ fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
             let id = usagi::engine::managed::offline_add(&store, &queue, &request)?;
             println!("added paused task {id} to queue {queue}");
             println!(
-                "the task stays paused until you resume it; `udm-cli watch` performs the transfer. This does not control a running UDM window"
+                "the task stays paused until you resume it; `UDM-cli watch` performs the transfer. This does not control a running UDM window"
             );
         }
         QueueAction::Start { queue } => {
@@ -650,7 +650,7 @@ fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
                 );
             }
             println!(
-                "start does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers"
+                "start does not transfer files and does not control a running UDM window; `UDM-cli watch` performs the transfers"
             );
         }
         QueueAction::Stop { queue } => {
@@ -661,7 +661,7 @@ fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
                 outcome.spared.len()
             );
             println!(
-                "stop does not control a running UDM window; a paused member stays paused until `udm-cli watch` is running and the queue is started"
+                "stop does not control a running UDM window; a paused member stays paused until `UDM-cli watch` is running and the queue is started"
             );
         }
         QueueAction::Reorder { queue, ids } => {
@@ -815,7 +815,7 @@ async fn cmd_update(args: UpdateArgs) -> Result<ExitCode> {
 
 /// The install layout for this process: updater state lives under the
 /// install directory (design sections 2.4/2.5), which is where the
-/// running `udm-cli` executable sits. This is not the data directory.
+/// running `UDM-cli` executable sits. This is not the data directory.
 fn install_layout() -> Result<InstallLayout> {
     let paths = Paths::discover()?;
     let exe_dir = paths.exe_dir.ok_or_else(|| {
@@ -866,7 +866,7 @@ fn cmd_update_apply() -> Result<ExitCode> {
     let found = match usagi::updater::latest() {
         Ok(found) => found,
         Err(e) => {
-            eprintln!("udm-cli: update check failed: {e}");
+            eprintln!("UDM-cli: update check failed: {e}");
             return Ok(ExitCode::from(1));
         }
     };
@@ -891,7 +891,7 @@ fn cmd_update_apply() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Err(f) => {
-            eprintln!("udm-cli: {}", f.message());
+            eprintln!("UDM-cli: {}", f.message());
             Ok(ExitCode::from(1))
         }
     }
@@ -907,7 +907,7 @@ fn cmd_update_pin() -> Result<ExitCode> {
 
 fn cmd_doctor(cli: &Cli) -> Result<ExitCode> {
     let paths = resolve_paths(cli)?;
-    println!("udm {}", usagi::VERSION);
+    println!("UDM {}", usagi::VERSION);
     println!("  built with:        Rust {}", rustc_version());
     println!("  debug build:       {}", usagi::IS_DEBUG);
     println!();
@@ -1093,7 +1093,7 @@ async fn wait_for(engine: &Engine, ids: &[u64], live: bool) -> ExitCode {
         tokio::select! {
             _ = shutdown_signal() => {
                 clear_lines(lines_drawn);
-                println!("\ninterrupted - progress is saved; resume with `udm-cli watch`");
+                println!("\ninterrupted - progress is saved; resume with `UDM-cli watch`");
                 return ExitCode::from(130);
             }
             _ = tokio::time::sleep(Duration::from_millis(200)) => {}

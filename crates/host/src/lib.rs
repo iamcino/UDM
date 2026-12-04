@@ -1,7 +1,7 @@
 //! OS adapters for UDM.
 //!
-//! The Native Messaging bridge stays in the `udm-host` binary and does not
-//! call this library. `udm` and `udm-cli` can call [`installed_zone`] later,
+//! The Native Messaging bridge stays in the `UDM-host` binary and does not
+//! call this library. `UDM` and `UDM-cli` can call [`installed_zone`] later,
 //! when a schedule is saved.
 
 mod zone;

@@ -174,7 +174,7 @@ pub struct Gui {
     pub paths: usagi::Paths,
     pub browser_broken: RefCell<Vec<String>>,
     browser_refresh_at: RefCell<Instant>,
-    /// In-flight register/unregister. The spawn waits on udm-host; doing
+    /// In-flight register/unregister. The spawn waits on UDM-host; doing
     /// that on the UI thread froze the window. The timer drains the
     /// channel. One toggle at a time. `browser_toggle_target` is the
     /// browser whose switch the row refresh must not overwrite.
@@ -3511,7 +3511,7 @@ fn poll_browser_rows(g: &Rc<Gui>) {
 }
 
 /// The toggle handler (item 1), an immediate callback like
-/// checks-toggled: ON spawns the sibling udm-host.exe --register,
+/// checks-toggled: ON spawns the sibling UDM-host.exe --register,
 /// OFF spawns --unregister, never registering inside the GUI
 /// process. Chrome needs a valid extension ID from the row's field;
 /// an empty or illegal ID leaves the toggle off and writes nothing.
@@ -3547,7 +3547,7 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
         toast(g, "registration already in progress".into(), true);
         return;
     }
-    // Command::output() waits for udm-host. On the UI thread that
+    // Command::output() waits for UDM-host. On the UI thread that
     // blocks the 150ms timer, so the window does not repaint.
     g.browser_toggle_busy.set(true);
     *g.browser_toggle_target.borrow_mut() = Some(browser.to_string());

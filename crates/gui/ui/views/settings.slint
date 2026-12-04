@@ -608,7 +608,7 @@ export component SettingsView inherits Rectangle {
                             }
                         }
                         if root.chrome-guide-visible: Text {
-                            text: I18n.tr("Chrome guide: the extension ships with UDM, in the extension\\chrome folder next to udm.exe (also on the release page as the udm-extension-chrome zip). Open chrome://extensions, turn on Developer mode, click Load unpacked and select that folder. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list.");
+                            text: I18n.tr("Chrome guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). Open chrome://extensions, turn on Developer mode, click Load unpacked and select that folder. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list.");
                             color: Theme.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
@@ -654,7 +654,7 @@ export component SettingsView inherits Rectangle {
                             ActionButton { label: I18n.tr("Install extension"); compact: true; clicked => { root.firefox-guide-visible = !root.firefox-guide-visible; } }
                         }
                         if root.firefox-guide-visible: Text {
-                            text: I18n.tr("Firefox guide: the extension ships with UDM as a zip file, in the extension folder next to udm.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). Open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-handoff@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.");
+                            text: I18n.tr("Firefox guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). Open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-handoff@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.");
                             color: Theme.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
