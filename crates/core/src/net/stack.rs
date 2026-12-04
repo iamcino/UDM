@@ -160,8 +160,9 @@ impl ProbeInfo {
         if !self.accept_ranges {
             return 1;
         }
-        if !crate::net::content_coding_is_identity(crate::net::content_encoding(&self.headers).as_deref())
-        {
+        if !crate::net::content_coding_is_identity(
+            crate::net::content_encoding(&self.headers).as_deref(),
+        ) {
             return 1;
         }
         if !crate::net::vary_allows_none_scope(crate::net::vary(&self.headers).as_deref()) {
@@ -1281,9 +1282,7 @@ mod tests {
             accept_ranges: true,
             etag: None,
             last_modified: Some("Wed, 03 Jun 2026 13:08:47 GMT".into()),
-            filename_hint: Some(
-                "Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv".into(),
-            ),
+            filename_hint: Some("Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv".into()),
             content_type: Some("video/x-matroska".into()),
             transport: TransportKind::Http11,
             learned_alt_svc: None,

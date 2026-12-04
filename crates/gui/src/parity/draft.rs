@@ -63,7 +63,9 @@ pub fn transport_from_index(i: i32) -> TransportPref {
 
 /// Engine-grade URL validation, error flattened for display.
 pub fn validate_url(url: &str) -> Result<(), String> {
-    net::stack::validate(url).map(|_| ()).map_err(|e| e.to_string())
+    net::stack::validate(url)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// Canonical key for duplicate detection: the engine-validated URL with
@@ -111,7 +113,10 @@ pub enum DuplicateDecision {
 
 impl DuplicateDecision {
     pub fn admits_new_task(self) -> bool {
-        matches!(self, DuplicateDecision::AddAnother | DuplicateDecision::FreshRestart)
+        matches!(
+            self,
+            DuplicateDecision::AddAnother | DuplicateDecision::FreshRestart
+        )
     }
 }
 
@@ -206,10 +211,7 @@ mod tests {
         let a = duplicate_key("HTTPS://Example.TEST:443/dir/../a.bin#frag").unwrap();
         let b = duplicate_key("https://example.test/a.bin").unwrap();
         assert_eq!(a, b);
-        assert_ne!(
-            duplicate_key("https://example.test/a.bin?v=2").unwrap(),
-            b
-        );
+        assert_ne!(duplicate_key("https://example.test/a.bin?v=2").unwrap(), b);
         assert!(duplicate_key("ftp://example.test/a.bin").is_none());
         assert!(duplicate_key("").is_none());
     }

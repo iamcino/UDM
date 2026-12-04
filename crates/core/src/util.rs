@@ -515,7 +515,10 @@ mod tests {
         let hint = "Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv";
         assert_eq!(resolved_filename("", url, Some(hint)), hint);
         assert_eq!(resolved_filename("gDHSHcqJ", url, Some(hint)), hint);
-        assert_eq!(resolved_filename("my-copy.mkv", url, Some(hint)), "my-copy.mkv");
+        assert_eq!(
+            resolved_filename("my-copy.mkv", url, Some(hint)),
+            "my-copy.mkv"
+        );
         assert_eq!(resolved_filename("gDHSHcqJ", url, None), "gDHSHcqJ");
         assert_eq!(resolved_filename("my-copy.mkv", url, None), "my-copy.mkv");
     }

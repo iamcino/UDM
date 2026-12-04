@@ -752,10 +752,8 @@ fn repoint_manifest_sets_the_path_field_and_fails_when_absent() {
 /// A missing manifest is recreated, then repoint keeps the caller list.
 #[test]
 fn write_host_manifest_then_repoint_keeps_the_caller_list() {
-    let dir = std::env::temp_dir().join(format!(
-        "udm-handoff-write-manifest-{}",
-        std::process::id()
-    ));
+    let dir =
+        std::env::temp_dir().join(format!("udm-handoff-write-manifest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let paths = Paths {
         root: dir.clone(),

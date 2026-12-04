@@ -516,8 +516,10 @@ fn drain_probe(g: &Rc<Gui>) {
                 }
             }
         } else {
-            session.preview_text =
-                tr(g, "Metadata unavailable - the server did not answer. The download may still work.");
+            session.preview_text = tr(
+                g,
+                "Metadata unavailable - the server did not answer. The download may still work.",
+            );
         }
     }
     if dirty {
@@ -699,7 +701,10 @@ fn sample_repaint_pulse(g: &Gui) {
 
 fn paint(g: &Rc<Gui>) {
     let Some(window) = window(g) else { return };
-    let lang = g.ui.upgrade().map(|ui| ui.get_language_index()).unwrap_or(0);
+    let lang =
+        g.ui.upgrade()
+            .map(|ui| ui.get_language_index())
+            .unwrap_or(0);
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
     let vietnamese = lang == 1;
@@ -1276,7 +1281,10 @@ mod tests {
         w.set_segments_text("abc".into());
         w.invoke_start();
         assert!(g.quick_add.borrow().is_open());
-        assert_eq!(w.get_error_text().as_str(), "Segments must be a whole number.");
+        assert_eq!(
+            w.get_error_text().as_str(),
+            "Segments must be a whole number."
+        );
         assert_eq!(task_count(&f), base);
 
         // Directory failure: dest is an existing file, create_dir_all fails.
@@ -1288,10 +1296,7 @@ mod tests {
         w.invoke_start();
         assert!(g.quick_add.borrow().is_open());
         assert!(!w.get_error_text().is_empty());
-        assert_eq!(
-            g.quick_add.borrow().draft.url,
-            "http://127.0.0.1:9/ok.bin"
-        );
+        assert_eq!(g.quick_add.borrow().draft.url, "http://127.0.0.1:9/ok.bin");
         assert_eq!(task_count(&f), base);
     }
 
@@ -1650,14 +1655,20 @@ mod a5_render_tests {
         f.ui.set_language_index(1);
         sync(&f.g);
         let vi_light = f.render("a5-vi-light-normal", NORMAL);
-        assert!(diff(&en_light, &vi_light) > 200, "VI labels did not repaint");
+        assert!(
+            diff(&en_light, &vi_light) > 200,
+            "VI labels did not repaint"
+        );
 
         // Dark theme repaints the surface.
         f.ui.set_language_index(0);
         f.ui.set_theme_index(0);
         sync(&f.g);
         let en_dark = f.render("a5-en-dark-normal", NORMAL);
-        assert!(diff(&en_light, &en_dark) > 5000, "dark theme did not repaint");
+        assert!(
+            diff(&en_light, &en_dark) > 5000,
+            "dark theme did not repaint"
+        );
 
         // Min and wide both draw real content.
         f.ui.set_theme_index(1);
@@ -1685,7 +1696,10 @@ mod a5_render_tests {
         f.quick.invoke_review_cancel();
         f.quick.set_advanced_open(true);
         let advanced = f.render("a5-advanced-open", NORMAL);
-        assert!(diff(&base, &advanced) > 100, "advanced section did not repaint");
+        assert!(
+            diff(&base, &advanced) > 100,
+            "advanced section did not repaint"
+        );
 
         // A refused admission paints the error line.
         edit_url(&f.quick, "not a url");
