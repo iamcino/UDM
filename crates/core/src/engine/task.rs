@@ -350,8 +350,13 @@ fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo)
         record.accept_ranges = probe.accept_ranges;
         record.last_modified = probe.last_modified.clone();
         record.content_type = probe.content_type.clone();
-        if record.filename.trim().is_empty() {
-            record.filename = choose_filename(probe, &probe.final_url, id);
+        let next = util::resolved_filename(
+            &record.filename,
+            &probe.final_url,
+            probe.filename_hint.as_deref(),
+        );
+        if next != record.filename {
+            record.filename = next;
             filename_resolved = true;
         }
         record.error = None;
@@ -423,10 +428,15 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // as `.tar.gz`, never re-classify as `.gz` on a later attempt.
     let original_filename = {
         let record = cell.record.read();
-        if record.filename.trim().is_empty() {
+        let next = util::resolved_filename(
+            &record.filename,
+            &probe.final_url,
+            probe.filename_hint.as_deref(),
+        );
+        if next.trim().is_empty() {
             choose_filename(probe, &probe.final_url, cell.id)
         } else {
-            record.filename.clone()
+            next
         }
     };
 
@@ -551,11 +561,12 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
             record.representation_bound.clone(),
         )
     };
-    // Multi-segment planning is allowed only after a full bound exists, and
-    // only before those segments receive bytes (a reusable layout already
-    // passed that gate on the run that created it). No strong ETag, a weak
-    // tag, a bad Vary, or a non-identity coding all stay on one segment.
-    // `segments_planned` is ignored on that path.
+    // A strong ETag still binds the representation. Without one, a known
+    // total, Accept-Ranges, identity coding and a clean Vary still plan
+    // `segments_planned` segments. A Content-Range total that is not the
+    // probed total fails that segment (see `validate_response`) and
+    // `reset_progress` stores `segments_planned = 1`, so the restart is
+    // one stream. A bad Vary or a non-identity coding stays one segment.
     let bound_ready = bound.is_some();
     let reusable = bound_ready
         && !existing.is_empty()
@@ -570,10 +581,30 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     let mut segments = if reusable {
         existing
     } else if !bound_ready {
-        match total {
-            Some(total) if total > 0 => vec![SegmentState::new(0, 0, total.saturating_sub(1))],
-            Some(_) => vec![SegmentState::new(0, 0, 0)],
-            None => vec![SegmentState::new(0, 0, OPEN_ENDED)],
+        let requested = cell.record.read().segments_planned.max(1);
+        let count = probe.planned_segment_count(requested, ctx.settings.min_segment_bytes);
+        if count > 1 {
+            match total {
+                Some(total) if total > 0 => util::plan_segments(
+                    total,
+                    count,
+                    ctx.settings.min_segment_bytes,
+                )
+                .into_iter()
+                .enumerate()
+                .map(|(i, (start, end))| SegmentState::new(i as u32, start, end))
+                .collect(),
+                Some(_) => vec![SegmentState::new(0, 0, 0)],
+                None => vec![SegmentState::new(0, 0, OPEN_ENDED)],
+            }
+        } else {
+            match total {
+                Some(total) if total > 0 => {
+                    vec![SegmentState::new(0, 0, total.saturating_sub(1))]
+                }
+                Some(_) => vec![SegmentState::new(0, 0, 0)],
+                None => vec![SegmentState::new(0, 0, OPEN_ENDED)],
+            }
         }
     } else {
         let count = cell.record.read().segments_planned.max(1);
@@ -1670,9 +1701,15 @@ fn validate_response(opened: &Opened, plan: &Plan, offset: u64, end: u64) -> Res
             }
             if let Some(expected) = plan.total {
                 match total {
-                    Some(actual) if actual != expected => return Err(Error::RemoteChanged),
+                    Some(actual) => match util::guard_content_range_total(expected, actual) {
+                        util::RangeTotalGuard::Accept => {}
+                        // The run loop treats this as a representation restart.
+                        // reset_progress then stores segments_planned = 1, so
+                        // the next plan is a single stream. Bytes are not
+                        // written: this check runs before the body is copied.
+                        util::RangeTotalGuard::ReplanSingle => return Err(Error::RemoteChanged),
+                    },
                     None => return Err(invalid("Content-Range omits the expected total")),
-                    _ => {}
                 }
             }
             let expected_end = if end == OPEN_ENDED {

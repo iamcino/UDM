@@ -146,6 +146,32 @@ impl ProbeInfo {
         net::headers_to_vec(&self.headers)
     }
 
+    /// How many segments a fresh plan would open for this probe.
+    ///
+    /// A strong ETag is not required. Ranges, a known total, identity
+    /// coding and a vary list that is empty or only `Accept-Encoding`
+    /// are. `requested` is the task's `segments_planned` (settings on
+    /// the first run, 1 after a Content-Range total mismatch replan).
+    /// The result is the planner's decision, not "up to N".
+    pub fn planned_segment_count(&self, requested: u32, min_segment_bytes: u64) -> u32 {
+        let Some(total) = self.size.filter(|total| *total > 0) else {
+            return 1;
+        };
+        if !self.accept_ranges {
+            return 1;
+        }
+        if !crate::net::content_coding_is_identity(crate::net::content_encoding(&self.headers).as_deref())
+        {
+            return 1;
+        }
+        if !crate::net::vary_allows_none_scope(crate::net::vary(&self.headers).as_deref()) {
+            return 1;
+        }
+        crate::util::plan_segments(total, requested.max(1), min_segment_bytes)
+            .len()
+            .max(1) as u32
+    }
+
     /// Strong ETag for `If-Range`, or nothing.
     ///
     /// A weak tag is not a validator this engine will send. `Last-Modified`
@@ -1244,5 +1270,53 @@ mod tests {
         assert_eq!(spec.if_range.as_deref(), Some("\"etag\""));
         assert_eq!(spec.extra_headers.len(), 1);
         assert_eq!(RequestSpec::head("u").method, Method::HEAD);
+    }
+
+    fn pixeldrain_probe() -> ProbeInfo {
+        ProbeInfo {
+            url: "https://pixeldrain.com/api/file/gDHSHcqJ?download".into(),
+            final_url: "https://pixeldrain.com/api/file/gDHSHcqJ?download".into(),
+            status: 200,
+            size: Some(1_685_352_960),
+            accept_ranges: true,
+            etag: None,
+            last_modified: Some("Wed, 03 Jun 2026 13:08:47 GMT".into()),
+            filename_hint: Some(
+                "Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv".into(),
+            ),
+            content_type: Some("video/x-matroska".into()),
+            transport: TransportKind::Http11,
+            learned_alt_svc: None,
+            headers: HeaderMap::new(),
+        }
+    }
+
+    #[test]
+    fn pixeldrain_shape_plans_eight_without_an_etag_and_one_after_replan() {
+        let probe = pixeldrain_probe();
+        let min = 2 * 1024 * 1024;
+        assert_eq!(probe.planned_segment_count(8, min), 8);
+        // A Content-Range total mismatch spends the representation restart
+        // and stores segments_planned = 1. The next plan is one stream.
+        assert_eq!(probe.planned_segment_count(1, min), 1);
+        assert_eq!(
+            crate::util::guard_content_range_total(1_685_352_960, 99),
+            crate::util::RangeTotalGuard::ReplanSingle
+        );
+    }
+
+    #[test]
+    fn coded_or_vary_dirtied_probe_stays_one_segment() {
+        let mut probe = pixeldrain_probe();
+        probe.headers.insert(
+            http::header::CONTENT_ENCODING,
+            http::HeaderValue::from_static("gzip"),
+        );
+        assert_eq!(probe.planned_segment_count(8, 2 * 1024 * 1024), 1);
+        probe.headers.remove(http::header::CONTENT_ENCODING);
+        probe
+            .headers
+            .insert(http::header::VARY, http::HeaderValue::from_static("Cookie"));
+        assert_eq!(probe.planned_segment_count(8, 2 * 1024 * 1024), 1);
     }
 }

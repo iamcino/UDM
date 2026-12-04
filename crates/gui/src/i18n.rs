@@ -217,6 +217,7 @@ pub fn vi(key: &str) -> &str {
         "Connect Chrome or Firefox so the browser can hand downloads to UDM. Registration writes a per-user browser key and nothing else; a connection starts only when a download is handed over." => "Kết nối Chrome hoặc Firefox để trình duyệt chuyển lượt tải cho UDM. Đăng ký chỉ ghi một khóa trình duyệt cho tài khoản người dùng; kết nối chỉ bắt đầu khi có lượt tải được chuyển qua.",
         "Dismiss" => "Ẩn đi",
         "Registration broken — toggle off and on again to repair." => "Đăng ký bị hỏng — tắt rồi bật lại để sửa.",
+        "registration already in progress" => "đang đăng ký, vui lòng chờ",
         "Last connected: " => "Kết nối gần nhất: ",
         "Registered — waiting for the first connection" => "Đã đăng ký — đang chờ kết nối đầu tiên",
         "Not registered" => "Chưa đăng ký",

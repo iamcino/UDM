@@ -553,7 +553,7 @@ fn attempt_admit(g: &Rc<Gui>, start_paused: bool) {
     }
     let request = {
         let session = g.quick_add.borrow();
-        match draft::admission_request(&session.draft, start_paused) {
+        match draft::admission_request(&session.draft, start_paused, session.filename_touched) {
             Ok(request) => request,
             Err(error) => {
                 drop(session);
@@ -604,7 +604,7 @@ fn answer_review(g: &Rc<Gui>, decision: DuplicateDecision) {
     };
     let request = {
         let session = g.quick_add.borrow();
-        match draft::admission_request(&session.draft, paused) {
+        match draft::admission_request(&session.draft, paused, session.filename_touched) {
             Ok(request) => request,
             Err(error) => {
                 drop(session);
