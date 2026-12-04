@@ -2,7 +2,7 @@
 
 Build the desktop app, CLI and browser host from the same checkout. This
 guide describes the scripts at `241f550` (version 0.1.0). The scripts
-package the browser host (`udm-host.exe`) beside the app; only the
+package the browser host (`UDM-host.exe`) beside the app; only the
 extension itself is still loaded manually (no store listing yet). For
 running the results, see [Operations](OPERATIONS.md).
 
@@ -29,7 +29,7 @@ your machine's own provisioning policy.
 cargo build --release --locked -p udm-gui -p udm-cli -p udm-host
 ```
 
-The binaries are `target\release\udm.exe`, `udm-cli.exe` and `udm-host.exe`.
+The binaries are `target\release\UDM.exe`, `UDM-cli.exe` and `UDM-host.exe`.
 To use the checked-in generated UI instead of compiling Slint sources:
 
 ```powershell
@@ -47,20 +47,31 @@ Omit `-NoSlintCompile` for a normal source-compiled UI build. Use
 package. The script reads the version from the workspace manifest and
 stages these outputs under `dist\`:
 
-- `udm.exe`, `udm-cli.exe` and `udm-host.exe` (signed with `-Sign`);
-- `udm-0.4.0-setup.exe` unless the installer is skipped;
-- `udm-0.4.0-portable.zip`, containing the executables, `udm.portable`,
-  privacy documentation and bundled licence notices.
+- `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe` (signed with `-Sign`);
+- `UDM-0.4.0-setup.exe` unless the installer is skipped;
+- `UDM-0.4.0-portable.zip`, containing the executables, the `extension`
+  folder, `udm.portable`, privacy documentation and bundled licence notices.
 
-`build.ps1`, `installer.nsi` and the cross-build script all include
-`udm-host.exe` beside the app, signed with the same certificate when
-`-Sign` is used. The extension itself is not packaged: load it manually
-and follow [extension setup](../extension/README.md). For browser testing
+Dist outputs, installer and release asset names are caps, but the portable
+zip's **entry names stay lowercase this release**: `udm.exe`, `udm-cli.exe`,
+`udm-host.exe`, `udm.portable` and
+`extension/udm-extension-firefox-<version>.zip`. The shipped 0.4.0 updater
+pins those exact, case-sensitive member names, so the 0.5.0 zip keeps them;
+the 0.5.0 app renames the executables to caps on first start and accepts
+both `udm.portable` and `UDM.portable`. The standalone extension zips keep
+their lowercase names (`udm-extension-chrome-<version>.zip`,
+`udm-extension-firefox-<version>.zip`).
+
+`build.ps1` and `installer.nsi` include `UDM-host.exe` beside the app,
+signed with the same certificate when `-Sign` is used; the cross-build
+script keeps the lowercase `udm-host.exe` name. The extension itself is
+not packaged: load it manually and follow
+[extension setup](../extension/README.md). For browser testing
 with a separately built host, keep it beside the app (or in a stable
 user-writable directory) so the app and host resolve the same data
 directory.
 
-The installer is per-user, under `%LOCALAPPDATA%\Programs\udm`. It creates
+The installer is per-user, under `%LOCALAPPDATA%\Programs\UDM`. It creates
 shortcuts and an HKCU uninstall entry. It does not register the browser
 host or enable startup. Its uninstaller removes the host registration for
 both browsers (host keys, caller-list entries and the sidecar) but keeps
@@ -111,9 +122,11 @@ rustup target add x86_64-pc-windows-gnu
 ```
 
 The script uses `--no-default-features`, builds the GUI, CLI and host, and
-creates the portable ZIP in `dist/` (it now contains `udm-host.exe`). It
-does not create an NSIS installer. It uses `set -euo pipefail`: a failed Cargo build stops the script
-before copying new binaries. Existing files in `dist/` can still be stale,
+creates the portable ZIP in `dist/` (it now contains `udm-host.exe`);
+unlike the Windows `build.ps1` package, the cross-build keeps lowercase
+file and zip names. It does not create an NSIS installer. It uses
+`set -euo pipefail`: a failed Cargo build stops the script before copying
+new binaries. Existing files in `dist/` can still be stale,
 so inspect exit status and output timestamps before distributing anything.
 
 ## Windows resources that must survive packaging
@@ -185,7 +198,7 @@ commits and tags.
   every push. Its manual `release` job runs `tools/release-gitlab.ps1`, which
   builds, signs (pinned certificate `docs/signing/UDM-codesign.cer`), packages
   and publishes the GitLab release and creates the `v<version>` tag. The job
-  also publishes `udm-<version>-portable.zip.sha256`, hashed from the final
+  also publishes `UDM-<version>-portable.zip.sha256`, hashed from the final
   portable zip, with that versioned name as the direct download path.
   `SHA256SUMS.txt` stays a published asset for manual downloads.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs Linux tests, a
@@ -206,7 +219,7 @@ A release is: publish the source snapshot (`tools/publish-gitlab-snapshot.ps1
 run the snapshot script with `-Push` again to carry the new tag to GitHub.
 
 The workflows describe automation, not release approval. The release job
-packages the browser host (`udm-host.exe`) but not the extension itself,
+packages the browser host (`UDM-host.exe`) but not the extension itself,
 and it implements no authenticated app updater. No updater is built by any
 command in this guide.
 
