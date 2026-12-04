@@ -11,7 +11,7 @@ name = "udm_host"
 path = "src/lib.rs"
 
 [[bin]]
-name = "udm-host"
+name = "UDM-host"
 path = "src/main.rs"
 
 [dependencies]

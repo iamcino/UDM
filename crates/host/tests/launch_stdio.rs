@@ -16,7 +16,7 @@ use std::process::{Child, Command, Stdio};
 use serde_json::{json, Value};
 use usagi::handoff_pipe::{read_frame, write_frame};
 
-const BIN: &str = env!("CARGO_BIN_EXE_udm-host");
+const BIN: &str = env!("CARGO_BIN_EXE_UDM-host");
 
 fn spawn(data_dir: &std::path::Path, args: &[&str]) -> Child {
     Command::new(BIN)

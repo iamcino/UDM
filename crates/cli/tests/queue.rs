@@ -7,15 +7,15 @@ use std::process::Command;
 use usagi::store::{Store, TaskRecord, TaskState};
 
 fn bin() -> Command {
-    let path = std::env::var("CARGO_BIN_EXE_udm_cli")
-        .or_else(|_| std::env::var("CARGO_BIN_EXE_udm-cli"))
+    let path = std::env::var("CARGO_BIN_EXE_UDM_cli")
+        .or_else(|_| std::env::var("CARGO_BIN_EXE_UDM-cli"))
         .unwrap_or_else(|_| {
             let found = std::env::vars()
                 .filter(|(key, _)| key.starts_with("CARGO_BIN_EXE_"))
                 .map(|(key, value)| format!("{key}={value}"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            panic!("udm-cli binary path is not set; known bin vars: {found}");
+            panic!("UDM-cli binary path is not set; known bin vars: {found}");
         });
     Command::new(path)
 }
