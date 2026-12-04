@@ -2258,6 +2258,17 @@ fn set_state(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, state: TaskState) {
     let previous = {
         let mut record = cell.record.write();
         let previous = record.state;
+        // Pause and cancel publish before this run reaches Downloading. A
+        // later active write would undo that and leave the cell running for
+        // the whole blocked read. Resume clears the reason before a new run.
+        if cell.stop_reason.load(Ordering::SeqCst) != stop_reason::NONE
+            && matches!(
+                state,
+                TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+            )
+        {
+            return;
+        }
         record.state = state;
         if state == TaskState::Downloading && record.started_at.is_none() {
             record.started_at = Some(util::now_millis());

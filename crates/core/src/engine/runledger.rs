@@ -86,6 +86,37 @@ impl RunLedger {
         Self::default()
     }
 
+    /// Rebuild from a journal. `high_water` is the last revision ever used,
+    /// including ones that have since been pruned.
+    pub fn restore(high_water: u64, intents: impl IntoIterator<Item = Intent>) -> Self {
+        let mut map = BTreeMap::new();
+        for intent in intents {
+            map.insert(intent.revision, intent);
+        }
+        Self {
+            next: high_water,
+            intents: map,
+        }
+    }
+
+    pub fn high_water(&self) -> u64 {
+        self.next
+    }
+
+    /// Record an intent at the revision it already has. A later `record` call
+    /// continues after the high-water, so hydration cannot mint a second
+    /// revision for the same command.
+    pub fn insert_exact(&mut self, intent: Intent) -> bool {
+        if self.intents.contains_key(&intent.revision) {
+            return false;
+        }
+        if intent.revision.0 > self.next {
+            self.next = intent.revision.0;
+        }
+        self.intents.insert(intent.revision, intent);
+        true
+    }
+
     /// Journal the intent BEFORE sending the command.
     pub fn record(
         &mut self,

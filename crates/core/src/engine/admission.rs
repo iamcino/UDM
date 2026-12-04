@@ -117,6 +117,35 @@ impl Coordinator {
         self.owned.contains(&task)
     }
 
+    /// The last intent revision this coordinator has allocated. Hydration sets
+    /// it to the ledger high-water so the next plan continues that sequence.
+    pub fn next_intent(&self) -> u64 {
+        self.next_intent
+    }
+
+    pub fn restore_high_water(&mut self, high_water: u64) {
+        self.next_intent = high_water;
+    }
+
+    /// Occupy capacity with a reservation that was already journaled. Does not
+    /// allocate a revision.
+    pub fn restore_reservation(&mut self, reservation: Reservation) {
+        self.pending.insert(reservation.task, reservation);
+    }
+
+    pub fn restore_owned(&mut self, task: TaskId) {
+        self.owned.insert(task);
+    }
+
+    pub fn release_owned(&mut self, task: TaskId) {
+        self.owned.remove(&task);
+    }
+
+    pub fn allocate_intent(&mut self) -> Revision {
+        self.next_intent += 1;
+        Revision(self.next_intent)
+    }
+
     pub fn app_cap(&self) -> u32 {
         self.app_cap
     }

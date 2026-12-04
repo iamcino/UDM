@@ -1,0 +1,256 @@
+//! Offline queue commands. They open the store directly and never start a worker.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use usagi::store::{Store, TaskRecord, TaskState};
+
+fn bin() -> Command {
+    let path = std::env::var("CARGO_BIN_EXE_udm_cli")
+        .or_else(|_| std::env::var("CARGO_BIN_EXE_udm-cli"))
+        .unwrap_or_else(|_| {
+            let found = std::env::vars()
+                .filter(|(key, _)| key.starts_with("CARGO_BIN_EXE_"))
+                .map(|(key, value)| format!("{key}={value}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            panic!("udm-cli binary path is not set; known bin vars: {found}");
+        });
+    Command::new(path)
+}
+
+fn scratch() -> (tempfile_dir::Guard, std::path::PathBuf) {
+    let path = std::env::temp_dir().join(format!(
+        "udm-queue-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&path).unwrap();
+    (tempfile_dir::Guard(path.clone()), path)
+}
+
+mod tempfile_dir {
+    pub struct Guard(pub std::path::PathBuf);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+fn data(dir: &Path) -> Command {
+    let mut cmd = bin();
+    cmd.arg("--data-dir").arg(dir);
+    cmd
+}
+
+fn output(cmd: &mut Command) -> std::process::Output {
+    cmd.output().expect("udm-cli")
+}
+
+#[test]
+fn help_names_watch_and_does_not_claim_the_gui() {
+    let help = output(bin().arg("queue").arg("--help"));
+    let text = String::from_utf8_lossy(&help.stdout);
+    assert!(help.status.success(), "{text}");
+    assert!(text.contains("udm-cli watch"), "{text}");
+    assert!(
+        text.contains("does not control a running UDM window"),
+        "{text}"
+    );
+    let start = output(bin().arg("queue").arg("start").arg("--help"));
+    let start_text = String::from_utf8_lossy(&start.stdout);
+    assert!(start_text.contains("udm-cli watch"), "{start_text}");
+    assert!(
+        start_text.contains("does not control a running UDM window"),
+        "{start_text}"
+    );
+}
+
+#[test]
+fn a_zero_cap_is_rejected_before_the_database_is_created() {
+    let (_guard, dir) = scratch();
+    let out = output(data(&dir).args(["queue", "create", "Night", "--cap", "0"]));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{err}");
+    assert!(err.contains("cap of 0"), "{err}");
+    assert!(
+        !dir.join("udm.redb").exists(),
+        "a rejected cap must not create the database"
+    );
+}
+
+#[test]
+fn offline_commands_survive_reopen_and_leave_ordinary_tasks_unenrolled() {
+    let (_guard, dir) = scratch();
+    let db = dir.join("udm.redb");
+    let ordinary = {
+        let store = Store::open(&db).unwrap();
+        let mut record = TaskRecord::new(
+            store.next_task_id().unwrap(),
+            "http://example.test/plain",
+            dir.as_path(),
+            Some("plain.bin".into()),
+        );
+        record.state = TaskState::Paused;
+        store.put_task(&record).unwrap();
+        record.id
+    };
+
+    let created = output(data(dir.as_path()).args(["queue", "create", "Night", "--cap", "2"]));
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    let added = output(data(dir.as_path()).args([
+        "queue",
+        "add",
+        "Night",
+        "http://127.0.0.1/1",
+        "-o",
+        "one.bin",
+        "-d",
+        &dir.display().to_string(),
+    ]));
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
+
+    let store = Store::open(&db).unwrap();
+    let snap = store.load_managed().unwrap();
+    let night = snap.queues.values().find(|q| q.name == "Night").unwrap();
+    assert_eq!(snap.members.len(), 1);
+    assert!(!snap.members.contains_key(&ordinary));
+    let member = snap.members.values().next().unwrap().clone();
+    let added_id = *snap.members.keys().next().unwrap();
+    assert_eq!(member.queue, Some(night.id));
+    assert_eq!(
+        store.get_task(ordinary).unwrap().unwrap().state,
+        TaskState::Paused
+    );
+    assert_eq!(
+        store.get_task(added_id).unwrap().unwrap().state,
+        TaskState::Paused
+    );
+    drop(store);
+
+    let started = output(data(dir.as_path()).args(["queue", "start", "Night"]));
+    let start_text = String::from_utf8_lossy(&started.stdout);
+    assert!(
+        started.status.success(),
+        "{}",
+        String::from_utf8_lossy(&started.stderr)
+    );
+    assert!(start_text.contains("udm-cli watch"), "{start_text}");
+    let store = Store::open(&db).unwrap();
+    assert_eq!(
+        store.get_task(added_id).unwrap().unwrap().state,
+        TaskState::Paused,
+        "start must not requeue a user-paused add"
+    );
+    drop(store);
+
+    let second = output(data(dir.as_path()).args([
+        "queue",
+        "add",
+        "2",
+        "http://127.0.0.1/2",
+        "-o",
+        "two.bin",
+        "-d",
+        &dir.display().to_string(),
+    ]));
+    assert!(
+        second.status.success(),
+        "{}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    let bad = output(data(dir.as_path()).args(["queue", "reorder", "Night", "1"]));
+    assert!(!bad.status.success(), "a partial reorder was accepted");
+    let unknown = output(data(dir.as_path()).args(["queue", "start", "Missing"]));
+    assert!(!unknown.status.success());
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("unknown queue"));
+
+    let store = Store::open(&db).unwrap();
+    let snap = store.load_managed().unwrap();
+    let night = snap.queues.values().find(|q| q.name == "Night").unwrap();
+    let mut members: Vec<_> = snap
+        .members
+        .iter()
+        .filter(|(_, member)| member.queue == Some(night.id))
+        .map(|(id, member)| (*id, member.ordinal.unwrap()))
+        .collect();
+    members.sort_by_key(|(_, ordinal)| *ordinal);
+    let ids: Vec<u64> = members.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids.len(), 2, "rejected commands must not drop members");
+    drop(store);
+
+    let flipped = format!("{},{}", ids[1], ids[0]);
+    let ok = output(
+        data(&dir)
+            .arg("queue")
+            .arg("reorder")
+            .arg("Night")
+            .arg(ids[1].to_string())
+            .arg(ids[0].to_string()),
+    );
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    let _ = flipped;
+    let store = Store::open(&db).unwrap();
+    let snap = store.load_managed().unwrap();
+    let mut after: Vec<_> = snap
+        .members
+        .iter()
+        .map(|(id, member)| (*id, member.ordinal.unwrap()))
+        .collect();
+    after.sort_by_key(|(_, ordinal)| *ordinal);
+    assert_eq!(after[0].0, ids[1]);
+    assert_eq!(
+        store.get_task(ordinary).unwrap().unwrap().state,
+        TaskState::Paused
+    );
+}
+
+#[test]
+fn a_locked_database_is_refused_before_a_worker_and_succeeds_after_release() {
+    let (_guard, dir) = scratch();
+    let db = dir.join("udm.redb");
+    let held = Store::open(&db).unwrap();
+    let denied = output(data(dir.as_path()).args(["queue", "create", "Night"]));
+    let err = String::from_utf8_lossy(&denied.stderr);
+    assert!(!denied.status.success(), "{err}");
+    assert!(err.to_ascii_lowercase().contains("locked"), "{err}");
+    drop(held);
+    let allowed = output(data(dir.as_path()).args(["queue", "create", "Night"]));
+    assert!(
+        allowed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&allowed.stderr)
+    );
+    let store = Store::open(&db).unwrap();
+    assert!(store
+        .load_managed()
+        .unwrap()
+        .queues
+        .values()
+        .any(|q| q.name == "Night"));
+    // The refused attempt must not have left a worker or a second database.
+    let extras: Vec<_> = fs::read_dir(dir.as_path())
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.contains("worker") || name.ends_with(".exe"))
+        .collect();
+    assert!(extras.is_empty(), "{extras:?}");
+}
