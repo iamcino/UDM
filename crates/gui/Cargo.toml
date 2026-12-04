@@ -7,7 +7,7 @@ description = "udm desktop front-end (Slint)"
 publish = false
 
 [[bin]]
-name = "udm"
+name = "UDM"
 path = "src/main.rs"
 
 [dependencies]
