@@ -2706,3 +2706,11 @@ Proof, software renderer, 1040px, `C:\projects\udm-050\viktor-shots\item3-1040\`
 - `a3-default.png` / `a3-default-vi.png`: the a3 test asserts both frames. English separators stay size 75, status 149, speed 75, added end x=858, actions 165 ending at x=1023, × ink still ending at x=1000. Vietnamese status is 104px (was 168) so the 190px actions column ends at x=1023.
 
 Suites at this revision, all exit 0: `cargo test -p udm-gui --offline --locked --no-fail-fast` 199/0/0 plus `icon_matte` 1/0; the same with `--no-default-features`; `cargo test -p usagi --offline --locked --no-fail-fast` 545/0/4 (lib 346/0/1). No merge. Darius re-gates item 3.
+
+## 2026-12-04 - Viktor first create of Main
+
+Garen's live leg on tip `fb09142`: `udm-cli queue create Main` on a fresh store returned `a queue named 'Main' already exists` and left managed queues off. `Managed::create` called `enable()` (which mints Main) and then `create(name)`. The error returned before `persist_table`, so nothing was saved.
+
+A first create whose trimmed name is `Main` now keeps that minted queue, applies the requested cap, persists, and returns its id. The CLI success line is `created queue {id} Main`. A later create of Main is still a duplicate. Creating any other name first still mints Main and then that name. Do not "fix" this by skipping Main on enable, or by treating every Main create as success after the feature is already on.
+
+Verified serial, `--offline --locked`: `engine::managed::tests` 3/3, `cargo test -p udm-cli --test queue` 5/5. No version bump, no merge.

@@ -222,11 +222,22 @@ impl Managed {
         let cap = parse_cap(cap)?;
         let mut table = self.table.lock().clone();
         let mut policy = self.queue_policy.load(Ordering::Relaxed);
-        if !table.is_enabled() {
-            table.enable();
+        // The first create turns the feature on by minting Main, then adds the
+        // requested queue. Asking for Main on that first call is the mint
+        // itself: a second create would collide, the error would return
+        // before persist, and managed queues would stay off.
+        let id = if !table.is_enabled() {
+            let main = table.enable();
             policy = policy.max(1);
-        }
-        let id = table.create(name, cap).map_err(queue_err)?;
+            if name.trim() == "Main" {
+                table.set_cap(main, cap).map_err(queue_err)?;
+                main
+            } else {
+                table.create(name, cap).map_err(queue_err)?
+            }
+        } else {
+            table.create(name, cap).map_err(queue_err)?
+        };
         self.persist_table(store, &table, policy)?;
         *self.table.lock() = table;
         self.queue_policy.store(policy, Ordering::Relaxed);
@@ -1130,6 +1141,37 @@ mod tests {
         assert_eq!(reloaded.state, TaskState::Queued);
         assert!(again.resolve("missing").is_err());
         assert!(managed.create(&store, "Night", None).is_err());
+    }
+
+    #[test]
+    fn creating_main_first_enables_it_and_work_still_yields_both() {
+        {
+            let (_dir, store) = store();
+            let managed = load(&store).unwrap();
+            assert!(!managed.enabled());
+            let main = managed.create(&store, "Main", None).unwrap();
+            let again = load(&store).unwrap();
+            assert!(again.enabled(), "managed queues stay off");
+            let listed = again.list();
+            assert_eq!(listed.len(), 1, "{listed:?}");
+            assert_eq!(listed[0].id, main);
+            assert_eq!(listed[0].name, "Main");
+            let err = again
+                .create(&store, "Main", None)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("already exists"), "{err}");
+        }
+
+        let (_dir, store) = store();
+        let managed = load(&store).unwrap();
+        let work = managed.create(&store, "Work", None).unwrap();
+        let listed = load(&store).unwrap().list();
+        assert_eq!(
+            listed.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(),
+            vec!["Main", "Work"]
+        );
+        assert_eq!(listed[1].id, work);
     }
 
     #[test]
