@@ -128,10 +128,10 @@ if ($NoSlintCompile) { $featureArgs += "--no-default-features" }
 
 Write-Host "==> cargo build ($Profile)"
 if ($Profile -eq "release") {
-    cargo build --release @featureArgs -p udm-gui -p udm-cli -p udm-host
+    cargo build --release --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\release"
 } else {
-    cargo build @featureArgs -p udm-gui -p udm-cli -p udm-host
+    cargo build --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\debug"
 }
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
