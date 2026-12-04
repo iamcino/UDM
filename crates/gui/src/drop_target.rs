@@ -161,7 +161,10 @@ fn review(g: &Rc<Gui>) {
         DropContent::File => {
             set_status(
                 g,
-                tr(g, "Files and programs are not accepted. Only HTTP(S) URL text."),
+                tr(
+                    g,
+                    "Files and programs are not accepted. Only HTTP(S) URL text.",
+                ),
                 true,
             );
         }
@@ -524,7 +527,11 @@ mod a4_render_tests {
         }
     }
 
-    fn render(window: &MinimalSoftwareWindow, tag: &str, size: (u32, u32)) -> Vec<slint::Rgb8Pixel> {
+    fn render(
+        window: &MinimalSoftwareWindow,
+        tag: &str,
+        size: (u32, u32),
+    ) -> Vec<slint::Rgb8Pixel> {
         let (w, h) = size;
         window.set_size(slint::PhysicalSize::new(w, h));
         let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
@@ -576,11 +583,15 @@ mod a4_render_tests {
         let urls = render(&f.drop_window, "a4-drop-urls", DROP);
         assert!(diff(&empty, &urls) > 100, "field text did not repaint");
 
-        f.drop.set_drop_text(SharedString::from("C:\\Users\\me\\setup.exe"));
+        f.drop
+            .set_drop_text(SharedString::from("C:\\Users\\me\\setup.exe"));
         f.drop.invoke_review_requested();
         assert!(f.drop.get_status_error());
         let rejected = render(&f.drop_window, "a4-drop-file-rejected", DROP);
-        assert!(diff(&urls, &rejected) > 50, "rejection status did not repaint");
+        assert!(
+            diff(&urls, &rejected) > 50,
+            "rejection status did not repaint"
+        );
 
         f.ui.set_language_index(1);
         refresh(&f.g);

@@ -369,7 +369,11 @@ fn retry_unresolved(g: &Rc<Gui>) {
         .map(|url| Item {
             skip: skip_dup && !draft::find_duplicates(&url, &snap).is_empty(),
             url,
-            dest: if dest.is_empty() { None } else { Some(dest.clone()) },
+            dest: if dest.is_empty() {
+                None
+            } else {
+                Some(dest.clone())
+            },
         })
         .collect();
     let paused = g.batch.borrow().last_paused;
@@ -421,7 +425,12 @@ fn show_report(g: &Rc<Gui>, report: &Report) {
         }
     }
     for failure in &report.failed {
-        text.push_str(&format!("\n{}: {} — {}", tr(g, "FAILED"), failure.url, failure.error));
+        text.push_str(&format!(
+            "\n{}: {} — {}",
+            tr(g, "FAILED"),
+            failure.url,
+            failure.error
+        ));
     }
     window.set_result_text(SharedString::from(text));
     window.set_result_error(!report.failed.is_empty());
@@ -528,7 +537,12 @@ mod tests {
         let engine = Arc::new(idle_engine(&dir.root));
         let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
         refresh_ui(&g);
-        Fixture { _dir: dir, engine, g, ui }
+        Fixture {
+            _dir: dir,
+            engine,
+            g,
+            ui,
+        }
     }
 
     fn win(g: &Rc<Gui>) -> Rc<crate::BatchWindow> {
@@ -632,9 +646,21 @@ mod tests {
         std::fs::write(&blocked, b"not a dir").unwrap();
         let good = f._dir.root.join("good");
         let items = vec![
-            Item { url: "https://a.test/1.bin".into(), dest: Some(good.to_string_lossy().into()), skip: false },
-            Item { url: "https://a.test/2.bin".into(), dest: Some(blocked.to_string_lossy().into()), skip: false },
-            Item { url: "https://a.test/3.bin".into(), dest: Some(good.to_string_lossy().into()), skip: false },
+            Item {
+                url: "https://a.test/1.bin".into(),
+                dest: Some(good.to_string_lossy().into()),
+                skip: false,
+            },
+            Item {
+                url: "https://a.test/2.bin".into(),
+                dest: Some(blocked.to_string_lossy().into()),
+                skip: false,
+            },
+            Item {
+                url: "https://a.test/3.bin".into(),
+                dest: Some(good.to_string_lossy().into()),
+                skip: false,
+            },
         ];
         let report = run_submit(&f.g, &items, true);
         assert_eq!(report.accepted.len(), 2);
@@ -656,7 +682,9 @@ mod tests {
         let snap = f.engine.snapshot();
         assert_eq!(snap.len(), 3);
         assert_eq!(
-            snap.iter().filter(|s| s.url == "https://a.test/2.bin").count(),
+            snap.iter()
+                .filter(|s| s.url == "https://a.test/2.bin")
+                .count(),
             1,
             "retry duplicated an item"
         );

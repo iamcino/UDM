@@ -387,7 +387,9 @@ pub fn view_model(
         },
         Phase::TaskGone { .. } => gone_model(&identity, vietnamese),
         Phase::HandoffClosed { message } => closed_model(&identity, message, vietnamese),
-        Phase::Waiting { materialize_error } => waiting_model(&identity, materialize_error, vietnamese),
+        Phase::Waiting { materialize_error } => {
+            waiting_model(&identity, materialize_error, vietnamese)
+        }
     }
 }
 
@@ -444,11 +446,7 @@ fn waiting_model(
     }
 }
 
-fn closed_model(
-    identity: &DetailIdentity<'_>,
-    message: &str,
-    vietnamese: bool,
-) -> DetailModel {
+fn closed_model(identity: &DetailIdentity<'_>, message: &str, vietnamese: bool) -> DetailModel {
     DetailModel {
         title: title_or_waiting(identity.filename, vietnamese),
         url: identity.url.to_string(),

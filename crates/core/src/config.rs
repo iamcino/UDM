@@ -663,7 +663,9 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            set.remember_dir_by_category.get("compressed").map(String::as_str),
+            set.remember_dir_by_category
+                .get("compressed")
+                .map(String::as_str),
             Some("C:/dl/Compressed")
         );
         let json = serde_json::to_string(&set).unwrap();
@@ -687,7 +689,9 @@ mod tests {
         s.sanitize();
         assert_eq!(s.remember_dir_by_category.len(), 1);
         assert_eq!(
-            s.remember_dir_by_category.get("compressed").map(String::as_str),
+            s.remember_dir_by_category
+                .get("compressed")
+                .map(String::as_str),
             Some("C:/dl/Compressed")
         );
     }
@@ -701,11 +705,15 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            s.remember_dir_by_category.get("compressed").map(String::as_str),
+            s.remember_dir_by_category
+                .get("compressed")
+                .map(String::as_str),
             Some("C:/dl/Compressed")
         );
         // Strict JSON: malformed input and non-string values are rejected.
-        assert!(s.apply_pair("remember_dir_by_category", "{not json").is_err());
+        assert!(s
+            .apply_pair("remember_dir_by_category", "{not json")
+            .is_err());
         assert!(s
             .apply_pair("remember_dir_by_category", r#"{"compressed":5}"#)
             .is_err());

@@ -243,9 +243,7 @@ pub mod native {
                 SENDER.with(|s| *s.borrow_mut() = Some(tx));
                 unsafe {
                     let hinstance = GetModuleHandleW(std::ptr::null());
-                    let class_name: Vec<u16> = "UDMClipboardListener\0"
-                        .encode_utf16()
-                        .collect();
+                    let class_name: Vec<u16> = "UDMClipboardListener\0".encode_utf16().collect();
                     let wc = WNDCLASSW {
                         lpfnWndProc: Some(wndproc),
                         hInstance: hinstance,
@@ -255,9 +253,7 @@ pub mod native {
                     // The class lives for the whole process; a re-enable (or
                     // a second listener) finds it already registered, which
                     // is success, not a failure to start watching.
-                    if RegisterClassW(&wc) == 0
-                        && GetLastError() != ERROR_CLASS_ALREADY_EXISTS
-                    {
+                    if RegisterClassW(&wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
                         let _ = hwnd_tx.send(0);
                         return;
                     }
@@ -466,7 +462,10 @@ mod tests {
                 "https://a.test/y.bin".into()
             ])
         );
-        assert_eq!(classify_drop("C:\\Users\\me\\malware.exe"), DropContent::File);
+        assert_eq!(
+            classify_drop("C:\\Users\\me\\malware.exe"),
+            DropContent::File
+        );
         assert_eq!(classify_drop("/home/me/secret.pdf"), DropContent::File);
         assert_eq!(classify_drop(""), DropContent::Ignored);
         assert_eq!(classify_drop("   "), DropContent::Ignored);

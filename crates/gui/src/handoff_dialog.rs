@@ -773,9 +773,7 @@ pub fn apply_category_edit(
         }
         CategoryEdit::Remove { id } => {
             if id == "other" {
-                return Err(
-                    "the Other category is the fallthrough and cannot be removed".into(),
-                );
+                return Err("the Other category is the fallthrough and cannot be removed".into());
             }
             let index = category_index(rules, Some(id))
                 .ok_or_else(|| format!("category `{id}` no longer exists"))?;
@@ -2156,7 +2154,13 @@ fn remember_dir(g: &Gui, dir: &str, category: Option<&str>) {
     let recent_changed = next != settings.recent_download_dirs;
     settings.recent_download_dirs = next;
     let remember_changed = match category {
-        Some(id) if settings.remember_dir_by_category.get(id).map(String::as_str) != Some(dir) => {
+        Some(id)
+            if settings
+                .remember_dir_by_category
+                .get(id)
+                .map(String::as_str)
+                != Some(dir) =>
+        {
             settings
                 .remember_dir_by_category
                 .insert(id.to_string(), dir.to_string());
@@ -3232,7 +3236,10 @@ mod tests {
             let ui = g.handoff_ui.borrow();
             (ui.first_show.done.clone(), ui.first_show.armed.clone())
         };
-        assert_eq!(gate, gate_after, "a refresh does not present the head again");
+        assert_eq!(
+            gate, gate_after,
+            "a refresh does not present the head again"
+        );
         assert_eq!(open_tx(&g).as_deref(), Some("song-live"));
         submit(&g, true);
         assert_eq!(
@@ -3371,7 +3378,9 @@ mod tests {
         let _release = ReleaseDialog(&g);
         let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
         intent.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-char", intent, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-char", intent, true)
+            .unwrap();
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-char"));
         let download_root = engine.settings().download_dir();
@@ -3429,7 +3438,9 @@ mod tests {
         let _release = ReleaseDialog(&g);
         let mut intent1 = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
         intent1.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-rem1", intent1, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-rem1", intent1, true)
+            .unwrap();
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-rem1"));
         let download_root = engine.settings().download_dir();
@@ -3459,7 +3470,9 @@ mod tests {
         // A second zip preselects the remembered folder; the checkbox is off.
         let mut intent2 = intent("http://127.0.0.1:1/other.zip", None, Some(3_000_017));
         intent2.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-rem2", intent2, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-rem2", intent2, true)
+            .unwrap();
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-rem2"));
         {
@@ -3546,7 +3559,9 @@ mod tests {
         let _release = ReleaseDialog(&g);
         let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
         intent.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-keep", intent, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-keep", intent, true)
+            .unwrap();
         discover_and_tick(&g);
         // The existing entry is preselected on open.
         assert_eq!(g.handoff_ui.borrow().draft.manual_dir, existing);
@@ -3601,7 +3616,9 @@ mod tests {
         let _release = ReleaseDialog(&g);
         let mut intent = intent("http://127.0.0.1:1/pack.zip", None, Some(2_000_013));
         intent.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-manual", intent, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-manual", intent, true)
+            .unwrap();
         discover_and_tick(&g);
         let download_root = engine.settings().download_dir();
         let custom = display_path(&download_root.join("MyBundles"));
@@ -3638,8 +3655,7 @@ mod tests {
                 .join("handoff.slint"),
         )
         .unwrap();
-        assert!(slint_source
-            .contains(r#"text: I18n.tr("Remember folder for this category");"#));
+        assert!(slint_source.contains(r#"text: I18n.tr("Remember folder for this category");"#));
         assert!(slint_source.contains("checked <=> root.remember-dir;"));
         assert_ne!(
             crate::i18n::vi("Remember folder for this category"),

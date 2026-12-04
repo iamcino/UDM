@@ -26,10 +26,10 @@
 //! Set `UDM_B3_BATTERY_OUT` to a path prefix to emit one JSON artifact per test
 //! (`<prefix>.<test>.json`). Unset, every assertion still runs.
 
-#[path = "common/mod.rs"]
-mod common;
 #[path = "common/b3_origin.rs"]
 mod b3_origin;
+#[path = "common/mod.rs"]
+mod common;
 
 use b3_origin::{payload, sha, PlainOrigin, Stall, TlsH2Origin};
 use common::dev_tls::{FileQuic, HarnessCa};
@@ -98,7 +98,10 @@ fn emit(name: &str, value: serde_json::Value) {
 async fn wait_for(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
     let start = Instant::now();
     while !done() {
-        assert!(start.elapsed() < limit, "{what} not reached within {limit:?}");
+        assert!(
+            start.elapsed() < limit,
+            "{what} not reached within {limit:?}"
+        );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
@@ -306,8 +309,18 @@ impl Rig {
     /// Origin request counts prove which protocol actually carried the payload.
     fn origin_requests(&self) -> usize {
         match self.proto {
-            Proto::H1 => self.plain.as_ref().unwrap().requests.load(std::sync::atomic::Ordering::SeqCst),
-            Proto::H2 => self.tls.as_ref().unwrap().requests.load(std::sync::atomic::Ordering::SeqCst),
+            Proto::H1 => self
+                .plain
+                .as_ref()
+                .unwrap()
+                .requests
+                .load(std::sync::atomic::Ordering::SeqCst),
+            Proto::H2 => self
+                .tls
+                .as_ref()
+                .unwrap()
+                .requests
+                .load(std::sync::atomic::Ordering::SeqCst),
             Proto::H3 => self.quic.as_ref().unwrap().requests(),
         }
     }
@@ -427,7 +440,11 @@ async fn measure_window(
             "{}: independently sampled delivered {dr} exceeds ceiling {ceiling}",
             g.label
         );
-        let total: u64 = g.tasks.iter().map(|id| e.task(*id).unwrap().total_size.unwrap_or(0)).sum();
+        let total: u64 = g
+            .tasks
+            .iter()
+            .map(|id| e.task(*id).unwrap().total_size.unwrap_or(0))
+            .sum();
         assert!(
             r1[i] < total,
             "{}: transfer finished inside the window; not a steady-state measurement",
@@ -517,8 +534,16 @@ fn expect_complete(v: &serde_json::Value, size: usize, transport: &str) {
     assert_eq!(v["state"], "completed", "{v}");
     assert_eq!(v["durable_state"], "completed", "{v}");
     assert_eq!(v["file_len"], serde_json::json!(size), "{v}");
-    assert_eq!(v["file_sha256"], serde_json::json!(expected_sha(size)), "{v}");
-    assert_eq!(v["computed_hash"], serde_json::json!(expected_sha(size)), "{v}");
+    assert_eq!(
+        v["file_sha256"],
+        serde_json::json!(expected_sha(size)),
+        "{v}"
+    );
+    assert_eq!(
+        v["computed_hash"],
+        serde_json::json!(expected_sha(size)),
+        "{v}"
+    );
     assert_eq!(v["received"], serde_json::json!(size as u64), "{v}");
     assert_eq!(v["transport"], transport, "{v}");
     let segs = serde_json::json!(planned_segments(size));
@@ -588,7 +613,11 @@ async fn real_segmented_measurement_battery() {
             // Separate labels: a disabled scope must never be charged.
             let app_total = b.committed_bytes(Scope::App);
             let queue_total = b.committed_bytes(Scope::Queue(QUEUE_ID));
-            let file_total: u64 = rig.ids.iter().map(|id| b.committed_bytes(Scope::File(*id))).sum();
+            let file_total: u64 = rig
+                .ids
+                .iter()
+                .map(|id| b.committed_bytes(Scope::File(*id)))
+                .sum();
             match scope {
                 "per_file" => {
                     assert_eq!(app_total, 0, "disabled app scope charged");
@@ -622,7 +651,11 @@ async fn real_segmented_measurement_battery() {
                 "{} {scope}: only {origin_requests} origin requests for {SEGMENTS} segments",
                 proto.label()
             );
-            let grand: u64 = rig.ids.iter().map(|id| rig.engine.task(*id).unwrap().received).sum();
+            let grand: u64 = rig
+                .ids
+                .iter()
+                .map(|id| rig.engine.task(*id).unwrap().received)
+                .sum();
             assert_eq!(grand, (SIZE * TASKS) as u64);
             assert_eq!(app_total + queue_total + file_total, grand);
 
@@ -688,14 +721,25 @@ async fn composed_caps_charge_each_scope_once() {
         settled(&rig.engine, *id, Some(SIZE_MID as u64)).await;
     }
     let app = b.committed_bytes(Scope::App);
-    let files: Vec<u64> = rig.ids.iter().map(|id| b.committed_bytes(Scope::File(*id))).collect();
+    let files: Vec<u64> = rig
+        .ids
+        .iter()
+        .map(|id| b.committed_bytes(Scope::File(*id)))
+        .collect();
     let file_sum: u64 = files.iter().sum();
-    let delivered: u64 = rig.ids.iter().map(|id| rig.engine.task(*id).unwrap().received).sum();
+    let delivered: u64 = rig
+        .ids
+        .iter()
+        .map(|id| rig.engine.task(*id).unwrap().received)
+        .sum();
     assert_eq!(delivered, (SIZE_MID * TASKS) as u64);
     // Each byte is charged exactly once per distinct scope, never twice to the
     // same scope: the file budgets and the app budget see the same delivery.
     assert_eq!(app, delivered, "app scope did not see every delivered byte");
-    assert_eq!(file_sum, delivered, "file scopes did not see every delivered byte");
+    assert_eq!(
+        file_sum, delivered,
+        "file scopes did not see every delivered byte"
+    );
     assert_eq!(b.committed_bytes(Scope::Queue(QUEUE_ID)), 0);
     let mut outcomes = Vec::new();
     for id in &rig.ids {
@@ -771,11 +815,19 @@ async fn unlimited_file_override_obeys_app_cap() {
     for id in &rig.ids {
         settled(&rig.engine, *id, Some(SIZE_MID as u64)).await;
     }
-    let delivered: u64 = rig.ids.iter().map(|id| rig.engine.task(*id).unwrap().received).sum();
+    let delivered: u64 = rig
+        .ids
+        .iter()
+        .map(|id| rig.engine.task(*id).unwrap().received)
+        .sum();
     assert_eq!(delivered, (SIZE_MID * TASKS) as u64);
     assert_eq!(b.committed_bytes(Scope::App), delivered);
     // Unlimited selects no file bucket at all; the other two keep the default.
-    assert_eq!(b.committed_bytes(Scope::File(free)), 0, "Unlimited task was charged a file budget");
+    assert_eq!(
+        b.committed_bytes(Scope::File(free)),
+        0,
+        "Unlimited task was charged a file budget"
+    );
     for id in &rig.ids[1..] {
         assert_eq!(b.committed_bytes(Scope::File(*id)), SIZE_MID as u64);
     }
@@ -883,7 +935,10 @@ async fn live_cap_edits_integrate_piecewise_rate() {
 
     b.set_policies(SpeedPolicies::default());
     let off_revision = b.policies().revision;
-    assert!(!b.is_active(), "disabling every scope left the service active");
+    assert!(
+        !b.is_active(),
+        "disabling every scope left the service active"
+    );
     settled(&rig.engine, id, Some(SIZE as u64)).await;
     let v = task_outcome(&rig.engine, id);
     expect_complete(&v, SIZE, Proto::H1.transport());
@@ -893,7 +948,10 @@ async fn live_cap_edits_integrate_piecewise_rate() {
     // before disable stay charged, while the unthrottled remainder is not
     // retroactively added to the disabled scope.
     let committed_after_off = b.committed_bytes(scope);
-    assert!(committed_after_off >= cumulative, "{committed_after_off} < {cumulative}");
+    assert!(
+        committed_after_off >= cumulative,
+        "{committed_after_off} < {cumulative}"
+    );
     assert!(
         committed_after_off < SIZE as u64,
         "cap-off remainder was charged after the service was disabled"
@@ -944,12 +1002,19 @@ async fn tiny_real_limit_progresses() {
         "tiny cap burst {early} exceeds allowance"
     );
     let waited = b.throttle_wait(id);
-    assert!(waited > Duration::ZERO, "tiny cap never recorded a throttle wait");
+    assert!(
+        waited > Duration::ZERO,
+        "tiny cap never recorded a throttle wait"
+    );
 
     settled(&rig.engine, id, Some(TINY as u64)).await;
     let v = task_outcome(&rig.engine, id);
     expect_complete(&v, TINY, Proto::H1.transport());
-    assert_eq!(v["attempts"], serde_json::json!(0), "limit wait spent a retry: {v}");
+    assert_eq!(
+        v["attempts"],
+        serde_json::json!(0),
+        "limit wait spent a retry: {v}"
+    );
     assert_eq!(v["segment_retry"], serde_json::Value::Null, "{v}");
     assert_eq!(b.committed_bytes(Scope::File(id)), TINY as u64);
     emit(
@@ -982,7 +1047,10 @@ async fn queue_membership_and_pause_wake_budget_sleepers() {
         ..Default::default()
     });
     rig.launch();
-    wait_for("budget sleepers", Duration::from_secs(20), || b.waiter_count() > 0).await;
+    wait_for("budget sleepers", Duration::from_secs(20), || {
+        b.waiter_count() > 0
+    })
+    .await;
     let asleep = b.waiter_count();
     wait_for("pre-switch queue charged", Duration::from_secs(30), || {
         b.committed_bytes(Scope::Queue(QUEUE_ID)) > 0
@@ -993,7 +1061,10 @@ async fn queue_membership_and_pause_wake_budget_sleepers() {
     for id in &rig.ids {
         rig.engine.pause(*id).unwrap();
     }
-    wait_for("waiters drained on pause", Duration::from_secs(20), || b.waiter_count() == 0).await;
+    wait_for("waiters drained on pause", Duration::from_secs(20), || {
+        b.waiter_count() == 0
+    })
+    .await;
     for id in &rig.ids {
         wait_for("paused state", Duration::from_secs(20), || {
             rig.engine.task(*id).unwrap().state == TaskState::Paused
@@ -1023,7 +1094,10 @@ async fn queue_membership_and_pause_wake_budget_sleepers() {
     for id in &rig.ids {
         rig.engine.resume(*id).unwrap();
     }
-    wait_for("sleepers after switch", Duration::from_secs(20), || b.waiter_count() > 0).await;
+    wait_for("sleepers after switch", Duration::from_secs(20), || {
+        b.waiter_count() > 0
+    })
+    .await;
     let switched = b.waiter_count();
     wait_for("post-switch queue charged", Duration::from_secs(30), || {
         b.committed_bytes(Scope::Queue(OTHER)) > 0
@@ -1042,7 +1116,12 @@ async fn queue_membership_and_pause_wake_budget_sleepers() {
         ..Default::default()
     });
     let release_revision = b.policies().revision;
-    wait_for("waiters drained on release", Duration::from_secs(20), || b.waiter_count() == 0).await;
+    wait_for(
+        "waiters drained on release",
+        Duration::from_secs(20),
+        || b.waiter_count() == 0,
+    )
+    .await;
     for id in &rig.ids {
         settled(&rig.engine, *id, Some(SIZE_MID as u64)).await;
     }
@@ -1050,7 +1129,11 @@ async fn queue_membership_and_pause_wake_budget_sleepers() {
     for id in &rig.ids {
         let v = task_outcome(&rig.engine, *id);
         expect_complete(&v, SIZE_MID, Proto::H1.transport());
-        assert_eq!(v["attempts"], serde_json::json!(0), "wake spent a retry: {v}");
+        assert_eq!(
+            v["attempts"],
+            serde_json::json!(0),
+            "wake spent a retry: {v}"
+        );
         assert_eq!(v["segment_retry"], serde_json::Value::Null, "{v}");
         outcomes.push(v);
     }
@@ -1095,7 +1178,10 @@ async fn cancel_while_asleep_and_after_grant() {
         ..Default::default()
     });
     rig.launch();
-    wait_for("budget sleepers", Duration::from_secs(20), || b.waiter_count() > 0).await;
+    wait_for("budget sleepers", Duration::from_secs(20), || {
+        b.waiter_count() > 0
+    })
+    .await;
 
     let asleep_id = rig.ids[0];
     rig.engine.cancel(asleep_id).unwrap();
@@ -1126,7 +1212,10 @@ async fn cancel_while_asleep_and_after_grant() {
     });
     let survivor = rig.ids[2];
     settled(&rig.engine, survivor, Some(SIZE_MID as u64)).await;
-    wait_for("waiters released", Duration::from_secs(20), || b.waiter_count() == 0).await;
+    wait_for("waiters released", Duration::from_secs(20), || {
+        b.waiter_count() == 0
+    })
+    .await;
 
     let mut outcomes = Vec::new();
     for id in &rig.ids {
@@ -1136,9 +1225,16 @@ async fn cancel_while_asleep_and_after_grant() {
     assert_eq!(outcomes[0]["state"], "canceled", "{}", outcomes[0]);
     assert_eq!(outcomes[1]["state"], "canceled", "{}", outcomes[1]);
     assert_eq!(outcomes[2]["state"], "completed", "{}", outcomes[2]);
-    assert_eq!(outcomes[2]["file_sha256"], serde_json::json!(expected_sha(SIZE_MID)));
+    assert_eq!(
+        outcomes[2]["file_sha256"],
+        serde_json::json!(expected_sha(SIZE_MID))
+    );
     for v in &outcomes {
-        assert_eq!(v["attempts"], serde_json::json!(0), "cancel spent a retry: {v}");
+        assert_eq!(
+            v["attempts"],
+            serde_json::json!(0),
+            "cancel spent a retry: {v}"
+        );
         assert_eq!(v["segment_retry"], serde_json::Value::Null, "{v}");
     }
     // A committed grant stays charged; an uncommitted one is refunded, never
@@ -1188,9 +1284,13 @@ async fn stalled_origin_fails_while_throttled_tasks_complete() {
     b.set_policies(app_policy());
     let hash = ExpectedHash::new(HashAlgo::Sha256, expected_sha(SIZE_MID)).unwrap();
     let mut ids = Vec::new();
-    for (i, url) in [healthy_a.url.clone(), healthy_b.url.clone(), stalled.url.clone()]
-        .into_iter()
-        .enumerate()
+    for (i, url) in [
+        healthy_a.url.clone(),
+        healthy_b.url.clone(),
+        stalled.url.clone(),
+    ]
+    .into_iter()
+    .enumerate()
     {
         ids.push(
             engine
@@ -1235,7 +1335,11 @@ async fn stalled_origin_fails_while_throttled_tasks_complete() {
     for id in &ids[..2] {
         let v = task_outcome(&engine, *id);
         expect_complete(&v, SIZE_MID, Proto::H1.transport());
-        assert_eq!(v["attempts"], serde_json::json!(0), "throttle wait spent a retry: {v}");
+        assert_eq!(
+            v["attempts"],
+            serde_json::json!(0),
+            "throttle wait spent a retry: {v}"
+        );
         assert_eq!(v["segment_retry"], serde_json::Value::Null, "{v}");
         assert!(
             b.throttle_wait(*id) > Duration::ZERO,
@@ -1329,7 +1433,12 @@ async fn resume_and_retry_keep_hashes_under_cap() {
         "retry minted a burst: committed {committed} over {elapsed}ns exceeds {ceiling}"
     );
     assert!(
-        rig.plain.as_ref().unwrap().stall_hits.load(std::sync::atomic::Ordering::SeqCst) > 0,
+        rig.plain
+            .as_ref()
+            .unwrap()
+            .stall_hits
+            .load(std::sync::atomic::Ordering::SeqCst)
+            > 0,
         "the stalled region was never hit; the retry leg did not run"
     );
     assert!(
@@ -1369,14 +1478,25 @@ async fn zero_ready_workers_do_not_spin() {
     });
     rig.launch();
     settled(&rig.engine, id, Some(SIZE_MID as u64)).await;
-    wait_for("waiters released", Duration::from_secs(20), || b.waiter_count() == 0).await;
+    wait_for("waiters released", Duration::from_secs(20), || {
+        b.waiter_count() == 0
+    })
+    .await;
 
     let c0 = b.committed_bytes(Scope::File(id));
     let w0 = b.throttle_wait(id);
     let rev0 = b.policies().revision;
     tokio::time::sleep(Duration::from_secs(2)).await;
-    assert_eq!(b.waiter_count(), 0, "a waiter survived with no ready worker");
-    assert_eq!(b.committed_bytes(Scope::File(id)), c0, "credit was consumed while idle");
+    assert_eq!(
+        b.waiter_count(),
+        0,
+        "a waiter survived with no ready worker"
+    );
+    assert_eq!(
+        b.committed_bytes(Scope::File(id)),
+        c0,
+        "credit was consumed while idle"
+    );
     assert_eq!(b.throttle_wait(id), w0, "throttle wait accrued while idle");
     assert_eq!(b.policies().revision, rev0);
 

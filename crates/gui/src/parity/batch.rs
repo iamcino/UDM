@@ -40,9 +40,7 @@ impl Range {
                 let n = *start as i128 + i as i128;
                 format!("{n:0width$}")
             }
-            Range::Letters { start, .. } => {
-                char::from(*start + i as u8).to_string()
-            }
+            Range::Letters { start, .. } => char::from(*start + i as u8).to_string(),
         }
     }
 }
@@ -354,7 +352,11 @@ mod tests {
     }
 
     fn item(url: &str) -> Item {
-        Item { url: url.into(), dest: None, skip: false }
+        Item {
+            url: url.into(),
+            dest: None,
+            skip: false,
+        }
     }
 
     #[test]
@@ -402,23 +404,38 @@ mod tests {
         let retry_items: Vec<Item> = report
             .unresolved()
             .into_iter()
-            .map(|url| Item { url, dest: None, skip: false })
+            .map(|url| Item {
+                url,
+                dest: None,
+                skip: false,
+            })
             .collect();
         let retry = submit(&retry_items, |it| {
             calls.push(it.url.clone());
             Ok(200)
         });
         report.merge_retry(retry);
-        assert_eq!(calls, vec!["https://a.test/2.bin"], "retry re-added accepted items");
+        assert_eq!(
+            calls,
+            vec!["https://a.test/2.bin"],
+            "retry re-added accepted items"
+        );
         assert_eq!(report.accepted.len(), 3);
         assert!(report.failed.is_empty());
-        assert_eq!(report.accepted[2], ("https://a.test/2.bin".to_string(), 200));
+        assert_eq!(
+            report.accepted[2],
+            ("https://a.test/2.bin".to_string(), 200)
+        );
     }
 
     #[test]
     fn skip_policy_is_per_item_and_reported() {
         let items = vec![
-            Item { url: "https://a.test/1.bin".into(), dest: None, skip: true },
+            Item {
+                url: "https://a.test/1.bin".into(),
+                dest: None,
+                skip: true,
+            },
             item("https://a.test/2.bin"),
         ];
         let report = submit(&items, |_| Ok(5));
@@ -431,11 +448,17 @@ mod tests {
     fn failed_retry_keeps_error_and_place() {
         let mut report = Report {
             accepted: vec![("https://a.test/1.bin".into(), 1)],
-            failed: vec![Failure { url: "https://a.test/2.bin".into(), error: "old".into() }],
+            failed: vec![Failure {
+                url: "https://a.test/2.bin".into(),
+                error: "old".into(),
+            }],
             skipped: vec![],
         };
         report.merge_retry(Report {
-            failed: vec![Failure { url: "https://a.test/2.bin".into(), error: "new".into() }],
+            failed: vec![Failure {
+                url: "https://a.test/2.bin".into(),
+                error: "new".into(),
+            }],
             ..Report::default()
         });
         assert_eq!(report.accepted.len(), 1);

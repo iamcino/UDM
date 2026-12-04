@@ -27,7 +27,8 @@ use usagi::util;
 use crate::parity::commands::{command_state, Command};
 use crate::task_actions::{caps_for_state, StripCaps};
 use crate::{
-    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail, TaskRow,
+    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail,
+    TaskRow,
 };
 
 const REFRESH_MS: u64 = 150;
@@ -3603,12 +3604,8 @@ fn poll_browser_toggle(g: &Rc<Gui>) {
     let browser = done.browser.as_str();
     let enabled = done.enabled;
     let ok = done.result.is_ok();
-    let (broken, toast_key, revert) = crate::browser::apply_browser_toggle_done(
-        &g.browser_broken.borrow(),
-        browser,
-        enabled,
-        ok,
-    );
+    let (broken, toast_key, revert) =
+        crate::browser::apply_browser_toggle_done(&g.browser_broken.borrow(), browser, enabled, ok);
     if revert {
         if let Some(ui) = g.ui.upgrade() {
             match browser {
@@ -4697,7 +4694,11 @@ mod a2_render_tests {
         save_category_edit(&g);
         assert!(!ui.get_set_category_editor_open());
         assert_eq!(ui.get_set_category_edit_error().as_str(), "");
-        assert!(engine.settings().category_rules().iter().any(|r| r.id == "notes"));
+        assert!(engine
+            .settings()
+            .category_rules()
+            .iter()
+            .any(|r| r.id == "notes"));
         assert_eq!(g.category_rules.row_count(), base.len() + 1);
 
         // Edit a built-in: the id survives the folder rename.
@@ -4721,7 +4722,10 @@ mod a2_render_tests {
         ui.set_set_category_edit_suffixes(".x".into());
         save_category_edit(&g);
         assert!(ui.get_set_category_editor_open());
-        assert!(ui.get_set_category_edit_error().as_str().contains("invalid folder"));
+        assert!(ui
+            .get_set_category_edit_error()
+            .as_str()
+            .contains("invalid folder"));
         assert_eq!(engine.settings().category_rules(), before_invalid);
         cancel_category_edit(&g);
         assert!(!ui.get_set_category_editor_open());
@@ -4730,10 +4734,18 @@ mod a2_render_tests {
         // Remove: the sidebar selection falls back to All; Other is refused.
         ui.set_category("music".into());
         remove_category(&g, "music");
-        assert!(!engine.settings().category_rules().iter().any(|r| r.id == "music"));
+        assert!(!engine
+            .settings()
+            .category_rules()
+            .iter()
+            .any(|r| r.id == "music"));
         assert_eq!(ui.get_category().as_str(), "");
         remove_category(&g, "other");
-        assert!(engine.settings().category_rules().iter().any(|r| r.id == "other"));
+        assert!(engine
+            .settings()
+            .category_rules()
+            .iter()
+            .any(|r| r.id == "other"));
 
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
             let (w, h) = (1000u32, 2000u32);
@@ -4784,13 +4796,19 @@ mod a2_render_tests {
         assert_eq!(g.category_rules.row_count(), 1);
         let minimal = render("categories-minimal");
         let d2 = differs(&closed, &minimal);
-        assert!(d2 > 1000, "list row count must change the render, diff={d2}");
+        assert!(
+            d2 > 1000,
+            "list row count must change the render, diff={d2}"
+        );
 
         // Vietnamese: the section still renders (localization survives).
         ui.set_language_index(1);
         refresh_ui(&g);
         let vi = render("categories-vi");
-        assert!(differs(&minimal, &vi) > 0, "language must change the render");
+        assert!(
+            differs(&minimal, &vi) > 0,
+            "language must change the render"
+        );
 
         ui.hide().unwrap();
         engine.shutdown();
@@ -4917,9 +4935,8 @@ mod a3_render_tests {
         let differs = |a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]| {
             a.iter().zip(b).filter(|(x, y)| x != y).count()
         };
-        let names = |g: &Rc<Gui>| -> Vec<String> {
-            g.tasks.iter().map(|r| r.name.to_string()).collect()
-        };
+        let names =
+            |g: &Rc<Gui>| -> Vec<String> { g.tasks.iter().map(|r| r.name.to_string()).collect() };
 
         // Default resting render: no sort indicator, every column dynamic/visible.
         // The projection preserves the engine's own order (newest-first here).
@@ -4938,20 +4955,30 @@ mod a3_render_tests {
         assert_eq!(ui.get_col_added_sort(), 1);
         assert_eq!(names(&g), vec!["zebra.mp3", "apple.mp3", "mango.mp3"]);
         let sorted = render("a3-sorted-created");
-        assert!(differs(&default, &sorted) > 100, "created sort must change the render");
+        assert!(
+            differs(&default, &sorted) > 100,
+            "created sort must change the render"
+        );
 
         // Restore default: byte-identical to the original default render.
         restore_columns(&g);
         assert_eq!(ui.get_col_added_sort(), 0);
         assert_eq!(names(&g), default_names, "restore returns to engine order");
         let restored = render("a3-restored");
-        assert_eq!(differs(&default, &restored), 0, "restore must return to the identical default render");
+        assert_eq!(
+            differs(&default, &restored),
+            0,
+            "restore must return to the identical default render"
+        );
 
         // Hide the size column: width collapses, the offset chain shifts left.
         toggle_column(&g, "size");
         assert!(!ui.get_col_size_visible());
         let hidden = render("a3-size-hidden");
-        assert!(differs(&default, &hidden) > 100, "hiding a column must change the render");
+        assert!(
+            differs(&default, &hidden) > 100,
+            "hiding a column must change the render"
+        );
         restore_columns(&g);
         assert_eq!(differs(&default, &render("a3-restored2")), 0);
 
@@ -4959,7 +4986,10 @@ mod a3_render_tests {
         resize_column(&g, "name", 320.0);
         assert_eq!(ui.get_col_name_override(), 320.0);
         let resized = render("a3-name-resized");
-        assert!(differs(&default, &resized) > 100, "a fixed width must change the render");
+        assert!(
+            differs(&default, &resized) > 100,
+            "a fixed width must change the render"
+        );
         let saved = engine.store().load_ui_preferences().unwrap().unwrap();
         let name_col = saved.columns.iter().find(|c| c.id == "name").unwrap();
         assert!(name_col.fixed);
@@ -4972,7 +5002,10 @@ mod a3_render_tests {
         push_columns_to_ui(&ui, &g.ui_prefs.borrow());
         refresh_ui(&g);
         let vi = render("a3-default-vi");
-        assert!(differs(&default, &vi) > 0, "language must change the render");
+        assert!(
+            differs(&default, &vi) > 0,
+            "language must change the render"
+        );
 
         // Item 3: at 1040 the actions header is right-aligned in its column,
         // so its ink ends within the header bar, and the remove mark (the
@@ -4983,7 +5016,8 @@ mod a3_render_tests {
             let mut bar_right = 0usize;
             for x in 0..w {
                 let p = frame[170 * w + x];
-                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b) {
+                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b)
+                {
                     bar_right = x;
                 }
             }
@@ -5335,7 +5369,13 @@ mod a1_render_tests {
 
         // Disabled ids are refused before dispatch, whatever the alias.
         f.select(&[]);
-        for id in ["batch", "import", "scheduler", "speed-limit", "show-details"] {
+        for id in [
+            "batch",
+            "import",
+            "scheduler",
+            "speed-limit",
+            "show-details",
+        ] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
@@ -5400,7 +5440,10 @@ mod a1_render_tests {
             );
         }
         f.select(&[f.ids[1]]);
-        assert!(!ui.get_menu_state().show_details, "a vanished id cannot reopen");
+        assert!(
+            !ui.get_menu_state().show_details,
+            "a vanished id cannot reopen"
+        );
 
         // Navigation aliases land on the existing views, inventing no surface.
         // A5: add-url opens the quick-add dialog instead of switching views.
@@ -5554,7 +5597,16 @@ mod a1_render_tests {
         f.click(700.0, 13.0);
         let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
         assert_eq!(
-            band(&normal, NORMAL.0, &chooser_closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
+            band(
+                &normal,
+                NORMAL.0,
+                &chooser_closed,
+                NORMAL.0,
+                SIDEBAR_W,
+                NORMAL.0,
+                0,
+                NORMAL.1
+            ),
             0,
             "closing the chooser must restore the baseline content column"
         );
@@ -5592,12 +5644,32 @@ mod a1_render_tests {
         assert!(band(&vi, NORMAL.0, &vi_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
         let vi_min_dark = f.render("a1-min-vi-dark", MIN);
         assert_eq!(
-            band(&vi_min_dark, MIN.0, &vi_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            band(
+                &vi_min_dark,
+                MIN.0,
+                &vi_dark,
+                NORMAL.0,
+                SIDEBAR_W,
+                MIN.0,
+                0,
+                26
+            ),
             0,
             "the Vietnamese dark bar must not clip at the minimum width"
         );
         let vi_max_dark = f.render("a1-max-vi-dark", MAX);
-        assert!(band(&vi_dark, NORMAL.0, &vi_max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        assert!(
+            band(
+                &vi_dark,
+                NORMAL.0,
+                &vi_max_dark,
+                MAX.0,
+                0,
+                NORMAL.0,
+                0,
+                NORMAL.1
+            ) > 100
+        );
         ui.set_language_index(0);
         refresh_ui(&f.g);
         let en_dark = f.render("a1-normal-en-dark", NORMAL);
@@ -6463,9 +6535,8 @@ mod category_editor_tests {
 
     #[test]
     fn remove_other_is_refused() {
-        let err =
-            apply_category_edit(&default_categories(), CategoryEdit::Remove { id: "other" })
-                .unwrap_err();
+        let err = apply_category_edit(&default_categories(), CategoryEdit::Remove { id: "other" })
+            .unwrap_err();
         assert!(err.contains("fallthrough"), "{err}");
     }
 
@@ -6482,7 +6553,11 @@ mod category_editor_tests {
         assert!(other_en.fallthrough && !other_en.removable);
         assert_eq!(other_en.suffixes.as_str(), "");
         let custom = en.iter().find(|r| r.id == "my-stuff").unwrap();
-        assert_eq!(custom.label.as_str(), "my-stuff", "custom id is its own label");
+        assert_eq!(
+            custom.label.as_str(),
+            "my-stuff",
+            "custom id is its own label"
+        );
         assert!(custom.removable && !custom.fallthrough);
         assert_eq!(custom.suffixes.as_str(), ".stuff");
         // Built-in label is localized; the id underneath is identical.
@@ -7436,7 +7511,12 @@ mod a6_batch_tests {
                 }
             }
         });
-        Server { port, seen, stop, handle: Some(handle) }
+        Server {
+            port,
+            seen,
+            stop,
+            handle: Some(handle),
+        }
     }
 
     /// GA4: the batch builder reviews a whole plan locally and the server

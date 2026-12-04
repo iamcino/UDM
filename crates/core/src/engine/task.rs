@@ -585,15 +585,13 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         let count = probe.planned_segment_count(requested, ctx.settings.min_segment_bytes);
         if count > 1 {
             match total {
-                Some(total) if total > 0 => util::plan_segments(
-                    total,
-                    count,
-                    ctx.settings.min_segment_bytes,
-                )
-                .into_iter()
-                .enumerate()
-                .map(|(i, (start, end))| SegmentState::new(i as u32, start, end))
-                .collect(),
+                Some(total) if total > 0 => {
+                    util::plan_segments(total, count, ctx.settings.min_segment_bytes)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, (start, end))| SegmentState::new(i as u32, start, end))
+                        .collect()
+                }
                 Some(_) => vec![SegmentState::new(0, 0, 0)],
                 None => vec![SegmentState::new(0, 0, OPEN_ENDED)],
             }
@@ -1063,16 +1061,13 @@ async fn transfer_families(
                             // the same routes without reqwest's read guard and
                             // requeue this range after the old writer has joined.
                             let rebuilt = if h2_experiment {
-                                ctx.state.net.build_h2_experiment_paths(
-                                    paths.0[family].family,
-                                    true,
-                                )
+                                ctx.state
+                                    .net
+                                    .build_h2_experiment_paths(paths.0[family].family, true)
                             } else {
-                                ctx.state.net.family_paths(
-                                    &plan.request_url,
-                                    plan.pref,
-                                    true,
-                                )
+                                ctx.state
+                                    .net
+                                    .family_paths(&plan.request_url, plan.pref, true)
                             };
                             match rebuilt {
                                 Ok(next) => paths = next,
@@ -1405,250 +1400,264 @@ async fn run_segment(
     };
 
     let result = async {
-    let offset = start + done;
-    file.seek_start(offset)
-        .await
-        .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-
-    let initial_budget = applicable_budget(&ctx, &cell);
-    let spec = RequestSpec::get(&plan.request_url)
-        .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
-        .with_if_range(plan.if_range.clone())
-        .with_family_route(plan.route.clone());
-
-    // Revocation (pause/cancel/remove/shutdown) must not wait for connect or
-    // response headers. Dropping an unopened request touches no file.
-    let mut opened = tokio::select! {
-        biased;
-        _ = token.cancelled() => return Ok(()),
-        opened = ctx.state.net.open_observed(
-            &spec,
-            plan.pref,
-            &cell.lanes,
-            cell.id,
-            ctx.generation,
-            index,
-            initial_budget.is_some(),
-        ) => opened?,
-    };
-    let active_request = ActiveRequest::new(&cell);
-
-    if !crate::net::content_coding_is_identity(
-        crate::net::content_encoding(&opened.headers).as_deref(),
-    ) {
-        opened.body.end_network();
-        return Err(Error::UnsupportedCoding);
-    }
-    if opened.is_range_not_satisfiable() {
-        let class = classify_416(
-            usable_416_total(&opened),
-            cell.record.read().representation_bound.as_ref(),
-            done,
-            length,
-            plan_bound_matches(&cell, &plan),
-        );
-        opened.body.end_network();
-        // 416 never adds coverage and never calls `mark_finished`.
-        return match class {
-            RangeClass::Mismatch => Err(Error::RemoteChanged),
-            RangeClass::NotSatisfiable => Err(Error::RangeNotSatisfiable),
-        };
-    }
-    if !opened.is_success() {
-        return Err(Error::HttpStatus {
-            status: opened.status,
-            url: plan.request_url.clone(),
-        });
-    }
-    let response_length = validate_response(&opened, &plan, offset, end)?;
-    confirm_segment_representation(&ctx, &cell, &mut plan, &opened)?;
-
-    // Record which transport is actually delivering this task's bytes.
-    {
-        let mut record = cell.record.write();
-        record.transport_summary.observe(opened.transport);
-        record.transport = record.transport_summary.legacy();
-    }
-
-    let _path_use = plan.route.as_ref().and_then(|route| {
-        cell.lanes.admit_path(ctx.generation, route.family, plan.allocation_epoch,
-            opened.transport, &opened.final_url, opened.remote_addr)
-    });
-
-    let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
-    // Flushed means the OS has accepted the write, not power-loss durability.
-    let mut flushed: u64 = done;
-    let mut buffered_bytes: usize = 0;
-    // EOF is the network terminal. Cancel is too, but it must not be mistaken
-    // for a body the caller still has to flush before dropping in-use.
-    let mut network_eof = false;
-    let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
-
-    // B3 (DEC5): `None` runs the original raw read loop with no service
-    // interaction. The only hot-path addition is the policy-presence branch.
-    // Re-evaluate after the response arrives: the policy may have changed
-    // during open, and a family route planned earlier may still be guarded.
-    // The loop below reopens that actual guarded response before attaching.
-    let mut budgeted: Option<BudgetedPayload> = None;
-
-    loop {
-        if token.is_cancelled() {
-            break;
-        }
-        if budgeted.is_none() {
-            if let Some(next) = applicable_budget(&ctx, &cell) {
-                if opened.h12_read_timeout {
-                    // This response was opened before the cap appeared. Its
-                    // reqwest read guard would count the first credit wait as
-                    // silence, so let the existing segment supervisor reopen
-                    // from the committed offset on the unguarded client.
-                    opened.body.end_network();
-                    return Err(Error::BudgetClientReopen);
-                }
-                budgeted = Some(BudgetedPayload::new(next));
-            }
-        }
-        // Only the network read races revocation (F1). File writes below are
-        // never raced or dropped mid-flight: a write that was submitted is
-        // awaited to completion, so draining a revoked run leaves no unknown
-        // write behind it.
-        let mut bypass = false;
-        let chunk = match budgeted.as_mut() {
-            None => tokio::select! {
-                biased;
-                _ = token.cancelled() => break,
-                chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
-                    .map_err(|_| Error::Stall {
-                        secs: stall.as_secs(),
-                    })??,
-            },
-            Some(payload) => {
-                let out = payload.next(&mut opened.body, &token, stall).await?;
-                if payload.revoked {
-                    break;
-                }
-                // Pending bytes are drained above; from here the raw loop runs.
-                bypass = !ctx.state.budget.is_active();
-                out
-            }
-        };
-        if bypass {
-            budgeted = None;
-        }
-        let Some(chunk) = chunk else {
-            network_eof = true;
-            break;
-        };
-        if chunk.is_empty() {
-            continue;
-        }
-
-        // Validate chunk against expected length if known.
-        let received = flushed - done + buffered_bytes as u64;
-        if response_length.is_some_and(|len| chunk.len() as u64 > len.saturating_sub(received)) {
-            return Err(Error::InvalidResponse(
-                "body exceeds the declared response range".into(),
-            ));
-        }
-        let to_write = &chunk[..];
-
-        if to_write.is_empty() {
-            break;
-        }
-
-        // Narrow defense: a superseded run writes no further bytes. Overlap is
-        // already excluded by drain-before-regrant (`running`).
-        cell.fence(ctx.generation)?;
-        if let Some(gate) = cell.proof_gate(crate::engine::proof::ProofPoint::BeforeWrite)
-            .filter(|g| g.segment.is_none_or(|s| s == index)) {
-            gate.wait_async(to_write.len() as u64).await;
-            if token.is_cancelled() {
-                return Ok(());
-            }
-        }
-        cell.fence(ctx.generation)?;
-        cell.allocation_fence(index, plan.allocation_epoch)?;
-        file.write_all(to_write)
+        let offset = start + done;
+        file.seek_start(offset)
             .await
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
-        buffered_bytes += to_write.len();
-        // Update live UI counter immediately so user sees real-time reception speed.
-        cell.received
-            .fetch_add(to_write.len() as u64, Ordering::Relaxed);
+        let initial_budget = applicable_budget(&ctx, &cell);
+        let spec = RequestSpec::get(&plan.request_url)
+            .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
+            .with_if_range(plan.if_range.clone())
+            .with_family_route(plan.route.clone());
 
-        // Periodically flush buffer down to disk so resume milestones advance safely
-        // without incurring disk flush overhead on every chunk.
-        if buffered_bytes >= max_unflushed_bytes {
+        // Revocation (pause/cancel/remove/shutdown) must not wait for connect or
+        // response headers. Dropping an unopened request touches no file.
+        let mut opened = tokio::select! {
+            biased;
+            _ = token.cancelled() => return Ok(()),
+            opened = ctx.state.net.open_observed(
+                &spec,
+                plan.pref,
+                &cell.lanes,
+                cell.id,
+                ctx.generation,
+                index,
+                initial_budget.is_some(),
+            ) => opened?,
+        };
+        let active_request = ActiveRequest::new(&cell);
+
+        if !crate::net::content_coding_is_identity(
+            crate::net::content_encoding(&opened.headers).as_deref(),
+        ) {
+            opened.body.end_network();
+            return Err(Error::UnsupportedCoding);
+        }
+        if opened.is_range_not_satisfiable() {
+            let class = classify_416(
+                usable_416_total(&opened),
+                cell.record.read().representation_bound.as_ref(),
+                done,
+                length,
+                plan_bound_matches(&cell, &plan),
+            );
+            opened.body.end_network();
+            // 416 never adds coverage and never calls `mark_finished`.
+            return match class {
+                RangeClass::Mismatch => Err(Error::RemoteChanged),
+                RangeClass::NotSatisfiable => Err(Error::RangeNotSatisfiable),
+            };
+        }
+        if !opened.is_success() {
+            return Err(Error::HttpStatus {
+                status: opened.status,
+                url: plan.request_url.clone(),
+            });
+        }
+        let response_length = validate_response(&opened, &plan, offset, end)?;
+        confirm_segment_representation(&ctx, &cell, &mut plan, &opened)?;
+
+        // Record which transport is actually delivering this task's bytes.
+        {
+            let mut record = cell.record.write();
+            record.transport_summary.observe(opened.transport);
+            record.transport = record.transport_summary.legacy();
+        }
+
+        let _path_use = plan.route.as_ref().and_then(|route| {
+            cell.lanes.admit_path(
+                ctx.generation,
+                route.family,
+                plan.allocation_epoch,
+                opened.transport,
+                &opened.final_url,
+                opened.remote_addr,
+            )
+        });
+
+        let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
+        // Flushed means the OS has accepted the write, not power-loss durability.
+        let mut flushed: u64 = done;
+        let mut buffered_bytes: usize = 0;
+        // EOF is the network terminal. Cancel is too, but it must not be mistaken
+        // for a body the caller still has to flush before dropping in-use.
+        let mut network_eof = false;
+        let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
+
+        // B3 (DEC5): `None` runs the original raw read loop with no service
+        // interaction. The only hot-path addition is the policy-presence branch.
+        // Re-evaluate after the response arrives: the policy may have changed
+        // during open, and a family route planned earlier may still be guarded.
+        // The loop below reopens that actual guarded response before attaching.
+        let mut budgeted: Option<BudgetedPayload> = None;
+
+        loop {
+            if token.is_cancelled() {
+                break;
+            }
+            if budgeted.is_none() {
+                if let Some(next) = applicable_budget(&ctx, &cell) {
+                    if opened.h12_read_timeout {
+                        // This response was opened before the cap appeared. Its
+                        // reqwest read guard would count the first credit wait as
+                        // silence, so let the existing segment supervisor reopen
+                        // from the committed offset on the unguarded client.
+                        opened.body.end_network();
+                        return Err(Error::BudgetClientReopen);
+                    }
+                    budgeted = Some(BudgetedPayload::new(next));
+                }
+            }
+            // Only the network read races revocation (F1). File writes below are
+            // never raced or dropped mid-flight: a write that was submitted is
+            // awaited to completion, so draining a revoked run leaves no unknown
+            // write behind it.
+            let mut bypass = false;
+            let chunk = match budgeted.as_mut() {
+                None => tokio::select! {
+                    biased;
+                    _ = token.cancelled() => break,
+                    chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
+                        .map_err(|_| Error::Stall {
+                            secs: stall.as_secs(),
+                        })??,
+                },
+                Some(payload) => {
+                    let out = payload.next(&mut opened.body, &token, stall).await?;
+                    if payload.revoked {
+                        break;
+                    }
+                    // Pending bytes are drained above; from here the raw loop runs.
+                    bypass = !ctx.state.budget.is_active();
+                    out
+                }
+            };
+            if bypass {
+                budgeted = None;
+            }
+            let Some(chunk) = chunk else {
+                network_eof = true;
+                break;
+            };
+            if chunk.is_empty() {
+                continue;
+            }
+
+            // Validate chunk against expected length if known.
+            let received = flushed - done + buffered_bytes as u64;
+            if response_length.is_some_and(|len| chunk.len() as u64 > len.saturating_sub(received))
+            {
+                return Err(Error::InvalidResponse(
+                    "body exceeds the declared response range".into(),
+                ));
+            }
+            let to_write = &chunk[..];
+
+            if to_write.is_empty() {
+                break;
+            }
+
+            // Narrow defense: a superseded run writes no further bytes. Overlap is
+            // already excluded by drain-before-regrant (`running`).
+            cell.fence(ctx.generation)?;
+            if let Some(gate) = cell
+                .proof_gate(crate::engine::proof::ProofPoint::BeforeWrite)
+                .filter(|g| g.segment.is_none_or(|s| s == index))
+            {
+                gate.wait_async(to_write.len() as u64).await;
+                if token.is_cancelled() {
+                    return Ok(());
+                }
+            }
+            cell.fence(ctx.generation)?;
+            cell.allocation_fence(index, plan.allocation_epoch)?;
+            file.write_all(to_write)
+                .await
+                .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+
+            buffered_bytes += to_write.len();
+            // Update live UI counter immediately so user sees real-time reception speed.
+            cell.received
+                .fetch_add(to_write.len() as u64, Ordering::Relaxed);
+
+            // Periodically flush buffer down to disk so resume milestones advance safely
+            // without incurring disk flush overhead on every chunk.
+            if buffered_bytes >= max_unflushed_bytes {
+                file.flush_out()
+                    .await
+                    .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+                flushed += buffered_bytes as u64;
+                buffered_bytes = 0;
+                note_flushed_progress(&ctx, &cell, index, flushed, length, plan.allocation_epoch)?;
+            }
+        }
+
+        // Network terminal is this drop, not the tail flush below and not the
+        // `ActiveRequest` guard, which stays alive across that flush. Cancel
+        // takes the same drop, so in-use does not wait out `stall` or the write.
+        opened.body.end_network();
+        if let Some(gate) = cell
+            .proof_gate(crate::engine::proof::ProofPoint::AfterBodyBeforeFlush)
+            .filter(|g| g.segment.is_none_or(|s| s == index))
+        {
+            gate.wait_async(flushed + buffered_bytes as u64).await;
+        }
+        if network_eof && !token.is_cancelled() {
+            if let Some(gate) = ctx.state.net.tail_flush_gate() {
+                tokio::select! {
+                    biased;
+                    _ = token.cancelled() => {}
+                    _ = gate.wait_for_release() => {}
+                }
+            }
+        }
+
+        // Flush any remaining buffered data before exiting the transfer loop.
+        if buffered_bytes > 0 {
             file.flush_out()
                 .await
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
             flushed += buffered_bytes as u64;
-            buffered_bytes = 0;
             note_flushed_progress(&ctx, &cell, index, flushed, length, plan.allocation_epoch)?;
         }
-    }
 
-    // Network terminal is this drop, not the tail flush below and not the
-    // `ActiveRequest` guard, which stays alive across that flush. Cancel
-    // takes the same drop, so in-use does not wait out `stall` or the write.
-    opened.body.end_network();
-    if let Some(gate) = cell.proof_gate(crate::engine::proof::ProofPoint::AfterBodyBeforeFlush)
-        .filter(|g| g.segment.is_none_or(|s| s == index)) {
-        gate.wait_async(flushed + buffered_bytes as u64).await;
-    }
-    if network_eof && !token.is_cancelled() {
-        if let Some(gate) = ctx.state.net.tail_flush_gate() {
-            tokio::select! {
-                biased;
-                _ = token.cancelled() => {}
-                _ = gate.wait_for_release() => {}
+        // The outer owner drains this handle on every exit, including network errors.
+        // Already ended on EOF and on cancel. A path that left the body open
+        // still ends it before `ActiveRequest` drops.
+        opened.body.end_network();
+        drop(active_request);
+
+        if token.is_cancelled() {
+            return Ok(());
+        }
+
+        if response_length.is_some_and(|len| flushed - done != len) {
+            return Err(Error::Other(format!(
+                "segment {index} response ended early"
+            )));
+        }
+
+        if !bound_still_current(&cell, &plan) {
+            return Err(Error::RemoteChanged);
+        }
+        match length {
+            Some(len) if flushed == len => {
+                mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
+            }
+            Some(len) if flushed < len => Err(Error::Other(format!(
+                "segment {index} ended early ({flushed} of {len} bytes)",
+            ))),
+            Some(len) => Err(Error::Other(format!(
+                "segment {index} exceeded planned length ({flushed} of {len} bytes)",
+            ))),
+            None => {
+                // Open-ended: the server closed the stream, so this is the whole file.
+                mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
             }
         }
     }
-
-    // Flush any remaining buffered data before exiting the transfer loop.
-    if buffered_bytes > 0 {
-        file.flush_out()
-            .await
-            .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-        flushed += buffered_bytes as u64;
-        note_flushed_progress(&ctx, &cell, index, flushed, length, plan.allocation_epoch)?;
-    }
-
-    // The outer owner drains this handle on every exit, including network errors.
-    // Already ended on EOF and on cancel. A path that left the body open
-    // still ends it before `ActiveRequest` drops.
-    opened.body.end_network();
-    drop(active_request);
-
-    if token.is_cancelled() {
-        return Ok(());
-    }
-
-    if response_length.is_some_and(|len| flushed - done != len) {
-        return Err(Error::Other(format!(
-            "segment {index} response ended early"
-        )));
-    }
-
-    if !bound_still_current(&cell, &plan) {
-        return Err(Error::RemoteChanged);
-    }
-    match length {
-        Some(len) if flushed == len => mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch),
-        Some(len) if flushed < len => Err(Error::Other(format!(
-            "segment {index} ended early ({flushed} of {len} bytes)",
-        ))),
-        Some(len) => Err(Error::Other(format!(
-            "segment {index} exceeded planned length ({flushed} of {len} bytes)",
-        ))),
-        None => {
-            // Open-ended: the server closed the stream, so this is the whole file.
-            mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
-        }
-    }
-    }.await;
+    .await;
     // Complete even already-submitted Tokio file operations on every exit.
     // A joined failed worker must leave no write racing its replacement.
     file.drain()
