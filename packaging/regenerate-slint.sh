@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -p udm-gui --features slint-compile
+cargo build --locked -p udm-gui --features slint-compile
 
 OUT=$(find target -path '*build/udm-gui-*/out/app.rs' -newer crates/gui/ui/app.slint | head -1)
 if [ -z "$OUT" ]; then

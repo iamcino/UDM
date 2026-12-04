@@ -501,10 +501,8 @@ async fn cmd_probe(cli: &Cli, args: ProbeArgs) -> Result<ExitCode> {
                     println!("    {k}: {v}");
                 }
             }
-            let planned = info.planned_segment_count(
-                settings.segments_per_task,
-                settings.min_segment_bytes,
-            );
+            let planned =
+                info.planned_segment_count(settings.segments_per_task, settings.min_segment_bytes);
             println!(
                 "  segmented resume:  {}",
                 if planned > 1 {

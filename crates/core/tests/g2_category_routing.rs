@@ -104,7 +104,7 @@ fn serve(payload: Vec<u8>, cd_filename: Option<String>, requests: usize) -> u16 
 }
 
 fn wait_terminal(engine: &Engine, id: u64) -> usagi::TaskSnapshot {
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
     let mut events = String::new();
     loop {
         for ev in engine.drain_events(64) {
@@ -131,7 +131,7 @@ fn retry_and_wait(engine: &Engine, id: u64) -> usagi::TaskSnapshot {
     // too quickly to observe a non-terminal state by polling.
     while !engine.drain_events(256).is_empty() {}
     engine.retry(id).unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
         if engine.drain_events(256).iter().any(|event| {
             matches!(
@@ -239,7 +239,16 @@ fn settings_change_after_enqueue_does_not_reroute() {
         },
     ]);
     engine.update_settings(settings).unwrap();
-    thread::sleep(Duration::from_millis(300));
+    // Wait for the supervisor to apply the settings instead of sleeping:
+    // under load a fixed sleep can expire before the command is processed.
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    while engine.settings().auto_categorize {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "settings change was not applied"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
     engine.resume(id).unwrap();
     let task = wait_terminal(&engine, id);
     assert_eq!(task.state, TaskState::Completed, "error: {:?}", task.error);
@@ -255,7 +264,7 @@ fn settings_change_after_enqueue_does_not_reroute() {
 
 /// Poll until `cond` holds for the task snapshot (or panic at the deadline).
 fn wait_until(engine: &Engine, id: u64, what: &str, cond: impl Fn(&usagi::TaskSnapshot) -> bool) {
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
         engine.drain_events(64);
         let task = engine.task(id).unwrap();
@@ -351,11 +360,31 @@ fn cancel_does_not_clear_a_locked_route() {
         t.state == TaskState::Downloading
     });
     engine.cancel(id).unwrap();
-    wait_until(&engine, id, "canceled state", |t| {
-        t.state == TaskState::Canceled
-    });
-    // Let the worker's stop handler run its final persist.
-    thread::sleep(Duration::from_millis(500));
+    // The supervisor's cancel and the worker's stop handler EACH persist and
+    // then emit TaskStateChanged{Canceled}. Waiting for the second event
+    // proves the stop handler's final write (the one that used to reset the
+    // route) has landed; a fixed settle sleep can expire before it under load.
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let mut cancel_events = 0;
+    loop {
+        for event in engine.drain_events(256) {
+            if matches!(
+                event,
+                usagi::Event::TaskStateChanged { id: event_id, state: TaskState::Canceled }
+                    if event_id == id
+            ) {
+                cancel_events += 1;
+            }
+        }
+        if engine.task(id).unwrap().state == TaskState::Canceled && cancel_events >= 2 {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "stop handler did not publish its final persist; events={cancel_events}"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
     let stored = engine.store().get_task(id).unwrap().unwrap();
     assert_eq!(stored.state, TaskState::Canceled);
     assert!(

@@ -45,7 +45,9 @@ impl GatedOrigin {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         listener.set_nonblocking(true).unwrap();
-        let gates: Vec<_> = (0..lanes).map(|_| Arc::new(AtomicBool::new(false))).collect();
+        let gates: Vec<_> = (0..lanes)
+            .map(|_| Arc::new(AtomicBool::new(false)))
+            .collect();
         let gets: Vec<_> = (0..lanes).map(|_| Arc::new(AtomicUsize::new(0))).collect();
         let stop = Arc::new(AtomicBool::new(false));
         let (g, c, s) = (gates.clone(), gets.clone(), stop.clone());
@@ -63,7 +65,11 @@ impl GatedOrigin {
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(2));
                 }
-                Err(_) => return,
+                // A transient accept error (e.g. WSAECONNRESET from a pending
+                // connection reset under load) must not kill the origin.
+                Err(_) => {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
             }
         });
         Self {
@@ -110,7 +116,7 @@ fn serve(
     gets: &[Arc<AtomicUsize>],
     stop: &AtomicBool,
 ) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_read_timeout(Some(Duration::from_secs(120)))?;
     stream.set_nodelay(true).ok();
     let mut buf = Vec::new();
     let mut byte = [0u8; 1];
@@ -173,7 +179,7 @@ fn serve(
     }
     if gated {
         gets[lane].fetch_add(1, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let deadline = Instant::now() + Duration::from_secs(300);
         while !gates[lane].load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
             if Instant::now() > deadline {
                 return Ok(());
@@ -198,9 +204,16 @@ fn engine(root: &Path, cap: u32) -> Engine {
         min_segment_bytes: 65_536,
         write_buffer_bytes: 16_384,
         // Gates hold bodies open on purpose; this is not a stall test.
-        stall_timeout_secs: 60,
-        max_retries: 0,
-        persist_interval_ms: 200,
+        // Under parallel test load the wall-clock guards must outlast CPU
+        // starvation, and a slower flush cadence keeps fsync pressure off
+        // the supervisor. No assertion here depends on either value.
+        stall_timeout_secs: 300,
+        connect_timeout_secs: 120,
+        // A transient connect reset on the gated origin (GET dies before
+        // request delivery) must not terminally fail a task whose admission
+        // is under characterization; segment retry keeps it running.
+        max_retries: 2,
+        persist_interval_ms: 1000,
         verify_checksums: false,
         max_concurrent_tasks: cap,
         default_download_dir: root.join("downloads").to_string_lossy().into_owned(),
@@ -209,12 +222,16 @@ fn engine(root: &Path, cap: u32) -> Engine {
     EngineBuilder::new()
         .paths(paths(root))
         .settings(s)
+        // Eight concurrent test engines each defaulting to one worker per
+        // core oversubscribe the box; two workers per engine are plenty for
+        // a single gated transfer.
+        .worker_threads(2)
         .build()
         .unwrap()
 }
 
 async fn until<F: Fn() -> bool>(what: &str, f: F) {
-    let deadline = Instant::now() + Duration::from_secs(30);
+    let deadline = Instant::now() + Duration::from_secs(120);
     while !f() {
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
         tokio::time::sleep(Duration::from_millis(20)).await;
@@ -234,7 +251,12 @@ fn running(e: &Engine, ids: &[u64]) -> Vec<u64> {
         .copied()
         .filter(|id| {
             e.task(*id)
-                .map(|t| matches!(t.state, TaskState::Probing | TaskState::Downloading | TaskState::Verifying))
+                .map(|t| {
+                    matches!(
+                        t.state,
+                        TaskState::Probing | TaskState::Downloading | TaskState::Verifying
+                    )
+                })
                 .unwrap_or(false)
         })
         .collect()
@@ -283,7 +305,10 @@ async fn a_freed_slot_goes_to_the_oldest_queued_task_not_the_oldest_resume() {
     let e = engine(dir.path(), 1);
     let ids: Vec<u64> = (0..4).map(|i| add_paused(&e, &origin, i)).collect();
     e.resume(ids[0]).unwrap();
-    until("holder claims the only slot", || running(&e, &ids) == vec![ids[0]]).await;
+    until("holder claims the only slot", || {
+        running(&e, &ids) == vec![ids[0]]
+    })
+    .await;
     for id in ids[1..].iter().rev() {
         e.resume(*id).unwrap();
     }
@@ -294,7 +319,11 @@ async fn a_freed_slot_goes_to_the_oldest_queued_task_not_the_oldest_resume() {
     })
     .await;
     let order = drain_one_at_a_time(&e, &origin, &ids).await;
-    assert_eq!(order, vec![0, 1, 2, 3], "waiters must be admitted oldest-add first");
+    assert_eq!(
+        order,
+        vec![0, 1, 2, 3],
+        "waiters must be admitted oldest-add first"
+    );
     settled(&e, &ids).await;
     e.shutdown();
 }
@@ -304,7 +333,10 @@ async fn a_freed_slot_goes_to_the_oldest_queued_task_not_the_oldest_resume() {
 async fn drain_one_at_a_time(e: &Engine, origin: &GatedOrigin, ids: &[u64]) -> Vec<usize> {
     let mut order = Vec::new();
     for _ in 0..ids.len() {
-        until("some lane holds the only slot", || running(e, ids).len() == 1).await;
+        until("some lane holds the only slot", || {
+            running(e, ids).len() == 1
+        })
+        .await;
         let id = running(e, ids)[0];
         let lane = ids.iter().position(|x| *x == id).unwrap();
         order.push(lane);
@@ -343,7 +375,9 @@ async fn raising_the_cap_admits_queued_tasks_without_a_resume() {
     until("cap raise admits the rest", || running(&e, &ids).len() == 3).await;
     origin.release_all();
     settled(&e, &ids).await;
-    assert!(ids.iter().all(|id| e.task(*id).unwrap().state == TaskState::Completed));
+    assert!(ids
+        .iter()
+        .all(|id| e.task(*id).unwrap().state == TaskState::Completed));
     e.shutdown();
 }
 
@@ -362,7 +396,10 @@ async fn lowering_the_cap_does_not_preempt_running_tasks() {
     let mut s = e.settings();
     s.max_concurrent_tasks = 1;
     e.update_settings(s).unwrap();
-    until("cap setting applied", || e.settings().max_concurrent_tasks == 1).await;
+    until("cap setting applied", || {
+        e.settings().max_concurrent_tasks == 1
+    })
+    .await;
     tokio::time::sleep(Duration::from_millis(600)).await;
     assert_eq!(running(&e, &ids).len(), 3, "a cap drop must not preempt");
     assert_eq!(e.task(ids[3]).unwrap().state, TaskState::Queued);
@@ -382,7 +419,10 @@ async fn pausing_a_running_task_frees_its_slot_for_the_next_queued_task() {
     let second = add_paused(&e, &origin, 1);
     e.resume(first).unwrap();
     e.resume(second).unwrap();
-    until("first holds the slot", || running(&e, &[first, second]) == vec![first]).await;
+    until("first holds the slot", || {
+        running(&e, &[first, second]) == vec![first]
+    })
+    .await;
     assert_eq!(e.task(second).unwrap().state, TaskState::Queued);
     e.pause(first).unwrap();
     until("pause publishes Paused", || {
@@ -393,7 +433,11 @@ async fn pausing_a_running_task_frees_its_slot_for_the_next_queued_task() {
         running(&e, &[first, second]) == vec![second]
     })
     .await;
-    assert_eq!(e.task(first).unwrap().state, TaskState::Paused, "a user pause is not auto-resumed");
+    assert_eq!(
+        e.task(first).unwrap().state,
+        TaskState::Paused,
+        "a user pause is not auto-resumed"
+    );
     origin.release_all();
     until("second completes", || {
         e.task(second).unwrap().state == TaskState::Completed
@@ -414,7 +458,10 @@ async fn start_paused_tasks_never_auto_admit() {
     let idle = add_paused(&e, &origin, 0);
     let active = add_paused(&e, &origin, 1);
     e.resume(active).unwrap();
-    until("active running", || running(&e, &[idle, active]) == vec![active]).await;
+    until("active running", || {
+        running(&e, &[idle, active]) == vec![active]
+    })
+    .await;
     let mut s = e.settings();
     s.max_concurrent_tasks = 8;
     e.update_settings(s).unwrap();
@@ -426,7 +473,11 @@ async fn start_paused_tasks_never_auto_admit() {
     .await;
     tokio::time::sleep(Duration::from_millis(800)).await;
     assert_eq!(e.task(idle).unwrap().state, TaskState::Paused);
-    assert_eq!(origin.gets(0), 0, "a paused task must open no transfer lane");
+    assert_eq!(
+        origin.gets(0),
+        0,
+        "a paused task must open no transfer lane"
+    );
     e.shutdown();
 }
 
@@ -473,7 +524,10 @@ async fn the_global_cap_is_clamped_to_one_through_thirty_two() {
         let mut s = e.settings();
         s.max_concurrent_tasks = ask;
         e.update_settings(s).unwrap();
-        until(&format!("cap {ask} applied"), || e.settings().max_concurrent_tasks == want).await;
+        until(&format!("cap {ask} applied"), || {
+            e.settings().max_concurrent_tasks == want
+        })
+        .await;
         assert_eq!(e.settings().max_concurrent_tasks, want, "asked {ask}");
     }
     e.shutdown();

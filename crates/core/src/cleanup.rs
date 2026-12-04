@@ -191,7 +191,11 @@ mod tests {
         let dest = dir.path().join("downloads");
         std::fs::create_dir_all(&dest).unwrap();
         completed(&store, 1, &dest);
-        let outcome = startup_reconcile_with_budget(&store, Duration::from_millis(200)).unwrap();
+        // Under parallel unit-test load a 200ms wall-clock budget can expire
+        // before the probe observation lands and the row is removed; a budget
+        // that cannot expire under load drops the timing assumption while the
+        // assertions stay identical.
+        let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 1);
         assert!(store.get_task(1).unwrap().is_none());
     }
@@ -203,7 +207,11 @@ mod tests {
         std::fs::create_dir_all(&dest).unwrap();
         std::fs::write(dest.join("file.bin"), b"data").unwrap();
         completed(&store, 1, &dest);
-        let outcome = startup_reconcile_with_budget(&store, Duration::from_millis(200)).unwrap();
+        // Under parallel unit-test load a 200ms wall-clock budget can expire
+        // before the probe observation lands and the row is settled; a budget
+        // that cannot expire under load drops the timing assumption while the
+        // assertions stay identical.
+        let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 0);
         assert_eq!(
             store.get_task(1).unwrap().unwrap().state,
@@ -218,7 +226,11 @@ mod tests {
         // Do not create `dest`: its parent `downloads` is created by the
         // temporary directory itself, so availability is provable.
         completed(&store, 1, &dest);
-        let outcome = startup_reconcile_with_budget(&store, Duration::from_millis(200)).unwrap();
+        // Under parallel unit-test load a 200ms wall-clock budget can expire
+        // before the probe observation lands and the row is removed; a budget
+        // that cannot expire under load drops the timing assumption while the
+        // assertions stay identical.
+        let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 1);
     }
 
@@ -243,7 +255,11 @@ mod tests {
         store
             .save(&[record], &[(1, Vec::<SegmentState>::new())], true)
             .unwrap();
-        let outcome = startup_reconcile_with_budget(&store, Duration::from_millis(200)).unwrap();
+        // Under parallel unit-test load a 200ms wall-clock budget can expire
+        // before the probe observation lands and the row is removed; a budget
+        // that cannot expire under load drops the timing assumption while the
+        // assertions stay identical.
+        let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 1);
         assert!(
             !dest.exists(),
@@ -282,7 +298,11 @@ mod tests {
         store
             .save(&[record], &[(1, Vec::<SegmentState>::new())], true)
             .unwrap();
-        let outcome = startup_reconcile_with_budget(&store, Duration::from_millis(200)).unwrap();
+        // Under parallel unit-test load a 200ms wall-clock budget can expire
+        // before the probe observation lands and the row is removed; a budget
+        // that cannot expire under load drops the timing assumption while the
+        // assertions stay identical.
+        let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 1);
         assert_eq!(store.handoff_task_id("tx-1").unwrap(), Some(1));
     }
