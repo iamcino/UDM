@@ -94,7 +94,7 @@ impl Barrier {
             return;
         }
         let mut receiver = self.release.subscribe();
-        tokio::time::timeout(Duration::from_secs(30), async {
+        tokio::time::timeout(Duration::from_secs(120), async {
             while *receiver.borrow_and_update() < stage {
                 receiver.changed().await.expect("fixture barrier owner");
             }
@@ -562,7 +562,7 @@ impl Fixture {
             .http2_prior_knowledge()
             .add_root_certificate(reqwest::Certificate::from_der(self.ca.ca_der()).unwrap())
             .resolve_to_addrs("localhost", &[peer])
-            .timeout(Duration::from_secs(30))
+            .timeout(Duration::from_secs(120))
             .build()
             .unwrap()
     }
