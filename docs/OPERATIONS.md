@@ -8,9 +8,15 @@ see [Build](BUILD.md) to produce the binaries and packages.
 
 | Form | How to run it | Default application data |
 |---|---|---|
-| Per-user installer | Run `udm-0.4.0-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\udm` and creates shortcuts. | `%LOCALAPPDATA%\udm` |
-| Portable ZIP | Extract the archive, then run `udm.exe` inside the extracted program folder with its `udm.portable` marker. | `data\` beside the executable |
-| Bare executable | Put `udm.exe` in a user-writable location and run it without a portable marker. | `%LOCALAPPDATA%\udm` |
+| Per-user installer | Run `UDM-0.4.0-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\UDM` and creates shortcuts. | `%LOCALAPPDATA%\UDM` |
+| Portable ZIP | Extract the archive, then run `UDM.exe` inside the extracted program folder with its `UDM.portable` marker. | `data\` beside the executable |
+| Bare executable | Put `UDM.exe` in a user-writable location and run it without a portable marker. | `%LOCALAPPDATA%\UDM` |
+
+Both `UDM.portable` and the older lowercase `udm.portable` marker are
+accepted. This release's portable zip still carries lowercase entry names
+(`udm.exe`, `udm-cli.exe`, `udm-host.exe`, `udm.portable`); the app renames
+the executables to caps on first start. See [Build](BUILD.md) for the
+zip-member bridge.
 
 Portable mode changes application data, not the download destination.
 Downloads normally use your Windows Downloads folder or the folder chosen
@@ -18,10 +24,10 @@ in Settings/Add Download. Partials are saved in that destination as
 `<filename>.udm.part`, not in the application's `tmp\` directory.
 
 The packages contain the GUI, the CLI and the browser host
-(`udm-host.exe` beside the app). The extension itself is still loaded
+(`UDM-host.exe` beside the app). The extension itself is still loaded
 manually; [browser setup](../extension/README.md) explains registration,
 which is done from Settings → Browser integration or with
-`udm-host --register`. The host does not launch UDM
+`UDM-host --register`. The host does not launch UDM
 when the desktop app is closed.
 
 ## Everyday desktop use
@@ -65,8 +71,8 @@ folder; Settings warns when the executable is under Temp or Downloads.
 `UDM_DATA_DIR` overrides the application data root. `UDM_PORTABLE=1` forces
 portable mode; `UDM_PORTABLE=0` selects per-user mode instead of the marker.
 `UDM_DOWNLOAD_DIR` overrides the default download destination when no
-explicit saved/task destination applies. `udm-cli --data-dir <dir>` selects
-a CLI data root. Use `udm-cli doctor` to inspect resolved paths after exiting
+explicit saved/task destination applies. `UDM-cli --data-dir <dir>` selects
+a CLI data root. Use `UDM-cli doctor` to inspect resolved paths after exiting
 the GUI.
 
 | Location | Contents |
@@ -85,10 +91,11 @@ pairing material private. URLs, filenames, paths and errors in local data
 may contain sensitive information; review them before sharing.
 
 Pre-rename `quget.portable` and `QUGET_*` environment fallbacks remain
-supported. An existing `quget` data directory is renamed to `udm` on the
-first start (the whole directory moves, update state included); when the
-rename fails the legacy directory is used for that run and the migration
-is retried on the next start. The database filename migrates
+supported. An existing `quget` data directory is renamed to `UDM` on the
+first start (the whole directory moves, update state included); a lowercase
+`udm` store from an older install is flipped to `UDM` on the first start as
+well. When the rename fails the legacy directory is used for that run and
+the migration is retried on the next start. The database filename migrates
 from `quget.redb` to `udm.redb` when possible. Check the resolved directory
 before assuming an upgrade started with an empty history.
 
@@ -122,21 +129,21 @@ using commands on the same data root. A different `--data-dir` creates a
 separate task store, not another view of the existing one.
 
 ```powershell
-udm-cli get https://example.com/file.iso --segments 8 --dir D:\Downloads
-udm-cli get https://example.com/file.iso --paused
-udm-cli probe https://example.com/file.iso --headers
-udm-cli probe https://example.com/file.iso --h3
-udm-cli import urls.txt
-udm-cli list
-udm-cli watch
-udm-cli pause 3
-udm-cli resume 3
-udm-cli cancel 3
-udm-cli retry 3
-udm-cli remove 3
-udm-cli settings --list
-udm-cli settings segments_per_task=12 max_concurrent_tasks=3
-udm-cli doctor
+UDM-cli get https://example.com/file.iso --segments 8 --dir D:\Downloads
+UDM-cli get https://example.com/file.iso --paused
+UDM-cli probe https://example.com/file.iso --headers
+UDM-cli probe https://example.com/file.iso --h3
+UDM-cli import urls.txt
+UDM-cli list
+UDM-cli watch
+UDM-cli pause 3
+UDM-cli resume 3
+UDM-cli cancel 3
+UDM-cli retry 3
+UDM-cli remove 3
+UDM-cli settings --list
+UDM-cli settings segments_per_task=12 max_concurrent_tasks=3
+UDM-cli doctor
 ```
 
 Replace example URLs and IDs with real ones. Supply an expected checksum
@@ -163,7 +170,7 @@ file exists.
 | Outcome | Status | Where the message goes |
 |---|---|---|
 | Success | 0 | stdout |
-| Top-level error, including a locked database | 1 | stderr (`udm-cli: …`) |
+| Top-level error, including a locked database | 1 | stderr (`UDM-cli: …`) |
 | `probe` failure | 2 | stdout (`probe failed: …`) |
 | `get` / `import` / `watch` task failed or canceled | 3 | Failure line on stderr for Failed; closing summary on stdout, including Canceled. |
 | Ctrl-C during a wait | 130 | stdout |
@@ -234,8 +241,8 @@ include pairing keys or private URLs.
 1. Turn off **Start with Windows** in UDM while its current executable still
    exists. This removes the per-user Run value.
 2. If registered, turn the browsers off in Settings → Browser integration,
-   or run `udm-host --unregister chrome` and/or
-   `udm-host --unregister firefox` using the registered host/data root.
+   or run `UDM-host --unregister chrome` and/or
+   `UDM-host --unregister firefox` using the registered host/data root.
    Disable or remove the extension in the browser. (You can skip this:
    the uninstaller unregisters both browsers for you.)
 3. Exit UDM and other processes using its data.

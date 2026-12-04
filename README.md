@@ -25,7 +25,7 @@ Releases: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https://
 
 ## Up and running in a minute
 
-1. **Download** `udm-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe) and run it. It installs for your Windows user only, so there is no administrator prompt.
+1. **Download** `UDM-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe) and run it. It installs for your Windows user only, so there is no administrator prompt.
 2. **Paste a link.** Copy a direct HTTP or HTTPS file link, paste it into the toolbar and press Enter.
 3. **Watch it go.** The list shows progress, speed, state and the protocol in use. Pause, resume, or open the finished file from its row.
 
@@ -34,8 +34,10 @@ That's it. Closing the window keeps UDM running in the notification area
 menu to quit. If Windows shows a warning, see
 [Windows warnings](#windows-and-antivirus-warnings).
 
-> Prefer not to install? Unzip `udm-<version>-portable.zip` into any folder you
-> can write to and run `udm.exe`. Its data stays next to the program.
+> Prefer not to install? Unzip `UDM-<version>-portable.zip` into any folder you
+> can write to and run `UDM.exe` (this release's zip still contains lowercase
+> `udm.exe`; the app renames it to caps on first start). Its data stays next to
+> the program.
 
 ## Why UDM
 
@@ -80,7 +82,7 @@ menu to quit. If Windows shows a warning, see
 
 ### Browser handoff
 
-The installer and the portable zip include `udm-host.exe` beside the app,
+The installer and the portable zip include `UDM-host.exe` beside the app,
 and the extension itself in the `extension` folder (one subfolder per
 browser, plus the Firefox build as an installable zip file); each
 release also attaches the extension on its own as
@@ -111,7 +113,7 @@ row in the **All** view.
 | To… | Do this |
 |---|---|
 | Add many links at once | **Add Download**, one link per line |
-| Check a file against the publisher's hash | **Add Download** › checksum, or `udm-cli get <url> --hash sha256:<digest>` |
+| Check a file against the publisher's hash | **Add Download** › checksum, or `UDM-cli get <url> --hash sha256:<digest>` |
 | Sort downloads into folders | Turn on category routing in settings |
 | Use a network that forces an HTTP proxy | Set the transport to **Never HTTP/3** (QUIC uses UDP and skips system proxies) |
 | Reopen the window | Double-click the tray icon |
@@ -121,33 +123,34 @@ row in the **All** view.
 
 | Mode | Application data |
 |---|---|
-| Installed, or a bare executable | `%LOCALAPPDATA%\udm` |
-| Portable (`udm.portable` beside the executable, or `UDM_PORTABLE=1`) | `data\` beside the executable |
+| Installed, or a bare executable | `%LOCALAPPDATA%\UDM` |
+| Portable (`UDM.portable` beside the executable, or `UDM_PORTABLE=1`) | `data\` beside the executable |
 | Explicit override | The directory set by `UDM_DATA_DIR` |
 
 Downloads go to the configured download folder, normally your Windows Downloads
-folder. Portable mode moves the application data, **not** your downloads. The
-database is `udm.redb`; the log is `logs\udm.log`; browser handoff keeps extra
-files under `handoff\`. A data folder left by a pre-rename install under the
-old `quget` name is renamed to `udm` automatically on the first start after
+folder. Portable mode moves the application data, **not** your downloads.
+Both `UDM.portable` and the older lowercase `udm.portable` marker are accepted.
+The database is `udm.redb`; the log is `logs\udm.log`; browser handoff keeps
+extra files under `handoff\`. A data folder left by a pre-rename install under the
+old `quget` name is renamed to `UDM` automatically on the first start after
 upgrading (everything in it moves, update state included); older environment
 names still work. See [operations and backups](docs/OPERATIONS.md) before moving data.
 
 ## Command line
 
-`udm-cli` runs the same Usagi engine without the interface:
+`UDM-cli` runs the same Usagi engine without the interface:
 
 ```powershell
-udm-cli get https://example.com/file.iso --segments 8
-udm-cli probe https://example.com/file.iso
-udm-cli import urls.txt
-udm-cli list
-udm-cli settings --list
-udm-cli settings segments_per_task=12
-udm-cli doctor
+UDM-cli get https://example.com/file.iso --segments 8
+UDM-cli probe https://example.com/file.iso
+UDM-cli import urls.txt
+UDM-cli list
+UDM-cli settings --list
+UDM-cli settings segments_per_task=12
+UDM-cli doctor
 ```
 
-Run `udm-cli --help` for commands and `udm-cli <command> --help` for options.
+Run `UDM-cli --help` for commands and `UDM-cli <command> --help` for options.
 The app and the CLI cannot open the same database at once, so exit UDM from the
 tray before using the CLI on its data.
 
@@ -155,7 +158,7 @@ tray before using the CLI on its data.
 
 - **Windows 11 x64.**
 - **No administrator rights.** The installer is per-user, under
-  `%LOCALAPPDATA%\Programs\udm`.
+  `%LOCALAPPDATA%\Programs\UDM`.
 
 ## Updates
 
@@ -170,10 +173,10 @@ is always your explicit Apply** — nothing is installed until you press it, and
 your settings, history and downloads are kept.
 
 Turn checks off with **Settings › Enable update checks**, or
-`udm-cli update checks off`. Turning checks off stops new checks from starting;
+`UDM-cli update checks off`. Turning checks off stops new checks from starting;
 a check already running finishes. No new check opens an update socket while
 checks are off. You can still install a new version over the old one yourself
-from the release pages. `udm-cli update pin` only prints the compiled publisher
+from the release pages. `UDM-cli update pin` only prints the compiled publisher
 fingerprints and uses no network. Every release also carries a
 `virustotal-<tag>.json` report (for example `virustotal-v0.1.0.json`) linking to
 the VirusTotal scan of the published installer.
@@ -212,7 +215,7 @@ your download is genuine:
 
 - **Download only** from the official release pages on [GitHub](https://github.com/iamcino/udm/releases) or [GitLab](https://gitlab.com/cino-group/udm/-/releases).
 - **Check the signature:** open PowerShell in the file's folder and run
-  `(Get-AuthenticodeSignature .\udm.exe).SignerCertificate.Thumbprint`.
+  `(Get-AuthenticodeSignature .\UDM.exe).SignerCertificate.Thumbprint`.
   It must print `9FEE47A048EB37ABD97751E89DD750F75A38C5D4`
   (the certificate is [docs/signing/UDM-codesign.cer](docs/signing/UDM-codesign.cer)).
 - **Check the hash** against `SHA256SUMS.txt` from the same release.
@@ -243,7 +246,7 @@ messaging host).
  Browser extension ── Native Messaging ──► udm-host
                                               │ per-user named pipe
                                               ▼
- udm.exe (Slint UI, tray) ───────────► Usagi engine ◄─── udm-cli.exe (when the database is free)
+ UDM.exe (Slint UI, tray) ───────────► Usagi engine ◄─── UDM-cli.exe (when the database is free)
                                               │
                          ┌────────────────────┼────────────────────┐
                          ▼                    ▼                    ▼
