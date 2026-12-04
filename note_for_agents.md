@@ -2742,3 +2742,28 @@ Clean assigned base 049e9f8 on zed/tray-popover-2027. One source writer: Zed. Ow
 Assigned base 049e9f8; popup-local TrayGlyph removed for shared @cino-ui Icon (pause/play/folder/udm-sliders/close). Shared Settings entry is udm-sliders, identical to main UI; the set has no gear entry. All prior sizes/centering/layout preserved. Regeneration PASS, GUI 203/0, native Windows x64 build PASS, generated-source check PASS. Four EN/VI 598/360 PNGs visually reviewed in C:/projects/udm-tray/renders-v3; artifacts/binary/logs in ignored udm-artifacts/tray-popover-icons-v3. Native interaction acceptance remains as previously handed off; this is a glyph-source-only revision. No merge/version bump. Next writer Garen/Darius for review. Core regression outcome and gateway delivery follow.
 
 Core follow-up: full sweep 537 passed / 2 failed / 4 ignored (B1 raising_the_cap_admits_queued_tasks_without_a_resume and a_freed_slot_goes_to_the_oldest_queued_task_not_the_oldest_resume timed out at the existing line 219). After the sweep completed, isolated entire B1 target passed 8/0 in 0.99s, exit 0. Every target has passing coverage; the full sweep is not claimed clean. Failed logs preserved. Gateway final tip report follows commit.
+
+## 2026-12-04 - Yumi CI-red P0 landed on garen/ci-red-p0
+
+State: four code commits on top of 1375e1f: c517888 harness family,
+d4562be fmt sweep, 0637cf9 --locked packaging scripts, aeee6c5
+b1_queue_live, plus a docs commit. Tree clean.
+Proof: 3 consecutive cargo test --workspace --no-default-features
+--offline --locked runs green (836/0/4 each); flake family 3 rounds x 7
+concurrent binaries 21/21 green. Logs: UDM-CIRED target/yumi-proof/
+run-{1,2,3}.log and stress-round-*.log (untracked, local only).
+Open items for the owner / next writer:
+- .github/workflows/ci.yml is not Yumi-owned; the exact --locked diff is
+  in C:/projects/udm-050/yumi-cired-report.md. Apply via the workflow
+  owner.
+- clippy: 106 pre-existing warnings workspace-wide (none new); CI has no
+  clippy gate. A cleanup package is a separate decision.
+- cargo-deny is not installed on this VM and cargo is offline-locked;
+  deny.toml unchanged and curated. Run cargo deny check bans licenses
+  sources where the tool exists.
+- b1 gated-origin transient connect resets (pre-delivery, gets=0) are
+  absorbed by max_retries 2 in b1_admission/b1_queue_live; if the family
+  flakes again, capture lane gets + task error first (mechanisms in
+  c517888/aeee6c5 commit messages).
+No merge, no version bump. Report: C:/projects/udm-050/yumi-cired-report.md.
+Gateway: YUMI-CIRED-DONE.

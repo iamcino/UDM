@@ -835,3 +835,25 @@ Final icon revision verification: complete core sweep 538/1/4; after the sweep e
 
 2026-12-04 - Zed standard-icon tray swap on zed/tray-popover-2027, clean assigned base 049e9f8. Removed popup-local TrayGlyph paths; use shared @cino-ui Icon with Icons.pause/play/folder/udm-sliders/close. The shared set has no gear entry; udm-sliders is the exact Settings icon used by the main UI. Preserve 20px glyph dimensions, centering expressions, 16px slot, button sizes, padding and all remaining layout. Standard Icon owns stroke and palette so later shared glass assets flow through. Slint regeneration PASS; GUI 203/0; Windows MSVC build PASS (PE32+ x64 checked); no-default-features generated-source check PASS. Four EN/VI 392x598 and 392x360 renders visually reviewed in C:/projects/udm-tray/renders-v3. Local ignored artifacts refreshed in udm-artifacts/tray-popover-icons-v3 with unsigned debug binary SHA256 05bb2527a62321a27c225893ebb0dfacb4a2a096690c727c882240f0f86204db. Windows MinimalSoftwareWindow and native MSVC build used; no Xvfb/Linux cross-build claimed. No engine or tests edited, no merge/version bump/release. Core regression outcome recorded below after completion.
 Core follow-up: full sweep 537 passed / 2 failed / 4 ignored (B1 raising_the_cap_admits_queued_tasks_without_a_resume and a_freed_slot_goes_to_the_oldest_queued_task_not_the_oldest_resume timed out at the existing line 219). After the sweep completed, isolated entire B1 target passed 8/0 in 0.99s, exit 0. Every target has passing coverage; the full sweep is not claimed clean. Failed logs preserved. Gateway final tip report follows commit.
+
+## 2026-12-04 - Yumi CI-red P0 continuation: flake family deflaked, proof green (garen/ci-red-p0)
+
+Continuation of the runner-timeout-killed session (35 uncommitted files).
+Reviewed the dirty tree file by file: kept the sound harness fixes, removed
+the b1 TEMP DIAGNOSTIC scaffolding, verified the other 25 files are
+rustfmt-only. Landed as four commits: c517888 (harness family, per-test
+mechanisms in the message), d4562be (rustfmt sweep), 0637cf9 (--locked in
+the three owned packaging scripts), aeee6c5 (b1_queue_live, same
+mechanisms). New diagnoses this session: b1 lowering-cap failures are
+transient connect resets before request delivery (gate gets=0, state
+Failed, never preemption) -> segment retry headroom max_retries 2;
+b1_queue_live "second queue was starved" is a Probing-in-active race
+against a fixed 700ms settle -> wait on the lane counters. No engine
+changes. Hygiene: fmt clean; clippy 0 errors / 106 pre-existing warnings
+(zero new, touched files byte-identical to rustfmt(HEAD)); cargo-deny not
+installed offline, deny.toml unchanged; .github/workflows untouched
+(proposed --locked diff in C:/projects/udm-050/yumi-cired-report.md).
+Proof: three consecutive full-workspace runs green, each 836 passed /
+0 failed / 4 ignored (718s / 622s / 616s), plus the flake family under
+parallel stress: 3 rounds x 7 concurrent binaries, 21/21 exit 0. Logs in
+target/yumi-proof/ (untracked). No merge, no version bump.
