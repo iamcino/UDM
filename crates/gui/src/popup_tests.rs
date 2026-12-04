@@ -1,0 +1,90 @@
+//! Popup rendering fixtures: real component, shared vector icons, both locales,
+//! and a constrained work area. Opt-in PNGs make visual review reproducible.
+use crate::{PopupWindow, TaskRow};
+use slint::{ComponentHandle, ModelRc, VecModel};
+
+#[test]
+fn popup_renders_live_rows_and_constrained_viewport() {
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    pop.show().unwrap();
+    for vi in [false, true] {
+        pop.set_open_label(if vi { "Mở UDM" } else { "Open UDM" }.into());
+        pop.set_quit_label(if vi { "Thoát" } else { "Quit" }.into());
+        pop.set_total_text("3 active · 12.8 MB/s".into());
+        let rows: Vec<_> = (0..5)
+            .map(|i| TaskRow {
+                id: i as f32,
+                name: [
+                    "Ubuntu 27.04 desktop.iso",
+                    "Design resources.zip",
+                    "Product walkthrough.mp4",
+                    "Archive.tar.zst",
+                    "Documentation.pdf",
+                ][i]
+                    .into(),
+                percent: 0.18 + i as f32 * 0.16,
+                speed_text: if i == 1 { "0 B/s" } else { "4.27 MB/s" }.into(),
+                eta_text: if vi { "còn 02:34" } else { "02:34 left" }.into(),
+                can_pause: i != 1,
+                can_resume: i == 1,
+                can_open_folder: true,
+                ..TaskRow::default()
+            })
+            .collect();
+        pop.set_rows(ModelRc::new(VecModel::from(rows)));
+        for (width, height) in [(392u32, 598u32), (392, 360)] {
+            pop.set_available_height(height as f32);
+            window.set_size(slint::PhysicalSize::new(width, height));
+            slint::platform::update_timers_and_animations();
+            window.request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut pixels, width as usize);
+            }));
+            // Smoke-check the actual component render. Footer reachability and
+            // scroll clipping are reviewed visually in the exported PNGs.
+            assert!(pixels.iter().filter(|p| p.b > 60).count() > 1000);
+            if let Some(dir) = std::env::var_os("UDM_TRAY_RENDER_DIR") {
+                let dir = std::path::PathBuf::from(dir);
+                std::fs::create_dir_all(&dir).unwrap();
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    dir.join(format!(
+                        "popup-{}-{height}.png",
+                        if vi { "vi" } else { "en" }
+                    )),
+                    &bytes,
+                    width,
+                    height,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn speed_refresh_keeps_the_popup_model_and_updates_the_sample() {
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    let row = TaskRow {
+        id: 42.0,
+        speed_text: "1 MB/s".into(),
+        ..TaskRow::default()
+    };
+    crate::state::set_popup_rows(&pop, vec![row.clone()]);
+    let before = pop.get_rows();
+    let next = TaskRow {
+        speed_text: "2 MB/s".into(),
+        percent: 0.5,
+        ..row
+    };
+    crate::state::set_popup_rows(&pop, vec![next]);
+    assert_eq!(before, pop.get_rows());
+    use slint::Model;
+    assert_eq!(before.row_data(0).unwrap().speed_text, "2 MB/s");
+    assert_eq!(before.row_data(0).unwrap().percent, 0.5);
+}

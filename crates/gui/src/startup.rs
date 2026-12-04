@@ -106,6 +106,78 @@ mod imp {
         }
         Ok(())
     }
+
+    /// After the startup caps rename, repoint the Run entry when it
+    /// still names the old exe path. Arguments (e.g. --minimized) are
+    /// preserved. Failures are logged and left for the next start.
+    pub fn repoint_exe(old: &std::path::Path, new: &std::path::Path) {
+        let Some(key) = open(RUN_KEY, KEY_READ | KEY_SET_VALUE) else {
+            return;
+        };
+        let name = wide(VALUE_NAME);
+        let mut len: u32 = 0;
+        let rc = unsafe {
+            RegQueryValueExW(
+                key,
+                name.as_ptr(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut len,
+            )
+        };
+        if rc != ERROR_SUCCESS || len == 0 || len % 2 != 0 {
+            unsafe { RegCloseKey(key) };
+            return;
+        }
+        let mut buf = vec![0u16; (len / 2) as usize];
+        let rc = unsafe {
+            RegQueryValueExW(
+                key,
+                name.as_ptr(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                buf.as_mut_ptr() as *mut u8,
+                &mut len,
+            )
+        };
+        if rc != ERROR_SUCCESS {
+            unsafe { RegCloseKey(key) };
+            return;
+        }
+        while buf.last() == Some(&0) {
+            buf.pop();
+        }
+        let value = String::from_utf16_lossy(&buf);
+        let Some(rest) = value.strip_prefix('"') else {
+            unsafe { RegCloseKey(key) };
+            return;
+        };
+        let Some((path, args)) = rest.split_once('"') else {
+            unsafe { RegCloseKey(key) };
+            return;
+        };
+        if !path.eq_ignore_ascii_case(&old.to_string_lossy()) {
+            unsafe { RegCloseKey(key) };
+            return;
+        }
+        let updated = format!("\"{}\"{}", new.display(), args);
+        let data = wide(&updated);
+        let rc = unsafe {
+            RegSetValueExW(
+                key,
+                name.as_ptr(),
+                0,
+                REG_SZ,
+                data.as_ptr() as *const u8,
+                (data.len() * 2) as u32,
+            )
+        };
+        unsafe { RegCloseKey(key) };
+        if rc != ERROR_SUCCESS {
+            tracing::warn!(code = rc, "cannot repoint the Run entry at the caps exe");
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -117,9 +189,11 @@ mod imp {
     pub fn sync(_enabled: bool, _start_minimized: bool) -> Result<(), String> {
         Ok(())
     }
+
+    pub fn repoint_exe(_old: &std::path::Path, _new: &std::path::Path) {}
 }
 
-pub use imp::{is_enabled, sync};
+pub use imp::{is_enabled, repoint_exe, sync};
 
 /// True when the running executable sits under the system Temp folder or
 /// the user's Downloads folder - locations that get cleaned, which would

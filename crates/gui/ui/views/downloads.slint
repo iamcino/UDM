@@ -99,6 +99,9 @@ component RowCard inherits Rectangle {
     in property <length> speed-width;
     in property <length> added-width;
     in property <length> actions-width;
+    in property <length> slot-a-width;
+    in property <length> slot-b-width;
+    in property <length> slot-x-width;
 
     property <length> name-x: 64px;
     property <length> size-x: root.name-x + root.name-width;
@@ -451,65 +454,88 @@ component RowCard inherits Rectangle {
             width: 100%;
             height: 24px;
             y: (parent.height - self.height) / 2;
-            alignment: end;
+            alignment: start;
             spacing: 4px;
             opacity: root.row-hot ? 1.0 : 0.70;
             animate opacity { duration: 120ms; }
-            open-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Open");
-                shown: root.data.can-open-file;
-                tint: Theme.accent-hi;
-                clicked => { root.open-file(root.data.id); }
+            // Fixed slots. Slot A is Open/Pause/Resume/Retry, slot B is
+            // Folder/Cancel/Dismiss, slot X is remove. One label shows
+            // per slot, so the columns line up across rows.
+            Rectangle {
+                width: root.slot-a-width;
+                height: 24px;
+                open-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Open");
+                    shown: root.data.can-open-file;
+                    tint: Theme.accent-hi;
+                    clicked => { root.open-file(root.data.id); }
+                }
+                pause-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Pause");
+                    shown: root.data.can-pause;
+                    tint: Theme.warn;
+                    clicked => { root.pause(root.data.id); }
+                }
+                resume-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Resume");
+                    shown: root.data.can-resume;
+                    tint: Theme.ok;
+                    clicked => { root.resume(root.data.id); }
+                }
+                retry-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Retry");
+                    shown: root.data.can-retry;
+                    tint: Theme.accent-hi;
+                    clicked => { root.retry(root.data.id); }
+                }
             }
-            folder-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Folder");
-                shown: root.data.can-open-folder;
-                tint: Theme.text;
-                clicked => { root.open-folder(root.data.id); }
+            Rectangle {
+                width: root.slot-b-width;
+                height: 24px;
+                folder-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Folder");
+                    shown: root.data.can-open-folder;
+                    tint: Theme.text;
+                    clicked => { root.open-folder(root.data.id); }
+                }
+                cancel-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Cancel");
+                    shown: root.data.can-cancel;
+                    tint: Theme.err;
+                    clicked => { root.cancel(root.data.id); }
+                }
+                dismiss-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: I18n.tr("Dismiss");
+                    shown: root.data.can-dismiss;
+                    tint: Theme.text;
+                    clicked => { root.dismiss(root.data.key); }
+                }
             }
-            pause-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Pause");
-                shown: root.data.can-pause;
-                tint: Theme.warn;
-                clicked => { root.pause(root.data.id); }
-            }
-            resume-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Resume");
-                shown: root.data.can-resume;
-                tint: Theme.ok;
-                clicked => { root.resume(root.data.id); }
-            }
-            retry-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Retry");
-                shown: root.data.can-retry;
-                tint: Theme.accent-hi;
-                clicked => { root.retry(root.data.id); }
-            }
-            cancel-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Cancel");
-                shown: root.data.can-cancel;
-                tint: Theme.err;
-                clicked => { root.cancel(root.data.id); }
-            }
-            remove-b := ActionButton {
-                compact: true;
-                label: "×";
-                shown: root.data.can-remove;
-                tint: Theme.err;
-                clicked => { root.remove(root.data.id); }
-            }
-            dismiss-b := ActionButton {
-                compact: true;
-                label: I18n.tr("Dismiss");
-                shown: root.data.can-dismiss;
-                tint: Theme.text;
-                clicked => { root.dismiss(root.data.key); }
+            Rectangle {
+                width: root.slot-x-width;
+                height: 24px;
+                remove-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    label: "×";
+                    shown: root.data.can-remove;
+                    tint: Theme.err;
+                    clicked => { root.remove(root.data.id); }
+                }
             }
         }
     }
@@ -559,7 +585,12 @@ export component DownloadsView inherits Rectangle {
     in property <int> speed-sort: 0;
     in property <int> added-sort: 0;
 
-    // Column widths: GUI session state. Tuned for zero horizontal overflow at standard 1040x640 window.
+    // Column widths. English naturals already sum to the 1040px viewport
+    // with the name column on its 140px floor, so they are not reduced at
+    // any width. Vietnamese size/status/actions are wider; once the name
+    // hits that floor the table used to run past scroll.visible-width and
+    // clip the actions header and the remove mark. The surplus comes out
+    // of status, down to the header label, and Added is not part of it.
     property <length> size-width: root.size-visible ? (root.size-override >= 0px ? root.size-override : (I18n.language == 1 ? 95px : 75px)) : 0px;
     // Status column: sized from hidden font-metric probes (same pattern as
     // the actions column below): the widest state label at 11px/500 in the
@@ -570,29 +601,44 @@ export component DownloadsView inherits Rectangle {
     // at every window width — owner screenshot review 2026-11-09.)
     status-m := Text { visible: false; font-size: 11px; font-weight: 500; text: I18n.language == 1 ? "Đang kết nối máy chủ" : "Contacting server"; }
     percent-m := Text { visible: false; font-size: 10px; text: "100%"; }
-    property <length> status-width: root.status-visible ? (root.status-override >= 0px ? root.status-override : max(I18n.language == 1 ? 140px : 120px,
-        status-m.preferred-width + percent-m.preferred-width + 26px)) : 0px;
+    // Header label, same 11px/600 as ColumnHeader. The fit below will not
+    // take the column narrower than this text plus the 16px inset.
+    status-h := Text { visible: false; font-size: 11px; font-weight: 600; text: I18n.tr("STATUS"); }
+    property <length> status-pref: max(I18n.language == 1 ? 140px : 120px,
+        status-m.preferred-width + percent-m.preferred-width + 26px);
+    // English floor is the natural width, so the fit is a no-op there.
+    // Vietnamese may fall to the header label plus the 16px inset.
+    property <length> status-floor: I18n.language == 1 ? status-h.preferred-width + 16px : root.status-pref;
     property <length> speed-width: root.speed-visible ? (root.speed-override >= 0px ? root.speed-override : 75px) : 0px;
-    // Added column: the timestamp is a fixed-format 16-character string
-    // ("2026-11-09 14:17") at 11px; probe it and return the slack to the
-    // Name column. Floored at 104px so the format never elides.
-    added-m := Text { visible: false; font-size: 11px; text: "2026-11-09 14:17"; }
-    property <length> added-width: root.added-visible ? (root.added-override >= 0px ? root.added-override : max(104px, added-m.preferred-width + 20px)) : 0px;
-    // Row actions column: sized from hidden 12px font-metric probes of the
-    // action labels in the current language (same pattern as the G1 toolbar
-    // budget in app.slint). A row shows at most two labelled buttons plus
-    // the x button; the widest pairs are Open+Folder (EN) and the
-    // Resume+Folder pair in VI, so the budget takes the widest labelled
-    // pair + the x button (12px label + 12px compact padding), 2 x 4px
-    // spacing and the row's 16px inner inset. Floored at the previous fixed
-    // widths so short labels never shrink the column. (Fixed widths elided
-    // the labels: "O.../Fol..." in EN, found by pixel QA 2026-11-07.)
+    // Added column: fixed-format "YYYY-MM-DD HH:MM" at 11px. The probe uses
+    // wide digits (4 and 8); a string of narrow 1s fitted the old column
+    // and then a later clock ellipsized. Not given back to the actions fit.
+    added-m := Text { visible: false; font-size: 11px; text: "2024-10-28 23:48"; }
+    property <length> added-width: root.added-visible ? (root.added-override >= 0px ? root.added-override : max(104px, added-m.preferred-width + 16px)) : 0px;
+    // Each slot is its widest label plus the 12px compact padding. The
+    // column is the three slots, two 4px gaps, and the row's 16px inset.
     open-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Mở" : I18n.tr("Open"); }
     folder-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Thư mục" : I18n.tr("Folder"); }
     resume-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Tiếp tục" : I18n.tr("Resume"); }
+    pause-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Pause"); }
+    cancel-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Cancel"); }
+    retry-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Retry"); }
+    dismiss-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Dismiss"); }
+    x-m := Text { visible: false; font-size: 12px; font-weight: 600; text: "×"; }
+    property <length> slot-a-width: max(max(open-m.preferred-width, pause-m.preferred-width),
+        max(resume-m.preferred-width, retry-m.preferred-width)) + 12px;
+    property <length> slot-b-width: max(max(folder-m.preferred-width, cancel-m.preferred-width),
+        dismiss-m.preferred-width) + 12px;
+    property <length> slot-x-width: x-m.preferred-width + 12px;
     property <length> actions-width: max(I18n.language == 1 ? 190px : 165px,
-        max(open-m.preferred-width, resume-m.preferred-width) + folder-m.preferred-width + 62px);
-    property <length> name-width: root.name-visible ? (root.name-override >= 0px ? root.name-override : max(140px, root.width - 2 * Theme.pad - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width)) : 0px;
+        root.slot-a-width + root.slot-b-width + root.slot-x-width + 24px);
+    // How far the natural columns, with the name on its 140px floor, stick
+    // out past the scroll viewport. A user-resized status column is already
+    // final and is not asked to give width back.
+    property <length> status-basis: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : root.status-pref;
+    property <length> column-overflow: 64px + (root.name-visible ? 140px : 0px) + root.size-width + root.status-basis + root.speed-width + root.added-width + root.actions-width - scroll.visible-width;
+    property <length> status-width: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : max(root.status-floor, root.status-pref - max(0px, root.column-overflow));
+    property <length> name-width: root.name-visible ? (root.name-override >= 0px ? root.name-override : max(140px, scroll.visible-width - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width)) : 0px;
 
     // Shared column coordinate offsets: mathematically guarantees header and rows never drift.
     property <length> name-x: 64px;
@@ -777,6 +823,9 @@ export component DownloadsView inherits Rectangle {
                     speed-width: root.speed-width;
                     added-width: root.added-width;
                     actions-width: root.actions-width;
+                    slot-a-width: root.slot-a-width;
+                    slot-b-width: root.slot-b-width;
+                    slot-x-width: root.slot-x-width;
                     pause(id) => { root.pause(id); }
                     resume(id) => { root.resume(id); }
                     cancel(id) => { root.cancel(id); }

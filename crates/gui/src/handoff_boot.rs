@@ -6,7 +6,7 @@
 //!   closed), so fresh configs default to it; an explicitly stored
 //!   `None` means fully inert;
 //! * at least one browser caller is registered
-//!   (`<data>/handoff/callers.json`, written by `udm-host --register`).
+//!   (`<data>/handoff/callers.json`, written by `UDM-host --register`).
 //!
 //! Any failure is logged and the app runs normally without handoff.
 

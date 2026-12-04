@@ -23,7 +23,7 @@
 //! is per-user, or in `data/` beside the
 //! executable in portable mode; downloads have their own destination.
 //! Panic diagnostics stay in the local log. See `docs/PRIVACY.md` and
-//! `docs/OPERATIONS.md` in the repository. `udm-cli` is the standalone
+//! `docs/OPERATIONS.md` in the repository. `UDM-cli` is the standalone
 //! headless front-end, not a remote controller for this process.
 
 // Hide the console window on release builds for Windows.
@@ -44,6 +44,8 @@ mod handoff_boot;
 mod handoff_dialog;
 mod i18n;
 mod parity;
+#[cfg(test)]
+mod popup_tests;
 mod quick_add;
 mod startup;
 mod state;
@@ -62,13 +64,13 @@ fn main() {
     let paths = match Paths::discover() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("udm: cannot work out where to store data: {e}");
+            eprintln!("UDM: cannot work out where to store data: {e}");
             std::process::exit(1);
         }
     };
     if let Err(e) = paths.ensure_dirs() {
         eprintln!(
-            "udm: cannot create data directories at {}: {e}",
+            "UDM: cannot create data directories at {}: {e}",
             paths.root.display()
         );
         std::process::exit(1);
@@ -87,6 +89,15 @@ fn main() {
         portable = paths.portable,
         "udm starting"
     );
+
+    // 0.5.0 caps branding: a bridge install (lowercase exe names from
+    // the portable zip) renames itself to caps before anything records
+    // exe paths. Non-fatal; a failed rename retries on the next start.
+    #[cfg(windows)]
+    let renamed_running_exe = paths
+        .exe_dir
+        .as_deref()
+        .and_then(usagi::caps::ensure_caps_exe_names);
 
     // Updater startup: a previous apply left `.old` backups, and may
     // have left stale Firefox archives. Remove them on a background
@@ -108,14 +119,14 @@ fn main() {
         Err(usagi::error::Error::DatabaseLocked(p)) => {
             tracing::error!(path = %p.display(), "another udm instance holds the database");
             eprintln!(
-                "udm is already running (the database at {} is locked).",
+                "UDM is already running (the database at {} is locked).",
                 p.display()
             );
             std::process::exit(2);
         }
         Err(e) => {
             tracing::error!(error = %e, "engine failed to start");
-            eprintln!("udm: {e}");
+            eprintln!("UDM: {e}");
             std::process::exit(1);
         }
     };
@@ -127,7 +138,7 @@ fn main() {
         Ok(ui) => ui,
         Err(e) => {
             tracing::error!(error = %e, "cannot create the window");
-            eprintln!("udm: cannot create the window: {e}");
+            eprintln!("UDM: cannot create the window: {e}");
             std::process::exit(1);
         }
     };
@@ -166,6 +177,15 @@ fn main() {
     let eng = engine.clone();
     state::setup(&ui, eng, handoff, hidden, notice, layout, relaunch);
 
+    // The Run entry was just re-synced from current_exe(), which can
+    // still report the pre-rename name. Repoint it at the caps path.
+    #[cfg(windows)]
+    if let Some(new_exe) = &renamed_running_exe {
+        if startup::is_enabled() {
+            startup::repoint_exe(&new_exe.with_file_name("udm.exe"), new_exe);
+        }
+    }
+
     tracing::info!("entering event loop");
 
     // 0.2.3 U1: the app must outlive its window. Both `ui.run()` and
@@ -190,17 +210,17 @@ fn main() {
     tracing::info!("udm stopped");
 
     if let Err(e) = result {
-        eprintln!("udm: window error: {e}");
+        eprintln!("UDM: window error: {e}");
         std::process::exit(1);
     }
 
     // An explicit Apply succeeded, so start the new build now. The
-    // swap target is the install base's udm.exe. Arguments carry over
+    // swap target is the install base's UDM.exe. Arguments carry over
     // (e.g. --minimized). A failed spawn is logged; the files are
     // already swapped, so the next manual start runs the new build.
     if relaunch_after_apply.load(std::sync::atomic::Ordering::SeqCst) {
         if let Some(layout) = &update_layout {
-            let exe = layout.base().join("udm.exe");
+            let exe = layout.base().join(usagi::caps::GUI_EXE);
             let mut command = std::process::Command::new(&exe);
             command.args(std::env::args().skip(1));
             match command.spawn() {
@@ -249,7 +269,7 @@ fn init_logging(paths: &Paths) {
         }
         Err(e) => {
             eprintln!(
-                "udm: cannot open log file {}: {e}",
+                "UDM: cannot open log file {}: {e}",
                 paths.log_file.display()
             );
         }

@@ -532,6 +532,7 @@ fn s1_unsupported_bound_method_is_not_writable() {
         transport: crate::store::TransportKind::Http2,
         final_url: plan.request_url.clone(),
         body: crate::net::stack::Body::Empty,
+        h12_read_timeout: true,
     };
     assert!(matches!(
         confirm_segment_representation(&ctx_for(&engine), &cell, &mut plan, &opened),

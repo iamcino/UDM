@@ -35,3 +35,40 @@ pub(crate) fn caps_for_state(state: TaskState) -> StripCaps {
         can_copy: true,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_state_shows_one_label_per_action_slot() {
+        let states = [
+            TaskState::Queued,
+            TaskState::Probing,
+            TaskState::Downloading,
+            TaskState::Verifying,
+            TaskState::Paused,
+            TaskState::Completed,
+            TaskState::Failed,
+            TaskState::Canceled,
+        ];
+        for state in states {
+            let caps = caps_for_state(state);
+            let slot_a = [
+                caps.can_open_file,
+                caps.can_pause,
+                caps.can_resume,
+                caps.can_retry,
+            ]
+            .into_iter()
+            .filter(|on| *on)
+            .count();
+            let slot_b = [caps.can_open_folder, caps.can_cancel]
+                .into_iter()
+                .filter(|on| *on)
+                .count();
+            assert!(slot_a <= 1, "{state:?} slot A has {slot_a}");
+            assert!(slot_b <= 1, "{state:?} slot B has {slot_b}");
+        }
+    }
+}

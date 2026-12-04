@@ -189,6 +189,44 @@ pub fn filename_from_url(url: &Url) -> Option<String> {
     }
 }
 
+/// What a segment `Content-Range` total means for a plan that segmented
+/// without a strong ETag. A mismatch is never spliced into the partial:
+/// the segment fails and the task replans as one stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RangeTotalGuard {
+    Accept,
+    ReplanSingle,
+}
+
+/// `observed` is the total from `Content-Range`. It must equal the total
+/// the probe planned against.
+pub fn guard_content_range_total(probed: u64, observed: u64) -> RangeTotalGuard {
+    if observed == probed {
+        RangeTotalGuard::Accept
+    } else {
+        RangeTotalGuard::ReplanSingle
+    }
+}
+
+/// Filename after a probe. An empty name, or a name that is only the URL
+/// basename, takes a non-empty Content-Disposition hint. A name the user
+/// typed that is not that basename stays, even when a hint is present.
+/// With no hint, `current` is returned unchanged (including empty).
+pub fn resolved_filename(current: &str, url: &str, hint: Option<&str>) -> String {
+    let current = current.trim();
+    let hint = hint.map(str::trim).filter(|hint| !hint.is_empty());
+    let from_url = Url::parse(url)
+        .ok()
+        .and_then(|parsed| filename_from_url(&parsed));
+    let replace = current.is_empty() || from_url.as_deref() == Some(current);
+    if replace {
+        if let Some(hint) = hint {
+            return hint.to_string();
+        }
+    }
+    current.to_string()
+}
+
 /// Parse `Content-Disposition` (`filename=` and RFC 5987 `filename*=`).
 pub fn parse_content_disposition(value: &str) -> Option<String> {
     let mut plain: Option<String> = None;
@@ -462,6 +500,40 @@ mod tests {
             Some("naïve.txt".to_string())
         );
         assert_eq!(parse_content_disposition("inline"), None);
+        // Pixeldrain HEAD: unquoted filename, an apostrophe, no filename*.
+        assert_eq!(
+            parse_content_disposition(
+                "attachment; filename=Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv"
+            ),
+            Some("Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv".to_string())
+        );
+    }
+
+    #[test]
+    fn resolved_filename_replaces_only_the_url_basename() {
+        let url = "https://pixeldrain.com/api/file/gDHSHcqJ?download";
+        let hint = "Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv";
+        assert_eq!(resolved_filename("", url, Some(hint)), hint);
+        assert_eq!(resolved_filename("gDHSHcqJ", url, Some(hint)), hint);
+        assert_eq!(
+            resolved_filename("my-copy.mkv", url, Some(hint)),
+            "my-copy.mkv"
+        );
+        assert_eq!(resolved_filename("gDHSHcqJ", url, None), "gDHSHcqJ");
+        assert_eq!(resolved_filename("my-copy.mkv", url, None), "my-copy.mkv");
+    }
+
+    #[test]
+    fn content_range_total_mismatch_replans_single_stream() {
+        let probed = 1_685_352_960u64;
+        assert_eq!(
+            guard_content_range_total(probed, probed),
+            RangeTotalGuard::Accept
+        );
+        assert_eq!(
+            guard_content_range_total(probed, 99),
+            RangeTotalGuard::ReplanSingle
+        );
     }
 
     #[test]

@@ -46,7 +46,7 @@ maintenance can also persist while a pool is alive.
 
 The privacy claim is absence of telemetry and of any project-service traffic
 beyond the disclosed update checks, not a guarantee of zero socket handles
-whenever the queue is empty. `udm-cli doctor` itself initializes a network
+whenever the queue is empty. `UDM-cli doctor` itself initializes a network
 stack to check QUIC availability.
 
 ## Updates and the built-in updater
@@ -66,9 +66,9 @@ acceptable update is available; that is not an error.
 Three surfaces run a check, all only when update checks resolve on: the
 desktop app's automatic check (once at startup and every 6 hours while
 it runs), the graphical interface's Check for Updates button (and the
-tray menu's Check for Updates item), and `udm-cli update check`. Checks
-resolve on by default: an absent flag file means on. `udm-cli update
-checks on` writes the flag file on the install base, and `udm-cli update
+tray menu's Check for Updates item), and `UDM-cli update check`. Checks
+resolve on by default: an absent flag file means on. `UDM-cli update
+checks on` writes the flag file on the install base, and `UDM-cli update
 checks off` writes durable opt-out content to that same file rather than
 deleting it; the settings page's Enable update checks checkbox reads and
 writes the flag directly - it is not a field of the saved settings form.
@@ -77,7 +77,7 @@ running finishes, and no new check opens an update socket while checks
 are off.
 
 Applying an update is a separate, explicit action - the graphical
-interface's Apply Update button or `udm-cli update apply` - and nothing
+interface's Apply Update button or `UDM-cli update apply` - and nothing
 is installed until you invoke it. Apply downloads two files from the
 host the check selected: the portable zip and a `.sha256` sidecar next
 to it. The other host is contacted only when that pair could not both
@@ -99,7 +99,7 @@ steps aside to a `.old` sibling, the new file takes its place, and any
 failure puts the replaced files back. The graphical interface then
 relaunches into the new build; after a command-line apply, restart UDM
 yourself. At the next start, UDM deletes the `.old` backups and any
-staging remnant. `udm-cli update pin` prints the compiled signing-key
+staging remnant. `UDM-cli update pin` prints the compiled signing-key
 pin so you can compare it with the `update-pin.txt` the installer
 writes into the install directory and with the fingerprint published
 with the release; it opens no update socket. The CLI itself never
@@ -156,9 +156,9 @@ separate host log is append-only and has no size cap in this revision.
 
 ## Where application data lives
 
-- **Per-user:** `%LOCALAPPDATA%\udm` on Windows.
-- **Portable:** `data\` beside the executable when `udm.portable` exists
-  there, or `UDM_PORTABLE=1` is set.
+- **Per-user:** `%LOCALAPPDATA%\UDM` on Windows.
+- **Portable:** `data\` beside the executable when `UDM.portable` (or the
+  older lowercase `udm.portable`) exists there, or `UDM_PORTABLE=1` is set.
 - **Override:** `UDM_DATA_DIR` selects the application data root.
 
 The download destination is independent of portable mode: normally the
@@ -177,7 +177,7 @@ and recent outcomes. It has no page content script and does not copy cookies,
 authentication headers or page contents to UDM.
 
 The extension sends a GET intent containing URL, filename/size hints and the
-browser download ID to the local `udm-host` process. The host uses a paired
+browser download ID to the local `UDM-host` process. The host uses a paired
 Windows named pipe to the running UDM coordinator. The extension makes no
 external HTTP requests of its own; UDM requests the file after commitment.
 This separation means a URL that needs the browser's login session may fail
@@ -186,7 +186,7 @@ in UDM even if the browser could download it.
 Capture defaults on while the extension is enabled, subject to its toggle
 and exclusions. Host registration is a separate explicit opt-in, done from
 Settings → Browser integration (one toggle per browser, applied
-immediately, no restart) or with `udm-host --register`. Fresh UDM
+immediately, no restart) or with `UDM-host --register`. Fresh UDM
 settings carry a 60-second prepare lease, but no coordinator starts without
 registered callers; an explicitly stored `null` lease remains disabled.
 The journal preserves intents and ownership transitions locally for recovery.
@@ -233,7 +233,7 @@ There are three narrow, disclosed registry uses under the current user:
 | Integration | What it writes | How to undo it |
 |---|---|---|
 | Per-user installation | UDM uninstall metadata under HKCU, plus user shortcuts/files. | Run the uninstaller. |
-| Native Messaging host | The Chrome or Firefox HKCU host key and local registration files. | Turn the browser off in Settings → Browser integration, run `udm-host --unregister chrome` / `--unregister firefox`, or run the app uninstaller (it sweeps both browsers). |
+| Native Messaging host | The Chrome or Firefox HKCU host key and local registration files. | Turn the browser off in Settings → Browser integration, run `UDM-host --unregister chrome` / `--unregister firefox`, or run the app uninstaller (it sweeps both browsers). |
 | Start with Windows | `UDM` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing to the current executable. | Disable Start with Windows in UDM. |
 
 Startup is off by default. Once selected, the saved setting synchronizes
@@ -280,9 +280,9 @@ local endpoint, an idle pooled connection and an actual outbound request.
 
 The authenticated updater described above is built into the engine; the
 user-facing check surfaces (the desktop app's automatic startup and 6-hour
-checks, `udm-cli update checks` and `update check`, and the graphical Check
+checks, `UDM-cli update checks` and `update check`, and the graphical Check
 for Updates button) and both apply surfaces (the graphical Apply Update
-action and `udm-cli update apply`) are part of this version. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
+action and `UDM-cli update apply`) are part of this version. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
 transfers (splitting one download across address families) are
 **design-only, not built**. N2/N3 implementation remains measurement-gated.
 A future network feature needs its own documented network behaviour and a

@@ -8,6 +8,7 @@ const PENDING_KEY = "udmHandoffPending";
 document.getElementById("title").textContent = T.title;
 document.getElementById("enabledLabel").textContent = T.enabled;
 document.getElementById("recentLabel").textContent = T.recent;
+document.getElementById("clearLog").textContent = T.clear;
 document.getElementById("optionsLink").textContent = T.options;
 
 const enabledBox = document.getElementById("enabled");
@@ -71,6 +72,7 @@ async function load() {
   ul.textContent = "";
   const none = document.getElementById("none");
   none.hidden = items.length > 0;
+  document.getElementById("clearLog").hidden = items.length === 0;
   if (items.length === 0) none.textContent = T.none;
   for (const item of items) {
     const li = document.createElement("li");
@@ -93,6 +95,13 @@ enabledBox.addEventListener("change", async () => {
   const s = got[SETTINGS_KEY] || {};
   s.enabled = enabledBox.checked;
   await api.storage.local.set({ [SETTINGS_KEY]: s });
+});
+
+document.getElementById("clearLog").addEventListener("click", async () => {
+  const got = await api.storage.local.get([LOG_KEY, PENDING_KEY]);
+  const cleared = globalThis.UdmHandoff.clearAttentionState(got[PENDING_KEY], got[LOG_KEY]);
+  await api.storage.local.set({ [LOG_KEY]: cleared.log, [PENDING_KEY]: cleared.pending });
+  await load();
 });
 
 document.getElementById("optionsLink").addEventListener("click", (e) => {

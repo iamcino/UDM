@@ -22,7 +22,7 @@
   Release notes: -NotesFile, or the "## <version>" section of CHANGELOG.md (and CHANGELOG.vi.md
   when it exists).
 
-  Signing is required. udm.exe, udm-cli.exe, udm-host.exe and the installer are signed with the pinned UDM
+  Signing is required. UDM.exe, UDM-cli.exe, UDM-host.exe and the installer are signed with the pinned UDM
   certificate (docs\signing\UDM-codesign.cer) and checked against its thumbprint; the .cer and
   signature reports are published with the release. Key, first match wins:
     1. the pinned certificate in Cert:\CurrentUser\My
@@ -207,8 +207,8 @@ try {
         Remove-Item Env:\UDM_SIGN_PFX_PASSWORD -ErrorAction SilentlyContinue
     }
     $dist = Join-Path $work 'dist'
-    $setup = "udm-$version-setup.exe"
-    $zip = "udm-$version-portable.zip"
+    $setup = "UDM-$version-setup.exe"
+    $zip = "UDM-$version-portable.zip"
     $extChrome = "udm-extension-chrome-$version.zip"
     $extFirefox = "udm-extension-firefox-$version.zip"
     foreach ($f in @($setup, $zip, $extChrome, $extFirefox)) {
@@ -221,9 +221,9 @@ try {
     if ($thumb) {
         Step 'Checking signatures against the pinned certificate'
         $verify = Join-Path $work 'tools\signing\verify.ps1'
-        & $verify -Path (Join-Path $dist 'udm.exe') -ExpectedThumbprint $thumb -ProjectName UDM -JsonPath (Join-Path $out 'udm-signature.json')
-        & $verify -Path (Join-Path $dist 'udm-cli.exe') -ExpectedThumbprint $thumb -ProjectName UDM
-        & $verify -Path (Join-Path $dist 'udm-host.exe') -ExpectedThumbprint $thumb -ProjectName UDM
+        & $verify -Path (Join-Path $dist 'UDM.exe') -ExpectedThumbprint $thumb -ProjectName UDM -JsonPath (Join-Path $out 'udm-signature.json')
+        & $verify -Path (Join-Path $dist 'UDM-cli.exe') -ExpectedThumbprint $thumb -ProjectName UDM
+        & $verify -Path (Join-Path $dist 'UDM-host.exe') -ExpectedThumbprint $thumb -ProjectName UDM
         & $verify -Path (Join-Path $out $setup) -ExpectedThumbprint $thumb -ProjectName UDM -JsonPath (Join-Path $out "udm-$version-setup-signature.json")
         # the portable zip must carry the signed executables, not a stale copy
         $check = Join-Path $work 'zip-check'
@@ -233,20 +233,31 @@ try {
         }
         Copy-Item $cer $out
     }
+    # The lowercase alias zip is staged in its own subfolder: on the case-insensitive
+    # Windows disk it cannot sit next to the caps primary under a different case.
+    # The shipped 0.4.0 updater fetches udm-<v>-portable.zip, so both names must ship.
+    $aliasDir = Join-Path $out 'alias'
+    New-Item -ItemType Directory -Force $aliasDir | Out-Null
+    $aliasZip = "udm-$version-portable.zip"
+    Copy-Item (Join-Path $out $zip) (Join-Path $aliasDir $aliasZip)
     $lines = foreach ($f in @($setup, $zip, $extChrome, $extFirefox)) {
         "$((Get-FileHash (Join-Path $out $f) -Algorithm SHA256).Hash.ToLower())  $f"
     }
+    $lines += "$((Get-FileHash (Join-Path $aliasDir $aliasZip) -Algorithm SHA256).Hash.ToLower())  $aliasZip"
     [IO.File]::WriteAllText("$out\SHA256SUMS.txt", ($lines -join "`n") + "`n")
     $lines | ForEach-Object { Write-Host "  $_" }
-    # The sidecar is the final zip, after the signature check above. SHA256SUMS.txt stays
-    # the manual-download listing and does not replace this file.
+    # The sidecars are from the final zips, after the signature check above. SHA256SUMS.txt
+    # stays the manual-download listing and does not replace these files.
     . (Join-Path $PSScriptRoot 'release-sidecar.ps1')
     $sidecar = New-PortableSidecar -ZipPath (Join-Path $out $zip) -OutDir $out
     $sidecarName = Split-Path $sidecar -Leaf
     Write-Host "  $sidecarName"
+    $aliasSidecar = New-PortableSidecar -ZipPath (Join-Path $aliasDir $aliasZip) -OutDir $aliasDir
+    $aliasSidecarName = Split-Path $aliasSidecar -Leaf
+    Write-Host "  $aliasSidecarName"
 
     $notes += "`n`n---`n`nRun ``$setup`` to install for the current user (no administrator rights needed), " +
-        "or unzip ``$zip`` and run ``udm.exe`` (portable: data stays next to the program). Windows 11 x64. " +
+        "or unzip ``$zip`` and run ``UDM.exe`` (portable: data stays next to the program). Windows 11 x64. " +
         "The browser extension is inside both packages (the extension folder) and also attached below on its own (``$extChrome``, ``$extFirefox``).`n`n" +
         $(if ($thumb) {
             "Signed with the self-signed UDM code signing certificate, thumbprint ``$thumb`` (``UDM-codesign.cer`` in this release). " +
@@ -258,9 +269,10 @@ try {
     [IO.File]::WriteAllText("$out\release-notes.md", $notes, (New-Object Text.UTF8Encoding $false))
 
     $files = @(Get-ChildItem $out -File | Where-Object Name -ne 'release-notes.md' | ForEach-Object Name)
+    $aliasFiles = @(Get-ChildItem $aliasDir -File | ForEach-Object Name)
     if ($DryRun) {
         Step "Dry run: nothing uploaded"
-        $files + 'release-notes.md' | ForEach-Object { Write-Host "  $_" }
+        $files + $aliasFiles + 'release-notes.md' | ForEach-Object { Write-Host "  $_" }
         $keep = Join-Path $Repo "target\release-gitlab\out-$version"
         Remove-Item -Recurse -Force $keep -ErrorAction SilentlyContinue
         Move-Item $out $keep
@@ -270,10 +282,12 @@ try {
 
     # ------------------------------------------------------------ upload
     Step 'Uploading to the GitLab package registry'
-    # stable path for the installer only, so .../-/releases/permalink/latest/downloads/udm-setup.exe always gets the newest file.
-    # The portable zip must keep its versioned name as its direct path: the in-app updater downloads
-    # .../-/releases/v<version>/downloads/udm-<version>-portable.zip and a shortened path 404s there.
-    $stable = @{ $setup = 'udm-setup.exe' }
+    # Stable paths for the installer only: .../permalink/latest/downloads/UDM-setup.exe is
+    # primary and udm-setup.exe stays as an alias link to the same file.
+    # The portable zips keep their versioned names as direct paths: the 0.5.0 updater downloads
+    # .../-/releases/v<version>/downloads/UDM-<version>-portable.zip, the shipped 0.4.0 updater
+    # the lowercase udm-<version>-portable.zip; a shortened path 404s there.
+    $stable = @{ $setup = 'UDM-setup.exe' }
     $links = @()
     foreach ($f in $files) {
         $url = "$api/packages/generic/udm/$version/$f"
@@ -282,9 +296,19 @@ try {
         $path = if ($stable.ContainsKey($f)) { $stable[$f] } else { $f }
         $links += @{ name = $f; url = $url; direct_asset_path = "/$path"; link_type = $(if ($stable.ContainsKey($f)) { 'package' } else { 'other' }) }
     }
+    $links += @{ name = 'udm-setup.exe'; url = "$api/packages/generic/udm/$version/$setup"; direct_asset_path = '/udm-setup.exe'; link_type = 'package' }
+    foreach ($f in $aliasFiles) {
+        $url = "$api/packages/generic/udm/$version/$f"
+        Invoke-RestMethod -Method Put -Headers $headers -InFile (Join-Path $aliasDir $f) -Uri $url | Out-Null
+        Write-Host "  $f"
+        $links += @{ name = $f; url = $url; direct_asset_path = "/$f"; link_type = 'other' }
+    }
     $sideLink = $links | Where-Object { $_.name -eq $sidecarName } | Select-Object -First 1
     if (-not $sideLink) { throw "the sidecar was not added to the release" }
     Test-VersionedSidecarLink -Link $sideLink -SidecarName $sidecarName
+    $aliasSideLink = $links | Where-Object { $_.name -eq $aliasSidecarName } | Select-Object -First 1
+    if (-not $aliasSideLink) { throw "the lowercase alias sidecar was not added to the release" }
+    Test-VersionedSidecarLink -Link $aliasSideLink -SidecarName $aliasSidecarName
 
     Step "Creating release $tag"
     $body = @{
@@ -306,7 +330,7 @@ try {
     if ($stored.TrimEnd() -cne $notes.TrimEnd()) { throw 'The stored GitLab release notes differ from the composed notes (encoding corruption in the publish chain).' }
     Write-Host 'Stored notes match the composed notes exactly.'
     Write-Host "Done: $GitLab/$Project/-/releases/$tag"
-    Write-Host "Latest installer: $GitLab/$Project/-/releases/permalink/latest/downloads/udm-setup.exe"
+    Write-Host "Latest installer: $GitLab/$Project/-/releases/permalink/latest/downloads/UDM-setup.exe"
 }
 finally {
     Set-Location $Repo

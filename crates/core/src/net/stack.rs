@@ -146,6 +146,33 @@ impl ProbeInfo {
         net::headers_to_vec(&self.headers)
     }
 
+    /// How many segments a fresh plan would open for this probe.
+    ///
+    /// A strong ETag is not required. Ranges, a known total, identity
+    /// coding and a vary list that is empty or only `Accept-Encoding`
+    /// are. `requested` is the task's `segments_planned` (settings on
+    /// the first run, 1 after a Content-Range total mismatch replan).
+    /// The result is the planner's decision, not "up to N".
+    pub fn planned_segment_count(&self, requested: u32, min_segment_bytes: u64) -> u32 {
+        let Some(total) = self.size.filter(|total| *total > 0) else {
+            return 1;
+        };
+        if !self.accept_ranges {
+            return 1;
+        }
+        if !crate::net::content_coding_is_identity(
+            crate::net::content_encoding(&self.headers).as_deref(),
+        ) {
+            return 1;
+        }
+        if !crate::net::vary_allows_none_scope(crate::net::vary(&self.headers).as_deref()) {
+            return 1;
+        }
+        crate::util::plan_segments(total, requested.max(1), min_segment_bytes)
+            .len()
+            .max(1) as u32
+    }
+
     /// Strong ETag for `If-Range`, or nothing.
     ///
     /// A weak tag is not a validator this engine will send. `Last-Modified`
@@ -257,6 +284,10 @@ pub struct Opened {
     pub transport: TransportKind,
     pub final_url: String,
     pub body: Body,
+    /// True only for H1/H2 responses whose reqwest client still has its
+    /// wall-clock read guard. A budget activated on such a response must
+    /// reopen it before waiting for credit; H3 and unguarded H1/H2 are false.
+    pub(crate) h12_read_timeout: bool,
 }
 
 impl Opened {
@@ -291,6 +322,7 @@ struct Inner {
     h2_experiment: RwLock<Option<FamilyPaths>>,
     h2_experiment_task: Arc<tokio::sync::Mutex<()>>,
     http: RwLock<Http12Client>,
+    http_no_read_timeout: RwLock<Http12Client>,
     test_roots: RwLock<Vec<Vec<u8>>>,
     h3: RwLock<Option<Arc<H3Pool>>>,
     alt_svc: Arc<dyn AltSvcStore>,
@@ -366,6 +398,7 @@ impl NetStack {
     pub fn new(settings: &Settings, alt_svc: Arc<dyn AltSvcStore>) -> Result<Self> {
         let net_settings = NetSettings::from_settings(settings);
         let http = Http12Client::new(&net_settings)?;
+        let http_no_read_timeout = Http12Client::new_no_read_timeout(&net_settings)?;
         let h3 = if net_settings.http3_enabled {
             match H3Pool::new(net_settings.connect_timeout, &net_settings.user_agent) {
                 Ok(pool) => Some(Arc::new(pool)),
@@ -382,6 +415,7 @@ impl NetStack {
                 h2_experiment: RwLock::new(None),
                 h2_experiment_task: Arc::new(tokio::sync::Mutex::new(())),
                 http: RwLock::new(http),
+                http_no_read_timeout: RwLock::new(http_no_read_timeout),
                 test_roots: RwLock::new(Vec::new()),
                 h3: RwLock::new(h3),
                 alt_svc,
@@ -425,11 +459,20 @@ impl NetStack {
             .http
             .write()
             .install_extra_root_der(&settings, der)?;
+        self.inner
+            .http_no_read_timeout
+            .write()
+            .install_extra_root_der(&settings, der)?;
         *self.inner.test_roots.write() = vec![der.to_vec()];
         Ok(())
     }
 
-    pub(crate) fn family_paths(&self, url: &str, pref: TransportPref) -> Result<FamilyPaths> {
+    pub(crate) fn family_paths(
+        &self,
+        url: &str,
+        pref: TransportPref,
+        budgeted: bool,
+    ) -> Result<FamilyPaths> {
         let parsed = validate(url)?;
         let h3 = self
             .h3_target(&parsed, self.effective_pref(pref))
@@ -443,12 +486,20 @@ impl NetStack {
             FamilyRoute {
                 family: Family::V4,
                 h3,
-                client: Http12Client::family(&settings, &roots, Family::V4)?,
+                client: if budgeted {
+                    Http12Client::family_no_read_timeout(&settings, &roots, Family::V4)?
+                } else {
+                    Http12Client::family(&settings, &roots, Family::V4)?
+                },
             },
             FamilyRoute {
                 family: Family::V6,
                 h3: None,
-                client: Http12Client::family(&settings, &roots, Family::V6)?,
+                client: if budgeted {
+                    Http12Client::family_no_read_timeout(&settings, &roots, Family::V6)?
+                } else {
+                    Http12Client::family(&settings, &roots, Family::V6)?
+                },
             },
         ]))
     }
@@ -471,7 +522,7 @@ impl NetStack {
                 "H2 experiment family is immutable".into(),
             ));
         }
-        *experiment = Some(self.build_h2_experiment_paths(family)?);
+        *experiment = Some(self.build_h2_experiment_paths(family, false)?);
         Ok(())
     }
 
@@ -485,7 +536,11 @@ impl NetStack {
         Some((paths, lease))
     }
 
-    fn build_h2_experiment_paths(&self, family: Family) -> Result<FamilyPaths> {
+    pub(crate) fn build_h2_experiment_paths(
+        &self,
+        family: Family,
+        budgeted: bool,
+    ) -> Result<FamilyPaths> {
         let settings = self.settings();
         if settings.use_system_proxy || settings.http3_enabled {
             return Err(Error::Unsupported("H2 experiment settings changed".into()));
@@ -496,7 +551,11 @@ impl NetStack {
             Ok(FamilyRoute {
                 family,
                 h3: None,
-                client: Http12Client::h2_experiment(&settings, &roots, family)?,
+                client: if budgeted {
+                    Http12Client::h2_experiment_no_read_timeout(&settings, &roots, family)?
+                } else {
+                    Http12Client::h2_experiment(&settings, &roots, family)?
+                },
             })
         };
         // Two BUILDS. Cloning here would silently collapse to one session.
@@ -541,6 +600,7 @@ impl NetStack {
     pub fn update_settings(&self, settings: &Settings) -> Result<()> {
         let next = NetSettings::from_settings(settings);
         self.inner.http.write().rebuild(&next)?;
+        self.inner.http_no_read_timeout.write().rebuild(&next)?;
         self.inner.test_roots.write().clear();
         {
             let mut slot = self.inner.h3.write();
@@ -795,6 +855,7 @@ impl NetStack {
         task: u64,
         generation: u64,
         segment: usize,
+        budgeted: bool,
     ) -> Result<Opened> {
         use crate::net::lane::{OpenObservation, OpenOutcome};
         let mut attempt = table.begin(OpenObservation {
@@ -810,7 +871,7 @@ impl NetStack {
             observed_family: None,
             protocol: None,
         });
-        let result = self.open(spec, pref).await;
+        let result = self.open(spec, pref, budgeted).await;
         match &result {
             Ok(opened) => attempt.headers(opened.transport, opened.remote_addr),
             Err(error) => attempt.failed(error),
@@ -818,7 +879,12 @@ impl NetStack {
         result
     }
     /// Open a byte range for transfer.
-    pub async fn open(&self, spec: &RequestSpec, pref: TransportPref) -> Result<Opened> {
+    pub async fn open(
+        &self,
+        spec: &RequestSpec,
+        pref: TransportPref,
+        budgeted: bool,
+    ) -> Result<Opened> {
         let parsed = validate(&spec.url)?;
         if let Some(route) = &spec.family_route {
             // IPv6 dispatch never enters H3. IPv4 uses only the endpoint frozen
@@ -838,9 +904,10 @@ impl NetStack {
                     }
                 }
             }
+            let read_timeout = route.client.has_read_timeout();
             let response = route.client.send(spec).await?;
             self.learn_alt_svc_headers(response.headers(), response.url().as_str());
-            return Ok(opened_from_http12(response));
+            return Ok(opened_from_http12(response, read_timeout));
         }
         let effective = self.effective_pref(pref);
 
@@ -876,14 +943,19 @@ impl NetStack {
                 "HTTP/3-only task has no eligible QUIC endpoint".into(),
             ));
         }
-        self.open_http12(spec).await
+        self.open_http12(spec, budgeted).await
     }
 
-    async fn open_http12(&self, spec: &RequestSpec) -> Result<Opened> {
-        let client = self.inner.http.read().clone();
+    async fn open_http12(&self, spec: &RequestSpec, budgeted: bool) -> Result<Opened> {
+        let client = if budgeted {
+            self.inner.http_no_read_timeout.read().clone()
+        } else {
+            self.inner.http.read().clone()
+        };
+        let read_timeout = client.has_read_timeout();
         let response = client.send(spec).await?;
         self.learn_alt_svc_headers(response.headers(), response.url().as_str());
-        Ok(opened_from_http12(response))
+        Ok(opened_from_http12(response, read_timeout))
     }
 
     // ---------------------------------------------------------------- h3 plumbing
@@ -1017,7 +1089,7 @@ impl NetStack {
     }
 }
 
-fn opened_from_http12(response: reqwest::Response) -> Opened {
+fn opened_from_http12(response: reqwest::Response, read_timeout: bool) -> Opened {
     let remote_addr = response.remote_addr();
     let status = response.status().as_u16();
     let headers = response.headers().clone();
@@ -1035,6 +1107,7 @@ fn opened_from_http12(response: reqwest::Response) -> Opened {
         transport,
         final_url,
         body,
+        h12_read_timeout: read_timeout,
     }
 }
 
@@ -1055,6 +1128,7 @@ fn opened_from_h3(mut response: H3Response, final_url: String) -> Opened {
         transport: TransportKind::Http3,
         final_url,
         body,
+        h12_read_timeout: false,
     }
 }
 
@@ -1180,7 +1254,7 @@ mod tests {
             .put(AltSvcEntry::new("cdn.example", 443, 3600));
         *stack.inner.h3.write() = None;
         let paths = stack
-            .family_paths("https://cdn.example/f", TransportPref::Auto)
+            .family_paths("https://cdn.example/f", TransportPref::Auto, false)
             .unwrap();
         assert!(paths.0.iter().all(|route| route.h3.is_none()));
         assert_eq!(paths.0[0].family, Family::V4);
@@ -1197,5 +1271,51 @@ mod tests {
         assert_eq!(spec.if_range.as_deref(), Some("\"etag\""));
         assert_eq!(spec.extra_headers.len(), 1);
         assert_eq!(RequestSpec::head("u").method, Method::HEAD);
+    }
+
+    fn pixeldrain_probe() -> ProbeInfo {
+        ProbeInfo {
+            url: "https://pixeldrain.com/api/file/gDHSHcqJ?download".into(),
+            final_url: "https://pixeldrain.com/api/file/gDHSHcqJ?download".into(),
+            status: 200,
+            size: Some(1_685_352_960),
+            accept_ranges: true,
+            etag: None,
+            last_modified: Some("Wed, 03 Jun 2026 13:08:47 GMT".into()),
+            filename_hint: Some("Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv".into()),
+            content_type: Some("video/x-matroska".into()),
+            transport: TransportKind::Http11,
+            learned_alt_svc: None,
+            headers: HeaderMap::new(),
+        }
+    }
+
+    #[test]
+    fn pixeldrain_shape_plans_eight_without_an_etag_and_one_after_replan() {
+        let probe = pixeldrain_probe();
+        let min = 2 * 1024 * 1024;
+        assert_eq!(probe.planned_segment_count(8, min), 8);
+        // A Content-Range total mismatch spends the representation restart
+        // and stores segments_planned = 1. The next plan is one stream.
+        assert_eq!(probe.planned_segment_count(1, min), 1);
+        assert_eq!(
+            crate::util::guard_content_range_total(1_685_352_960, 99),
+            crate::util::RangeTotalGuard::ReplanSingle
+        );
+    }
+
+    #[test]
+    fn coded_or_vary_dirtied_probe_stays_one_segment() {
+        let mut probe = pixeldrain_probe();
+        probe.headers.insert(
+            http::header::CONTENT_ENCODING,
+            http::HeaderValue::from_static("gzip"),
+        );
+        assert_eq!(probe.planned_segment_count(8, 2 * 1024 * 1024), 1);
+        probe.headers.remove(http::header::CONTENT_ENCODING);
+        probe
+            .headers
+            .insert(http::header::VARY, http::HeaderValue::from_static("Cookie"));
+        assert_eq!(probe.planned_segment_count(8, 2 * 1024 * 1024), 1);
     }
 }

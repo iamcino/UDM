@@ -25,7 +25,7 @@ Phát hành: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https
 
 ## Dùng ngay trong một phút
 
-1. **Tải** `udm-<phiên bản>-setup.exe` [từ GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe) và chạy. Bộ cài chỉ cài cho tài khoản Windows của bạn nên không hỏi quyền quản trị.
+1. **Tải** `UDM-<phiên bản>-setup.exe` [từ GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe) và chạy. Bộ cài chỉ cài cho tài khoản Windows của bạn nên không hỏi quyền quản trị.
 2. **Dán liên kết.** Sao chép liên kết HTTP hoặc HTTPS trực tiếp đến tệp, dán vào thanh công cụ rồi nhấn Enter.
 3. **Theo dõi.** Danh sách hiển thị tiến độ, tốc độ, trạng thái và giao thức đang dùng. Tạm dừng, tiếp tục hoặc mở tệp đã tải xong ngay trên từng dòng.
 
@@ -33,8 +33,10 @@ Vậy là xong. Đóng cửa sổ thì UDM vẫn chạy dưới khay hệ thốn
 tác vụ) để tải tiếp; chọn **Thoát** trong menu khay để thoát hẳn. Nếu Windows
 hiện cảnh báo, xem [Cảnh báo của Windows](#cảnh-báo-của-windows-và-phần-mềm-diệt-virus).
 
-> Không muốn cài? Giải nén `udm-<phiên bản>-portable.zip` vào thư mục bất kỳ
-> bạn có quyền ghi rồi chạy `udm.exe`. Dữ liệu nằm ngay cạnh chương trình.
+> Không muốn cài? Giải nén `UDM-<phiên bản>-portable.zip` vào thư mục bất kỳ
+> bạn có quyền ghi rồi chạy `UDM.exe` (zip của bản này vẫn chứa `udm.exe` viết
+> thường; ứng dụng đổi tên thành chữ hoa ở lần chạy đầu). Dữ liệu nằm ngay cạnh
+> chương trình.
 
 ## Vì sao chọn UDM
 
@@ -77,7 +79,7 @@ hiện cảnh báo, xem [Cảnh báo của Windows](#cảnh-báo-của-windows-v
 
 ### Nhận lượt tải từ trình duyệt
 
-Bộ cài và bản portable kèm `udm-host.exe` ngay cạnh ứng dụng, và kèm cả
+Bộ cài và bản portable kèm `UDM-host.exe` ngay cạnh ứng dụng, và kèm cả
 tiện ích trong thư mục `extension` (mỗi trình duyệt một thư mục con, kèm
 bản Firefox dưới dạng tệp zip cài được); mỗi bản phát hành cũng đính kèm
 tiện ích riêng dưới dạng
@@ -107,7 +109,7 @@ với tác vụ sẽ hiện thành dòng chỉ đọc **Cần khôi phục** tro
 | Để… | Làm thế này |
 |---|---|
 | Thêm nhiều liên kết cùng lúc | **Thêm lượt tải**, mỗi dòng một liên kết |
-| Kiểm tra tệp theo mã của bên phát hành | **Thêm lượt tải** › checksum, hoặc `udm-cli get <url> --hash sha256:<digest>` |
+| Kiểm tra tệp theo mã của bên phát hành | **Thêm lượt tải** › checksum, hoặc `UDM-cli get <url> --hash sha256:<digest>` |
 | Xếp tệp vào thư mục theo loại | Bật phân loại trong cài đặt |
 | Dùng mạng bắt buộc qua HTTP proxy | Đặt truyền tải thành **Không dùng HTTP/3** (QUIC dùng UDP, không qua proxy hệ thống) |
 | Mở lại cửa sổ | Nhấp đúp biểu tượng khay |
@@ -117,31 +119,32 @@ với tác vụ sẽ hiện thành dòng chỉ đọc **Cần khôi phục** tro
 
 | Chế độ | Dữ liệu ứng dụng |
 |---|---|
-| Đã cài, hoặc chỉ chạy tệp thực thi | `%LOCALAPPDATA%\udm` |
-| Portable (`udm.portable` cạnh tệp thực thi, hoặc `UDM_PORTABLE=1`) | `data\` cạnh tệp thực thi |
+| Đã cài, hoặc chỉ chạy tệp thực thi | `%LOCALAPPDATA%\UDM` |
+| Portable (`UDM.portable` cạnh tệp thực thi, hoặc `UDM_PORTABLE=1`) | `data\` cạnh tệp thực thi |
 | Chỉ định riêng | Thư mục trong `UDM_DATA_DIR` |
 
 Tệp tải về nằm trong thư mục tải đã cấu hình, thường là Downloads của Windows.
-Portable chỉ chuyển dữ liệu ứng dụng, **không** chuyển tệp tải về. Cơ sở dữ liệu là
-`udm.redb`; log là `logs\udm.log`; chuyển tải từ trình duyệt lưu thêm tệp trong
-`handoff\`. Đường dẫn và biến môi trường `quget` cũ vẫn dùng được khi nâng cấp. Đọc
+Portable chỉ chuyển dữ liệu ứng dụng, **không** chuyển tệp tải về. Cả hai
+marker `UDM.portable` và `udm.portable` (viết thường, bản cũ) đều được chấp nhận.
+Cơ sở dữ liệu là `udm.redb`; log là `logs\udm.log`; chuyển tải từ trình duyệt
+lưu thêm tệp trong `handoff\`. Đường dẫn và biến môi trường `quget` cũ vẫn dùng được khi nâng cấp. Đọc
 [vận hành và sao lưu](docs/OPERATIONS.md) trước khi di chuyển dữ liệu.
 
 ## Dòng lệnh
 
-`udm-cli` chạy cùng engine Usagi mà không cần giao diện:
+`UDM-cli` chạy cùng engine Usagi mà không cần giao diện:
 
 ```powershell
-udm-cli get https://example.com/file.iso --segments 8
-udm-cli probe https://example.com/file.iso
-udm-cli import urls.txt
-udm-cli list
-udm-cli settings --list
-udm-cli settings segments_per_task=12
-udm-cli doctor
+UDM-cli get https://example.com/file.iso --segments 8
+UDM-cli probe https://example.com/file.iso
+UDM-cli import urls.txt
+UDM-cli list
+UDM-cli settings --list
+UDM-cli settings segments_per_task=12
+UDM-cli doctor
 ```
 
-Chạy `udm-cli --help` để xem lệnh và `udm-cli <lệnh> --help` để xem tùy chọn. Ứng
+Chạy `UDM-cli --help` để xem lệnh và `UDM-cli <lệnh> --help` để xem tùy chọn. Ứng
 dụng và CLI không mở cùng một cơ sở dữ liệu được, nên hãy thoát UDM từ khay trước
 khi dùng CLI trên dữ liệu đó.
 
@@ -149,7 +152,7 @@ khi dùng CLI trên dữ liệu đó.
 
 - **Windows 11 x64.**
 - **Không cần quyền quản trị.** Bộ cài theo từng người dùng, vào
-  `%LOCALAPPDATA%\Programs\udm`.
+  `%LOCALAPPDATA%\Programs\UDM`.
 
 ## Cập nhật
 
@@ -164,10 +167,10 @@ gửi gì thêm. Nếu bản mới hơn vượt qua xác minh, nó được lưu
 đặt gì cho tới khi bạn bấm, và cài đặt, lịch sử cùng tệp tải về vẫn được giữ.
 
 Tắt kiểm tra bằng **Cài đặt › Bật kiểm tra cập nhật**, hoặc
-`udm-cli update checks off`. Tắt kiểm tra sẽ ngăn các lần kiểm tra mới bắt đầu;
+`UDM-cli update checks off`. Tắt kiểm tra sẽ ngăn các lần kiểm tra mới bắt đầu;
 một lần kiểm tra đang chạy sẽ hoàn tất. Khi kiểm tra tắt, không lần kiểm tra mới
 nào mở socket cập nhật. Bạn vẫn có thể tự cài bản mới đè lên bản cũ từ các trang
-phát hành. `udm-cli update pin` chỉ in các fingerprint nhà phát hành đã ghim và
+phát hành. `UDM-cli update pin` chỉ in các fingerprint nhà phát hành đã ghim và
 không dùng mạng. Mỗi bản phát hành cũng kèm báo cáo `virustotal-<tag>.json` (ví dụ
 `virustotal-v0.1.0.json`) dẫn tới kết quả quét VirusTotal của bộ cài đã phát hành.
 
@@ -204,7 +207,7 @@ PC" hoặc "Unknown publisher". Bấm **More info › Run anyway**. Để chắc
 
 - **Chỉ tải** từ trang phát hành chính thức trên [GitHub](https://github.com/iamcino/udm/releases) hoặc [GitLab](https://gitlab.com/cino-group/udm/-/releases).
 - **Kiểm tra chữ ký:** mở PowerShell trong thư mục chứa tệp và chạy
-  `(Get-AuthenticodeSignature .\udm.exe).SignerCertificate.Thumbprint`.
+  `(Get-AuthenticodeSignature .\UDM.exe).SignerCertificate.Thumbprint`.
   Kết quả phải là `9FEE47A048EB37ABD97751E89DD750F75A38C5D4`
   (chứng chỉ ở [docs/signing/UDM-codesign.cer](docs/signing/UDM-codesign.cer)).
 - **Kiểm tra mã băm** với `SHA256SUMS.txt` của cùng bản phát hành.
@@ -235,7 +238,7 @@ UDM viết bằng Rust với giao diện [Slint](https://slint.dev), chia thành
  Tiện ích trình duyệt ── Native Messaging ──► udm-host
                                                  │ named pipe theo người dùng
                                                  ▼
- udm.exe (giao diện Slint, khay) ──────► Engine Usagi ◄─── udm-cli.exe (khi CSDL rảnh)
+ UDM.exe (giao diện Slint, khay) ──────► Engine Usagi ◄─── UDM-cli.exe (khi CSDL rảnh)
                                                  │
                          ┌───────────────────────┼───────────────────────┐
                          ▼                       ▼                       ▼

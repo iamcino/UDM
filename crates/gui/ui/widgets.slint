@@ -89,15 +89,16 @@ export component ProgressBar inherits Rectangle {
     in property <color> tint: Theme.accent;
     in property <bool> failed: false;
     in property <bool> done: false;
-    height: 4px;
+    in property <length> bar-height: 4px;
+    height: root.bar-height;
     background: Theme.track;
-    border-radius: 2px;
+    border-radius: root.bar-height / 2;
     clip: true;
     fill-bar := Rectangle {
         x: 0px;
         width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
         height: parent.height;
-        border-radius: 2px;
+        border-radius: root.bar-height / 2;
         background: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
         animate width { duration: 180ms; easing: ease-in-out; }
     }

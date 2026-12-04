@@ -365,13 +365,14 @@ fn download(root: &Path, url: &str, filename: &str) -> (Engine, u64) {
 }
 
 #[test]
-fn schema_version_is_four_for_the_ui_preferences_fence() {
-    // v3 was the handoff-marker fence; v4 adds ui_preferences.v1 (A3).
-    assert_eq!(SCHEMA_VERSION, 4);
+fn schema_version_is_five_for_the_managed_queue_fence() {
+    // v3 was the handoff-marker fence; v4 adds ui_preferences.v1 (A3);
+    // v5 adds queues.v1, queue_members.v1, run_ledger.v1 and speed_policies.v1.
+    assert_eq!(SCHEMA_VERSION, 5);
 }
 
 #[test]
-fn unbound_accept_ranges_plans_one_segment_and_one_worker() {
+fn unbound_accept_ranges_plans_segments_then_replans_when_ranges_are_ignored() {
     let dir = tempfile::tempdir().unwrap();
     let body = vec![0x5Au8; 8 * 64 * 1024];
     let server = spawn(move |request, stream| {
@@ -391,20 +392,31 @@ fn unbound_accept_ranges_plans_one_segment_and_one_worker() {
     let file = std::fs::read(&task.final_path).unwrap();
     assert_eq!(sha256(&file), sha256(&vec![0x5Au8; 8 * 64 * 1024]));
     let gets = gets(&server.requests());
-    assert_eq!(
-        gets.len(),
-        1,
-        "unbound Accept-Ranges started more than one worker: {gets:?}"
+    let partials = gets
+        .iter()
+        .filter(|request| {
+            !request
+                .to_ascii_lowercase()
+                .contains("range: bytes=0-524287")
+        })
+        .count();
+    assert!(
+        partials >= 2,
+        "a known total with Accept-Ranges and no ETag still plans one worker: {gets:?}"
     );
     assert!(
-        gets[0].to_ascii_lowercase().contains("range: bytes=0-"),
-        "the single worker did not cover the file from offset 0: {}",
-        gets[0]
+        gets.iter().any(|request| request
+            .to_ascii_lowercase()
+            .contains("range: bytes=0-524287")),
+        "the 200-on-range responses did not replan a single stream: {gets:?}"
     );
+    assert!(gets
+        .iter()
+        .all(|request| !request.to_ascii_lowercase().contains("if-range")));
     let stored = engine.store().get_task(id).unwrap().unwrap();
     assert!(stored.representation_bound.is_none());
     assert_eq!(stored.segments_planned, 1);
-    assert_eq!(stored.representation_restarts, 0);
+    assert_eq!(stored.representation_restarts, 1);
     engine.shutdown();
 }
 
@@ -422,17 +434,89 @@ fn weak_etag_and_last_modified_are_not_if_range() {
     assert_eq!(task.state, TaskState::Completed, "{:?}", task.error);
     assert_eq!(std::fs::read(&task.final_path).unwrap(), body);
     let gets = gets(&server.requests());
-    assert_eq!(gets.len(), 1, "{gets:?}");
-    let lower = gets[0].to_ascii_lowercase();
+    assert_eq!(gets.len(), 2, "{gets:?}");
+    for request in &gets {
+        let lower = request.to_ascii_lowercase();
+        assert!(
+            !lower.contains("if-range"),
+            "weak tag or Last-Modified was sent as If-Range: {request}"
+        );
+        assert!(!request.contains("Wed, 21 Oct 2015"));
+    }
+    let stored = engine.store().get_task(id).unwrap().unwrap();
+    assert!(stored.representation_bound.is_none());
+    assert_eq!(stored.segments_planned, 2);
+    assert_eq!(stored.representation_restarts, 0);
+    engine.shutdown();
+}
+
+/// A segment whose Content-Range total is not the probed total writes
+/// nothing and the task continues as one stream. The wrong body is 0xFF;
+/// the finished file is the probed body.
+#[test]
+fn content_range_total_mismatch_replans_one_stream_without_splicing() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = vec![0x5Au8; 2 * 64 * 1024];
+    let served = body.clone();
+    let server = spawn(move |request, stream| {
+        let length = served.len();
+        if request.starts_with("HEAD ") {
+            let bytes = reply(
+                "200 OK",
+                &format!("Accept-Ranges: bytes\r\nContent-Length: {length}"),
+                b"",
+            );
+            stream.write_all(&bytes).unwrap();
+            return;
+        }
+        let range = header(request, "range").unwrap_or("");
+        let spec = range.strip_prefix("bytes=").unwrap_or("");
+        let (start, end) = spec.split_once('-').unwrap_or(("0", ""));
+        let start: usize = start.parse().unwrap_or(0);
+        let end: usize = if end.is_empty() {
+            length - 1
+        } else {
+            end.parse().unwrap_or(length - 1)
+        };
+        let full = start == 0 && end + 1 == length;
+        let total = if full { length } else { length + 777 };
+        let slice: Vec<u8> = if full {
+            served[start..=end].to_vec()
+        } else {
+            vec![0xFF; end - start + 1]
+        };
+        let bytes = reply(
+            "206 Partial Content",
+            &format!(
+                "Accept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Length: {}",
+                slice.len()
+            ),
+            &slice,
+        );
+        stream.write_all(&bytes).unwrap();
+    });
+    let (engine, id) = download(dir.path(), &server.url("mismatch.bin"), "mismatch.bin");
+    let task = wait_terminal(&engine, id, 15);
+    assert_eq!(task.state, TaskState::Completed, "{:?}", task.error);
+    assert_eq!(std::fs::read(&task.final_path).unwrap(), body);
+    let gets = gets(&server.requests());
     assert!(
-        !lower.contains("if-range"),
-        "weak tag or Last-Modified was sent as If-Range: {}",
-        gets[0]
+        gets.iter().any(|request| {
+            let lower = request.to_ascii_lowercase();
+            lower.contains("range: bytes=0-65535") || lower.contains("range: bytes=65536-131071")
+        }),
+        "the first plan was not segmented: {gets:?}"
     );
-    assert!(!gets[0].contains("Wed, 21 Oct 2015"));
+    assert!(
+        gets.iter().any(|request| request
+            .to_ascii_lowercase()
+            .contains("range: bytes=0-131071")),
+        "the mismatch did not replan one stream: {gets:?}"
+    );
     let stored = engine.store().get_task(id).unwrap().unwrap();
     assert!(stored.representation_bound.is_none());
     assert_eq!(stored.segments_planned, 1);
+    assert_eq!(stored.representation_restarts, 1);
     engine.shutdown();
 }
 

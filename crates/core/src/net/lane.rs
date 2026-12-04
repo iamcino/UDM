@@ -312,7 +312,7 @@ mod boundary_tests {
         let table = Arc::new(LaneTable::default());
         let invalid = RequestSpec::get("not a URL");
         assert!(stack
-            .open_observed(&invalid, TransportPref::NoHttp3, &table, 1, 4, 0)
+            .open_observed(&invalid, TransportPref::NoHttp3, &table, 1, 4, 0, false)
             .await
             .is_err());
         assert_eq!(
@@ -328,7 +328,7 @@ mod boundary_tests {
         ));
         assert!(tokio::time::timeout(
             Duration::from_millis(50),
-            stack.open_observed(&pending, TransportPref::NoHttp3, &table, 1, 4, 1)
+            stack.open_observed(&pending, TransportPref::NoHttp3, &table, 1, 4, 1, false)
         )
         .await
         .is_err());

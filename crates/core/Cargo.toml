@@ -40,6 +40,8 @@ url = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+# B3 fake-clock tests only (already locked; no new dependency edge).
+tokio = { workspace = true, features = ["test-util"] }
 # I1 dev harness only. These crates are not linked into `udm` or `udm-cli`.
 # `ring` matches the process crypto provider; aws-lc-rs stays out.
 rcgen = { version = "0.13.2", default-features = false, features = ["ring"] }
