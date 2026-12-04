@@ -91,7 +91,12 @@ mod tests {
     #[test]
     fn lowercase_bridge_listing_plans_all_three() {
         assert_eq!(
-            caps_rename_plan(&list(&["udm.exe", "udm-cli.exe", "udm-host.exe", "udm.portable"])),
+            caps_rename_plan(&list(&[
+                "udm.exe",
+                "udm-cli.exe",
+                "udm-host.exe",
+                "udm.portable"
+            ])),
             vec![
                 ("udm.exe".to_string(), "UDM.exe".to_string()),
                 ("udm-cli.exe".to_string(), "UDM-cli.exe".to_string()),

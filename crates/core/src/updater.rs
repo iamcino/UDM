@@ -935,10 +935,18 @@ fn is_firefox_archive(name: &str) -> bool {
 /// the same item. Checked before anything is written, and before the swap.
 fn require_payload(members: &[ZipMember], version: &str) -> std::result::Result<(), Failure> {
     let names: Vec<&str> = members.iter().map(|member| member.name.as_str()).collect();
-    if names.iter().filter(|name| PORTABLE_MARKERS.contains(name)).count() != 1 {
+    if names
+        .iter()
+        .filter(|name| PORTABLE_MARKERS.contains(name))
+        .count()
+        != 1
+    {
         return Err(Failure::Mismatch);
     }
-    let expected = [firefox_archive_name(version), firefox_archive_name_bridge(version)];
+    let expected = [
+        firefox_archive_name(version),
+        firefox_archive_name_bridge(version),
+    ];
     let firefox: Vec<&str> = names
         .iter()
         .copied()
@@ -948,7 +956,12 @@ fn require_payload(members: &[ZipMember], version: &str) -> std::result::Result<
         return Err(Failure::Mismatch);
     }
     for (caps, bridge) in PAYLOAD_EXES.iter().zip(PAYLOAD_EXES_BRIDGE) {
-        if names.iter().filter(|name| **name == *caps || **name == bridge).count() != 1 {
+        if names
+            .iter()
+            .filter(|name| **name == *caps || **name == bridge)
+            .count()
+            != 1
+        {
             return Err(Failure::Mismatch);
         }
     }
