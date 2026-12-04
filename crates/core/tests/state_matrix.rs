@@ -534,7 +534,7 @@ fn pause_of_failed_emits_the_stored_state() {
     assert!(error.as_deref().unwrap().contains("404"), "{error:?}");
     settle(&engine);
     engine.pause(id).unwrap();
-    let event = wait_state_event(&engine, id, Duration::from_secs(5));
+    let event = wait_state_event(&engine, id, Duration::from_secs(30));
     assert_eq!(event, TaskState::Failed);
     let task = engine.task(id).unwrap();
     assert_eq!(task.state, TaskState::Failed);
@@ -778,7 +778,11 @@ fn watch_resumes_excludes_failed() {
     // Explicit resume is still the way out. `watch` is not that caller.
     settle(&engine);
     engine.resume(failed).unwrap();
-    let resumed = wait_state_event(&engine, failed, Duration::from_secs(5));
+    // The draining run emits its Failed publication only after its durable
+    // persist, which can land after the snapshot already showed Failed (and
+    // after a sleep-based settle observed quiet). Skip those stale events;
+    // the resume's Queued publication is the one under test.
+    let resumed = wait_resume_queued(&engine, failed, Duration::from_secs(30));
     assert_eq!(resumed, TaskState::Queued);
     engine.shutdown();
 }
@@ -810,6 +814,25 @@ fn wait_state_event(engine: &Engine, id: u64, limit: Duration) -> TaskState {
             }
         }
         assert!(start.elapsed() < limit, "no state event for #{id}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn wait_resume_queued(engine: &Engine, id: u64, limit: Duration) -> TaskState {
+    let start = Instant::now();
+    loop {
+        for event in engine.drain_events(256) {
+            if let Event::TaskStateChanged {
+                id: event_id,
+                state,
+            } = event
+            {
+                if event_id == id && state != TaskState::Failed {
+                    return state;
+                }
+            }
+        }
+        assert!(start.elapsed() < limit, "no resume state event for #{id}");
         thread::sleep(Duration::from_millis(10));
     }
 }

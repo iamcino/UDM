@@ -321,9 +321,24 @@ fn xdg_user_dir(_home: &Path, _key: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    // The environment is process-global: unit tests run on parallel threads,
+    // so the two discover tests must serialise their UDM_DATA_DIR /
+    // UDM_PORTABLE writes and restore whatever the caller had set.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn restore_env(key: &str, prior: Option<String>) {
+        match prior {
+            Some(value) => env::set_var(key, value),
+            None => env::remove_var(key),
+        }
+    }
+
     #[test]
     fn discover_yields_a_writable_layout() {
+        let _guard = ENV_LOCK.lock().unwrap();
         let tmp = tempfile::tempdir().unwrap();
+        let prior_data = env::var(DATA_DIR_ENV).ok();
+        let prior_portable = env::var(PORTABLE_ENV).ok();
         env::set_var(DATA_DIR_ENV, tmp.path().join("data"));
         env::set_var(PORTABLE_ENV, "0");
         let p = Paths::discover().unwrap();
@@ -331,8 +346,8 @@ mod tests {
         assert!(p.db_file.parent().unwrap().is_dir());
         assert!(p.temp_dir.is_dir());
         assert!(!p.portable);
-        env::remove_var(DATA_DIR_ENV);
-        env::remove_var(PORTABLE_ENV);
+        restore_env(DATA_DIR_ENV, prior_data);
+        restore_env(PORTABLE_ENV, prior_portable);
     }
 
     #[test]
@@ -365,12 +380,16 @@ mod tests {
 
     #[test]
     fn portable_marker_is_honoured() {
+        let _guard = ENV_LOCK.lock().unwrap();
         let tmp = tempfile::tempdir().unwrap();
         fs::write(tmp.path().join(PORTABLE_MARKER), b"").unwrap();
+        let prior_data = env::var(DATA_DIR_ENV).ok();
+        let prior_portable = env::var(PORTABLE_ENV).ok();
         env::remove_var(DATA_DIR_ENV);
         env::set_var(PORTABLE_ENV, "1");
         let p = Paths::discover().unwrap();
         assert!(p.portable);
-        env::remove_var(PORTABLE_ENV);
+        restore_env(DATA_DIR_ENV, prior_data);
+        restore_env(PORTABLE_ENV, prior_portable);
     }
 }
