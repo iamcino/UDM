@@ -29,7 +29,10 @@ fn opt_in_round_trips_and_survives_reopen() {
         clipboard_monitor: true,
     };
     store.save_intake_preferences(&saved).unwrap();
-    assert_eq!(store.load_intake_preferences().unwrap(), Some(saved.clone()));
+    assert_eq!(
+        store.load_intake_preferences().unwrap(),
+        Some(saved.clone())
+    );
     drop(store);
 
     let reopened = Store::open(&path).unwrap();

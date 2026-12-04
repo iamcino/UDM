@@ -3,7 +3,7 @@
 //! udm never needs administrator rights. Everything it writes lives either
 //!
 //! * next to the executable (**portable mode**), or
-//! * under `%LOCALAPPDATA%\udm` on Windows 11 (a directory the logged-in
+//! * under `%LOCALAPPDATA%\UDM` on Windows 11 (a directory the logged-in
 //!   user always owns), `$XDG_DATA_HOME/udm` on Linux,
 //!   `~/Library/Application Support/udm` on macOS.
 //!
@@ -18,6 +18,10 @@ use crate::error::{Error, Result};
 
 /// Marker file: if it sits next to the executable, udm runs in portable mode.
 pub const PORTABLE_MARKER: &str = "udm.portable";
+
+/// Caps marker (0.5.0 branding). New portable installs write this name;
+/// the lowercase marker stays accepted (0.4.0 bridge zips carry it).
+pub const PORTABLE_MARKER_CAPS: &str = "UDM.portable";
 
 /// Pre-rename marker (quget 0.1.0). Still honoured so portable folders created
 /// before the UDM rename keep their mode - and their data - after upgrading.
@@ -155,7 +159,10 @@ fn detect_portable(exe_dir: Option<&Path>) -> bool {
         return v == "1" || v == "true" || v == "yes";
     }
     if let Some(dir) = exe_dir {
-        if dir.join(PORTABLE_MARKER).exists() || dir.join(LEGACY_PORTABLE_MARKER).exists() {
+        if dir.join(PORTABLE_MARKER).exists()
+            || dir.join(PORTABLE_MARKER_CAPS).exists()
+            || dir.join(LEGACY_PORTABLE_MARKER).exists()
+        {
             return true;
         }
         // A read-only location (Program Files, Windows, a mounted image) can
@@ -197,7 +204,7 @@ fn per_user_data_root() -> Result<PathBuf> {
             .ok_or_else(|| {
                 Error::Other(
                     "cannot resolve a per-user data directory: neither %LOCALAPPDATA% nor \
-                     %USERPROFILE% is set. Create a `udm.portable` marker next to udm.exe \
+                     %USERPROFILE% is set. Create a `UDM.portable` marker next to UDM.exe \
                      to run in portable mode, or set UDM_DATA_DIR."
                         .to_string(),
                 )
@@ -227,13 +234,19 @@ fn per_user_data_root() -> Result<PathBuf> {
 }
 
 /// Resolve the installed-mode data directory under `base`, migrating a
-/// pre-rename `quget` directory to `udm` in place when only the legacy one
+/// pre-rename `quget` directory in place when only the legacy one
 /// exists. The rename carries everything with it (database, update state,
 /// handoff journal), so nothing is stranded; if the rename fails - a locked
 /// file, a read-only volume - the legacy directory is used for this run and
-/// the migration is retried on the next start.
+/// the migration is retried on the next start. On Windows the directory is
+/// `UDM` (0.5.0 caps branding); a lowercase `udm` store from an older
+/// install is flipped via an intermediate name. Linux/macOS keep `udm`.
 fn resolve_data_dir(base: &Path) -> PathBuf {
-    let dir = base.join("udm");
+    #[cfg(target_os = "windows")]
+    let name = "UDM";
+    #[cfg(not(target_os = "windows"))]
+    let name = "udm";
+    let dir = base.join(name);
     if !dir.exists() {
         let legacy = base.join("quget");
         if legacy.is_dir() {
@@ -242,8 +255,78 @@ fn resolve_data_dir(base: &Path) -> PathBuf {
             }
             return legacy;
         }
+        #[cfg(target_os = "windows")]
+        if let Some(recovered) = recover_interrupted_flip(base) {
+            return recovered;
+        }
+        return dir;
     }
+    #[cfg(target_os = "windows")]
+    return resolve_windows_case(base, &dir);
+    #[cfg(not(target_os = "windows"))]
     dir
+}
+
+/// Fixed intermediate name for the case-only flip; a crash between the
+/// two renames is recovered on the next start.
+#[cfg(target_os = "windows")]
+const FLIP_TEMP: &str = "udm.capsflip";
+
+/// Our known store/config files: the redb database (current or
+/// pre-rename name) or the log file.
+#[cfg(target_os = "windows")]
+fn is_our_store(dir: &Path) -> bool {
+    dir.join("udm.redb").is_file()
+        || dir.join(LEGACY_DB_FILENAME).is_file()
+        || dir.join("logs").join("udm.log").is_file()
+}
+
+/// The exact on-disk spelling of a case-insensitive entry match.
+#[cfg(target_os = "windows")]
+fn actual_entry_name(base: &Path, want: &str) -> Option<String> {
+    fs::read_dir(base).ok()?.flatten().find_map(|entry| {
+        let name = entry.file_name().into_string().ok()?;
+        name.eq_ignore_ascii_case(want).then_some(name)
+    })
+}
+
+/// Finish an interrupted flip: `udm.capsflip` holds our store and no
+/// UDM entry exists yet.
+#[cfg(target_os = "windows")]
+fn recover_interrupted_flip(base: &Path) -> Option<PathBuf> {
+    let temp = base.join(FLIP_TEMP);
+    if temp.is_dir() && is_our_store(&temp) {
+        let caps = base.join("UDM");
+        if fs::rename(&temp, &caps).is_ok() {
+            return Some(caps);
+        }
+        return Some(temp);
+    }
+    None
+}
+
+/// Flip a lowercase `udm` store to `UDM` through the intermediate name.
+/// A foreign directory is never renamed; a failed flip keeps the
+/// existing directory for this run.
+#[cfg(target_os = "windows")]
+fn resolve_windows_case(base: &Path, caps: &Path) -> PathBuf {
+    let Some(actual) = actual_entry_name(base, "UDM") else {
+        return caps.to_path_buf();
+    };
+    if actual == "UDM" {
+        return caps.to_path_buf();
+    }
+    let current = base.join(&actual);
+    if actual == "udm" && is_our_store(&current) {
+        let temp = base.join(FLIP_TEMP);
+        if fs::rename(&current, &temp).is_ok() {
+            if fs::rename(&temp, caps).is_ok() {
+                return caps.to_path_buf();
+            }
+            return temp;
+        }
+    }
+    current
 }
 
 /// Rename a pre-rename `quget.redb` to `udm.redb` once, in place. If the
@@ -321,9 +404,32 @@ fn xdg_user_dir(_home: &Path, _key: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    // The environment is process-global: unit tests run on parallel threads,
+    // so the env-mutating tests must serialise their UDM_DATA_DIR /
+    // UDM_PORTABLE writes and restore whatever the caller had set.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn restore_env(key: &str, prior: Option<String>) {
+        match prior {
+            Some(value) => env::set_var(key, value),
+            None => env::remove_var(key),
+        }
+    }
+
+    fn current_name() -> &'static str {
+        if cfg!(target_os = "windows") {
+            "UDM"
+        } else {
+            "udm"
+        }
+    }
+
     #[test]
     fn discover_yields_a_writable_layout() {
+        let _guard = ENV_LOCK.lock().unwrap();
         let tmp = tempfile::tempdir().unwrap();
+        let prior_data = env::var(DATA_DIR_ENV).ok();
+        let prior_portable = env::var(PORTABLE_ENV).ok();
         env::set_var(DATA_DIR_ENV, tmp.path().join("data"));
         env::set_var(PORTABLE_ENV, "0");
         let p = Paths::discover().unwrap();
@@ -331,8 +437,8 @@ mod tests {
         assert!(p.db_file.parent().unwrap().is_dir());
         assert!(p.temp_dir.is_dir());
         assert!(!p.portable);
-        env::remove_var(DATA_DIR_ENV);
-        env::remove_var(PORTABLE_ENV);
+        restore_env(DATA_DIR_ENV, prior_data);
+        restore_env(PORTABLE_ENV, prior_portable);
     }
 
     #[test]
@@ -342,7 +448,7 @@ mod tests {
         fs::create_dir_all(&legacy).unwrap();
         fs::write(legacy.join("udm.redb"), b"db").unwrap();
         let dir = resolve_data_dir(tmp.path());
-        assert_eq!(dir, tmp.path().join("udm"));
+        assert_eq!(dir, tmp.path().join(current_name()));
         assert!(dir.join("udm.redb").exists());
         assert!(!legacy.exists());
     }
@@ -350,27 +456,150 @@ mod tests {
     #[test]
     fn current_data_dir_wins_over_legacy() {
         let tmp = tempfile::tempdir().unwrap();
-        fs::create_dir_all(tmp.path().join("udm")).unwrap();
+        fs::create_dir_all(tmp.path().join(current_name())).unwrap();
         fs::create_dir_all(tmp.path().join("quget")).unwrap();
         let dir = resolve_data_dir(tmp.path());
-        assert_eq!(dir, tmp.path().join("udm"));
+        assert_eq!(dir, tmp.path().join(current_name()));
         assert!(tmp.path().join("quget").is_dir());
     }
 
     #[test]
     fn fresh_install_uses_the_current_name() {
         let tmp = tempfile::tempdir().unwrap();
-        assert_eq!(resolve_data_dir(tmp.path()), tmp.path().join("udm"));
+        assert_eq!(
+            resolve_data_dir(tmp.path()),
+            tmp.path().join(current_name())
+        );
+    }
+
+    /// Exact on-disk entry names under `base` (case preserved).
+    #[cfg(target_os = "windows")]
+    fn entry_names(base: &Path) -> Vec<String> {
+        fs::read_dir(base)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().into_string().unwrap())
+            .collect()
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn lowercase_store_is_flipped_to_caps() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lower = tmp.path().join("udm");
+        fs::create_dir_all(&lower).unwrap();
+        fs::write(lower.join("udm.redb"), b"db-bytes").unwrap();
+        let dir = resolve_data_dir(tmp.path());
+        assert_eq!(dir, tmp.path().join("UDM"));
+        let names = entry_names(tmp.path());
+        assert!(names.iter().any(|n| n == "UDM"));
+        assert!(!names.iter().any(|n| n == "udm" || n == "udm.capsflip"));
+        assert_eq!(fs::read(dir.join("udm.redb")).unwrap(), b"db-bytes");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn caps_store_is_left_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let caps = tmp.path().join("UDM");
+        fs::create_dir_all(&caps).unwrap();
+        fs::write(caps.join("udm.redb"), b"db-bytes").unwrap();
+        let dir = resolve_data_dir(tmp.path());
+        assert_eq!(dir, tmp.path().join("UDM"));
+        let names = entry_names(tmp.path());
+        assert!(names.iter().any(|n| n == "UDM"));
+        assert!(!names.iter().any(|n| n == "udm" || n == "udm.capsflip"));
+        assert_eq!(fs::read(dir.join("udm.redb")).unwrap(), b"db-bytes");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn foreign_lowercase_dir_is_not_flipped() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lower = tmp.path().join("udm");
+        fs::create_dir_all(&lower).unwrap();
+        fs::write(lower.join("notes.txt"), b"not ours").unwrap();
+        let dir = resolve_data_dir(tmp.path());
+        assert_eq!(dir, tmp.path().join("udm"));
+        let names = entry_names(tmp.path());
+        assert!(names.iter().any(|n| n == "udm"));
+        assert!(!names.iter().any(|n| n == "UDM" || n == "udm.capsflip"));
+        assert_eq!(fs::read(lower.join("notes.txt")).unwrap(), b"not ours");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn interrupted_flip_is_recovered() {
+        let tmp = tempfile::tempdir().unwrap();
+        let temp = tmp.path().join("udm.capsflip");
+        fs::create_dir_all(&temp).unwrap();
+        fs::write(temp.join("udm.redb"), b"db-bytes").unwrap();
+        let dir = resolve_data_dir(tmp.path());
+        assert_eq!(dir, tmp.path().join("UDM"));
+        let names = entry_names(tmp.path());
+        assert!(names.iter().any(|n| n == "UDM"));
+        assert!(!names.iter().any(|n| n == "udm" || n == "udm.capsflip"));
+        assert_eq!(fs::read(dir.join("udm.redb")).unwrap(), b"db-bytes");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn empty_lowercase_dir_is_not_flipped() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir_all(tmp.path().join("udm")).unwrap();
+        let dir = resolve_data_dir(tmp.path());
+        assert_eq!(dir, tmp.path().join("udm"));
+        let names = entry_names(tmp.path());
+        assert!(names.iter().any(|n| n == "udm"));
+        assert!(!names.iter().any(|n| n == "UDM" || n == "udm.capsflip"));
     }
 
     #[test]
     fn portable_marker_is_honoured() {
+        let _guard = ENV_LOCK.lock().unwrap();
         let tmp = tempfile::tempdir().unwrap();
         fs::write(tmp.path().join(PORTABLE_MARKER), b"").unwrap();
+        let prior_data = env::var(DATA_DIR_ENV).ok();
+        let prior_portable = env::var(PORTABLE_ENV).ok();
         env::remove_var(DATA_DIR_ENV);
         env::set_var(PORTABLE_ENV, "1");
         let p = Paths::discover().unwrap();
         assert!(p.portable);
+        restore_env(DATA_DIR_ENV, prior_data);
+        restore_env(PORTABLE_ENV, prior_portable);
+    }
+
+    #[test]
+    fn caps_portable_marker_is_honoured() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(PORTABLE_MARKER_CAPS), b"").unwrap();
+        let prior_data = env::var(DATA_DIR_ENV).ok();
+        let prior_portable = env::var(PORTABLE_ENV).ok();
+        let prior_legacy = env::var(LEGACY_PORTABLE_ENV).ok();
         env::remove_var(PORTABLE_ENV);
+        env::remove_var(LEGACY_PORTABLE_ENV);
+        env::remove_var(DATA_DIR_ENV);
+        assert!(detect_portable(Some(tmp.path())));
+        restore_env(DATA_DIR_ENV, prior_data);
+        restore_env(PORTABLE_ENV, prior_portable);
+        restore_env(LEGACY_PORTABLE_ENV, prior_legacy);
+    }
+
+    #[test]
+    fn lowercase_portable_marker_still_honoured() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(PORTABLE_MARKER), b"").unwrap();
+        let prior_data = env::var(DATA_DIR_ENV).ok();
+        let prior_portable = env::var(PORTABLE_ENV).ok();
+        let prior_legacy = env::var(LEGACY_PORTABLE_ENV).ok();
+        env::remove_var(PORTABLE_ENV);
+        env::remove_var(LEGACY_PORTABLE_ENV);
+        env::remove_var(DATA_DIR_ENV);
+        assert!(detect_portable(Some(tmp.path())));
+        restore_env(DATA_DIR_ENV, prior_data);
+        restore_env(PORTABLE_ENV, prior_portable);
+        restore_env(LEGACY_PORTABLE_ENV, prior_legacy);
     }
 }

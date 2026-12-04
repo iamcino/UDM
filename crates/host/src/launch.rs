@@ -1,5 +1,5 @@
 //! Launch classification and invocation-identity validation for
-//! `udm-host` (extension P1, blockers B1 and B2).
+//! `UDM-host` (extension P1, blockers B1 and B2).
 //!
 //! B1: the process must route by invocation shape. Documented browser
 //! native-messaging launches go to the bridge; the registry CLI keeps

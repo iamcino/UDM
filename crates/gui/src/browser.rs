@@ -104,7 +104,7 @@ pub fn registered_caller_ext_id(paths: &Paths, browser: &str) -> Option<String> 
 /// Portable relocation repair (item 3): on every GUI start, for each
 /// browser whose HKCU key exists, repoint the key value at the current
 /// host-manifest path under the current data root and set the manifest
-/// `path` field to the sibling udm-host.exe of the running app.
+/// `path` field to the sibling UDM-host.exe of the running app.
 /// Returns the browsers that could not be repaired (exe or manifest
 /// cannot be placed): their keys are left alone and their rows are
 /// marked registration-broken; re-toggle is the remedy. No timer, no
@@ -116,69 +116,131 @@ pub fn repair_on_start(paths: &Paths) -> Vec<String> {
             continue;
         }
         let Some(exe) = host_exe_path() else {
+            tracing::warn!(browser, "browser host repair: cannot locate the app exe");
             broken.push(browser.to_string());
             continue;
         };
         if !exe.exists() {
+            tracing::warn!(browser, exe = %exe.display(), "browser host repair: UDM-host.exe is missing");
             broken.push(browser.to_string());
             continue;
         }
-        let Ok(manifest) = repoint_manifest(paths, browser, &exe) else {
-            broken.push(browser.to_string());
-            continue;
+        let manifest = match ensure_manifest(paths, browser, &exe) {
+            Ok(manifest) => manifest,
+            Err(reason) => {
+                tracing::warn!(browser, %reason, "browser host repair: manifest cannot be placed");
+                broken.push(browser.to_string());
+                continue;
+            }
         };
-        if set_key_value(browser, &manifest.to_string_lossy()).is_err() {
+        if let Err(reason) = set_key_value(browser, &manifest.to_string_lossy()) {
+            tracing::warn!(browser, %reason, "browser host repair: cannot write the host key");
             broken.push(browser.to_string());
         }
     }
     broken
 }
 
-/// The sibling udm-host.exe of the running app, if the executable
+/// Place the host manifest at the current data root. A file that
+/// repoints cleanly is kept. Any repoint error (missing, unreadable,
+/// wrong shape) is recreated when the extension id is known: callers.json
+/// first, the fixed Firefox id second. Chrome with no caller id stays
+/// broken and writes nothing.
+fn ensure_manifest(
+    paths: &Paths,
+    browser: &str,
+    exe: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let manifest = manifest_path(paths, browser);
+    if manifest.exists() {
+        match repoint_manifest(paths, browser, exe) {
+            Ok(path) => return Ok(path),
+            Err(error) => {
+                tracing::warn!(browser, %error, "browser host repair: repoint failed; trying a fresh manifest");
+            }
+        }
+    }
+    let ext_id = registered_caller_ext_id(paths, browser)
+        .or_else(|| (browser == "firefox").then(|| FIREFOX_EXTENSION_ID.to_string()))
+        .ok_or_else(|| "manifest missing and no caller extension ID is known".to_string())?;
+    let name = host_name(browser).ok_or_else(|| format!("unsupported browser '{browser}'"))?;
+    let written = usagi::handoff::write_host_manifest(paths, browser, name, exe, &ext_id)
+        .map_err(|e| e.to_string())?;
+    tracing::info!(browser, "browser host repair: recreated the host manifest");
+    Ok(written)
+}
+
+/// Result of a finished register/unregister, applied on the UI timer.
+/// Success drops that browser from the broken list. A failed spawn
+/// leaves the list alone and asks the switch to revert.
+pub(crate) fn apply_browser_toggle_done(
+    broken: &[String],
+    browser: &str,
+    enabled: bool,
+    ok: bool,
+) -> (Vec<String>, &'static str, bool) {
+    let toast = match (browser, enabled) {
+        ("chrome", true) => "Chrome handoff registered",
+        ("chrome", false) => "Chrome handoff unregistered",
+        (_, true) => "Firefox handoff registered",
+        (_, false) => "Firefox handoff unregistered",
+    };
+    if !ok {
+        return (broken.to_vec(), toast, true);
+    }
+    let broken = broken
+        .iter()
+        .filter(|entry| entry.as_str() != browser)
+        .cloned()
+        .collect();
+    (broken, toast, false)
+}
+
+/// The sibling UDM-host.exe of the running app, if the executable
 /// directory could be determined.
 pub fn host_exe_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    Some(exe.with_file_name("udm-host.exe"))
+    Some(exe.with_file_name(usagi::caps::HOST_EXE))
 }
 
-/// Spawn the sibling udm-host.exe to register one browser and wait
+/// Spawn the sibling UDM-host.exe to register one browser and wait
 /// for it. Never registers inside the GUI process (it would publish
-/// udm.exe as the host).
+/// UDM.exe as the host).
 pub fn spawn_register(browser: &str, ext_id: &str) -> Result<(), String> {
-    let exe = host_exe_path().ok_or_else(|| "cannot locate udm-host.exe".to_string())?;
+    let exe = host_exe_path().ok_or_else(|| "cannot locate UDM-host.exe".to_string())?;
     let out = std::process::Command::new(&exe)
         .arg("--register")
         .arg(browser)
         .arg(ext_id)
         .output()
-        .map_err(|e| format!("cannot run udm-host: {e}"))?;
+        .map_err(|e| format!("cannot run UDM-host: {e}"))?;
     if out.status.success() {
         Ok(())
     } else {
         let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
         if detail.is_empty() {
-            Err(format!("udm-host --register failed (exit {})", out.status))
+            Err(format!("UDM-host --register failed (exit {})", out.status))
         } else {
             Err(detail)
         }
     }
 }
 
-/// Spawn the sibling udm-host.exe to unregister one browser.
+/// Spawn the sibling UDM-host.exe to unregister one browser.
 pub fn spawn_unregister(browser: &str) -> Result<(), String> {
-    let exe = host_exe_path().ok_or_else(|| "cannot locate udm-host.exe".to_string())?;
+    let exe = host_exe_path().ok_or_else(|| "cannot locate UDM-host.exe".to_string())?;
     let out = std::process::Command::new(&exe)
         .arg("--unregister")
         .arg(browser)
         .output()
-        .map_err(|e| format!("cannot run udm-host: {e}"))?;
+        .map_err(|e| format!("cannot run UDM-host: {e}"))?;
     if out.status.success() {
         Ok(())
     } else {
         let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
         if detail.is_empty() {
             Err(format!(
-                "udm-host --unregister failed (exit {})",
+                "UDM-host --unregister failed (exit {})",
                 out.status
             ))
         } else {
@@ -297,11 +359,68 @@ mod tests {
     }
 
     #[test]
+    fn toggle_success_clears_only_that_browser() {
+        let broken = vec!["chrome".to_string(), "firefox".to_string()];
+        let (next, toast, revert) = apply_browser_toggle_done(&broken, "firefox", true, true);
+        assert_eq!(next, vec!["chrome".to_string()]);
+        assert_eq!(toast, "Firefox handoff registered");
+        assert!(!revert);
+        let (still, _, revert) = apply_browser_toggle_done(&broken, "firefox", true, false);
+        assert_eq!(still, broken);
+        assert!(revert);
+    }
+
+    #[test]
+    fn ensure_manifest_recreates_firefox_and_refuses_chrome_without_an_id() {
+        let dir = std::env::temp_dir().join(format!(
+            "udm-ensure-manifest-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let paths = usagi::Paths {
+            root: dir.clone(),
+            db_file: dir.join("udm.redb"),
+            log_file: dir.join("udm.log"),
+            temp_dir: dir.join("tmp"),
+            default_download_dir: dir.clone(),
+            portable: true,
+            exe_dir: None,
+        };
+        let exe = std::path::Path::new(r"C:\udm\udm-host.exe");
+        let err = ensure_manifest(&paths, "chrome", exe).unwrap_err();
+        assert!(err.contains("no caller"));
+        assert!(!dir
+            .join("handoff")
+            .join("host-manifest-chrome.json")
+            .exists());
+
+        let written = ensure_manifest(&paths, "firefox", exe).unwrap();
+        let text = std::fs::read_to_string(&written).unwrap();
+        assert!(text.contains(FIREFOX_EXTENSION_ID));
+        assert!(text.contains("allowed_extensions"));
+        assert!(text.contains(r"C:\\udm\\udm-host.exe") || text.contains(r"C:\udm\udm-host.exe"));
+
+        std::fs::write(
+            dir.join("handoff").join("host-manifest-firefox.json"),
+            b"not-json",
+        )
+        .unwrap();
+        let again = ensure_manifest(&paths, "firefox", exe).unwrap();
+        let text = std::fs::read_to_string(&again).unwrap();
+        assert!(text.contains("allowed_extensions"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn sibling_host_exe_is_beside_the_running_app() {
         let exe = host_exe_path().expect("current exe must be known in tests");
         assert_eq!(
             exe.file_name().and_then(|n| n.to_str()),
-            Some("udm-host.exe")
+            Some("UDM-host.exe")
         );
     }
 }

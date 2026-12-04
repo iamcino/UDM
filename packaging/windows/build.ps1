@@ -1,11 +1,13 @@
 # Build + package udm on a Windows 11 machine.
 #
 # Produces:
-#   dist\udm.exe                     (GUI, manifest embedded, asInvoker)
-#   dist\udm-cli.exe                 (headless engine)
-#   dist\udm-host.exe                (browser Native Messaging host)
-#   dist\udm-<version>-setup.exe     (per-user NSIS installer)
-#   dist\udm-<version>-portable.zip  (drop-anywhere folder, portable mode)
+#   dist\UDM.exe                     (GUI, manifest embedded, asInvoker)
+#   dist\UDM-cli.exe                 (headless engine)
+#   dist\UDM-host.exe                (browser Native Messaging host)
+#   dist\UDM-<version>-setup.exe     (per-user NSIS installer)
+#   dist\UDM-<version>-portable.zip  (drop-anywhere folder, portable mode;
+#                               zip entries stay lowercase this release -
+#                               see the 0.4.0 updater bridge note below)
 #   dist\udm-extension-<browser>-<version>.zip  (standalone extension zips;
 #                               the Firefox zip is also bundled inside the
 #                               installer and the portable zip)
@@ -20,7 +22,7 @@ param(
     # the .slint sources at build time (saves ~2 GB of RAM at the cost of one
     # manual regeneration step - see packaging/regenerate-slint.sh).
     [switch]$NoSlintCompile,
-    # Sign udm.exe, udm-cli.exe, udm-host.exe and the installer with the pinned UDM certificate
+    # Sign UDM.exe, UDM-cli.exe, UDM-host.exe and the installer with the pinned UDM certificate
     # (tools\signing\sign.ps1) before they are packaged: the certificate in
     # CurrentUser\My, or -PfxPath with UDM_SIGN_PFX_PASSWORD set.
     [switch]$Sign,
@@ -108,15 +110,31 @@ function Get-ZipRawEntryNames($zipPath) {
 
 # The zip layout gate: no backslash in any raw entry name, ever; the
 # portable zip additionally keeps its executables at the root, where
-# the updater's member verification looks for them.
-function Assert-ZipLayout($zipPath, $portableRoot) {
+# the updater's member verification looks for them. Bridge contract
+# (0.5.0): the shipped 0.4.0 updater (crates/core/src/updater.rs
+# require_payload) pins exact, case-sensitive member names - udm.exe,
+# udm-cli.exe, udm-host.exe, udm.portable and
+# extension/udm-extension-firefox-<version>.zip - so the portable zip
+# keeps lowercase entries and must not carry caps entries. All root
+# checks below are case-sensitive (-ccontains/-cnotcontains/-ceq).
+function Assert-ZipLayout($zipPath, $portableRoot, $version = $null) {
     $names = Get-ZipRawEntryNames $zipPath
     foreach ($name in $names) {
         if ($name.Contains('\')) { throw "zip entry with a backslash name in $zipPath`: $name" }
     }
     if ($portableRoot) {
         foreach ($exe in @("udm.exe", "udm-cli.exe", "udm-host.exe")) {
-            if ($names -notcontains $exe) { throw "portable zip is missing root entry $exe in $zipPath" }
+            if ($names -cnotcontains $exe) { throw "portable zip is missing root entry $exe in $zipPath" }
+        }
+        foreach ($caps in @("UDM.exe", "UDM-cli.exe", "UDM-host.exe", "UDM.portable")) {
+            if ($names -ccontains $caps) { throw "portable zip carries caps entry $caps in $zipPath`: the shipped 0.4.0 updater pins exact lowercase member names (bridge)" }
+        }
+        $markers = @($names | Where-Object { $_ -ceq "udm.portable" })
+        if ($markers.Count -ne 1) { throw "portable zip must contain exactly one udm.portable entry in $zipPath (found $($markers.Count))" }
+        if ($version) {
+            $ff = "extension/udm-extension-firefox-$version.zip"
+            $ffEntries = @($names | Where-Object { $_ -ceq $ff })
+            if ($ffEntries.Count -ne 1) { throw "portable zip must contain exactly one $ff entry in $zipPath (found $($ffEntries.Count))" }
         }
     }
 }
@@ -128,17 +146,17 @@ if ($NoSlintCompile) { $featureArgs += "--no-default-features" }
 
 Write-Host "==> cargo build ($Profile)"
 if ($Profile -eq "release") {
-    cargo build --release @featureArgs -p udm-gui -p udm-cli -p udm-host
+    cargo build --release --offline --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\release"
 } else {
-    cargo build @featureArgs -p udm-gui -p udm-cli -p udm-host
+    cargo build --offline --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\debug"
 }
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 
-Copy-Item (Join-Path $bin "udm.exe")     (Join-Path $dist "udm.exe")     -Force
-Copy-Item (Join-Path $bin "udm-cli.exe") (Join-Path $dist "udm-cli.exe") -Force
-Copy-Item (Join-Path $bin "udm-host.exe") (Join-Path $dist "udm-host.exe") -Force
+Copy-Item (Join-Path $bin "UDM.exe")     (Join-Path $dist "UDM.exe")     -Force
+Copy-Item (Join-Path $bin "UDM-cli.exe") (Join-Path $dist "UDM-cli.exe") -Force
+Copy-Item (Join-Path $bin "UDM-host.exe") (Join-Path $dist "UDM-host.exe") -Force
 Copy-Item (Join-Path $root "LICENSE")      (Join-Path $dist "LICENSE.txt")   -Force
 Copy-Item (Join-Path $root "docs\PRIVACY.md") (Join-Path $dist "PRIVACY.md") -Force
 Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\LICENSE") (Join-Path $dist "CINO-UI-LICENSE.txt") -Force
@@ -179,9 +197,9 @@ function Sign-File($file) {
 }
 if ($Sign) {
     Write-Host "==> signing executables"
-    Sign-File (Join-Path $dist "udm.exe")
-    Sign-File (Join-Path $dist "udm-cli.exe")
-    Sign-File (Join-Path $dist "udm-host.exe")
+    Sign-File (Join-Path $dist "UDM.exe")
+    Sign-File (Join-Path $dist "UDM-cli.exe")
+    Sign-File (Join-Path $dist "UDM-host.exe")
 }
 
 if (-not $SkipInstaller) {
@@ -192,7 +210,7 @@ if (-not $SkipInstaller) {
     if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
     if ($Sign) {
         Write-Host "==> signing installer"
-        Sign-File (Join-Path $dist "udm-$version-setup.exe")
+        Sign-File (Join-Path $dist "UDM-$version-setup.exe")
     }
 }
 
@@ -200,9 +218,14 @@ Write-Host "==> portable zip"
 $portable = Join-Path $env:TEMP "udm-portable"
 Remove-Item -Recurse -Force $portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $portable | Out-Null
-Copy-Item (Join-Path $dist "udm.exe")     $portable
-Copy-Item (Join-Path $dist "udm-cli.exe") $portable
-Copy-Item (Join-Path $dist "udm-host.exe") $portable
+# Bridge (0.5.0): the shipped 0.4.0 updater pins exact lowercase zip
+# member names (crates/core/src/updater.rs require_payload: udm.exe,
+# udm-cli.exe, udm-host.exe, udm.portable, extension/udm-extension-
+# firefox-<version>.zip). The portable zip therefore keeps lowercase
+# entries this release; the 0.5.0 app renames them to caps on startup.
+Copy-Item (Join-Path $dist "UDM.exe")     (Join-Path $portable "udm.exe")
+Copy-Item (Join-Path $dist "UDM-cli.exe") (Join-Path $portable "udm-cli.exe")
+Copy-Item (Join-Path $dist "UDM-host.exe") (Join-Path $portable "udm-host.exe")
 Copy-Item (Join-Path $dist "LICENSE.txt")   $portable
 Copy-Item (Join-Path $dist "PRIVACY.md")    $portable
 Copy-Item (Join-Path $dist "CINO-UI-LICENSE.txt") $portable
@@ -212,9 +235,10 @@ Copy-Item -Recurse (Join-Path $dist "extension") (Join-Path $portable "extension
 New-Item -ItemType File -Force -Path (Join-Path $portable "udm.portable") | Out-Null
 # Root-level entries: the updater verifies members verbatim against
 # the signed manifest and stages a candidate that needs bare
-# udm.exe/udm-cli.exe at the zip root (payload contract, 0.2.1 e2e).
-Write-Zip $portable (Join-Path $dist "udm-$version-portable.zip")
-Assert-ZipLayout (Join-Path $dist "udm-$version-portable.zip") $true
+# udm.exe/udm-cli.exe at the zip root (payload contract; the shipped
+# 0.4.0 updater pins these exact lowercase names - bridge, see above).
+Write-Zip $portable (Join-Path $dist "UDM-$version-portable.zip")
+Assert-ZipLayout (Join-Path $dist "UDM-$version-portable.zip") $true $version
 
 Write-Host "==> done. artifacts in $dist"
 Get-ChildItem $dist | Format-Table Name, Length

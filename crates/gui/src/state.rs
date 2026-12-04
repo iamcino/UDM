@@ -27,7 +27,8 @@ use usagi::util;
 use crate::parity::commands::{command_state, Command};
 use crate::task_actions::{caps_for_state, StripCaps};
 use crate::{
-    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail, TaskRow,
+    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail,
+    TaskRow,
 };
 
 const REFRESH_MS: u64 = 150;
@@ -144,6 +145,7 @@ pub struct Gui {
     /// from, captured at open time; placement clamps inside it so the
     /// popup can never straddle two monitors.
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
+    pub popup_anchor: RefCell<Option<crate::tray::ClickAnchor>>,
     /// G5-closing: the live handoff coordinator, when one is serving.
     /// Recovery rows stay read-only. The handoff dialog commits and
     /// discards through this same instance, and it does not hold the
@@ -173,6 +175,13 @@ pub struct Gui {
     pub paths: usagi::Paths,
     pub browser_broken: RefCell<Vec<String>>,
     browser_refresh_at: RefCell<Instant>,
+    /// In-flight register/unregister. The spawn waits on UDM-host; doing
+    /// that on the UI thread froze the window. The timer drains the
+    /// channel. One toggle at a time. `browser_toggle_target` is the
+    /// browser whose switch the row refresh must not overwrite.
+    browser_toggle_rx: RefCell<Option<std::sync::mpsc::Receiver<BrowserToggleDone>>>,
+    browser_toggle_busy: Cell<bool>,
+    browser_toggle_target: RefCell<Option<String>>,
     /// Wiring W2: the install layout the updater surface acts on (None
     /// when the executable's directory is unknown), the single-flight
     /// guard for the background check thread, and the relaunch request
@@ -343,6 +352,7 @@ pub fn setup(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
@@ -352,6 +362,9 @@ pub fn setup(
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
+        browser_toggle_rx: RefCell::new(None),
+        browser_toggle_busy: Cell::new(false),
+        browser_toggle_target: RefCell::new(None),
         update_layout,
         update_check_running: Arc::new(AtomicBool::new(false)),
         relaunch_after_apply,
@@ -874,6 +887,7 @@ pub fn setup(
             repaint_guard(&gui);
             poll_update_checks(&gui);
             poll_browser_rows(&gui);
+            poll_browser_toggle(&gui);
             refresh(&gui);
             refresh_focus(&gui);
         },
@@ -1058,11 +1072,11 @@ fn tray_poll(g: &Rc<Gui>) {
     for action in actions {
         tracing::info!(?action, "tray action handled");
         match action {
-            TrayAction::Show => {
-                close_popup(g);
-                show_main_window(g);
-            }
             TrayAction::ShowPopup => toggle_popup(g),
+            TrayAction::ClickPopup(anchor) => {
+                *g.popup_anchor.borrow_mut() = Some(anchor);
+                open_popup(g);
+            }
             TrayAction::ToggleShowHide => {
                 let visible = g
                     .tray
@@ -1197,15 +1211,50 @@ fn open_popup(g: &Rc<Gui>) {
                 act_verb(&g, id as u64, TaskVerb::Resume);
             }
         });
+        let gw = Rc::downgrade(g);
+        pop.on_open_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                open_task_file(&g, id as u64, true);
+            }
+        });
+        pop.on_quit(|| {
+            let _ = slint::quit_event_loop();
+        });
+        // The native focus event is authoritative; FocusScope describes
+        // keyboard focus within Slint and can change between child controls.
+        // Queue the hide to avoid re-entering the native event dispatcher.
+        use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
+        let weak = pop.as_weak();
+        pop.window().on_winit_window_event(move |_, event| {
+            if matches!(event, winit::event::WindowEvent::Focused(false)) {
+                let weak = weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(pop) = weak.upgrade() {
+                        // Ignore a queued loss from before a later tray activation.
+                        let focused = pop
+                            .window()
+                            .with_winit_window(|w| w.has_focus())
+                            .unwrap_or(false);
+                        if !focused {
+                            pop.invoke_close_popup();
+                        }
+                    }
+                });
+            }
+            EventResult::Propagate
+        });
         *g.popup.borrow_mut() = Some(pop);
     }
-    *g.popup_area.borrow_mut() = Some(crate::tray::cursor_work_area());
+    *g.popup_area.borrow_mut() = Some(crate::tray::work_area_at(
+        g.popup_anchor.borrow().map(|a| a.point),
+    ));
     refresh_popup(g);
     if let Some(pop) = g.popup.borrow().as_ref() {
         // Show first: an unrealised window reports a zero size, which
         // would anchor the popup almost entirely off-screen.
         let _ = pop.show();
         place_popup(pop, g);
+        focus_native_window(pop.window());
         pop.invoke_grab_focus();
     }
     *g.popup_open.borrow_mut() = true;
@@ -1217,6 +1266,7 @@ fn close_popup(g: &Rc<Gui>) {
     }
     *g.popup_open.borrow_mut() = false;
     *g.popup_area.borrow_mut() = None;
+    *g.popup_anchor.borrow_mut() = None;
 }
 
 /// Rebuild the popup model from the shared snapshot. Runs only while the
@@ -1234,6 +1284,36 @@ fn refresh_popup(g: &Rc<Gui>) {
         return;
     };
     pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
+    let held = g
+        .update_offered
+        .lock()
+        .map(|s| s.is_some())
+        .unwrap_or(false);
+    pop.set_update_text(SharedString::from(if held {
+        if vi {
+            "Có bản cập nhật mới"
+        } else {
+            "Update available"
+        }
+    } else {
+        ""
+    }));
+    pop.set_quit_label(SharedString::from(if vi { "Thoát" } else { "Quit" }));
+    pop.set_pause_label(SharedString::from(if vi {
+        "Tạm dừng"
+    } else {
+        "Pause"
+    }));
+    pop.set_resume_label(SharedString::from(if vi {
+        "Tiếp tục"
+    } else {
+        "Resume"
+    }));
+    pop.set_folder_label(SharedString::from(if vi {
+        "Mở thư mục"
+    } else {
+        "Open folder"
+    }));
     pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
@@ -1249,12 +1329,30 @@ fn refresh_popup(g: &Rc<Gui>) {
     } else {
         String::new()
     }));
-    let model = Rc::new(VecModel::from(rows.into_iter().take(5).collect::<Vec<_>>()));
-    pop.set_rows(ModelRc::from(model));
+    set_popup_rows(pop, rows.into_iter().take(5).collect());
     place_popup(pop, g);
 }
 
-/// Anchor the downloads popup at the bottom-right of the work area
+/// Keep the model and repeated controls alive between speed samples. Replacing
+/// the entire ModelRc every 150 ms restarts progress/hover transitions.
+pub(crate) fn set_popup_rows(pop: &crate::PopupWindow, rows: Vec<TaskRow>) {
+    let existing = pop.get_rows();
+    if let Some(model) = existing.as_any().downcast_ref::<VecModel<TaskRow>>() {
+        if model.row_count() == rows.len() {
+            for (index, row) in rows.into_iter().enumerate() {
+                if model.row_data(index).as_ref() != Some(&row) {
+                    model.set_row_data(index, row);
+                }
+            }
+        } else {
+            model.set_vec(rows);
+        }
+    } else {
+        pop.set_rows(ModelRc::new(VecModel::from(rows)));
+    }
+}
+
+/// Anchor the downloads popup beside the captured tray click in the work area
 /// captured when it was opened, clamped so the whole window stays
 /// inside that one monitor. Re-run on every refresh while open: the
 /// first show can report a size that has not settled yet, and the row
@@ -1265,13 +1363,38 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
     let Some((left, top, right, bottom)) = *g.popup_area.borrow() else {
         return;
     };
-    let size = pop.window().size();
-    let (w, h) = (size.width as i32, size.height as i32);
-    if w <= 0 || h <= 0 {
-        return;
+    let scale = pop.window().scale_factor();
+    pop.set_available_height(((bottom - top - 16).max(1) as f32) / scale);
+    pop.set_available_width(((right - left - 16).max(1) as f32) / scale);
+    // Re-apply the logical design size at the window's current monitor DPI.
+    // A move to another monitor may settle asynchronously; the next refresh
+    // repeats this with its new scale without scaling desktop coordinates.
+    let height = 148.0
+        + pop.get_rows().row_count().max(1) as f32 * 90.0
+        + if pop.get_more_text().is_empty() {
+            0.0
+        } else {
+            20.0
+        };
+    let (w, h) = crate::tray::physical_size((392.0, height), scale);
+    let (w, h) = (
+        w.min((right - left - 16).max(1)),
+        h.min((bottom - top - 16).max(1)),
+    );
+    let size = slint::PhysicalSize::new(w as u32, h as u32);
+    if pop.window().size() != size {
+        pop.window().set_size(size);
     }
-    let x = (right - w - 12).clamp(left, (right - w).max(left));
-    let y = (bottom - h - 12).clamp(top, (bottom - h).max(top));
+    let anchor = g.popup_anchor.borrow().unwrap_or(crate::tray::ClickAnchor {
+        point: (right - 24, bottom + 1),
+        icon: (right - 40, bottom, right, bottom + 32),
+    });
+    let (x, y) = crate::tray::popup_position(
+        anchor,
+        (left, top, right, bottom),
+        (w, h),
+        pop.window().scale_factor(),
+    );
     let pos = slint::PhysicalPosition::new(x, y);
     if pop.window().position() != pos {
         pop.window().set_position(pos);
@@ -3332,10 +3455,14 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
     ui.set_set_chrome_extension_id(SharedString::from(chrome_id));
     ui.set_set_browser_hint_visible(!settings.browser_hint_dismissed);
     let broken = g.browser_broken.borrow();
+    let busy = g.browser_toggle_target.borrow().clone();
     for browser in crate::browser::BROWSERS {
         let is_broken = broken.iter().any(|b| b == browser);
         let state = crate::browser::row_state(&g.paths, browser, is_broken);
         let enabled = !matches!(state.status, crate::browser::Status::NotRegistered);
+        // While the worker runs, the registry key is still the old value.
+        // Painting it would snap the switch back under the user's hand.
+        let skip_switch = busy.as_deref() == Some(browser);
         let (tier, last_ms) = match state.status {
             crate::browser::Status::NotRegistered => (1, 0),
             crate::browser::Status::Registered => (2, 0),
@@ -3348,13 +3475,17 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
         };
         match browser {
             "chrome" => {
-                ui.set_set_chrome_enabled(enabled);
+                if !skip_switch {
+                    ui.set_set_chrome_enabled(enabled);
+                }
                 ui.set_set_chrome_status(tier);
                 ui.set_set_chrome_last_connected(SharedString::from(last_text));
                 ui.set_set_chrome_broken(state.broken);
             }
             _ => {
-                ui.set_set_firefox_enabled(enabled);
+                if !skip_switch {
+                    ui.set_set_firefox_enabled(enabled);
+                }
                 ui.set_set_firefox_status(tier);
                 ui.set_set_firefox_last_connected(SharedString::from(last_text));
                 ui.set_set_firefox_broken(state.broken);
@@ -3381,7 +3512,7 @@ fn poll_browser_rows(g: &Rc<Gui>) {
 }
 
 /// The toggle handler (item 1), an immediate callback like
-/// checks-toggled: ON spawns the sibling udm-host.exe --register,
+/// checks-toggled: ON spawns the sibling UDM-host.exe --register,
 /// OFF spawns --unregister, never registering inside the GUI
 /// process. Chrome needs a valid extension ID from the row's field;
 /// an empty or illegal ID leaves the toggle off and writes nothing.
@@ -3412,22 +3543,86 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
     } else {
         crate::browser::FIREFOX_EXTENSION_ID.to_string()
     };
-    let result = if enabled {
-        crate::browser::spawn_register(browser, &ext_id)
-    } else {
-        crate::browser::spawn_unregister(browser)
-    };
-    if let Err(e) = result {
+    if g.browser_toggle_busy.get() {
         revert(g, browser, enabled);
-        toast(g, e, true);
+        toast(g, "registration already in progress".into(), true);
         return;
     }
-    // Persist the Chrome ID that just registered, so the field
-    // survives a restart even without a Save.
+    // Command::output() waits for UDM-host. On the UI thread that
+    // blocks the 150ms timer, so the window does not repaint.
+    g.browser_toggle_busy.set(true);
+    *g.browser_toggle_target.borrow_mut() = Some(browser.to_string());
+    let (tx, rx) = std::sync::mpsc::channel::<BrowserToggleDone>();
+    *g.browser_toggle_rx.borrow_mut() = Some(rx);
+    let browser_owned = browser.to_string();
+    std::thread::spawn(move || {
+        let result = if enabled {
+            crate::browser::spawn_register(&browser_owned, &ext_id)
+        } else {
+            crate::browser::spawn_unregister(&browser_owned)
+        };
+        let _ = tx.send(BrowserToggleDone {
+            browser: browser_owned,
+            enabled,
+            ext_id,
+            result,
+        });
+    });
+}
+
+/// One finished browser register/unregister worker result.
+struct BrowserToggleDone {
+    browser: String,
+    enabled: bool,
+    ext_id: String,
+    result: Result<(), String>,
+}
+
+/// Drain the browser toggle worker. A failed spawn reverts the switch
+/// and does not clear `browser_broken`. Success drops that browser
+/// from the broken list before the row is painted.
+fn poll_browser_toggle(g: &Rc<Gui>) {
+    let done = {
+        let mut slot = g.browser_toggle_rx.borrow_mut();
+        let Some(rx) = slot.as_ref() else { return };
+        match rx.try_recv() {
+            Ok(done) => {
+                *slot = None;
+                done
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                *slot = None;
+                g.browser_toggle_busy.set(false);
+                *g.browser_toggle_target.borrow_mut() = None;
+                return;
+            }
+        }
+    };
+    g.browser_toggle_busy.set(false);
+    *g.browser_toggle_target.borrow_mut() = None;
+    let browser = done.browser.as_str();
+    let enabled = done.enabled;
+    let ok = done.result.is_ok();
+    let (broken, toast_key, revert) =
+        crate::browser::apply_browser_toggle_done(&g.browser_broken.borrow(), browser, enabled, ok);
+    if revert {
+        if let Some(ui) = g.ui.upgrade() {
+            match browser {
+                "chrome" => ui.set_set_chrome_enabled(!enabled),
+                _ => ui.set_set_firefox_enabled(!enabled),
+            }
+        }
+        if let Err(error) = done.result {
+            toast(g, error, true);
+        }
+        return;
+    }
+    *g.browser_broken.borrow_mut() = broken;
     if browser == "chrome" && enabled {
         let mut settings = g.engine.settings();
-        if settings.chrome_extension_id != ext_id {
-            settings.chrome_extension_id = ext_id;
+        if settings.chrome_extension_id != done.ext_id {
+            settings.chrome_extension_id = done.ext_id;
             if let Err(e) = g.engine.update_settings(settings) {
                 tracing::warn!(error = %e, "could not persist the Chrome extension ID");
             }
@@ -3435,18 +3630,7 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
     }
     apply_browser_session_effect(g);
     refresh_browser_rows(g);
-    // Fixed strings, so the toast goes through the i18n catalog
-    // (a format!() interpolation would miss it and stay English).
-    toast(
-        g,
-        match (browser, enabled) {
-            ("chrome", true) => "Chrome handoff registered".to_string(),
-            ("chrome", false) => "Chrome handoff unregistered".to_string(),
-            (_, true) => "Firefox handoff registered".to_string(),
-            (_, false) => "Firefox handoff unregistered".to_string(),
-        },
-        false,
-    );
+    toast(g, toast_key.to_string(), false);
 }
 
 /// Running-session effect (item 1), exactly this mechanism: keep both
@@ -4209,6 +4393,7 @@ pub(crate) fn gui_for_test_with_ui(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
@@ -4218,6 +4403,9 @@ pub(crate) fn gui_for_test_with_ui(
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
+        browser_toggle_rx: RefCell::new(None),
+        browser_toggle_busy: Cell::new(false),
+        browser_toggle_target: RefCell::new(None),
         update_layout: None,
         update_check_running: Arc::new(AtomicBool::new(false)),
         relaunch_after_apply: Arc::new(AtomicBool::new(false)),
@@ -4506,7 +4694,11 @@ mod a2_render_tests {
         save_category_edit(&g);
         assert!(!ui.get_set_category_editor_open());
         assert_eq!(ui.get_set_category_edit_error().as_str(), "");
-        assert!(engine.settings().category_rules().iter().any(|r| r.id == "notes"));
+        assert!(engine
+            .settings()
+            .category_rules()
+            .iter()
+            .any(|r| r.id == "notes"));
         assert_eq!(g.category_rules.row_count(), base.len() + 1);
 
         // Edit a built-in: the id survives the folder rename.
@@ -4530,7 +4722,10 @@ mod a2_render_tests {
         ui.set_set_category_edit_suffixes(".x".into());
         save_category_edit(&g);
         assert!(ui.get_set_category_editor_open());
-        assert!(ui.get_set_category_edit_error().as_str().contains("invalid folder"));
+        assert!(ui
+            .get_set_category_edit_error()
+            .as_str()
+            .contains("invalid folder"));
         assert_eq!(engine.settings().category_rules(), before_invalid);
         cancel_category_edit(&g);
         assert!(!ui.get_set_category_editor_open());
@@ -4539,10 +4734,18 @@ mod a2_render_tests {
         // Remove: the sidebar selection falls back to All; Other is refused.
         ui.set_category("music".into());
         remove_category(&g, "music");
-        assert!(!engine.settings().category_rules().iter().any(|r| r.id == "music"));
+        assert!(!engine
+            .settings()
+            .category_rules()
+            .iter()
+            .any(|r| r.id == "music"));
         assert_eq!(ui.get_category().as_str(), "");
         remove_category(&g, "other");
-        assert!(engine.settings().category_rules().iter().any(|r| r.id == "other"));
+        assert!(engine
+            .settings()
+            .category_rules()
+            .iter()
+            .any(|r| r.id == "other"));
 
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
             let (w, h) = (1000u32, 2000u32);
@@ -4593,13 +4796,19 @@ mod a2_render_tests {
         assert_eq!(g.category_rules.row_count(), 1);
         let minimal = render("categories-minimal");
         let d2 = differs(&closed, &minimal);
-        assert!(d2 > 1000, "list row count must change the render, diff={d2}");
+        assert!(
+            d2 > 1000,
+            "list row count must change the render, diff={d2}"
+        );
 
         // Vietnamese: the section still renders (localization survives).
         ui.set_language_index(1);
         refresh_ui(&g);
         let vi = render("categories-vi");
-        assert!(differs(&minimal, &vi) > 0, "language must change the render");
+        assert!(
+            differs(&minimal, &vi) > 0,
+            "language must change the render"
+        );
 
         ui.hide().unwrap();
         engine.shutdown();
@@ -4696,13 +4905,18 @@ mod a3_render_tests {
         assert_eq!(g.tasks.row_count(), 3);
 
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
-            let (w, h) = (1000u32, 1000u32);
+            // 1040 is the window's preferred width, the width the Added
+            // slack decision is made at. The second draw lets Lang.english
+            // follow language-index before the probes are measured.
+            let (w, h) = (1040u32, 640u32);
             window.set_size(slint::PhysicalSize::new(w, h));
-            window.request_redraw();
             let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-            assert!(window.draw_if_needed(|r| {
-                r.render(&mut pixels, w as usize);
-            }));
+            for _ in 0..2 {
+                window.request_redraw();
+                assert!(window.draw_if_needed(|r| {
+                    r.render(&mut pixels, w as usize);
+                }));
+            }
             if let Some(root) = std::env::var_os("UDM_A3_RENDER_DIR") {
                 let root = std::path::PathBuf::from(root);
                 std::fs::create_dir_all(&root).unwrap();
@@ -4721,9 +4935,8 @@ mod a3_render_tests {
         let differs = |a: &[slint::Rgb8Pixel], b: &[slint::Rgb8Pixel]| {
             a.iter().zip(b).filter(|(x, y)| x != y).count()
         };
-        let names = |g: &Rc<Gui>| -> Vec<String> {
-            g.tasks.iter().map(|r| r.name.to_string()).collect()
-        };
+        let names =
+            |g: &Rc<Gui>| -> Vec<String> { g.tasks.iter().map(|r| r.name.to_string()).collect() };
 
         // Default resting render: no sort indicator, every column dynamic/visible.
         // The projection preserves the engine's own order (newest-first here).
@@ -4742,20 +4955,30 @@ mod a3_render_tests {
         assert_eq!(ui.get_col_added_sort(), 1);
         assert_eq!(names(&g), vec!["zebra.mp3", "apple.mp3", "mango.mp3"]);
         let sorted = render("a3-sorted-created");
-        assert!(differs(&default, &sorted) > 100, "created sort must change the render");
+        assert!(
+            differs(&default, &sorted) > 100,
+            "created sort must change the render"
+        );
 
         // Restore default: byte-identical to the original default render.
         restore_columns(&g);
         assert_eq!(ui.get_col_added_sort(), 0);
         assert_eq!(names(&g), default_names, "restore returns to engine order");
         let restored = render("a3-restored");
-        assert_eq!(differs(&default, &restored), 0, "restore must return to the identical default render");
+        assert_eq!(
+            differs(&default, &restored),
+            0,
+            "restore must return to the identical default render"
+        );
 
         // Hide the size column: width collapses, the offset chain shifts left.
         toggle_column(&g, "size");
         assert!(!ui.get_col_size_visible());
         let hidden = render("a3-size-hidden");
-        assert!(differs(&default, &hidden) > 100, "hiding a column must change the render");
+        assert!(
+            differs(&default, &hidden) > 100,
+            "hiding a column must change the render"
+        );
         restore_columns(&g);
         assert_eq!(differs(&default, &render("a3-restored2")), 0);
 
@@ -4763,7 +4986,10 @@ mod a3_render_tests {
         resize_column(&g, "name", 320.0);
         assert_eq!(ui.get_col_name_override(), 320.0);
         let resized = render("a3-name-resized");
-        assert!(differs(&default, &resized) > 100, "a fixed width must change the render");
+        assert!(
+            differs(&default, &resized) > 100,
+            "a fixed width must change the render"
+        );
         let saved = engine.store().load_ui_preferences().unwrap().unwrap();
         let name_col = saved.columns.iter().find(|c| c.id == "name").unwrap();
         assert!(name_col.fixed);
@@ -4776,7 +5002,54 @@ mod a3_render_tests {
         push_columns_to_ui(&ui, &g.ui_prefs.borrow());
         refresh_ui(&g);
         let vi = render("a3-default-vi");
-        assert!(differs(&default, &vi) > 0, "language must change the render");
+        assert!(
+            differs(&default, &vi) > 0,
+            "language must change the render"
+        );
+
+        // Item 3: at 1040 the actions header is right-aligned in its column,
+        // so its ink ends within the header bar, and the remove mark (the
+        // red × on a paused row) is inside that same bar. English already
+        // fitted; Vietnamese used to clip both past the bar.
+        let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
+            let w = 1040usize;
+            let mut bar_right = 0usize;
+            for x in 0..w {
+                let p = frame[170 * w + x];
+                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b)
+                {
+                    bar_right = x;
+                }
+            }
+            let mut text_right = 0usize;
+            for y in 156..190 {
+                for x in 0..w {
+                    let p = frame[y * w + x];
+                    if p.r > 180 && p.g > 180 && p.b > 180 {
+                        text_right = text_right.max(x);
+                    }
+                }
+            }
+            assert!(
+                bar_right > 900 && text_right + 20 >= bar_right && text_right <= bar_right,
+                "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
+            );
+            let mut mark_right = 0usize;
+            for y in 200..250 {
+                for x in 0..w {
+                    let p = frame[y * w + x];
+                    if p.r > 140 && p.r > p.g.saturating_add(40) && p.r > p.b.saturating_add(40) {
+                        mark_right = mark_right.max(x);
+                    }
+                }
+            }
+            assert!(
+                mark_right > 0 && mark_right <= bar_right,
+                "{label}: remove mark ends at x={mark_right}, header bar at x={bar_right}"
+            );
+        };
+        actions_inside(&default, "en 1040");
+        actions_inside(&vi, "vi 1040");
 
         ui.hide().unwrap();
         engine.shutdown();
@@ -5096,7 +5369,13 @@ mod a1_render_tests {
 
         // Disabled ids are refused before dispatch, whatever the alias.
         f.select(&[]);
-        for id in ["batch", "import", "scheduler", "speed-limit", "show-details"] {
+        for id in [
+            "batch",
+            "import",
+            "scheduler",
+            "speed-limit",
+            "show-details",
+        ] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
@@ -5161,7 +5440,10 @@ mod a1_render_tests {
             );
         }
         f.select(&[f.ids[1]]);
-        assert!(!ui.get_menu_state().show_details, "a vanished id cannot reopen");
+        assert!(
+            !ui.get_menu_state().show_details,
+            "a vanished id cannot reopen"
+        );
 
         // Navigation aliases land on the existing views, inventing no surface.
         // A5: add-url opens the quick-add dialog instead of switching views.
@@ -5315,7 +5597,16 @@ mod a1_render_tests {
         f.click(700.0, 13.0);
         let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
         assert_eq!(
-            band(&normal, NORMAL.0, &chooser_closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
+            band(
+                &normal,
+                NORMAL.0,
+                &chooser_closed,
+                NORMAL.0,
+                SIDEBAR_W,
+                NORMAL.0,
+                0,
+                NORMAL.1
+            ),
             0,
             "closing the chooser must restore the baseline content column"
         );
@@ -5353,12 +5644,32 @@ mod a1_render_tests {
         assert!(band(&vi, NORMAL.0, &vi_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
         let vi_min_dark = f.render("a1-min-vi-dark", MIN);
         assert_eq!(
-            band(&vi_min_dark, MIN.0, &vi_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            band(
+                &vi_min_dark,
+                MIN.0,
+                &vi_dark,
+                NORMAL.0,
+                SIDEBAR_W,
+                MIN.0,
+                0,
+                26
+            ),
             0,
             "the Vietnamese dark bar must not clip at the minimum width"
         );
         let vi_max_dark = f.render("a1-max-vi-dark", MAX);
-        assert!(band(&vi_dark, NORMAL.0, &vi_max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+        assert!(
+            band(
+                &vi_dark,
+                NORMAL.0,
+                &vi_max_dark,
+                MAX.0,
+                0,
+                NORMAL.0,
+                0,
+                NORMAL.1
+            ) > 100
+        );
         ui.set_language_index(0);
         refresh_ui(&f.g);
         let en_dark = f.render("a1-normal-en-dark", NORMAL);
@@ -6224,9 +6535,8 @@ mod category_editor_tests {
 
     #[test]
     fn remove_other_is_refused() {
-        let err =
-            apply_category_edit(&default_categories(), CategoryEdit::Remove { id: "other" })
-                .unwrap_err();
+        let err = apply_category_edit(&default_categories(), CategoryEdit::Remove { id: "other" })
+            .unwrap_err();
         assert!(err.contains("fallthrough"), "{err}");
     }
 
@@ -6243,7 +6553,11 @@ mod category_editor_tests {
         assert!(other_en.fallthrough && !other_en.removable);
         assert_eq!(other_en.suffixes.as_str(), "");
         let custom = en.iter().find(|r| r.id == "my-stuff").unwrap();
-        assert_eq!(custom.label.as_str(), "my-stuff", "custom id is its own label");
+        assert_eq!(
+            custom.label.as_str(),
+            "my-stuff",
+            "custom id is its own label"
+        );
         assert!(custom.removable && !custom.fallthrough);
         assert_eq!(custom.suffixes.as_str(), ".stuff");
         // Built-in label is localized; the id underneath is identical.
@@ -7197,7 +7511,12 @@ mod a6_batch_tests {
                 }
             }
         });
-        Server { port, seen, stop, handle: Some(handle) }
+        Server {
+            port,
+            seen,
+            stop,
+            handle: Some(handle),
+        }
     }
 
     /// GA4: the batch builder reviews a whole plan locally and the server

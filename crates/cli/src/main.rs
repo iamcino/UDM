@@ -1,4 +1,4 @@
-//! # udm-cli: standalone command-line downloads with Usagi
+//! # UDM-cli: standalone command-line downloads with Usagi
 //!
 //! Uses the same `usagi` engine as Universal Download Manager's desktop
 //! app. Commands download/probe URLs, import lists, inspect or change tasks,
@@ -19,13 +19,13 @@
 //! not a read-only status command. `get --no-wait` does not leave a daemon.
 //!
 //! ```text
-//! udm-cli probe https://example.com/file.iso --h3
-//! udm-cli get https://example.com/file.iso --segments 8
-//! udm-cli list
-//! udm-cli settings --list
-//! udm-cli settings segments_per_task=12
-//! udm-cli doctor
-//! udm-cli update pin
+//! UDM-cli probe https://example.com/file.iso --h3
+//! UDM-cli get https://example.com/file.iso --segments 8
+//! UDM-cli list
+//! UDM-cli settings --list
+//! UDM-cli settings segments_per_task=12
+//! UDM-cli doctor
+//! UDM-cli update pin
 //! ```
 //!
 //! Replace example URLs with real file links. Segment limits describe
@@ -54,7 +54,7 @@ use usagi::util;
 
 #[derive(Parser)]
 #[command(
-    name = "udm-cli",
+    name = "UDM-cli",
     version = usagi::VERSION,
     about = "Download manager engine: HTTP/1.1, HTTP/2 and HTTP/3 (QUIC). No telemetry, no administrator rights.",
     long_about = None
@@ -64,7 +64,7 @@ struct Cli {
     #[command(subcommand)]
     command: Command,
 
-    /// Use this data directory instead of %LOCALAPPDATA%\udm.
+    /// Use this data directory instead of %LOCALAPPDATA%\UDM.
     #[arg(long, global = true, value_name = "DIR")]
     data_dir: Option<PathBuf>,
 
@@ -116,6 +116,59 @@ enum Command {
     Update(UpdateArgs),
     /// Report paths, TLS trust store, QUIC availability and telemetry status.
     Doctor,
+    /// Manage download queues.
+    ///
+    /// Start opens admission and requeues members that queue held. It does
+    /// not transfer files and it does not control a running UDM window.
+    /// `UDM-cli watch` performs the transfers.
+    Queue {
+        #[command(subcommand)]
+        action: QueueAction,
+    },
+}
+
+#[derive(Subcommand, Clone)]
+enum QueueAction {
+    /// List queues and their members. Does not start a transfer.
+    List,
+    /// Create a queue. The first create enables managed queues and creates
+    /// Main. Tasks already in the list stay where they are.
+    Create {
+        name: String,
+        /// Concurrent transfers for this queue. Must be at least 1. Omit it
+        /// to inherit the app cap.
+        #[arg(long)]
+        cap: Option<u32>,
+    },
+    /// Add a URL to a queue, paused. `UDM-cli watch` performs the transfer.
+    Add {
+        /// Queue id or name.
+        queue: String,
+        url: String,
+        #[arg(short = 'd', long, value_name = "DIR")]
+        dir: Option<PathBuf>,
+        #[arg(short = 'o', long, value_name = "NAME")]
+        out: Option<String>,
+    },
+    /// Open admission and requeue members this queue held.
+    ///
+    /// This does not transfer files and does not control a running UDM
+    /// window. `UDM-cli watch` performs the transfers.
+    Start {
+        /// Queue id or name.
+        queue: String,
+    },
+    /// Close admission and pause work this queue started.
+    Stop {
+        /// Queue id or name.
+        queue: String,
+    },
+    /// Reorder members. List every current member id exactly once.
+    Reorder {
+        /// Queue id or name.
+        queue: String,
+        ids: Vec<u64>,
+    },
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -297,7 +350,7 @@ async fn main() -> ExitCode {
     match result {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("udm-cli: {e}");
+            eprintln!("UDM-cli: {e}");
             ExitCode::from(1)
         }
     }
@@ -337,6 +390,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Command::Settings(args) => cmd_settings(&cli, args),
         Command::Update(args) => cmd_update(args).await,
         Command::Doctor => cmd_doctor(&cli),
+        Command::Queue { action } => cmd_queue(&cli, action),
     }
 }
 
@@ -447,14 +501,12 @@ async fn cmd_probe(cli: &Cli, args: ProbeArgs) -> Result<ExitCode> {
                     println!("    {k}: {v}");
                 }
             }
-            let resumable = info.accept_ranges && info.size.unwrap_or(0) > 0;
+            let planned =
+                info.planned_segment_count(settings.segments_per_task, settings.min_segment_bytes);
             println!(
                 "  segmented resume:  {}",
-                if resumable {
-                    format!(
-                        "yes, up to {} concurrent byte-range requests",
-                        settings.segments_per_task
-                    )
+                if planned > 1 {
+                    format!("yes, {planned} concurrent byte-range requests")
                 } else {
                     "no - a single request will be used".to_string()
                 }
@@ -499,6 +551,123 @@ async fn cmd_import(cli: &Cli, args: ImportArgs) -> Result<ExitCode> {
     };
     println!("importing {} URL(s)", get.urls.len());
     cmd_get(cli, get).await
+}
+
+fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
+    if let QueueAction::Create { cap: Some(0), .. } = &action {
+        return Err(usagi::Error::Other(
+            "a queue cap of 0 is invalid; omit --cap to inherit the app cap".into(),
+        ));
+    }
+    let paths = resolve_paths(cli)?;
+    let store = Store::open(&paths.db_file)?;
+    match action {
+        QueueAction::List => {
+            let queues = usagi::engine::managed::offline_list(&store)?;
+            if queues.is_empty() {
+                println!("managed queues are off");
+            }
+            for queue in queues {
+                let cap = match queue.cap {
+                    Some(n) => n.to_string(),
+                    None => "inherit".to_string(),
+                };
+                let members = if queue.members.is_empty() {
+                    "-".to_string()
+                } else {
+                    queue
+                        .members
+                        .iter()
+                        .map(|id| id.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                };
+                println!(
+                    "{:>4}  {:<16}  {:>8}  {:<10}  {}",
+                    queue.id,
+                    queue.name,
+                    cap,
+                    if queue.admitting { "open" } else { "closed" },
+                    members
+                );
+            }
+            println!(
+                "queue commands do not transfer files and do not control a running UDM window; `UDM-cli watch` performs the transfers"
+            );
+        }
+        QueueAction::Create { name, cap } => {
+            // Print the enable sentence only for the create that turns the
+            // feature on. A later create still mints a queue; it does not
+            // enable managed queues or create Main again.
+            let enabling = !store
+                .load_managed()?
+                .directory
+                .as_ref()
+                .is_some_and(|directory| directory.enabled);
+            let id = usagi::engine::managed::offline_create(&store, &name, cap)?;
+            println!("created queue {id} {name}");
+            if enabling {
+                println!(
+                    "the first queue also enables managed queues and creates Main; existing tasks are left as they are"
+                );
+            }
+            println!(
+                "this does not transfer files and does not control a running UDM window; `UDM-cli watch` performs the transfers"
+            );
+        }
+        QueueAction::Add {
+            queue,
+            url,
+            dir,
+            out,
+        } => {
+            let mut request = usagi::AddRequest::new(url);
+            if let Some(dir) = dir {
+                request = request.dest_dir(dir);
+            }
+            if let Some(out) = out {
+                request = request.filename(out);
+            }
+            let id = usagi::engine::managed::offline_add(&store, &queue, &request)?;
+            println!("added paused task {id} to queue {queue}");
+            println!(
+                "the task stays paused until you resume it; `UDM-cli watch` performs the transfer. This does not control a running UDM window"
+            );
+        }
+        QueueAction::Start { queue } => {
+            let ids = usagi::engine::managed::offline_start(&store, &queue)?;
+            if ids.is_empty() {
+                println!("queue {queue} is open; no held member was requeued");
+            } else {
+                println!(
+                    "queue {queue} is open; requeued {}",
+                    ids.iter()
+                        .map(|id| id.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
+            }
+            println!(
+                "start does not transfer files and does not control a running UDM window; `UDM-cli watch` performs the transfers"
+            );
+        }
+        QueueAction::Stop { queue } => {
+            let outcome = usagi::engine::managed::offline_stop(&store, &queue)?;
+            println!(
+                "queue {queue} is closed; paused {} owned member(s), spared {}",
+                outcome.pause.len(),
+                outcome.spared.len()
+            );
+            println!(
+                "stop does not control a running UDM window; a paused member stays paused until `UDM-cli watch` is running and the queue is started"
+            );
+        }
+        QueueAction::Reorder { queue, ids } => {
+            usagi::engine::managed::offline_reorder(&store, &queue, &ids)?;
+            println!("reordered queue {queue}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn cmd_list(cli: &Cli) -> Result<ExitCode> {
@@ -644,7 +813,7 @@ async fn cmd_update(args: UpdateArgs) -> Result<ExitCode> {
 
 /// The install layout for this process: updater state lives under the
 /// install directory (design sections 2.4/2.5), which is where the
-/// running `udm-cli` executable sits. This is not the data directory.
+/// running `UDM-cli` executable sits. This is not the data directory.
 fn install_layout() -> Result<InstallLayout> {
     let paths = Paths::discover()?;
     let exe_dir = paths.exe_dir.ok_or_else(|| {
@@ -695,7 +864,7 @@ fn cmd_update_apply() -> Result<ExitCode> {
     let found = match usagi::updater::latest() {
         Ok(found) => found,
         Err(e) => {
-            eprintln!("udm-cli: update check failed: {e}");
+            eprintln!("UDM-cli: update check failed: {e}");
             return Ok(ExitCode::from(1));
         }
     };
@@ -720,7 +889,7 @@ fn cmd_update_apply() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Err(f) => {
-            eprintln!("udm-cli: {}", f.message());
+            eprintln!("UDM-cli: {}", f.message());
             Ok(ExitCode::from(1))
         }
     }
@@ -736,7 +905,7 @@ fn cmd_update_pin() -> Result<ExitCode> {
 
 fn cmd_doctor(cli: &Cli) -> Result<ExitCode> {
     let paths = resolve_paths(cli)?;
-    println!("udm {}", usagi::VERSION);
+    println!("UDM {}", usagi::VERSION);
     println!("  built with:        Rust {}", rustc_version());
     println!("  debug build:       {}", usagi::IS_DEBUG);
     println!();
@@ -922,7 +1091,7 @@ async fn wait_for(engine: &Engine, ids: &[u64], live: bool) -> ExitCode {
         tokio::select! {
             _ = shutdown_signal() => {
                 clear_lines(lines_drawn);
-                println!("\ninterrupted - progress is saved; resume with `udm-cli watch`");
+                println!("\ninterrupted - progress is saved; resume with `UDM-cli watch`");
                 return ExitCode::from(130);
             }
             _ = tokio::time::sleep(Duration::from_millis(200)) => {}

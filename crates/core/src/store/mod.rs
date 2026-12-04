@@ -22,6 +22,7 @@ use std::sync::Mutex;
 use redb::{Database, Durability, ReadableDatabase, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 
+pub mod managed;
 pub mod records;
 
 use crate::config::Settings;
@@ -38,10 +39,13 @@ pub use records::{
 /// accept a v2 store, ignore the only remaining dedup evidence and re-add a
 /// download after a lost association write. Version 4 adds the presentation-only
 /// `ui_preferences.v1` table (A3 column/sort layout); it changes no task,
-/// segment, route, finalization or handoff record. Existing v1-named tables/rows
-/// are retained when the schema marker is upgraded. This is an internal store
-/// change, not the product version.
-pub const SCHEMA_VERSION: u32 = 4;
+/// segment, route, finalization or handoff record. Version 5 adds `queues.v1`,
+/// `queue_members.v1`, `run_ledger.v1` and `speed_policies.v1` in the same
+/// durable transaction as the marker. It writes no Main queue, no membership
+/// and no default speed policy. Existing v1-named tables/rows are retained
+/// when the schema marker is upgraded. This is an internal store change, not
+/// the product version.
+pub const SCHEMA_VERSION: u32 = 5;
 
 const TASKS: TableDefinition<u64, &[u8]> = TableDefinition::new("tasks.v1");
 const SEGMENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("segments.v1");
@@ -222,6 +226,16 @@ impl Store {
         // durable transaction that bumps the marker, so a v3 store upgrades
         // atomically. Failure leaves the old version and every record intact.
         drop(txn.open_table(UI_PREFERENCES).map_err(map_table)?);
+        // Schema 5: these four tables are created in this same write
+        // transaction, before the marker is read. A failure aborts the
+        // transaction, so the marker and every existing row stay unchanged
+        // and no partial B1 table set can commit. No directory, Main queue
+        // or default policy row is inserted here. Absent rows mean the
+        // feature is off.
+        drop(txn.open_table(managed::QUEUES).map_err(map_table)?);
+        drop(txn.open_table(managed::QUEUE_MEMBERS).map_err(map_table)?);
+        drop(txn.open_table(managed::RUN_LEDGER).map_err(map_table)?);
+        drop(txn.open_table(managed::SPEED_POLICIES).map_err(map_table)?);
         let existing: Option<u32> = {
             let meta = txn.open_table(META).map_err(map_table)?;
             // Bind first: a match-scrutinee temporary in tail position would
@@ -442,6 +456,9 @@ impl Store {
             let mut segments = txn.open_table(SEGMENTS).map_err(map_table)?;
             segments.remove(id).map_err(map_table)?;
         }
+        // Membership, the file speed override and this task's intents leave
+        // with the task row. A failure here aborts the whole delete.
+        managed::purge_task(&txn, id)?;
         txn.commit().map_err(map_commit)?;
         Ok(())
     }
@@ -481,6 +498,10 @@ impl Store {
             let mut segments = txn.open_table(SEGMENTS).map_err(map_table)?;
             segments.remove(id).map_err(map_table)?;
         }
+        // Same managed-row cleanup as `delete_task`, including the reaper,
+        // which calls this path. A marker conflict returned above commits
+        // nothing, so those rows stay.
+        managed::purge_task(&txn, id)?;
         txn.commit().map_err(map_commit)?;
         Ok(())
     }
@@ -519,6 +540,59 @@ impl Store {
             (None, Some(live)) => Ok(Some(live)),
             (None, None) => Ok(None),
         }
+    }
+
+    // ------------------------------------------------------- managed queues
+
+    /// Load the schema-5 queue, membership, run-ledger and speed-policy
+    /// records. Empty tables are the disabled feature: no Main queue and no
+    /// default policy row is invented here.
+    pub fn load_managed(&self) -> Result<managed::ManagedSnapshot> {
+        managed::load(self)
+    }
+
+    /// Replace queue, membership and speed-policy rows in one transaction.
+    /// The run ledger is not touched. Invalid records are refused before any
+    /// write.
+    pub fn save_managed(&self, queues: &managed::ManagedQueues) -> Result<()> {
+        managed::save(self, queues)
+    }
+
+    /// Replace queue records and, in the same transaction, journal intents
+    /// and rewrite the listed task rows. Used when a gate change and its
+    /// journal must commit together. The speed row is whatever `queues.speed`
+    /// says (absent clears it).
+    pub fn commit_managed(
+        &self,
+        queues: &managed::ManagedQueues,
+        tasks: &[TaskRecord],
+        intents: &[managed::IntentRecord],
+    ) -> Result<()> {
+        managed::commit(self, queues, tasks, intents)
+    }
+
+    /// Journal one intent at its exact revision and advance the high-water
+    /// in the same transaction. A new revision must be Pending and exactly
+    /// `high_water + 1`. An existing revision may only change state.
+    pub fn journal_intent(&self, intent: &managed::IntentRecord) -> Result<()> {
+        managed::journal_intent(self, intent)
+    }
+
+    /// Remove acknowledged intent rows. The high-water key is left as it is.
+    pub fn prune_acknowledged_intents(&self) -> Result<usize> {
+        managed::prune_acknowledged(self)
+    }
+
+    /// Insert a paused task and its queue membership in one transaction.
+    /// The id must already have been allocated; a crash can waste an id and
+    /// cannot duplicate the task.
+    pub fn add_managed(
+        &self,
+        record: &TaskRecord,
+        segments: &[SegmentState],
+        member: &managed::MemberRecord,
+    ) -> Result<()> {
+        managed::add_managed(self, record, segments, member)
     }
 
     /// Store-level startup coordinator shared by the Engine and CLI `list`.
@@ -601,9 +675,11 @@ impl Store {
         let txn = self.db.begin_read().map_err(map_txn)?;
         let table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
         Ok(match table.get(UI_PREFERENCES_KEY).map_err(map_table)? {
-            Some(guard) => Some(serde_json::from_slice(guard.value()).map_err(|e| {
-                Error::Storage(format!("ui_preferences record is corrupt: {e}"))
-            })?),
+            Some(guard) => {
+                Some(serde_json::from_slice(guard.value()).map_err(|e| {
+                    Error::Storage(format!("ui_preferences record is corrupt: {e}"))
+                })?)
+            }
             None => None,
         })
     }
@@ -640,12 +716,14 @@ impl Store {
     pub fn load_intake_preferences(&self) -> Result<Option<IntakePreferences>> {
         let txn = self.db.begin_read().map_err(map_txn)?;
         let table = txn.open_table(UI_PREFERENCES).map_err(map_table)?;
-        Ok(match table.get(INTAKE_PREFERENCES_KEY).map_err(map_table)? {
-            Some(guard) => Some(serde_json::from_slice(guard.value()).map_err(|e| {
-                Error::Storage(format!("intake_preferences record is corrupt: {e}"))
-            })?),
-            None => None,
-        })
+        Ok(
+            match table.get(INTAKE_PREFERENCES_KEY).map_err(map_table)? {
+                Some(guard) => Some(serde_json::from_slice(guard.value()).map_err(|e| {
+                    Error::Storage(format!("intake_preferences record is corrupt: {e}"))
+                })?),
+                None => None,
+            },
+        )
     }
 
     /// Durably persist the intake opt-in in one transaction. A failed commit
@@ -885,9 +963,9 @@ mod tests {
             let mut meta = transaction.open_table(META).unwrap();
             assert_eq!(
                 meta.get(SCHEMA_KEY).unwrap().unwrap().value(),
-                &4u32.to_le_bytes()
+                &5u32.to_le_bytes()
             );
-            meta.insert(SCHEMA_KEY, 5u32.to_le_bytes().as_slice())
+            meta.insert(SCHEMA_KEY, 6u32.to_le_bytes().as_slice())
                 .unwrap();
         }
         transaction.commit().unwrap();
@@ -1156,7 +1234,10 @@ mod tests {
                 .unwrap()
                 .map(|e| {
                     let (k, v) = e.unwrap();
-                    (k.value().as_bytes().to_vec(), v.value().to_le_bytes().to_vec())
+                    (
+                        k.value().as_bytes().to_vec(),
+                        v.value().to_le_bytes().to_vec(),
+                    )
                 })
                 .collect();
             rows.sort();
@@ -1169,7 +1250,10 @@ mod tests {
                 .unwrap()
                 .map(|e| {
                     let (k, v) = e.unwrap();
-                    (k.value().as_bytes().to_vec(), v.value().to_le_bytes().to_vec())
+                    (
+                        k.value().as_bytes().to_vec(),
+                        v.value().to_le_bytes().to_vec(),
+                    )
                 })
                 .collect();
             rows.sort();
@@ -1226,7 +1310,7 @@ mod tests {
     }
 
     #[test]
-    fn schema3_to_4_upgrade_preserves_every_record_byte_for_byte() {
+    fn schema3_to_5_upgrade_preserves_every_record_byte_for_byte() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("upgrade.redb");
         let store = Store::open(&path).unwrap();
@@ -1295,9 +1379,9 @@ mod tests {
         assert_eq!(schema_marker(&store), 3);
         drop(store);
 
-        // Reopen triggers the 3->4 migration.
+        // Reopen triggers the 3->5 migration.
         let upgraded = Store::open(&path).unwrap();
-        assert_eq!(schema_marker(&upgraded), 4);
+        assert_eq!(schema_marker(&upgraded), 5);
         let after = raw_snapshot(&upgraded);
         assert_eq!(before, after, "upgrade must touch nothing but the marker");
 
@@ -1337,8 +1421,8 @@ mod tests {
         let record = TaskRecord::new(5, "https://example.test/x", dir.path(), Some("x".into()));
         store.put_task(&record).unwrap();
         let before = raw_snapshot(&store);
-        // A future build's marker (5) is newer than this build supports (4).
-        set_schema_marker(&store, 5);
+        // A future build's marker (6) is newer than this build supports (5).
+        set_schema_marker(&store, 6);
         drop(store);
 
         let refused = Store::open(&path);
@@ -1354,7 +1438,7 @@ mod tests {
         let txn = Database::open(&path).unwrap().begin_write().unwrap();
         {
             let mut meta = txn.open_table(META).unwrap();
-            meta.insert(SCHEMA_KEY, 4u32.to_le_bytes().as_slice())
+            meta.insert(SCHEMA_KEY, 5u32.to_le_bytes().as_slice())
                 .unwrap();
         }
         txn.commit().unwrap();

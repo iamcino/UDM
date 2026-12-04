@@ -30,7 +30,16 @@ pub const DESCRIPTION: &str = "description";
 /// Canonical column order. The first five are the shipped physical columns
 /// (Name, Size, Status, Speed, Added); `eta` and `destination` are available
 /// snapshot fields hidden by default; `description` is reserved/hidden.
-const CANONICAL: &[&str] = &[NAME, SIZE, STATE, ETA, RATE, CREATED, DESTINATION, DESCRIPTION];
+const CANONICAL: &[&str] = &[
+    NAME,
+    SIZE,
+    STATE,
+    ETA,
+    RATE,
+    CREATED,
+    DESTINATION,
+    DESCRIPTION,
+];
 
 /// Ids that have a physical column in the shipped table and may be toggled
 /// visible by the chooser. Hidden available fields stay out of the chooser
@@ -282,7 +291,10 @@ mod tests {
             .collect();
         assert_eq!(visible, vec![NAME, SIZE, STATE, RATE, CREATED]);
         assert!(d.columns.iter().all(|c| !c.fixed));
-        assert!(d.columns.iter().all(|c| c.width > 0.0 && c.width.is_finite()));
+        assert!(d
+            .columns
+            .iter()
+            .all(|c| c.width > 0.0 && c.width.is_finite()));
         // The reserved/available hidden fields are present but not visible.
         for hidden in [ETA, DESTINATION, DESCRIPTION] {
             let c = d.columns.iter().find(|c| c.id == hidden).unwrap();
@@ -353,7 +365,11 @@ mod tests {
                 descending: true,
             }),
         );
-        assert_eq!(ids(&v), vec![2, 1, 3, 4], "desc: known reversed, unknowns still last by id");
+        assert_eq!(
+            ids(&v),
+            vec![2, 1, 3, 4],
+            "desc: known reversed, unknowns still last by id"
+        );
     }
 
     #[test]
@@ -392,7 +408,11 @@ mod tests {
                 descending: true,
             }),
         );
-        assert_eq!(ids(&e), vec![4, 3], "known eta first even descending, unknown last");
+        assert_eq!(
+            ids(&e),
+            vec![4, 3],
+            "known eta first even descending, unknown last"
+        );
     }
 
     #[test]
@@ -533,23 +553,60 @@ mod tests {
 
     #[test]
     fn cycle_sort_none_asc_desc_none() {
-        assert_eq!(cycle_sort(None, SIZE), Some(SortLayout { column: SIZE.into(), descending: false }));
-        let asc = SortLayout { column: SIZE.into(), descending: false };
-        assert_eq!(cycle_sort(Some(&asc), SIZE), Some(SortLayout { column: SIZE.into(), descending: true }));
-        let desc = SortLayout { column: SIZE.into(), descending: true };
+        assert_eq!(
+            cycle_sort(None, SIZE),
+            Some(SortLayout {
+                column: SIZE.into(),
+                descending: false
+            })
+        );
+        let asc = SortLayout {
+            column: SIZE.into(),
+            descending: false,
+        };
+        assert_eq!(
+            cycle_sort(Some(&asc), SIZE),
+            Some(SortLayout {
+                column: SIZE.into(),
+                descending: true
+            })
+        );
+        let desc = SortLayout {
+            column: SIZE.into(),
+            descending: true,
+        };
         assert_eq!(cycle_sort(Some(&desc), SIZE), None);
         // Clicking a different column restarts at ascending.
-        assert_eq!(cycle_sort(Some(&desc), NAME), Some(SortLayout { column: NAME.into(), descending: false }));
+        assert_eq!(
+            cycle_sort(Some(&desc), NAME),
+            Some(SortLayout {
+                column: NAME.into(),
+                descending: false
+            })
+        );
     }
 
     #[test]
     fn reconcile_preserves_unknown_ids_and_appends_missing_hidden() {
         let loaded = UiPreferences {
             columns: vec![
-                ColumnLayout { id: "referer".into(), visible: true, width: 140.0, fixed: true },
-                ColumnLayout { id: NAME.into(), visible: true, width: 300.0, fixed: true },
+                ColumnLayout {
+                    id: "referer".into(),
+                    visible: true,
+                    width: 140.0,
+                    fixed: true,
+                },
+                ColumnLayout {
+                    id: NAME.into(),
+                    visible: true,
+                    width: 300.0,
+                    fixed: true,
+                },
             ],
-            sort: Some(SortLayout { column: "referer".into(), descending: true }),
+            sort: Some(SortLayout {
+                column: "referer".into(),
+                descending: true,
+            }),
         };
         let out = reconcile(loaded);
         // Unknown id kept verbatim in place, with its fixed width and sort.
@@ -565,7 +622,10 @@ mod tests {
         let size = out.columns.iter().find(|c| c.id == SIZE).unwrap();
         assert!(!size.visible && !size.fixed);
         // The persisted name entry was not overwritten.
-        assert_eq!(out.columns.iter().find(|c| c.id == NAME).unwrap().width, 300.0);
+        assert_eq!(
+            out.columns.iter().find(|c| c.id == NAME).unwrap().width,
+            300.0
+        );
     }
 
     #[test]
@@ -591,7 +651,10 @@ mod tests {
             s.total_size = None;
             s
         };
-        let sort = SortLayout { column: SIZE.into(), descending: true };
+        let sort = SortLayout {
+            column: SIZE.into(),
+            descending: true,
+        };
         let mut v = vec![&a, &b, &c];
         sort_projection(&mut v, Some(&sort));
         let once = ids(&v);

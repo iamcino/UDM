@@ -88,7 +88,7 @@ both paths must stay synchronized. See [Build](BUILD.md#keep-both-ui-build-modes
 
 ## Storage and schema
 
-`Store` opens `udm.redb` exclusively. **The schema marker is 2.** Table names
+`Store` opens `udm.redb` exclusively. **The schema marker is 5.** Table names
 retain their `.v1` suffix; that suffix is not the database schema version.
 Task, segment, settings and Alt-Svc values are encoded as JSON bytes by the
 in-repository codecs. The schema marker is a little-endian `u32`, and the
@@ -103,8 +103,8 @@ task-id counter is a `u64`; neither is JSON.
 | `alt_svc.v1` | Origin string | Learned HTTP/3 service, expiry and failure state. |
 
 Opening a v1 database retains its tables and records while upgrading the
-schema marker. A newer unsupported schema is refused. Schema 2 prevents old
-engines from ignoring finalize intents; it does not add renamed `.v2` tables.
+schema marker. A newer unsupported schema is refused. Schema 5 prevents older
+engines from ignoring records they do not understand, including finalize intents; it does not add renamed `.v2` tables.
 
 Progress crosses several boundaries: received bytes, buffered writes, flushed
 coverage and durable coverage are different facts. Before storing a progress

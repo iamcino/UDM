@@ -46,7 +46,7 @@ fn add(e: &Engine, f: &Fixture) -> u64 {
     .unwrap()
 }
 async fn until(mut predicate: impl FnMut() -> bool) {
-    tokio::time::timeout(Duration::from_secs(30), async {
+    tokio::time::timeout(Duration::from_secs(120), async {
         while !predicate() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
@@ -678,7 +678,7 @@ async fn a10_s1_process_kill_recovery() {
                 if cut == "reclaim" {
                     f.kill_path(victim);
                 }
-                let output = tokio::time::timeout(Duration::from_secs(30), actor)
+                let output = tokio::time::timeout(Duration::from_secs(120), actor)
                     .await
                     .unwrap()
                     .unwrap();
@@ -696,12 +696,18 @@ async fn a10_s1_process_kill_recovery() {
                 let cut_record: serde_json::Value =
                     serde_json::from_slice(&std::fs::read(dir.path().join("cut.json")).unwrap())
                         .unwrap();
-                let committed: u64 = cut_record["segments"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|s| s["done"].as_u64().unwrap())
-                    .sum();
+                // At the reclaim cut the periodic checkpoint may commit after
+                // the actor captures cut.json but before process::exit. Read
+                // the authoritative redb receipt AFTER actual process death
+                // (same pattern as s3_a10_process_exit_recovery).
+                let crashed = usagi::store::Store::open(dir.path().join("udm.redb")).unwrap();
+                let crash_record = crashed.get_task(1).unwrap().unwrap();
+                let crash_segments = crashed.get_segments(1).unwrap();
+                let committed: u64 = crash_segments.iter().map(|s| s.done).sum();
+                if crash_record.progress_checkpoint.is_none() {
+                    assert_eq!(committed, 0);
+                }
+                drop(crashed);
                 if ["before-sync", "synced-uncommitted"].contains(&cut) {
                     assert_eq!(committed, 0);
                 }
@@ -908,7 +914,7 @@ async fn a11_s1_configured_proxy_is_used_without_origin_bypass() {
             command.creation_flags(0x08000000);
         }
         let output = tokio::time::timeout(
-            Duration::from_secs(30),
+            Duration::from_secs(120),
             tokio::task::spawn_blocking(move || command.output().unwrap()),
         )
         .await

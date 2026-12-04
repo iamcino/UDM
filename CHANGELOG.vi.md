@@ -2,7 +2,21 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
-## 0.4.0
+## 0.5.0
+
+- Hàng đợi tải có quản lý: nhóm các lượt tải vào hàng đợi với giới hạn tải
+  song song riêng, bắt đầu hoặc dừng cả hàng đợi cùng lúc, hẹn giờ bắt đầu
+  và dừng hàng đợi, và tự thử lại các lượt tải thất bại. Các lệnh hàng đợi
+  cũng có trong công cụ dòng lệnh.
+- Popover khay hệ thống được làm lại và bộ biểu tượng ứng dụng mới.
+- UDM nay viết hoa trên Windows: `UDM.exe`, `UDM-cli.exe` và
+  `UDM-host.exe`, trình cài đặt và thư mục dữ liệu
+  (`%LOCALAPPDATA%\UDM`). Bản cài hiện có được tự đổi tên trong lần chạy
+  đầu tiên của 0.5.0; lượt tải và cài đặt được giữ nguyên.
+- Sửa các lỗi từ báo cáo thực tế của 0.4.0 ở engine tải, cửa sổ chính và
+  tiện ích trình duyệt.
+- Cột thao tác tiếng Việt nay vừa trong bảng tải.
+
 
 - Thanh menu mới (Downloads, Tasks, View, Help) với phím tắt như Ctrl+F để tìm, và các lệnh tương tự trong danh sách tải.
 - Hộp thoại Add Download mới: dán một hoặc nhiều liên kết, xem trước tên file và dung lượng, kiểm tra trùng lặp trước khi bắt đầu. "Later" thêm lượt tải ở trạng thái tạm dừng.

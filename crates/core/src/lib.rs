@@ -36,7 +36,7 @@
 //! |---|---|
 //! | [`engine`] | Task API, supervision, queue admission and segment workers. |
 //! | [`net`] | Transport selection, HTTP clients, TLS, Alt-Svc and local gauges. |
-//! | [`store`] | redb records, settings and schema marker 2. |
+//! | [`store`] | redb records, settings and schema marker 5. |
 //! | [`category`] | Validated filename-suffix routing shared with previews. |
 //! | [`config`] | Persisted settings and supported key/value updates. |
 //! | [`hash`] | SHA-256/SHA-512/SHA-1/MD5/BLAKE3 verification. |
@@ -56,6 +56,7 @@
 
 pub mod artifact;
 pub(crate) mod artifact_probe;
+pub mod caps;
 pub mod category;
 pub mod cleanup;
 pub mod config;

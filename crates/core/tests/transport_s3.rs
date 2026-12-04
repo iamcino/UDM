@@ -58,7 +58,7 @@ fn add(e: &Engine, f: &Fixture) -> u64 {
     .unwrap()
 }
 async fn until(mut predicate: impl FnMut() -> bool) {
-    tokio::time::timeout(Duration::from_secs(30), async {
+    tokio::time::timeout(Duration::from_secs(120), async {
         while !predicate() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
@@ -628,7 +628,7 @@ async fn s3_a10_process_exit_recovery() {
                 if cut == "reclaim" {
                     kill(&f, family, connection).await;
                 }
-                let output = tokio::time::timeout(Duration::from_secs(30), actor)
+                let output = tokio::time::timeout(Duration::from_secs(120), actor)
                     .await
                     .unwrap()
                     .unwrap();

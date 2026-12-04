@@ -63,7 +63,9 @@ pub fn transport_from_index(i: i32) -> TransportPref {
 
 /// Engine-grade URL validation, error flattened for display.
 pub fn validate_url(url: &str) -> Result<(), String> {
-    net::stack::validate(url).map(|_| ()).map_err(|e| e.to_string())
+    net::stack::validate(url)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// Canonical key for duplicate detection: the engine-validated URL with
@@ -111,20 +113,32 @@ pub enum DuplicateDecision {
 
 impl DuplicateDecision {
     pub fn admits_new_task(self) -> bool {
-        matches!(self, DuplicateDecision::AddAnother | DuplicateDecision::FreshRestart)
+        matches!(
+            self,
+            DuplicateDecision::AddAnother | DuplicateDecision::FreshRestart
+        )
     }
 }
 
 /// Build the admission request from a reviewed draft. `start_paused`
 /// implements Later (GA3: paused only, no queue association in 0.4.0).
 /// Errors keep the dialog open with the draft intact.
-pub fn admission_request(draft: &Draft, start_paused: bool) -> Result<AddRequest, String> {
+pub fn admission_request(
+    draft: &Draft,
+    start_paused: bool,
+    filename_explicit: bool,
+) -> Result<AddRequest, String> {
     let url = draft.url.trim();
     validate_url(url)?;
     let mut req = AddRequest::new(url);
-    let name = draft.filename.trim();
-    if !name.is_empty() {
-        req = req.filename(name);
+    // An untouched suggestion is the URL basename. Leaving filename
+    // unset lets the probe apply Content-Disposition. A name the user
+    // typed is explicit and stays.
+    if filename_explicit {
+        let name = draft.filename.trim();
+        if !name.is_empty() {
+            req = req.filename(name);
+        }
     }
     let dir = draft.dest_dir.trim();
     if draft.dest_explicit && !dir.is_empty() {
@@ -197,10 +211,7 @@ mod tests {
         let a = duplicate_key("HTTPS://Example.TEST:443/dir/../a.bin#frag").unwrap();
         let b = duplicate_key("https://example.test/a.bin").unwrap();
         assert_eq!(a, b);
-        assert_ne!(
-            duplicate_key("https://example.test/a.bin?v=2").unwrap(),
-            b
-        );
+        assert_ne!(duplicate_key("https://example.test/a.bin?v=2").unwrap(), b);
         assert!(duplicate_key("ftp://example.test/a.bin").is_none());
         assert!(duplicate_key("").is_none());
     }
@@ -237,9 +248,9 @@ mod tests {
     fn later_commits_paused_and_start_commits_queued() {
         let mut draft = Draft::default();
         draft.url = "https://example.test/a.bin".into();
-        let later = admission_request(&draft, true).unwrap();
+        let later = admission_request(&draft, true, false).unwrap();
         assert!(later.start_paused);
-        let start = admission_request(&draft, false).unwrap();
+        let start = admission_request(&draft, false, false).unwrap();
         assert!(!start.start_paused);
         // GA3: manual intake never carries a handoff transaction.
         assert!(later.handoff_tx.is_none());
@@ -251,7 +262,8 @@ mod tests {
         let mut draft = Draft::default();
         draft.url = "https://example.test/a.bin".into();
         draft.dest_dir = "D:/Downloads".into(); // present but not explicit
-        let req = admission_request(&draft, false).unwrap();
+        draft.filename = "gDHSHcqJ".into();
+        let req = admission_request(&draft, false, false).unwrap();
         assert!(req.dest_dir.is_none());
         assert!(req.filename.is_none());
         assert!(req.segments.is_none());
@@ -270,7 +282,7 @@ mod tests {
         draft.transport_index = 2;
         draft.hash_spec = format!("sha256:{}", "ab".repeat(32));
         draft.note = " from the quick dialog ".into();
-        let req = admission_request(&draft, false).unwrap();
+        let req = admission_request(&draft, false, true).unwrap();
         assert_eq!(req.url, "https://example.test/a.bin");
         assert_eq!(req.filename.as_deref(), Some("keep-me.bin"));
         assert_eq!(req.dest_dir, Some(PathBuf::from("D:/Elsewhere")));
@@ -283,10 +295,10 @@ mod tests {
     #[test]
     fn bad_input_keeps_errors_displayable() {
         let mut draft = Draft::default();
-        assert!(admission_request(&draft, false).is_err());
+        assert!(admission_request(&draft, false, false).is_err());
         draft.url = "https://example.test/a.bin".into();
         draft.hash_spec = "sha256:zz".into();
-        let err = admission_request(&draft, false).unwrap_err();
+        let err = admission_request(&draft, false, false).unwrap_err();
         assert!(!err.is_empty());
     }
 

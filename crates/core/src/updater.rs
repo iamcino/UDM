@@ -124,12 +124,26 @@ fn sources() -> [Source; 2] {
 
 /// The release asset carrying the whole install for `version`.
 fn zip_name(version: &str) -> String {
-    format!("udm-{version}-portable.zip")
+    format!("UDM-{version}-portable.zip")
 }
 
 /// Executables inside the portable zip whose signatures gate the
-/// install: the code that will run from this install.
-const PAYLOAD_EXES: [&str; 3] = ["udm.exe", "udm-cli.exe", "udm-host.exe"];
+/// install: the code that will run from this install. Caps is the
+/// 0.5.0 spelling.
+const PAYLOAD_EXES: [&str; 3] = ["UDM.exe", "UDM-cli.exe", "UDM-host.exe"];
+
+/// Bridge spelling: the shipped 0.4.0 updater pins these exact lowercase
+/// member names, so the 0.5.0 portable zip still carries them
+/// (packaging/windows/build.ps1). This updater accepts either spelling
+/// per item, but never both for the same item.
+const PAYLOAD_EXES_BRIDGE: [&str; 3] = ["udm.exe", "udm-cli.exe", "udm-host.exe"];
+
+fn is_payload_exe(name: &str) -> bool {
+    PAYLOAD_EXES.contains(&name) || PAYLOAD_EXES_BRIDGE.contains(&name)
+}
+
+/// Root portable-mode marker, caps primary plus the 0.4.0 bridge spelling.
+const PORTABLE_MARKERS: [&str; 2] = ["UDM.portable", "udm.portable"];
 
 /// Largest update payload a download may be.
 const MAX_DOWNLOAD: usize = 128 * 1024 * 1024;
@@ -807,7 +821,7 @@ impl Failure {
 /// Derived from two independent sources that agreed exactly
 /// (2026-11-18): the published `UDM-codesign.cer` asset of release
 /// v0.2.3, and the signer certificate embedded in the shipped signed
-/// `udm.exe` of the same release (thumbprint
+/// `UDM.exe` of the same release (thumbprint
 /// `9FEE47A048EB37ABD97751E89DD750F75A38C5D4`; the two certificate
 /// files are byte-identical).
 pub const PINNED_SPKI_SHA256_HEX: &str =
@@ -895,39 +909,59 @@ fn fetch_pair(
 /// [`http::verify_file_signature`]. On success the staging directory
 /// holds the verified tree.
 fn firefox_archive_name(version: &str) -> String {
+    format!("extension/UDM-extension-firefox-{version}.zip")
+}
+
+/// The 0.4.0 bridge spelling of the Firefox archive member.
+fn firefox_archive_name_bridge(version: &str) -> String {
     format!("extension/udm-extension-firefox-{version}.zip")
 }
 
 /// A direct `extension/udm-extension-firefox-*.zip` member, not a nested path.
 fn is_firefox_archive(name: &str) -> bool {
-    let Some(rest) = name.strip_prefix("extension/udm-extension-firefox-") else {
-        return false;
-    };
+    let rest = name
+        .strip_prefix("extension/UDM-extension-firefox-")
+        .or_else(|| name.strip_prefix("extension/udm-extension-firefox-"));
+    let Some(rest) = rest else { return false };
     let Some(version) = rest.strip_suffix(".zip") else {
         return false;
     };
     !version.is_empty() && !version.contains('/')
 }
 
-/// Three root executables, one regular root `udm.portable`, and exactly
-/// one Firefox archive named for `version`. Checked before anything is
-/// written, and before the swap.
+/// Three root executables, one regular root portable marker, and exactly
+/// one Firefox archive named for `version`. Each item may be the caps
+/// 0.5.0 spelling or the lowercase 0.4.0 bridge spelling, never both for
+/// the same item. Checked before anything is written, and before the swap.
 fn require_payload(members: &[ZipMember], version: &str) -> std::result::Result<(), Failure> {
     let names: Vec<&str> = members.iter().map(|member| member.name.as_str()).collect();
-    if names.iter().filter(|name| **name == "udm.portable").count() != 1 {
+    if names
+        .iter()
+        .filter(|name| PORTABLE_MARKERS.contains(name))
+        .count()
+        != 1
+    {
         return Err(Failure::Mismatch);
     }
-    let expected = firefox_archive_name(version);
+    let expected = [
+        firefox_archive_name(version),
+        firefox_archive_name_bridge(version),
+    ];
     let firefox: Vec<&str> = names
         .iter()
         .copied()
         .filter(|name| is_firefox_archive(name))
         .collect();
-    if firefox.len() != 1 || firefox[0] != expected {
+    if firefox.len() != 1 || !expected.iter().any(|name| name.as_str() == firefox[0]) {
         return Err(Failure::Mismatch);
     }
-    for exe in PAYLOAD_EXES {
-        if !names.contains(&exe) {
+    for (caps, bridge) in PAYLOAD_EXES.iter().zip(PAYLOAD_EXES_BRIDGE) {
+        if names
+            .iter()
+            .filter(|name| **name == *caps || **name == bridge)
+            .count()
+            != 1
+        {
             return Err(Failure::Mismatch);
         }
     }
@@ -1290,7 +1324,7 @@ fn stage(
                 std::fs::create_dir_all(parent)
                     .map_err(|err| install_err(err.to_string(), true))?;
             }
-            if PAYLOAD_EXES.contains(&member.name.as_str()) {
+            if is_payload_exe(&member.name) {
                 #[cfg(windows)]
                 {
                     let held = winfile::write_held(&dest, &member.bytes)
@@ -1522,7 +1556,7 @@ fn sweep_firefox(install: &Path, keep_version: &str) {
         let Some(name) = entry.file_name().into_string().ok() else {
             continue;
         };
-        if name == keep_name {
+        if name.eq_ignore_ascii_case(keep_name) {
             continue;
         }
         if is_firefox_archive(&format!("extension/{name}")) {
@@ -2872,13 +2906,13 @@ mod tests {
         download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap();
         let seen = hits.lock().unwrap().clone();
         assert!(seen.iter().any(|url| {
-            url == "https://github.com/iamcino/udm/releases/download/v0.3.4/udm-0.3.4-portable.zip"
+            url == "https://github.com/iamcino/udm/releases/download/v0.3.4/UDM-0.3.4-portable.zip"
         }));
         assert!(seen.iter().any(|url| {
-            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/udm-0.3.4-portable.zip"
+            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/UDM-0.3.4-portable.zip"
         }));
         assert!(seen.iter().any(|url| {
-            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/udm-0.3.4-portable.zip.sha256"
+            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/UDM-0.3.4-portable.zip.sha256"
         }));
         assert_eq!(preferred(), Source::GitLab);
         assert_eq!(
@@ -3038,7 +3072,7 @@ mod tests {
     }
 
     fn payload_zip(version: &str) -> Vec<u8> {
-        let firefox = firefox_archive_name(version);
+        let firefox = firefox_archive_name_bridge(version);
         build_zip(&[
             ("udm.exe", b"MZ-new-gui"),
             ("udm-cli.exe", b"MZ-new-cli"),
@@ -3113,7 +3147,7 @@ mod tests {
             b"portable"
         );
         assert_eq!(
-            std::fs::read(staging.dir().join(firefox_archive_name("9.9.9"))).unwrap(),
+            std::fs::read(staging.dir().join(firefox_archive_name_bridge("9.9.9"))).unwrap(),
             b"PK-firefox"
         );
     }
@@ -3238,6 +3272,123 @@ mod tests {
             ("udm.portable", b"portable"),
             ("extension/udm-extension-firefox-9.9.9.zip", b"PK"),
             ("../evil.txt", b"x"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+    }
+
+    #[test]
+    fn gate_accepts_the_caps_name_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let firefox = firefox_archive_name("9.9.9");
+        let zip = build_zip(&[
+            ("UDM.exe", b"MZ-caps-gui"),
+            ("UDM-cli.exe", b"MZ-caps-cli"),
+            ("UDM-host.exe", b"MZ-caps-host"),
+            ("UDM.portable", b"portable"),
+            (firefox.as_str(), b"PK-firefox"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        let calls = Cell::new(0);
+        let verify = |_: &Path| -> std::result::Result<(), Failure> {
+            calls.set(calls.get() + 1);
+            Ok(())
+        };
+        let staging = accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
+        assert_eq!(calls.get(), 3, "every payload exe is verified");
+        assert_eq!(
+            std::fs::read(staging.dir().join("UDM.exe")).unwrap(),
+            b"MZ-caps-gui"
+        );
+    }
+
+    #[test]
+    fn gate_accepts_the_lowercase_bridge_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let zip = full_zip();
+        let sums = sums_for(&zip, "9.9.9");
+        let calls = Cell::new(0);
+        let verify = |_: &Path| -> std::result::Result<(), Failure> {
+            calls.set(calls.get() + 1);
+            Ok(())
+        };
+        let staging = accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
+        assert_eq!(calls.get(), 3, "every payload exe is verified");
+        assert_eq!(
+            std::fs::read(staging.dir().join("udm.exe")).unwrap(),
+            b"MZ-new-gui"
+        );
+    }
+
+    #[test]
+    fn gate_accepts_a_mixed_name_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let firefox = firefox_archive_name("9.9.9");
+        let zip = build_zip(&[
+            ("UDM.exe", b"MZ-mixed-gui"),
+            ("udm-cli.exe", b"MZ-mixed-cli"),
+            ("UDM-host.exe", b"MZ-mixed-host"),
+            ("udm.portable", b"portable"),
+            (firefox.as_str(), b"PK-firefox"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        let calls = Cell::new(0);
+        let verify = |_: &Path| -> std::result::Result<(), Failure> {
+            calls.set(calls.get() + 1);
+            Ok(())
+        };
+        accept_and_stage(&zip, &sums, "9.9.9", &layout, &verify).unwrap();
+        assert_eq!(calls.get(), 3, "every payload exe is verified");
+    }
+
+    #[test]
+    fn gate_rejects_duplicate_items_across_cases() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let ok = |_: &Path| -> std::result::Result<(), Failure> { Ok(()) };
+        let firefox = firefox_archive_name_bridge("9.9.9");
+        // The same exe in both spellings.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("UDM.exe", b"MZ2"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            (firefox.as_str(), b"PK"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // The portable marker in both spellings.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            ("UDM.portable", b"portable"),
+            (firefox.as_str(), b"PK"),
+        ]);
+        let sums = sums_for(&zip, "9.9.9");
+        assert_eq!(
+            accept_and_stage(&zip, &sums, "9.9.9", &layout, &ok).unwrap_err(),
+            Failure::Mismatch
+        );
+        // The Firefox archive in both spellings.
+        let zip = build_zip(&[
+            ("udm.exe", b"MZ"),
+            ("udm-cli.exe", b"MZ"),
+            ("udm-host.exe", b"MZ"),
+            ("udm.portable", b"portable"),
+            ("extension/udm-extension-firefox-9.9.9.zip", b"PK"),
+            ("extension/UDM-extension-firefox-9.9.9.zip", b"PK2"),
         ]);
         let sums = sums_for(&zip, "9.9.9");
         assert_eq!(
@@ -3514,6 +3665,24 @@ mod tests {
             b"nested"
         );
         assert!(ext.join("udm-extension-firefox-9.9.9.zip").is_dir());
+    }
+
+    #[test]
+    fn sweep_keeps_the_named_version_in_either_case() {
+        let dir = tempfile::tempdir().unwrap();
+        seed_firefox(
+            dir.path(),
+            &format!("UDM-extension-firefox-{VERSION}.zip"),
+            b"running",
+        );
+        seed_firefox(dir.path(), "udm-extension-firefox-0.0.1.zip", b"old");
+        sweep_firefox(dir.path(), VERSION);
+        let ext = dir.path().join("extension");
+        assert_eq!(
+            std::fs::read(ext.join(format!("UDM-extension-firefox-{VERSION}.zip"))).unwrap(),
+            b"running"
+        );
+        assert!(!ext.join("udm-extension-firefox-0.0.1.zip").exists());
     }
 
     #[test]

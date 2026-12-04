@@ -100,7 +100,7 @@ function makeEl() {
 function loadPopup(store, withAction) {
   const sets = [];
   const badge = [];
-  const ids = ["title", "enabledLabel", "recentLabel", "optionsLink", "enabled", "log", "none"];
+  const ids = ["title", "enabledLabel", "recentLabel", "optionsLink", "enabled", "log", "none", "clearLog"];
   const els = {};
   for (const id of ids) els[id] = makeEl();
   const api = {

@@ -6,8 +6,12 @@ license.workspace = true
 description = "udm browser handoff host (Native Messaging bridge to the coordinator pipe)"
 publish = false
 
+[lib]
+name = "udm_host"
+path = "src/lib.rs"
+
 [[bin]]
-name = "udm-host"
+name = "UDM-host"
 path = "src/main.rs"
 
 [dependencies]
@@ -15,7 +19,11 @@ usagi = { path = "../core" }
 serde_json = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.52", features = ["Win32_System_Registry"] }
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+    "Win32_System_Time",
+] }
 
 [dev-dependencies]
 tempfile = { workspace = true }

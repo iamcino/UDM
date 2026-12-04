@@ -30,7 +30,10 @@ function makeEl() {
     append(...kids) {
       this.children.push(...kids);
     },
-    addEventListener() {},
+    listeners: {},
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    },
   };
   let text = "";
   Object.defineProperty(node, "textContent", {
@@ -47,7 +50,7 @@ function makeEl() {
 
 function loadPopup(store, language) {
   const sets = [];
-  const ids = ["title", "enabledLabel", "recentLabel", "optionsLink", "enabled", "log", "none"];
+  const ids = ["title", "enabledLabel", "recentLabel", "optionsLink", "enabled", "log", "none", "clearLog"];
   const els = {};
   for (const id of ids) els[id] = makeEl();
   const api = {
@@ -194,6 +197,62 @@ function loadPopup(store, language) {
     assert.strictEqual(els.log.children[0].children[1].textContent, T.status_recovery);
     assert.strictEqual(els.log.children[0].className, "needs-action");
     assert.deepStrictEqual(sets, []);
+  });
+
+  await test("clear button empties the log and informational pending, keeps recovery", async () => {
+    const store = {
+      udmSettings: { enabled: true, exclusions: [] },
+      udmHandoffPending: {
+        "tx-rec": {
+          tx: "tx-rec",
+          stage: "recovery-required",
+          intent: { url: "https://example.com/wait.bin" },
+        },
+        "tx-kept": {
+          tx: "tx-kept",
+          stage: "kept-by-browser",
+          intent: { url: "https://example.com/kept.bin" },
+        },
+        "tx-live": {
+          tx: "tx-live",
+          stage: "prepared",
+          intent: { url: "https://example.com/live.bin" },
+        },
+      },
+      udmHandoffLog: [
+        { tx: "bad", name: "bad.pdf", status: "discarded", at: 3 },
+        { tx: "exp", name: "exp.bin", status: "expired", at: 4 },
+      ],
+    };
+    const { els } = loadPopup(store, "en-US");
+    for (let i = 0; i < 10 && els.log.children.length === 0; i++) await flush();
+    assert.strictEqual(els.clearLog.hidden, false);
+    assert.strictEqual(els.clearLog.textContent, "Clear");
+    await els.clearLog.listeners.click();
+    for (let i = 0; i < 10; i++) await flush();
+    assert.deepStrictEqual(store.udmHandoffLog, []);
+    assert.ok(store.udmHandoffPending["tx-rec"], "recovery record survives clear");
+    assert.ok(store.udmHandoffPending["tx-live"], "in-flight record survives clear");
+    assert.ok(!store.udmHandoffPending["tx-kept"], "informational record cleared");
+    const names = els.log.children.map((li) => li.children[0].textContent);
+    assert.ok(!names.includes("bad.pdf"));
+    assert.ok(!names.includes("exp.bin"));
+  });
+
+  await test("a newest-first log of 5 recovery rows is not rewritten shorter", async () => {
+    const store = { udmSettings: { enabled: true, exclusions: [] } };
+    const { ctx } = loadPopup(store, "en-US");
+    const migrate = vm.runInContext("globalThis.UdmHandoff.migrateHandoffLog", ctx);
+    const log = [];
+    for (let i = 0; i < 5; i++) {
+      log.push({ tx: "t" + i, status: "recovery-required", at: 5 - i });
+    }
+    const kept = migrate(log);
+    assert.strictEqual(kept.length, 5);
+    assert.deepStrictEqual(
+      kept.map((e) => e.tx),
+      ["t0", "t1", "t2", "t3", "t4"],
+    );
   });
 
   console.log(`\n${passed} tests passed`);
