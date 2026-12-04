@@ -2,25 +2,25 @@
 ;
 ; Design rules, in order of importance:
 ;   1. RequestExecutionLevel user   -> the UAC shield never appears.
-;   2. Install to $LOCALAPPDATA\Programs\udm (per user, writable without
+;   2. Install to $LOCALAPPDATA\Programs\UDM (per user, writable without
 ;      elevation). Never $PROGRAMFILES, never $PROGRAMDATA.
 ;   3. Registry writes only under HKCU (uninstall entry, start-menu shortcut
 ;      metadata). No services, no scheduled tasks, no HKLM.
 ;   4. Silent, reboot-free, and fully reversible.
 ;
 ; Build on Windows:  makensis packaging\windows\installer.nsi
-; (expects ..\..\target\x86_64-pc-windows-msvc\release\udm.exe, udm-cli.exe and udm-host.exe,
+; (expects ..\..\target\x86_64-pc-windows-msvc\release\UDM.exe, UDM-cli.exe and UDM-host.exe,
 ;  or set QUIET_EXE_DIR / see build.ps1 which stages dist\ first)
 
 Unicode true
-!define APPNAME        "udm"
+!define APPNAME        "UDM"
 !ifndef VERSION
 !define VERSION        "0.4.0"
 !endif
 !define PUBLISHER      "Cino"
-!define EXE            "udm.exe"
-!define CLIEXE         "udm-cli.exe"
-!define HOSTEXE        "udm-host.exe"
+!define EXE            "UDM.exe"
+!define CLIEXE         "UDM-cli.exe"
+!define HOSTEXE        "UDM-host.exe"
 
 ; Update trust pin: the installer never generates or fetches a pin.
 ; packaging/windows/build.ps1 reads the single source of truth
@@ -33,7 +33,7 @@ Unicode true
 !endif
 
 Name "${APPNAME} ${VERSION}"
-OutFile "..\..\dist\udm-${VERSION}-setup.exe"
+OutFile "..\..\dist\UDM-${VERSION}-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
 RequestExecutionLevel user          ; <-- no admin, ever
 SetCompressor /solid lzma
@@ -57,7 +57,7 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "${APPNAME} installer (per-user, no admin)"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Cino - MIT OR Apache-2.0"
 
-Section "udm" SecMain
+Section "UDM" SecMain
     SectionIn RO
     SetOutPath "$INSTDIR"
 
@@ -95,7 +95,11 @@ Section "udm" SecMain
     CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
     CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 
-    ; Uninstall entry under HKCU only.
+    ; Uninstall entry under HKCU only. Registry value/key names and
+    ; shortcut paths are case-insensitive on Windows, so an upgrade over
+    ; a lowercase 0.4.0 install reuses the same Uninstall key and shortcut
+    ; files (no duplicate entries); lowercase exe files left by an upgrade
+    ; are flipped to caps by the app's startup rename.
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
         "DisplayName" "${APPNAME} ${VERSION}"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
@@ -138,7 +142,7 @@ Section "Uninstall"
     ; the host binary is missing or its unregister fails. Each key is
     ; the leaf host key itself - never a parent key, never another
     ; product's key. The journal, udm.redb and downloads are user data
-    ; and stay behind, like the rest of %LOCALAPPDATA%\udm.
+    ; and stay behind, like the rest of %LOCALAPPDATA%\UDM.
     IfFileExists "$INSTDIR\${HOSTEXE}" host_exists host_missing
     host_exists:
     ExecWait '"$INSTDIR\${HOSTEXE}" --unregister chrome'
@@ -160,6 +164,6 @@ Section "Uninstall"
     Delete "$INSTDIR\uninstall.exe"
     RMDir "$INSTDIR"
 
-    ; NOTE: user data (%LOCALAPPDATA%\udm) is deliberately left behind.
+    ; NOTE: user data (%LOCALAPPDATA%\UDM) is deliberately left behind.
     ; Uninstalling the program must not delete your downloads or database.
 SectionEnd
