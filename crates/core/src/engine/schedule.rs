@@ -189,16 +189,17 @@ pub enum Resolution {
 }
 
 /// The zone's rules, injected so tests can drive real DST shapes without an
-/// OS timezone database. Core deliberately owns no tz data and no `unsafe`.
+/// OS timezone database. Core deliberately owns no tz database and no `unsafe`.
+/// [`WindowsZoneRule`] is plain data captured by `udm-host`; this crate never
+/// calls the OS.
 pub trait Zone: fmt::Debug + Send + Sync {
     /// Offset east of UTC in seconds at an instant.
     fn offset_at(&self, utc: Utc) -> i32;
     fn resolve(&self, local: Naive) -> Resolution;
 }
 
-/// A zone with no transitions. The only concrete zone in core; an OS-backed
-/// zone arrives with the wiring unit, outside this crate's `unsafe` ban.
-#[derive(Clone, Copy, Debug)]
+/// A zone with no transitions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FixedZone {
     pub offset: i32,
 }
@@ -211,6 +212,194 @@ impl Zone for FixedZone {
     fn resolve(&self, local: Naive) -> Resolution {
         Resolution::Unique(local.secs() - self.offset as i64)
     }
+}
+
+/// One Win32 transition date. `month == 0` means the transition is absent.
+/// `day_of_week` is 0 = Sunday .. 6 = Saturday. `occurrence` is 1..4, or 5
+/// for the last weekday of the month. The wall time is the local time in the
+/// offset that is active before the jump, which is how Win32 records it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ZoneTransition {
+    pub month: u16,
+    pub day_of_week: u16,
+    pub occurrence: u16,
+    pub hour: u16,
+    pub minute: u16,
+}
+
+/// The Windows zone rule a later schedule save stores beside the policy.
+/// `key_name` is `TimeZoneKeyName` (`SE Asia Standard Time`, not an IANA id)
+/// and is what the caller copies into [`Policy::zone_id`]. Biases are the
+/// Win32 minute values, unchanged. East-of-UTC seconds are
+/// `-(bias + active_bias) * 60`.
+///
+/// `month == 0` or [`Self::daylight_disabled`] is a fixed standard offset.
+/// Otherwise the transition whose offset increases is the gap, and the one
+/// whose offset decreases is the repeated hour. Which month that is depends
+/// on the biases, not on a hemisphere.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowsZoneRule {
+    pub key_name: String,
+    pub bias_minutes: i32,
+    pub standard_bias_minutes: i32,
+    pub daylight_bias_minutes: i32,
+    pub standard: ZoneTransition,
+    pub daylight: ZoneTransition,
+    pub daylight_disabled: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Jump {
+    at: Utc,
+    offset_before: i32,
+    offset_after: i32,
+}
+
+impl WindowsZoneRule {
+    fn standard_offset(&self) -> i32 {
+        -(self.bias_minutes + self.standard_bias_minutes) * 60
+    }
+
+    fn daylight_offset(&self) -> i32 {
+        -(self.bias_minutes + self.daylight_bias_minutes) * 60
+    }
+
+    fn is_fixed(&self) -> bool {
+        self.daylight_disabled || self.standard.month == 0 || self.daylight.month == 0
+    }
+
+    fn jumps(&self, year: i32) -> [Option<Jump>; 2] {
+        [
+            // DaylightDate: standard time -> daylight time, wall clock in standard.
+            self.jump(
+                year,
+                self.daylight,
+                self.standard_offset(),
+                self.daylight_offset(),
+            ),
+            // StandardDate: daylight time -> standard time, wall clock in daylight.
+            self.jump(
+                year,
+                self.standard,
+                self.daylight_offset(),
+                self.standard_offset(),
+            ),
+        ]
+    }
+
+    fn jump(&self, year: i32, spec: ZoneTransition, before: i32, after: i32) -> Option<Jump> {
+        if spec.hour > 23 || spec.minute > 59 {
+            return None;
+        }
+        let date = nth_weekday(year, spec.month, spec.day_of_week, spec.occurrence)?;
+        let local = Naive(
+            date,
+            LocalTime {
+                hour: u32::from(spec.hour),
+                minute: u32::from(spec.minute),
+            },
+        );
+        Some(Jump {
+            at: local.secs() - i64::from(before),
+            offset_before: before,
+            offset_after: after,
+        })
+    }
+
+    fn jump_covering(&self, utc: Utc) -> Option<Jump> {
+        let year = LocalDate::from_days(utc.div_euclid(SECS_PER_DAY)).year;
+        let mut chosen: Option<Jump> = None;
+        for y in (year - 1)..=(year + 1) {
+            for jump in self.jumps(y).into_iter().flatten() {
+                if jump.at <= utc && chosen.map(|prev| jump.at >= prev.at).unwrap_or(true) {
+                    chosen = Some(jump);
+                }
+            }
+        }
+        chosen
+    }
+}
+
+impl Zone for WindowsZoneRule {
+    fn offset_at(&self, utc: Utc) -> i32 {
+        if self.is_fixed() {
+            return self.standard_offset();
+        }
+        self.jump_covering(utc)
+            .map(|jump| jump.offset_after)
+            .unwrap_or_else(|| self.standard_offset())
+    }
+
+    fn resolve(&self, local: Naive) -> Resolution {
+        let standard = self.standard_offset();
+        if self.is_fixed() {
+            return Resolution::Unique(local.secs() - i64::from(standard));
+        }
+        let daylight = self.daylight_offset();
+        let mut hits = Vec::new();
+        for off in [standard, daylight] {
+            let t = local.secs() - i64::from(off);
+            if self.offset_at(t) == off {
+                hits.push(t);
+            }
+        }
+        hits.sort_unstable();
+        hits.dedup();
+        match hits.as_slice() {
+            [t] => Resolution::Unique(*t),
+            [earlier, later] => Resolution::Ambiguous {
+                earlier: *earlier,
+                later: *later,
+            },
+            [] => {
+                let want = local.secs();
+                for y in (local.0.year - 1)..=(local.0.year + 1) {
+                    for jump in self.jumps(y).into_iter().flatten() {
+                        if jump.offset_after <= jump.offset_before {
+                            continue;
+                        }
+                        let start = jump.at + i64::from(jump.offset_before);
+                        let end = jump.at + i64::from(jump.offset_after);
+                        if want >= start && want < end {
+                            return Resolution::Gap {
+                                resumes_at: jump.at,
+                            };
+                        }
+                    }
+                }
+                Resolution::Unique(local.secs() - i64::from(standard))
+            }
+            _ => Resolution::Ambiguous {
+                earlier: hits[0],
+                later: hits[hits.len() - 1],
+            },
+        }
+    }
+}
+
+/// `occurrence` 5 is the last matching weekday, including a month that has
+/// only four of them. Any other out-of-range field is not a transition.
+fn nth_weekday(year: i32, month: u16, weekday: u16, occurrence: u16) -> Option<LocalDate> {
+    if !(1..=12).contains(&month) || weekday > 6 || !(1..=5).contains(&occurrence) {
+        return None;
+    }
+    let month = u32::from(month);
+    let weekday = u32::from(weekday);
+    let first = LocalDate::new(year, month, 1).ok()?;
+    let delta = (weekday + 7 - first.weekday()) % 7;
+    let dim = days_in_month(year, month);
+    let mut day = 1 + delta;
+    if occurrence == 5 {
+        while day + 7 <= dim {
+            day += 7;
+        }
+    } else {
+        day += u32::from(occurrence - 1) * 7;
+        if day > dim {
+            return None;
+        }
+    }
+    LocalDate::new(year, month, day).ok()
 }
 
 /// Bumped on every policy edit. A timer armed at an older revision is void.
@@ -992,5 +1181,193 @@ mod tests {
             s.active_window(&z, boundary - 1).unwrap().start,
             utc(2026, 12, 3, 9, 0)
         );
+    }
+
+    fn transition(
+        month: u16,
+        weekday: u16,
+        occurrence: u16,
+        hour: u16,
+        minute: u16,
+    ) -> ZoneTransition {
+        ZoneTransition {
+            month,
+            day_of_week: weekday,
+            occurrence,
+            hour,
+            minute,
+        }
+    }
+
+    /// US Eastern: second Sunday in March, first Sunday in November, both 02:00.
+    fn eastern() -> WindowsZoneRule {
+        WindowsZoneRule {
+            key_name: "Eastern Standard Time".into(),
+            bias_minutes: 300,
+            standard_bias_minutes: 0,
+            daylight_bias_minutes: -60,
+            standard: transition(11, 0, 1, 2, 0),
+            daylight: transition(3, 0, 2, 2, 0),
+            daylight_disabled: false,
+        }
+    }
+
+    /// Australian Eastern. Daylight begins in October and ends in April, so
+    /// the gap is the later month.
+    fn australia() -> WindowsZoneRule {
+        WindowsZoneRule {
+            key_name: "AUS Eastern Standard Time".into(),
+            bias_minutes: -600,
+            standard_bias_minutes: 0,
+            daylight_bias_minutes: -60,
+            standard: transition(4, 0, 1, 3, 0),
+            daylight: transition(10, 0, 1, 2, 0),
+            daylight_disabled: false,
+        }
+    }
+
+    fn assert_offset_matches_resolve(zone: &WindowsZoneRule, t: Utc) {
+        let off = zone.offset_at(t);
+        let local = Naive::from_secs(t + i64::from(off));
+        match zone.resolve(local) {
+            Resolution::Unique(got) => assert_eq!(got, t, "{local:?} offset {off}"),
+            Resolution::Ambiguous { earlier, later } => {
+                assert!(
+                    t == earlier || t == later,
+                    "{local:?} at {t} is neither {earlier} nor {later}"
+                );
+            }
+            Resolution::Gap { resumes_at } => {
+                panic!("instant {t} ({local:?}) resolved as a gap resuming at {resumes_at}")
+            }
+        }
+    }
+
+    #[test]
+    fn no_transition_and_daylight_disabled_have_one_offset() {
+        let mut rule = eastern();
+        rule.key_name = "SE Asia Standard Time".into();
+        rule.bias_minutes = -420;
+        rule.standard_bias_minutes = 0;
+        rule.daylight_bias_minutes = -60;
+        rule.standard.month = 0;
+        rule.daylight.month = 0;
+        let off = 25_200; // -(-420 + 0) * 60
+        for t in [0, utc(2026, 6, 1, 0, 0), utc(2026, 12, 31, 23, 59)] {
+            assert_eq!(rule.offset_at(t), off);
+            assert_eq!(
+                rule.resolve(naive(2026, 3, 8, 2, 30)),
+                Resolution::Unique(naive(2026, 3, 8, 2, 30).secs() - i64::from(off))
+            );
+        }
+
+        let mut disabled = eastern();
+        disabled.daylight_disabled = true;
+        let standard = -(disabled.bias_minutes + disabled.standard_bias_minutes) * 60;
+        assert_eq!(disabled.offset_at(utc(2026, 3, 8, 7, 0)), standard);
+        assert_eq!(disabled.offset_at(utc(2026, 7, 1, 12, 0)), standard);
+        let local = naive(2026, 3, 8, 2, 30);
+        assert_eq!(
+            disabled.resolve(local),
+            Resolution::Unique(local.secs() - i64::from(standard))
+        );
+    }
+
+    #[test]
+    fn a_northern_spring_is_a_gap_and_autumn_is_a_repeated_hour() {
+        let zone = eastern();
+        assert_eq!(
+            zone.resolve(naive(2026, 3, 8, 2, 30)),
+            Resolution::Gap {
+                resumes_at: utc(2026, 3, 8, 7, 0)
+            }
+        );
+        assert!(matches!(
+            zone.resolve(naive(2026, 3, 8, 1, 59)),
+            Resolution::Unique(_)
+        ));
+        assert_eq!(
+            zone.resolve(naive(2026, 3, 8, 3, 0)),
+            Resolution::Unique(utc(2026, 3, 8, 7, 0))
+        );
+        assert_eq!(
+            zone.resolve(naive(2026, 11, 1, 1, 30)),
+            Resolution::Ambiguous {
+                earlier: utc(2026, 11, 1, 5, 30),
+                later: utc(2026, 11, 1, 6, 30),
+            }
+        );
+    }
+
+    #[test]
+    fn a_southern_pair_gaps_on_the_offset_increase() {
+        let zone = australia();
+        // October is the later month. The gap is there because the offset
+        // increases, not because daylight's month comes first.
+        assert_eq!(
+            zone.resolve(naive(2026, 10, 4, 2, 30)),
+            Resolution::Gap {
+                resumes_at: utc(2026, 10, 3, 16, 0)
+            }
+        );
+        match zone.resolve(naive(2026, 4, 5, 2, 30)) {
+            Resolution::Ambiguous { earlier, later } => assert_eq!(later - earlier, 3600),
+            other => panic!("April is the repeated hour, got {other:?}"),
+        }
+        assert_eq!(zone.offset_at(utc(2026, 1, 15, 0, 0)), 39_600);
+        assert_eq!(zone.offset_at(utc(2026, 7, 1, 0, 0)), 36_000);
+    }
+
+    #[test]
+    fn offset_at_agrees_with_resolve_across_transitions_and_the_year_boundary() {
+        let samples = [
+            utc(2026, 3, 8, 6, 59),
+            utc(2026, 3, 8, 7, 0),
+            utc(2026, 3, 8, 7, 1),
+            utc(2026, 11, 1, 5, 59),
+            utc(2026, 11, 1, 6, 0),
+            utc(2026, 11, 1, 6, 1),
+            utc(2026, 12, 31, 23, 30),
+            utc(2027, 1, 1, 0, 30),
+            utc(2026, 10, 3, 15, 59),
+            utc(2026, 10, 3, 16, 0),
+            utc(2026, 4, 4, 15, 59),
+            utc(2026, 4, 4, 16, 0),
+            utc(2026, 7, 1, 12, 0),
+            utc(2026, 1, 1, 0, 30),
+        ];
+        for zone in [eastern(), australia()] {
+            for t in samples {
+                assert_offset_matches_resolve(&zone, t);
+            }
+        }
+    }
+
+    #[test]
+    fn occurrence_five_selects_the_last_weekday_of_the_month() {
+        let mut zone = eastern();
+        // February 2026 has four Sundays (1, 8, 15, 22). Occurrence 5 is the 22nd.
+        zone.daylight = transition(2, 0, 5, 2, 0);
+        assert!(matches!(
+            zone.resolve(naive(2026, 2, 22, 2, 30)),
+            Resolution::Gap { .. }
+        ));
+        assert!(matches!(
+            zone.resolve(naive(2026, 2, 15, 2, 30)),
+            Resolution::Unique(_)
+        ));
+    }
+
+    #[test]
+    fn a_windows_zone_key_round_trips_as_an_opaque_string() {
+        let mut policy = weekly(&[4], 9, 0);
+        policy.zone_id = "SE Asia Standard Time".into();
+        let scheduler = Scheduler::new(policy).unwrap();
+        assert_eq!(scheduler.policy().zone_id, "SE Asia Standard Time");
+        // The evaluator still does not parse the key. The injected zone decides.
+        let zone = FixedZone { offset: 0 };
+        assert!(scheduler
+            .active_window(&zone, utc(2026, 12, 3, 9, 30))
+            .is_some());
     }
 }
