@@ -362,9 +362,10 @@ fn durable_done(engine: &Engine, id: u64) -> u64 {
 }
 
 #[test]
-fn schema_version_is_four_for_the_ui_preferences_fence() {
-    // v3 was the handoff-marker fence; v4 adds ui_preferences.v1 (A3).
-    assert_eq!(SCHEMA_VERSION, 4);
+fn schema_version_is_five_for_the_managed_queue_fence() {
+    // v3 was the handoff-marker fence; v4 adds ui_preferences.v1 (A3);
+    // v5 adds queues.v1, queue_members.v1, run_ledger.v1 and speed_policies.v1.
+    assert_eq!(SCHEMA_VERSION, 5);
 }
 
 #[test]
