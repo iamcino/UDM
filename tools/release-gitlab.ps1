@@ -240,10 +240,16 @@ try {
     New-Item -ItemType Directory -Force $aliasDir | Out-Null
     $aliasZip = "udm-$version-portable.zip"
     Copy-Item (Join-Path $out $zip) (Join-Path $aliasDir $aliasZip)
+    # The lowercase installer permalink needs its own package file: GitLab
+    # release links must have unique URLs, so a second link to the caps
+    # setup URL is rejected as a duplicate. Same bytes, own name.
+    $aliasSetup = 'udm-setup.exe'
+    Copy-Item (Join-Path $out $setup) (Join-Path $aliasDir $aliasSetup)
     $lines = foreach ($f in @($setup, $zip, $extChrome, $extFirefox)) {
         "$((Get-FileHash (Join-Path $out $f) -Algorithm SHA256).Hash.ToLower())  $f"
     }
     $lines += "$((Get-FileHash (Join-Path $aliasDir $aliasZip) -Algorithm SHA256).Hash.ToLower())  $aliasZip"
+    $lines += "$((Get-FileHash (Join-Path $aliasDir $aliasSetup) -Algorithm SHA256).Hash.ToLower())  $aliasSetup"
     [IO.File]::WriteAllText("$out\SHA256SUMS.txt", ($lines -join "`n") + "`n")
     $lines | ForEach-Object { Write-Host "  $_" }
     # The sidecars are from the final zips, after the signature check above. SHA256SUMS.txt
@@ -296,12 +302,11 @@ try {
         $path = if ($stable.ContainsKey($f)) { $stable[$f] } else { $f }
         $links += @{ name = $f; url = $url; direct_asset_path = "/$path"; link_type = $(if ($stable.ContainsKey($f)) { 'package' } else { 'other' }) }
     }
-    $links += @{ name = 'udm-setup.exe'; url = "$api/packages/generic/udm/$version/$setup"; direct_asset_path = '/udm-setup.exe'; link_type = 'package' }
     foreach ($f in $aliasFiles) {
         $url = "$api/packages/generic/udm/$version/$f"
         Invoke-RestMethod -Method Put -Headers $headers -InFile (Join-Path $aliasDir $f) -Uri $url | Out-Null
         Write-Host "  $f"
-        $links += @{ name = $f; url = $url; direct_asset_path = "/$f"; link_type = 'other' }
+        $links += @{ name = $f; url = $url; direct_asset_path = "/$f"; link_type = $(if ($f -eq 'udm-setup.exe') { 'package' } else { 'other' }) }
     }
     $sideLink = $links | Where-Object { $_.name -eq $sidecarName } | Select-Object -First 1
     if (-not $sideLink) { throw "the sidecar was not added to the release" }
