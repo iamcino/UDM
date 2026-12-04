@@ -144,12 +144,15 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $featureArgs = @()
 if ($NoSlintCompile) { $featureArgs += "--no-default-features" }
 
+# --locked pins the exact Cargo.lock versions. --offline is deliberately absent:
+# a cold CI cache must be able to fetch the locked crates (0.5.0 CI failed on
+# --offline with no blake3 in cache). Local rigs use their warm cache either way.
 Write-Host "==> cargo build ($Profile)"
 if ($Profile -eq "release") {
-    cargo build --release --offline --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
+    cargo build --release --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\release"
 } else {
-    cargo build --offline --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
+    cargo build --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\debug"
 }
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
