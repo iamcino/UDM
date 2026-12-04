@@ -50,9 +50,17 @@ fn engine(root: &Path, cap: u32) -> Engine {
         use_system_proxy: false,
         learn_alt_svc: false,
         transport_pref: TransportPref::NoHttp3,
-        stall_timeout_secs: 60,
-        max_retries: 0,
-        persist_interval_ms: 200,
+        // Gates hold bodies open on purpose; this is not a stall test.
+        // Under parallel test load the wall-clock guards must outlast CPU
+        // starvation, and a slower flush cadence keeps fsync pressure off
+        // the supervisor.
+        stall_timeout_secs: 300,
+        connect_timeout_secs: 120,
+        // A transient connect reset on the gated origin (GET dies before
+        // request delivery) must not terminally fail a task whose admission
+        // is under characterization; segment retry keeps it running.
+        max_retries: 2,
+        persist_interval_ms: 1000,
         verify_checksums: false,
         max_concurrent_tasks: cap,
         default_download_dir: root.join("downloads").to_string_lossy().into_owned(),
@@ -61,6 +69,10 @@ fn engine(root: &Path, cap: u32) -> Engine {
     EngineBuilder::new()
         .paths(paths(root))
         .settings(s)
+        // Parallel test engines each defaulting to one worker per core
+        // oversubscribe the box; two workers per engine are plenty for a
+        // single gated transfer.
+        .worker_threads(2)
         .build()
         .unwrap()
 }
@@ -98,7 +110,11 @@ impl Origin {
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(2));
                 }
-                Err(_) => return,
+                // A transient accept error (e.g. WSAECONNRESET from a pending
+                // connection reset under load) must not kill the origin.
+                Err(_) => {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
             }
         });
         Self {
@@ -141,7 +157,7 @@ fn serve(
     gets: &[Arc<AtomicUsize>],
     stop: &AtomicBool,
 ) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_read_timeout(Some(Duration::from_secs(120)))?;
     stream.set_nodelay(true).ok();
     let mut buf = Vec::new();
     let mut byte = [0u8; 1];
@@ -199,7 +215,7 @@ fn serve(
     }
     if gated {
         gets[lane].fetch_add(1, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let deadline = Instant::now() + Duration::from_secs(300);
         while !gates[lane].load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
             if Instant::now() > deadline {
                 return Ok(());
@@ -214,7 +230,7 @@ fn serve(
 }
 
 async fn until(what: &str, f: impl Fn() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(30);
+    let deadline = Instant::now() + Duration::from_secs(120);
     while !f() {
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
         tokio::time::sleep(Duration::from_millis(20)).await;
@@ -327,6 +343,14 @@ async fn two_queues_share_a_raised_cap_by_ordinal_and_finish_once() {
                 && engine.task(b2).unwrap().state == TaskState::Queued
         },
     )
+    .await;
+    // `active` includes Probing, so the wait above can pass before the
+    // transfer GETs are even opened; wait for the lane counters instead of
+    // racing a fixed sleep under load. The settle sleep below only gives
+    // the negative assertions (no duplicate, no early ordinal) time to fail.
+    until("the admitted transfers opened their lanes", || {
+        origin.gets(0) >= 1 && origin.gets(2) >= 1 && origin.gets(3) >= 1
+    })
     .await;
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(origin.gets(0), 1, "ordinary transfer was duplicated");
