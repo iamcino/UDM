@@ -1318,7 +1318,7 @@ pub fn last_connection_ms(paths: &crate::Paths, browser: &str) -> Option<i64> {
         .max()
 }
 
-/// Repoint one browser host manifest at the sibling `udm-host.exe`
+/// Repoint one browser host manifest at the sibling `UDM-host.exe`
 /// (browser integration item 3, portable relocation repair): set the
 /// manifest's `path` field to `exe_path` and write it back. The
 /// caller then repoints the HKCU key value at the manifest path.
