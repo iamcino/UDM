@@ -15,8 +15,8 @@
 pub mod admission;
 pub mod arming;
 pub mod budget;
-pub mod proof;
 pub mod managed;
+pub mod proof;
 pub mod queue;
 pub mod retry;
 pub mod runledger;
@@ -1898,11 +1898,7 @@ impl Engine {
     /// Delete a queue's metadata. `hold` keeps the tasks paused and distinct
     /// from a user pause. No file is deleted.
     pub fn queue_delete(&self, queue: u64, hold: bool) -> Result<()> {
-        self.queue_call(|reply| Command::QueueDelete {
-            queue,
-            hold,
-            reply,
-        })
+        self.queue_call(|reply| Command::QueueDelete { queue, hold, reply })
     }
 
     /// Replace a queue's admission cap. `None` inherits the app cap. Zero is
@@ -1920,7 +1916,10 @@ impl Engine {
         self.queue_call(|reply| Command::SpeedReplace { policy, reply })
     }
 
-    fn queue_call<T>(&self, cmd: impl FnOnce(std::sync::mpsc::Sender<Result<T>>) -> Command) -> Result<T> {
+    fn queue_call<T>(
+        &self,
+        cmd: impl FnOnce(std::sync::mpsc::Sender<Result<T>>) -> Command,
+    ) -> Result<T> {
         let (tx, rx) = std::sync::mpsc::channel();
         self.cmd
             .send(cmd(tx))
@@ -2745,9 +2744,10 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         }
         Command::QueueStart { queue, reply } => {
             let result = (|| {
-                let records = state
-                    .managed
-                    .start(&state.store, queue, &managed::views_of(state))?;
+                let records =
+                    state
+                        .managed
+                        .start(&state.store, queue, &managed::views_of(state))?;
                 managed::install_records(state, &records);
                 state.emit(Event::QueueChanged);
                 Ok(())
@@ -2771,8 +2771,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 let records = state.managed.delete_queue(&state.store, queue, hold)?;
                 for record in &records {
                     if let Some(cell) = state.cell(record.id) {
-                        cell.stop_reason
-                            .store(stop_reason::PAUSE, Ordering::SeqCst);
+                        cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
                         cell.token().cancel();
                     }
                 }

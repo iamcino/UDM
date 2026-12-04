@@ -50,9 +50,17 @@ fn engine(root: &Path, cap: u32) -> Engine {
         use_system_proxy: false,
         learn_alt_svc: false,
         transport_pref: TransportPref::NoHttp3,
-        stall_timeout_secs: 60,
-        max_retries: 0,
-        persist_interval_ms: 200,
+        // Gates hold bodies open on purpose; this is not a stall test.
+        // Under parallel test load the wall-clock guards must outlast CPU
+        // starvation, and a slower flush cadence keeps fsync pressure off
+        // the supervisor.
+        stall_timeout_secs: 300,
+        connect_timeout_secs: 120,
+        // A transient connect reset on the gated origin (GET dies before
+        // request delivery) must not terminally fail a task whose admission
+        // is under characterization; segment retry keeps it running.
+        max_retries: 2,
+        persist_interval_ms: 1000,
         verify_checksums: false,
         max_concurrent_tasks: cap,
         default_download_dir: root.join("downloads").to_string_lossy().into_owned(),
@@ -61,6 +69,10 @@ fn engine(root: &Path, cap: u32) -> Engine {
     EngineBuilder::new()
         .paths(paths(root))
         .settings(s)
+        // Parallel test engines each defaulting to one worker per core
+        // oversubscribe the box; two workers per engine are plenty for a
+        // single gated transfer.
+        .worker_threads(2)
         .build()
         .unwrap()
 }
@@ -98,7 +110,11 @@ impl Origin {
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(2));
                 }
-                Err(_) => return,
+                // A transient accept error (e.g. WSAECONNRESET from a pending
+                // connection reset under load) must not kill the origin.
+                Err(_) => {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
             }
         });
         Self {
@@ -141,7 +157,7 @@ fn serve(
     gets: &[Arc<AtomicUsize>],
     stop: &AtomicBool,
 ) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_read_timeout(Some(Duration::from_secs(120)))?;
     stream.set_nodelay(true).ok();
     let mut buf = Vec::new();
     let mut byte = [0u8; 1];
@@ -199,7 +215,7 @@ fn serve(
     }
     if gated {
         gets[lane].fetch_add(1, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let deadline = Instant::now() + Duration::from_secs(300);
         while !gates[lane].load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
             if Instant::now() > deadline {
                 return Ok(());
@@ -214,7 +230,7 @@ fn serve(
 }
 
 async fn until(what: &str, f: impl Fn() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(30);
+    let deadline = Instant::now() + Duration::from_secs(120);
     while !f() {
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
         tokio::time::sleep(Duration::from_millis(20)).await;
@@ -328,6 +344,14 @@ async fn two_queues_share_a_raised_cap_by_ordinal_and_finish_once() {
         },
     )
     .await;
+    // `active` includes Probing, so the wait above can pass before the
+    // transfer GETs are even opened; wait for the lane counters instead of
+    // racing a fixed sleep under load. The settle sleep below only gives
+    // the negative assertions (no duplicate, no early ordinal) time to fail.
+    until("the admitted transfers opened their lanes", || {
+        origin.gets(0) >= 1 && origin.gets(2) >= 1 && origin.gets(3) >= 1
+    })
+    .await;
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(origin.gets(0), 1, "ordinary transfer was duplicated");
     assert_eq!(
@@ -422,7 +446,27 @@ async fn queue_stop_pauses_only_coordinator_owned_work() {
         engine.task(owned).unwrap().state == TaskState::Paused
     })
     .await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    // Paused becomes visible before the supervisor's next pump pass acks
+    // and prunes the Stop intent. Wait for the persisted resolution so
+    // shutdown cannot strand an Issued intent under load.
+    until("the owned Stop intent is resolved in the store", || {
+        engine
+            .store()
+            .load_managed()
+            .unwrap()
+            .intents
+            .values()
+            .all(|intent| {
+                !(intent.task == owned
+                    && intent.kind == usagi::store::managed::StoredIntentKind::Stop
+                    && matches!(
+                        intent.state,
+                        usagi::store::managed::StoredIntentState::Pending
+                            | usagi::store::managed::StoredIntentState::Issued
+                    ))
+            })
+    })
+    .await;
     assert!(
         active(engine.task(user).unwrap().state),
         "a user-started member was paused"
@@ -554,9 +598,27 @@ fn crash_cuts_around_the_start_journal() {
     if child() {
         let dir = PathBuf::from(std::env::var("UDM_B1_DIR").unwrap());
         let engine = engine(&dir, 1);
-        std::thread::sleep(Duration::from_secs(15));
-        let _ = engine;
-        panic!("start cut did not fire");
+        // The cuts exit at start-journal boundaries; the last fires before
+        // prune. A spawned task plus a pruned Start intent proves every
+        // boundary is past, so still being alive means no cut fired. The
+        // spawned check closes the pre-journal window with no intent yet.
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            let snap = engine.store().load_managed().unwrap();
+            let spawned = engine
+                .snapshot()
+                .iter()
+                .any(|task| task.state != TaskState::Queued);
+            let pruned = snap
+                .intents
+                .values()
+                .all(|intent| intent.kind != usagi::store::managed::StoredIntentKind::Start);
+            if spawned && pruned {
+                panic!("start cut did not fire");
+            }
+            assert!(Instant::now() < deadline, "start cut did not fire");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     let origin = Origin::start(1);
     for step in [
@@ -644,7 +706,7 @@ fn crash_cuts_around_queue_stop() {
         let queue: u64 = std::env::var("UDM_B1_QUEUE").unwrap().parse().unwrap();
         let id: u64 = std::env::var("UDM_B1_TASK").unwrap().parse().unwrap();
         let engine = engine(&dir, 1);
-        let deadline = Instant::now() + Duration::from_secs(20);
+        let deadline = Instant::now() + Duration::from_secs(120);
         while !engine.task(id).is_some_and(|task| active(task.state)) {
             if Instant::now() > deadline {
                 panic!("owned member did not start");
@@ -652,8 +714,28 @@ fn crash_cuts_around_queue_stop() {
             std::thread::sleep(Duration::from_millis(20));
         }
         let _ = engine.queue_stop(queue);
-        std::thread::sleep(Duration::from_secs(5));
-        panic!("stop cut did not fire");
+        // queue_stop returns after the Stop intent is journaled Issued; the
+        // supervisor acks and prunes it in a later pump pass, strictly after
+        // the last stop cut. No unresolved Stop intent while still alive
+        // means no cut fired.
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            let snap = engine.store().load_managed().unwrap();
+            let resolved = snap.intents.values().all(|intent| {
+                !(intent.task == id
+                    && intent.kind == usagi::store::managed::StoredIntentKind::Stop
+                    && matches!(
+                        intent.state,
+                        usagi::store::managed::StoredIntentState::Pending
+                            | usagi::store::managed::StoredIntentState::Issued
+                    ))
+            });
+            if resolved {
+                panic!("stop cut did not fire");
+            }
+            assert!(Instant::now() < deadline, "stop cut did not fire");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     let origin = Origin::start(1);
     for step in [

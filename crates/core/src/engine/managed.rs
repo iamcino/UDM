@@ -1156,10 +1156,7 @@ mod tests {
             assert_eq!(listed.len(), 1, "{listed:?}");
             assert_eq!(listed[0].id, main);
             assert_eq!(listed[0].name, "Main");
-            let err = again
-                .create(&store, "Main", None)
-                .unwrap_err()
-                .to_string();
+            let err = again.create(&store, "Main", None).unwrap_err().to_string();
             assert!(err.contains("already exists"), "{err}");
         }
 

@@ -393,7 +393,10 @@ mod tests {
         let exe = std::path::Path::new(r"C:\udm\udm-host.exe");
         let err = ensure_manifest(&paths, "chrome", exe).unwrap_err();
         assert!(err.contains("no caller"));
-        assert!(!dir.join("handoff").join("host-manifest-chrome.json").exists());
+        assert!(!dir
+            .join("handoff")
+            .join("host-manifest-chrome.json")
+            .exists());
 
         let written = ensure_manifest(&paths, "firefox", exe).unwrap();
         let text = std::fs::read_to_string(&written).unwrap();
@@ -401,7 +404,11 @@ mod tests {
         assert!(text.contains("allowed_extensions"));
         assert!(text.contains(r"C:\\udm\\udm-host.exe") || text.contains(r"C:\udm\udm-host.exe"));
 
-        std::fs::write(dir.join("handoff").join("host-manifest-firefox.json"), b"not-json").unwrap();
+        std::fs::write(
+            dir.join("handoff").join("host-manifest-firefox.json"),
+            b"not-json",
+        )
+        .unwrap();
         let again = ensure_manifest(&paths, "firefox", exe).unwrap();
         let text = std::fs::read_to_string(&again).unwrap();
         assert!(text.contains("allowed_extensions"));

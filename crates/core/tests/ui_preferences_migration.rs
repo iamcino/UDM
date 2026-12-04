@@ -77,7 +77,10 @@ fn fixed_width_flag_round_trips_and_defaults_to_dynamic() {
     let reopened = Store::open(&path).unwrap();
     let loaded = reopened.load_ui_preferences().unwrap().unwrap();
     assert!(!loaded.columns[0].fixed, "un-resized column stays dynamic");
-    assert!(loaded.columns[1].fixed, "user-resized width is marked fixed");
+    assert!(
+        loaded.columns[1].fixed,
+        "user-resized width is marked fixed"
+    );
     assert_eq!(loaded, saved);
 }
 
@@ -144,7 +147,10 @@ fn unknown_column_ids_are_stored_verbatim() {
 
     let reopened = Store::open(&path).unwrap();
     let loaded = reopened.load_ui_preferences().unwrap().unwrap();
-    assert_eq!(loaded, future, "unknown ids must survive verbatim, never coerced");
+    assert_eq!(
+        loaded, future,
+        "unknown ids must survive verbatim, never coerced"
+    );
 }
 
 #[test]
@@ -152,8 +158,12 @@ fn reopen_preserves_tasks_and_layout_together() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("ui.redb");
     let store = Store::open(&path).unwrap();
-    let mut record =
-        TaskRecord::new(7, "https://example.test/a.bin", dir.path(), Some("a.bin".into()));
+    let mut record = TaskRecord::new(
+        7,
+        "https://example.test/a.bin",
+        dir.path(),
+        Some("a.bin".into()),
+    );
     record.handoff_tx = Some("tx-reopen".into());
     store.put_task(&record).unwrap();
     let saved = prefs(
@@ -174,5 +184,8 @@ fn reopen_preserves_tasks_and_layout_together() {
     drop(reopened);
     let again = Store::open(&path).unwrap();
     assert_eq!(again.get_task(7).unwrap().unwrap().url, record.url);
-    assert_eq!(again.load_ui_preferences().unwrap().unwrap().columns.len(), 2);
+    assert_eq!(
+        again.load_ui_preferences().unwrap().unwrap().columns.len(),
+        2
+    );
 }

@@ -28,9 +28,7 @@ use crate::handoff_dialog::{
     appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
 };
 use crate::parity::detail_book::ManualBook;
-use crate::state::{
-    category_label_for, refresh_ui, run_task_verb, show_toast, Gui, TaskVerb,
-};
+use crate::state::{category_label_for, refresh_ui, run_task_verb, show_toast, Gui, TaskVerb};
 
 pub struct ManualSession {
     pub book: ManualBook,
@@ -132,7 +130,11 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
     paint_open(g, &snapshots);
     let _ = window.show();
     present(g, task_id);
-    tracing::info!(task_id, cascade = cascade_index, "manual detail window opened");
+    tracing::info!(
+        task_id,
+        cascade = cascade_index,
+        "manual detail window opened"
+    );
 }
 
 /// Poll path. Repaints every open manual window from the shared snapshot.
@@ -203,7 +205,10 @@ fn transport_clicked(g: &Rc<Gui>, task_id: u64, request: TransportRequest) {
     };
     match outcome {
         Ok(()) => {
-            g.manual_detail.borrow_mut().book.clear_action_error(task_id);
+            g.manual_detail
+                .borrow_mut()
+                .book
+                .clear_action_error(task_id);
         }
         Err(message) => {
             g.manual_detail
@@ -376,7 +381,10 @@ fn place_window(g: &Gui, task_id: u64) {
 
 fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
     sample_repaint_pulses(g);
-    let lang = g.ui.upgrade().map(|ui| ui.get_language_index()).unwrap_or(0);
+    let lang =
+        g.ui.upgrade()
+            .map(|ui| ui.get_language_index())
+            .unwrap_or(0);
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
     let vietnamese = lang == 1;
@@ -393,7 +401,9 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                     url: &slot.url,
                     action_error: &slot.action_error,
                 };
-                let snapshot = snapshots.iter().find(|snapshot| snapshot.id == live.task_id);
+                let snapshot = snapshots
+                    .iter()
+                    .find(|snapshot| snapshot.id == live.task_id);
                 let category = snapshot
                     .map(|snapshot| {
                         let name = if snapshot.filename.is_empty() {

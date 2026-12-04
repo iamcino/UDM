@@ -2743,7 +2743,36 @@ Assigned base 049e9f8; popup-local TrayGlyph removed for shared @cino-ui Icon (p
 
 Core follow-up: full sweep 537 passed / 2 failed / 4 ignored (B1 raising_the_cap_admits_queued_tasks_without_a_resume and a_freed_slot_goes_to_the_oldest_queued_task_not_the_oldest_resume timed out at the existing line 219). After the sweep completed, isolated entire B1 target passed 8/0 in 0.99s, exit 0. Every target has passing coverage; the full sweep is not claimed clean. Failed logs preserved. Gateway final tip report follows commit.
 
+## 2026-12-04 - Yumi CI-red P0 landed on garen/ci-red-p0
+
+State: four code commits on top of 1375e1f: c517888 harness family,
+d4562be fmt sweep, 0637cf9 --locked packaging scripts, aeee6c5
+b1_queue_live, plus a docs commit. Tree clean.
+Proof: 3 consecutive cargo test --workspace --no-default-features
+--offline --locked runs green (836/0/4 each); flake family 3 rounds x 7
+concurrent binaries 21/21 green. Logs: UDM-CIRED target/yumi-proof/
+run-{1,2,3}.log and stress-round-*.log (untracked, local only).
+Open items for the owner / next writer:
+- .github/workflows/ci.yml is not Yumi-owned; the exact --locked diff is
+  in C:/projects/udm-050/yumi-cired-report.md. Apply via the workflow
+  owner.
+- clippy: 106 pre-existing warnings workspace-wide (none new); CI has no
+  clippy gate. A cleanup package is a separate decision.
+- cargo-deny is not installed on this VM and cargo is offline-locked;
+  deny.toml unchanged and curated. Run cargo deny check bans licenses
+  sources where the tool exists.
+- b1 gated-origin transient connect resets (pre-delivery, gets=0) are
+  absorbed by max_retries 2 in b1_admission/b1_queue_live; if the family
+  flakes again, capture lane gets + task error first (mechanisms in
+  c517888/aeee6c5 commit messages).
+No merge, no version bump. Report: C:/projects/udm-050/yumi-cired-report.md.
+Gateway: YUMI-CIRED-DONE.
+
 ## 2026-12-05 - Yumi caps branding 0.5.0 handoff
 Branch garen/0.5.0-queues-speed in C:\projects\UDM-050W; base 1375e1f, source tip f4c8552 plus this journal commit. Spec C:\projects\udm-050\yumi-caps-spec.md; full report C:\projects\udm-050\yumi-caps-report.md. Windows surfaces are caps: bins UDM/UDM-cli/UDM-host (packages unchanged), rc strings, NSIS (UDM-<v>-setup.exe, Programs\UDM), build.ps1 dist/assets (UDM-<v>-portable.zip), data dir %LOCALAPPDATA%\UDM (safe case-flip), CLI/GUI/host user-facing strings. BRIDGE: the 0.5.0 portable zip ENTRIES stay LOWERCASE because the shipped 0.4.0 updater pins exact member names; the app renames exes to caps on startup (usagi::caps), accepts both portable markers, and the 0.5.0 updater dual-accepts member spellings. Do not "fix" the lowercase zip entries or the bridge constants.
 Open items: (1) release chain must align asset names (tools/release-github.ps1, release-gitlab.ps1, test-release-sidecar.ps1, .gitlab-ci.yml globs still lowercase) and decide the lowercase asset alias for 0.4.0 in-app fetches of UDM-0.5.0 assets; (2) packaging/cross/build-windows.sh still lowercase (Linux, out of scope); (3) pre-existing flakes, untouched here: b1_admission_characterization line-219/367 family (reproduced at base 1375e1f) and crates/cli/tests/queue.rs scratch() nanosecond-collision (harden with an atomic counter or tempfile — owner/next-writer call); (4) dist/ artifacts unsigned; signing/release belongs to the chain.
 Proof logs and scratch proofs: target\proof-suite-*, final-suite-*, proof-b1-base-*, queue-flake-*, caps-live-proof\, caps-flip-proof\ (gitignored, local to this rig). Suite at f4c8552: 854 passed / 0 failed / 4 ignored across all workspace targets, sequential offline locked no-fail-fast (a single --workspace run exceeds the 10-minute tool cap). Gateway claim 20261204T181908-f47c48; DONE post YUMI-CAPS-DONE. Next writer: Garen/Darius.
+
+
+## 2026-12-05 - Garen fold note (0.5.0 release chain)
+garen/ci-red-p0 merged into garen/0.5.0-queues-speed. The caps handoff open items above are closed by caps revision 1 (aafdfd7): release scripts publish caps primary assets plus the lowercase updater-bridge alias zip/sidecar, cross-build copies caps binaries, queue.rs scratch() gained an AtomicU64 counter. The ci-red open items stand as written (workflow --locked diff belongs to the workflow owner; cargo-deny follow-up). Do not remove the lowercase zip-entry bridge or the lowercase asset alias: shipped 0.4.0 updaters pin member names and fetch udm-<v>-portable.zip by exact name.

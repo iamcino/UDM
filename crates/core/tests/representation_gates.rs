@@ -394,18 +394,25 @@ fn unbound_accept_ranges_plans_segments_then_replans_when_ranges_are_ignored() {
     let gets = gets(&server.requests());
     let partials = gets
         .iter()
-        .filter(|request| !request.to_ascii_lowercase().contains("range: bytes=0-524287"))
+        .filter(|request| {
+            !request
+                .to_ascii_lowercase()
+                .contains("range: bytes=0-524287")
+        })
         .count();
     assert!(
         partials >= 2,
         "a known total with Accept-Ranges and no ETag still plans one worker: {gets:?}"
     );
     assert!(
-        gets.iter()
-            .any(|request| request.to_ascii_lowercase().contains("range: bytes=0-524287")),
+        gets.iter().any(|request| request
+            .to_ascii_lowercase()
+            .contains("range: bytes=0-524287")),
         "the 200-on-range responses did not replan a single stream: {gets:?}"
     );
-    assert!(gets.iter().all(|request| !request.to_ascii_lowercase().contains("if-range")));
+    assert!(gets
+        .iter()
+        .all(|request| !request.to_ascii_lowercase().contains("if-range")));
     let stored = engine.store().get_task(id).unwrap().unwrap();
     assert!(stored.representation_bound.is_none());
     assert_eq!(stored.segments_planned, 1);
@@ -501,8 +508,9 @@ fn content_range_total_mismatch_replans_one_stream_without_splicing() {
         "the first plan was not segmented: {gets:?}"
     );
     assert!(
-        gets.iter()
-            .any(|request| request.to_ascii_lowercase().contains("range: bytes=0-131071")),
+        gets.iter().any(|request| request
+            .to_ascii_lowercase()
+            .contains("range: bytes=0-131071")),
         "the mismatch did not replan one stream: {gets:?}"
     );
     let stored = engine.store().get_task(id).unwrap().unwrap();

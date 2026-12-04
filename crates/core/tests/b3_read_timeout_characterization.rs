@@ -5,11 +5,11 @@
 //! proves that a response opened while every policy was disabled is reopened
 //! exactly once onto that unguarded client when a cap appears.
 
-#[path = "common/mod.rs"]
-mod common;
 #[allow(dead_code)]
 #[path = "common/b3_origin.rs"]
 mod b3_origin;
+#[path = "common/mod.rs"]
+mod common;
 
 use b3_origin::{payload, sha, PlainOrigin};
 use std::path::Path;
@@ -88,7 +88,10 @@ async fn finish(engine: &Engine, id: u64, size: usize, expected_sha: &str) {
     let actual_sha = sha(&std::fs::read(&task.final_path).unwrap());
     assert_eq!(actual_sha, expected_sha, "final payload hash mismatch");
     assert_eq!(task.received, size as u64, "{task:?}");
-    assert_eq!(task.attempts, 0, "budget wait spent a task attempt: {task:?}");
+    assert_eq!(
+        task.attempts, 0,
+        "budget wait spent a task attempt: {task:?}"
+    );
     assert!(task.segment_retry.is_none(), "{task:?}");
     assert!(
         engine.budget().throttle_wait(id) > Duration::ZERO,
@@ -224,9 +227,11 @@ async fn h1_off_to_on_reopens_guarded_response_once() {
 
     // Do not release the cap until the reopened response has actually waited
     // for credit; otherwise a fast finish would not characterize the new client.
-    wait_for("throttle wait on reopened response", Duration::from_secs(30), || {
-        engine.budget().throttle_wait(id) > Duration::ZERO
-    })
+    wait_for(
+        "throttle wait on reopened response",
+        Duration::from_secs(30),
+        || engine.budget().throttle_wait(id) > Duration::ZERO,
+    )
     .await;
     engine.budget().set_policies(SpeedPolicies {
         default_file: Cap::capped(RELEASE_RATE).unwrap(),
