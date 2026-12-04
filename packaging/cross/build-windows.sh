@@ -30,19 +30,24 @@ cargo build --release --target "$TARGET" --no-default-features \
     -p udm-gui -p udm-cli -p udm-host
 
 mkdir -p dist
-cp "target/$TARGET/release/udm.exe"     dist/
-cp "target/$TARGET/release/udm-cli.exe" dist/
-cp "target/$TARGET/release/udm-host.exe" dist/
+cp "target/$TARGET/release/UDM.exe"      dist/
+cp "target/$TARGET/release/UDM-cli.exe"  dist/
+cp "target/$TARGET/release/UDM-host.exe" dist/
 cp LICENSE dist/LICENSE.txt
 cp docs/PRIVACY.md dist/
 cp crates/gui/vendor/cino-ui/LICENSE dist/CINO-UI-LICENSE.txt
 cp crates/gui/vendor/cino-ui/ui/fonts/OFL.txt dist/BE-VIETNAM-PRO-OFL.txt
 
 echo "==> portable zip"
+# Zip members stay lowercase (udm.exe etc.): the shipped updater's
+# require_payload pins those exact member names. Asset name is caps.
 ( cd dist && rm -rf portable && mkdir portable \
-  && cp udm.exe udm-cli.exe udm-host.exe LICENSE.txt PRIVACY.md CINO-UI-LICENSE.txt BE-VIETNAM-PRO-OFL.txt portable/ \
+  && cp UDM.exe portable/udm.exe \
+  && cp UDM-cli.exe portable/udm-cli.exe \
+  && cp UDM-host.exe portable/udm-host.exe \
+  && cp LICENSE.txt PRIVACY.md CINO-UI-LICENSE.txt BE-VIETNAM-PRO-OFL.txt portable/ \
   && : > portable/udm.portable \
-  && zip -qr "udm-$VERSION-portable.zip" portable )
+  && zip -qr "UDM-$VERSION-portable.zip" portable )
 
 echo "==> artifacts:"
 ls -la dist
