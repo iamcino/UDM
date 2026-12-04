@@ -1343,3 +1343,40 @@ pub fn repoint_manifest(
     std::fs::write(&manifest_path, out).map_err(|e| Error::io(manifest_path.clone(), e))?;
     Ok(manifest_path)
 }
+
+/// Write a fresh host manifest for one browser. Used when startup
+/// repair cannot repoint the file at the current data root (missing,
+/// unreadable, or the wrong shape) and the extension id is known.
+/// Same JSON the host writes at `--register`: Chrome gates on
+/// `allowed_origins`, every other browser on `allowed_extensions`.
+/// Creates the handoff directory.
+pub fn write_host_manifest(
+    paths: &crate::Paths,
+    browser: &str,
+    host_name: &str,
+    exe_path: &std::path::Path,
+    ext_id: &str,
+) -> Result<std::path::PathBuf> {
+    let manifest_path = paths
+        .root
+        .join("handoff")
+        .join(format!("host-manifest-{browser}.json"));
+    let mut value = serde_json::json!({
+        "name": host_name,
+        "description": "UDM browser handoff host",
+        "path": exe_path.to_string_lossy(),
+        "type": "stdio",
+    });
+    if browser == "chrome" {
+        value["allowed_origins"] = serde_json::json!([format!("chrome-extension://{ext_id}/")]);
+    } else {
+        value["allowed_extensions"] = serde_json::json!([ext_id]);
+    }
+    if let Some(dir) = manifest_path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
+    }
+    let out = serde_json::to_string_pretty(&value)
+        .map_err(|e| Error::Other(format!("handoff: manifest encode failed: {e}")))?;
+    std::fs::write(&manifest_path, out).map_err(|e| Error::io(manifest_path.clone(), e))?;
+    Ok(manifest_path)
+}

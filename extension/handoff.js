@@ -643,6 +643,31 @@ function migrateHandoffLog(log) {
   return log.filter((entry) => !entry || typeof entry !== "object" || !isSuccessLogStatus(entry.status));
 }
 
+// Clear the attention state behind the popup list: the log empties and
+// informational pending records (kept-by-browser / aborted / discarded
+// / expired) drop. Records that still need the user (pending,
+// recovery-required, committed) are operational state and stay.
+// Returns the replacement {pending, log} in the same shapes received.
+// The log is newest-first and is not sliced here; Clear is the way out.
+function clearAttentionState(pendingRecords, log) {
+  const informational = new Set(["kept-by-browser", "aborted", "discarded", "expired"]);
+  const keep = (rec) => {
+    if (!rec || typeof rec !== "object") return true;
+    const status = projectPendingStatus(rec);
+    return !(status && informational.has(status));
+  };
+  let pending = pendingRecords;
+  if (Array.isArray(pendingRecords)) {
+    pending = pendingRecords.filter(keep);
+  } else if (pendingRecords && typeof pendingRecords === "object") {
+    pending = {};
+    for (const [key, rec] of Object.entries(pendingRecords)) {
+      if (keep(rec)) pending[key] = rec;
+    }
+  }
+  return { pending, log: [] };
+}
+
 function observedReason(entry) {
   if (!entry || typeof entry.reason !== "string") return null;
   const trimmed = entry.reason.trim();
@@ -730,6 +755,7 @@ const handoffApi = {
   createHandoffFlow,
   isSuccessLogStatus,
   migrateHandoffLog,
+  clearAttentionState,
   projectPopupItems,
 };
 if (typeof module !== "undefined" && module.exports) module.exports = handoffApi;

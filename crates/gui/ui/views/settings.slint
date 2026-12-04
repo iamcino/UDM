@@ -1,4 +1,4 @@
-import { AppearanceGroup, TextField, Icon, Icons } from "@cino-ui";
+import { AppearanceGroup, TextField, Icon, Icons, IconData } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
@@ -83,6 +83,31 @@ export component SettingsView inherits Rectangle {
     callback category-remove(string);
     callback category-save;
     callback category-cancel;
+
+    // The accent bar is the color that follows the category. Icon
+    // parts paint their own ink, so there is no color binding on Icon.
+    pure function category-icon(id: string) -> IconData {
+        if (id == "documents") { return Icons.documents; }
+        if (id == "music") { return Icons.music; }
+        if (id == "videos") { return Icons.videos; }
+        if (id == "images") { return Icons.images; }
+        if (id == "archives") { return Icons.archives; }
+        if (id == "programs") { return Icons.programs; }
+        if (id == "disk-images") { return Icons.disk-images; }
+        if (id == "other") { return Icons.other; }
+        return Icons.custom-category;
+    }
+    pure function category-color(id: string) -> color {
+        if (id == "documents") { return #4da3ff; }
+        if (id == "music") { return #ff6b9d; }
+        if (id == "videos") { return #b388ff; }
+        if (id == "images") { return #ffb74d; }
+        if (id == "archives") { return #ffd54f; }
+        if (id == "programs") { return #81c784; }
+        if (id == "disk-images") { return #4dd0e1; }
+        if (id == "other") { return #90a4ae; }
+        return Theme.accent;
+    }
 
     // User-Agent width is the rendered text plus 24px, clamped to
     // 180..420 and then to the form. Extension ID is 32 monospace cells
@@ -236,23 +261,45 @@ export component SettingsView inherits Rectangle {
                     }
                     VerticalLayout {
                         spacing: 8px;
-                        for rule in root.category-rules: HorizontalLayout {
-                            spacing: 8px;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-                                spacing: 2px;
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    Text { text: rule.label; color: Theme.text; font-size: 13px; font-weight: 600; }
-                                    Text { text: rule.id; color: Theme.text-faint; font-size: 11px; font-family: "Consolas"; vertical-alignment: center; }
-                                    if rule.fallthrough: Text { text: I18n.tr("fallthrough"); color: Theme.text-dim; font-size: 10px; vertical-alignment: center; }
+                        for rule in root.category-rules: Rectangle {
+                            background: Theme.panel;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            border-radius: Theme.radius-sm;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 10px;
+                                Rectangle {
+                                    width: 3px;
+                                    border-radius: 2px;
+                                    background: root.category-color(rule.id);
                                 }
-                                Text { text: rule.folder; color: Theme.text-dim; font-size: 11px; }
-                                Text { text: rule.suffixes; color: Theme.text-faint; font-size: 11px; wrap: word-wrap; min-width: 0px; }
+                                Icon {
+                                    icon: root.category-icon(rule.id);
+                                    width: 22px;
+                                    height: 22px;
+                                    y: 2px;
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    spacing: 2px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text { text: rule.label; color: Theme.text; font-size: 13px; font-weight: 600; }
+                                        Text { text: rule.id; color: Theme.text-faint; font-size: 11px; font-family: "Consolas"; vertical-alignment: center; }
+                                        if rule.fallthrough: Text { text: I18n.tr("fallthrough"); color: Theme.text-dim; font-size: 10px; vertical-alignment: center; }
+                                    }
+                                    Text { text: rule.folder; color: Theme.text-dim; font-size: 11px; }
+                                    Text { text: rule.suffixes; color: Theme.text-faint; font-size: 11px; wrap: word-wrap; min-width: 0px; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    ActionButton { label: I18n.tr("Edit"); compact: true; clicked => { root.category-edit(rule.id); } }
+                                    if rule.removable: ActionButton { label: I18n.tr("Remove"); compact: true; clicked => { root.category-remove(rule.id); } }
+                                }
                             }
-                            ActionButton { label: I18n.tr("Edit"); compact: true; clicked => { root.category-edit(rule.id); } }
-                            if rule.removable: ActionButton { label: I18n.tr("Remove"); compact: true; clicked => { root.category-remove(rule.id); } }
                         }
                     }
                     HorizontalLayout {

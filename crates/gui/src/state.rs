@@ -173,6 +173,13 @@ pub struct Gui {
     pub paths: usagi::Paths,
     pub browser_broken: RefCell<Vec<String>>,
     browser_refresh_at: RefCell<Instant>,
+    /// In-flight register/unregister. The spawn waits on udm-host; doing
+    /// that on the UI thread froze the window. The timer drains the
+    /// channel. One toggle at a time. `browser_toggle_target` is the
+    /// browser whose switch the row refresh must not overwrite.
+    browser_toggle_rx: RefCell<Option<std::sync::mpsc::Receiver<BrowserToggleDone>>>,
+    browser_toggle_busy: Cell<bool>,
+    browser_toggle_target: RefCell<Option<String>>,
     /// Wiring W2: the install layout the updater surface acts on (None
     /// when the executable's directory is unknown), the single-flight
     /// guard for the background check thread, and the relaunch request
@@ -352,6 +359,9 @@ pub fn setup(
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
+        browser_toggle_rx: RefCell::new(None),
+        browser_toggle_busy: Cell::new(false),
+        browser_toggle_target: RefCell::new(None),
         update_layout,
         update_check_running: Arc::new(AtomicBool::new(false)),
         relaunch_after_apply,
@@ -874,6 +884,7 @@ pub fn setup(
             repaint_guard(&gui);
             poll_update_checks(&gui);
             poll_browser_rows(&gui);
+            poll_browser_toggle(&gui);
             refresh(&gui);
             refresh_focus(&gui);
         },
@@ -3332,10 +3343,14 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
     ui.set_set_chrome_extension_id(SharedString::from(chrome_id));
     ui.set_set_browser_hint_visible(!settings.browser_hint_dismissed);
     let broken = g.browser_broken.borrow();
+    let busy = g.browser_toggle_target.borrow().clone();
     for browser in crate::browser::BROWSERS {
         let is_broken = broken.iter().any(|b| b == browser);
         let state = crate::browser::row_state(&g.paths, browser, is_broken);
         let enabled = !matches!(state.status, crate::browser::Status::NotRegistered);
+        // While the worker runs, the registry key is still the old value.
+        // Painting it would snap the switch back under the user's hand.
+        let skip_switch = busy.as_deref() == Some(browser);
         let (tier, last_ms) = match state.status {
             crate::browser::Status::NotRegistered => (1, 0),
             crate::browser::Status::Registered => (2, 0),
@@ -3348,13 +3363,17 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
         };
         match browser {
             "chrome" => {
-                ui.set_set_chrome_enabled(enabled);
+                if !skip_switch {
+                    ui.set_set_chrome_enabled(enabled);
+                }
                 ui.set_set_chrome_status(tier);
                 ui.set_set_chrome_last_connected(SharedString::from(last_text));
                 ui.set_set_chrome_broken(state.broken);
             }
             _ => {
-                ui.set_set_firefox_enabled(enabled);
+                if !skip_switch {
+                    ui.set_set_firefox_enabled(enabled);
+                }
                 ui.set_set_firefox_status(tier);
                 ui.set_set_firefox_last_connected(SharedString::from(last_text));
                 ui.set_set_firefox_broken(state.broken);
@@ -3412,22 +3431,90 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
     } else {
         crate::browser::FIREFOX_EXTENSION_ID.to_string()
     };
-    let result = if enabled {
-        crate::browser::spawn_register(browser, &ext_id)
-    } else {
-        crate::browser::spawn_unregister(browser)
-    };
-    if let Err(e) = result {
+    if g.browser_toggle_busy.get() {
         revert(g, browser, enabled);
-        toast(g, e, true);
+        toast(g, "registration already in progress".into(), true);
         return;
     }
-    // Persist the Chrome ID that just registered, so the field
-    // survives a restart even without a Save.
+    // Command::output() waits for udm-host. On the UI thread that
+    // blocks the 150ms timer, so the window does not repaint.
+    g.browser_toggle_busy.set(true);
+    *g.browser_toggle_target.borrow_mut() = Some(browser.to_string());
+    let (tx, rx) = std::sync::mpsc::channel::<BrowserToggleDone>();
+    *g.browser_toggle_rx.borrow_mut() = Some(rx);
+    let browser_owned = browser.to_string();
+    std::thread::spawn(move || {
+        let result = if enabled {
+            crate::browser::spawn_register(&browser_owned, &ext_id)
+        } else {
+            crate::browser::spawn_unregister(&browser_owned)
+        };
+        let _ = tx.send(BrowserToggleDone {
+            browser: browser_owned,
+            enabled,
+            ext_id,
+            result,
+        });
+    });
+}
+
+/// One finished browser register/unregister worker result.
+struct BrowserToggleDone {
+    browser: String,
+    enabled: bool,
+    ext_id: String,
+    result: Result<(), String>,
+}
+
+/// Drain the browser toggle worker. A failed spawn reverts the switch
+/// and does not clear `browser_broken`. Success drops that browser
+/// from the broken list before the row is painted.
+fn poll_browser_toggle(g: &Rc<Gui>) {
+    let done = {
+        let mut slot = g.browser_toggle_rx.borrow_mut();
+        let Some(rx) = slot.as_ref() else { return };
+        match rx.try_recv() {
+            Ok(done) => {
+                *slot = None;
+                done
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                *slot = None;
+                g.browser_toggle_busy.set(false);
+                *g.browser_toggle_target.borrow_mut() = None;
+                return;
+            }
+        }
+    };
+    g.browser_toggle_busy.set(false);
+    *g.browser_toggle_target.borrow_mut() = None;
+    let browser = done.browser.as_str();
+    let enabled = done.enabled;
+    let ok = done.result.is_ok();
+    let (broken, toast_key, revert) = crate::browser::apply_browser_toggle_done(
+        &g.browser_broken.borrow(),
+        browser,
+        enabled,
+        ok,
+    );
+    if revert {
+        if let Some(ui) = g.ui.upgrade() {
+            match browser {
+                "chrome" => ui.set_set_chrome_enabled(!enabled),
+                _ => ui.set_set_firefox_enabled(!enabled),
+            }
+        }
+        if let Err(error) = done.result {
+            toast(g, error, true);
+        }
+        return;
+    }
+    *g.browser_broken.borrow_mut() = broken;
     if browser == "chrome" && enabled {
         let mut settings = g.engine.settings();
-        if settings.chrome_extension_id != ext_id {
-            settings.chrome_extension_id = ext_id;
+        if settings.chrome_extension_id != done.ext_id {
+            settings.chrome_extension_id = done.ext_id;
             if let Err(e) = g.engine.update_settings(settings) {
                 tracing::warn!(error = %e, "could not persist the Chrome extension ID");
             }
@@ -3435,18 +3522,7 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
     }
     apply_browser_session_effect(g);
     refresh_browser_rows(g);
-    // Fixed strings, so the toast goes through the i18n catalog
-    // (a format!() interpolation would miss it and stay English).
-    toast(
-        g,
-        match (browser, enabled) {
-            ("chrome", true) => "Chrome handoff registered".to_string(),
-            ("chrome", false) => "Chrome handoff unregistered".to_string(),
-            (_, true) => "Firefox handoff registered".to_string(),
-            (_, false) => "Firefox handoff unregistered".to_string(),
-        },
-        false,
-    );
+    toast(g, toast_key.to_string(), false);
 }
 
 /// Running-session effect (item 1), exactly this mechanism: keep both
@@ -4218,6 +4294,9 @@ pub(crate) fn gui_for_test_with_ui(
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
+        browser_toggle_rx: RefCell::new(None),
+        browser_toggle_busy: Cell::new(false),
+        browser_toggle_target: RefCell::new(None),
         update_layout: None,
         update_check_running: Arc::new(AtomicBool::new(false)),
         relaunch_after_apply: Arc::new(AtomicBool::new(false)),
@@ -4696,13 +4775,18 @@ mod a3_render_tests {
         assert_eq!(g.tasks.row_count(), 3);
 
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
-            let (w, h) = (1000u32, 1000u32);
+            // 1040 is the window's preferred width, the width the Added
+            // slack decision is made at. The second draw lets Lang.english
+            // follow language-index before the probes are measured.
+            let (w, h) = (1040u32, 640u32);
             window.set_size(slint::PhysicalSize::new(w, h));
-            window.request_redraw();
             let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-            assert!(window.draw_if_needed(|r| {
-                r.render(&mut pixels, w as usize);
-            }));
+            for _ in 0..2 {
+                window.request_redraw();
+                assert!(window.draw_if_needed(|r| {
+                    r.render(&mut pixels, w as usize);
+                }));
+            }
             if let Some(root) = std::env::var_os("UDM_A3_RENDER_DIR") {
                 let root = std::path::PathBuf::from(root);
                 std::fs::create_dir_all(&root).unwrap();

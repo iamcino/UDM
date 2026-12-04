@@ -1,0 +1,69 @@
+//! The sidebar and window icons must not carry a white matte on the
+//! transparent exterior. A downscale or a stroke centered on the tile
+//! edge rasterizes white into partial pixels that composite as a pale
+//! ring on the dark sidebar. Transparent texels stay (0, 0, 0, 0). A
+//! partial pixel touching transparency must be the tile color, not white.
+
+use std::path::PathBuf;
+
+fn assets() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets")
+}
+
+fn assert_no_white_fringe(relative: &str) {
+    let path = assets().join(relative);
+    let image = image::open(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+        .to_rgba8();
+    let (width, height) = image.dimensions();
+    for (x, y, pixel) in image.enumerate_pixels() {
+        let [r, g, b, a] = pixel.0;
+        if a == 0 {
+            assert_eq!(
+                (r, g, b),
+                (0, 0, 0),
+                "{relative} transparent texel at {x},{y} is {r},{g},{b}"
+            );
+            continue;
+        }
+        if a == 255 {
+            continue;
+        }
+        let mut outer = x == 0 || y == 0 || x + 1 == width || y + 1 == height;
+        if !outer {
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if image.get_pixel(nx, ny).0[3] == 0 {
+                    outer = true;
+                    break;
+                }
+            }
+        }
+        if !outer {
+            continue;
+        }
+        let average = (u16::from(r) + u16::from(g) + u16::from(b)) / 3;
+        assert!(
+            average <= 220,
+            "{relative} outer partial at {x},{y} is a white matte ({r},{g},{b}, alpha {a})"
+        );
+    }
+}
+
+#[test]
+fn committed_icons_have_no_white_fringe() {
+    for file in [
+        "icon.png",
+        "icon-256.png",
+        "icon-source.png",
+        "tray/tray-16.png",
+        "tray/tray-20.png",
+        "tray/tray-24.png",
+        "tray/tray-32.png",
+        "tray/tray-32-update.png",
+        "tray/tray-40.png",
+        "tray/tray-48.png",
+        "tray/tray-64.png",
+    ] {
+        assert_no_white_fringe(file);
+    }
+}

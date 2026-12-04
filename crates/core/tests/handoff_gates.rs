@@ -748,3 +748,49 @@ fn repoint_manifest_sets_the_path_field_and_fails_when_absent() {
     assert!(text.contains("chrome-extension://abc/"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A missing manifest is recreated, then repoint keeps the caller list.
+#[test]
+fn write_host_manifest_then_repoint_keeps_the_caller_list() {
+    let dir = std::env::temp_dir().join(format!(
+        "udm-handoff-write-manifest-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    let paths = Paths {
+        root: dir.clone(),
+        db_file: dir.join("udm.redb"),
+        log_file: dir.join("udm.log"),
+        temp_dir: dir.join("tmp"),
+        default_download_dir: dir.clone(),
+        portable: true,
+        exe_dir: None,
+    };
+    let exe = std::path::Path::new(r"C:\udm\udm-host.exe");
+    assert!(usagi::handoff::repoint_manifest(&paths, "firefox", exe).is_err());
+    usagi::handoff::write_host_manifest(
+        &paths,
+        "firefox",
+        "pw.cino.udm.handoff.firefox",
+        exe,
+        "udm-handoff@cino.pw",
+    )
+    .unwrap();
+    usagi::handoff::write_host_manifest(
+        &paths,
+        "chrome",
+        "pw.cino.udm.handoff.chrome",
+        exe,
+        "abcdefghijklmnopabcdefghijklmnop",
+    )
+    .unwrap();
+    let firefox = usagi::handoff::repoint_manifest(&paths, "firefox", exe).unwrap();
+    let chrome = usagi::handoff::repoint_manifest(&paths, "chrome", exe).unwrap();
+    let firefox_text = std::fs::read_to_string(&firefox).unwrap();
+    let chrome_text = std::fs::read_to_string(&chrome).unwrap();
+    assert!(firefox_text.contains("allowed_extensions"));
+    assert!(firefox_text.contains("udm-handoff@cino.pw"));
+    assert!(chrome_text.contains("allowed_origins"));
+    assert!(chrome_text.contains("chrome-extension://abcdefghijklmnopabcdefghijklmnop/"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
