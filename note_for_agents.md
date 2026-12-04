@@ -2653,3 +2653,12 @@ Do not "fix" these:
 - CLI is `Store::open` only. Zero cap is rejected before open. `DatabaseLocked` display contains "locked". Help must keep the `udm-cli watch` sentence.
 
 Verified serial, `--offline --locked`: `b1_queue_live` 7/7, `udm-cli --test queue` 4/4, `b1_admission_characterization` 8/8, lib `engine::queue`/`admission`/`runledger`/`budget` 74/74, `engine::managed` 2/2, `b3_disabled_path` 1/1, `b3_hook_enabled` 4/4, `b3_measurement_battery` 10/10 (339.23 s). The queue-stop test timed out once before the stop-reason guard and passed in the suite after it. Full usagi suite not run. No version bump, no merge.
+
+## 2026-12-04 - Viktor unit 3a Windows zone source
+
+Garen approved `C:\projects\udm-050\viktor-design-3.md` as written. The zone source is landed. Schedule arming is not.
+
+- `WindowsZoneRule` lives in `engine/schedule.rs`. `key_name` is the Windows key (`SE Asia Standard Time`), stored later in `Policy.zone_id` by the caller. The evaluator still treats `zone_id` as an opaque string. East-of-UTC seconds are `-(bias + active_bias) * 60`. `month == 0` or `daylight_disabled` is a fixed standard offset. Otherwise the offset increase is the gap and the offset decrease is the repeated hour. Do not hard-code a hemisphere, and do not "fix" this by adding chrono-tz.
+- Core `unsafe_code` stays `deny`. The only OS call is `udm-host`'s `installed_zone` (`GetDynamicTimeZoneInformation`). `TIME_ZONE_ID_INVALID` and invalid UTF-16 are errors; the caller may then use `FixedZone { offset: 0 }` and must not report a successful OS read. Non-Windows builds return that fixed zone and do not resolve DST. The `udm-host` binary does not call the reader.
+- No schedule table and no schema change. `SCHEMA_VERSION` stays 5. `Cargo.lock` was byte-identical after `cargo test -p udm-host --offline --locked` (windows-sys 0.52 features `Win32_Foundation` and `Win32_System_Time` only).
+- Tests, serial: `engine::schedule` 27/27, `udm-host` lib 4/4. The live Windows test compares `offset_at(now)` with `-(Bias + active bias) * 60` from the same call.
