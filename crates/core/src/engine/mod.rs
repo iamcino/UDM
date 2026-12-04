@@ -13,6 +13,7 @@
 //!   crossing into the UI thread except [`Event`]s.
 
 pub mod admission;
+pub mod arming;
 pub mod budget;
 pub mod proof;
 pub mod managed;

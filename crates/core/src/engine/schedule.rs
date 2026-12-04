@@ -377,6 +377,40 @@ impl Zone for WindowsZoneRule {
     }
 }
 
+/// The civil minute in force at `utc`, together with the offset that produces it.
+/// Both passes of a repeated hour share `minute` and differ in `offset`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalMinute {
+    /// Civil minutes since 1970-01-01 00:00 in this zone.
+    pub minute: i64,
+    pub offset: i32,
+}
+
+pub fn local_minute(zone: &dyn Zone, utc: Utc) -> LocalMinute {
+    let offset = zone.offset_at(utc);
+    LocalMinute {
+        minute: (utc + i64::from(offset)).div_euclid(60),
+        offset,
+    }
+}
+
+/// The first instant strictly after `now` whose [`local_minute`] differs.
+/// That is the next local minute boundary, including a spring-forward jump
+/// that skips a minute. It is at most 60 seconds ahead: a fall-back changes
+/// the offset, so the repeated labels are still distinct instants.
+pub fn next_local_minute_boundary(zone: &dyn Zone, now: Utc) -> Utc {
+    let here = local_minute(zone, now);
+    let limit = now.saturating_add(3 * 3600);
+    let mut instant = now.saturating_add(1);
+    while instant < limit {
+        if local_minute(zone, instant) != here {
+            return instant;
+        }
+        instant += 1;
+    }
+    now.saturating_add(60)
+}
+
 /// `occurrence` 5 is the last matching weekday, including a month that has
 /// only four of them. Any other out-of-range field is not a transition.
 fn nth_weekday(year: i32, month: u16, weekday: u16, occurrence: u16) -> Option<LocalDate> {

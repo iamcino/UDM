@@ -2656,9 +2656,22 @@ Verified serial, `--offline --locked`: `b1_queue_live` 7/7, `udm-cli --test queu
 
 ## 2026-12-04 - Viktor unit 3a Windows zone source
 
-Garen approved `C:\projects\udm-050\viktor-design-3.md` as written. The zone source is landed. Schedule arming is not.
+Garen approved `C:\projects\udm-050\viktor-design-3.md` as written. The zone source is landed. Schedule arming is the next section.
 
 - `WindowsZoneRule` lives in `engine/schedule.rs`. `key_name` is the Windows key (`SE Asia Standard Time`), stored later in `Policy.zone_id` by the caller. The evaluator still treats `zone_id` as an opaque string. East-of-UTC seconds are `-(bias + active_bias) * 60`. `month == 0` or `daylight_disabled` is a fixed standard offset. Otherwise the offset increase is the gap and the offset decrease is the repeated hour. Do not hard-code a hemisphere, and do not "fix" this by adding chrono-tz.
 - Core `unsafe_code` stays `deny`. The only OS call is `udm-host`'s `installed_zone` (`GetDynamicTimeZoneInformation`). `TIME_ZONE_ID_INVALID` and invalid UTF-16 are errors; the caller may then use `FixedZone { offset: 0 }` and must not report a successful OS read. Non-Windows builds return that fixed zone and do not resolve DST. The `udm-host` binary does not call the reader.
 - No schedule table and no schema change. `SCHEMA_VERSION` stays 5. `Cargo.lock` was byte-identical after `cargo test -p udm-host --offline --locked` (windows-sys 0.52 features `Win32_Foundation` and `Win32_System_Time` only).
 - Tests, serial: `engine::schedule` 27/27, `udm-host` lib 4/4. The live Windows test compares `offset_at(now)` with `-(Bias + active bias) * 60` from the same call.
+
+## 2026-12-04 - Viktor unit 3b schedule arming
+
+`engine/arming.rs` is the B2 completion on top of the pure evaluator. It does not mutate the engine and it does not add a table. `SCHEMA_VERSION` stays 5.
+
+Do not "fix" these:
+
+- `ScheduleSnapshot` is policy + ledger + zone stamp. It has no armed instant. `restore` clears the minute cursor and reconciles from that snapshot, so a window slept through is skipped. A restart inside a window whose `last_fired` was persisted does not start again.
+- `on_minute` answers once per `LocalMinute` (`minute` and `offset`). The second pass of a repeated hour is a different offset, so it is evaluated, and `last_fired` is what stops the restart.
+- `next_wake` is `next_local_minute_boundary`. It is at most 60 seconds ahead. A spring-forward gap's next boundary is the resume instant. Nothing registers an OS wake.
+- Queue retry arming is `arm_queue_retry`. The class is `FailureClass::of` in `engine/retry.rs` (the brief's "failure.rs" name is that module). Only `Transport` arms. A due retry still fires once after sleep; that is not a missed schedule start. `on_user_interrupt` stays in the persisted `RetryLedger`.
+
+Verified serial, `--offline --locked`: `engine::arming` 14/14, `engine::schedule` 27/27, `udm-host` lib 5/5. `real_windows_local_minute_boundary` passed on the first run in 32.06s. No flake. Cargo.lock unchanged.

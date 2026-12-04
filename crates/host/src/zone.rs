@@ -269,4 +269,43 @@ mod tests {
             .as_secs() as i64;
         assert_eq!(capture.rule.offset_at(now), expect);
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn real_windows_local_minute_boundary() {
+        use usagi::engine::schedule::{local_minute, next_local_minute_boundary};
+
+        fn unix_now() -> i64 {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock after the epoch")
+                .as_secs() as i64
+        }
+
+        let InstalledZone::Windows(capture) = installed_zone().expect("os zone") else {
+            panic!("a Windows build must return the OS rule");
+        };
+        let now = unix_now();
+        let boundary = next_local_minute_boundary(&capture.rule, now);
+        assert!(boundary > now, "boundary {boundary} is not after {now}");
+        assert!(
+            boundary - now <= 60,
+            "a local minute boundary is at most 60s ahead, got {}",
+            boundary - now
+        );
+        let before = local_minute(&capture.rule, now);
+        assert_ne!(local_minute(&capture.rule, boundary), before);
+        if boundary > now {
+            assert_eq!(local_minute(&capture.rule, boundary - 1), before);
+        }
+        let started = std::time::Instant::now();
+        let limit = std::time::Duration::from_secs((boundary - now) as u64 + 5);
+        while unix_now() < boundary {
+            if started.elapsed() > limit {
+                panic!("the OS clock did not reach the local minute boundary");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_ne!(local_minute(&capture.rule, unix_now()), before);
+    }
 }
