@@ -446,7 +446,27 @@ async fn queue_stop_pauses_only_coordinator_owned_work() {
         engine.task(owned).unwrap().state == TaskState::Paused
     })
     .await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    // Paused becomes visible before the supervisor's next pump pass acks
+    // and prunes the Stop intent. Wait for the persisted resolution so
+    // shutdown cannot strand an Issued intent under load.
+    until("the owned Stop intent is resolved in the store", || {
+        engine
+            .store()
+            .load_managed()
+            .unwrap()
+            .intents
+            .values()
+            .all(|intent| {
+                !(intent.task == owned
+                    && intent.kind == usagi::store::managed::StoredIntentKind::Stop
+                    && matches!(
+                        intent.state,
+                        usagi::store::managed::StoredIntentState::Pending
+                            | usagi::store::managed::StoredIntentState::Issued
+                    ))
+            })
+    })
+    .await;
     assert!(
         active(engine.task(user).unwrap().state),
         "a user-started member was paused"
@@ -578,9 +598,27 @@ fn crash_cuts_around_the_start_journal() {
     if child() {
         let dir = PathBuf::from(std::env::var("UDM_B1_DIR").unwrap());
         let engine = engine(&dir, 1);
-        std::thread::sleep(Duration::from_secs(15));
-        let _ = engine;
-        panic!("start cut did not fire");
+        // The cuts exit at start-journal boundaries; the last fires before
+        // prune. A spawned task plus a pruned Start intent proves every
+        // boundary is past, so still being alive means no cut fired. The
+        // spawned check closes the pre-journal window with no intent yet.
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            let snap = engine.store().load_managed().unwrap();
+            let spawned = engine
+                .snapshot()
+                .iter()
+                .any(|task| task.state != TaskState::Queued);
+            let pruned = snap
+                .intents
+                .values()
+                .all(|intent| intent.kind != usagi::store::managed::StoredIntentKind::Start);
+            if spawned && pruned {
+                panic!("start cut did not fire");
+            }
+            assert!(Instant::now() < deadline, "start cut did not fire");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     let origin = Origin::start(1);
     for step in [
@@ -668,7 +706,7 @@ fn crash_cuts_around_queue_stop() {
         let queue: u64 = std::env::var("UDM_B1_QUEUE").unwrap().parse().unwrap();
         let id: u64 = std::env::var("UDM_B1_TASK").unwrap().parse().unwrap();
         let engine = engine(&dir, 1);
-        let deadline = Instant::now() + Duration::from_secs(20);
+        let deadline = Instant::now() + Duration::from_secs(120);
         while !engine.task(id).is_some_and(|task| active(task.state)) {
             if Instant::now() > deadline {
                 panic!("owned member did not start");
@@ -676,8 +714,28 @@ fn crash_cuts_around_queue_stop() {
             std::thread::sleep(Duration::from_millis(20));
         }
         let _ = engine.queue_stop(queue);
-        std::thread::sleep(Duration::from_secs(5));
-        panic!("stop cut did not fire");
+        // queue_stop returns after the Stop intent is journaled Issued; the
+        // supervisor acks and prunes it in a later pump pass, strictly after
+        // the last stop cut. No unresolved Stop intent while still alive
+        // means no cut fired.
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            let snap = engine.store().load_managed().unwrap();
+            let resolved = snap.intents.values().all(|intent| {
+                !(intent.task == id
+                    && intent.kind == usagi::store::managed::StoredIntentKind::Stop
+                    && matches!(
+                        intent.state,
+                        usagi::store::managed::StoredIntentState::Pending
+                            | usagi::store::managed::StoredIntentState::Issued
+                    ))
+            });
+            if resolved {
+                panic!("stop cut did not fire");
+            }
+            assert!(Instant::now() < deadline, "stop cut did not fire");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     let origin = Origin::start(1);
     for step in [
