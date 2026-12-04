@@ -10,7 +10,7 @@ try {
     $commit = (& git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Cannot identify source commit' }
     if (& git status --porcelain) { throw 'Commit source changes before packaging' }
-    $name = "udm-0.2.0-review-$($commit.Substring(0, 12))"
+    $name = "UDM-0.2.0-review-$($commit.Substring(0, 12))"
     $folder = Join-Path $OutputDirectory $name
     $zip = "$folder-portable.zip"
     if ((Test-Path -LiteralPath $folder) -or (Test-Path -LiteralPath $zip)) {
@@ -27,7 +27,7 @@ try {
         'Portable mode stores data beside the executables. This is not a stable release.'
     )
     $hashes = @{}
-    foreach ($binary in @('udm.exe', 'udm-cli.exe')) {
+    foreach ($binary in @('UDM.exe', 'UDM-cli.exe')) {
         Copy-Item -LiteralPath "target\x86_64-pc-windows-msvc\release\$binary" -Destination $folder
         $hashes[$binary] = (Get-FileHash -LiteralPath (Join-Path $folder $binary) -Algorithm SHA256).Hash.ToLowerInvariant()
         $metadata += "$binary SHA256 $($hashes[$binary])"
@@ -36,14 +36,14 @@ try {
     Copy-Item -LiteralPath 'docs\PRIVACY.md' -Destination $folder
     Copy-Item -LiteralPath 'crates\gui\vendor\cino-ui\LICENSE' -Destination (Join-Path $folder 'CINO-UI-LICENSE.txt')
     Copy-Item -LiteralPath 'crates\gui\vendor\cino-ui\ui\fonts\OFL.txt' -Destination (Join-Path $folder 'BE-VIETNAM-PRO-OFL.txt')
-    New-Item -ItemType File -Path (Join-Path $folder 'udm.portable') | Out-Null
+    New-Item -ItemType File -Path (Join-Path $folder 'UDM.portable') | Out-Null
     [IO.File]::WriteAllLines((Join-Path $folder 'BUILD.txt'), $metadata, [Text.UTF8Encoding]::new($false))
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip)
     # Verify the archived bytes, not just the staging directory.
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        foreach ($binary in @('udm.exe', 'udm-cli.exe')) {
+        foreach ($binary in @('UDM.exe', 'UDM-cli.exe')) {
             $entry = $archive.GetEntry($binary)
             if (!$entry) { throw "Archive missing $binary" }
             $stream = $entry.Open()
