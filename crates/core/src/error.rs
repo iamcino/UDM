@@ -89,7 +89,7 @@ pub enum Error {
     #[error("database error: {0}")]
     Storage(String),
 
-    #[error("the udm database is locked by another running instance ({0})")]
+    #[error("the UDM database is locked by another running instance ({0})")]
     DatabaseLocked(PathBuf),
 
     #[error("task {0} not found")]
