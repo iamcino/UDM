@@ -1,4 +1,4 @@
-//! # udm-host: UDM's local browser bridge
+//! # UDM-host: UDM's local browser bridge
 //!
 //! Bridges Chrome/Firefox Native Messaging to the running UDM handoff
 //! coordinator. It does not own a download engine or start the desktop app.
@@ -52,9 +52,9 @@ fn main() {
     match classify(&args) {
         Launch::Maintenance => std::process::exit(reg::run(&args)),
         Launch::Reject => {
-            eprintln!("usage: udm-host --register <chrome|firefox> <extension-id>");
-            eprintln!("       udm-host --unregister <chrome|firefox>");
-            eprintln!("       udm-host            (bridge mode, run by the browser)");
+            eprintln!("usage: UDM-host --register <chrome|firefox> <extension-id>");
+            eprintln!("       UDM-host --unregister <chrome|firefox>");
+            eprintln!("       UDM-host            (bridge mode, run by the browser)");
             std::process::exit(2);
         }
         Launch::Bridge(invocation) => bridge(invocation),

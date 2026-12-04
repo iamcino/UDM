@@ -49,7 +49,7 @@ fn data(dir: &Path) -> Command {
 }
 
 fn output(cmd: &mut Command) -> std::process::Output {
-    cmd.output().expect("udm-cli")
+    cmd.output().expect("UDM-cli")
 }
 
 #[test]
@@ -57,14 +57,14 @@ fn help_names_watch_and_does_not_claim_the_gui() {
     let help = output(bin().arg("queue").arg("--help"));
     let text = String::from_utf8_lossy(&help.stdout);
     assert!(help.status.success(), "{text}");
-    assert!(text.contains("udm-cli watch"), "{text}");
+    assert!(text.contains("UDM-cli watch"), "{text}");
     assert!(
         text.contains("does not control a running UDM window"),
         "{text}"
     );
     let start = output(bin().arg("queue").arg("start").arg("--help"));
     let start_text = String::from_utf8_lossy(&start.stdout);
-    assert!(start_text.contains("udm-cli watch"), "{start_text}");
+    assert!(start_text.contains("UDM-cli watch"), "{start_text}");
     assert!(
         start_text.contains("does not control a running UDM window"),
         "{start_text}"
@@ -111,7 +111,7 @@ fn creating_main_first_lists_managed_on_and_work_still_yields_both() {
 }
 
 const ENABLE_LINE: &str = "the first queue also enables managed queues and creates Main; existing tasks are left as they are";
-const WATCH_LINE: &str = "this does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers";
+const WATCH_LINE: &str = "this does not transfer files and does not control a running UDM window; `UDM-cli watch` performs the transfers";
 
 fn stdout_lines(output: &std::process::Output) -> Vec<String> {
     String::from_utf8_lossy(&output.stdout)
@@ -266,7 +266,7 @@ fn offline_commands_survive_reopen_and_leave_ordinary_tasks_unenrolled() {
         "{}",
         String::from_utf8_lossy(&started.stderr)
     );
-    assert!(start_text.contains("udm-cli watch"), "{start_text}");
+    assert!(start_text.contains("UDM-cli watch"), "{start_text}");
     let store = Store::open(&db).unwrap();
     assert_eq!(
         store.get_task(added_id).unwrap().unwrap().state,

@@ -1394,7 +1394,7 @@ pub struct EngineBuilder {
     settings: Option<Settings>,
     worker_threads: Option<usize>,
     alt_svc: Option<Arc<dyn AltSvcStore>>,
-    /// Do not start transferring anything (used by `udm-cli list`).
+    /// Do not start transferring anything (used by `UDM-cli list`).
     idle: bool,
 }
 
@@ -1597,7 +1597,7 @@ fn partial_key(path: &Path) -> PathBuf {
     key
 }
 
-/// States `udm-cli watch` resumes on its own.
+/// States `UDM-cli watch` resumes on its own.
 ///
 /// `Failed` is excluded. Explicit retry is the way out of a failure.
 /// [`Engine::resume`] on a `Failed` task stays available to that caller.

@@ -247,7 +247,7 @@ fn handle_connection<S: Read + Write>(
     }
 }
 
-/// A client for the handoff pipe: used by the `udm-host` bridge and by the
+/// A client for the handoff pipe: used by the `UDM-host` bridge and by the
 /// transport tests. One request in flight per connection, per the design.
 #[derive(Debug)]
 pub struct PipeClient {

@@ -356,7 +356,7 @@ impl Settings {
         }
     }
 
-    /// Key/value view used by `udm-cli settings` and the Settings view.
+    /// Key/value view used by `UDM-cli settings` and the Settings view.
     pub fn to_pairs(&self) -> Vec<(String, String)> {
         let json = serde_json::to_value(self).unwrap_or_default();
         let mut out: Vec<(String, String)> = match json {
@@ -464,7 +464,7 @@ impl Settings {
             "log_level" => self.log_level = value.to_string(),
             other => {
                 return Err(Error::Other(format!(
-                    "unknown setting `{other}` (try `udm-cli settings --list`)"
+                    "unknown setting `{other}` (try `UDM-cli settings --list`)"
                 )))
             }
         }

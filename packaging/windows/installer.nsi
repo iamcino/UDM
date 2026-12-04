@@ -1,4 +1,4 @@
-; udm per-user installer (NSIS 3.x).
+; UDM per-user installer (NSIS 3.x).
 ;
 ; Design rules, in order of importance:
 ;   1. RequestExecutionLevel user   -> the UAC shield never appears.
@@ -83,7 +83,7 @@ Section "UDM" SecMain
     SetOutPath "$INSTDIR"
 
     ; First-trust record: the installer ships the same signing-key pin
-    ; the binary was built with, so `udm-cli update pin` output can be
+    ; the binary was built with, so `UDM-cli update pin` output can be
     ; compared against the installed copy. The pin is public.
     FileOpen $0 "$INSTDIR\update-pin.txt" w
     FileWrite $0 "signing_key_pin_spki_sha256=${UDM_SPKI_PIN}$\r$\n"

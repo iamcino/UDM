@@ -23,7 +23,7 @@
 //! is per-user, or in `data/` beside the
 //! executable in portable mode; downloads have their own destination.
 //! Panic diagnostics stay in the local log. See `docs/PRIVACY.md` and
-//! `docs/OPERATIONS.md` in the repository. `udm-cli` is the standalone
+//! `docs/OPERATIONS.md` in the repository. `UDM-cli` is the standalone
 //! headless front-end, not a remote controller for this process.
 
 // Hide the console window on release builds for Windows.
@@ -64,13 +64,13 @@ fn main() {
     let paths = match Paths::discover() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("udm: cannot work out where to store data: {e}");
+            eprintln!("UDM: cannot work out where to store data: {e}");
             std::process::exit(1);
         }
     };
     if let Err(e) = paths.ensure_dirs() {
         eprintln!(
-            "udm: cannot create data directories at {}: {e}",
+            "UDM: cannot create data directories at {}: {e}",
             paths.root.display()
         );
         std::process::exit(1);
@@ -119,14 +119,14 @@ fn main() {
         Err(usagi::error::Error::DatabaseLocked(p)) => {
             tracing::error!(path = %p.display(), "another udm instance holds the database");
             eprintln!(
-                "udm is already running (the database at {} is locked).",
+                "UDM is already running (the database at {} is locked).",
                 p.display()
             );
             std::process::exit(2);
         }
         Err(e) => {
             tracing::error!(error = %e, "engine failed to start");
-            eprintln!("udm: {e}");
+            eprintln!("UDM: {e}");
             std::process::exit(1);
         }
     };
@@ -138,7 +138,7 @@ fn main() {
         Ok(ui) => ui,
         Err(e) => {
             tracing::error!(error = %e, "cannot create the window");
-            eprintln!("udm: cannot create the window: {e}");
+            eprintln!("UDM: cannot create the window: {e}");
             std::process::exit(1);
         }
     };
@@ -210,7 +210,7 @@ fn main() {
     tracing::info!("udm stopped");
 
     if let Err(e) = result {
-        eprintln!("udm: window error: {e}");
+        eprintln!("UDM: window error: {e}");
         std::process::exit(1);
     }
 
@@ -269,7 +269,7 @@ fn init_logging(paths: &Paths) {
         }
         Err(e) => {
             eprintln!(
-                "udm: cannot open log file {}: {e}",
+                "UDM: cannot open log file {}: {e}",
                 paths.log_file.display()
             );
         }

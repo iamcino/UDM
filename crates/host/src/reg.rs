@@ -1,4 +1,4 @@
-//! Registration for `udm-host` (G5 slice 2): the disclosed, user-invoked
+//! Registration for `UDM-host` (G5 slice 2): the disclosed, user-invoked
 //! opt-in that AGENTS.md §7 requires. Nothing here runs at app start and
 //! nothing registers itself.
 //!
@@ -92,9 +92,9 @@ pub fn run(args: &[String]) -> i32 {
         Some("--register") if args.len() == 3 => register(&args[1], &args[2]),
         Some("--unregister") if args.len() == 2 => unregister(&args[1]),
         _ => {
-            eprintln!("usage: udm-host --register <chrome|firefox> <extension-id>");
-            eprintln!("       udm-host --unregister <chrome|firefox>");
-            eprintln!("       udm-host            (bridge mode, run by the browser)");
+            eprintln!("usage: UDM-host --register <chrome|firefox> <extension-id>");
+            eprintln!("       UDM-host --unregister <chrome|firefox>");
+            eprintln!("       UDM-host            (bridge mode, run by the browser)");
             2
         }
     }
@@ -102,53 +102,53 @@ pub fn run(args: &[String]) -> i32 {
 
 fn register(browser: &str, ext_id: &str) -> i32 {
     let Some(spec) = describe(browser, ext_id) else {
-        eprintln!("udm-host: unsupported browser '{browser}' (chrome or firefox)");
+        eprintln!("UDM-host: unsupported browser '{browser}' (chrome or firefox)");
         return 2;
     };
     if ext_id.is_empty() || ext_id.contains(['/', '\\', ' ', '"']) {
-        eprintln!("udm-host: extension id looks invalid");
+        eprintln!("UDM-host: extension id looks invalid");
         return 2;
     }
     let paths = match Paths::discover() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("udm-host: cannot locate the data directory: {e}");
+            eprintln!("UDM-host: cannot locate the data directory: {e}");
             return 1;
         }
     };
     let exe = match std::env::current_exe() {
         Ok(e) => e,
         Err(e) => {
-            eprintln!("udm-host: cannot locate this executable: {e}");
+            eprintln!("UDM-host: cannot locate this executable: {e}");
             return 1;
         }
     };
     let exe_str = exe.to_string_lossy().to_string();
     let dir = paths.root.join("handoff");
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("udm-host: cannot create {}: {e}", dir.display());
+        eprintln!("UDM-host: cannot create {}: {e}", dir.display());
         return 1;
     }
     let manifest_path = dir.join(format!("host-manifest-{browser}.json"));
     let manifest = manifest_json(&spec, ext_id, &exe_str);
     let text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
     if let Err(e) = std::fs::write(&manifest_path, text) {
-        eprintln!("udm-host: cannot write the manifest: {e}");
+        eprintln!("UDM-host: cannot write the manifest: {e}");
         return 1;
     }
     if let Err(e) = platform::set_host_key(&spec, &manifest_path.to_string_lossy()) {
-        eprintln!("udm-host: registry write failed: {e}");
+        eprintln!("UDM-host: registry write failed: {e}");
         return 1;
     }
     match sidecar_path() {
         Ok(sidecar) => {
             if let Err(e) = std::fs::write(&sidecar, format!("{}\n", spec.caller)) {
-                eprintln!("udm-host: cannot write the caller sidecar: {e}");
+                eprintln!("UDM-host: cannot write the caller sidecar: {e}");
                 return 1;
             }
         }
         Err(e) => {
-            eprintln!("udm-host: cannot locate the sidecar path: {e}");
+            eprintln!("UDM-host: cannot locate the sidecar path: {e}");
             return 1;
         }
     }
@@ -157,7 +157,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         callers.push(spec.caller.clone());
     }
     if let Err(e) = write_callers(&paths, &callers) {
-        eprintln!("udm-host: cannot write the callers list: {e}");
+        eprintln!("UDM-host: cannot write the callers list: {e}");
         return 1;
     }
     println!(
@@ -173,11 +173,11 @@ fn unregister(browser: &str) -> i32 {
     // to recover the key path shape, then strip any caller of this
     // browser from the list.
     let Some(spec) = describe(browser, "x") else {
-        eprintln!("udm-host: unsupported browser '{browser}' (chrome or firefox)");
+        eprintln!("UDM-host: unsupported browser '{browser}' (chrome or firefox)");
         return 2;
     };
     if let Err(e) = platform::delete_host_key(&spec) {
-        eprintln!("udm-host: registry delete failed: {e}");
+        eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
     }
     if let Ok(paths) = Paths::discover() {
