@@ -72,6 +72,58 @@ fn help_names_watch_and_does_not_claim_the_gui() {
 }
 
 #[test]
+fn creating_main_first_lists_managed_on_and_work_still_yields_both() {
+    let (_guard, dir) = scratch();
+    let created = output(data(&dir).args(["queue", "create", "Main"]));
+    let text = String::from_utf8_lossy(&created.stdout);
+    let err = String::from_utf8_lossy(&created.stderr);
+    assert!(created.status.success(), "{err}{text}");
+    assert!(text.contains("created queue"), "{text}");
+    assert!(text.contains("Main"), "{text}");
+    assert!(!err.contains("already exists"), "{err}");
+
+    let listed = output(data(&dir).args(["queue", "list"]));
+    let list_text = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    assert!(!list_text.contains("managed queues are off"), "{list_text}");
+    assert_eq!(queue_names(&list_text), vec!["Main".to_string()]);
+
+    let (_guard, dir) = scratch();
+    let created = output(data(&dir).args(["queue", "create", "Work"]));
+    let text = String::from_utf8_lossy(&created.stdout);
+    let err = String::from_utf8_lossy(&created.stderr);
+    assert!(created.status.success(), "{err}{text}");
+    let listed = output(data(&dir).args(["queue", "list"]));
+    let list_text = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    assert_eq!(
+        queue_names(&list_text),
+        vec!["Main".to_string(), "Work".to_string()]
+    );
+}
+
+fn queue_names(list_text: &str) -> Vec<String> {
+    list_text
+        .lines()
+        .filter(|line| !line.starts_with("queue commands"))
+        .filter(|line| !line.contains("managed queues are off"))
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            let _id = parts.next()?;
+            parts.next().map(str::to_string)
+        })
+        .collect()
+}
+
+#[test]
 fn a_zero_cap_is_rejected_before_the_database_is_created() {
     let (_guard, dir) = scratch();
     let out = output(data(&dir).args(["queue", "create", "Night", "--cap", "0"]));

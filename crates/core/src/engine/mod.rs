@@ -1858,7 +1858,8 @@ impl Engine {
     }
 
     /// Create a queue. The first call also enables managed queues and creates
-    /// Main. Ordinary tasks are not moved or paused.
+    /// Main. A first call that asks for Main is that enable and succeeds.
+    /// Ordinary tasks are not moved or paused.
     pub fn queue_create(&self, name: impl Into<String>, cap: Option<u32>) -> Result<u64> {
         self.queue_call(|reply| Command::QueueCreate {
             name: name.into(),
