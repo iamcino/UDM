@@ -2,7 +2,21 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
-## 0.4.0
+## 0.5.0
+
+- Managed download queues: group downloads into queues with their own
+  parallel-download limits, start or stop a whole queue at once, schedule
+  queue start and stop times, and let failed downloads retry automatically.
+  The same queue commands are available in the command-line tool.
+- A rebuilt tray popover and a refreshed app icon set.
+- UDM is now written in capitals on Windows: `UDM.exe`, `UDM-cli.exe` and
+  `UDM-host.exe`, the installer, and the data folder
+  (`%LOCALAPPDATA%\UDM`). Existing installs are renamed automatically the
+  first time 0.5.0 starts; downloads and settings carry over unchanged.
+- Fixes from 0.4.0 field reports across the download engine, the main
+  window and the browser extension.
+- The Vietnamese actions column now fits inside the download table.
+
 
 - New menu bar (Downloads, Tasks, View, Help) with keyboard shortcuts such as Ctrl+F to find, and the same commands in the task list.
 - New Add Download dialog: paste one or many links, preview the file name and size, and review duplicates before anything starts. "Later" adds the download paused.
