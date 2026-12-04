@@ -318,8 +318,25 @@ impl PayloadBudgetService {
     /// scopes, fence membership switches, wake sleepers. Enabling starts at 0.
     pub fn set_policies(&self, mut next: SpeedPolicies) {
         let mut state = self.inner.lock();
-        let now = Instant::now();
         next.revision = state.policies.revision + 1;
+        self.publish_locked(&mut state, next);
+    }
+
+    /// Publish `next` at the revision it already carries. Startup and
+    /// membership projection use this so a stored speed revision is not
+    /// moved into a new domain.
+    pub fn restore_policies(&self, next: SpeedPolicies) {
+        let mut state = self.inner.lock();
+        self.publish_locked(&mut state, next);
+    }
+
+    /// Wake every sleeper without refilling, fencing, or charging a retry.
+    pub fn wake(&self) {
+        wake_all(&self.inner.lock());
+    }
+
+    fn publish_locked(&self, state: &mut Inner, next: SpeedPolicies) {
+        let now = Instant::now();
 
         let old_membership = state.policies.membership.clone();
         let mut fence_queues: HashSet<u64> = HashSet::new();
@@ -375,8 +392,8 @@ impl PayloadBudgetService {
         state.policies = next;
         self.active
             .store(state.policies.any_capped(), Ordering::Relaxed);
-        wake_all(&state);
-        dispatch_locked(&mut state, now);
+        wake_all(state);
+        dispatch_locked(state, now);
     }
 
     /// Register the current run generation for a task. Fences stale waiters

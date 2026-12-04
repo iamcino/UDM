@@ -15,6 +15,7 @@
 pub mod admission;
 pub mod budget;
 pub mod proof;
+pub mod managed;
 pub mod queue;
 pub mod retry;
 pub mod runledger;
@@ -264,6 +265,43 @@ pub(crate) enum Command {
     },
     Flush,
     Shutdown,
+    QueueCreate {
+        name: String,
+        cap: Option<u32>,
+        reply: std::sync::mpsc::Sender<Result<u64>>,
+    },
+    QueueAdd {
+        queue: u64,
+        request: AddRequest,
+        reply: std::sync::mpsc::Sender<Result<u64>>,
+    },
+    QueueStart {
+        queue: u64,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    QueueStop {
+        queue: u64,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    QueueReorder {
+        queue: u64,
+        ids: Vec<u64>,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    QueueDelete {
+        queue: u64,
+        hold: bool,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    QueueCap {
+        queue: u64,
+        cap: Option<u32>,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    SpeedReplace {
+        policy: crate::store::managed::SpeedPolicyRecord,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
 }
 
 /// Per-task runtime state.
@@ -631,6 +669,7 @@ pub(crate) struct SharedState {
     /// cannot write a record back after removal committed.
     persistence: Mutex<()>,
     pub(super) cleanup: Mutex<CleanupState>,
+    managed: managed::Managed,
 }
 
 impl std::fmt::Debug for SharedState {
@@ -1433,6 +1472,7 @@ impl EngineBuilder {
             store.save_settings(&settings)?;
         }
         settings.sanitize();
+        let managed = managed::Managed::hydrate(&store, settings.max_concurrent_tasks)?;
 
         let alt_svc: Arc<dyn AltSvcStore> = self.alt_svc.unwrap_or_else(|| store.clone());
 
@@ -1474,7 +1514,9 @@ impl EngineBuilder {
             cleanup: Mutex::new(CleanupState::new()),
             worker_fault: Mutex::new(None),
             worker_faults_fired: AtomicU32::new(0),
+            managed,
         });
+        state.managed.publish(&state.budget);
 
         // Load persisted tasks (oldest first) into memory.
         {
@@ -1809,6 +1851,82 @@ impl Engine {
         Ok(())
     }
 
+    /// Queues as currently hydrated. Empty when managed queues are off.
+    pub fn queue_list(&self) -> Vec<managed::QueueInfo> {
+        self.state.managed.list()
+    }
+
+    /// Create a queue. The first call also enables managed queues and creates
+    /// Main. Ordinary tasks are not moved or paused.
+    pub fn queue_create(&self, name: impl Into<String>, cap: Option<u32>) -> Result<u64> {
+        self.queue_call(|reply| Command::QueueCreate {
+            name: name.into(),
+            cap,
+            reply,
+        })
+    }
+
+    /// Add a paused task to a queue. The task row and the membership commit
+    /// together. This does not start the transfer.
+    pub fn queue_add(&self, queue: u64, request: AddRequest) -> Result<u64> {
+        self.queue_call(|reply| Command::QueueAdd {
+            queue,
+            request,
+            reply,
+        })
+    }
+
+    /// Open admission and requeue members this queue held. A running engine's
+    /// admission pump starts them; this call does not bypass the cap.
+    pub fn queue_start(&self, queue: u64) -> Result<()> {
+        self.queue_call(|reply| Command::QueueStart { queue, reply })
+    }
+
+    /// Close admission, journal Stop, then pause only coordinator-owned work.
+    pub fn queue_stop(&self, queue: u64) -> Result<()> {
+        self.queue_call(|reply| Command::QueueStop { queue, reply })
+    }
+
+    /// Reorder by an exact permutation of the current member ids.
+    pub fn queue_reorder(&self, queue: u64, ids: &[u64]) -> Result<()> {
+        let ids = ids.to_vec();
+        self.queue_call(|reply| Command::QueueReorder { queue, ids, reply })
+    }
+
+    /// Delete a queue's metadata. `hold` keeps the tasks paused and distinct
+    /// from a user pause. No file is deleted.
+    pub fn queue_delete(&self, queue: u64, hold: bool) -> Result<()> {
+        self.queue_call(|reply| Command::QueueDelete {
+            queue,
+            hold,
+            reply,
+        })
+    }
+
+    /// Replace a queue's admission cap. `None` inherits the app cap. Zero is
+    /// refused.
+    pub fn queue_set_cap(&self, queue: u64, cap: Option<u32>) -> Result<()> {
+        self.queue_call(|reply| Command::QueueCap { queue, cap, reply })
+    }
+
+    /// Replace the stored speed policy at its own revision, then project
+    /// membership into the runtime budget without minting a new revision.
+    pub fn replace_speed_policy(
+        &self,
+        policy: crate::store::managed::SpeedPolicyRecord,
+    ) -> Result<()> {
+        self.queue_call(|reply| Command::SpeedReplace { policy, reply })
+    }
+
+    fn queue_call<T>(&self, cmd: impl FnOnce(std::sync::mpsc::Sender<Result<T>>) -> Command) -> Result<T> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.cmd
+            .send(cmd(tx))
+            .map_err(|_| Error::Other("engine has stopped".into()))?;
+        rx.recv()
+            .map_err(|_| Error::Other("engine dropped the queue command".into()))?
+    }
+
     pub fn remove(&self, id: u64, delete_files: bool) -> Result<()> {
         self.require(id)?;
         let _ = self.cmd.send(Command::Remove(id, delete_files));
@@ -1965,6 +2083,9 @@ impl Drop for Engine {
 // ---------------------------------------------------------------------------
 
 async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: bool) {
+    if !idle && state.managed.enabled() {
+        managed::pump(&state, None, runledger::IntentKind::Start);
+    }
     let mut ticker = tokio::time::interval(Duration::from_millis(200));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut last_sample = util::now_mono();
@@ -2294,6 +2415,11 @@ fn reap_auto_removals(state: &Arc<SharedState>) {
             Ok(()) => {
                 // Record-only: release ownership by stored key/owner id, drop
                 // the cell and emit only after the durable deletion.
+                let enabled = state.managed.enabled();
+                state.managed.forget(id);
+                if enabled {
+                    state.managed.publish(&state.budget);
+                }
                 state.release_partial_by_owner(id);
                 state.cells.write().remove(&id);
                 state.order.write().retain(|x| *x != id);
@@ -2343,7 +2469,14 @@ fn sample_speeds(state: &SharedState, elapsed: f64) {
 }
 
 /// Start queued tasks while a slot is free (oldest first).
+///
+/// Managed queues route this through the coordinator. With the feature off
+/// the body below is the admission the characterization tests pin.
 fn admit_queued(state: &Arc<SharedState>) {
+    if state.managed.enabled() {
+        managed::pump(state, None, runledger::IntentKind::Start);
+        return;
+    }
     let settings = state.settings();
     let running = state
         .cells
@@ -2419,6 +2552,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             }
         }
         Command::Pause(id) => {
+            managed::user_veto(state, id);
             if let Some(cell) = state.cell(id) {
                 if cell.running.load(Ordering::Relaxed) {
                     cell.stop_reason.store(stop_reason::PAUSE, Ordering::SeqCst);
@@ -2444,6 +2578,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         Command::Resume(id) => resume_task(state, id, false),
         Command::Retry(id) => resume_task(state, id, true),
         Command::Cancel(id) => {
+            managed::user_veto(state, id);
             if let Some(cell) = state.cell(id) {
                 // Completed stays completed, and its files stay. Cancel of
                 // Failed, Paused, Queued, and the active states is unchanged.
@@ -2577,6 +2712,87 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         }
         Command::Flush => state.flush_all(),
         Command::Shutdown => return true,
+        Command::QueueCreate { name, cap, reply } => {
+            let result = state.managed.create(&state.store, &name, cap);
+            if result.is_ok() {
+                state.managed.publish(&state.budget);
+                state.emit(Event::QueueChanged);
+            }
+            let _ = reply.send(result);
+        }
+        Command::QueueAdd {
+            queue,
+            request,
+            reply,
+        } => {
+            let result = (|| {
+                let settings = state.settings();
+                let record = state
+                    .managed
+                    .add_paused(&state.store, queue, &request, &settings)?;
+                let id = record.id;
+                let cell = TaskCell::new(record, Vec::new());
+                state.cells.write().insert(id, cell);
+                state.order.write().insert(0, id);
+                state.managed.publish(&state.budget);
+                state.emit(Event::TaskAdded { id });
+                state.emit(Event::QueueChanged);
+                Ok(id)
+            })();
+            let _ = reply.send(result);
+        }
+        Command::QueueStart { queue, reply } => {
+            let result = (|| {
+                let records = state
+                    .managed
+                    .start(&state.store, queue, &managed::views_of(state))?;
+                managed::install_records(state, &records);
+                state.emit(Event::QueueChanged);
+                Ok(())
+            })();
+            let _ = reply.send(result);
+        }
+        Command::QueueStop { queue, reply } => {
+            let result = managed::stop_live(state, queue).map(|_| ());
+            state.emit(Event::QueueChanged);
+            let _ = reply.send(result);
+        }
+        Command::QueueReorder { queue, ids, reply } => {
+            let result = state.managed.reorder(&state.store, queue, &ids);
+            if result.is_ok() {
+                state.emit(Event::QueueChanged);
+            }
+            let _ = reply.send(result);
+        }
+        Command::QueueDelete { queue, hold, reply } => {
+            let result = (|| {
+                let records = state.managed.delete_queue(&state.store, queue, hold)?;
+                for record in &records {
+                    if let Some(cell) = state.cell(record.id) {
+                        cell.stop_reason
+                            .store(stop_reason::PAUSE, Ordering::SeqCst);
+                        cell.token().cancel();
+                    }
+                }
+                managed::install_records(state, &records);
+                state.managed.publish(&state.budget);
+                state.emit(Event::QueueChanged);
+                Ok(())
+            })();
+            let _ = reply.send(result);
+        }
+        Command::QueueCap { queue, cap, reply } => {
+            let result = state.managed.set_cap(&state.store, queue, cap);
+            let _ = reply.send(result);
+        }
+        Command::SpeedReplace { policy, reply } => {
+            let result = (|| {
+                state.managed.replace_speed(&state.store, policy)?;
+                state.managed.publish(&state.budget);
+                Ok(())
+            })();
+            let _ = reply.send(result);
+        }
     }
     false
 }
@@ -2623,7 +2839,20 @@ fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
         id,
         state: TaskState::Queued,
     });
-    admit_queued(state);
+    if state.managed.enabled() {
+        managed::user_veto(state, id);
+        managed::pump(
+            state,
+            Some(id),
+            if reset_attempts {
+                runledger::IntentKind::Retry
+            } else {
+                runledger::IntentKind::Start
+            },
+        );
+    } else {
+        admit_queued(state);
+    }
 }
 
 fn reap_removals(state: &Arc<SharedState>) {
@@ -2654,6 +2883,11 @@ fn reap_removals(state: &Arc<SharedState>) {
             state.log(LogLevel::Error, format!("#{id} remove failed: {e}"));
             state.pending_removals.lock().remove(&id);
             continue;
+        }
+        let enabled = state.managed.enabled();
+        state.managed.forget(id);
+        if enabled {
+            state.managed.publish(&state.budget);
         }
         if (delete_files || state.settings().delete_part_on_remove) && state.owns_partial(id, &part)
         {

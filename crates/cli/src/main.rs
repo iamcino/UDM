@@ -116,6 +116,59 @@ enum Command {
     Update(UpdateArgs),
     /// Report paths, TLS trust store, QUIC availability and telemetry status.
     Doctor,
+    /// Manage download queues.
+    ///
+    /// Start opens admission and requeues members that queue held. It does
+    /// not transfer files and it does not control a running UDM window.
+    /// `udm-cli watch` performs the transfers.
+    Queue {
+        #[command(subcommand)]
+        action: QueueAction,
+    },
+}
+
+#[derive(Subcommand, Clone)]
+enum QueueAction {
+    /// List queues and their members. Does not start a transfer.
+    List,
+    /// Create a queue. The first create enables managed queues and creates
+    /// Main. Tasks already in the list stay where they are.
+    Create {
+        name: String,
+        /// Concurrent transfers for this queue. Must be at least 1. Omit it
+        /// to inherit the app cap.
+        #[arg(long)]
+        cap: Option<u32>,
+    },
+    /// Add a URL to a queue, paused. `udm-cli watch` performs the transfer.
+    Add {
+        /// Queue id or name.
+        queue: String,
+        url: String,
+        #[arg(short = 'd', long, value_name = "DIR")]
+        dir: Option<PathBuf>,
+        #[arg(short = 'o', long, value_name = "NAME")]
+        out: Option<String>,
+    },
+    /// Open admission and requeue members this queue held.
+    ///
+    /// This does not transfer files and does not control a running UDM
+    /// window. `udm-cli watch` performs the transfers.
+    Start {
+        /// Queue id or name.
+        queue: String,
+    },
+    /// Close admission and pause work this queue started.
+    Stop {
+        /// Queue id or name.
+        queue: String,
+    },
+    /// Reorder members. List every current member id exactly once.
+    Reorder {
+        /// Queue id or name.
+        queue: String,
+        ids: Vec<u64>,
+    },
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -337,6 +390,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Command::Settings(args) => cmd_settings(&cli, args),
         Command::Update(args) => cmd_update(args).await,
         Command::Doctor => cmd_doctor(&cli),
+        Command::Queue { action } => cmd_queue(&cli, action),
     }
 }
 
@@ -499,6 +553,113 @@ async fn cmd_import(cli: &Cli, args: ImportArgs) -> Result<ExitCode> {
     };
     println!("importing {} URL(s)", get.urls.len());
     cmd_get(cli, get).await
+}
+
+fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
+    if let QueueAction::Create { cap: Some(0), .. } = &action {
+        return Err(usagi::Error::Other(
+            "a queue cap of 0 is invalid; omit --cap to inherit the app cap".into(),
+        ));
+    }
+    let paths = resolve_paths(cli)?;
+    let store = Store::open(&paths.db_file)?;
+    match action {
+        QueueAction::List => {
+            let queues = usagi::engine::managed::offline_list(&store)?;
+            if queues.is_empty() {
+                println!("managed queues are off");
+            }
+            for queue in queues {
+                let cap = match queue.cap {
+                    Some(n) => n.to_string(),
+                    None => "inherit".to_string(),
+                };
+                let members = if queue.members.is_empty() {
+                    "-".to_string()
+                } else {
+                    queue
+                        .members
+                        .iter()
+                        .map(|id| id.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                };
+                println!(
+                    "{:>4}  {:<16}  {:>8}  {:<10}  {}",
+                    queue.id,
+                    queue.name,
+                    cap,
+                    if queue.admitting { "open" } else { "closed" },
+                    members
+                );
+            }
+            println!(
+                "queue commands do not transfer files and do not control a running UDM window; `udm-cli watch` performs the transfers"
+            );
+        }
+        QueueAction::Create { name, cap } => {
+            let id = usagi::engine::managed::offline_create(&store, &name, cap)?;
+            println!("created queue {id} {name}");
+            println!(
+                "the first queue also enables managed queues and creates Main; existing tasks are left as they are"
+            );
+            println!(
+                "this does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers"
+            );
+        }
+        QueueAction::Add {
+            queue,
+            url,
+            dir,
+            out,
+        } => {
+            let mut request = usagi::AddRequest::new(url);
+            if let Some(dir) = dir {
+                request = request.dest_dir(dir);
+            }
+            if let Some(out) = out {
+                request = request.filename(out);
+            }
+            let id = usagi::engine::managed::offline_add(&store, &queue, &request)?;
+            println!("added paused task {id} to queue {queue}");
+            println!(
+                "the task stays paused until you resume it; `udm-cli watch` performs the transfer. This does not control a running UDM window"
+            );
+        }
+        QueueAction::Start { queue } => {
+            let ids = usagi::engine::managed::offline_start(&store, &queue)?;
+            if ids.is_empty() {
+                println!("queue {queue} is open; no held member was requeued");
+            } else {
+                println!(
+                    "queue {queue} is open; requeued {}",
+                    ids.iter()
+                        .map(|id| id.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
+            }
+            println!(
+                "start does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers"
+            );
+        }
+        QueueAction::Stop { queue } => {
+            let outcome = usagi::engine::managed::offline_stop(&store, &queue)?;
+            println!(
+                "queue {queue} is closed; paused {} owned member(s), spared {}",
+                outcome.pause.len(),
+                outcome.spared.len()
+            );
+            println!(
+                "stop does not control a running UDM window; a paused member stays paused until `udm-cli watch` is running and the queue is started"
+            );
+        }
+        QueueAction::Reorder { queue, ids } => {
+            usagi::engine::managed::offline_reorder(&store, &queue, &ids)?;
+            println!("reordered queue {queue}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn cmd_list(cli: &Cli) -> Result<ExitCode> {

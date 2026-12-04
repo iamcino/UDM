@@ -2638,3 +2638,18 @@ Landed in this commit, store only:
 - `delete_task` and `delete_task_with_handoff_marker` call `purge_task` in the same transaction. A corrupt managed row fails the delete rather than leaving an orphan.
 
 Verified: `cargo test -p usagi --offline --locked --lib store:: -- --test-threads=1` 33 passed; the three `schema_version_is_five_for_the_managed_queue_fence` tests passed. Full suite not run (2b still open). No version bump, no merge.
+
+## 2026-12-04 - Viktor unit 2b managed admission and offline CLI
+
+Engine wiring lives in `crates/core/src/engine/managed.rs`. The supervisor owns every mutation (`QueueCreate/Add/Start/Stop/Reorder/Delete/QueueCap/SpeedReplace`); `queue_list` is a direct read. Hydration uses `restore_policies`, not `set_policies`, so a reload does not bump the speed revision. Membership is copied into the speed policy after hydrate and after add/delete/forget while queues are enabled. `forget` updates memory only.
+
+Do not "fix" these:
+
+- Queues disabled: `admit_queued` stays oldest-insertion. `b1_admission_characterization` is the fence.
+- `pump` journals Pending before the command and Issued before `spawn_task`. `UDM_B1_CUT` (`after_add`, `after_plan_before_pending`, `after_pending_before_issued`, `after_issued_before_command`, `after_command_before_ack`, `after_ack_before_prune`, `stop_after_journal_before_pause`, `stop_after_issued_before_pause`, `stop_after_pause`) calls `process::exit(77)`.
+- `start` opens admission and moves only QueueStop holds to Queued. Fresh adds are user-paused and stay paused until resume. The non-idle ticker admits; `QueueStart` does not pump.
+- `stop` commits the closed gate and Pending Stop intents, then pauses. A user resume is expedited and not owned, so Stop spares it. A task already Queued when the pump runs is owned.
+- `set_state` refuses Probing/Downloading/Verifying once `stop_reason` is set. Without that, a late Downloading write undoes the pause for the whole blocked read.
+- CLI is `Store::open` only. Zero cap is rejected before open. `DatabaseLocked` display contains "locked". Help must keep the `udm-cli watch` sentence.
+
+Verified serial, `--offline --locked`: `b1_queue_live` 7/7, `udm-cli --test queue` 4/4, `b1_admission_characterization` 8/8, lib `engine::queue`/`admission`/`runledger`/`budget` 74/74, `engine::managed` 2/2, `b3_disabled_path` 1/1, `b3_hook_enabled` 4/4, `b3_measurement_battery` 10/10 (339.23 s). The queue-stop test timed out once before the stop-reason guard and passed in the suite after it. Full usagi suite not run. No version bump, no merge.

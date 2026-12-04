@@ -276,6 +276,63 @@ impl QueueTable {
         self.queue_order.iter().filter_map(|id| self.queues.get(id))
     }
 
+    pub fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    /// Rebuild a table from a store snapshot that has already been validated.
+    /// `next_id` is the last minted id. A disabled feature restores as empty,
+    /// so ordinary tasks are not enrolled by the act of loading.
+    pub fn restore(
+        enabled: bool,
+        next_id: u64,
+        main: Option<QueueId>,
+        ordered: Vec<(QueueMeta, Vec<TaskId>)>,
+        held: impl IntoIterator<Item = TaskId>,
+    ) -> Result<Self, QueueError> {
+        if !enabled {
+            return Ok(Self::default());
+        }
+        let main = main.ok_or(QueueError::FeatureDisabled)?;
+        let mut table = Self {
+            enabled: true,
+            next_id,
+            main: Some(main),
+            ..Self::default()
+        };
+        let mut saw_main = false;
+        for (meta, members) in ordered {
+            if meta.id == main {
+                saw_main = true;
+            }
+            if table.queues.contains_key(&meta.id) {
+                return Err(QueueError::UnknownQueue(meta.id));
+            }
+            table.queue_order.push(meta.id);
+            for task in &members {
+                if let Some(existing) = table.membership.insert(*task, meta.id) {
+                    let _ = existing;
+                    return Err(QueueError::AlreadyMember {
+                        task: *task,
+                        queue: meta.id,
+                    });
+                }
+            }
+            table.order.insert(meta.id, members);
+            table.queues.insert(meta.id, meta);
+        }
+        if !saw_main {
+            return Err(QueueError::UnknownQueue(main));
+        }
+        for task in held {
+            if let Some(queue) = table.membership.get(&task).copied() {
+                return Err(QueueError::AlreadyMember { task, queue });
+            }
+            table.held.insert(task);
+        }
+        Ok(table)
+    }
+
     pub fn is_held(&self, task: TaskId) -> bool {
         self.held.contains(&task)
     }
