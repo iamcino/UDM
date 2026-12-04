@@ -90,6 +90,15 @@ fn main() {
         "udm starting"
     );
 
+    // 0.5.0 caps branding: a bridge install (lowercase exe names from
+    // the portable zip) renames itself to caps before anything records
+    // exe paths. Non-fatal; a failed rename retries on the next start.
+    #[cfg(windows)]
+    let renamed_running_exe = paths
+        .exe_dir
+        .as_deref()
+        .and_then(usagi::caps::ensure_caps_exe_names);
+
     // Updater startup: a previous apply left `.old` backups, and may
     // have left stale Firefox archives. Remove them on a background
     // thread (120 tries, 500 ms apart). The previous process may still
@@ -168,6 +177,15 @@ fn main() {
     let eng = engine.clone();
     state::setup(&ui, eng, handoff, hidden, notice, layout, relaunch);
 
+    // The Run entry was just re-synced from current_exe(), which can
+    // still report the pre-rename name. Repoint it at the caps path.
+    #[cfg(windows)]
+    if let Some(new_exe) = &renamed_running_exe {
+        if startup::is_enabled() {
+            startup::repoint_exe(&new_exe.with_file_name("udm.exe"), new_exe);
+        }
+    }
+
     tracing::info!("entering event loop");
 
     // 0.2.3 U1: the app must outlive its window. Both `ui.run()` and
@@ -197,12 +215,12 @@ fn main() {
     }
 
     // An explicit Apply succeeded, so start the new build now. The
-    // swap target is the install base's udm.exe. Arguments carry over
+    // swap target is the install base's UDM.exe. Arguments carry over
     // (e.g. --minimized). A failed spawn is logged; the files are
     // already swapped, so the next manual start runs the new build.
     if relaunch_after_apply.load(std::sync::atomic::Ordering::SeqCst) {
         if let Some(layout) = &update_layout {
-            let exe = layout.base().join("udm.exe");
+            let exe = layout.base().join(usagi::caps::GUI_EXE);
             let mut command = std::process::Command::new(&exe);
             command.args(std::env::args().skip(1));
             match command.spawn() {
