@@ -21,13 +21,18 @@ fn bin() -> Command {
 }
 
 fn scratch() -> (tempfile_dir::Guard, std::path::PathBuf) {
+    // Windows SystemTime quantizes nanos, so parallel test threads can hit the
+    // same pid+nanos pair; the counter guarantees unique scratch paths.
+    static SCRATCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SCRATCH_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "udm-queue-{}-{}",
+        "udm-queue-{}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        seq
     ));
     std::fs::create_dir_all(&path).unwrap();
     (tempfile_dir::Guard(path.clone()), path)
