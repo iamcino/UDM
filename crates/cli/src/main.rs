@@ -598,11 +598,21 @@ fn cmd_queue(cli: &Cli, action: QueueAction) -> Result<ExitCode> {
             );
         }
         QueueAction::Create { name, cap } => {
+            // Print the enable sentence only for the create that turns the
+            // feature on. A later create still mints a queue; it does not
+            // enable managed queues or create Main again.
+            let enabling = !store
+                .load_managed()?
+                .directory
+                .as_ref()
+                .is_some_and(|directory| directory.enabled);
             let id = usagi::engine::managed::offline_create(&store, &name, cap)?;
             println!("created queue {id} {name}");
-            println!(
-                "the first queue also enables managed queues and creates Main; existing tasks are left as they are"
-            );
+            if enabling {
+                println!(
+                    "the first queue also enables managed queues and creates Main; existing tasks are left as they are"
+                );
+            }
             println!(
                 "this does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers"
             );
