@@ -110,6 +110,72 @@ fn creating_main_first_lists_managed_on_and_work_still_yields_both() {
     );
 }
 
+const ENABLE_LINE: &str = "the first queue also enables managed queues and creates Main; existing tasks are left as they are";
+const WATCH_LINE: &str = "this does not transfer files and does not control a running UDM window; `udm-cli watch` performs the transfers";
+
+fn stdout_lines(output: &std::process::Output) -> Vec<String> {
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn the_enable_line_prints_only_on_the_create_that_turns_managed_queues_on() {
+    let (_guard, dir) = scratch();
+    let first = output(data(&dir).args(["queue", "create", "Work"]));
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert_eq!(
+        stdout_lines(&first),
+        vec![
+            "created queue 2 Work".to_string(),
+            ENABLE_LINE.to_string(),
+            WATCH_LINE.to_string(),
+        ]
+    );
+
+    let later = output(data(&dir).args(["queue", "create", "Night"]));
+    assert!(
+        later.status.success(),
+        "{}",
+        String::from_utf8_lossy(&later.stderr)
+    );
+    assert_eq!(
+        stdout_lines(&later),
+        vec!["created queue 3 Night".to_string(), WATCH_LINE.to_string(),]
+    );
+
+    let (_guard, dir) = scratch();
+    let main = output(data(&dir).args(["queue", "create", "Main"]));
+    assert!(
+        main.status.success(),
+        "{}",
+        String::from_utf8_lossy(&main.stderr)
+    );
+    assert_eq!(
+        stdout_lines(&main),
+        vec![
+            "created queue 1 Main".to_string(),
+            ENABLE_LINE.to_string(),
+            WATCH_LINE.to_string(),
+        ]
+    );
+    let after_main = output(data(&dir).args(["queue", "create", "Work"]));
+    assert!(
+        after_main.status.success(),
+        "{}",
+        String::from_utf8_lossy(&after_main.stderr)
+    );
+    assert_eq!(
+        stdout_lines(&after_main),
+        vec!["created queue 2 Work".to_string(), WATCH_LINE.to_string(),]
+    );
+}
+
 fn queue_names(list_text: &str) -> Vec<String> {
     list_text
         .lines()
