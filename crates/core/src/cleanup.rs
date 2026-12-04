@@ -243,7 +243,11 @@ mod tests {
         store
             .save(&[record], &[(1, Vec::<SegmentState>::new())], true)
             .unwrap();
-        let outcome = startup_reconcile_with_budget(&store, Duration::from_millis(200)).unwrap();
+        // Under parallel unit-test load a 200ms wall-clock budget can expire
+        // before the probe observation lands and the row is removed; a budget
+        // that cannot expire under load drops the timing assumption while the
+        // assertions stay identical.
+        let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 1);
         assert!(
             !dest.exists(),
