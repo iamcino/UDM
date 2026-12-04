@@ -77,8 +77,21 @@ $global:LASTEXITCODE = 0
 $out = Join-Path $repo "target\release-github\$Tag"
 Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $out | Out-Null
+# Case-only duplicates (caps primary vs lowercase alias) cannot share one directory
+# on the Windows disk; the second spelling is staged under alias\. The path map is
+# case-sensitive because PowerShell hashtables are not.
+$paths = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+$seen = @{}
+$aliasDir = Join-Path $out 'alias'
 foreach ($link in $release.assets.links) {
-    $file = Join-Path $out $link.name
+    $key = $link.name.ToLowerInvariant()
+    $dir = $out
+    if ($seen.ContainsKey($key) -and $seen[$key] -cne $link.name) {
+        New-Item -ItemType Directory -Force $aliasDir | Out-Null
+        $dir = $aliasDir
+    }
+    $seen[$key] = $link.name
+    $file = Join-Path $dir $link.name
     for ($try = 1; ; $try++) {
         try { Invoke-WebRequest -UseBasicParsing $link.url -OutFile $file; break }
         catch {
@@ -87,6 +100,7 @@ foreach ($link in $release.assets.links) {
             Start-Sleep -Seconds (30 * $try)
         }
     }
+    $paths[$link.name] = $file
     Write-Host "  $($link.name)"
 }
 
@@ -97,25 +111,36 @@ if (-not (Test-Path $sumsFile)) { throw 'SHA256SUMS.txt is missing from the GitL
 foreach ($line in Get-Content $sumsFile) {
     if (-not $line.Trim()) { continue }
     $hash, $name = $line -split '\s+', 2
-    $actual = (Get-FileHash (Join-Path $out $name) -Algorithm SHA256).Hash.ToLower()
+    if (-not $paths.ContainsKey($name)) { throw "$name is listed in SHA256SUMS.txt but was not attached to the GitLab release" }
+    $actual = (Get-FileHash $paths[$name] -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $hash.ToLower()) { throw "$name does not match SHA256SUMS.txt" }
     Write-Host "  $name OK"
 }
-$setup = Get-ChildItem $out -Filter 'udm-*-setup.exe' | Select-Object -First 1
-$zip = Get-ChildItem $out -Filter 'udm-*-portable.zip' | Select-Object -First 1
-if (-not $setup -or -not $zip) { throw 'the installer or the portable zip is missing' }
-$sidecarName = "$($zip.Name).sha256"
-$sidecar = Join-Path $out $sidecarName
-if (-not (Test-Path $sidecar)) { throw 'the portable zip sidecar is missing from the GitLab release' }
-Test-PortableSidecar -ZipPath $zip.FullName -SidecarPath $sidecar
-$sideLink = @($release.assets.links) | Where-Object { $_.name -eq $sidecarName } | Select-Object -First 1
-if (-not $sideLink) { throw 'the GitLab release has no sidecar link' }
-Test-VersionedSidecarLink -Link $sideLink -SidecarName $sidecarName
-Write-Host "  $sidecarName OK"
-& $verify -Path $setup.FullName -ExpectedThumbprint $thumb -ProjectName UDM
+# -like is case-insensitive: matches the caps primary and the lowercase alias.
+$setup = @($paths.Values | Where-Object { (Split-Path $_ -Leaf) -like 'udm-*-setup.exe' }) | Select-Object -First 1
+$zips = @($paths.Values | Where-Object { (Split-Path $_ -Leaf) -like 'udm-*-portable.zip' })
+if (-not $setup -or -not $zips.Count) { throw 'the installer or the portable zip is missing' }
+$zip = $zips | Where-Object { (Split-Path $_ -Leaf) -clike 'UDM-*-portable.zip' } | Select-Object -First 1
+$aliasZip = $zips | Where-Object { (Split-Path $_ -Leaf) -clike 'udm-*-portable.zip' } | Select-Object -First 1
+if (-not $zip -or -not $aliasZip) { throw 'the release must carry the UDM-<v>-portable.zip primary and the lowercase udm-<v>-portable.zip alias' }
+foreach ($z in @($zip, $aliasZip)) {
+    $zipName = Split-Path $z -Leaf
+    $sidecarName = "$zipName.sha256"
+    if (-not $paths.ContainsKey($sidecarName)) { throw "the sidecar $sidecarName is missing from the GitLab release" }
+    $sidecar = $paths[$sidecarName]
+    Test-PortableSidecar -ZipPath $z -SidecarPath $sidecar
+    $sideText = [IO.File]::ReadAllText($sidecar)
+    if ($sideText.Substring(64).Trim() -cne $zipName) { throw "the sidecar name line does not name $zipName" }
+    $sideLink = @($release.assets.links) | Where-Object { $_.name -eq $sidecarName } | Select-Object -First 1
+    if (-not $sideLink) { throw "the GitLab release has no $sidecarName link" }
+    Test-VersionedSidecarLink -Link $sideLink -SidecarName $sidecarName
+    Write-Host "  $sidecarName OK"
+}
+# the alias zip is byte-identical (SHA256SUMS above), so one signature sweep covers both
+& $verify -Path $setup -ExpectedThumbprint $thumb -ProjectName UDM
 $check = Join-Path $repo "target\release-github\$Tag-zip"
 Remove-Item -Recurse -Force $check -ErrorAction SilentlyContinue
-Expand-Archive $zip.FullName $check -Force
+Expand-Archive $zip $check -Force
 foreach ($exe in Get-ChildItem $check -Recurse -Filter *.exe) {
     & $verify -Path $exe.FullName -ExpectedThumbprint $thumb -ProjectName UDM
 }
@@ -126,7 +151,7 @@ Step "Creating GitHub release $Tag"
 $notes = Join-Path $repo "target\release-github\$Tag-notes.md"
 $text = "$($release.description)`n`nThe same files are published on GitLab: $GitLab/$GitLabProject/-/releases/$Tag`n"
 [IO.File]::WriteAllText($notes, $text, (New-Object Text.UTF8Encoding $false))
-$files = @(Get-ChildItem $out -File | ForEach-Object FullName)
+$files = @($paths.Values)
 Run gh release create $Tag @files --repo $GitHubRepo --verify-tag --title $release.name --notes-file $notes
 
 # The notes must come back byte-for-byte: the v0.2.0 GitHub notes were
