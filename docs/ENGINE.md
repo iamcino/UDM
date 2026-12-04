@@ -197,7 +197,7 @@ Unix can synchronize the parent directory. Windows has no equivalent
 portable directory fsync in this implementation, so the committed intent
 is retained and the final backing is checked on subsequent starts. This is
 reconciliation, not a claim that every filesystem or storage device provides
-identical power-loss semantics. Schema version 2 protects these records from
+identical power-loss semantics. Schema version 5 protects these records from
 older engines that would ignore the intent.
 
 ## Failures, feedback and measurements

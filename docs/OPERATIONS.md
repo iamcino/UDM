@@ -71,7 +71,7 @@ the GUI.
 
 | Location | Contents |
 |---|---|
-| `udm.redb` | Tasks, segments, settings, counters and Alt-Svc cache; schema marker 2. |
+| `udm.redb` | Tasks, segments, settings, counters and Alt-Svc cache; schema marker 5. |
 | `logs\udm.log` | Local desktop diagnostic log, with size-based truncation. |
 | `tmp\` | Application scratch directory; not the download-partial directory. |
 | `handoff\records.json` | Durable browser transaction journal. |

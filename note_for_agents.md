@@ -2624,3 +2624,17 @@ The landed shape follows `C:\projects\udm-050\sona-design-1.md` plus Garen's bin
 Final offline serial verification: `b3_measurement_battery` 10/10, 339.11 s; `b3_read_timeout_characterization` 3/3 (stall5/stall60 A/B and off-to-on exactly one segment reopen, zero task attempts); budget fake-clock 22/22; hook contrast 4/4; disabled proof 1/1 at both heads with `git diff --no-index --exit-code` zero; core lib 342/0/1 pre-existing ignore; transport_s2 10/10. First GA5 run exposed two live-sample assertion races, not engine defects: commit and publication counters are not one atomic snapshot. The battery retains independent rate ceilings and checks exact charged/delivered equality only after settling; final rerun is green. JSON evidence and disabled artifacts are `C:\projects\udm-050\review-artifacts\sona-050-b3-*`.
 
 No full suite yet (unit 4), no schema/version/workflow change, no merge or push. Next writer: Sona for unit-2 design note `C:\projects\udm-050\sona-design-2.md`; no B1 code before Garen's GO. Garen verification is required for unit 1 and the design note.
+
+## 2026-12-04 - Viktor unit 2a schema 5 store
+
+Garen reassigned unit 2 after Yumi's token lapse. Sona's design is `C:\projects\udm-050\sona-design-2.md`; the four decisions in section 6 are in force (offline CLI, enable on first create, no GUI/schema 6, unmanaged-lane-first fairness).
+
+Landed in this commit, store only:
+
+- `SCHEMA_VERSION` is 5. `migrate()` opens `queues.v1`, `queue_members.v1`, `run_ledger.v1` and `speed_policies.v1` after `ui_preferences.v1` and before the marker read, in the same write transaction. A type mismatch aborts with the marker left at 4 and no partial table set. Marker 6 is refused before any feature JSON is parsed.
+- Key 0 of `queues.v1` is the directory (`next_id` is the last minted id, same as `QueueTable`). Positive keys are queues. Key 0 of `run_ledger.v1` is the never-reused high-water. `speed_policies.v1` is the singleton `current` and has no membership field.
+- Absent rows mean the feature is off. Do not "fix" a fresh store by inserting Main or a Disabled policy.
+- `commit_managed` is the one transaction a queue Stop will use for the closed gate plus its Pending journal. `journal_intent` only advances the high-water for a brand-new Pending revision of `high_water + 1`. Prune deletes Acknowledged rows and does not rewrite key 0.
+- `delete_task` and `delete_task_with_handoff_marker` call `purge_task` in the same transaction. A corrupt managed row fails the delete rather than leaving an orphan.
+
+Verified: `cargo test -p usagi --offline --locked --lib store:: -- --test-threads=1` 33 passed; the three `schema_version_is_five_for_the_managed_queue_fence` tests passed. Full suite not run (2b still open). No version bump, no merge.
