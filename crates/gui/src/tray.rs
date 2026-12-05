@@ -8,6 +8,8 @@
 pub enum TrayAction {
     /// Explicit main-window Active downloads command.
     ShowPopup,
+    /// Show/raise the main window (tray double-click).
+    Show,
     ClickPopup(ClickAnchor),
     /// "Show UDM" / "Hide UDM" menu item.
     ToggleShowHide,
@@ -115,6 +117,10 @@ pub fn action_for_icon_event(event: &tray_icon::TrayIconEvent) -> Option<TrayAct
                 (rect.position.y + rect.size.height as f64).round() as i32,
             ),
         })),
+        TrayIconEvent::DoubleClick {
+            button: MouseButton::Left,
+            ..
+        } => Some(TrayAction::Show),
         _ => None,
     }
 }
