@@ -23,8 +23,8 @@ use crate::handoff_dialog::{
     native_size_settled, FirstShow, FirstShowGate, MonitorSnap, NativeSize,
 };
 use crate::state::{
-    category_label_for, open_task_folder, refresh_ui, run_task_verb, show_main_window,
-    show_toast, Gui, TaskVerb,
+    category_label_for, open_task_folder, refresh_ui, run_task_verb, show_main_window, show_toast,
+    Gui, TaskVerb,
 };
 
 pub struct DetailSession {
@@ -347,9 +347,10 @@ pub(crate) fn file_outcome(g: &Rc<Gui>, id: u64) -> Result<(), String> {
         show_toast(g, message.clone(), true);
         return Err(message);
     }
-    // open_task_file is pub(crate) on state; folder=false opens the file.
-    crate::state::open_task_file(g, id, false);
-    Ok(())
+    match crate::state::open_task_path(g, id, false) {
+        Some(message) => Err(message),
+        None => Ok(()),
+    }
 }
 
 /// Open Folder uses the toolbar helper. A task that disappeared between

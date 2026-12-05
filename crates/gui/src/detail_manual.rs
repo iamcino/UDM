@@ -28,7 +28,9 @@ use crate::handoff_dialog::{
     appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
 };
 use crate::parity::detail_book::ManualBook;
-use crate::state::{category_label_for, refresh_ui, run_task_verb, show_main_window, show_toast, Gui, TaskVerb};
+use crate::state::{
+    category_label_for, refresh_ui, run_task_verb, show_main_window, show_toast, Gui, TaskVerb,
+};
 
 pub struct ManualSession {
     pub book: ManualBook,
@@ -214,10 +216,7 @@ fn transport_clicked(g: &Rc<Gui>, task_id: u64, request: TransportRequest) {
         TransportCall::Cancel => run_task_verb(g, task_id, TaskVerb::Cancel),
         TransportCall::Retry => run_task_verb(g, task_id, TaskVerb::Retry),
         TransportCall::OpenFolder => folder_outcome(g, task_id),
-        TransportCall::OpenFile => {
-            crate::state::open_task_file(g, task_id, false);
-            Ok(())
-        }
+        TransportCall::OpenFile => crate::detail_window::file_outcome(g, task_id),
     };
     match outcome {
         Ok(()) => {
