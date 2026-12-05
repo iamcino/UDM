@@ -49,8 +49,8 @@ package. The script reads the version from the workspace manifest and
 stages these outputs under `dist\`:
 
 - `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe` (signed with `-Sign`);
-- `UDM-0.5.1-setup.exe` unless the installer is skipped;
-- `UDM-0.5.1-portable.zip`, containing the executables, the `extension`
+- `UDM-0.5.2-setup.exe` unless the installer is skipped;
+- `UDM-0.5.2-portable.zip`, containing the executables, the `extension`
   folder, `udm.portable`, privacy documentation and bundled licence notices.
 
 Dist outputs, installer and release asset names are caps, but the portable
@@ -201,7 +201,13 @@ commits and tags.
   and publishes the GitLab release and creates the `v<version>` tag. The job
   also publishes `UDM-<version>-portable.zip.sha256`, hashed from the final
   portable zip, with that versioned name as the direct download path.
-  `SHA256SUMS.txt` stays a published asset for manual downloads.
+  `SHA256SUMS.txt` stays a published asset for manual downloads. The release
+  job also signs `SHA256SUMS.txt` with Sigstore keyless signing (cosign pinned
+  by version and SHA256 in the job; identity = the job's GitLab OIDC token) and
+  publishes `SHA256SUMS.txt.sigstore.json`; a signing failure stops the release
+  before upload. The GitHub mirror verifies that bundle, rewrites the listing
+  for its asset set, and signs the rewritten listing under the GitHub Actions
+  identity. User-facing verification commands are in the README.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs Linux tests, a
   Slint source check, Windows MSVC packaging and a GNU cross-build.
   [`release.yml`](../.github/workflows/release.yml) runs when a `v*` tag reaches

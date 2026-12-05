@@ -145,6 +145,7 @@ pub struct Gui {
     /// from, captured at open time; placement clamps inside it so the
     /// popup can never straddle two monitors.
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
+    pub auto_open_seen: RefCell<BTreeSet<u64>>,
     pub popup_anchor: RefCell<Option<crate::tray::ClickAnchor>>,
     /// G5-closing: the live handoff coordinator, when one is serving.
     /// Recovery rows stay read-only. The handoff dialog commits and
@@ -204,6 +205,10 @@ pub struct Gui {
     pub update_offered: Arc<std::sync::Mutex<Option<String>>>,
     /// Single-flight guard for the download+install worker.
     pub update_apply_running: Arc<AtomicBool>,
+    /// The last manual check failed. Shared with the check worker (the GUI
+    /// handle is not `Send`); the popover's error state reads it. The
+    /// automatic path stays silent by design and never writes it.
+    pub update_check_failed: Arc<AtomicBool>,
     /// CATEGORIES sidebar rows: All, each effective rule, Finished, Unfinished.
     pub category_nav: Rc<VecModel<CategoryNav>>,
     /// Settings category-editor rows: one per effective rule, in rule order.
@@ -352,6 +357,14 @@ pub fn setup(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        auto_open_seen: RefCell::new(
+            engine
+                .snapshot()
+                .iter()
+                .filter(|s| s.state == TaskState::Completed)
+                .map(|s| s.id)
+                .collect(),
+        ),
         popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
@@ -372,6 +385,7 @@ pub fn setup(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
+        update_check_failed: Arc::new(AtomicBool::new(false)),
         category_nav: category_nav.clone(),
         category_rules: category_rules.clone(),
         category_cache: RefCell::new(CategoryCache::new()),
@@ -503,9 +517,14 @@ pub fn setup(
             4 => ("ADDED", 11.0),
             _ => return 100.0,
         };
-        ui.set_measure_font_size(font_size);
+        ui.set_measure_font_size(11.0);
+        ui.set_measure_numeric(false);
         ui.set_measure_text(ui.invoke_translate(title.into()));
         let mut width = ui.get_measured_text_width();
+        // Numeric cells and the auto-fit ruler must use the same fixed advances.
+        // Header labels stay in the regular UI family.
+        ui.set_measure_font_size(font_size);
+        ui.set_measure_numeric(matches!(column, 1 | 3 | 4));
         // Fit every row in the current filtered model, including rows outside
         // the viewport. Work is performed on demand, never on progress ticks.
         for row in g.tasks.iter() {
@@ -843,6 +862,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_set_browser_hint_dismissed(move || dismiss_browser_hint(&g));
     let g = gui.clone();
+    ui.on_set_firefox_update_clicked(move || open_firefox_extension_update(&g));
+    let g = gui.clone();
     ui.on_update_check_clicked(move || start_update_check(&g));
     let g = gui.clone();
     ui.on_update_apply_clicked(move || apply_update(&g));
@@ -1073,6 +1094,10 @@ fn tray_poll(g: &Rc<Gui>) {
         tracing::info!(?action, "tray action handled");
         match action {
             TrayAction::ShowPopup => toggle_popup(g),
+            TrayAction::Show => {
+                close_popup(g);
+                show_main_window(g);
+            }
             TrayAction::ClickPopup(anchor) => {
                 *g.popup_anchor.borrow_mut() = Some(anchor);
                 open_popup(g);
@@ -1139,7 +1164,7 @@ fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
         .collect()
 }
 
-fn show_main_window(g: &Rc<Gui>) {
+pub(crate) fn show_main_window(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         let next = crate::tray::after_show(crate::tray::ShownWindow {
             visible: ui.window().is_visible(),
@@ -1196,7 +1221,36 @@ fn open_popup(g: &Rc<Gui>) {
         pop.on_open_main(move || {
             if let Some(g) = gw.upgrade() {
                 close_popup(&g);
+                // The primary button lands on the downloads view even when
+                // the gear last left the window on Settings.
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.set_view(0);
+                }
                 show_main_window(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_settings(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.set_view(2);
+                }
+                show_main_window(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_update_clicked(move || {
+            if let Some(g) = gw.upgrade() {
+                // Same routing as the Settings buttons: a held offer
+                // applies, anything else runs the manual check. Both
+                // calls own their single-flight guards and worker threads.
+                let offered = g.update_offered.lock().ok().and_then(|s| s.clone()).is_some();
+                if offered {
+                    apply_update(&g);
+                } else {
+                    start_update_check(&g);
+                }
             }
         });
         let gw = Rc::downgrade(g);
@@ -1269,6 +1323,60 @@ fn close_popup(g: &Rc<Gui>) {
     *g.popup_anchor.borrow_mut() = None;
 }
 
+/// The popover update button's state, derived from the same session
+/// facts the Settings updater surface reads. Busy wins over a held
+/// offer (a check or apply is in flight), the offer wins over a stale
+/// failure.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PopupUpdate {
+    Idle,
+    Checking,
+    Available(String),
+    Failed,
+}
+
+pub(crate) fn popup_update_state(
+    check_running: bool,
+    apply_running: bool,
+    offered: Option<String>,
+    check_failed: bool,
+) -> PopupUpdate {
+    if check_running || apply_running {
+        PopupUpdate::Checking
+    } else if let Some(version) = offered {
+        PopupUpdate::Available(version)
+    } else if check_failed {
+        PopupUpdate::Failed
+    } else {
+        PopupUpdate::Idle
+    }
+}
+
+/// Label and enablement for the popover update button. Clicking routes
+/// to the same calls Settings uses: check when idle/failed, apply when
+/// an offer is held; the checking state is disabled.
+pub(crate) fn popup_update_label(vi: bool, state: &PopupUpdate) -> (String, bool) {
+    match state {
+        PopupUpdate::Idle => (if vi { "Cập nhật" } else { "Update" }.to_string(), true),
+        PopupUpdate::Checking => (
+            if vi { "Đang kiểm tra..." } else { "Checking..." }.to_string(),
+            false,
+        ),
+        PopupUpdate::Available(version) => (
+            if vi {
+                format!("Cập nhật {version}")
+            } else {
+                format!("Update {version}")
+            },
+            true,
+        ),
+        PopupUpdate::Failed => (
+            if vi { "Kiểm tra lỗi" } else { "Check failed" }.to_string(),
+            true,
+        ),
+    }
+}
+
 /// Rebuild the popup model from the shared snapshot. Runs only while the
 /// popup is open, inside the existing 150 ms poll - no separate timer,
 /// no extra engine queries beyond the totals the status bar already
@@ -1284,20 +1392,15 @@ fn refresh_popup(g: &Rc<Gui>) {
         return;
     };
     pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
-    let held = g
-        .update_offered
-        .lock()
-        .map(|s| s.is_some())
-        .unwrap_or(false);
-    pop.set_update_text(SharedString::from(if held {
-        if vi {
-            "Có bản cập nhật mới"
-        } else {
-            "Update available"
-        }
-    } else {
-        ""
-    }));
+    let update = popup_update_state(
+        g.update_check_running.load(Ordering::SeqCst),
+        g.update_apply_running.load(Ordering::SeqCst),
+        g.update_offered.lock().ok().and_then(|s| s.clone()),
+        g.update_check_failed.load(Ordering::SeqCst),
+    );
+    let (label, enabled) = popup_update_label(vi, &update);
+    pop.set_update_label(SharedString::from(label));
+    pop.set_update_enabled(enabled);
     pop.set_quit_label(SharedString::from(if vi { "Thoát" } else { "Quit" }));
     pop.set_pause_label(SharedString::from(if vi {
         "Tạm dừng"
@@ -1315,6 +1418,11 @@ fn refresh_popup(g: &Rc<Gui>) {
         "Open folder"
     }));
     pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
+    pop.set_settings_label(SharedString::from(if vi {
+        "Cài đặt"
+    } else {
+        "Settings"
+    }));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -1978,6 +2086,17 @@ fn restore_columns(g: &Rc<Gui>) {
     refresh(g);
 }
 
+/// Only fresh completion events may launch a file. Seen ids include restored
+/// completions and completions captured before opt-in; repeated events are inert.
+fn completion_open_id(event: &Event, enabled: bool, seen: &mut BTreeSet<u64>) -> Option<u64> {
+    if let Event::TaskCompleted { id, .. } = event {
+        if seen.insert(*id) && enabled {
+            return Some(*id);
+        }
+    }
+    None
+}
+
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
@@ -1993,8 +2112,18 @@ fn refresh(g: &Rc<Gui>) {
 
     // surface engine log events (failures) as toasts
     for event in g.engine.drain_events(32) {
-        if let Event::TaskFailed { id, error } = event {
-            toast(g, format!("task #{id}: {error}"), true);
+        if let Some(id) = completion_open_id(
+            &event,
+            g.engine.settings().open_file_on_complete,
+            &mut g.auto_open_seen.borrow_mut(),
+        ) {
+            open_task_file(g, id, false);
+        }
+        match event {
+            Event::TaskFailed { id, error } => {
+                toast(g, format!("task #{id}: {error}"), true);
+            }
+            _ => {}
         }
     }
 
@@ -3108,6 +3237,17 @@ fn save_settings(g: &Rc<Gui>) {
     s.minimize_to_tray = ui.get_set_minimize_to_tray();
     s.start_minimized = ui.get_set_start_minimized();
     s.start_with_windows = ui.get_set_start_with_windows();
+    if !s.open_file_on_complete && ui.get_set_open_file_on_complete() {
+        // Ignore completions that predate opt-in, including queued events.
+        g.auto_open_seen.borrow_mut().extend(
+            g.engine
+                .snapshot()
+                .iter()
+                .filter(|s| s.state == TaskState::Completed)
+                .map(|s| s.id),
+        );
+    }
+    s.open_file_on_complete = ui.get_set_open_file_on_complete();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -3489,6 +3629,23 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                 ui.set_set_firefox_status(tier);
                 ui.set_set_firefox_last_connected(SharedString::from(last_text));
                 ui.set_set_firefox_broken(state.broken);
+                let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
+                let reported = g
+                    .handoff
+                    .borrow()
+                    .as_ref()
+                    .and_then(|c| c.reported_ext_version(&caller));
+                let bundled = g
+                    .paths
+                    .exe_dir
+                    .as_deref()
+                    .and_then(usagi::handoff::bundled_extension_version);
+                let freshness = crate::browser::extension_freshness(
+                    reported.as_deref(),
+                    bundled.as_deref(),
+                    tier == 3,
+                );
+                ui.set_set_firefox_outdated(freshness == crate::browser::ExtFreshness::Outdated);
             }
         }
     }
@@ -3509,6 +3666,30 @@ fn poll_browser_rows(g: &Rc<Gui>) {
     *at = Instant::now();
     drop(at);
     refresh_browser_rows(g);
+}
+
+/// The one-click guided Firefox extension update (tray package unit 3):
+/// open Firefox at about:debugging and reveal the bundled zip in Explorer.
+/// The row flips to current once the new extension pairs and reports its
+/// version; poll_browser_rows re-reads that every 2 s while Settings is open.
+fn open_firefox_extension_update(g: &Rc<Gui>) {
+    let Some(exe_dir) = g.paths.exe_dir.clone() else {
+        toast(g, "cannot locate the install directory".into(), true);
+        return;
+    };
+    let Some(version) = usagi::handoff::bundled_extension_version(&exe_dir) else {
+        toast(g, "cannot read the bundled extension version".into(), true);
+        return;
+    };
+    match crate::browser::open_firefox_update(&exe_dir, &version) {
+        Ok(()) => toast(
+            g,
+            "Firefox opened at about:debugging - load the highlighted zip via Load Temporary Add-on"
+                .into(),
+            false,
+        ),
+        Err(e) => toast(g, e, true),
+    }
 }
 
 /// The toggle handler (item 1), an immediate callback like
@@ -3727,15 +3908,18 @@ fn start_update_check(g: &Rc<Gui>) {
     if let Ok(mut slot) = g.update_offered.lock() {
         *slot = None;
     }
+    g.update_check_failed.store(false, Ordering::SeqCst);
     ui.set_update_check_busy(true);
     ui.set_update_available(false);
     ui.set_update_result(SharedString::default());
     let weak = g.ui.clone();
     let running = g.update_check_running.clone();
     let offered = g.update_offered.clone();
+    let failed = g.update_check_failed.clone();
     std::thread::spawn(move || {
         let outcome = run_check_blocking(&layout);
         let _ = slint::invoke_from_event_loop(move || {
+            failed.store(outcome.kind == CheckKind::Failed, Ordering::SeqCst);
             if let Ok(mut slot) = offered.lock() {
                 *slot = offer_after_manual(outcome.kind, outcome.version.clone());
             }
@@ -4038,6 +4222,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     // G3 C2: the startup toggle mirrors the registry as it actually is,
     // and the location warning follows the running executable's folder.
     ui.set_set_start_with_windows(crate::startup::is_enabled());
+    ui.set_set_open_file_on_complete(s.open_file_on_complete);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
     // is (like the startup toggle mirrors the registry). Save re-mirrors
@@ -4198,7 +4383,7 @@ pub fn read_clipboard_text() -> Option<String> {
     }
 }
 
-fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
+pub(crate) fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
     let _ = open_task_path(g, id, folder);
 }
 
@@ -4208,33 +4393,94 @@ pub(crate) fn open_task_folder(g: &Rc<Gui>, id: u64) -> Option<String> {
     open_task_path(g, id, true)
 }
 
-fn open_task_path(g: &Rc<Gui>, id: u64, folder: bool) -> Option<String> {
-    let Some(s) = g.engine.task(id) else {
-        return None;
+pub(crate) fn open_task_path(g: &Rc<Gui>, id: u64, folder: bool) -> Option<String> {
+    let result = match g.engine.task(id) {
+        None => Err(usagi::Error::NotFound(id).to_string()),
+        Some(s) => {
+            let path = std::path::PathBuf::from(&s.final_path);
+            let target = if folder {
+                path.parent().unwrap_or(&path)
+            } else {
+                &path
+            };
+            open_existing_path(target, folder, desktop_open)
+        }
     };
-    if s.final_path.is_empty() {
-        return None;
-    }
-    let path = std::path::PathBuf::from(&s.final_path);
-    if folder {
-        let dir = path.parent().unwrap_or(&path).to_path_buf();
-        if dir.exists() {
-            shell_open(&dir, false);
-            None
-        } else {
-            let message = format!("folder no longer exists: {}", dir.display());
+    match result {
+        Ok(()) => None,
+        Err(message) => {
             toast(g, message.clone(), true);
             Some(message)
         }
-    } else if path.exists() {
-        shell_open(&path, false);
-        None
+    }
+}
+
+fn open_existing_path(
+    path: &std::path::Path,
+    folder: bool,
+    open: impl FnOnce(&std::path::Path) -> Result<(), String>,
+) -> Result<(), String> {
+    if !(if folder {
+        path.is_dir()
     } else {
-        // A deleted completed file must be reported, not silently
-        // papered over by opening its parent folder.
-        let message = format!("file no longer exists: {}", path.display());
-        toast(g, message.clone(), true);
-        Some(message)
+        path.is_file()
+    }) {
+        return Err(format!(
+            "{} no longer exists: {}",
+            if folder { "folder" } else { "file" },
+            path.display()
+        ));
+    }
+    open(path)
+}
+
+fn desktop_open(path: &std::path::Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        // ShellExecute reports missing associations and launch failures,
+        // unlike spawning Explorer, which only confirms Explorer started.
+        #[link(name = "shell32")]
+        unsafe extern "system" {
+            fn ShellExecuteW(
+                hwnd: *mut std::ffi::c_void,
+                verb: *const u16,
+                file: *const u16,
+                parameters: *const u16,
+                directory: *const u16,
+                show: i32,
+            ) -> isize;
+        }
+        let file: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let code = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if code <= 32 {
+            return Err(format!(
+                "cannot open {}: shell error {code}",
+                path.display()
+            ));
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let status = std::process::Command::new("xdg-open")
+            .arg(path)
+            .status()
+            .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("cannot open {}: {status}", path.display()))
+        }
     }
 }
 
@@ -4347,6 +4593,13 @@ pub(crate) mod test_platform {
         })
     }
 
+    /// Capture settled states after the approved 120/180ms transitions. The
+    /// headless backend has no event loop advancing animations for us.
+    pub fn settle_animations() {
+        std::thread::sleep(std::time::Duration::from_millis(220));
+        slint::platform::update_timers_and_animations();
+    }
+
     /// `false` makes `slint::spawn_local` fail, which is what happens
     /// when no event-loop proxy exists yet.
     pub fn set_event_loop_proxy(enabled: bool) {
@@ -4393,6 +4646,14 @@ pub(crate) fn gui_for_test_with_ui(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        auto_open_seen: RefCell::new(
+            engine
+                .snapshot()
+                .iter()
+                .filter(|s| s.state == TaskState::Completed)
+                .map(|s| s.id)
+                .collect(),
+        ),
         popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
@@ -4413,6 +4674,7 @@ pub(crate) fn gui_for_test_with_ui(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
+        update_check_failed: Arc::new(AtomicBool::new(false)),
         category_nav,
         category_rules,
         category_cache: RefCell::new(CategoryCache::new()),
@@ -4564,9 +4826,15 @@ mod s2_render_tests {
                     window.set_size(slint::PhysicalSize::new(width, height));
                     window.request_redraw();
                     let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
-                    assert!(window.draw_if_needed(|renderer| {
-                        renderer.render(&mut pixels, width as usize);
-                    }));
+                    for pass in 0..4 {
+                        window.request_redraw();
+                        assert!(window.draw_if_needed(|renderer| {
+                            renderer.render(&mut pixels, width as usize);
+                        }));
+                        if pass == 1 {
+                            test_platform::settle_animations();
+                        }
+                    }
                     if !vietnamese && width == 800 {
                         palette_samples[theme as usize] = Some(pixels[0]);
                     }
@@ -4904,18 +5172,29 @@ mod a3_render_tests {
         refresh_ui(&g);
         assert_eq!(g.tasks.row_count(), 3);
 
+        // Other builds share this volume and can change free-space text between
+        // refreshes. Hold this unrelated live readout fixed while comparing the
+        // entire frame for exact column restore behavior.
+        let disk = ui.get_status();
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let mut status = ui.get_status();
+            status.disk_text = disk.disk_text.clone();
+            status.disk_fraction = disk.disk_fraction;
+            ui.set_status(status);
             // 1040 is the window's preferred width, the width the Added
             // slack decision is made at. The second draw lets Lang.english
             // follow language-index before the probes are measured.
             let (w, h) = (1040u32, 640u32);
             window.set_size(slint::PhysicalSize::new(w, h));
             let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-            for _ in 0..2 {
+            for pass in 0..4 {
                 window.request_redraw();
                 assert!(window.draw_if_needed(|r| {
                     r.render(&mut pixels, w as usize);
                 }));
+                if pass == 1 {
+                    test_platform::settle_animations();
+                }
             }
             if let Some(root) = std::env::var_os("UDM_A3_RENDER_DIR") {
                 let root = std::path::PathBuf::from(root);
@@ -5013,16 +5292,27 @@ mod a3_render_tests {
         // fitted; Vietnamese used to clip both past the bar.
         let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
             let w = 1040usize;
+            // Locate the actual header ink rather than pinning the old toolbar
+            // height and gray palette. Keep this a pixel clipping check: both
+            // the actions title and remove mark must fit the painted table.
+            let header_y = (140..320)
+                .find(|y| {
+                    ((w - 150)..(w - 16)).any(|x| {
+                        let p = frame[y * w + x];
+                        p.r > 180 && p.g > 180 && p.b > 180
+                    })
+                })
+                .expect("actions header ink must be present");
+            let bar_color = frame[(header_y - 3) * w + w - 32];
             let mut bar_right = 0usize;
             for x in 0..w {
-                let p = frame[170 * w + x];
-                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b)
-                {
+                let p = frame[(header_y - 3) * w + x];
+                if p == bar_color {
                     bar_right = x;
                 }
             }
             let mut text_right = 0usize;
-            for y in 156..190 {
+            for y in header_y..header_y + 20 {
                 for x in 0..w {
                     let p = frame[y * w + x];
                     if p.r > 180 && p.g > 180 && p.b > 180 {
@@ -5035,7 +5325,7 @@ mod a3_render_tests {
                 "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
             );
             let mut mark_right = 0usize;
-            for y in 200..250 {
+            for y in header_y + 26..header_y + 100 {
                 for x in 0..w {
                     let p = frame[y * w + x];
                     if p.r > 140 && p.r > p.g.saturating_add(40) && p.r > p.b.saturating_add(40) {
@@ -5285,11 +5575,14 @@ mod a1_render_tests {
             // Two passes: a resize settles layout on the first draw (the sidebar
             // scrollbar only appears once the nav content is measured), so the
             // frame under test is the second. Settled frames compare byte-exact.
-            for _ in 0..2 {
+            for pass in 0..4 {
                 self.window.request_redraw();
                 assert!(self.window.draw_if_needed(|r| {
                     r.render(&mut pixels, w as usize);
                 }));
+                if pass == 1 {
+                    test_platform::settle_animations();
+                }
             }
             if let Some(root) = std::env::var_os("UDM_A1_RENDER_DIR") {
                 let root = std::path::PathBuf::from(root);
@@ -5545,6 +5838,151 @@ mod a1_render_tests {
             resumed(&via_shared),
             "menu Resume all and the tray/bulk path agree"
         );
+    }
+
+    #[test]
+    fn tray_popover_gear_opens_settings_and_open_main_lands_on_downloads() {
+        let f = fixture();
+        let g = &f.g;
+        let ui = &f.ui;
+
+        open_popup(g);
+        assert!(*g.popup_open.borrow());
+        {
+            let borrowed = g.popup.borrow();
+            let pop = borrowed.as_ref().unwrap();
+            assert_eq!(pop.get_settings_label(), "Settings");
+            ui.set_language_index(1);
+            refresh_popup(g);
+            assert_eq!(pop.get_settings_label(), "Cài đặt");
+            ui.set_language_index(0);
+
+            // The gear fires open-settings, not open-main: the window shows
+            // on the Settings view and the popover closes.
+            ui.set_view(3);
+            pop.invoke_open_settings();
+        }
+        assert!(!*g.popup_open.borrow());
+        assert_eq!(ui.get_view(), 2);
+        assert!(ui.window().is_visible());
+
+        // "Mở UDM" lands on the downloads view even when the gear last left
+        // the window on Settings, and closes the popover too.
+        open_popup(g);
+        assert!(*g.popup_open.borrow());
+        {
+            let borrowed = g.popup.borrow();
+            borrowed.as_ref().unwrap().invoke_open_main();
+        }
+        assert!(!*g.popup_open.borrow());
+        assert_eq!(ui.get_view(), 0);
+        assert!(ui.window().is_visible());
+    }
+
+    #[test]
+    fn tray_popover_update_button_follows_the_session_updater_facts() {
+        use std::sync::atomic::Ordering;
+        let f = fixture();
+        let g = &f.g;
+        open_popup(g);
+        let borrowed = g.popup.borrow();
+        let pop = borrowed.as_ref().unwrap();
+
+        // Idle: the check label, enabled.
+        assert_eq!(pop.get_update_label(), "Update");
+        assert!(pop.get_update_enabled());
+
+        // A held offer names the version and stays enabled (apply).
+        *g.update_offered.lock().unwrap() = Some("0.6.0".into());
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Update 0.6.0");
+        assert!(pop.get_update_enabled());
+
+        // A check in flight disables the button with the checking label,
+        // even while an offer is held.
+        g.update_check_running.store(true, Ordering::SeqCst);
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Checking...");
+        assert!(!pop.get_update_enabled());
+        g.update_check_running.store(false, Ordering::SeqCst);
+
+        // A failed manual check shows the short error label, enabled so a
+        // click retries the check.
+        *g.update_offered.lock().unwrap() = None;
+        g.update_check_failed.store(true, Ordering::SeqCst);
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Check failed");
+        assert!(pop.get_update_enabled());
+
+        // Vietnamese labels follow the language index.
+        f.ui.set_language_index(1);
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Kiểm tra lỗi");
+        f.ui.set_language_index(0);
+
+        // The click reaches the updater entry points: the fixture has no
+        // install layout, so the check path toasts the layout error and
+        // starts no worker.
+        pop.invoke_update_clicked();
+        assert_eq!(
+            f.ui.get_toast(),
+            "cannot locate the install directory"
+        );
+        assert!(!g.update_check_running.load(Ordering::SeqCst));
+        assert!(!g.update_apply_running.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn firefox_row_flips_outdated_until_the_new_extension_reports() {
+        let f = fixture();
+        let g = &f.g;
+
+        // The fixture installs only the menu/find wirings; drive the real
+        // Slint callback through the same handler setup() uses.
+        let gc = g.clone();
+        f.ui
+            .on_set_firefox_update_clicked(move || open_firefox_extension_update(&gc));
+
+        // The fixture's exe_dir is its data dir; with no staged manifest
+        // the update action toasts and spawns nothing.
+        f.ui.invoke_set_firefox_update_clicked();
+        assert_eq!(f.ui.get_toast(), "cannot read the bundled extension version");
+
+        // Stage a bundled Firefox manifest in the fake install tree.
+        let exe_dir = g.paths.exe_dir.clone().expect("fixture exe_dir");
+        let ff = exe_dir.join("extension").join("firefox");
+        std::fs::create_dir_all(&ff).unwrap();
+        std::fs::write(ff.join("manifest.json"), r#"{"version":"0.6.0"}"#).unwrap();
+
+        let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
+        let coordinator = Arc::new(
+            usagi::handoff::Coordinator::open(
+                Box::new(usagi::handoff::MemoryStore::new()),
+                Arc::new(usagi::handoff::EngineAdapter::new(f.engine.clone())),
+                Arc::new(usagi::handoff::SystemClock),
+                usagi::handoff::CoordinatorConfig {
+                    lease: Duration::from_secs(60),
+                    allowed_callers: vec![caller.clone()],
+                    require_decision: false,
+                },
+            )
+            .unwrap(),
+        );
+        *g.handoff.borrow_mut() = Some(coordinator.clone());
+
+        // No report and no journal row: unknown, not outdated.
+        refresh_browser_rows(g);
+        assert!(!f.ui.get_set_firefox_outdated());
+
+        // A reported older version flips the row to the update action.
+        coordinator.note_ext_version(&caller, "0.5.1");
+        refresh_browser_rows(g);
+        assert!(f.ui.get_set_firefox_outdated());
+
+        // The new extension reports the bundled version: row flips current.
+        coordinator.note_ext_version(&caller, "0.6.0");
+        refresh_browser_rows(g);
+        assert!(!f.ui.get_set_firefox_outdated());
     }
 
     #[test]
@@ -7609,5 +8047,61 @@ mod a6_batch_tests {
         crate::batch::close(&g);
         let _ = ui.hide();
         engine.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod completion_open_tests {
+    use super::*;
+    #[test]
+    fn only_fresh_completion_events_open_once_and_off_is_not_retroactive() {
+        let mut seen = BTreeSet::from([1]);
+        let completed = |id| Event::TaskCompleted {
+            id,
+            path: "proof.txt".into(),
+        };
+        assert_eq!(completion_open_id(&completed(1), true, &mut seen), None);
+        assert_eq!(completion_open_id(&completed(2), false, &mut seen), None);
+        assert_eq!(completion_open_id(&completed(2), true, &mut seen), None);
+        assert_eq!(
+            completion_open_id(
+                &Event::TaskStateChanged {
+                    id: 3,
+                    state: TaskState::Completed
+                },
+                true,
+                &mut seen
+            ),
+            None
+        );
+        assert_eq!(completion_open_id(&completed(3), true, &mut seen), Some(3));
+        assert_eq!(completion_open_id(&completed(3), true, &mut seen), None);
+        assert_eq!(
+            completion_open_id(
+                &Event::TaskFailed {
+                    id: 4,
+                    error: "failed".into()
+                },
+                true,
+                &mut seen
+            ),
+            None
+        );
+        // Handoff and direct tasks share the same completion event contract.
+        assert_eq!(completion_open_id(&completed(4), true, &mut seen), Some(4));
+    }
+    #[test]
+    fn vanished_file_and_shell_failure_are_returned_without_launching_missing_file() {
+        let path = std::env::temp_dir().join(format!("udm-open-error-{}.txt", std::process::id()));
+        std::fs::write(&path, b"proof").unwrap();
+        assert_eq!(
+            open_existing_path(&path, false, |_| Err("no association".into())),
+            Err("no association".into())
+        );
+        assert!(open_existing_path(&path, false, |_| Ok(())).is_ok());
+        std::fs::remove_file(&path).unwrap();
+        let error =
+            open_existing_path(&path, false, |_| panic!("missing file reached shell")).unwrap_err();
+        assert!(error.contains("file no longer exists"));
     }
 }

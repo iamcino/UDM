@@ -90,6 +90,80 @@ pub fn row_state(paths: &Paths, browser: &str, broken: bool) -> RowState {
     RowState { status, broken }
 }
 
+/// Freshness of the paired Firefox extension against the bundled build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtFreshness {
+    /// No bundled manifest to compare against, or no connection evidence
+    /// yet: the row cannot claim either state.
+    Unknown,
+    Current,
+    /// The reported version differs from the bundle, or the extension
+    /// paired without ever reporting a version (the shipped 0.5.1 build):
+    /// older than the reporting build, treat as stale.
+    Outdated,
+}
+
+/// Pure mismatch detection for the Settings row. `connected` is the
+/// tier-3 journal evidence that a caller of this browser paired at some
+/// point; a silent extension with that evidence is stale, not unknown.
+pub fn extension_freshness(
+    reported: Option<&str>,
+    bundled: Option<&str>,
+    connected: bool,
+) -> ExtFreshness {
+    let Some(bundled) = bundled else {
+        return ExtFreshness::Unknown;
+    };
+    match reported {
+        Some(v) if v == bundled => ExtFreshness::Current,
+        Some(_) => ExtFreshness::Outdated,
+        None if connected => ExtFreshness::Outdated,
+        None => ExtFreshness::Unknown,
+    }
+}
+
+/// The installed Firefox executable: the App Paths registration first
+/// (a read-only HKLM lookup), then the standard install directories.
+pub fn firefox_exe_path() -> Option<PathBuf> {
+    if let Some(path) = platform::app_paths_firefox() {
+        if path.exists() {
+            return Some(path);
+        }
+    }
+    for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(dir) = std::env::var_os(var) {
+            let path = PathBuf::from(dir).join("Mozilla Firefox").join("firefox.exe");
+            if path.exists() {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+/// The one-click guided Firefox update: open about:debugging in Firefox
+/// and reveal the bundled zip in Explorer so the Load Temporary Add-on
+/// picker lands on the right file. Release Firefox cannot permanently
+/// install an unsigned zip (AMO signing is 0.6.0 scope); the temporary
+/// route is the one the packaging itself documents for the shipped zip.
+pub fn open_firefox_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
+    let zip = usagi::handoff::bundled_firefox_zip(exe_dir, version);
+    if !zip.exists() {
+        return Err(format!("bundled extension zip is missing: {}", zip.display()));
+    }
+    let firefox =
+        firefox_exe_path().ok_or_else(|| "cannot locate Firefox on this machine".to_string())?;
+    std::process::Command::new(&firefox)
+        .arg("about:debugging#/runtime/this-firefox")
+        .spawn()
+        .map_err(|e| format!("cannot open Firefox: {e}"))?;
+    // explorer /select exits 1 even on success; spawn and move on.
+    let _ = std::process::Command::new("explorer.exe")
+        .arg(format!("/select,{}", zip.display()))
+        .spawn();
+    Ok(())
+}
+
 /// The extension ID of one browser's registered caller in
 /// callers.json, if any (`"<browser>:<id>"`). Used to prefill the
 /// Chrome ID field when the stored setting is empty.
@@ -253,12 +327,47 @@ pub fn spawn_unregister(browser: &str) -> Result<(), String> {
 mod platform {
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-        KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+        RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
+        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
     };
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// The Firefox executable registered under App Paths, if any.
+    /// Read-only HKLM lookup; nothing is written.
+    pub fn app_paths_firefox() -> Option<std::path::PathBuf> {
+        let path = wide(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe");
+        let mut key: HKEY = 0;
+        let rc = unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.as_ptr(), 0, KEY_READ, &mut key) };
+        if rc != ERROR_SUCCESS {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = (buf.len() * 2) as u32;
+        let rc = unsafe {
+            RegQueryValueExW(
+                key,
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                buf.as_mut_ptr() as *mut u8,
+                &mut len,
+            )
+        };
+        unsafe { RegCloseKey(key) };
+        if rc != ERROR_SUCCESS {
+            return None;
+        }
+        let chars = (len as usize / 2).min(buf.len());
+        let text = String::from_utf16_lossy(&buf[..chars]);
+        let text = text.trim_end_matches('\0');
+        if text.is_empty() {
+            None
+        } else {
+            Some(std::path::PathBuf::from(text))
+        }
     }
 
     pub fn key_exists(browser: &str) -> bool {
@@ -324,6 +433,10 @@ mod platform {
     pub fn set_key_value(_browser: &str, _value: &str) -> Result<(), String> {
         Err("registration exists only on Windows".to_string())
     }
+
+    pub fn app_paths_firefox() -> Option<std::path::PathBuf> {
+        None
+    }
 }
 
 pub use platform::{key_exists, set_key_value};
@@ -331,6 +444,25 @@ pub use platform::{key_exists, set_key_value};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extension_freshness_maps_report_bundle_and_connection_evidence() {
+        use ExtFreshness::{Current, Outdated, Unknown};
+        // No bundle to compare against: never a claim.
+        assert_eq!(extension_freshness(Some("0.5.1"), None, true), Unknown);
+        assert_eq!(extension_freshness(None, None, true), Unknown);
+        // Equal report: current, with or without a journal row yet.
+        assert_eq!(extension_freshness(Some("0.6.0"), Some("0.6.0"), false), Current);
+        assert_eq!(extension_freshness(Some("0.6.0"), Some("0.6.0"), true), Current);
+        // Mismatch: stale.
+        assert_eq!(extension_freshness(Some("0.5.1"), Some("0.6.0"), true), Outdated);
+        assert_eq!(extension_freshness(Some("0.7.0"), Some("0.6.0"), true), Outdated);
+        // Paired but silent (the shipped 0.5.1 build): older than the
+        // reporting build, treat as stale. No connection evidence yet:
+        // unknown, not stale.
+        assert_eq!(extension_freshness(None, Some("0.6.0"), true), Outdated);
+        assert_eq!(extension_freshness(None, Some("0.6.0"), false), Unknown);
+    }
 
     #[test]
     fn extension_id_rule_mirrors_the_host() {

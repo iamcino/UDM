@@ -2239,7 +2239,14 @@ fn probe_blocking(
         .ok()?;
     runtime.block_on(async {
         match tokio::time::timeout(timeout, net.probe(url, pref)).await {
-            Ok(Ok(info)) => Some((info.filename_hint, info.size)),
+            Ok(Ok(info)) => {
+                let suggestion = util::probe_filename_suggestion(
+                    &info.url,
+                    &info.final_url,
+                    info.filename_hint.as_deref(),
+                );
+                Some((suggestion, info.size))
+            }
             _ => None,
         }
     })

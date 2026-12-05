@@ -116,6 +116,20 @@ foreach ($line in Get-Content $sumsFile) {
     if ($actual -ne $hash.ToLower()) { throw "$name does not match SHA256SUMS.txt" }
     Write-Host "  $name OK"
 }
+# Sigstore: when the GitLab release carries a signature bundle, verify it against
+# the listing just checked (DEC D1). A bundle that fails verification stops the
+# mirror; a missing bundle (releases before D1) only warns.
+$bundlePath = Join-Path $out 'SHA256SUMS.txt.sigstore.json'
+if (Test-Path $bundlePath) {
+    $cosign = $env:COSIGN_PATH
+    if (-not $cosign) { $cmd = Get-Command cosign -ErrorAction SilentlyContinue; if ($cmd) { $cosign = $cmd.Source } }
+    if (-not $cosign) { throw 'the GitLab release is Sigstore-signed but cosign is not available to verify it' }
+    & $cosign verify-blob --bundle $bundlePath --certificate-oidc-issuer 'https://gitlab.com' --certificate-identity-regexp '^https://gitlab\.com/cino-group/udm//' $sumsFile
+    if ($LASTEXITCODE -ne 0) { throw 'Sigstore verification of the GitLab SHA256SUMS.txt failed' }
+    Write-Host '  SHA256SUMS.txt Sigstore signature OK'
+} else {
+    Write-Host '  no Sigstore bundle on the GitLab release (pre-D1 release)'
+}
 # -like is case-insensitive: matches the caps primary and the lowercase alias.
 $setup = @($paths.Values | Where-Object { (Split-Path $_ -Leaf) -like 'udm-*-setup.exe' }) | Select-Object -First 1
 $zips = @($paths.Values | Where-Object { (Split-Path $_ -Leaf) -like 'udm-*-portable.zip' })
@@ -173,6 +187,12 @@ if ($sumsPath) {
         $parts.Count -lt 2 -or ($uploadNames -ccontains $parts[1].Trim())
     })
     [IO.File]::WriteAllText($sumsPath, ($kept -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+    # The GitLab signature covers the GitLab listing, not this rewritten one, so the
+    # GitHub listing gets its own keyless signature under the GitHub Actions identity
+    # (DEC D1). The downloaded GitLab bundle stays out of the GitHub asset set.
+    $files = @($files | Where-Object { (Split-Path $_ -Leaf) -ne 'SHA256SUMS.txt.sigstore.json' })
+    . (Join-Path $PSScriptRoot 'sign-sums.ps1')
+    if (Sign-Sha256Sums -SumsPath $sumsPath) { $files += "$sumsPath.sigstore.json" }
 }
 Run gh release create $Tag @files --repo $GitHubRepo --verify-tag --title $release.name --notes-file $notes
 

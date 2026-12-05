@@ -29,6 +29,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> minimize-to-tray;
     in-out property <bool> start-minimized;
     in-out property <bool> start-with-windows;
+    in-out property <bool> open-file-on-complete;
     in property <bool> startup-location-warn;
     in-out property <int> accent-index;
     in-out property <int> language-index;
@@ -61,11 +62,16 @@ export component SettingsView inherits Rectangle {
     in property <string> firefox-last-connected;
     in property <bool> chrome-broken;
     in property <bool> firefox-broken;
+    // The paired Firefox extension is older than the bundled build (or
+    // paired without reporting a version): the row offers the one-click
+    // guided update. Chrome refreshes from disk and has no such state.
+    in property <bool> firefox-outdated;
     in-out property <bool> chrome-guide-visible;
     in-out property <bool> firefox-guide-visible;
     in property <bool> browser-hint-visible;
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
+    callback firefox-update-clicked;
 
     // Category editor (A2). The list mirrors the effective rules; the form
     // is session state. New/Edit/Remove validate the whole set and persist
@@ -187,6 +193,10 @@ export component SettingsView inherits Rectangle {
                     CheckBox {
                         text: I18n.tr("Start with Windows");
                         checked <=> root.start-with-windows;
+                    }
+                    CheckBox {
+                        text: I18n.tr("Open file when a download completes");
+                        checked <=> root.open-file-on-complete;
                     }
                     Text {
                         width: min(root.width - 48px, 580px);
@@ -652,6 +662,7 @@ export component SettingsView inherits Rectangle {
                                 vertical-alignment: center;
                             }
                             ActionButton { label: I18n.tr("Install extension"); compact: true; clicked => { root.firefox-guide-visible = !root.firefox-guide-visible; } }
+                            if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; clicked => { root.firefox-update-clicked(); } }
                         }
                         if root.firefox-guide-visible: Text {
                             text: I18n.tr("Firefox guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). Open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-handoff@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.");

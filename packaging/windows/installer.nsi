@@ -15,7 +15,7 @@
 Unicode true
 !define APPNAME        "UDM"
 !ifndef VERSION
-!define VERSION        "0.5.1"
+!define VERSION        "0.5.2"
 !endif
 !define PUBLISHER      "Cino"
 !define EXE            "UDM.exe"
@@ -69,6 +69,9 @@ Section "UDM" SecMain
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
     File /oname=CINO-UI-LICENSE.txt "..\..\crates\gui\vendor\cino-ui\LICENSE"
     File /oname=BE-VIETNAM-PRO-OFL.txt "..\..\crates\gui\vendor\cino-ui\ui\fonts\OFL.txt"
+
+    File /oname=FLUENT-ICONS-LICENSE.txt "..\..\crates\gui\assets\glyphs\sources\LICENSE-Fluent.txt"
+    File /oname=BROWSER-MARKS-NOTICE.txt "..\..\crates\gui\assets\glyphs\sources\BROWSER-MARKS-NOTICE.txt"
 
     ; Browser extension bundles (Settings > Browser points here): one
     ; self-contained folder per browser, staged by build.ps1 into dist.

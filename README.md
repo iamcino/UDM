@@ -253,6 +253,21 @@ your download is genuine:
   It must print `9FEE47A048EB37ABD97751E89DD750F75A38C5D4`
   (the certificate is [docs/signing/UDM-codesign.cer](docs/signing/UDM-codesign.cer)).
 - **Check the hash** against `SHA256SUMS.txt` from the same release.
+- **Check the checksum list itself:** `SHA256SUMS.txt` is signed with Sigstore
+  (keyless - the signing identity is the release job, and the signature is in the
+  public Rekor transparency log). With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+  installed, run in the download folder:
+
+  ```powershell
+  # GitLab download
+  cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json --certificate-oidc-issuer https://gitlab.com --certificate-identity-regexp '^https://gitlab.com/cino-group/udm//' SHA256SUMS.txt
+  # GitHub download
+  cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/iamcino/udm/.github/workflows/release.yml@' SHA256SUMS.txt
+  ```
+
+  `Verified OK` means the checksum list came from the project's release job and
+  was not altered after signing. The in-app updater additionally pins the code
+  signing certificate, so updates are checked even without this manual step.
 
 ### More help
 
