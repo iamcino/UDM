@@ -84,3 +84,29 @@ fn standard_glyphs_have_no_white_fringe() {
         }
     }
 }
+
+#[test]
+fn browser_logos_and_windows_icon_frames_have_no_white_fringe() {
+    for file in [
+        "../../../extension/icons/icon48.png",
+        "../../../extension/icons/icon128.png",
+    ] {
+        assert_no_white_fringe(file);
+    }
+    for file in ["icon.ico", "tray/tray.ico"] {
+        let bytes = std::fs::read(assets().join(file)).unwrap();
+        assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
+        let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+        assert!(count >= 7);
+        for i in 0..count {
+            let e = 6 + i * 16;
+            let len = u32::from_le_bytes(bytes[e + 8..e + 12].try_into().unwrap()) as usize;
+            let off = u32::from_le_bytes(bytes[e + 12..e + 16].try_into().unwrap()) as usize;
+            assert!(off + len <= bytes.len());
+            let frame = image::load_from_memory(&bytes[off..off + len])
+                .unwrap()
+                .to_rgba8();
+            assert_pixels(&format!("{file} frame {i}"), &frame);
+        }
+    }
+}
