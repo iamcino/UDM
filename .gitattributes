@@ -1,0 +1,4 @@
+
+
+# Preserve pinned icon-source hashes across Windows checkouts.
+crates/gui/assets/glyphs/sources/*.svg -text
