@@ -1,10 +1,10 @@
 # Build UDM from source
 
 Build the desktop app, CLI and browser host from the same checkout. This
-guide describes the scripts at `241f550` (version 0.1.0). The scripts
-package the browser host (`UDM-host.exe`) beside the app; only the
-extension itself is still loaded manually (no store listing yet). For
-running the results, see [Operations](OPERATIONS.md).
+guide matches the 0.5.0 packaging scripts. The scripts package the browser
+host (`UDM-host.exe`) beside the app; only the extension itself is still
+loaded manually (no store listing yet). For running the results, see
+[Operations](OPERATIONS.md).
 
 ## What you need
 
@@ -15,9 +15,10 @@ running the results, see [Operations](OPERATIONS.md).
 | Windows x64 from Linux | Rust with `x86_64-pc-windows-gnu`, MinGW-w64 GCC and resource compiler, Bash and `zip` |
 | Engine/CLI development on Linux or macOS | Rust and the platform linker; GUI builds also need the platform's Slint/winit system dependencies |
 
-The workspace uses Rust edition 2021 and declares Rust **1.92** as its
-minimum version. Use the checked-in `Cargo.lock` for reproducible dependency
-selection. Product builds do not require nightly Rust.
+The workspace uses Rust edition 2021. `rust-toolchain.toml` pins Rust
+**1.99.1** (with rustfmt and clippy). `Cargo.toml` declares **1.92** as the
+minimum `rust-version`. Use the checked-in `Cargo.lock` for reproducible
+dependency selection. Product builds do not require nightly Rust.
 
 Run the commands below from the repository root. Building and running UDM
 does not require administrator rights; installing a compiler or SDK follows
@@ -219,9 +220,10 @@ A release is: publish the source snapshot (`tools/publish-gitlab-snapshot.ps1
 run the snapshot script with `-Push` again to carry the new tag to GitHub.
 
 The workflows describe automation, not release approval. The release job
-packages the browser host (`UDM-host.exe`) but not the extension itself,
-and it implements no authenticated app updater. No updater is built by any
-command in this guide.
+packages the browser host (`UDM-host.exe`) but not the extension itself.
+The authenticated updater is part of the engine and the desktop app (and
+of `UDM-cli update check` / `update apply`); these build commands compile
+it with the rest of the workspace. They do not publish a release.
 
 Continue with [Architecture](ARCHITECTURE.md) for component boundaries or
 [Operations](OPERATIONS.md) for deployment, logs and recovery.

@@ -3,7 +3,7 @@
 **Usagi** is UDM's download engine, packaged as `usagi` in `crates/core`.
 It owns the path from a requested URL to a completed file: probing,
 transport choice, category routing, transfer, recovery and finalization.
-This guide describes the safety rules implemented at `241f550`.
+This guide describes the safety rules in 0.5.0.
 
 [Architecture](ARCHITECTURE.md) covers storage and process boundaries.
 [Operations](OPERATIONS.md) explains the controls available to users.
@@ -13,8 +13,14 @@ This guide describes the safety rules implemented at `241f550`.
 `Engine::add` creates a persisted task. Unless added paused, it waits in
 **Queued** until the supervisor admits it. `max_concurrent_tasks` limits
 active downloads; `segments_per_task` bounds the requested segmentation
-within a download. Defaults are 3 tasks and 8 segments. This is concurrency
-control, not timed queue scheduling or a global speed limiter.
+within a download. Defaults are 3 tasks and 8 segments. When managed queues
+are off, that app cap is the only admission limit. When they are on, each
+queue has its own cap (or it inherits the app cap) and a queue stop pauses
+members that queue started. The command line creates and starts those
+queues; the window does not. A stored speed policy can also cap payload
+bytes per second for the app, a queue, or one file. With every cap
+disabled, which is the default and the only state 0.5.0 can leave from
+the window or the CLI, the read loop does not consult the budget.
 
 The normal path is:
 
@@ -77,8 +83,7 @@ used; it does not prove a particular physical connection count.
 
 ## 4. Bind bytes to one representation
 
-Before Usagi permits multi-segment planning or reuse of saved coverage, it
-needs a `RepresentationBound`. The binding includes:
+Reuse of saved coverage needs a `RepresentationBound`. The binding includes:
 
 - the exact final URL;
 - a strong ETag, preserved verbatim;
@@ -91,7 +96,13 @@ and is **never** used as the `If-Range` validator. A new probe must match the
 binding, and each bound GET response is checked again for final URL, ETag,
 length and header scope before its bytes can extend coverage.
 
-Without a binding, a download can proceed as one stream, but its old bytes
+Without a strong ETag, a known total, range support, identity coding and a
+clean Vary still plan `segments_planned` segments. A `Content-Range` total
+that is not the probed total fails that segment and the restart is stored
+as one stream (`segments_planned = 1`); the mismatched bytes are not
+spliced into the partial. A bad Vary or a non-identity coding stays one
+segment. Saved coverage is reused only when a binding is present and the
+stored ranges still cover the probed total. Without a binding, old bytes
 are discarded on a later attempt. Legacy progress without a binding is
 also restarted; an old stored ETag by itself is insufficient proof.
 An unknown length may be upgraded to a known length only before coverage
@@ -107,9 +118,10 @@ changes within that budget fail the task instead of endlessly restarting it.
 
 Category routing is optional and defaults off. If enabled when a task is
 added without an explicit destination, the task snapshots the download
-root and validated rules. The worker chooses the sanitized filename,
-classifies its suffix and durably locks filename and destination before
-claiming a partial file. A failed route save cannot publish a speculative
+root and validated rules. The worker resolves the filename (a name the user
+typed wins, then a Content-Disposition hint from the probe, then the
+post-redirect URL), classifies that name's suffix and durably locks
+filename and destination before claiming a partial file. A failed route save cannot publish a speculative
 route to another concurrent saver.
 
 Classification uses only the filename, case-insensitively, longest suffix
@@ -202,8 +214,11 @@ older engines that would ignore the intent.
 
 ## Failures, feedback and measurements
 
-Transient network failures have bounded retries and backoff. Exhausted
-attempts remain **Failed**, with error text and eligible partial data.
+Transient network failures have bounded retries and backoff. A stop reason
+on the task (`pause`, `cancel`, `shutdown` or `remove`) is not published as
+a network failure: cancel and remove end as **Canceled**, and pause or
+shutdown end as **Paused**. Exhausted attempts remain **Failed**, with
+error text and eligible partial data.
 Generation fencing ensures late worker success/failure cannot overwrite a
 new attempt's state. UI actions use engine capabilities rather than guessing
 which transitions are valid.
@@ -218,7 +233,12 @@ Browser transactions are handled by the separate coordinator and associated
 using `handoff_tx`; **Needs recovery** is coordinator presentation, not an
 engine task state. See [Architecture](ARCHITECTURE.md#browser-handoff).
 
-There is no global speed limit, timed queue scheduling, torrent engine or
-media resolver. The authenticated updater, N2 dual-stack (IPv4/IPv6 selection)
-and N3 multi-family transfers (splitting one download across address families)
-are design-only, not built. N2/N3 implementation remains measurement-gated.
+There is no torrent engine or media resolver. N2 dual-stack (IPv4/IPv6
+selection) and N3 multi-family transfers (splitting one download across
+address families) are not built. The byte budget above is in the transport
+path; queue schedules and automatic retry of a failed queue member are
+pure engine modules (`engine::schedule`, `engine::retry`, `engine::arming`)
+that the running download loop does not call. Schema 5 has no schedule
+table, and nothing in the GUI or CLI saves one. The authenticated updater
+is built: the desktop app and `UDM-cli update check` / `update apply` use
+it. See [Privacy](PRIVACY.md#updates-and-the-built-in-updater).

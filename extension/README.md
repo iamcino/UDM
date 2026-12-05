@@ -1,22 +1,27 @@
 # Universal Download Manager: browser extension
 
 **Send eligible browser downloads to the running UDM app.** The Chrome and
-Firefox extension uses a local Native Messaging host, `udm-host`, and a
+Firefox extension uses a local Native Messaging host, `UDM-host`, and a
 durable prepare/commit protocol to transfer download ownership.
 
-The installer and portable ZIP include `udm-host.exe` beside the app and
+The installer ships `UDM-host.exe` beside the app. The portable zip stores
+`udm-host.exe`, renamed to `UDM-host.exe` on first start. Both include
 the extension itself in the `extension` folder (`extension\chrome`,
 `extension\firefox`), plus the Firefox build as an installable zip file,
 `udm-extension-firefox-<version>.zip`, in that folder; each release also
-attaches the extension as standalone zips. There is no store listing
-yet, so the extension is still loaded manually, as described below:
-Chrome loads its folder (Load unpacked); Firefox loads the bundled zip
-file, because Firefox installs a file, not a folder. The extension passes a GET URL and hints, not cookies or a browser login session.
-Some signed-in or session-dependent downloads therefore cannot work in UDM.
+attaches the extension as standalone zips
+(`udm-extension-chrome-<version>.zip` and
+`udm-extension-firefox-<version>.zip`). There is no store listing yet, so
+the extension is still loaded manually, as described below: Chrome loads
+its folder (Load unpacked); Firefox loads the bundled zip file, because
+Firefox installs a file, not a folder. The extension passes a GET URL and
+hints, not cookies or a browser login session. Some signed-in or
+session-dependent downloads therefore cannot work in UDM. It does not grab
+media. Media grabbing is not part of 0.5.0 (planned for 0.6.0).
 
 ## Before you start
 
-- Windows 11 with a build of UDM and `udm-host` from the same source tree.
+- Windows 11 with a build of UDM and `UDM-host` from the same source tree.
 - Chrome/Chromium developer-mode loading, or Firefox temporary add-on loading.
 - A stable user-writable host location and the same resolved application data
   root for UDM and the host.
@@ -28,7 +33,7 @@ cargo build --release --locked --no-default-features -p udm-gui -p udm-cli -p ud
 ```
 
 They are under `target\release\`. For a portable app, keep the host beside
-it with the same `udm.portable` marker, or explicitly give both processes the
+it with the same `UDM.portable` or `udm.portable` marker, or explicitly give both processes the
 same `UDM_DATA_DIR` environment. A per-user app and a host in an unrelated
 portable directory will otherwise look for different pairing files.
 
@@ -40,26 +45,26 @@ fixed ID) and the status light shows the result. The steps below are the
 manual equivalent, using the host from the installed or portable folder.
 
 1. **Load the extension.** In Chrome, open `chrome://extensions`, enable
-   Developer mode, choose **Load unpacked** and select this `extension`
-   folder. For Firefox, copy the folder to a separate location, replace
-   the copy's `manifest.json` with `manifest.firefox.json`, then select that
-   manifest through `about:debugging` → **This Firefox** → **Load Temporary
-   Add-on**. Keep the repository's Chrome manifest unchanged. Firefox's
-   temporary installation is for testing and must be loaded again after a
-   browser restart.
+   Developer mode, choose **Load unpacked** and select `extension\chrome`
+   (in a source checkout, that folder; in an install, the same folder
+   beside the app). For Firefox, open `about:debugging`, choose **This
+   Firefox**, click **Load Temporary Add-on** and select
+   `udm-extension-firefox-<version>.zip`. Do not load the
+   `extension\firefox` folder: Firefox installs a file. A temporary add-on
+   must be loaded again after a browser restart.
 2. **Read the registration command** on the extension's Options page. It
    includes that installation's actual extension ID.
 3. **Run the command using the host you intend to keep.** For example, from
    its directory in PowerShell:
 
    ```powershell
-   .\udm-host.exe --register chrome <extension-id>
+   .\UDM-host.exe --register chrome <extension-id>
    ```
 
    Or, for the Firefox manifest's fixed ID:
 
    ```powershell
-   .\udm-host.exe --register firefox udm-handoff@cino.pw
+   .\UDM-host.exe --register firefox udm-handoff@cino.pw
    ```
 
    Replace `<extension-id>` with the Options value. Registering both
@@ -101,6 +106,14 @@ off in the popup or Options and enter exclusions, one per line:
 | `*.example.com` | The host itself and its subdomains. |
 | `.zip` | Browser-reported filename suffix. |
 | `/private-download/` | Case-insensitive substring of the URL. |
+
+Right-click menus offer **Download with UDM** on a link, **Download page
+with UDM** on a page, and **Download image with UDM** on an image. While
+capture is on, Chrome hides its download shelf by default (Options can
+show it again). Firefox has no shelf API, so that step does not run there. The toolbar button shows a badge with
+the count of outcomes that need attention. The popup lists those outcomes
+and its **Clear** button drops the stale ones. Opening the popup clears
+the badge.
 
 Only in-progress HTTP/HTTPS downloads are eligible. Excluded items, finished
 items and other URL schemes stay with the browser. Rules are case-insensitive;
@@ -174,9 +187,9 @@ Browser integration, or run the matching command from the registered
 host's directory using the same data root:
 
 ```powershell
-.\udm-host.exe --unregister chrome
+.\UDM-host.exe --unregister chrome
 # Or, for the Firefox registration:
-.\udm-host.exe --unregister firefox
+.\UDM-host.exe --unregister firefox
 ```
 
 Unregistration removes that browser's HKCU key and caller-list entries; it
@@ -189,8 +202,9 @@ the Settings toggle does the same per browser.
 
 ## Privacy
 
-The extension has `downloads`, `nativeMessaging` and `storage` permissions.
-It sends URL, GET method, filename/size hints and browser download ID locally;
+Chrome's manifest asks for `downloads`, `downloads.shelf`, `contextMenus`,
+`nativeMessaging` and `storage`. Firefox's manifest asks for `downloads`,
+`contextMenus`, `nativeMessaging` and `storage` (no shelf permission). It sends URL, GET method, filename/size hints and browser download ID locally;
 it does not read page content or forward cookies/authentication headers.
 Its own code makes no external HTTP requests. UDM's engine makes the actual
 file requests after commitment.

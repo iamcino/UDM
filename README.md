@@ -15,7 +15,7 @@ UDM splits large files into concurrent transfers, keeps recoverable progress on 
 ![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](LICENSE)
 
-### ⬇ Download the installer: [from GitHub](https://github.com/iamcino/udm/releases/latest) · [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe)
+### ⬇ Download the installer: [from GitHub](https://github.com/iamcino/udm/releases/latest) · [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe)
 
 Releases: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https://gitlab.com/cino-group/udm/-/releases) · [What's new](CHANGELOG.md) · [Report a bug](https://github.com/iamcino/udm/issues)
 
@@ -25,19 +25,21 @@ Releases: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https://
 
 ## Up and running in a minute
 
-1. **Download** `UDM-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe) and run it. It installs for your Windows user only, so there is no administrator prompt.
+1. **Download** `UDM-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) and run it. It installs for your Windows user only, so there is no administrator prompt. The 0.5.0 installer is `UDM-0.5.0-setup.exe`.
 2. **Paste a link.** Copy a direct HTTP or HTTPS file link, paste it into the toolbar and press Enter.
 3. **Watch it go.** The list shows progress, speed, state and the protocol in use. Pause, resume, or open the finished file from its row.
 
 That's it. Closing the window keeps UDM running in the notification area
-(bottom right of the taskbar) so downloads carry on; use **Exit** in the tray
-menu to quit. If Windows shows a warning, see
-[Windows warnings](#windows-and-antivirus-warnings).
+(bottom right of the taskbar) so downloads carry on. Either click on the
+tray icon opens a small popover; use **Quit** there to exit. If Windows
+shows a warning, see [Windows warnings](#windows-and-antivirus-warnings).
 
-> Prefer not to install? Unzip `UDM-<version>-portable.zip` into any folder you
-> can write to and run `UDM.exe` (this release's zip still contains lowercase
-> `udm.exe`; the app renames it to caps on first start). Its data stays next to
-> the program.
+> Prefer not to install? Unzip `UDM-<version>-portable.zip` (0.5.0:
+> `UDM-0.5.0-portable.zip`) into any folder you can write to and run
+> `UDM.exe`. This release's zip still stores the programs under lowercase
+> names (`udm.exe` and the matching CLI and host); the app renames them to
+> caps on first start. Its data stays next to the program. An existing 0.4.0
+> install is renamed the same way, and its downloads and settings carry over.
 
 ## Why UDM
 
@@ -68,17 +70,28 @@ menu to quit. If Windows shows a warning, see
 
 - English or Vietnamese, Dark, Light or Auto (follows Windows) themes, and a
   choice of accent colours.
-- **Tray icon** with live totals and an active-downloads popup where rows can be
-  paused or resumed.
-- **Add Download** for several links at once, a destination, a checksum or
-  per-download options.
+- **Tray popover.** Either mouse button on the tray icon opens a summary of
+  the active downloads, with pause, resume and open-folder on each row, plus
+  **Open UDM** and **Quit**. There is no separate native tray menu.
+- **Add Download** for several links at once, a destination, a checksum,
+  duplicate review before anything starts, and a batch builder for numbered
+  file patterns. **Later** adds the download paused.
+- **Menu bar** (Downloads, Tasks, View, Help) with shortcuts, including
+  Ctrl+F to find. Column layout is remembered. A detail window opens for any
+  download in the list.
+- **Categories.** Optional routing into folders by file type, an editor for
+  names, folders and types, and a remembered folder per category.
+- **Clipboard watching**, off by default. When it is on, copying one link
+  opens the review draft and copying several opens the batch preview.
+  Nothing starts until you press Start.
 - **Start with Windows**, start minimized and minimize to tray are separate
   settings, all off by default. Start with Windows writes only UDM's entry in
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and removes it when you
   turn it off.
 - **Update checks** at startup and every 6 hours while UDM runs (on by
-  default), with a green tray arrow when an update is staged. Applying an
-  update is always your explicit Apply; turn checks off in Settings.
+  default), with an upward-arrow badge on the tray icon when an update is
+  offered. Applying an update is always your explicit Apply; turn checks off
+  in Settings.
 
 ### Browser handoff
 
@@ -93,7 +106,7 @@ Turn a browser on in **Settings → Browser**:
   **Load Temporary Add-on** and select the bundled zip file
   `udm-extension-firefox-<version>.zip` in the `extension` folder,
   then flip the Firefox toggle. (Firefox installs the file, not the
-  `extension\firefox` folder.) No ID to copy — Firefox uses a fixed
+  `extension\firefox` folder.) No ID to copy - Firefox uses a fixed
   extension ID. A temporary add-on does not survive a browser restart.
 - **Chrome**: open `chrome://extensions`, turn on **Developer mode**,
   click **Load unpacked** and select the `extension\chrome` folder. Then
@@ -108,6 +121,12 @@ downloads again. Handoff uses durable prepare/commit records, and anything
 that could not be matched to a task shows as a read-only **Needs recovery**
 row in the **All** view.
 
+While capture is on, the extension can hide the browser's own download
+shelf, offer right-click capture for a link, the page, or an image, and
+show a toolbar badge when something needs attention. The popup's **Clear**
+drops stale attention entries. It does not grab media streams. Media
+grabbing is not part of 0.5.0 (planned for 0.6.0).
+
 ## Quick tips
 
 | To… | Do this |
@@ -116,8 +135,8 @@ row in the **All** view.
 | Check a file against the publisher's hash | **Add Download** › checksum, or `UDM-cli get <url> --hash sha256:<digest>` |
 | Sort downloads into folders | Turn on category routing in settings |
 | Use a network that forces an HTTP proxy | Set the transport to **Never HTTP/3** (QUIC uses UDP and skips system proxies) |
-| Reopen the window | Double-click the tray icon |
-| Quit for real | Tray menu › **Exit** |
+| Reopen the window | Click the tray icon, then **Open UDM** |
+| Quit for real | Tray popover › **Quit** |
 
 ## Where your files go
 
@@ -130,11 +149,13 @@ row in the **All** view.
 Downloads go to the configured download folder, normally your Windows Downloads
 folder. Portable mode moves the application data, **not** your downloads.
 Both `UDM.portable` and the older lowercase `udm.portable` marker are accepted.
-The database is `udm.redb`; the log is `logs\udm.log`; browser handoff keeps
-extra files under `handoff\`. A data folder left by a pre-rename install under the
-old `quget` name is renamed to `UDM` automatically on the first start after
-upgrading (everything in it moves, update state included); older environment
-names still work. See [operations and backups](docs/OPERATIONS.md) before moving data.
+The database is `udm.redb` at schema 5; the log is `logs\udm.log`; browser
+handoff keeps extra files under `handoff\`. The first start of 0.5.0 moves
+an older `udm` or `quget` data folder to `UDM` and opens the store at schema
+5. Downloads and settings carry over. UDM 0.4.0 cannot open a schema 5
+store, so keep a copy of that folder if you might go back. Older environment
+names still work. See [operations and backups](docs/OPERATIONS.md) before
+moving data.
 
 ## Command line
 
@@ -148,11 +169,22 @@ UDM-cli list
 UDM-cli settings --list
 UDM-cli settings segments_per_task=12
 UDM-cli doctor
+UDM-cli queue create Work --cap 2
+UDM-cli queue list
+UDM-cli queue start Work
+UDM-cli queue stop Work
 ```
 
 Run `UDM-cli --help` for commands and `UDM-cli <command> --help` for options.
-The app and the CLI cannot open the same database at once, so exit UDM from the
-tray before using the CLI on its data.
+`queue` also has `add` (a paused URL) and `reorder`. The first `queue create`
+turns managed queues on and creates a queue named Main; tasks already in the
+list stay where they are. These commands change the queue only. They do not
+transfer files and they do not steer a running UDM window. `UDM-cli watch`
+performs the transfers. The window has no queue, schedule or speed-limit
+screen in 0.5.0 (those menu items stay disabled).
+
+The app and the CLI cannot open the same database at once, so exit UDM from
+the tray before using the CLI on its data.
 
 ## System requirements
 
@@ -164,20 +196,22 @@ tray before using the CLI on its data.
 
 UDM checks for updates automatically: once at startup and every 6 hours while
 it runs, as well as when you press **Check for Updates**. Checks are on by
-default. A check fetches the signed update manifest from the two release hosts
-([GitHub](https://github.com/iamcino/udm/releases) first, then
-[GitLab](https://gitlab.com/cino-group/udm/-/releases)); the request carries the
-app version in its User-Agent and a random nonce as a cache-buster, and nothing
-else. If a newer build verifies, it is staged and offered; **applying an update
-is always your explicit Apply** — nothing is installed until you press it, and
-your settings, history and downloads are kept.
+default. A check reads `version.json` from
+[GitHub](https://github.com/iamcino/udm/releases) and
+[GitLab](https://gitlab.com/cino-group/udm/-/releases) at the same time and
+takes the newest acceptable `latestWinVersion`. The request's User-Agent is
+`UDM/<version>` and it carries nothing else. If a newer build is published,
+Apply downloads the portable zip and its `.sha256` file, checks the hash,
+and accepts the programs only when their signatures match the compiled pin.
+**Applying an update is always your explicit Apply** - nothing is installed
+until you press it, and your settings, history and downloads are kept.
 
 Turn checks off with **Settings › Enable update checks**, or
 `UDM-cli update checks off`. Turning checks off stops new checks from starting;
 a check already running finishes. No new check opens an update socket while
 checks are off. You can still install a new version over the old one yourself
-from the release pages. `UDM-cli update pin` only prints the compiled publisher
-fingerprints and uses no network. Every release also carries a
+from the release pages. `UDM-cli update pin` only prints the compiled
+code-signing pin and uses no network. Every release also carries a
 `virustotal-<tag>.json` report (for example `virustotal-v0.1.0.json`) linking to
 the VirusTotal scan of the published installer.
 
@@ -186,7 +220,7 @@ the VirusTotal scan of the published installer.
 **Does UDM collect any data?**
 No. There are no analytics, ads or remote crash reports. UDM contacts the
 servers of the downloads you create and, for update checks, the two release
-hosts (the signed manifest only — see [Updates](#updates)). Logs and download
+hosts (`version.json` only - see [Updates](#updates)). Logs and download
 URLs stay on your machine but can contain sensitive information, so review them
 before sharing. See the [privacy policy](docs/PRIVACY.md).
 
@@ -227,8 +261,15 @@ interrupted download, browser recovery and common problems.
 
 ## Known limits
 
-- No global speed limit, timed queue scheduling, torrents or media link
-  resolving. The queue only limits how many downloads run at once.
+- The window does not manage queues, schedules or speed limits in 0.5.0.
+  Those menu items stay disabled. Named queues are a command-line feature
+  (see above). The engine can enforce a stored byte budget for the whole
+  app, a queue, or one download; with no budget stored, transfers run as
+  they did without a limiter. There is no command or setting that writes
+  that budget yet. Queue start/stop schedules and automatic retry of a
+  failed queue member exist as engine modules only: nothing in 0.5.0 saves
+  a schedule or asks the running download loop to fire one.
+- No torrents. Media grabbing is not part of 0.5.0 (planned for 0.6.0).
 - Segments are concurrent requests, not physical connections: HTTP/2 and HTTP/3
   can carry several on one connection.
 - Update checks run at startup and every 6 hours, but applying an update is
@@ -243,7 +284,7 @@ crates: `usagi` (`crates/core`, the engine), `udm-gui` (`crates/gui`, the app),
 messaging host).
 
 ```
- Browser extension ── Native Messaging ──► udm-host
+ Browser extension ── Native Messaging ──► UDM-host
                                               │ per-user named pipe
                                               ▼
  UDM.exe (Slint UI, tray) ───────────► Usagi engine ◄─── UDM-cli.exe (when the database is free)
