@@ -866,3 +866,7 @@ target/yumi-proof/ (untracked). No merge, no version bump.
 ## 2026-12-05 - Zed UI 2027 unit 1/8
 
 adopt Obsidian tokens and fixed-advance numeric route. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+restyle sidebar pills and pinned storage card. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.

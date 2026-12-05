@@ -12,10 +12,21 @@ component NavItem inherits Rectangle {
     in property <bool> active: false;
     callback clicked;
     height: 30px;
-    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.row-hover : transparent;
-    border-radius: Theme.radius-sm;
+    background: root.active ? (touch.has-hover ? Theme.nav-selected-hover : Theme.accent-soft)
+        : touch.has-hover ? Theme.row-hover : transparent;
+    border-radius: Theme.radius-pill;
+    border-width: root.active ? 1px : 0px;
+    border-color: Theme.glow-edge;
+    // Layered-fill glass and inset-edge substitutes; no desktop blur.
+    if root.active: Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        border-radius: Theme.radius-pill - 1px;
+        background: @linear-gradient(180deg, Theme.glow-wash 0%, transparent 100%);
+    }
     clip: true;
     HorizontalLayout {
+        width: 100%;
+        height: 100%;
         padding-left: 8px;
         padding-right: 8px;
         spacing: 8px;
@@ -42,6 +53,7 @@ component NavItem inherits Rectangle {
         Text {
             visible: root.badge != "";
             text: root.badge;
+            font-family: Theme.numeric-family;
             color: root.active ? Theme.text-dim : Theme.text-faint;
             font-size: 11px;
             vertical-alignment: center;
@@ -765,7 +777,7 @@ export component AppWindow inherits Window {
                     // Leave the brand and the storage card outside this
                     // clip. Reading the card's own height here collapses
                     // to 0 and the nav paints through the card.
-                    height: max(parent.height - 220px, 72px);
+                    height: max(parent.height - 178px, 0px);
                     nav-scroll := ScrollView {
                         width: 100%;
                         height: 100%;
@@ -877,16 +889,23 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // storage widget: linear bar, no gauge (HIG: quiet, flat)
+                // Fixed storage card; the navigation scroll band ends above it.
                 storage-box := Rectangle {
                         x: 12px;
                         y: parent.height - self.height - 12px;
                         width: parent.width - 24px;
-                        height: storage-col.preferred-height + 20px;
+                        height: 94px;
                         background: Theme.panel;
                         border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: Theme.border-soft;
+                        Rectangle {
+                            x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+                            border-radius: Theme.radius - 1px;
+                            background: @linear-gradient(180deg, Theme.glow-wash 0%, transparent 100%);
+                        }
                         storage-col := VerticalLayout {
-                            padding: 10px;
+                            padding: 12px;
                             spacing: 6px;
                             Text {
                                 text: I18n.tr("STORAGE");
@@ -902,16 +921,16 @@ export component AppWindow inherits Window {
                                 overflow: elide;
                             }
                             Rectangle {
-                                height: 4px;
+                                height: 6px;
                                 background: Theme.track;
-                                border-radius: 2px;
+                                border-radius: 3px;
                                 clip: true;
                                 Rectangle {
                                     x: 0px;
                                     width: parent.width * min(max(root.status.disk-fraction, 0), 1);
                                     height: parent.height;
-                                    border-radius: 2px;
-                                    background: root.status.disk-fraction > 0.9 ? Theme.warn : Theme.accent;
+                                    border-radius: 3px;
+                                    background: root.status.disk-fraction > 0.9 ? Theme.warn : @linear-gradient(90deg, Theme.accent 0%, Theme.flow-end 100%);
                                 }
                             }
                         }

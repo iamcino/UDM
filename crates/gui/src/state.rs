@@ -4904,7 +4904,15 @@ mod a3_render_tests {
         refresh_ui(&g);
         assert_eq!(g.tasks.row_count(), 3);
 
+        // Other builds share this volume and can change free-space text between
+        // refreshes. Hold this unrelated live readout fixed while comparing the
+        // entire frame for exact column restore behavior.
+        let disk = ui.get_status();
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let mut status = ui.get_status();
+            status.disk_text = disk.disk_text.clone();
+            status.disk_fraction = disk.disk_fraction;
+            ui.set_status(status);
             // 1040 is the window's preferred width, the width the Added
             // slack decision is made at. The second draw lets Lang.english
             // follow language-index before the probes are measured.

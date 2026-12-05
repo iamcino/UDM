@@ -21,3 +21,12 @@ The public-cleanup manifest covers this private report.
 - Callback and model contracts retained. Review the structural audit and the
   final keep-list disposition before claiming complete functional parity.
 
+## Unit 2/8 - restyle sidebar pills and pinned storage card
+
+- Regeneration: packaging/regenerate-slint.ps1 PASS (pinned Slint 1.18.1).
+- GUI suite: test result: ok. 207 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.68s; test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+- Evidence: udm-artifacts/ui2027/unit2/ (regen.log, gui-tests.log, PNGs).
+- Substitutions/notes: Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent.
+- Callback and model contracts retained. Review the structural audit and the
+  final keep-list disposition before claiming complete functional parity.
+

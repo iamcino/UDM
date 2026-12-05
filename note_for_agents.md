@@ -2790,3 +2790,7 @@ garen/ci-red-p0 merged into garen/0.5.0-queues-speed. The caps handoff open item
 ## 2026-12-05 - Zed UI 2027 unit 1/8
 
 Branch zed/ui-2027; adopt Obsidian tokens and fixed-advance numeric route. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit1/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+Branch zed/ui-2027; restyle sidebar pills and pinned storage card. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit2/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
