@@ -26,6 +26,7 @@ pub fn vi(key: &str) -> &str {
         "Auto (follow system)" => "Tự động (theo hệ thống)",
         "Active downloads…" => "Tải đang chạy…",
         "Start with Windows" => "Khởi động cùng Windows",
+        "Open file when a download completes" => "Mở tệp khi lượt tải hoàn tất",
         "Open UDM" => "Mở UDM",
         "No active downloads" => "Không có tải đang chạy",
         "Runs UDM when you sign in to Windows. Stored only in your user account (HKCU Run); no administrator rights, no service. Remove it here or in Windows Settings > Apps > Startup." => "Chạy UDM khi bạn đăng nhập Windows. Chỉ lưu trong tài khoản người dùng của bạn (HKCU Run); không cần quyền quản trị, không service. Gỡ tại đây hoặc trong Windows Settings > Apps > Startup.",

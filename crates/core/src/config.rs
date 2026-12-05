@@ -207,6 +207,9 @@ pub struct Settings {
     /// Register the per-user HKCU Run entry so UDM starts at logon
     /// (default off; disclosed opt-in, see `gui::startup`).
     pub start_with_windows: bool,
+    /// Open a task's file with the desktop shell when it completes fresh.
+    /// Off by default; never retroactive.
+    pub open_file_on_complete: bool,
     /// Library group in the sidebar is collapsed. Absent from 0.3.0
     /// settings JSON, which loads expanded (false). The sidebar UI
     /// reads this later; Save must keep the stored value.
@@ -255,6 +258,7 @@ impl Default for Settings {
             minimize_to_tray: false,
             start_minimized: false,
             start_with_windows: false,
+            open_file_on_complete: false,
             sidebar_library_collapsed: false,
             sidebar_categories_collapsed: false,
         }

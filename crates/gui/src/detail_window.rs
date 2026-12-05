@@ -23,7 +23,8 @@ use crate::handoff_dialog::{
     native_size_settled, FirstShow, FirstShowGate, MonitorSnap, NativeSize,
 };
 use crate::state::{
-    category_label_for, open_task_folder, refresh_ui, run_task_verb, show_toast, Gui, TaskVerb,
+    category_label_for, open_task_folder, refresh_ui, run_task_verb, show_main_window, show_toast,
+    Gui, TaskVerb,
 };
 
 pub struct DetailSession {
@@ -265,6 +266,19 @@ fn wire_transport(window: &crate::DetailWindow, g: &Rc<Gui>, key: &AssocKey) {
             transport_clicked(&g, &folder_key, TransportRequest::OpenFolder);
         }
     });
+    let weak = Rc::downgrade(g);
+    let open_file_key = key.clone();
+    window.on_open_file(move || {
+        if let Some(g) = weak.upgrade() {
+            transport_clicked(&g, &open_file_key, TransportRequest::OpenFile);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    window.on_open_udm(move || {
+        if let Some(g) = weak.upgrade() {
+            show_main_window(&g);
+        }
+    });
 }
 
 /// Run one detail-window action through the toolbar's handler.
@@ -315,12 +329,28 @@ fn transport_clicked(g: &Rc<Gui>, key: &AssocKey, request: TransportRequest) {
         TransportCall::Cancel => run_task_verb(g, id, TaskVerb::Cancel),
         TransportCall::Retry => run_task_verb(g, id, TaskVerb::Retry),
         TransportCall::OpenFolder => folder_outcome(g, id),
+        TransportCall::OpenFile => file_outcome(g, id),
     };
     match outcome {
         Ok(()) => g.detail.borrow_mut().book.clear_action_error(key),
         Err(message) => g.detail.borrow_mut().book.set_action_error(key, message),
     }
     refresh_ui(g);
+}
+
+/// Open File: opens the file with the desktop shell. Vanished file or
+/// missing parent produces an honest error; same NotFound surface as
+/// the folder action.
+pub(crate) fn file_outcome(g: &Rc<Gui>, id: u64) -> Result<(), String> {
+    if g.engine.task(id).is_none() {
+        let message = usagi::Error::NotFound(id).to_string();
+        show_toast(g, message.clone(), true);
+        return Err(message);
+    }
+    match crate::state::open_task_path(g, id, false) {
+        Some(message) => Err(message),
+        None => Ok(()),
+    }
 }
 
 /// Open Folder uses the toolbar helper. A task that disappeared between
@@ -621,6 +651,8 @@ pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_can_cancel(model.can_cancel);
     window.set_can_retry(model.can_retry);
     window.set_can_open_folder(model.can_open_folder);
+    window.set_can_open_file(model.can_open_file);
+    window.set_can_open_udm(model.can_open_udm);
 }
 
 #[cfg(test)]

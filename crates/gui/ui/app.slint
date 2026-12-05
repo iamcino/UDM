@@ -405,6 +405,7 @@ export component AppWindow inherits Window {
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
     in-out property <bool> set-start-with-windows: false;
+    in-out property <bool> set-open-file-on-complete: false;
     in-out property <bool> set-startup-location-warn: false;
     callback show-popup;
     in-out property <int> accent-index <=> Theme.accent-index;
@@ -1195,6 +1196,7 @@ export component AppWindow inherits Window {
                             minimize-to-tray <=> root.set-minimize-to-tray;
                             start-minimized <=> root.set-start-minimized;
                             start-with-windows <=> root.set-start-with-windows;
+                            open-file-on-complete <=> root.set-open-file-on-complete;
                             startup-location-warn: root.set-startup-location-warn;
                             accent-index <=> root.accent-index;
                             language-index <=> root.language-index;
