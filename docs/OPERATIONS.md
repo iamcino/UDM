@@ -1,8 +1,8 @@
 # Run, maintain and troubleshoot UDM
 
 UDM runs under your own Windows account. You do not need administrator
-rights or a background service. This guide covers the code at `241f550`;
-see [Build](BUILD.md) to produce the binaries and packages.
+rights or a background service. This guide covers 0.5.0; see
+[Build](BUILD.md) to produce the binaries and packages.
 
 ## Choose an installation
 
@@ -37,11 +37,12 @@ Add Download form accepts multiple links, a folder, checksum and task
 options. Use the library views and text filter to find tasks, and their
 available row/menu actions to pause, resume, cancel, retry, inspect or remove.
 
-Closing the main window hides it to the tray by default. Double-click the
-tray icon to show it; a single click does nothing. Open **Active downloads**
-from the tray menu or sidebar for a small popup with totals and pause/resume
-controls. It also includes paused tasks. Use **Exit** in the tray menu to
-stop the app and release its database lock.
+Closing the main window hides it to the tray by default. Either click on
+the tray icon opens a popover with a summary, rows for queued, probing,
+downloading, verifying and paused tasks, pause, resume and open-folder
+actions, **Open UDM** and **Quit**. The same popover can be
+opened from the main window. Use **Quit** to stop the app and release its
+database lock. There is no native tray menu.
 
 Settings offers Dark/Light/Auto, English/Vietnamese and accent colours.
 Auto follows the Windows app theme. Close to tray is on by default;
@@ -53,8 +54,8 @@ light reads the registration and the handoff journal directly.
 
 Settings → Clipboard & drop offers opt-in clipboard monitoring (off by
 default) and an **Open Drop Target** button. With monitoring on, copying
-an HTTP(S) link opens the review draft — a list of links opens the batch
-preview — and nothing downloads until you press Start. Copies made from
+an HTTP(S) link opens the review draft - a list of links opens the batch
+preview - and nothing downloads until you press Start. Copies made from
 UDM itself are ignored. The drop target is a small floating window for
 URL text; files and programs are never accepted or run. Turning
 monitoring off stops the watch immediately and drops its pending text.
@@ -77,7 +78,7 @@ the GUI.
 
 | Location | Contents |
 |---|---|
-| `udm.redb` | Tasks, segments, settings, counters and Alt-Svc cache; schema marker 5. |
+| `udm.redb` | Tasks, segments, settings, counters, Alt-Svc cache and, once a queue exists, managed-queue rows. Schema marker 5. |
 | `logs\udm.log` | Local desktop diagnostic log, with size-based truncation. |
 | `tmp\` | Application scratch directory; not the download-partial directory. |
 | `handoff\records.json` | Durable browser transaction journal. |
@@ -98,6 +99,11 @@ well. When the rename fails the legacy directory is used for that run and
 the migration is retried on the next start. The database filename migrates
 from `quget.redb` to `udm.redb` when possible. Check the resolved directory
 before assuming an upgrade started with an empty history.
+
+The first start of 0.5.0 writes schema 5. UDM 0.4.0 refuses to open that
+store. Copy the data folder before you upgrade if you might need to run
+0.4.0 again. Downgrading without that copy leaves the old build unable to
+start on the upgraded database.
 
 ## Back up or move an installation
 
@@ -259,15 +265,18 @@ also remove its `data\` directory, so back it up first if needed.
 
 ## Privacy and current limits
 
-UDM is offline-first: local history/settings need no remote service. It has
-no telemetry or version checks. Downloads, probes, redirects and their
-network setup still contact external servers. Idle transport pools can
-retain sockets; absence of telemetry does not mean there can never be an
-idle UDP endpoint. See [Privacy](PRIVACY.md).
+UDM is offline-first: local history and settings need no remote service.
+It has no telemetry. Downloads, probes, redirects and update checks (when
+enabled) still contact external servers. Idle transport pools can retain
+sockets; absence of telemetry does not mean there can never be an idle UDP
+endpoint. See [Privacy](PRIVACY.md).
 
-A global speed limit, timed queue scheduling, torrents and media resolving
-are not implemented. The authenticated updater, N2 dual-stack (IPv4/IPv6
-selection) and N3 multi-family transfers (splitting one download across
-address families) are design-only, not built. Update by replacing the program
-from a trusted build after exiting it. N2/N3 implementation remains
-measurement-gated.
+Named queues are available from `UDM-cli queue` (create, list, add, start,
+stop, reorder). The first create enables them and creates Main. The window
+has no queue screen, and the scheduler and speed-limit commands stay
+disabled. A stored byte budget can limit transfer speed, but 0.5.0 does not
+offer a control that writes one, and with none stored the transfer path is
+unchanged. Queue schedules are not saved and are not run. There is no
+torrent support. Media grabbing is not in 0.5.0 (planned for 0.6.0).
+Updates install only through the explicit Apply action or by replacing the
+program yourself. N2 dual-stack and N3 multi-family transfers are not built.
