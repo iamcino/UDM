@@ -2806,3 +2806,7 @@ Branch zed/ui-2027; group commands in a floating card and refine menus. GUI suit
 ## 2026-12-05 - Zed UI 2027 unit 4/8
 
 Branch zed/ui-2027; add luminous row primitives and numeric table sizing. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit4/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Clipped gradient progress and inset row surfaces; row pitch replaces list spacing. Numeric font and auto-fit probes share fixed advances. Existing scrollbar-visible width and horizontal clamp retained. Windows software cap substitute: solid semicircular ends around an inset gradient center because gradient Rectangle radii render square. Capture helpers settle the real 120/180ms transitions before byte-exact comparisons. Card washes use a 6px inset to stay inside rounded frames. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 5/8
+
+Branch zed/ui-2027; refine the status strip with a static activity dot. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit5/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.

@@ -57,3 +57,12 @@ The public-cleanup manifest covers this private report.
 - Callback and model contracts retained. Review the structural audit and the
   final keep-list disposition before claiming complete functional parity.
 
+## Unit 5/8 - refine the status strip with a static activity dot
+
+- Regeneration: packaging/regenerate-slint.ps1 PASS (pinned Slint 1.18.1).
+- GUI suite: test result: ok. 208 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.55s; test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+- Evidence: udm-artifacts/ui2027/unit5/ (regen.log, gui-tests.log, PNGs).
+- Substitutions/notes: Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples.
+- Callback and model contracts retained. Review the structural audit and the
+  final keep-list disposition before claiming complete functional parity.
+

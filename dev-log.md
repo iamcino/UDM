@@ -882,3 +882,7 @@ group commands in a floating card and refine menus. Regeneration and GUI suite P
 ## 2026-12-05 - Zed UI 2027 unit 4/8
 
 add luminous row primitives and numeric table sizing. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Clipped gradient progress and inset row surfaces; row pitch replaces list spacing. Numeric font and auto-fit probes share fixed advances. Existing scrollbar-visible width and horizontal clamp retained. Windows software cap substitute: solid semicircular ends around an inset gradient center because gradient Rectangle radii render square. Capture helpers settle the real 120/180ms transitions before byte-exact comparisons. Card washes use a 6px inset to stay inside rounded frames. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 5/8
+
+refine the status strip with a static activity dot. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
