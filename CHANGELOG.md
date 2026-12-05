@@ -2,6 +2,17 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.5.2
+
+- Fixed a Windows download stall: partial (`.part`) files are now
+  marked sparse while downloading. Before, NTFS zero-filled the
+  file on disk when segments wrote out of order, stalling every
+  segment and sometimes triggering retries on large downloads.
+- Release files are now signed: `SHA256SUMS.txt` ships with a
+  Sigstore signature (`SHA256SUMS.txt.sigstore.json`) that anyone
+  can verify with cosign. The README shows the verification
+  commands for both the GitLab and GitHub copies.
+
 ## 0.5.1
 
 - Fixed the browser extension package: the context-menu script
