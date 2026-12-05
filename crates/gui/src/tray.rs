@@ -625,6 +625,38 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn left_double_click_maps_to_show() {
+        use tray_icon::{dpi, MouseButton, Rect, TrayIconEvent, TrayIconId};
+        let event = TrayIconEvent::DoubleClick {
+            id: TrayIconId::new("udm"),
+            position: dpi::PhysicalPosition::new(1.0, 2.0),
+            rect: Rect {
+                position: dpi::PhysicalPosition::new(3.0, 4.0),
+                size: dpi::PhysicalSize::new(5, 6),
+            },
+            button: MouseButton::Left,
+        };
+        assert_eq!(super::action_for_icon_event(&event), Some(TrayAction::Show));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn right_double_click_stays_unmapped() {
+        use tray_icon::{dpi, MouseButton, Rect, TrayIconEvent, TrayIconId};
+        let event = TrayIconEvent::DoubleClick {
+            id: TrayIconId::new("udm"),
+            position: dpi::PhysicalPosition::new(1.0, 2.0),
+            rect: Rect {
+                position: dpi::PhysicalPosition::new(3.0, 4.0),
+                size: dpi::PhysicalSize::new(5, 6),
+            },
+            button: MouseButton::Right,
+        };
+        assert_eq!(super::action_for_icon_event(&event), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn both_button_releases_preserve_exact_anchor_and_down_is_ignored() {
         use tray_icon::{dpi, MouseButton, MouseButtonState, Rect, TrayIconEvent, TrayIconId};
         for button in [MouseButton::Left, MouseButton::Right] {
