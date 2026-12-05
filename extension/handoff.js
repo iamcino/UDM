@@ -139,6 +139,12 @@ function createHandoffClient(portFactory, hooks) {
   let pending = null; // {resolve} of the one outstanding request
   const queue = [];
   const onDisconnect = hooks && typeof hooks.onDisconnect === "function" ? hooks.onDisconnect : null;
+  // The extension's own manifest version, injected by the wiring layer
+  // (handoff.js stays environment-free). Reported on every request so the
+  // app can detect a stale extension after an update; absent on the shipped
+  // 0.5.1 build, which the app reads as "older than the reporting build".
+  const extVersion =
+    hooks && typeof hooks.extVersion === "string" && hooks.extVersion ? hooks.extVersion : null;
 
   function ensurePort() {
     if (port) return port;
@@ -191,6 +197,7 @@ function createHandoffClient(portFactory, hooks) {
    *  failure resolves (never rejects) with {status: "unavailable"} - the
    *  freeze treats "coordinator unavailable" as an outcome, not an error. */
   function request(message) {
+    if (extVersion) message.ext_version = extVersion;
     return new Promise((resolve) => {
       queue.push({ message, resolve });
       pump();
@@ -198,6 +205,12 @@ function createHandoffClient(portFactory, hooks) {
   }
 
   return {
+    // Startup version report: the coordinator answers ok and records the
+    // version without touching any transaction. Older coordinators answer
+    // unknown-op; the reply is ignored either way.
+    hello() {
+      return request({ v: WIRE_VERSION, op: "hello" });
+    },
     prepare(tx, intent, attestation) {
       const message = { v: WIRE_VERSION, op: "prepare", tx, intent };
       // Top-level boolean: the prepare-time attestation the coordinator

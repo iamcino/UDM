@@ -231,6 +231,35 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
     );
     drop(alice2);
 
+    // Version reporting (tray package unit 3): hello records the paired
+    // caller's extension version, any request carrying ext_version
+    // refreshes it, and the shipped 0.5.1 shape (no field) stays silent.
+    assert_eq!(coordinator.reported_ext_version(BOB), None);
+    assert_eq!(coordinator.reported_ext_version(ALICE), None);
+    let mut bob2 = connect_when_ready(&name);
+    assert_eq!(bob2.pair(SECRET, BOB).unwrap(), true);
+    let hello = bob2
+        .request(&json!({"v": 1, "op": "hello", "ext_version": "0.5.1"}))
+        .unwrap();
+    assert_eq!(hello["status"], "ok");
+    assert_eq!(hello["op"], "hello");
+    assert_eq!(coordinator.reported_ext_version(BOB).as_deref(), Some("0.5.1"));
+    let queried = bob2
+        .request(&json!({"v": 1, "op": "query", "tx": "tx-none", "ext_version": "0.6.0"}))
+        .unwrap();
+    assert_eq!(queried["status"], "not-found");
+    assert_eq!(coordinator.reported_ext_version(BOB).as_deref(), Some("0.6.0"));
+    // An oversized version string is ignored, not recorded.
+    let oversized = "x".repeat(65);
+    let hello = bob2
+        .request(&json!({"v": 1, "op": "hello", "ext_version": oversized}))
+        .unwrap();
+    assert_eq!(hello["status"], "ok");
+    assert_eq!(coordinator.reported_ext_version(BOB).as_deref(), Some("0.6.0"));
+    // Alice's prepares above carried no ext_version: she stays silent.
+    assert_eq!(coordinator.reported_ext_version(ALICE), None);
+    drop(bob2);
+
     // Shutdown: set the flag and wake the accept loop with one connection.
     stop.store(true, Ordering::Relaxed);
     let _ = PipeClient::connect(&name);
