@@ -208,20 +208,70 @@ pub fn guard_content_range_total(probed: u64, observed: u64) -> RangeTotalGuard 
     }
 }
 
-/// Filename after a probe. An empty name, or a name that is only the URL
-/// basename, takes a non-empty Content-Disposition hint. A name the user
-/// typed that is not that basename stays, even when a hint is present.
-/// With no hint, `current` is returned unchanged (including empty).
-pub fn resolved_filename(current: &str, url: &str, hint: Option<&str>) -> String {
-    let current = current.trim();
-    let hint = hint.map(str::trim).filter(|hint| !hint.is_empty());
-    let from_url = Url::parse(url)
+/// True when `name` carries an extension: a dot with a non-empty suffix
+/// after the last dot, not a leading-dot-only name.
+fn has_extension(name: &str) -> bool {
+    match name.rsplit_once('.') {
+        Some((stem, suffix)) => !stem.is_empty() && !suffix.is_empty(),
+        None => false,
+    }
+}
+
+/// The filename a probe suggests for `original_url` after redirects: the
+/// Content-Disposition hint when present, otherwise the post-redirect
+/// basename when it names the file better than the original basename
+/// (it differs and carries an extension the original lacks, or the
+/// original yields no name at all). `None` when the probe has nothing
+/// better than the original URL's own basename.
+pub fn probe_filename_suggestion(
+    original_url: &str,
+    final_url: &str,
+    hint: Option<&str>,
+) -> Option<String> {
+    if let Some(hint) = hint.map(str::trim).filter(|hint| !hint.is_empty()) {
+        return Some(hint.to_string());
+    }
+    let original_base = Url::parse(original_url)
         .ok()
         .and_then(|parsed| filename_from_url(&parsed));
-    let replace = current.is_empty() || from_url.as_deref() == Some(current);
+    let final_base = Url::parse(final_url)
+        .ok()
+        .and_then(|parsed| filename_from_url(&parsed))?;
+    let better = match &original_base {
+        None => true,
+        Some(original) => {
+            final_base != *original && has_extension(&final_base) && !has_extension(original)
+        }
+    };
+    better.then_some(final_base)
+}
+
+/// Filename after a probe. An empty name, or a name that is only a URL
+/// basename (the original URL's or the post-redirect one - dialogs seed
+/// the field from the original URL, so a redirect must not strand that
+/// seed), takes the probe suggestion: the Content-Disposition hint, else
+/// the better post-redirect basename. A name the user typed that is
+/// neither basename stays, even when a suggestion is present. With no
+/// suggestion, `current` is returned unchanged (including empty).
+pub fn resolved_filename(
+    current: &str,
+    original_url: &str,
+    final_url: &str,
+    hint: Option<&str>,
+) -> String {
+    let current = current.trim();
+    let original_base = Url::parse(original_url)
+        .ok()
+        .and_then(|parsed| filename_from_url(&parsed));
+    let final_base = Url::parse(final_url)
+        .ok()
+        .and_then(|parsed| filename_from_url(&parsed));
+    let replace = current.is_empty()
+        || original_base.as_deref() == Some(current)
+        || final_base.as_deref() == Some(current);
     if replace {
-        if let Some(hint) = hint {
-            return hint.to_string();
+        if let Some(suggestion) = probe_filename_suggestion(original_url, final_url, hint) {
+            return suggestion;
         }
     }
     current.to_string()
@@ -513,14 +563,57 @@ mod tests {
     fn resolved_filename_replaces_only_the_url_basename() {
         let url = "https://pixeldrain.com/api/file/gDHSHcqJ?download";
         let hint = "Don't.Click.2012.x265.1080p.NF.WEB-DL-Dramaday.me.mkv";
-        assert_eq!(resolved_filename("", url, Some(hint)), hint);
-        assert_eq!(resolved_filename("gDHSHcqJ", url, Some(hint)), hint);
+        assert_eq!(resolved_filename("", url, url, Some(hint)), hint);
+        assert_eq!(resolved_filename("gDHSHcqJ", url, url, Some(hint)), hint);
         assert_eq!(
-            resolved_filename("my-copy.mkv", url, Some(hint)),
+            resolved_filename("my-copy.mkv", url, url, Some(hint)),
             "my-copy.mkv"
         );
-        assert_eq!(resolved_filename("gDHSHcqJ", url, None), "gDHSHcqJ");
-        assert_eq!(resolved_filename("my-copy.mkv", url, None), "my-copy.mkv");
+        assert_eq!(resolved_filename("gDHSHcqJ", url, url, None), "gDHSHcqJ");
+        assert_eq!(
+            resolved_filename("my-copy.mkv", url, url, None),
+            "my-copy.mkv"
+        );
+    }
+
+    #[test]
+    fn resolved_filename_follows_the_redirect_basename() {
+        // buzzheavier shape (field report 2026-12-05): the dialog seeds the
+        // original URL's token basename, the download redirects to a path
+        // carrying the real name, and no Content-Disposition is served.
+        let original = "https://ts.buzzheavier.com/d/qq0wouv0npp1?v=token";
+        let final_url = "https://cdn.example.net/files/The.Perfect.Lie.S01E01.mkv";
+        assert_eq!(
+            resolved_filename("qq0wouv0npp1", original, final_url, None),
+            "The.Perfect.Lie.S01E01.mkv"
+        );
+        // A Content-Disposition hint still wins over the redirect basename.
+        assert_eq!(
+            resolved_filename("qq0wouv0npp1", original, final_url, Some("served.mkv")),
+            "served.mkv"
+        );
+        // A user-typed name stays.
+        assert_eq!(
+            resolved_filename("my-copy.mkv", original, final_url, None),
+            "my-copy.mkv"
+        );
+        // A redirect to a tokenized path must not replace a named original.
+        let named = "https://example.com/files/movie.mkv";
+        let tokenized = "https://cdn.example.net/x9f2token";
+        assert_eq!(
+            resolved_filename("movie.mkv", named, tokenized, None),
+            "movie.mkv"
+        );
+        // The dialog suggestion mirrors the same rule.
+        assert_eq!(
+            probe_filename_suggestion(original, final_url, None).as_deref(),
+            Some("The.Perfect.Lie.S01E01.mkv")
+        );
+        assert_eq!(probe_filename_suggestion(named, tokenized, None), None);
+        assert_eq!(
+            probe_filename_suggestion(named, named, Some("served.mkv")).as_deref(),
+            Some("served.mkv")
+        );
     }
 
     #[test]
