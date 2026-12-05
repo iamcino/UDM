@@ -464,7 +464,7 @@ export component AppWindow inherits Window {
     property <length> url-submit-w: add-m.preferred-width + 22px;
     property <length> url-w: max(240px, content-w - url-submit-w - 8px);
     property <length> filter-w: max(120px, min(320px, content-w * 0.5));
-    property <bool> count-tight: root.width < 920px;
+    property <bool> count-tight: count-m.preferred-width + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px) + clear-measure.preferred-width + 56px > root.content-w;
     property <length> utility-w: (root.selected-count > 0 && !root.count-tight ? count-m.preferred-width + 8px : 0px)
         + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px)
         + clear-measure.preferred-width + 48px;
@@ -555,12 +555,15 @@ export component AppWindow inherits Window {
     public function clamp-table-scroll() { downloads.clamp-scroll(); }
     in property <string> measure-text;
     in property <float> measure-font-size: 13;
+    in property <bool> measure-numeric: false;
     out property <length> measured-text-width: column-measure.preferred-width;
     // One font-metric probe, used only on a divider double-click. No repeated
     // hidden rows or approximate character-width arithmetic on UI ticks.
     column-measure := Text {
         visible: false;
         text: root.measure-text;
+        font-size: root.measure-font-size * 1px;
+        font-family: root.measure-numeric ? Theme.numeric-family : Theme.family;
     }
     // G1 font-metric probes for the toolbar action labels (12px), so row 2
     // can budget each button exactly what its current-language label needs.
@@ -916,18 +919,10 @@ export component AppWindow inherits Window {
                                 font-size: 12px;
                                 overflow: elide;
                             }
-                            Rectangle {
-                                height: 6px;
-                                background: Theme.track;
-                                border-radius: 3px;
-                                clip: true;
-                                Rectangle {
-                                    x: 0px;
-                                    width: parent.width * min(max(root.status.disk-fraction, 0), 1);
-                                    height: parent.height;
-                                    border-radius: 3px;
-                                    background: root.status.disk-fraction > 0.9 ? Theme.warn : @linear-gradient(90deg, Theme.accent 0%, Theme.flow-end 100%);
-                                }
+                            ProgressBar {
+                                fraction: min(max(root.status.disk-fraction, 0), 1);
+                                tint: root.status.disk-fraction > 0.9 ? Theme.warn : Theme.accent;
+                                bar-height: 6px;
                             }
                         }
                     }
