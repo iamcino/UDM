@@ -15,7 +15,7 @@ UDM chia tệp lớn thành các luồng tải đồng thời, lưu tiến độ
 ![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](LICENSE)
 
-### ⬇ Tải bộ cài: [từ GitHub](https://github.com/iamcino/udm/releases/latest) · [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe)
+### ⬇ Tải bộ cài: [từ GitHub](https://github.com/iamcino/udm/releases/latest) · [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe)
 
 Phát hành: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https://gitlab.com/cino-group/udm/-/releases) · [Có gì mới](CHANGELOG.vi.md) · [Báo lỗi](https://github.com/iamcino/udm/issues)
 
@@ -25,18 +25,21 @@ Phát hành: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https
 
 ## Dùng ngay trong một phút
 
-1. **Tải** `UDM-<phiên bản>-setup.exe` [từ GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/udm-setup.exe) và chạy. Bộ cài chỉ cài cho tài khoản Windows của bạn nên không hỏi quyền quản trị.
+1. **Tải** `UDM-<phiên bản>-setup.exe` [từ GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) và chạy. Bộ cài chỉ cài cho tài khoản Windows của bạn nên không hỏi quyền quản trị. Bộ cài 0.5.0 là `UDM-0.5.0-setup.exe`.
 2. **Dán liên kết.** Sao chép liên kết HTTP hoặc HTTPS trực tiếp đến tệp, dán vào thanh công cụ rồi nhấn Enter.
 3. **Theo dõi.** Danh sách hiển thị tiến độ, tốc độ, trạng thái và giao thức đang dùng. Tạm dừng, tiếp tục hoặc mở tệp đã tải xong ngay trên từng dòng.
 
 Vậy là xong. Đóng cửa sổ thì UDM vẫn chạy dưới khay hệ thống (góc phải thanh
-tác vụ) để tải tiếp; chọn **Thoát** trong menu khay để thoát hẳn. Nếu Windows
-hiện cảnh báo, xem [Cảnh báo của Windows](#cảnh-báo-của-windows-và-phần-mềm-diệt-virus).
+tác vụ) để tải tiếp. Nhấp chuột trái hoặc phải vào biểu tượng khay sẽ mở một
+cửa sổ nhỏ; chọn **Thoát** ở đó để thoát hẳn. Nếu Windows hiện cảnh báo, xem
+[Cảnh báo của Windows](#cảnh-báo-của-windows-và-phần-mềm-diệt-virus).
 
-> Không muốn cài? Giải nén `UDM-<phiên bản>-portable.zip` vào thư mục bất kỳ
-> bạn có quyền ghi rồi chạy `UDM.exe` (zip của bản này vẫn chứa `udm.exe` viết
-> thường; ứng dụng đổi tên thành chữ hoa ở lần chạy đầu). Dữ liệu nằm ngay cạnh
-> chương trình.
+> Không muốn cài? Giải nén `UDM-<phiên bản>-portable.zip` (0.5.0:
+> `UDM-0.5.0-portable.zip`) vào thư mục bạn có quyền ghi rồi chạy `UDM.exe`.
+> Zip của bản này vẫn lưu chương trình bằng tên viết thường (`udm.exe` cùng
+> CLI và host tương ứng); ứng dụng đổi tên thành chữ hoa ở lần chạy đầu. Dữ
+> liệu nằm ngay cạnh chương trình. Bản cài 0.4.0 cũng được đổi tên theo cách
+> đó, và các lượt tải cùng cài đặt được giữ nguyên.
 
 ## Vì sao chọn UDM
 
@@ -66,16 +69,27 @@ hiện cảnh báo, xem [Cảnh báo của Windows](#cảnh-báo-của-windows-v
 
 - Tiếng Anh hoặc tiếng Việt, giao diện Tối, Sáng hoặc Tự động (theo Windows) và
   nhiều màu nhấn.
-- **Biểu tượng khay** hiển thị tổng trạng thái và cửa sổ nhỏ các lượt đang tải,
-  tạm dừng hoặc tiếp tục ngay từng dòng.
-- **Thêm lượt tải** để nhập nhiều liên kết, chọn thư mục, checksum hoặc tùy chọn
-  riêng cho từng lượt.
+- **Cửa sổ khay.** Nhấp chuột trái hoặc phải vào biểu tượng khay sẽ mở phần
+  tóm tắt các lượt đang tải, với tạm dừng, tiếp tục và mở thư mục trên từng
+  dòng, cùng nút **Mở UDM** và **Thoát**. Không có menu khay riêng của Windows.
+- **Thêm lượt tải** để nhập nhiều liên kết, chọn thư mục, checksum, xem lại
+  bản trùng trước khi bắt đầu, và dựng lượt tải hàng loạt theo mẫu số. **Để
+  sau** thêm lượt tải ở trạng thái tạm dừng.
+- **Thanh menu** (Lượt tải, Tác vụ, Xem, Trợ giúp) có phím tắt, gồm Ctrl+F
+  để tìm. Bố cục cột được nhớ. Cửa sổ chi tiết mở được cho mọi lượt tải trong
+  danh sách.
+- **Phân loại.** Tùy chọn đưa tệp vào thư mục theo loại, trình sửa tên, thư
+  mục và loại tệp, và thư mục được nhớ theo từng phân loại.
+- **Theo dõi clipboard**, mặc định tắt. Khi bật, sao chép một liên kết sẽ mở
+  bản nháp xem lại, sao chép nhiều liên kết sẽ mở xem trước hàng loạt. Không
+  có gì bắt đầu cho tới khi bạn bấm Bắt đầu.
 - **Khởi động cùng Windows**, khởi động thu nhỏ và thu nhỏ xuống khay là các tùy
   chọn riêng, mặc định đều tắt. Khởi động cùng Windows chỉ ghi mục của UDM vào
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` và xóa mục đó khi tắt.
 - **Kiểm tra cập nhật** lúc khởi động và mỗi 6 giờ khi UDM chạy (mặc định bật),
-  với mũi tên xanh ở khay khi có bản cập nhật đã lưu sẵn. Việc áp dụng bản cập
-  nhật luôn là thao tác Áp dụng rõ ràng của bạn; tắt kiểm tra trong Cài đặt.
+  với huy hiệu mũi tên lên trên biểu tượng khay khi có bản cập nhật được
+  mời. Việc áp dụng bản cập nhật luôn là thao tác Áp dụng rõ ràng của bạn;
+  tắt kiểm tra trong Cài đặt.
 
 ### Nhận lượt tải từ trình duyệt
 
@@ -90,7 +104,7 @@ Bật trình duyệt tại **Cài đặt → Trình duyệt**:
   **Load Temporary Add-on** và chọn tệp zip kèm theo
   `udm-extension-firefox-<phiên bản>.zip` trong thư mục `extension`,
   rồi bật công tắc Firefox. (Firefox cài từ tệp, không cài từ thư mục
-  `extension\firefox`.) Không cần chép ID — Firefox dùng ID tiện ích cố
+  `extension\firefox`.) Không cần chép ID - Firefox dùng ID tiện ích cố
   định. Tiện ích nạp tạm thời sẽ mất khi khởi động lại trình duyệt.
 - **Chrome**: mở `chrome://extensions`, bật **Developer mode**, bấm
   **Load unpacked** và chọn thư mục `extension\chrome`. Sau đó mở trang
@@ -104,6 +118,12 @@ lượt tải. Tắt công tắc thì trình duyệt tự giữ lượt tải c�
 chuyển tải dùng bản ghi prepare/commit bền vững; mục nào chưa khớp được
 với tác vụ sẽ hiện thành dòng chỉ đọc **Cần khôi phục** trong mục **Tất cả**.
 
+Khi bắt liên kết đang bật, tiện ích có thể ẩn kệ tải của trình duyệt, thêm
+menu chuột phải cho liên kết, trang hoặc ảnh, và hiện huy hiệu trên nút thanh
+công cụ khi có việc cần xem. Nút **Clear** trên popup xóa các mục chú ý đã
+cũ. Tiện ích không lấy luồng media. Lấy media không có trong 0.5.0 (dự kiến
+ở 0.6.0).
+
 ## Mẹo nhanh
 
 | Để… | Làm thế này |
@@ -112,8 +132,8 @@ với tác vụ sẽ hiện thành dòng chỉ đọc **Cần khôi phục** tro
 | Kiểm tra tệp theo mã của bên phát hành | **Thêm lượt tải** › checksum, hoặc `UDM-cli get <url> --hash sha256:<digest>` |
 | Xếp tệp vào thư mục theo loại | Bật phân loại trong cài đặt |
 | Dùng mạng bắt buộc qua HTTP proxy | Đặt truyền tải thành **Không dùng HTTP/3** (QUIC dùng UDP, không qua proxy hệ thống) |
-| Mở lại cửa sổ | Nhấp đúp biểu tượng khay |
-| Thoát hẳn | Menu khay › **Thoát** |
+| Mở lại cửa sổ | Nhấp biểu tượng khay, rồi **Mở UDM** |
+| Thoát hẳn | Cửa sổ khay › **Thoát** |
 
 ## Tệp được lưu ở đâu?
 
@@ -126,9 +146,13 @@ với tác vụ sẽ hiện thành dòng chỉ đọc **Cần khôi phục** tro
 Tệp tải về nằm trong thư mục tải đã cấu hình, thường là Downloads của Windows.
 Portable chỉ chuyển dữ liệu ứng dụng, **không** chuyển tệp tải về. Cả hai
 marker `UDM.portable` và `udm.portable` (viết thường, bản cũ) đều được chấp nhận.
-Cơ sở dữ liệu là `udm.redb`; log là `logs\udm.log`; chuyển tải từ trình duyệt
-lưu thêm tệp trong `handoff\`. Đường dẫn và biến môi trường `quget` cũ vẫn dùng được khi nâng cấp. Đọc
-[vận hành và sao lưu](docs/OPERATIONS.md) trước khi di chuyển dữ liệu.
+Cơ sở dữ liệu là `udm.redb` ở schema 5; log là `logs\udm.log`; chuyển tải từ
+trình duyệt lưu thêm tệp trong `handoff\`. Lần chạy đầu của 0.5.0 chuyển thư
+mục dữ liệu `udm` hoặc `quget` cũ sang `UDM` và mở store ở schema 5. Lượt tải
+và cài đặt được giữ. UDM 0.4.0 không mở được store schema 5, nên hãy giữ một
+bản sao thư mục đó nếu bạn có thể cần quay lại. Tên biến môi trường cũ vẫn
+dùng được. Đọc [vận hành và sao lưu](docs/OPERATIONS.md) trước khi di chuyển
+dữ liệu.
 
 ## Dòng lệnh
 
@@ -142,11 +166,22 @@ UDM-cli list
 UDM-cli settings --list
 UDM-cli settings segments_per_task=12
 UDM-cli doctor
+UDM-cli queue create Work --cap 2
+UDM-cli queue list
+UDM-cli queue start Work
+UDM-cli queue stop Work
 ```
 
-Chạy `UDM-cli --help` để xem lệnh và `UDM-cli <lệnh> --help` để xem tùy chọn. Ứng
-dụng và CLI không mở cùng một cơ sở dữ liệu được, nên hãy thoát UDM từ khay trước
-khi dùng CLI trên dữ liệu đó.
+Chạy `UDM-cli --help` để xem lệnh và `UDM-cli <lệnh> --help` để xem tùy chọn.
+`queue` còn có `add` (một URL ở trạng thái tạm dừng) và `reorder`. Lần
+`queue create` đầu tiên bật hàng đợi có quản lý và tạo hàng tên Main; các
+tác vụ đã có trong danh sách giữ nguyên chỗ. Các lệnh này chỉ sửa hàng đợi.
+Chúng không truyền dữ liệu và không điều khiển cửa sổ UDM đang chạy.
+`UDM-cli watch` mới thực hiện việc truyền. Cửa sổ chưa có màn hình hàng đợi,
+lịch hay giới hạn tốc độ trong 0.5.0 (các mục menu đó luôn tắt).
+
+Ứng dụng và CLI không mở cùng một cơ sở dữ liệu được, nên hãy thoát UDM từ
+khay trước khi dùng CLI trên dữ liệu đó.
 
 ## Yêu cầu hệ thống
 
@@ -157,21 +192,22 @@ khi dùng CLI trên dữ liệu đó.
 ## Cập nhật
 
 UDM tự kiểm tra cập nhật: một lần lúc khởi động và mỗi 6 giờ khi đang chạy, cũng
-như khi bạn bấm **Kiểm tra cập nhật**. Kiểm tra mặc định bật. Mỗi lần kiểm tra tải
-manifest cập nhật đã ký từ hai máy chủ phát hành
-([GitHub](https://github.com/iamcino/udm/releases) trước, rồi
-[GitLab](https://gitlab.com/cino-group/udm/-/releases)); yêu cầu chỉ mang phiên bản
-ứng dụng trong User-Agent và một nonce ngẫu nhiên để tránh cache, ngoài ra không
-gửi gì thêm. Nếu bản mới hơn vượt qua xác minh, nó được lưu sẵn và mời áp dụng;
-**việc áp dụng bản cập nhật luôn là thao tác Áp dụng rõ ràng của bạn** — không cài
-đặt gì cho tới khi bạn bấm, và cài đặt, lịch sử cùng tệp tải về vẫn được giữ.
+như khi bạn bấm **Kiểm tra cập nhật**. Kiểm tra mặc định bật. Mỗi lần kiểm tra đọc
+`version.json` từ [GitHub](https://github.com/iamcino/udm/releases) và
+[GitLab](https://gitlab.com/cino-group/udm/-/releases) cùng lúc, rồi lấy
+`latestWinVersion` chấp nhận được mới nhất. User-Agent của yêu cầu là
+`UDM/<phiên bản>` và không gửi gì thêm. Nếu có bản mới hơn, Áp dụng tải zip
+portable và tệp `.sha256` của nó, kiểm tra mã băm, và chỉ nhận các chương trình
+khi chữ ký khớp pin đã ghim. **Việc áp dụng bản cập nhật luôn là thao tác Áp
+dụng rõ ràng của bạn** - không cài đặt gì cho tới khi bạn bấm, và cài đặt, lịch
+sử cùng tệp tải về vẫn được giữ.
 
 Tắt kiểm tra bằng **Cài đặt › Bật kiểm tra cập nhật**, hoặc
 `UDM-cli update checks off`. Tắt kiểm tra sẽ ngăn các lần kiểm tra mới bắt đầu;
 một lần kiểm tra đang chạy sẽ hoàn tất. Khi kiểm tra tắt, không lần kiểm tra mới
 nào mở socket cập nhật. Bạn vẫn có thể tự cài bản mới đè lên bản cũ từ các trang
-phát hành. `UDM-cli update pin` chỉ in các fingerprint nhà phát hành đã ghim và
-không dùng mạng. Mỗi bản phát hành cũng kèm báo cáo `virustotal-<tag>.json` (ví dụ
+phát hành. `UDM-cli update pin` chỉ in pin chữ ký đã ghim và không dùng mạng.
+Mỗi bản phát hành cũng kèm báo cáo `virustotal-<tag>.json` (ví dụ
 `virustotal-v0.1.0.json`) dẫn tới kết quả quét VirusTotal của bộ cài đã phát hành.
 
 ## Hỏi đáp
@@ -179,7 +215,7 @@ không dùng mạng. Mỗi bản phát hành cũng kèm báo cáo `virustotal-<t
 **UDM có thu thập dữ liệu không?**
 Không. Không phân tích, quảng cáo hay báo lỗi từ xa. UDM kết nối tới máy chủ của
 các lượt tải bạn tạo và, để kiểm tra cập nhật, tới hai máy chủ phát hành (chỉ
-manifest đã ký — xem [Cập nhật](#cập-nhật)). Log và URL tải nằm trên máy bạn nhưng
+`version.json` - xem [Cập nhật](#cập-nhật)). Log và URL tải nằm trên máy bạn nhưng
 có thể chứa thông tin nhạy cảm, hãy xem lại trước khi chia sẻ. Xem
 [chính sách quyền riêng tư](docs/PRIVACY.md).
 
@@ -220,8 +256,14 @@ lỗi thường gặp.
 
 ## Giới hạn hiện tại
 
-- Chưa có giới hạn tốc độ tổng, hẹn giờ hàng đợi, torrent hay phân giải liên kết
-  media. Hàng đợi chỉ giới hạn số lượt tải chạy cùng lúc.
+- Cửa sổ chưa quản lý hàng đợi, lịch hay giới hạn tốc độ trong 0.5.0. Các mục
+  menu đó luôn tắt. Hàng đợi có tên là tính năng dòng lệnh (xem trên). Engine
+  có thể áp một ngân sách byte đã lưu cho cả ứng dụng, một hàng đợi, hoặc một
+  lượt tải; khi chưa lưu ngân sách, việc truyền chạy như không có giới hạn.
+  Chưa có lệnh hay mục cài đặt nào ghi ngân sách đó. Lịch bật/tắt hàng đợi và
+  tự thử lại thành viên hàng đợi bị lỗi chỉ là module trong engine: 0.5.0
+  không lưu lịch và vòng tải đang chạy không gọi chúng.
+- Không có torrent. Lấy media không có trong 0.5.0 (dự kiến ở 0.6.0).
 - Đoạn tải là yêu cầu đồng thời, không phải kết nối vật lý: HTTP/2 và HTTP/3 có
   thể ghép nhiều đoạn trên một kết nối.
 - Kiểm tra cập nhật chạy lúc khởi động và mỗi 6 giờ, nhưng việc áp dụng bản cập
@@ -232,10 +274,10 @@ lỗi thường gặp.
 
 UDM viết bằng Rust với giao diện [Slint](https://slint.dev), chia thành các crate:
 `usagi` (`crates/core`, engine), `udm-gui` (`crates/gui`, ứng dụng), `udm-cli`
-(`crates/cli`) và `udm-host` (`crates/host`, native messaging host cho trình duyệt).
+(`crates/cli`) và `udm-host` (`crates/host`, native messaging host cho trình duyệt, tệp `UDM-host.exe`).
 
 ```
- Tiện ích trình duyệt ── Native Messaging ──► udm-host
+ Tiện ích trình duyệt ── Native Messaging ──► UDM-host
                                                  │ named pipe theo người dùng
                                                  ▼
  UDM.exe (giao diện Slint, khay) ──────► Engine Usagi ◄─── UDM-cli.exe (khi CSDL rảnh)

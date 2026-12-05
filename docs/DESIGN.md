@@ -4,7 +4,7 @@ UDM should make a long download easy to start, easy to understand and safe
 to leave running. The interface gives the files the space; transport and
 recovery details appear when they help explain what is happening.
 
-This guide describes the implemented desktop design at `241f550`.
+This guide describes the implemented desktop design in 0.5.0.
 [Architecture](ARCHITECTURE.md) explains its Rust/Slint boundaries;
 [Operations](OPERATIONS.md) is the user guide.
 
@@ -48,8 +48,9 @@ adjustments: blue, green, orange, pink and purple.
 
 Dark, Light and Auto are implemented. Auto reads Windows' app colour
 preference and resolves the same light/dark tokens; it is refreshed while
-the application runs. The native tray menu follows the operating system's
-menu appearance rather than an independently forced Slint theme.
+the application runs. The tray popover is its own borderless window with a
+fixed dark surface; it is not a native menu and it does not follow the
+Windows menu theme.
 
 ## Main window
 
@@ -82,7 +83,7 @@ labels and narrow columns need truncation or wrapping that preserves actions.
 | Inspect one task | Its detail view. |
 | Open a finished file or its folder | The task's available file/folder actions. |
 | Change appearance or background behaviour | Settings. |
-| Glance at ongoing work | Active-downloads popup from the tray menu or sidebar. |
+| Glance at ongoing work | Click the tray icon, or the active-downloads control in the main window. |
 
 State labels accompany colour: active work uses the accent, paused/recovery
 uses warning, completed uses success and failed uses danger. Unknown-size
@@ -92,16 +93,17 @@ that the desktop user cannot see.
 
 ## Tray, popup and lifecycle
 
-The tray tooltip and menu summaries show live download totals and speed.
-Pause all, resume all, show/hide, active downloads and Exit provide a small
-set of explicit actions. A single tray click is neutral; double-click shows
-the main window. The popup opens only through an explicit tray-menu or
-sidebar action, not automatically on a download event.
-
-The borderless popup is positioned within the work area and includes totals,
-download rows, pause/resume controls and a labelled **Open UDM** action.
-Paused tasks are included so they can be resumed there. Focus loss closes
-the popup; it is a glanceable control surface rather than a second main window.
+The tray tooltip reads `UDM - Universal Download Manager`. Either mouse
+button opens the popover beside the icon. It shows a totals line and at
+most five rows for downloads that are queued, probing, downloading,
+verifying or paused (name, speed, time remaining, and pause, resume or
+open-folder when that action is valid), plus an "and N more" line when
+more than five match, then **Open UDM** and **Quit**. When an update is offered, the
+line reads "Update available". Escape, the close control,
+or losing focus hides it. It does not open by itself when a download starts.
+The main window can open the same popover. There is no native tray menu in
+0.5.0, so pause-all and check-for-updates are not tray commands; check for
+updates stays in the window.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -110,7 +112,7 @@ the popup; it is a glanceable control surface rather than a second main window.
 | Start minimized | Off | Launch with the main window hidden. |
 | Start with Windows | Off | Register a per-user HKCU Run entry. |
 
-Exit in the tray menu always quits. Startup settings explain the registry
+**Quit** in the tray popover always quits. Startup settings explain the registry
 write; the UI reads actual registry presence when showing the toggle and
 warns about an executable under Temp or Downloads. Startup synchronization
 uses the current executable path, so a moved portable copy can update its
@@ -150,8 +152,10 @@ Compilation alone cannot establish that the layout is readable.
 
 ## Scope beyond this interface
 
-No global speed limit, timed queue scheduling, torrent support or media
-resolver is implemented. The authenticated updater, N2 dual-stack (IPv4/IPv6
-selection) and N3 multi-family transfers (splitting one download across
-address families) are design-only, not built. N2/N3 implementation remains
-measurement-gated. None should appear as a working setting or a shipped benefit.
+The window has menu entries for a scheduler and a speed limit, and both stay
+disabled. There is no queue-management screen. Batch download, clipboard
+review, the category editor, column settings and the detail window are
+shipped. Torrents and media grabbing are not. Media grabbing is planned for
+0.6.0 and must not be drawn as a current control. N2 dual-stack and N3
+multi-family transfers are not built. The updater is a shipped Apply flow,
+not a silent install.
