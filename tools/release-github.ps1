@@ -160,6 +160,20 @@ $files = @($paths.Values | Where-Object {
     $leaf = Split-Path $_ -Leaf
     $leaf -cne $aliasZipName -and $leaf -cne ($aliasZipName + '.sha256')
 })
+# SHA256SUMS.txt must list only files this release actually carries:
+# the GitLab listing names the lowercase zip twin that GitHub cannot
+# hold, and the VirusTotal twin verifies the listing against the
+# downloaded assets. Rewrite the listing for the upload set (the
+# downloaded set was already verified against the GitLab listing).
+$sumsPath = $files | Where-Object { (Split-Path $_ -Leaf) -eq 'SHA256SUMS.txt' } | Select-Object -First 1
+if ($sumsPath) {
+    $uploadNames = @($files | ForEach-Object { Split-Path $_ -Leaf })
+    $kept = @([IO.File]::ReadAllLines($sumsPath) | Where-Object {
+        $parts = $_ -split '\s+', 2
+        $parts.Count -lt 2 -or ($uploadNames -ccontains $parts[1].Trim())
+    })
+    [IO.File]::WriteAllText($sumsPath, ($kept -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+}
 Run gh release create $Tag @files --repo $GitHubRepo --verify-tag --title $release.name --notes-file $notes
 
 # The notes must come back byte-for-byte: the v0.2.0 GitHub notes were
