@@ -352,6 +352,7 @@ fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo)
         record.content_type = probe.content_type.clone();
         let next = util::resolved_filename(
             &record.filename,
+            &probe.url,
             &probe.final_url,
             probe.filename_hint.as_deref(),
         );
@@ -430,6 +431,7 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         let record = cell.record.read();
         let next = util::resolved_filename(
             &record.filename,
+            &probe.url,
             &probe.final_url,
             probe.filename_hint.as_deref(),
         );
