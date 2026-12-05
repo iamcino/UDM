@@ -1,3 +1,4 @@
+import { Icons } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // Downloads table, Apple-HIG style: quiet uppercase header, divider-less
 // rounded rows, depth from hover wash only, actions revealed on hover.
@@ -553,6 +554,8 @@ component RowCard inherits Rectangle {
                     width: 100%;
                     compact: true;
                     label: "×";
+                icon: Icons.close;
+                description: I18n.tr("Remove from List");
                     shown: root.data.can-remove;
                     tint: Theme.err;
                     clicked => { root.remove(root.data.id); }
@@ -836,6 +839,13 @@ export component DownloadsView inherits Rectangle {
                         vertical-alignment: center;
                         horizontal-alignment: right;
                     }
+                }
+                // One quiet header separator; column handles remain hover-only.
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border-soft;
                 }
             }
 

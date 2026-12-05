@@ -890,3 +890,7 @@ refine the status strip with a static activity dot. Regeneration and GUI suite P
 ## 2026-12-05 - Zed UI 2027 unit 6/8
 
 restyle embedded and separate download detail cards. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Inset cards with scrollable metadata and fixed separate-window footer. Fixed-advance font substitute on numeric values; normal label font and semantic value colors retained. Below 600px, separate-detail statistics use one column inside the existing scroll body so numeric values remain readable; 600px default and 720px retain two columns. Five footer controls remain fixed at every tested size. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 7/8
+
+adopt vivid standard glyph assets across the UI. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Reproducible standard glyph assets, real browser marks and existing Icon.enabled fade. See asset provenance and license files. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
