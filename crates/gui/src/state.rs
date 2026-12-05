@@ -1993,8 +1993,18 @@ fn refresh(g: &Rc<Gui>) {
 
     // surface engine log events (failures) as toasts
     for event in g.engine.drain_events(32) {
-        if let Event::TaskFailed { id, error } = event {
-            toast(g, format!("task #{id}: {error}"), true);
+        match event {
+            Event::TaskFailed { id, error } => {
+                toast(g, format!("task #{id}: {error}"), true);
+            }
+            Event::TaskCompleted { id, .. } => {
+                if g.engine.settings().open_file_on_complete
+                    || g.engine.settings().open_on_complete
+                {
+                    open_task_file(g, id, false);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -3108,6 +3118,8 @@ fn save_settings(g: &Rc<Gui>) {
     s.minimize_to_tray = ui.get_set_minimize_to_tray();
     s.start_minimized = ui.get_set_start_minimized();
     s.start_with_windows = ui.get_set_start_with_windows();
+    s.open_file_on_complete = ui.get_set_open_file_on_complete();
+    s.open_on_complete = s.open_file_on_complete;
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -4038,6 +4050,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     // G3 C2: the startup toggle mirrors the registry as it actually is,
     // and the location warning follows the running executable's folder.
     ui.set_set_start_with_windows(crate::startup::is_enabled());
+    ui.set_set_open_file_on_complete(s.open_file_on_complete || s.open_on_complete);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
     // is (like the startup toggle mirrors the registry). Save re-mirrors
