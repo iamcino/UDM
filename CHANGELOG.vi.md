@@ -4,14 +4,25 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 
 ## 0.5.2
 
-- Sửa lỗi khựng khi tải trên Windows: tệp đang tải (`.part`) nay
-  được đánh dấu sparse trong lúc tải. Trước đây, NTFS ghi đầy số 0
-  vào tệp trên đĩa khi các đoạn ghi không theo thứ tự, làm khựng
-  mọi đoạn và đôi khi gây thử lại ở các lượt tải lớn.
-- Tệp phát hành nay có chữ ký số: `SHA256SUMS.txt` kèm chữ ký
-  Sigstore (`SHA256SUMS.txt.sigstore.json`), ai cũng kiểm chứng
-  được bằng cosign. README có lệnh kiểm chứng cho cả bản GitLab
-  và GitHub.
+- Tải nhiều segment chạy lại đúng tốc độ đường truyền. Trên
+  Windows, tệp tạm được cấp phát trước khiến hệ thống tệp phải
+  zero-fill hàng gigabyte trong lúc các segment ghi, làm tốc độ
+  tụt còn khoảng một nửa; nay tệp tạm được đánh dấu sparse trong
+  lúc tải.
+- Hộp thoại lưu tệp nay lấy tên tệp từ đích chuyển hướng khi máy
+  chủ không gửi tên tệp, thay vì giữ tên từ liên kết gốc.
+- Popover khay hệ thống: nút bánh răng mở Cài đặt, nút Cập nhật
+  xuất hiện khi có bản mới, nhấp đúp biểu tượng khay mở cửa sổ
+  chính, và tiện ích Firefox cập nhật được từ popover sau khi
+  UDM cập nhật.
+- Màn hình chi tiết tải xuống có thêm hành động Mở tệp và Mở
+  trong UDM, kèm tùy chọn tự mở tệp khi tải xong (mặc định tắt).
+- Diện mạo mới: logo Usagi và bộ biểu tượng rực rỡ trên ứng
+  dụng, khay hệ thống, trình cài đặt và tiện ích trình duyệt,
+  nền cửa sổ đồng nhất ở cả hai giao diện.
+- Toàn vẹn bản phát hành: `SHA256SUMS.txt` nay được ký Sigstore
+  (keyless). README hướng dẫn xác minh chữ ký bằng cosign trước
+  khi tin vào mã băm.
 
 ## 0.5.1
 

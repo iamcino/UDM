@@ -4,14 +4,26 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 
 ## 0.5.2
 
-- Fixed a Windows download stall: partial (`.part`) files are now
-  marked sparse while downloading. Before, NTFS zero-filled the
-  file on disk when segments wrote out of order, stalling every
-  segment and sometimes triggering retries on large downloads.
-- Release files are now signed: `SHA256SUMS.txt` ships with a
-  Sigstore signature (`SHA256SUMS.txt.sigstore.json`) that anyone
-  can verify with cosign. The README shows the verification
-  commands for both the GitLab and GitHub copies.
+- Multi-segment downloads run at full speed again. On Windows, the
+  preallocated partial file made the filesystem zero-fill gigabytes
+  while segments wrote, which stalled downloads at about half speed;
+  partial files are now marked sparse while downloading.
+- The save dialog now takes the file name from the redirect target
+  when the server sends no file name, instead of keeping the name
+  from the original link.
+- Tray popover: the gear opens Settings, an Update button appears
+  when a new version is available, double-clicking the tray icon
+  opens the main window, and the Firefox extension can be updated
+  from the popover after UDM updates.
+- The download detail view gained Open file and Open in UDM
+  actions, plus an option to open a file automatically when its
+  download completes (off by default).
+- A refreshed look: the Usagi logo and a vivid icon set across the
+  app, tray, installer and browser extension, with uniform window
+  backgrounds in both themes.
+- Release integrity: `SHA256SUMS.txt` is now signed with Sigstore
+  (keyless). The README shows how to verify the signature with
+  cosign before trusting the checksums.
 
 ## 0.5.1
 
