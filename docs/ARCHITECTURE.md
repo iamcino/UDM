@@ -88,7 +88,9 @@ both paths must stay synchronized. See [Build](BUILD.md#keep-both-ui-build-modes
 
 ## Storage and schema
 
-`Store` opens `udm.redb` exclusively. **The schema marker is 5.** Table names
+`Store` opens `udm.redb` exclusively.
+
+**Single-owner invariant:** exactly one process owns a data directory at a time, and that owner is the foundation of checkpoint integrity - one writer holds the file handle from verify to rename, so no second process can interleave writes into a half-checkpointed download. The GUI and the CLI therefore do not open the same data directory concurrently; this is a guarantee the design makes, not a limitation it apologizes for. A future CLI-to-GUI command channel keeps the invariant intact: the running GUI stays the sole owner and the CLI becomes a client of its per-user pipe. **The schema marker is 5.** Table names
 retain their `.v1` suffix; that suffix is not the database schema version.
 Task, segment, settings and Alt-Svc values are encoded as JSON bytes by the
 in-repository codecs. The schema marker is a little-endian `u32`, and the
