@@ -1,0 +1,182 @@
+//! Windows software-render evidence for the approved shell. Fixture strings are
+//! deliberately local; these tests do not start transfers or register browsers.
+use crate::{AppWindow, CategoryNav, I18n, StatusInfo, TaskRow};
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::{path::PathBuf, rc::Rc};
+
+#[test]
+fn shell_states_render_in_both_languages_themes_and_saved_accents() {
+    crate::state::test_platform::install();
+    let ui = AppWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    ui.global::<I18n>().on_translate(|key, language| {
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
+    });
+    ui.set_category_nav(ModelRc::new(VecModel::from(
+        [
+            "All categories",
+            "Documents",
+            "Music",
+            "Videos",
+            "Images",
+            "Archives",
+            "Programs",
+            "Disk images",
+            "Other",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, name)| CategoryNav {
+            id: if i == 0 {
+                "".into()
+            } else {
+                name.to_lowercase().replace(' ', "-").into()
+            },
+            label: (*name).into(),
+            badge: "1".into(),
+            kind: 0,
+            ..Default::default()
+        })
+        .collect::<Vec<_>>(),
+    )));
+    ui.set_status(StatusInfo {
+        active_count: 1,
+        completed_count: 1,
+        paused_count: 1,
+        failed_count: 1,
+        speed_text: "254.5 KiB/s".into(),
+        disk_text: "128.4 GiB / 512 GiB".into(),
+        disk_fraction: 0.25,
+        ..Default::default()
+    });
+    ui.set_tasks(ModelRc::new(VecModel::from(
+        [
+            ("downloading", "Downloading", 0.35),
+            ("completed", "Completed", 1.0),
+            ("paused", "Paused", 0.42),
+            ("failed", "Failed", 0.19),
+            ("probing", "Contacting server", -1.0),
+            ("verifying", "Verifying", 1.0),
+            ("recovery-required", "Needs recovery", -1.0),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, (state, label, fraction))| TaskRow {
+            id: (i + 1) as f32,
+            key: (i + 1).to_string().into(),
+            name: if i == 0 {
+                "ubuntu-24.04.3-desktop-amd64.iso".into()
+            } else {
+                format!("{}-sample.pdf", state).into()
+            },
+            state: (*state).into(),
+            state_label: (*label).into(),
+            percent: *fraction,
+            selected: i == 0,
+            total_text: "6.20 GiB".into(),
+            received_text: "2.17 GiB".into(),
+            speed_text: if i == 0 {
+                "254.5 KiB/s".into()
+            } else {
+                "0 B/s".into()
+            },
+            eta_text: "04:36:44".into(),
+            created_text: "2026-12-05 14:28".into(),
+            glyph: if i == 0 { "ISO".into() } else { "PDF".into() },
+            transport: "H3".into(),
+            transport_label: "HTTP/3".into(),
+            segments_text: "8 / 8".into(),
+            can_pause: i == 0,
+            can_open_file: i == 1,
+            can_open_folder: i == 1,
+            can_resume: i == 2,
+            can_retry: i == 3,
+            can_remove: i < 6,
+            can_cancel: i == 0,
+            can_dismiss: i == 6,
+            ..Default::default()
+        })
+        .collect::<Vec<_>>(),
+    )));
+    ui.set_selected_count(1);
+    ui.set_view(0);
+    ui.show().unwrap();
+    let full = std::env::var_os("UDM_UI2027_FULL_MATRIX").is_some();
+    let scales: &[f32] = if full { &[1.0, 1.25, 1.5, 2.0] } else { &[1.0] };
+    let sizes: &[(u32, u32)] = if full {
+        &[(800, 460), (1040, 640), (1280, 800), (1600, 1000)]
+    } else {
+        &[(800, 460), (1040, 640), (1280, 800)]
+    };
+    for language in [0, 1] {
+        ui.set_language_index(language);
+        for theme in [0, 1] {
+            ui.set_theme_pref(theme);
+            ui.set_theme_index(theme);
+            ui.invoke_apply_native_theme();
+            for &scale in scales {
+                window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+                    scale_factor: scale,
+                });
+                for &(w, h) in sizes {
+                    render(
+                        &window,
+                        &format!(
+                            "shell-l{language}-t{theme}-{}x{h}-dpi{}",
+                            w,
+                            (scale * 100.0) as u32
+                        ),
+                        ((w as f32 * scale) as u32, (h as f32 * scale) as u32),
+                    );
+                }
+            }
+        }
+    }
+    window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
+    ui.set_language_index(1);
+    for theme in [0, 1] {
+        for accent in 0..5 {
+            ui.set_theme_pref(theme);
+            ui.set_accent_index(accent);
+            ui.invoke_apply_native_theme();
+            render(&window, &format!("accent-t{theme}-a{accent}"), (1040, 640));
+        }
+    }
+    ui.hide().unwrap();
+}
+
+fn render(
+    window: &Rc<slint::platform::software_renderer::MinimalSoftwareWindow>,
+    tag: &str,
+    (w, h): (u32, u32),
+) {
+    window.set_size(slint::PhysicalSize::new(w, h));
+    let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+    for _ in 0..2 {
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut pixels, w as usize);
+        }));
+    }
+    assert!(
+        pixels.iter().any(|p| p.r != p.b),
+        "colored content must render"
+    );
+    if let Some(dir) = std::env::var_os("UDM_UI2027_RENDER_DIR") {
+        let dir = PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        image::save_buffer(
+            dir.join(format!("{tag}.png")),
+            &bytes,
+            w,
+            h,
+            image::ColorType::Rgb8,
+        )
+        .unwrap();
+    }
+}

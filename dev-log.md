@@ -862,3 +862,7 @@ target/yumi-proof/ (untracked). No merge, no version bump.
 
 
 2026-12-05 - Garen FOLD: garen/ci-red-p0 (b3df52f, Darius re-gate round 3 PASS gw 20261204T203546-2605ea) merged into garen/0.5.0-queues-speed (aafdfd7, caps + revision 1 DONE gw 20261204T213831-a913ea) for the 0.5.0 release chain. Conflicts resolved keeping both intents: paths.rs tests keep ci-red ENV_LOCK/restore_env serialisation plus caps current_name() and caps marker tests (marker tests now also lock and restore env); build.ps1 keeps --offline --locked (superset of the ci-red --locked pin, caps names/bridge untouched); dev-log/note journals keep both entries in date order. Full workspace suite at the folded tip follows in the release chain.
+
+## 2026-12-05 - Zed UI 2027 unit 1/8
+
+adopt Obsidian tokens and fixed-advance numeric route. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.

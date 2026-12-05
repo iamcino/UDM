@@ -1,0 +1,23 @@
+# UDM UI 2027 implementation evidence
+
+Assigned worktree C:/projects/UDM-UIW, branch zed/ui-2027, clean base 7a1432a.
+Gateway task 20261205T072610-5eda1d claimed by Zed. Eight ordered units;
+no merge, version bump, release, updater or engine behavior change authorized.
+Approved inputs: C:/projects/udm-ui2027/ui2027-spec.md and adoption-plan.md;
+implementation authority: C:/projects/udm-050/zed-ui2027-spec.md.
+
+Evidence below is actual Windows software-renderer output. Native taskbar,
+tray, Firefox toolbar/context menu, Chrome toolbar, maximized/physical DPI
+interaction remain Garen's gate; screenshots alone do not mark those PASS.
+Local binaries, screenshots and raw logs live in ignored udm-artifacts/ui2027/.
+The public-cleanup manifest covers this private report.
+
+## Unit 1/8 - adopt Obsidian tokens and fixed-advance numeric route
+
+- Regeneration: packaging/regenerate-slint.ps1 PASS (pinned Slint 1.18.1).
+- GUI suite: test result: ok. 207 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.42s; test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s
+- Evidence: udm-artifacts/ui2027/unit1/ (regen.log, gui-tests.log, PNGs).
+- Substitutions/notes: Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained.
+- Callback and model contracts retained. Review the structural audit and the
+  final keep-list disposition before claiming complete functional parity.
+

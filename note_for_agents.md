@@ -2786,3 +2786,7 @@ Proof logs and scratch proofs: target\proof-suite-*, final-suite-*, proof-b1-bas
 
 ## 2026-12-05 - Garen fold note (0.5.0 release chain)
 garen/ci-red-p0 merged into garen/0.5.0-queues-speed. The caps handoff open items above are closed by caps revision 1 (aafdfd7): release scripts publish caps primary assets plus the lowercase updater-bridge alias zip/sidecar, cross-build copies caps binaries, queue.rs scratch() gained an AtomicU64 counter. The ci-red open items stand as written (workflow --locked diff belongs to the workflow owner; cargo-deny follow-up). Do not remove the lowercase zip-entry bridge or the lowercase asset alias: shipped 0.4.0 updaters pin member names and fetch udm-<v>-portable.zip by exact name.
+
+## 2026-12-05 - Zed UI 2027 unit 1/8
+
+Branch zed/ui-2027; adopt Obsidian tokens and fixed-advance numeric route. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit1/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
