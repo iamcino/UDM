@@ -2818,3 +2818,7 @@ Branch zed/ui-2027; restyle embedded and separate download detail cards. GUI sui
 ## 2026-12-05 - Zed UI 2027 unit 7/8
 
 Branch zed/ui-2027; adopt vivid standard glyph assets across the UI. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit7/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Reproducible standard glyph assets, real browser marks and existing Icon.enabled fade. See asset provenance and license files. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## slint_generated.rs - regen at merge only (Cino 2026-12-05)
+
+Branches commit .slint sources only; never commit crates/gui/src/slint_generated.rs from a branch. The generated file is regenerated once, at merge into main (packaging/regenerate-slint.ps1), so parallel branches touching different .slint files no longer collide in the 16 MB generated file. Freshness is enforced where the file is consumed: builds with --no-default-features verify an FNV-1a stamp of the ui/, vendor/cino-ui/ and assets/ inputs (packaging/slint-inputs-hash.py) and fail with regeneration instructions when stale. Dev builds (default slint-compile feature) are unaffected.
