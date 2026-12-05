@@ -18,6 +18,8 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - The Vietnamese actions column now fits inside the download table.
 
 
+## 0.4.0
+
 - New menu bar (Downloads, Tasks, View, Help) with keyboard shortcuts such as Ctrl+F to find, and the same commands in the task list.
 - New Add Download dialog: paste one or many links, preview the file name and size, and review duplicates before anything starts. "Later" adds the download paused.
 - Batch download builder: numbered file patterns (for example file001 to file100) with a preview before adding.
