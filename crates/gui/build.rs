@@ -104,7 +104,6 @@ fn verify_slint_generated_fresh(generated: &std::path::Path) {
 
 #[cfg(not(feature = "slint-compile"))]
 fn slint_inputs_hash(manifest: &std::path::Path) -> String {
-    const TEXT_EXT: [&str; 5] = ["slint", "md", "json", "txt", "svg"];
     let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
     for dir in ["ui", "vendor/cino-ui", "assets"] {
         collect_files(&manifest.join(dir), manifest, &mut files);
@@ -120,10 +119,10 @@ fn slint_inputs_hash(manifest: &std::path::Path) -> String {
         feed(rel.as_bytes(), &mut h);
         feed(&[0], &mut h);
         let mut data = std::fs::read(full).expect("slint input must be readable");
-        let is_text = full
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| TEXT_EXT.contains(&e.to_ascii_lowercase().as_str()));
+        // Any UTF-8-decodable input is text for hashing purposes: a CRLF
+        // checkout must hash identically to an LF checkout, including
+        // extensionless text files (LICENSE) and checksum lists.
+        let is_text = std::str::from_utf8(&data).is_ok();
         if is_text {
             let mut out = Vec::with_capacity(data.len());
             let mut i = 0;
