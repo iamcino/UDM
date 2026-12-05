@@ -581,7 +581,8 @@ fn live_model(
         can_cancel: caps.can_cancel,
         can_retry: caps.can_retry,
         can_open_folder: caps.can_open_folder,
-        can_open_file: snapshot.state == TaskState::Completed && !snapshot.final_path.is_empty(),
+        can_open_file: snapshot.state == TaskState::Completed
+            && std::path::Path::new(&snapshot.final_path).is_file(),
         can_open_udm: true,
         resume_label: if caps.can_retry { "Retry" } else { "Resume" },
     }
@@ -654,7 +655,11 @@ pub fn decide_transport_for_id(
         TransportRequest::Pause if caps.can_pause => TransportCall::Pause,
         TransportRequest::Cancel if caps.can_cancel => TransportCall::Cancel,
         TransportRequest::OpenFolder if caps.can_open_folder => TransportCall::OpenFolder,
-        TransportRequest::OpenFile if snapshot.state == TaskState::Completed && !snapshot.final_path.is_empty() => TransportCall::OpenFile,
+        TransportRequest::OpenFile
+            if snapshot.state == TaskState::Completed && !snapshot.final_path.is_empty() =>
+        {
+            TransportCall::OpenFile
+        }
         TransportRequest::ResumeOrRetry if caps.can_retry => TransportCall::Retry,
         TransportRequest::ResumeOrRetry if caps.can_resume => TransportCall::Resume,
         _ => return blocked(),
@@ -1204,6 +1209,82 @@ mod tests {
         }
     }
 
+    #[test]
+    fn open_file_transport_guard_requires_completed_with_path() {
+        let mut book = Book::default();
+        open_download(&mut book, "chrome", "tx-openfile");
+        book.apply_reply(
+            &key("chrome", "tx-openfile"),
+            &reply("tx-openfile", HandoffStatus::Committed, Some("7"), None),
+        );
+        let slot = book.slot(&key("chrome", "tx-openfile")).unwrap();
+
+        // Completed with a non-empty final path: allowed.
+        let done = snap(7, TaskState::Completed, Some(1.0), false, false);
+        let mut done_snap = done.clone();
+        let file = std::env::temp_dir().join(format!("udm-detail-open-{}.txt", std::process::id()));
+        std::fs::write(&file, b"proof").unwrap();
+        done_snap.final_path = file.to_string_lossy().into_owned();
+        assert!(view_model(&slot, Some(&done_snap), "", false).can_open_file);
+        assert_eq!(
+            decide_transport(&slot, Some(&done_snap), TransportRequest::OpenFile).call,
+            Some(TransportCall::OpenFile)
+        );
+
+        // Completed but no final path: blocked.
+        let empty_path = snap(7, TaskState::Completed, Some(1.0), false, false);
+        let decision = decide_transport(&slot, Some(&empty_path), TransportRequest::OpenFile);
+        assert_eq!(decision.call, None);
+        assert_eq!(decision.error, Some(ACTION_UNAVAILABLE));
+
+        // Other states, even with a path: blocked.
+        for state in [
+            TaskState::Queued,
+            TaskState::Probing,
+            TaskState::Downloading,
+            TaskState::Verifying,
+            TaskState::Paused,
+            TaskState::Canceled,
+            TaskState::Failed,
+        ] {
+            let mut s = snap(7, state, Some(0.4), true, true);
+            s.final_path = "D:/Downloads/report.pdf".into();
+            let d = decide_transport(&slot, Some(&s), TransportRequest::OpenFile);
+            assert_eq!(d.call, None, "{state:?}");
+            assert_eq!(d.error, Some(ACTION_UNAVAILABLE), "{state:?}");
+        }
+
+        // Pending association: blocked.
+        let waiting_slot = {
+            let mut b = Book::default();
+            open_download(&mut b, "chrome", "tx-wait-open");
+            b.slot(&key("chrome", "tx-wait-open")).unwrap()
+        };
+        for request in [TransportRequest::OpenFile] {
+            let d = decide_transport(&waiting_slot, None, request);
+            assert_eq!(d.call, None);
+            assert_eq!(d.error, Some(ACTION_UNAVAILABLE));
+        }
+
+        // Missing snapshot for a bound task: no call (needs a valid path).
+        let missing = decide_transport(&slot, None, TransportRequest::OpenFile);
+        assert_eq!(missing.call, None);
+        assert_eq!(missing.error, None);
+
+        // Manual window path (decide_transport_for_id) agrees.
+        let d2 = decide_transport_for_id(7, Some(&done_snap), TransportRequest::OpenFile);
+        assert_eq!(d2.call, Some(TransportCall::OpenFile));
+        let d3 = decide_transport_for_id(7, Some(&empty_path), TransportRequest::OpenFile);
+        assert_eq!(d3.call, None);
+        assert_eq!(d3.error, Some(ACTION_UNAVAILABLE));
+        std::fs::remove_file(file).unwrap();
+        assert!(!view_model(&slot, Some(&done_snap), "", false).can_open_file);
+        // A click painted before removal must reach the honest error surface.
+        assert_eq!(
+            decide_transport(&slot, Some(&done_snap), TransportRequest::OpenFile).call,
+            Some(TransportCall::OpenFile)
+        );
+    }
     #[test]
     fn pending_association_disables_every_task_control() {
         let mut book = Book::default();

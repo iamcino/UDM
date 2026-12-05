@@ -4231,33 +4231,94 @@ pub(crate) fn open_task_folder(g: &Rc<Gui>, id: u64) -> Option<String> {
     open_task_path(g, id, true)
 }
 
-fn open_task_path(g: &Rc<Gui>, id: u64, folder: bool) -> Option<String> {
-    let Some(s) = g.engine.task(id) else {
-        return None;
+pub(crate) fn open_task_path(g: &Rc<Gui>, id: u64, folder: bool) -> Option<String> {
+    let result = match g.engine.task(id) {
+        None => Err(usagi::Error::NotFound(id).to_string()),
+        Some(s) => {
+            let path = std::path::PathBuf::from(&s.final_path);
+            let target = if folder {
+                path.parent().unwrap_or(&path)
+            } else {
+                &path
+            };
+            open_existing_path(target, folder, desktop_open)
+        }
     };
-    if s.final_path.is_empty() {
-        return None;
-    }
-    let path = std::path::PathBuf::from(&s.final_path);
-    if folder {
-        let dir = path.parent().unwrap_or(&path).to_path_buf();
-        if dir.exists() {
-            shell_open(&dir, false);
-            None
-        } else {
-            let message = format!("folder no longer exists: {}", dir.display());
+    match result {
+        Ok(()) => None,
+        Err(message) => {
             toast(g, message.clone(), true);
             Some(message)
         }
-    } else if path.exists() {
-        shell_open(&path, false);
-        None
+    }
+}
+
+fn open_existing_path(
+    path: &std::path::Path,
+    folder: bool,
+    open: impl FnOnce(&std::path::Path) -> Result<(), String>,
+) -> Result<(), String> {
+    if !(if folder {
+        path.is_dir()
     } else {
-        // A deleted completed file must be reported, not silently
-        // papered over by opening its parent folder.
-        let message = format!("file no longer exists: {}", path.display());
-        toast(g, message.clone(), true);
-        Some(message)
+        path.is_file()
+    }) {
+        return Err(format!(
+            "{} no longer exists: {}",
+            if folder { "folder" } else { "file" },
+            path.display()
+        ));
+    }
+    open(path)
+}
+
+fn desktop_open(path: &std::path::Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        // ShellExecute reports missing associations and launch failures,
+        // unlike spawning Explorer, which only confirms Explorer started.
+        #[link(name = "shell32")]
+        unsafe extern "system" {
+            fn ShellExecuteW(
+                hwnd: *mut std::ffi::c_void,
+                verb: *const u16,
+                file: *const u16,
+                parameters: *const u16,
+                directory: *const u16,
+                show: i32,
+            ) -> isize;
+        }
+        let file: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let code = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if code <= 32 {
+            return Err(format!(
+                "cannot open {}: shell error {code}",
+                path.display()
+            ));
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let status = std::process::Command::new("xdg-open")
+            .arg(path)
+            .status()
+            .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("cannot open {}: {status}", path.display()))
+        }
     }
 }
 
@@ -7632,5 +7693,24 @@ mod a6_batch_tests {
         crate::batch::close(&g);
         let _ = ui.hide();
         engine.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod completion_open_tests {
+    use super::*;
+    #[test]
+    fn vanished_file_and_shell_failure_are_returned_without_launching_missing_file() {
+        let path = std::env::temp_dir().join(format!("udm-open-error-{}.txt", std::process::id()));
+        std::fs::write(&path, b"proof").unwrap();
+        assert_eq!(
+            open_existing_path(&path, false, |_| Err("no association".into())),
+            Err("no association".into())
+        );
+        assert!(open_existing_path(&path, false, |_| Ok(())).is_ok());
+        std::fs::remove_file(&path).unwrap();
+        let error =
+            open_existing_path(&path, false, |_| panic!("missing file reached shell")).unwrap_err();
+        assert!(error.contains("file no longer exists"));
     }
 }
