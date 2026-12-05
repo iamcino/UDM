@@ -1416,8 +1416,21 @@ export component AppWindow inherits Window {
                 padding-left: 14px;
                 padding-right: 14px;
                 spacing: 16px;
+                alignment: start;
+                // Static activity-dot fallback: the existing host has no
+                // reduced-motion signal. No timer runs when hidden or idle.
+                VerticalLayout {
+                    width: 5px;
+                    alignment: center;
+                    Rectangle {
+                        width: 5px; height: 5px; border-radius: 2.5px;
+                        background: Theme.activity;
+                        opacity: root.status.active-count > 0 ? 1 : 0.45;
+                    }
+                }
                 Text {
                     vertical-alignment: center;
+                    font-family: Theme.numeric-family;
                     text: "↓ " + root.status.speed-text;
                     color: root.status.active-count > 0 ? Theme.accent-hi : Theme.text-faint;
                     font-size: 11px;
