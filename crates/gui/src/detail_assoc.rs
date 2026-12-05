@@ -345,6 +345,8 @@ pub struct DetailModel {
     pub can_cancel: bool,
     pub can_retry: bool,
     pub can_open_folder: bool,
+    pub can_open_file: bool,
+    pub can_open_udm: bool,
     /// "Retry" only while the shared predicate says this task is Failed.
     /// Every other state keeps the Resume label, enabled or not.
     pub resume_label: &'static str,
@@ -442,6 +444,8 @@ fn waiting_model(
         can_cancel: false,
         can_retry: false,
         can_open_folder: false,
+        can_open_file: false,
+        can_open_udm: false,
         resume_label: "Resume",
     }
 }
@@ -471,6 +475,8 @@ fn closed_model(identity: &DetailIdentity<'_>, message: &str, vietnamese: bool) 
         can_cancel: false,
         can_retry: false,
         can_open_folder: false,
+        can_open_file: false,
+        can_open_udm: false,
         resume_label: "Resume",
     }
 }
@@ -500,6 +506,8 @@ fn gone_model(identity: &DetailIdentity<'_>, vietnamese: bool) -> DetailModel {
         can_cancel: false,
         can_retry: false,
         can_open_folder: false,
+        can_open_file: false,
+        can_open_udm: false,
         resume_label: "Resume",
     }
 }
@@ -573,6 +581,8 @@ fn live_model(
         can_cancel: caps.can_cancel,
         can_retry: caps.can_retry,
         can_open_folder: caps.can_open_folder,
+        can_open_file: snapshot.state == TaskState::Completed && !snapshot.final_path.is_empty(),
+        can_open_udm: true,
         resume_label: if caps.can_retry { "Retry" } else { "Resume" },
     }
 }
@@ -584,6 +594,7 @@ pub enum TransportRequest {
     ResumeOrRetry,
     Cancel,
     OpenFolder,
+    OpenFile,
 }
 
 /// The call to make, if the shared predicate still allows it.
@@ -594,6 +605,7 @@ pub enum TransportCall {
     Cancel,
     Retry,
     OpenFolder,
+    OpenFile,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -630,7 +642,7 @@ pub fn decide_transport_for_id(
 ) -> TransportDecision {
     let Some(snapshot) = snapshot else {
         return TransportDecision {
-            call: Some(call_without_state(request)),
+            call: call_without_state(request),
             error: None,
         };
     };
@@ -642,6 +654,7 @@ pub fn decide_transport_for_id(
         TransportRequest::Pause if caps.can_pause => TransportCall::Pause,
         TransportRequest::Cancel if caps.can_cancel => TransportCall::Cancel,
         TransportRequest::OpenFolder if caps.can_open_folder => TransportCall::OpenFolder,
+        TransportRequest::OpenFile if !snapshot.final_path.is_empty() => TransportCall::OpenFile,
         TransportRequest::ResumeOrRetry if caps.can_retry => TransportCall::Retry,
         TransportRequest::ResumeOrRetry if caps.can_resume => TransportCall::Resume,
         _ => return blocked(),
@@ -659,12 +672,13 @@ fn blocked() -> TransportDecision {
     }
 }
 
-fn call_without_state(request: TransportRequest) -> TransportCall {
+fn call_without_state(request: TransportRequest) -> Option<TransportCall> {
     match request {
-        TransportRequest::Pause => TransportCall::Pause,
-        TransportRequest::Cancel => TransportCall::Cancel,
-        TransportRequest::ResumeOrRetry => TransportCall::Resume,
-        TransportRequest::OpenFolder => TransportCall::OpenFolder,
+        TransportRequest::Pause => Some(TransportCall::Pause),
+        TransportRequest::Cancel => Some(TransportCall::Cancel),
+        TransportRequest::ResumeOrRetry => Some(TransportCall::Resume),
+        TransportRequest::OpenFolder => Some(TransportCall::OpenFolder),
+        TransportRequest::OpenFile => None, // needs a valid path from the snapshot
     }
 }
 
@@ -1440,6 +1454,8 @@ mod tests {
             "Status",
             "Category",
             "Percent",
+            "Open File",
+            "Open UDM",
         ] {
             assert_ne!(crate::i18n::vi(key), key, "{key}");
         }

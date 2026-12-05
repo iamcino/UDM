@@ -28,7 +28,7 @@ use crate::handoff_dialog::{
     appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
 };
 use crate::parity::detail_book::ManualBook;
-use crate::state::{category_label_for, refresh_ui, run_task_verb, show_toast, Gui, TaskVerb};
+use crate::state::{category_label_for, refresh_ui, run_task_verb, show_main_window, show_toast, Gui, TaskVerb};
 
 pub struct ManualSession {
     pub book: ManualBook,
@@ -171,6 +171,18 @@ fn wire_transport(window: &crate::DetailWindow, g: &Rc<Gui>, task_id: u64) {
             transport_clicked(&g, task_id, TransportRequest::OpenFolder);
         }
     });
+    let weak = Rc::downgrade(g);
+    window.on_open_file(move || {
+        if let Some(g) = weak.upgrade() {
+            transport_clicked(&g, task_id, TransportRequest::OpenFile);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    window.on_open_udm(move || {
+        if let Some(g) = weak.upgrade() {
+            show_main_window(&g);
+        }
+    });
 }
 
 /// Run one click through the toolbar's handlers, under the same predicate the
@@ -202,6 +214,10 @@ fn transport_clicked(g: &Rc<Gui>, task_id: u64, request: TransportRequest) {
         TransportCall::Cancel => run_task_verb(g, task_id, TaskVerb::Cancel),
         TransportCall::Retry => run_task_verb(g, task_id, TaskVerb::Retry),
         TransportCall::OpenFolder => folder_outcome(g, task_id),
+        TransportCall::OpenFile => {
+            crate::state::open_task_file(g, task_id, false);
+            Ok(())
+        }
     };
     match outcome {
         Ok(()) => {
