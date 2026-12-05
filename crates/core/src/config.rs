@@ -210,9 +210,6 @@ pub struct Settings {
     /// Open a task's file with the desktop shell when it completes fresh.
     /// Off by default; never retroactive.
     pub open_file_on_complete: bool,
-    /// Alias for `open_file_on_complete`.
-    #[serde(default)]
-    pub open_on_complete: bool,
     /// Library group in the sidebar is collapsed. Absent from 0.3.0
     /// settings JSON, which loads expanded (false). The sidebar UI
     /// reads this later; Save must keep the stored value.
@@ -262,7 +259,6 @@ impl Default for Settings {
             start_minimized: false,
             start_with_windows: false,
             open_file_on_complete: false,
-            open_on_complete: false,
             sidebar_library_collapsed: false,
             sidebar_categories_collapsed: false,
         }
