@@ -1,26 +1,28 @@
 # Standards and implementation references
 
 Use this page to connect UDM's behaviour to the standards and libraries
-behind it. The implementation baseline is `241f550`; `Cargo.lock` is the
-source of truth for exact dependency versions. An upstream specification
+behind it. This page matches UDM 0.5.0. `Cargo.lock` is the source of
+truth for exact dependency versions. An upstream specification
 describes a protocol, not a claim that UDM implements every optional part.
 
 ## HTTP, QUIC and safe ranges
 
 | Reference | Why it matters to UDM |
 |---|---|
-| [RFC 9110 — HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) | GET/HEAD, redirects, validators, Range, Content-Range, If-Range and response status semantics. See [Engine](ENGINE.md) for UDM's stricter representation-binding rules. |
-| [RFC 9112 — HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112) | The HTTP/1.1 compatibility transport. |
-| [RFC 9113 — HTTP/2](https://www.rfc-editor.org/rfc/rfc9113) | Multiplexed streams on the HTTP/2 path; requests are not physical connections. |
-| [RFC 9000 — QUIC](https://www.rfc-editor.org/rfc/rfc9000) | UDP-based transport used for HTTP/3. |
-| [RFC 9114 — HTTP/3](https://www.rfc-editor.org/rfc/rfc9114) | HTTP request/response semantics over QUIC streams. |
-| [RFC 7838 — HTTP Alternative Services](https://www.rfc-editor.org/rfc/rfc7838) | Alt-Svc service learning and expiry, backed by UDM's local origin cache. |
+| [RFC 9110 - HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) | GET/HEAD, redirects, validators, Range, Content-Range, If-Range and response status semantics. See [Engine](ENGINE.md) for UDM's stricter representation-binding rules. |
+| [RFC 9112 - HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112) | The HTTP/1.1 compatibility transport. |
+| [RFC 9113 - HTTP/2](https://www.rfc-editor.org/rfc/rfc9113) | Multiplexed streams on the HTTP/2 path; requests are not physical connections. |
+| [RFC 9000 - QUIC](https://www.rfc-editor.org/rfc/rfc9000) | UDP-based transport used for HTTP/3. |
+| [RFC 9114 - HTTP/3](https://www.rfc-editor.org/rfc/rfc9114) | HTTP request/response semantics over QUIC streams. |
+| [RFC 7838 - HTTP Alternative Services](https://www.rfc-editor.org/rfc/rfc7838) | Alt-Svc service learning and expiry, backed by UDM's local origin cache. |
 
 The relevant implementation is under
 [`crates/core/src/net/`](../crates/core/src/net/), with task response checks
 in [`engine/task.rs`](../crates/core/src/engine/task.rs). UDM requires a
-strong ETag for reusable bound coverage; recording Last-Modified does not
-mean it is accepted as a resume validator.
+strong ETag before saved coverage may be reused. A download can still be
+split into segments without that ETag; a `Content-Range` total that
+disagrees with the probe replans the task as one stream. Recording
+Last-Modified does not make it a resume validator.
 
 ## Checksums and local recovery
 
