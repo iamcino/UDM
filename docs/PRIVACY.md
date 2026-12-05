@@ -4,8 +4,7 @@
 files you request and keeps its working data under your control. No account,
 licence server or cloud service is needed to use it.
 
-This policy describes the application and browser integration implemented at
-`5f08efd`, source version 0.1.0. It distinguishes network downloads from local
+This policy describes UDM 0.5.0. It distinguishes network downloads from local
 diagnostics and the optional Windows registrations.
 
 ## What leaves your computer
@@ -109,7 +108,7 @@ schedules a check; only the desktop app runs the automatic startup and
 ### What an update request looks like
 
 A check sends one HTTPS GET per host for `version.json` on that host's
-default branch (`/master/version.json` on GitHub, `/-/raw/master/version.json`
+default branch (`/master/version.json` on GitHub, `/-/raw/main/version.json`
 on GitLab). An apply sends HTTPS GETs for the portable zip and its
 `.sha256` sidecar; redirects are followed,
 so a release CDN can be contacted. A redirect or address that is not
@@ -203,7 +202,7 @@ When you turn it on, UDM registers a Windows clipboard-format listener and
 reads the clipboard's text only when the clipboard changes. It looks for
 HTTP(S) URLs: one eligible URL opens the review draft, a list of URLs opens
 the batch preview. Text that is not a download URL is discarded. Intake
-makes **no network request** — nothing is probed or downloaded until you
+makes **no network request** - nothing is probed or downloaded until you
 press Start in the review window. Copies made from UDM itself (Copy URL)
 are recognized and ignored, so the app never prompts you about your own
 copy-out.
@@ -233,7 +232,7 @@ There are three narrow, disclosed registry uses under the current user:
 | Integration | What it writes | How to undo it |
 |---|---|---|
 | Per-user installation | UDM uninstall metadata under HKCU, plus user shortcuts/files. | Run the uninstaller. |
-| Native Messaging host | The Chrome or Firefox HKCU host key and local registration files. | Turn the browser off in Settings → Browser integration, run `UDM-host --unregister chrome` / `--unregister firefox`, or run the app uninstaller (it sweeps both browsers). |
+| Native Messaging host | HKCU keys `Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome` and `Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox`, plus the local registration files. | Turn the browser off in Settings → Browser integration, run `UDM-host --unregister chrome` / `--unregister firefox`, or run the app uninstaller (it sweeps both browsers). |
 | Start with Windows | `UDM` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing to the current executable. | Disable Start with Windows in UDM. |
 
 Startup is off by default. Once selected, the saved setting synchronizes
