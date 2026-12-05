@@ -2810,3 +2810,7 @@ Branch zed/ui-2027; add luminous row primitives and numeric table sizing. GUI su
 ## 2026-12-05 - Zed UI 2027 unit 5/8
 
 Branch zed/ui-2027; refine the status strip with a static activity dot. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit5/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 6/8
+
+Branch zed/ui-2027; restyle embedded and separate download detail cards. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit6/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Inset cards with scrollable metadata and fixed separate-window footer. Fixed-advance font substitute on numeric values; normal label font and semantic value colors retained. Below 600px, separate-detail statistics use one column inside the existing scroll body so numeric values remain readable; 600px default and 720px retain two columns. Five footer controls remain fixed at every tested size. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.

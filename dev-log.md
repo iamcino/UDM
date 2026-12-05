@@ -886,3 +886,7 @@ add luminous row primitives and numeric table sizing. Regeneration and GUI suite
 ## 2026-12-05 - Zed UI 2027 unit 5/8
 
 refine the status strip with a static activity dot. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 6/8
+
+restyle embedded and separate download detail cards. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Inset cards with scrollable metadata and fixed separate-window footer. Fixed-advance font substitute on numeric values; normal label font and semantic value colors retained. Below 600px, separate-detail statistics use one column inside the existing scroll body so numeric values remain readable; 600px default and 720px retain two columns. Five footer controls remain fixed at every tested size. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
