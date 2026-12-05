@@ -18,6 +18,8 @@ export component Pill inherits Rectangle {
     width: pill-text.preferred-width + 14px;
     background: root.bg;
     border-radius: 9px;
+    border-width: 1px;
+    border-color: root.fg.with-alpha(0.18);
     clip: true;
     pill-text := Text {
         width: 100%;
@@ -55,13 +57,14 @@ export component ActionButton inherits Rectangle {
     // Preferred width is label-driven, clamped by max-width (the layout
     // negotiates the final size; assigning width: directly would fight it).
     preferred-width: !root.shown ? 0px : label-text.preferred-width + (root.compact ? 12px : 22px);
-    height: root.compact ? 24px : 28px;
+    height: root.compact ? Theme.compact-height : Theme.control-height;
     background: !root.is-enabled ? transparent
-        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent-hi : Theme.accent)
+        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent.darker(1.06) : Theme.accent)
         : touch.pressed ? Theme.panel-hi
         : touch.has-hover ? Theme.panel-hi
         : transparent;
     border-radius: Theme.radius-sm;
+    animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;
     label-text := Text {
@@ -89,7 +92,10 @@ export component ProgressBar inherits Rectangle {
     in property <color> tint: Theme.accent;
     in property <bool> failed: false;
     in property <bool> done: false;
-    in property <length> bar-height: 4px;
+    in property <length> bar-height: 6px;
+    property <color> start-color: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
+    property <color> end-color: root.done ? Theme.success-end : Theme.flow-end;
+    property <bool> luminous: !root.failed && (root.done || root.tint == Theme.accent);
     height: root.bar-height;
     background: Theme.track;
     border-radius: root.bar-height / 2;
@@ -99,7 +105,29 @@ export component ProgressBar inherits Rectangle {
         width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
         height: parent.height;
         border-radius: root.bar-height / 2;
-        background: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
+        background: root.start-color;
+        // The Windows software renderer paints gradient Rectangle corners
+        // square. Keep the gradient inside the straight center and compose
+        // the final semicircle from a solid rounded Rectangle under a clip.
+        if root.luminous && fill-bar.width >= root.bar-height: Rectangle {
+            x: root.bar-height / 2;
+            width: max(0px, parent.width - root.bar-height);
+            height: parent.height;
+            background: @linear-gradient(90deg, root.start-color 0%, root.end-color 100%);
+        }
+        if root.luminous && fill-bar.width >= root.bar-height: Rectangle {
+            x: parent.width - root.bar-height / 2;
+            width: root.bar-height / 2;
+            height: parent.height;
+            clip: true;
+            Rectangle {
+                x: -root.bar-height / 2;
+                width: root.bar-height;
+                height: parent.height;
+                border-radius: root.bar-height / 2;
+                background: root.end-color;
+            }
+        }
         animate width { duration: 180ms; easing: ease-in-out; }
     }
 }
@@ -112,6 +140,7 @@ export component ContextMenuItem inherits Rectangle {
     callback clicked;
     height: 26px;
     background: !root.is-enabled ? transparent : touch.has-hover ? Theme.chip : transparent;
+    animate background { duration: 120ms; easing: ease-out; }
     border-radius: Theme.radius-sm;
     HorizontalLayout {
         padding-left: 10px;

@@ -180,11 +180,14 @@ fn render(
 ) {
     window.set_size(slint::PhysicalSize::new(w, h));
     let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-    for _ in 0..2 {
+    for pass in 0..4 {
         window.request_redraw();
         assert!(window.draw_if_needed(|r| {
             r.render(&mut pixels, w as usize);
         }));
+        if pass == 1 {
+            crate::state::test_platform::settle_animations();
+        }
     }
     assert!(
         pixels.iter().any(|p| p.r != p.b),
@@ -203,4 +206,25 @@ fn render(
         )
         .unwrap();
     }
+}
+
+#[test]
+fn numeric_ruler_uses_fixed_advances_in_the_actual_backend() {
+    crate::state::test_platform::install();
+    let ui = AppWindow::new().unwrap();
+    ui.set_measure_font_size(12.0);
+    ui.set_measure_numeric(true);
+    let width = |s: &str| {
+        ui.set_measure_text(s.into());
+        ui.get_measured_text_width()
+    };
+    let advances: Vec<_> = (0..10).map(|n| width(&n.to_string())).collect();
+    assert!(advances[0] > 5.0);
+    for advance in advances {
+        assert!((advance - width("0")).abs() < 0.05);
+    }
+    assert!(
+        (width("iiii") - width("WWWW")).abs() < 0.05,
+        "the selected numeric family must actually be fixed-width"
+    );
 }
