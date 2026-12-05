@@ -1,7 +1,6 @@
 import os, sys
 ROOT = sys.argv[1]  # crates/gui
 DIRS = ["ui", "vendor/cino-ui", "assets"]
-TEXT_EXT = {".slint", ".md", ".json", ".txt", ".svg"}
 h = 14695981039346656037
 P = 1099511628211
 M = (1 << 64) - 1
@@ -23,8 +22,11 @@ for rel, full in files:
     feed(rel.encode("utf-8"))
     feed(b"\x00")
     data = open(full, "rb").read()
-    if os.path.splitext(rel)[1].lower() in TEXT_EXT:
+    try:
+        data.decode("utf-8")
         data = data.replace(b"\r\n", b"\n")
+    except UnicodeDecodeError:
+        pass
     feed(data)
     feed(b"\x00")
 print("%016x" % h)
