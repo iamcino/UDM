@@ -145,6 +145,7 @@ pub struct Gui {
     /// from, captured at open time; placement clamps inside it so the
     /// popup can never straddle two monitors.
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
+    pub auto_open_seen: RefCell<BTreeSet<u64>>,
     pub popup_anchor: RefCell<Option<crate::tray::ClickAnchor>>,
     /// G5-closing: the live handoff coordinator, when one is serving.
     /// Recovery rows stay read-only. The handoff dialog commits and
@@ -352,6 +353,14 @@ pub fn setup(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        auto_open_seen: RefCell::new(
+            engine
+                .snapshot()
+                .iter()
+                .filter(|s| s.state == TaskState::Completed)
+                .map(|s| s.id)
+                .collect(),
+        ),
         popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
@@ -1988,6 +1997,17 @@ fn restore_columns(g: &Rc<Gui>) {
     refresh(g);
 }
 
+/// Only fresh completion events may launch a file. Seen ids include restored
+/// completions and completions captured before opt-in; repeated events are inert.
+fn completion_open_id(event: &Event, enabled: bool, seen: &mut BTreeSet<u64>) -> Option<u64> {
+    if let Event::TaskCompleted { id, .. } = event {
+        if seen.insert(*id) && enabled {
+            return Some(*id);
+        }
+    }
+    None
+}
+
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
@@ -2003,16 +2023,16 @@ fn refresh(g: &Rc<Gui>) {
 
     // surface engine log events (failures) as toasts
     for event in g.engine.drain_events(32) {
+        if let Some(id) = completion_open_id(
+            &event,
+            g.engine.settings().open_file_on_complete,
+            &mut g.auto_open_seen.borrow_mut(),
+        ) {
+            open_task_file(g, id, false);
+        }
         match event {
             Event::TaskFailed { id, error } => {
                 toast(g, format!("task #{id}: {error}"), true);
-            }
-            Event::TaskCompleted { id, .. } => {
-                if g.engine.settings().open_file_on_complete
-                    || g.engine.settings().open_on_complete
-                {
-                    open_task_file(g, id, false);
-                }
             }
             _ => {}
         }
@@ -3128,8 +3148,17 @@ fn save_settings(g: &Rc<Gui>) {
     s.minimize_to_tray = ui.get_set_minimize_to_tray();
     s.start_minimized = ui.get_set_start_minimized();
     s.start_with_windows = ui.get_set_start_with_windows();
+    if !s.open_file_on_complete && ui.get_set_open_file_on_complete() {
+        // Ignore completions that predate opt-in, including queued events.
+        g.auto_open_seen.borrow_mut().extend(
+            g.engine
+                .snapshot()
+                .iter()
+                .filter(|s| s.state == TaskState::Completed)
+                .map(|s| s.id),
+        );
+    }
     s.open_file_on_complete = ui.get_set_open_file_on_complete();
-    s.open_on_complete = s.open_file_on_complete;
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -4060,7 +4089,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     // G3 C2: the startup toggle mirrors the registry as it actually is,
     // and the location warning follows the running executable's folder.
     ui.set_set_start_with_windows(crate::startup::is_enabled());
-    ui.set_set_open_file_on_complete(s.open_file_on_complete || s.open_on_complete);
+    ui.set_set_open_file_on_complete(s.open_file_on_complete);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
     // is (like the startup toggle mirrors the registry). Save re-mirrors
@@ -4477,6 +4506,14 @@ pub(crate) fn gui_for_test_with_ui(
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
+        auto_open_seen: RefCell::new(
+            engine
+                .snapshot()
+                .iter()
+                .filter(|s| s.state == TaskState::Completed)
+                .map(|s| s.id)
+                .collect(),
+        ),
         popup_anchor: RefCell::new(None),
         handoff: RefCell::new(handoff),
         handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
@@ -7699,6 +7736,43 @@ mod a6_batch_tests {
 #[cfg(test)]
 mod completion_open_tests {
     use super::*;
+    #[test]
+    fn only_fresh_completion_events_open_once_and_off_is_not_retroactive() {
+        let mut seen = BTreeSet::from([1]);
+        let completed = |id| Event::TaskCompleted {
+            id,
+            path: "proof.txt".into(),
+        };
+        assert_eq!(completion_open_id(&completed(1), true, &mut seen), None);
+        assert_eq!(completion_open_id(&completed(2), false, &mut seen), None);
+        assert_eq!(completion_open_id(&completed(2), true, &mut seen), None);
+        assert_eq!(
+            completion_open_id(
+                &Event::TaskStateChanged {
+                    id: 3,
+                    state: TaskState::Completed
+                },
+                true,
+                &mut seen
+            ),
+            None
+        );
+        assert_eq!(completion_open_id(&completed(3), true, &mut seen), Some(3));
+        assert_eq!(completion_open_id(&completed(3), true, &mut seen), None);
+        assert_eq!(
+            completion_open_id(
+                &Event::TaskFailed {
+                    id: 4,
+                    error: "failed".into()
+                },
+                true,
+                &mut seen
+            ),
+            None
+        );
+        // Handoff and direct tasks share the same completion event contract.
+        assert_eq!(completion_open_id(&completed(4), true, &mut seen), Some(4));
+    }
     #[test]
     fn vanished_file_and_shell_failure_are_returned_without_launching_missing_file() {
         let path = std::env::temp_dir().join(format!("udm-open-error-{}.txt", std::process::id()));
