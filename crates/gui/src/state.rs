@@ -1196,6 +1196,21 @@ fn open_popup(g: &Rc<Gui>) {
         pop.on_open_main(move || {
             if let Some(g) = gw.upgrade() {
                 close_popup(&g);
+                // The primary button lands on the downloads view even when
+                // the gear last left the window on Settings.
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.set_view(0);
+                }
+                show_main_window(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_settings(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.set_view(2);
+                }
                 show_main_window(&g);
             }
         });
@@ -1315,6 +1330,11 @@ fn refresh_popup(g: &Rc<Gui>) {
         "Open folder"
     }));
     pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
+    pop.set_settings_label(SharedString::from(if vi {
+        "Cài đặt"
+    } else {
+        "Settings"
+    }));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -5545,6 +5565,45 @@ mod a1_render_tests {
             resumed(&via_shared),
             "menu Resume all and the tray/bulk path agree"
         );
+    }
+
+    #[test]
+    fn tray_popover_gear_opens_settings_and_open_main_lands_on_downloads() {
+        let f = fixture();
+        let g = &f.g;
+        let ui = &f.ui;
+
+        open_popup(g);
+        assert!(*g.popup_open.borrow());
+        {
+            let borrowed = g.popup.borrow();
+            let pop = borrowed.as_ref().unwrap();
+            assert_eq!(pop.get_settings_label(), "Settings");
+            ui.set_language_index(1);
+            refresh_popup(g);
+            assert_eq!(pop.get_settings_label(), "Cài đặt");
+            ui.set_language_index(0);
+
+            // The gear fires open-settings, not open-main: the window shows
+            // on the Settings view and the popover closes.
+            ui.set_view(3);
+            pop.invoke_open_settings();
+        }
+        assert!(!*g.popup_open.borrow());
+        assert_eq!(ui.get_view(), 2);
+        assert!(ui.window().is_visible());
+
+        // "Mở UDM" lands on the downloads view even when the gear last left
+        // the window on Settings, and closes the popover too.
+        open_popup(g);
+        assert!(*g.popup_open.borrow());
+        {
+            let borrowed = g.popup.borrow();
+            borrowed.as_ref().unwrap().invoke_open_main();
+        }
+        assert!(!*g.popup_open.borrow());
+        assert_eq!(ui.get_view(), 0);
+        assert!(ui.window().is_visible());
     }
 
     #[test]
