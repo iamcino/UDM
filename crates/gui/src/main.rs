@@ -51,6 +51,8 @@ mod startup;
 mod state;
 mod task_actions;
 mod tray;
+#[cfg(all(test, windows))]
+mod ui2027_tests;
 
 use std::sync::Arc;
 

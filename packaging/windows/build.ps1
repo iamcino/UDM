@@ -163,6 +163,8 @@ Copy-Item (Join-Path $bin "UDM-host.exe") (Join-Path $dist "UDM-host.exe") -Forc
 Copy-Item (Join-Path $root "LICENSE")      (Join-Path $dist "LICENSE.txt")   -Force
 Copy-Item (Join-Path $root "docs\PRIVACY.md") (Join-Path $dist "PRIVACY.md") -Force
 Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\LICENSE") (Join-Path $dist "CINO-UI-LICENSE.txt") -Force
+Copy-Item (Join-Path $root "crates\gui\assets\glyphs\sources\LICENSE-Fluent.txt") (Join-Path $dist "FLUENT-ICONS-LICENSE.txt") -Force
+Copy-Item (Join-Path $root "crates\gui\assets\glyphs\sources\BROWSER-MARKS-NOTICE.txt") (Join-Path $dist "BROWSER-MARKS-NOTICE.txt") -Force
 Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\ui\fonts\OFL.txt") (Join-Path $dist "BE-VIETNAM-PRO-OFL.txt") -Force
 
 # Browser extension bundles: one self-contained folder per browser, staged
@@ -232,6 +234,8 @@ Copy-Item (Join-Path $dist "UDM-host.exe") (Join-Path $portable "udm-host.exe")
 Copy-Item (Join-Path $dist "LICENSE.txt")   $portable
 Copy-Item (Join-Path $dist "PRIVACY.md")    $portable
 Copy-Item (Join-Path $dist "CINO-UI-LICENSE.txt") $portable
+Copy-Item (Join-Path $dist "FLUENT-ICONS-LICENSE.txt") $portable
+Copy-Item (Join-Path $dist "BROWSER-MARKS-NOTICE.txt") $portable
 Copy-Item (Join-Path $dist "BE-VIETNAM-PRO-OFL.txt") $portable
 Copy-Item -Recurse (Join-Path $dist "extension") (Join-Path $portable "extension")
 # The marker switches udm into portable mode: data lives beside the exe.

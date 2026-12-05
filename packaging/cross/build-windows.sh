@@ -36,6 +36,8 @@ cp "target/$TARGET/release/UDM-host.exe" dist/
 cp LICENSE dist/LICENSE.txt
 cp docs/PRIVACY.md dist/
 cp crates/gui/vendor/cino-ui/LICENSE dist/CINO-UI-LICENSE.txt
+cp crates/gui/assets/glyphs/sources/LICENSE-Fluent.txt dist/FLUENT-ICONS-LICENSE.txt
+cp crates/gui/assets/glyphs/sources/BROWSER-MARKS-NOTICE.txt dist/BROWSER-MARKS-NOTICE.txt
 cp crates/gui/vendor/cino-ui/ui/fonts/OFL.txt dist/BE-VIETNAM-PRO-OFL.txt
 
 echo "==> portable zip"
@@ -45,7 +47,7 @@ echo "==> portable zip"
   && cp UDM.exe portable/udm.exe \
   && cp UDM-cli.exe portable/udm-cli.exe \
   && cp UDM-host.exe portable/udm-host.exe \
-  && cp LICENSE.txt PRIVACY.md CINO-UI-LICENSE.txt BE-VIETNAM-PRO-OFL.txt portable/ \
+  && cp LICENSE.txt PRIVACY.md CINO-UI-LICENSE.txt FLUENT-ICONS-LICENSE.txt BROWSER-MARKS-NOTICE.txt BE-VIETNAM-PRO-OFL.txt portable/ \
   && : > portable/udm.portable \
   && zip -qr "UDM-$VERSION-portable.zip" portable )
 
