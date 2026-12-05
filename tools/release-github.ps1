@@ -122,6 +122,7 @@ $zips = @($paths.Values | Where-Object { (Split-Path $_ -Leaf) -like 'udm-*-port
 if (-not $setup -or -not $zips.Count) { throw 'the installer or the portable zip is missing' }
 $zip = $zips | Where-Object { (Split-Path $_ -Leaf) -clike 'UDM-*-portable.zip' } | Select-Object -First 1
 $aliasZip = $zips | Where-Object { (Split-Path $_ -Leaf) -clike 'udm-*-portable.zip' } | Select-Object -First 1
+$aliasZipName = if ($aliasZip) { Split-Path $aliasZip -Leaf } else { '' }
 if (-not $zip -or -not $aliasZip) { throw 'the release must carry the UDM-<v>-portable.zip primary and the lowercase udm-<v>-portable.zip alias' }
 foreach ($z in @($zip, $aliasZip)) {
     $zipName = Split-Path $z -Leaf
@@ -151,7 +152,14 @@ Step "Creating GitHub release $Tag"
 $notes = Join-Path $repo "target\release-github\$Tag-notes.md"
 $text = "$($release.description)`n`nThe same files are published on GitLab: $GitLab/$GitLabProject/-/releases/$Tag`n"
 [IO.File]::WriteAllText($notes, $text, (New-Object Text.UTF8Encoding $false))
-$files = @($paths.Values)
+# GitHub release asset names are unique case-insensitively, so the caps
+# zip and its lowercase bridge twin cannot both be assets here. Upload
+# the caps pair; GitLab carries both spellings, and both updater
+# generations fall back across hosts when their spelling 404s.
+$files = @($paths.Values | Where-Object {
+    $leaf = Split-Path $_ -Leaf
+    $leaf -cne $aliasZipName -and $leaf -cne ($aliasZipName + '.sha256')
+})
 Run gh release create $Tag @files --repo $GitHubRepo --verify-tag --title $release.name --notes-file $notes
 
 # The notes must come back byte-for-byte: the v0.2.0 GitHub notes were
