@@ -35,7 +35,7 @@
 //! created per transaction. The only writer of the marker is
 //! [`EngineAdapter::add_handoff_task`], called solely by the coordinator.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -525,6 +525,11 @@ struct Inner {
     /// extended by every later expiry. Records already expired in the
     /// journal at load are not inserted.
     expiry_notices: HashSet<(String, String)>,
+    /// The extension version each paired caller last reported on the
+    /// wire (`ext_version`). Session-only: a restart forgets it, so an
+    /// extension that never reports reads as older than the reporting
+    /// build once its journal row shows a past connection.
+    ext_versions: HashMap<String, String>,
 }
 
 /// The single coordinator for one user/data-directory instance
@@ -555,6 +560,7 @@ impl Coordinator {
                 store,
                 allowed_callers: config.allowed_callers,
                 expiry_notices: HashSet::new(),
+                ext_versions: HashMap::new(),
             }),
             engine,
             clock,
@@ -1202,6 +1208,21 @@ impl Coordinator {
         inner.allowed_callers = callers;
     }
 
+    /// Record the extension version a paired caller reported on the wire.
+    /// Presentation state only: no record, journal write, or task effect.
+    pub fn note_ext_version(&self, caller: &str, version: &str) {
+        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        inner.ext_versions.insert(caller.to_string(), version.to_string());
+    }
+
+    /// The last version this caller reported this session, if any. An
+    /// extension that paired but never reported (the shipped 0.5.1 build)
+    /// has no entry.
+    pub fn reported_ext_version(&self, caller: &str) -> Option<String> {
+        let inner = self.inner.lock().expect("handoff lock poisoned");
+        inner.ext_versions.get(caller).cloned()
+    }
+
     /// The transactions a user must be shown as needing recovery: the
     /// durable commitment exists but its engine association has not
     /// landed — exactly the set `query` answers `recovery_required`
@@ -1316,6 +1337,34 @@ pub fn last_connection_ms(paths: &crate::Paths, browser: &str) -> Option<i64> {
         .filter(|r| r.caller.starts_with(&prefix))
         .map(|r| r.created_at_ms)
         .max()
+}
+
+/// The bundled Firefox extension version, derived from the manifest the
+/// packaging ships at `<exe_dir>/extension/firefox/manifest.json` (the
+/// Firefox manifest staged AS manifest.json). Single source: the shipped
+/// manifest itself, never a second hardcoded copy. `None` when the bundle
+/// is missing or unreadable (a dev tree without a staged extension).
+pub fn bundled_extension_version(exe_dir: &std::path::Path) -> Option<String> {
+    let manifest = exe_dir
+        .join("extension")
+        .join("firefox")
+        .join("manifest.json");
+    let text = std::fs::read_to_string(manifest).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("version")
+        .and_then(serde_json::Value::as_str)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
+}
+
+/// The ready-to-install Firefox zip the packaging stages at the extension
+/// root of the install tree (`extension/udm-extension-firefox-<version>.zip`,
+/// the same file the about:debugging temporary-add-on route loads).
+pub fn bundled_firefox_zip(exe_dir: &std::path::Path, version: &str) -> PathBuf {
+    exe_dir
+        .join("extension")
+        .join(format!("udm-extension-firefox-{version}.zip"))
 }
 
 /// Repoint one browser host manifest at the sibling `UDM-host.exe`
