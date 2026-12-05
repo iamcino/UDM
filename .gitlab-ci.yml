@@ -81,6 +81,9 @@ check:
 
 release:
   stage: release
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
   rules:
     - if: $CI_COMMIT_TAG
       when: manual
@@ -90,6 +93,20 @@ release:
   # the signing key never touches the disk outside this job's temp folder
   script:
     - *rust
+    - |
+      # cosign for the Sigstore keyless signature over SHA256SUMS.txt (DEC D1),
+      # pinned by version and SHA256, cached next to the Rust toolchain.
+      $cosignDir = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'cosign'
+      $cosign = Join-Path $cosignDir 'cosign.exe'
+      $cosignSha = '0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf'
+      if (-not (Test-Path $cosign) -or (Get-FileHash $cosign -Algorithm SHA256).Hash.ToLower() -ne $cosignSha) {
+        New-Item -ItemType Directory -Force $cosignDir | Out-Null
+        Invoke-WebRequest -UseBasicParsing 'https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-windows-amd64.exe' -OutFile $cosign
+        if ((Get-FileHash $cosign -Algorithm SHA256).Hash.ToLower() -ne $cosignSha) { throw 'cosign download does not match the pinned SHA256' }
+      }
+      $env:COSIGN_PATH = $cosign
+      & $cosign version
+      if ($LASTEXITCODE -ne 0) { throw 'cosign is not usable' }
     - |
       if (-not $env:UDM_SIGN_PFX_BASE64 -or -not $env:UDM_SIGN_PFX_PASSWORD) {
         throw 'UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD are not available. Make them protected variables and run on main or a protected tag.'
