@@ -8,6 +8,7 @@
 //   * controls are compact: 28-30px tall, 7px radius
 
 import { Theme } from "theme.slint";
+import { Icon, IconData } from "@cino-ui";
 
 // Muted pill, e.g. the transport badge "HTTP/3 (QUIC)".
 export component Pill inherits Rectangle {
@@ -44,6 +45,12 @@ export component MeasuredText inherits Text {
 // Flat button; `primary` gives it the accent fill.
 export component ActionButton inherits Rectangle {
     in property <string> label;
+    in property <IconData> icon;
+    in property <string> description: root.label;
+    accessible-role: button;
+    accessible-label: root.description;
+    accessible-enabled: root.is-enabled && root.shown;
+    accessible-action-default => { if (root.is-enabled && root.shown) { root.clicked(); } }
     in property <bool> is-enabled: true;
     in property <bool> primary: false;
     in property <color> tint: Theme.text-dim;
@@ -67,7 +74,12 @@ export component ActionButton inherits Rectangle {
     animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;
+    if root.icon.uses-asset: Icon {
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        width: 14px; height: 14px; icon: root.icon; color: root.tint;
+    }
     label-text := Text {
+        visible: !root.icon.uses-asset;
         width: 100%;
         height: 100%;
         horizontal-alignment: center;

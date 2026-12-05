@@ -15,6 +15,10 @@ fn assert_no_white_fringe(relative: &str) {
     let image = image::open(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
         .to_rgba8();
+    assert_pixels(relative, &image);
+}
+
+fn assert_pixels(relative: &str, image: &image::RgbaImage) {
     let (width, height) = image.dimensions();
     for (x, y, pixel) in image.enumerate_pixels() {
         let [r, g, b, a] = pixel.0;
@@ -65,5 +69,18 @@ fn committed_icons_have_no_white_fringe() {
         "tray/tray-64.png",
     ] {
         assert_no_white_fringe(file);
+    }
+}
+
+#[test]
+fn standard_glyphs_have_no_white_fringe() {
+    for entry in std::fs::read_dir(assets().join("glyphs")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|s| s.to_str()) == Some("png") {
+            assert_no_white_fringe(&format!(
+                "glyphs/{}",
+                path.file_name().unwrap().to_str().unwrap()
+            ));
+        }
     }
 }

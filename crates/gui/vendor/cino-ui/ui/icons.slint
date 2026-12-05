@@ -26,6 +26,8 @@ export struct IconData {
     stroke: string,
     fill: string,
     parts: [IconPart],
+    asset: image,
+    uses-asset: bool,
 }
 
 // Shared vivid inks. Read-only, derived from Theme.dark, no new Theme inputs
@@ -90,7 +92,7 @@ export global Icons {
     };
     // Tick, cross, chevron, plus, minus
     out property <IconData> check: { stroke: "M 5 12.5 l 4.5 4.5 L 19 7.5" };
-    out property <IconData> close: { stroke: "M 6 6 L 18 18 M 18 6 L 6 18" };
+    out property <IconData> close: { asset: @image-url("../../../assets/glyphs/close.png"), uses-asset: true };
     out property <IconData> chevron-right: { stroke: "M 9.5 5.5 L 16 12 L 9.5 18.5" };
     out property <IconData> plus: { stroke: "M 12 5 v 14 M 5 12 h 14" };
     out property <IconData> minus: { stroke: "M 5 12 h 14" };
@@ -100,275 +102,76 @@ export global Icons {
     // geometry in parts. Call sites pick a udm- variant explicitly; this
     // component does not swap a baseline name for one.
     // Chevron down (collapse pair for chevron-right). Navigation.
-    out property <IconData> chevron-down: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 5.5 9.5 L 12 16 L 18.5 9.5", fill: "", ink: IconPalette.blue }],
-    };
+    out property <IconData> chevron-down: { asset: @image-url("../../../assets/glyphs/chevron-down.png"), uses-asset: true };
     // Arrow into a tray (Add Download). Arrow blue, tray cyan.
-    out property <IconData> download: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 12 3.5 V 12.6 M 7.8 8.6 L 12 13 L 16.2 8.6", fill: "", ink: IconPalette.blue },
-            { stroke: "M 4.8 15.8 V 20.4 H 19.2 V 15.8", fill: "", ink: IconPalette.cyan },
-        ],
-    };
+    out property <IconData> download: { asset: @image-url("../../../assets/glyphs/download.png"), uses-asset: true };
     // Triangle (Resume).
-    out property <IconData> play: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 8 5.5 L 17.8 12 L 8 18.5 Z", fill: "", ink: IconPalette.green }],
-    };
+    out property <IconData> play: { asset: @image-url("../../../assets/glyphs/play.png"), uses-asset: true };
     // Two bars (Pause).
-    out property <IconData> pause: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 6.5 5.2 H 9.6 V 18.8 H 6.5 Z M 14.4 5.2 H 17.5 V 18.8 H 14.4 Z", fill: "", ink: IconPalette.amber }],
-    };
+    out property <IconData> pause: { asset: @image-url("../../../assets/glyphs/pause.png"), uses-asset: true };
     // Square (Cancel).
-    out property <IconData> stop: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 6.2 6.2 H 17.8 V 17.8 H 6.2 Z", fill: "", ink: IconPalette.red }],
-    };
+    out property <IconData> stop: { asset: @image-url("../../../assets/glyphs/stop.png"), uses-asset: true };
     // Bin (Remove from List).
-    out property <IconData> trash: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 5 7.5 H 19 M 9.2 7.5 V 4.8 H 14.8 V 7.5 M 7 7.5 L 8.1 19.8 H 15.9 L 17 7.5 M 10.4 11 V 16.2 M 13.6 11 V 16.2", fill: "", ink: IconPalette.red }],
-    };
+    out property <IconData> trash: { asset: @image-url("../../../assets/glyphs/trash.png"), uses-asset: true };
     // Blank page (Open File).
-    out property <IconData> file: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 7 3.5 H 13.5 L 18 8 V 20.5 H 7 Z M 13.5 3.5 V 8 H 18", fill: "", ink: IconPalette.blue }],
-    };
+    out property <IconData> file: { asset: @image-url("../../../assets/glyphs/file.png"), uses-asset: true };
     // Tabbed folder (Open Folder).
-    out property <IconData> folder: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 3.5 6.5 H 9.2 L 11 8.5 H 20.5 V 19.5 H 3.5 Z", fill: "", ink: IconPalette.orange }],
-    };
+    out property <IconData> folder: { asset: @image-url("../../../assets/glyphs/folder.png"), uses-asset: true };
     // Two chain links (Copy URL).
-    out property <IconData> link: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 9.5 14.5 a 3.8 3.8 0 0 0 5.4 0.4 l 2.2 -2.2 a 3.8 3.8 0 0 0 -5.4 -5.4 l -1.2 1.2 M 14.5 9.5 a 3.8 3.8 0 0 0 -5.4 -0.4 l -2.2 2.2 a 3.8 3.8 0 0 0 5.4 5.4 l 1.2 -1.2", fill: "", ink: IconPalette.cyan }],
-    };
+    out property <IconData> link: { asset: @image-url("../../../assets/glyphs/link.png"), uses-asset: true };
     // Broom (Clear finished).
-    out property <IconData> clear: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 16.2 4 L 11.2 13 M 6.2 19.8 L 8.6 13 H 13.8 L 17.2 19.8 M 9.2 16.2 V 19.8 M 11.2 15.4 V 19.8 M 13.4 16.2 V 19.8", fill: "", ink: IconPalette.violet }],
-    };
+    out property <IconData> clear: { asset: @image-url("../../../assets/glyphs/clear.png"), uses-asset: true };
     // Three books (Library heading).
-    out property <IconData> library: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 4 5 H 7.4 V 19.5 H 4 Z M 8.6 4 H 12.6 V 19.5 H 8.6 Z M 13.8 6 H 20 V 19.5 H 13.8 Z M 5.2 8.5 H 6.2 M 10 7.5 H 11.4 M 16 9 H 17.8", fill: "", ink: IconPalette.violet }],
-    };
+    out property <IconData> library: { asset: @image-url("../../../assets/glyphs/library.png"), uses-asset: true };
     // Four tiles (Categories heading).
-    out property <IconData> grid: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 4 4 H 10.2 V 10.2 H 4 Z M 13.8 4 H 20 V 10.2 H 13.8 Z M 4 13.8 H 10.2 V 20 H 4 Z M 13.8 13.8 H 20 V 20 H 13.8 Z", fill: "", ink: IconPalette.cyan }],
-    };
+    out property <IconData> grid: { asset: @image-url("../../../assets/glyphs/grid.png"), uses-asset: true };
     // Three rows (All downloads). Marks blue, rules cyan.
-    out property <IconData> all-downloads: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4.5 6.2 H 7 V 8.7 H 4.5 Z M 4.5 11 H 7 V 13.5 H 4.5 Z M 4.5 15.8 H 7 V 18.3 H 4.5 Z", fill: "", ink: IconPalette.blue },
-            { stroke: "M 9.2 7.4 H 19.5 M 9.2 12.2 H 19.5 M 9.2 17 H 19.5", fill: "", ink: IconPalette.cyan },
-        ],
-    };
+    out property <IconData> all-downloads: { asset: @image-url("../../../assets/glyphs/all-downloads.png"), uses-asset: true };
     // Open circle with a partial sector (Unfinished / pending). Distinct from udm-check.
-    out property <IconData> unfinished: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 3.5 12 a 8.5 8.5 0 1 0 17 0 a 8.5 8.5 0 1 0 -17 0 M 12 12 V 5.5 M 12 12 L 17 15.5", fill: "", ink: IconPalette.amber }],
-    };
+    out property <IconData> unfinished: { asset: @image-url("../../../assets/glyphs/unfinished.png"), uses-asset: true };
     // Down arrow in a circle (Active downloads). Ring cyan, arrow blue.
-    out property <IconData> active-downloads: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 3.5 12 a 8.5 8.5 0 1 0 17 0 a 8.5 8.5 0 1 0 -17 0", fill: "", ink: IconPalette.cyan },
-            { stroke: "M 12 8 V 15.2 M 8.8 12.2 L 12 15.6 L 15.2 12.2", fill: "", ink: IconPalette.blue },
-        ],
-    };
+    out property <IconData> active-downloads: { asset: @image-url("../../../assets/glyphs/active-downloads.png"), uses-asset: true };
     // Warning triangle (Failed). Dot keeps the legacy fill-and-stroke.
-    out property <IconData> failed: {
-        stroke: "",
-        fill: "",
-        parts: [{
-            stroke: "M 12 3.8 L 21 19.6 H 3 Z M 12 9.5 V 14 M 11.1 16.3 a 0.95 0.95 0 1 0 1.9 0 a 0.95 0.95 0 1 0 -1.9 0",
-            fill: "M 11.1 16.3 a 0.95 0.95 0 1 0 1.9 0 a 0.95 0.95 0 1 0 -1.9 0",
-            ink: IconPalette.red,
-        }],
-    };
+    out property <IconData> failed: { asset: @image-url("../../../assets/glyphs/failed.png"), uses-asset: true };
     // Page with lines (Documents). Page blue, rules cyan.
-    out property <IconData> documents: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 6.5 3.5 H 13 L 18 8.5 V 20.5 H 6.5 Z M 13 3.5 V 8.5 H 18", fill: "", ink: IconPalette.blue },
-            { stroke: "M 9 12 H 15.5 M 9 15.2 H 15.5 M 9 18.4 H 12.5", fill: "", ink: IconPalette.cyan },
-        ],
-    };
+    out property <IconData> documents: { asset: @image-url("../../../assets/glyphs/documents.png"), uses-asset: true };
     // Beamed notes (Music).
-    out property <IconData> music: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 6.1 16.8 a 2.1 1.6 0 1 0 4.2 0 a 2.1 1.6 0 1 0 -4.2 0 M 10.3 16.8 V 6 M 14.2 15.4 a 2.1 1.6 0 1 0 4.2 0 a 2.1 1.6 0 1 0 -4.2 0 M 18.4 15.4 V 4.4 M 10.3 6 L 18.4 4.4 M 10.3 8.5 L 18.4 6.9", fill: "", ink: IconPalette.pink }],
-    };
+    out property <IconData> music: { asset: @image-url("../../../assets/glyphs/music.png"), uses-asset: true };
     // Film frame (Videos). Frame violet, perforations cyan.
-    out property <IconData> videos: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4.5 6.5 H 19.5 V 17.5 H 4.5 Z M 8 6.5 V 17.5 M 16 6.5 V 17.5", fill: "", ink: IconPalette.violet },
-            { stroke: "M 4.5 10 H 8 M 4.5 14 H 8 M 16 10 H 19.5 M 16 14 H 19.5", fill: "", ink: IconPalette.cyan },
-        ],
-    };
+    out property <IconData> videos: { asset: @image-url("../../../assets/glyphs/videos.png"), uses-asset: true };
     // Frame, peak, and sun (Images). Frame orange, sun cyan.
-    out property <IconData> images: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4 5.5 H 20 V 18.5 H 4 Z M 4 15.2 L 8.8 11.2 L 12.2 13.8 L 16 10.2 L 20 15.2", fill: "", ink: IconPalette.orange },
-            { stroke: "M 15.2 8.4 a 1.2 1.2 0 1 0 2.4 0 a 1.2 1.2 0 1 0 -2.4 0", fill: "", ink: IconPalette.cyan },
-        ],
-    };
+    out property <IconData> images: { asset: @image-url("../../../assets/glyphs/images.png"), uses-asset: true };
     // Closed box (Archives).
-    out property <IconData> archives: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 12 5 L 19.5 8.5 L 19.5 16 L 12 19.5 L 4.5 16 L 4.5 8.5 Z M 4.5 8.5 L 12 12 L 19.5 8.5 M 12 12 V 19.5", fill: "", ink: IconPalette.orange }],
-    };
+    out property <IconData> archives: { asset: @image-url("../../../assets/glyphs/archives.png"), uses-asset: true };
     // Application window (Programs). Frame blue, prompt green.
-    out property <IconData> programs: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4.5 5.5 H 19.5 V 18.5 H 4.5 Z M 4.5 9 H 19.5", fill: "", ink: IconPalette.blue },
-            { stroke: "M 7.5 12.2 L 10.2 14.2 L 7.5 16.2 M 12 16.2 H 16", fill: "", ink: IconPalette.green },
-        ],
-    };
+    out property <IconData> programs: { asset: @image-url("../../../assets/glyphs/programs.png"), uses-asset: true };
     // Disc with a hole (Disk images). Disc cyan, hole blue.
-    out property <IconData> disk-images: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4 12 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0", fill: "", ink: IconPalette.cyan },
-            { stroke: "M 10 12 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0", fill: "", ink: IconPalette.blue },
-        ],
-    };
+    out property <IconData> disk-images: { asset: @image-url("../../../assets/glyphs/disk-images.png"), uses-asset: true };
     // Dotted circle (Other). Ring violet, dots cyan (fill and stroke, as legacy did).
-    out property <IconData> other: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 3.5 12 a 8.5 8.5 0 1 0 17 0 a 8.5 8.5 0 1 0 -17 0", fill: "", ink: IconPalette.violet },
-            {
-                stroke: "M 7.2 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 11 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 14.8 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0",
-                fill: "M 7.2 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 11 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 14.8 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0",
-                ink: IconPalette.cyan,
-            },
-        ],
-    };
+    out property <IconData> other: { asset: @image-url("../../../assets/glyphs/other.png"), uses-asset: true };
     // Tiles inside a circle (All categories). Ring cyan, tiles blue.
-    out property <IconData> all-categories: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 3.2 12 a 8.8 8.8 0 1 0 17.6 0 a 8.8 8.8 0 1 0 -17.6 0", fill: "", ink: IconPalette.cyan },
-            { stroke: "M 8.2 8.2 H 11.2 V 11.2 H 8.2 Z M 12.8 8.2 H 15.8 V 11.2 H 12.8 Z M 8.2 12.8 H 11.2 V 15.8 H 8.2 Z M 12.8 12.8 H 15.8 V 15.8 H 12.8 Z", fill: "", ink: IconPalette.blue },
-        ],
-    };
+    out property <IconData> all-categories: { asset: @image-url("../../../assets/glyphs/all-categories.png"), uses-asset: true };
     // Tag (custom category fallback). Tag pink, hole in ink so it stays readable.
-    out property <IconData> custom-category: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4.8 12 L 12 4.5 H 19.5 V 12 L 12 19.5 Z", fill: "", ink: IconPalette.pink },
-            { stroke: "M 15.5 8.2 a 1.15 1.15 0 1 0 2.3 0 a 1.15 1.15 0 1 0 -2.3 0", fill: "", ink: IconPalette.ink },
-        ],
-    };
+    out property <IconData> custom-category: { asset: @image-url("../../../assets/glyphs/custom-category.png"), uses-asset: true };
         // The Chrome mark: three filled segments around a blue hub with a
     // white ring, drawn from the logo's own geometry (each segment's
     // chord is tangent to the hub circle). Fill-only parts, palette inks.
-    out property <IconData> chrome: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "", fill: "M 14.33 20.69 A 9 9 0 0 1 5.64 5.64 L 8.65 13.31 A 3.6 3.6 0 0 0 15.56 12.54 Z", ink: IconPalette.green },
-            { stroke: "", fill: "M 18.36 5.64 A 9 9 0 0 1 9.67 20.69 L 14.81 14.24 A 3.6 3.6 0 0 0 10.69 8.65 Z", ink: IconPalette.amber },
-            { stroke: "", fill: "M 3.31 9.67 A 9 9 0 0 1 20.69 9.67 L 12.54 8.44 A 3.6 3.6 0 0 0 9.76 14.81 Z", ink: IconPalette.red },
-            { stroke: "", fill: "M 7.30 12.00 a 4.7 4.7 0 1 0 9.40 0 a 4.7 4.7 0 1 0 -9.40 0 Z", ink: IconPalette.paper },
-            { stroke: "", fill: "M 8.40 12.00 a 3.6 3.6 0 1 0 7.20 0 a 3.6 3.6 0 1 0 -7.20 0 Z", ink: IconPalette.blue },
-        ],
-    };
+    out property <IconData> chrome: { asset: @image-url("../../../assets/glyphs/chrome.png"), uses-asset: true };
         // The Firefox mark: the orange fox wrapped around a blue globe with
     // a violet shade and a cyan light, drawn from the logo's own shapes.
     // Fill-only parts, palette inks.
-    out property <IconData> firefox: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "", fill: "M 5.00 12.80 a 7.4 7.4 0 1 0 14.80 0 a 7.4 7.4 0 1 0 -14.80 0 Z", ink: IconPalette.blue },
-            { stroke: "", fill: "M 12.39 20.20 A 7.4 7.4 0 0 0 19.78 13.40 A 5.2 5.2 0 0 0 12.39 20.20 Z", ink: IconPalette.violet },
-            { stroke: "", fill: "M 7.10 8.60 a 1.9 1.9 0 1 0 3.80 0 a 1.9 1.9 0 1 0 -3.80 0 Z", ink: IconPalette.cyan },
-            { stroke: "", fill: "M 18.05 2.55 C 19.0 4.8 19.15 7.2 18.55 9.9 C 18.75 10.6 18.4 11.2 17.91 11.32 A 5.7 5.7 0 1 0 9.99 17.97 C 12.6 19.2 16.2 19.6 18.9 16.7 C 16.8 20.6 13.4 21.6 9.9 21.1 C 6.9 20.6 4.6 19.3 3.6 16.9 C 2.7 14.6 2.75 12.0 3.3 10.3 C 3.15 10.0 3.0 9.8 2.95 9.6 C 3.9 6.9 6.4 4.9 9.6 3.9 C 12.6 3.1 15.2 2.95 16.9 3.35 C 17.5 3.5 17.85 3.1 18.05 2.55 Z", ink: IconPalette.orange },
-        ],
-    };
+    out property <IconData> firefox: { asset: @image-url("../../../assets/glyphs/firefox.png"), uses-asset: true };
 
     // Colored variants of baseline slots UDM borrows. Baseline entries above
     // stay as they are. Finished and Completed share udm-check.
     // close is not on an in-scope 0.3.1 surface (sidebar, toolbar, browser
     // group, chevron), so there is no udm-close.
-    out property <IconData> udm-sliders: {
-        stroke: "",
-        fill: "",
-        parts: [
-            { stroke: "M 4 7 h 16 M 4 12 h 16 M 4 17 h 16", fill: "", ink: IconPalette.blue },
-            {
-                stroke: "M 12.8 7 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0 M 6.8 12 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0 M 10.8 17 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0",
-                fill: "M 12.8 7 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0 M 6.8 12 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0 M 10.8 17 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0",
-                ink: IconPalette.cyan,
-            },
-        ],
-    };
-    out property <IconData> udm-info: {
-        stroke: "",
-        fill: "",
-        parts: [{
-            stroke: "M 3 12 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0 M 12 11 v 5.5 M 11 7.8 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0",
-            fill: "M 11 7.8 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0",
-            ink: IconPalette.blue,
-        }],
-    };
-    out property <IconData> udm-check: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 5 12.5 l 4.5 4.5 L 19 7.5", fill: "", ink: IconPalette.green }],
-    };
-    out property <IconData> udm-refresh: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 19.5 12 a 7.5 7.5 0 1 1 -2.2 -5.3 M 19.5 4 v 3.5 h -3.5", fill: "", ink: IconPalette.cyan }],
-    };
-    out property <IconData> udm-chevron-right: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 9.5 5.5 L 16 12 L 9.5 18.5", fill: "", ink: IconPalette.blue }],
-    };
-    out property <IconData> udm-plus: {
-        stroke: "",
-        fill: "",
-        parts: [{ stroke: "M 12 5 v 14 M 5 12 h 14", fill: "", ink: IconPalette.blue }],
-    };
+    out property <IconData> udm-sliders: { asset: @image-url("../../../assets/glyphs/udm-sliders.png"), uses-asset: true };
+    out property <IconData> udm-info: { asset: @image-url("../../../assets/glyphs/udm-info.png"), uses-asset: true };
+    out property <IconData> udm-check: { asset: @image-url("../../../assets/glyphs/udm-check.png"), uses-asset: true };
+    out property <IconData> udm-refresh: { asset: @image-url("../../../assets/glyphs/udm-refresh.png"), uses-asset: true };
+    out property <IconData> udm-chevron-right: { asset: @image-url("../../../assets/glyphs/udm-chevron-right.png"), uses-asset: true };
+    out property <IconData> udm-plus: { asset: @image-url("../../../assets/glyphs/udm-plus.png"), uses-asset: true };
 }
 
 // Legacy icons (parts empty) draw the stroke in `color`, then the optional
@@ -386,7 +189,7 @@ export component Icon {
     height: 18px;
     opacity: root.enabled ? 1.0 : 0.45;
 
-    if root.icon.parts.length == 0: Path {
+    if !root.icon.uses-asset && root.icon.parts.length == 0: Path {
         width: 100%;
         height: 100%;
         viewbox-width: 24;
@@ -397,7 +200,7 @@ export component Icon {
         stroke-line-join: round;
         commands: root.icon.stroke;
     }
-    if root.icon.parts.length == 0 && root.icon.fill != "": Path {
+    if !root.icon.uses-asset && root.icon.parts.length == 0 && root.icon.fill != "": Path {
         width: 100%;
         height: 100%;
         viewbox-width: 24;
@@ -409,6 +212,10 @@ export component Icon {
         commands: root.icon.fill;
     }
 
+    if root.icon.uses-asset: Image {
+        width: 100%; height: 100%;
+        source: root.icon.asset; image-fit: contain;
+    }
     for part in root.icon.parts: Rectangle {
         x: 0px;
         y: 0px;
