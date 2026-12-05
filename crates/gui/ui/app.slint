@@ -623,6 +623,7 @@ export component AppWindow inherits Window {
     in property <string> set-firefox-last-connected;
     in property <bool> set-chrome-broken: false;
     in property <bool> set-firefox-broken: false;
+    in property <bool> set-firefox-outdated: false;
     in-out property <bool> set-chrome-guide-visible: false;
     in-out property <bool> set-firefox-guide-visible: false;
     in property <bool> set-browser-hint-visible: false;
@@ -660,6 +661,7 @@ export component AppWindow inherits Window {
     callback batch-requested;
     callback set-browser-toggled(string, bool);
     callback set-browser-hint-dismissed;
+    callback set-firefox-update-clicked;
     callback update-check-clicked;
     callback update-apply-clicked;
     callback open-data-dir;
@@ -1223,11 +1225,13 @@ export component AppWindow inherits Window {
                             firefox-last-connected: root.set-firefox-last-connected;
                             chrome-broken: root.set-chrome-broken;
                             firefox-broken: root.set-firefox-broken;
+                            firefox-outdated: root.set-firefox-outdated;
                             chrome-guide-visible <=> root.set-chrome-guide-visible;
                             firefox-guide-visible <=> root.set-firefox-guide-visible;
                             browser-hint-visible: root.set-browser-hint-visible;
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }
+                            firefox-update-clicked => { root.set-firefox-update-clicked(); }
                         }
                         AboutView {
                             width: 100%;

@@ -204,6 +204,10 @@ pub struct Gui {
     pub update_offered: Arc<std::sync::Mutex<Option<String>>>,
     /// Single-flight guard for the download+install worker.
     pub update_apply_running: Arc<AtomicBool>,
+    /// The last manual check failed. Shared with the check worker (the GUI
+    /// handle is not `Send`); the popover's error state reads it. The
+    /// automatic path stays silent by design and never writes it.
+    pub update_check_failed: Arc<AtomicBool>,
     /// CATEGORIES sidebar rows: All, each effective rule, Finished, Unfinished.
     pub category_nav: Rc<VecModel<CategoryNav>>,
     /// Settings category-editor rows: one per effective rule, in rule order.
@@ -372,6 +376,7 @@ pub fn setup(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
+        update_check_failed: Arc::new(AtomicBool::new(false)),
         category_nav: category_nav.clone(),
         category_rules: category_rules.clone(),
         category_cache: RefCell::new(CategoryCache::new()),
@@ -843,6 +848,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_set_browser_hint_dismissed(move || dismiss_browser_hint(&g));
     let g = gui.clone();
+    ui.on_set_firefox_update_clicked(move || open_firefox_extension_update(&g));
+    let g = gui.clone();
     ui.on_update_check_clicked(move || start_update_check(&g));
     let g = gui.clone();
     ui.on_update_apply_clicked(move || apply_update(&g));
@@ -1196,7 +1203,36 @@ fn open_popup(g: &Rc<Gui>) {
         pop.on_open_main(move || {
             if let Some(g) = gw.upgrade() {
                 close_popup(&g);
+                // The primary button lands on the downloads view even when
+                // the gear last left the window on Settings.
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.set_view(0);
+                }
                 show_main_window(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_settings(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+                if let Some(ui) = g.ui.upgrade() {
+                    ui.set_view(2);
+                }
+                show_main_window(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_update_clicked(move || {
+            if let Some(g) = gw.upgrade() {
+                // Same routing as the Settings buttons: a held offer
+                // applies, anything else runs the manual check. Both
+                // calls own their single-flight guards and worker threads.
+                let offered = g.update_offered.lock().ok().and_then(|s| s.clone()).is_some();
+                if offered {
+                    apply_update(&g);
+                } else {
+                    start_update_check(&g);
+                }
             }
         });
         let gw = Rc::downgrade(g);
@@ -1269,6 +1305,60 @@ fn close_popup(g: &Rc<Gui>) {
     *g.popup_anchor.borrow_mut() = None;
 }
 
+/// The popover update button's state, derived from the same session
+/// facts the Settings updater surface reads. Busy wins over a held
+/// offer (a check or apply is in flight), the offer wins over a stale
+/// failure.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PopupUpdate {
+    Idle,
+    Checking,
+    Available(String),
+    Failed,
+}
+
+pub(crate) fn popup_update_state(
+    check_running: bool,
+    apply_running: bool,
+    offered: Option<String>,
+    check_failed: bool,
+) -> PopupUpdate {
+    if check_running || apply_running {
+        PopupUpdate::Checking
+    } else if let Some(version) = offered {
+        PopupUpdate::Available(version)
+    } else if check_failed {
+        PopupUpdate::Failed
+    } else {
+        PopupUpdate::Idle
+    }
+}
+
+/// Label and enablement for the popover update button. Clicking routes
+/// to the same calls Settings uses: check when idle/failed, apply when
+/// an offer is held; the checking state is disabled.
+pub(crate) fn popup_update_label(vi: bool, state: &PopupUpdate) -> (String, bool) {
+    match state {
+        PopupUpdate::Idle => (if vi { "Cập nhật" } else { "Update" }.to_string(), true),
+        PopupUpdate::Checking => (
+            if vi { "Đang kiểm tra..." } else { "Checking..." }.to_string(),
+            false,
+        ),
+        PopupUpdate::Available(version) => (
+            if vi {
+                format!("Cập nhật {version}")
+            } else {
+                format!("Update {version}")
+            },
+            true,
+        ),
+        PopupUpdate::Failed => (
+            if vi { "Kiểm tra lỗi" } else { "Check failed" }.to_string(),
+            true,
+        ),
+    }
+}
+
 /// Rebuild the popup model from the shared snapshot. Runs only while the
 /// popup is open, inside the existing 150 ms poll - no separate timer,
 /// no extra engine queries beyond the totals the status bar already
@@ -1284,20 +1374,15 @@ fn refresh_popup(g: &Rc<Gui>) {
         return;
     };
     pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
-    let held = g
-        .update_offered
-        .lock()
-        .map(|s| s.is_some())
-        .unwrap_or(false);
-    pop.set_update_text(SharedString::from(if held {
-        if vi {
-            "Có bản cập nhật mới"
-        } else {
-            "Update available"
-        }
-    } else {
-        ""
-    }));
+    let update = popup_update_state(
+        g.update_check_running.load(Ordering::SeqCst),
+        g.update_apply_running.load(Ordering::SeqCst),
+        g.update_offered.lock().ok().and_then(|s| s.clone()),
+        g.update_check_failed.load(Ordering::SeqCst),
+    );
+    let (label, enabled) = popup_update_label(vi, &update);
+    pop.set_update_label(SharedString::from(label));
+    pop.set_update_enabled(enabled);
     pop.set_quit_label(SharedString::from(if vi { "Thoát" } else { "Quit" }));
     pop.set_pause_label(SharedString::from(if vi {
         "Tạm dừng"
@@ -1315,6 +1400,11 @@ fn refresh_popup(g: &Rc<Gui>) {
         "Open folder"
     }));
     pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
+    pop.set_settings_label(SharedString::from(if vi {
+        "Cài đặt"
+    } else {
+        "Settings"
+    }));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -3489,6 +3579,23 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                 ui.set_set_firefox_status(tier);
                 ui.set_set_firefox_last_connected(SharedString::from(last_text));
                 ui.set_set_firefox_broken(state.broken);
+                let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
+                let reported = g
+                    .handoff
+                    .borrow()
+                    .as_ref()
+                    .and_then(|c| c.reported_ext_version(&caller));
+                let bundled = g
+                    .paths
+                    .exe_dir
+                    .as_deref()
+                    .and_then(usagi::handoff::bundled_extension_version);
+                let freshness = crate::browser::extension_freshness(
+                    reported.as_deref(),
+                    bundled.as_deref(),
+                    tier == 3,
+                );
+                ui.set_set_firefox_outdated(freshness == crate::browser::ExtFreshness::Outdated);
             }
         }
     }
@@ -3509,6 +3616,30 @@ fn poll_browser_rows(g: &Rc<Gui>) {
     *at = Instant::now();
     drop(at);
     refresh_browser_rows(g);
+}
+
+/// The one-click guided Firefox extension update (tray package unit 3):
+/// open Firefox at about:debugging and reveal the bundled zip in Explorer.
+/// The row flips to current once the new extension pairs and reports its
+/// version; poll_browser_rows re-reads that every 2 s while Settings is open.
+fn open_firefox_extension_update(g: &Rc<Gui>) {
+    let Some(exe_dir) = g.paths.exe_dir.clone() else {
+        toast(g, "cannot locate the install directory".into(), true);
+        return;
+    };
+    let Some(version) = usagi::handoff::bundled_extension_version(&exe_dir) else {
+        toast(g, "cannot read the bundled extension version".into(), true);
+        return;
+    };
+    match crate::browser::open_firefox_update(&exe_dir, &version) {
+        Ok(()) => toast(
+            g,
+            "Firefox opened at about:debugging - load the highlighted zip via Load Temporary Add-on"
+                .into(),
+            false,
+        ),
+        Err(e) => toast(g, e, true),
+    }
 }
 
 /// The toggle handler (item 1), an immediate callback like
@@ -3727,15 +3858,18 @@ fn start_update_check(g: &Rc<Gui>) {
     if let Ok(mut slot) = g.update_offered.lock() {
         *slot = None;
     }
+    g.update_check_failed.store(false, Ordering::SeqCst);
     ui.set_update_check_busy(true);
     ui.set_update_available(false);
     ui.set_update_result(SharedString::default());
     let weak = g.ui.clone();
     let running = g.update_check_running.clone();
     let offered = g.update_offered.clone();
+    let failed = g.update_check_failed.clone();
     std::thread::spawn(move || {
         let outcome = run_check_blocking(&layout);
         let _ = slint::invoke_from_event_loop(move || {
+            failed.store(outcome.kind == CheckKind::Failed, Ordering::SeqCst);
             if let Ok(mut slot) = offered.lock() {
                 *slot = offer_after_manual(outcome.kind, outcome.version.clone());
             }
@@ -4413,6 +4547,7 @@ pub(crate) fn gui_for_test_with_ui(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
+        update_check_failed: Arc::new(AtomicBool::new(false)),
         category_nav,
         category_rules,
         category_cache: RefCell::new(CategoryCache::new()),
@@ -5545,6 +5680,151 @@ mod a1_render_tests {
             resumed(&via_shared),
             "menu Resume all and the tray/bulk path agree"
         );
+    }
+
+    #[test]
+    fn tray_popover_gear_opens_settings_and_open_main_lands_on_downloads() {
+        let f = fixture();
+        let g = &f.g;
+        let ui = &f.ui;
+
+        open_popup(g);
+        assert!(*g.popup_open.borrow());
+        {
+            let borrowed = g.popup.borrow();
+            let pop = borrowed.as_ref().unwrap();
+            assert_eq!(pop.get_settings_label(), "Settings");
+            ui.set_language_index(1);
+            refresh_popup(g);
+            assert_eq!(pop.get_settings_label(), "Cài đặt");
+            ui.set_language_index(0);
+
+            // The gear fires open-settings, not open-main: the window shows
+            // on the Settings view and the popover closes.
+            ui.set_view(3);
+            pop.invoke_open_settings();
+        }
+        assert!(!*g.popup_open.borrow());
+        assert_eq!(ui.get_view(), 2);
+        assert!(ui.window().is_visible());
+
+        // "Mở UDM" lands on the downloads view even when the gear last left
+        // the window on Settings, and closes the popover too.
+        open_popup(g);
+        assert!(*g.popup_open.borrow());
+        {
+            let borrowed = g.popup.borrow();
+            borrowed.as_ref().unwrap().invoke_open_main();
+        }
+        assert!(!*g.popup_open.borrow());
+        assert_eq!(ui.get_view(), 0);
+        assert!(ui.window().is_visible());
+    }
+
+    #[test]
+    fn tray_popover_update_button_follows_the_session_updater_facts() {
+        use std::sync::atomic::Ordering;
+        let f = fixture();
+        let g = &f.g;
+        open_popup(g);
+        let borrowed = g.popup.borrow();
+        let pop = borrowed.as_ref().unwrap();
+
+        // Idle: the check label, enabled.
+        assert_eq!(pop.get_update_label(), "Update");
+        assert!(pop.get_update_enabled());
+
+        // A held offer names the version and stays enabled (apply).
+        *g.update_offered.lock().unwrap() = Some("0.6.0".into());
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Update 0.6.0");
+        assert!(pop.get_update_enabled());
+
+        // A check in flight disables the button with the checking label,
+        // even while an offer is held.
+        g.update_check_running.store(true, Ordering::SeqCst);
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Checking...");
+        assert!(!pop.get_update_enabled());
+        g.update_check_running.store(false, Ordering::SeqCst);
+
+        // A failed manual check shows the short error label, enabled so a
+        // click retries the check.
+        *g.update_offered.lock().unwrap() = None;
+        g.update_check_failed.store(true, Ordering::SeqCst);
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Check failed");
+        assert!(pop.get_update_enabled());
+
+        // Vietnamese labels follow the language index.
+        f.ui.set_language_index(1);
+        refresh_popup(g);
+        assert_eq!(pop.get_update_label(), "Kiểm tra lỗi");
+        f.ui.set_language_index(0);
+
+        // The click reaches the updater entry points: the fixture has no
+        // install layout, so the check path toasts the layout error and
+        // starts no worker.
+        pop.invoke_update_clicked();
+        assert_eq!(
+            f.ui.get_toast(),
+            "cannot locate the install directory"
+        );
+        assert!(!g.update_check_running.load(Ordering::SeqCst));
+        assert!(!g.update_apply_running.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn firefox_row_flips_outdated_until_the_new_extension_reports() {
+        let f = fixture();
+        let g = &f.g;
+
+        // The fixture installs only the menu/find wirings; drive the real
+        // Slint callback through the same handler setup() uses.
+        let gc = g.clone();
+        f.ui
+            .on_set_firefox_update_clicked(move || open_firefox_extension_update(&gc));
+
+        // The fixture's exe_dir is its data dir; with no staged manifest
+        // the update action toasts and spawns nothing.
+        f.ui.invoke_set_firefox_update_clicked();
+        assert_eq!(f.ui.get_toast(), "cannot read the bundled extension version");
+
+        // Stage a bundled Firefox manifest in the fake install tree.
+        let exe_dir = g.paths.exe_dir.clone().expect("fixture exe_dir");
+        let ff = exe_dir.join("extension").join("firefox");
+        std::fs::create_dir_all(&ff).unwrap();
+        std::fs::write(ff.join("manifest.json"), r#"{"version":"0.6.0"}"#).unwrap();
+
+        let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
+        let coordinator = Arc::new(
+            usagi::handoff::Coordinator::open(
+                Box::new(usagi::handoff::MemoryStore::new()),
+                Arc::new(usagi::handoff::EngineAdapter::new(f.engine.clone())),
+                Arc::new(usagi::handoff::SystemClock),
+                usagi::handoff::CoordinatorConfig {
+                    lease: Duration::from_secs(60),
+                    allowed_callers: vec![caller.clone()],
+                    require_decision: false,
+                },
+            )
+            .unwrap(),
+        );
+        *g.handoff.borrow_mut() = Some(coordinator.clone());
+
+        // No report and no journal row: unknown, not outdated.
+        refresh_browser_rows(g);
+        assert!(!f.ui.get_set_firefox_outdated());
+
+        // A reported older version flips the row to the update action.
+        coordinator.note_ext_version(&caller, "0.5.1");
+        refresh_browser_rows(g);
+        assert!(f.ui.get_set_firefox_outdated());
+
+        // The new extension reports the bundled version: row flips current.
+        coordinator.note_ext_version(&caller, "0.6.0");
+        refresh_browser_rows(g);
+        assert!(!f.ui.get_set_firefox_outdated());
     }
 
     #[test]
