@@ -1211,6 +1211,7 @@ impl Coordinator {
     /// Record the extension version a paired caller reported on the wire.
     /// Presentation state only: no record, journal write, or task effect.
     pub fn note_ext_version(&self, caller: &str, version: &str) {
+        tracing::debug!(caller, version, "handoff: extension version reported");
         let mut inner = self.inner.lock().expect("handoff lock poisoned");
         inner.ext_versions.insert(caller.to_string(), version.to_string());
     }
