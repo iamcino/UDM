@@ -1,6 +1,6 @@
 # Private agent workspace - start here
 
-Current state (2026-12-05, main `79c05d3`): **UDM 0.5.0** is released on
+Current state (2026-12-05, 0.5.0 release base `79c05d3`): **UDM 0.5.0** is released on
 GitHub (`iamcino/udm`) and GitLab (`cino-group/udm`). Windows binaries are
 `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe`. Per-user data is
 `%LOCALAPPDATA%\UDM` (a lowercase `udm` store is renamed on first start).
