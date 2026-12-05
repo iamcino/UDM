@@ -45,6 +45,7 @@ fn main() {
              slint-compile (or run packaging/regenerate-slint.sh)"
         );
         println!("cargo:rerun-if-changed=src/slint_generated.rs");
+        verify_slint_generated_fresh(&generated);
         println!(
             "cargo:rustc-env=SLINT_INCLUDE_GENERATED={}",
             generated.display()
@@ -64,6 +65,103 @@ fn main() {
             _ => println!("cargo:rustc-link-arg=-Wl,--stack,8388608"),
         }
         embed_windows_resources();
+    }
+}
+
+
+/// Regen-at-merge discipline (Cino 2026-12-05): branches commit .slint
+/// sources only; src/slint_generated.rs is regenerated once at merge.
+/// This check runs only in the no-compile mode that consumes the checked-in
+/// file: a stale generated file fails the build instead of silently
+/// shipping an old UI. Hash: FNV-1a 64 over ui/, vendor/cino-ui/ and
+/// assets/ inputs (sorted relative paths, text files newline-normalized),
+/// stamped into the generated file header by the regenerate scripts.
+#[cfg(not(feature = "slint-compile"))]
+fn verify_slint_generated_fresh(generated: &std::path::Path) {
+    let manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let head = std::fs::read_to_string(generated)
+        .expect("src/slint_generated.rs must be readable")
+        .lines()
+        .take(4)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let stamp = head
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("// slint-inputs-fnv1a64:"))
+        .map(|v| v.trim().to_string());
+    let stamp = match stamp {
+        Some(v) => v,
+        None => panic!(
+            "src/slint_generated.rs has no slint-inputs stamp: run packaging/regenerate-slint.ps1 (or .sh) and commit the result"
+        ),
+    };
+    let actual = slint_inputs_hash(&manifest);
+    assert_eq!(
+        actual, stamp,
+        "src/slint_generated.rs is stale against the .slint sources: run packaging/regenerate-slint.ps1 (or .sh) and commit the result"
+    );
+}
+
+#[cfg(not(feature = "slint-compile"))]
+fn slint_inputs_hash(manifest: &std::path::Path) -> String {
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for dir in ["ui", "vendor/cino-ui", "assets"] {
+        collect_files(&manifest.join(dir), manifest, &mut files);
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut h: u64 = 14695981039346656037;
+    let feed = |bytes: &[u8], h: &mut u64| {
+        for &b in bytes {
+            *h = (*h ^ u64::from(b)).wrapping_mul(1099511628211);
+        }
+    };
+    for (rel, full) in &files {
+        feed(rel.as_bytes(), &mut h);
+        feed(&[0], &mut h);
+        let mut data = std::fs::read(full).expect("slint input must be readable");
+        // Any UTF-8-decodable input is text for hashing purposes: a CRLF
+        // checkout must hash identically to an LF checkout, including
+        // extensionless text files (LICENSE) and checksum lists.
+        let is_text = std::str::from_utf8(&data).is_ok();
+        if is_text {
+            let mut out = Vec::with_capacity(data.len());
+            let mut i = 0;
+            while i < data.len() {
+                if data[i] == b'\r' && i + 1 < data.len() && data[i + 1] == b'\n' {
+                    out.push(b'\n');
+                    i += 2;
+                } else {
+                    out.push(data[i]);
+                    i += 1;
+                }
+            }
+            data = out;
+        }
+        feed(&data, &mut h);
+        feed(&[0], &mut h);
+    }
+    format!("{h:016x}")
+}
+
+#[cfg(not(feature = "slint-compile"))]
+fn collect_files(dir: &std::path::Path, root: &std::path::Path, out: &mut Vec<(String, std::path::PathBuf)>) {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()))
+        .map(|e| e.expect("dir entry"))
+        .collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let p = e.path();
+        if p.is_dir() {
+            collect_files(&p, root, out);
+        } else {
+            let rel = p
+                .strip_prefix(root)
+                .expect("input under crate root")
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push((rel, p));
+        }
     }
 }
 

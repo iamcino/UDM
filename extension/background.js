@@ -282,6 +282,14 @@ function resumePending() {
     .catch(() => {});
 }
 
+// Our own manifest version, reported to the coordinator so the app can
+// detect a stale extension after an update. Guarded: the test fake has no
+// getManifest, and a build without a version simply does not report.
+const EXT_VERSION =
+  api.runtime && typeof api.runtime.getManifest === "function"
+    ? (api.runtime.getManifest() || {}).version
+    : undefined;
+
 const client = H.createHandoffClient(
   () => {
     try {
@@ -290,9 +298,14 @@ const client = H.createHandoffClient(
       return null;
     }
   },
-  { onDisconnect: scheduleResume },
+  { onDisconnect: scheduleResume, extVersion: EXT_VERSION },
 );
 const flow = H.createHandoffFlow(client, fx);
+
+// Report once at startup so a freshly installed extension pairs its version
+// even before the first download handoff. The reply is ignored: an older
+// coordinator answers unknown-op, a missing host answers unavailable.
+if (EXT_VERSION) client.hello();
 
 // Guarded: the Firefox test model loads only handoff.js + background.js,
 // so UdmMenus may be absent; the real Firefox script list provides it.

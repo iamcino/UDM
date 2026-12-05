@@ -6,6 +6,7 @@ component TrayButton inherits Rectangle {
     in property <string> label;
     in property <string> icon;
     in property <bool> primary;
+    in property <bool> enabled: true;
     in property <string> description: label;
     accessible-role: button;
     accessible-label: description;
@@ -15,7 +16,7 @@ component TrayButton inherits Rectangle {
     border-radius: 8px;
     border-width: 1px;
     border-color: #ffffff14;
-    background: hit.has-hover ? #24344d : (primary ? #1c3964 : #131822);
+    background: !root.enabled ? #10141d : (hit.has-hover ? #24344d : (primary ? #1c3964 : #131822));
     animate background { duration: 120ms; }
     HorizontalLayout {
         padding-left: 10px; padding-right: 10px; spacing: 7px;
@@ -34,9 +35,9 @@ component TrayButton inherits Rectangle {
                     : Icons.close;
             }
         }
-        if root.label != "": Text { text: root.label; color: #e7edf8; font-size: 12px; vertical-alignment: center; }
+        if root.label != "": Text { text: root.label; color: root.enabled ? #e7edf8 : #5b6b84; font-size: 12px; vertical-alignment: center; }
     }
-    hit := TouchArea { clicked => { root.clicked(); } }
+    hit := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
 export component PopupWindow inherits Window {
@@ -52,13 +53,17 @@ export component PopupWindow inherits Window {
     in property <string> total-text;
     in property <string> more-text;
     in property <string> open-label;
+    in property <string> settings-label;
     in property <string> quit-label;
     in property <string> empty-text;
     in property <string> pause-label;
     in property <string> resume-label;
     in property <string> folder-label;
-    in property <string> update-text;
+    in property <string> update-label;
+    in property <bool> update-enabled;
     callback open-main;
+    callback open-settings;
+    callback update-clicked;
     callback quit;
     callback close-popup;
     callback pause-row(float);
@@ -85,10 +90,9 @@ export component PopupWindow inherits Window {
                         Text { text: "UDM"; color: #f1f5ff; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: #91a2bc; font-size: 11px; overflow: elide; }
                     }
-                    TrayButton { icon: "gear"; description: root.open-label; clicked => { root.open-main(); } }
+                    TrayButton { icon: "gear"; description: root.settings-label; clicked => { root.open-settings(); } }
                     TrayButton { icon: "close"; clicked => { root.close-popup(); } }
                 }
-                if root.update-text != "": Text { text: root.update-text; color: #60a5fa; font-size: 11px; }
                 Flickable {
                     vertical-stretch: 1;
                     content-width: self.width;
@@ -139,6 +143,7 @@ export component PopupWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     TrayButton { horizontal-stretch: 1; label: root.open-label; primary: true; clicked => { root.open-main(); } }
+                    TrayButton { label: root.update-label; enabled: root.update-enabled; clicked => { root.update-clicked(); } }
                     TrayButton { label: root.quit-label; clicked => { root.quit(); } }
                 }
             }

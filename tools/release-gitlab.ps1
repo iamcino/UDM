@@ -262,6 +262,12 @@ try {
     $aliasSidecarName = Split-Path $aliasSidecar -Leaf
     Write-Host "  $aliasSidecarName"
 
+    # Sigstore keyless signature over SHA256SUMS.txt (DEC D1). In CI the identity is
+    # this job's GitLab OIDC token and signing failure stops the release here, before
+    # anything is uploaded. The bundle joins $out, so the upload sweep below carries it.
+    . (Join-Path $PSScriptRoot 'sign-sums.ps1')
+    $sumsSigned = Sign-Sha256Sums -SumsPath (Join-Path $out 'SHA256SUMS.txt')
+
     $notes += "`n`n---`n`nRun ``$setup`` to install for the current user (no administrator rights needed), " +
         "or unzip ``$zip`` and run ``UDM.exe`` (portable: data stays next to the program). Windows 11 x64. " +
         "The browser extension is inside both packages (the extension folder) and also attached below on its own (``$extChrome``, ``$extFirefox``).`n`n" +
@@ -271,7 +277,8 @@ try {
         } else {
             "**This release is not code signed.** Windows SmartScreen may warn the first time. "
         }) +
-        "Check the files against ``SHA256SUMS.txt``.`n"
+        "Check the files against ``SHA256SUMS.txt``." +
+        $(if ($sumsSigned) { " ``SHA256SUMS.txt`` itself is signed with Sigstore (keyless): verify with ``cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json --certificate-oidc-issuer https://gitlab.com --certificate-identity-regexp '^https://gitlab.com/cino-group/udm//' SHA256SUMS.txt``." } else { "" }) + "`n"
     [IO.File]::WriteAllText("$out\release-notes.md", $notes, (New-Object Text.UTF8Encoding $false))
 
     $files = @(Get-ChildItem $out -File | Where-Object Name -ne 'release-notes.md' | ForEach-Object Name)
