@@ -100,6 +100,17 @@ fn dispatch(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
     if req.get("v").and_then(Value::as_u64) != Some(1) {
         return conflict("unsupported wire version");
     }
+    // The reporting extension stamps its manifest version on every request
+    // (0.5.2+). Recording it is presentation state for the Settings browser
+    // row; the shipped 0.5.1 extension sends no such field and stays silent.
+    if let Some(version) = req.get("ext_version").and_then(Value::as_str) {
+        if !version.is_empty() && version.len() <= 64 {
+            coordinator.note_ext_version(caller, version);
+        }
+    }
+    if op == "hello" {
+        return json!({"v": 1, "op": "hello", "status": "ok"});
+    }
     let bool_field = |name: &str| -> bool {
         req.get("confirm")
             .and_then(|c| c.get(name))

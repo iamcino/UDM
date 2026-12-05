@@ -848,6 +848,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_set_browser_hint_dismissed(move || dismiss_browser_hint(&g));
     let g = gui.clone();
+    ui.on_set_firefox_update_clicked(move || open_firefox_extension_update(&g));
+    let g = gui.clone();
     ui.on_update_check_clicked(move || start_update_check(&g));
     let g = gui.clone();
     ui.on_update_apply_clicked(move || apply_update(&g));
@@ -3577,6 +3579,23 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                 ui.set_set_firefox_status(tier);
                 ui.set_set_firefox_last_connected(SharedString::from(last_text));
                 ui.set_set_firefox_broken(state.broken);
+                let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
+                let reported = g
+                    .handoff
+                    .borrow()
+                    .as_ref()
+                    .and_then(|c| c.reported_ext_version(&caller));
+                let bundled = g
+                    .paths
+                    .exe_dir
+                    .as_deref()
+                    .and_then(usagi::handoff::bundled_extension_version);
+                let freshness = crate::browser::extension_freshness(
+                    reported.as_deref(),
+                    bundled.as_deref(),
+                    tier == 3,
+                );
+                ui.set_set_firefox_outdated(freshness == crate::browser::ExtFreshness::Outdated);
             }
         }
     }
@@ -3597,6 +3616,30 @@ fn poll_browser_rows(g: &Rc<Gui>) {
     *at = Instant::now();
     drop(at);
     refresh_browser_rows(g);
+}
+
+/// The one-click guided Firefox extension update (tray package unit 3):
+/// open Firefox at about:debugging and reveal the bundled zip in Explorer.
+/// The row flips to current once the new extension pairs and reports its
+/// version; poll_browser_rows re-reads that every 2 s while Settings is open.
+fn open_firefox_extension_update(g: &Rc<Gui>) {
+    let Some(exe_dir) = g.paths.exe_dir.clone() else {
+        toast(g, "cannot locate the install directory".into(), true);
+        return;
+    };
+    let Some(version) = usagi::handoff::bundled_extension_version(&exe_dir) else {
+        toast(g, "cannot read the bundled extension version".into(), true);
+        return;
+    };
+    match crate::browser::open_firefox_update(&exe_dir, &version) {
+        Ok(()) => toast(
+            g,
+            "Firefox opened at about:debugging - load the highlighted zip via Load Temporary Add-on"
+                .into(),
+            false,
+        ),
+        Err(e) => toast(g, e, true),
+    }
 }
 
 /// The toggle handler (item 1), an immediate callback like
@@ -5729,6 +5772,59 @@ mod a1_render_tests {
         );
         assert!(!g.update_check_running.load(Ordering::SeqCst));
         assert!(!g.update_apply_running.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn firefox_row_flips_outdated_until_the_new_extension_reports() {
+        let f = fixture();
+        let g = &f.g;
+
+        // The fixture installs only the menu/find wirings; drive the real
+        // Slint callback through the same handler setup() uses.
+        let gc = g.clone();
+        f.ui
+            .on_set_firefox_update_clicked(move || open_firefox_extension_update(&gc));
+
+        // The fixture's exe_dir is its data dir; with no staged manifest
+        // the update action toasts and spawns nothing.
+        f.ui.invoke_set_firefox_update_clicked();
+        assert_eq!(f.ui.get_toast(), "cannot read the bundled extension version");
+
+        // Stage a bundled Firefox manifest in the fake install tree.
+        let exe_dir = g.paths.exe_dir.clone().expect("fixture exe_dir");
+        let ff = exe_dir.join("extension").join("firefox");
+        std::fs::create_dir_all(&ff).unwrap();
+        std::fs::write(ff.join("manifest.json"), r#"{"version":"0.6.0"}"#).unwrap();
+
+        let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
+        let coordinator = Arc::new(
+            usagi::handoff::Coordinator::open(
+                Box::new(usagi::handoff::MemoryStore::new()),
+                Arc::new(usagi::handoff::EngineAdapter::new(f.engine.clone())),
+                Arc::new(usagi::handoff::SystemClock),
+                usagi::handoff::CoordinatorConfig {
+                    lease: Duration::from_secs(60),
+                    allowed_callers: vec![caller.clone()],
+                    require_decision: false,
+                },
+            )
+            .unwrap(),
+        );
+        *g.handoff.borrow_mut() = Some(coordinator.clone());
+
+        // No report and no journal row: unknown, not outdated.
+        refresh_browser_rows(g);
+        assert!(!f.ui.get_set_firefox_outdated());
+
+        // A reported older version flips the row to the update action.
+        coordinator.note_ext_version(&caller, "0.5.1");
+        refresh_browser_rows(g);
+        assert!(f.ui.get_set_firefox_outdated());
+
+        // The new extension reports the bundled version: row flips current.
+        coordinator.note_ext_version(&caller, "0.6.0");
+        refresh_browser_rows(g);
+        assert!(!f.ui.get_set_firefox_outdated());
     }
 
     #[test]
