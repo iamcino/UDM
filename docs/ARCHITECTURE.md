@@ -3,7 +3,7 @@
 UDM separates download work from presentation. **Usagi**, packaged as
 `usagi` in `crates/core`, owns transfers, task state and persistence. The
 desktop app and CLI are front-ends; the browser host bridges a deliberately
-narrow local handoff protocol. This describes the implementation at `241f550`.
+narrow local handoff protocol. This describes the 0.5.0 implementation.
 
 Read [Engine](ENGINE.md) for transfer safety, [Design](DESIGN.md) for the
 interface, and [Build](BUILD.md) for toolchains and generated UI code.
@@ -12,10 +12,10 @@ interface, and [Build](BUILD.md) for toolchains and generated UI code.
 
 | Component | Responsibility |
 |---|---|
-| `crates/core` — `usagi` | Engine API, queue admission, segment workers, transports, hashes, category routing, redb storage, handoff coordinator and pipe protocol. |
-| `crates/gui` — package `udm-gui`, binary `udm` | Slint window, task/detail views, settings, tray, popup, startup registration and coordinator boot. |
-| `crates/cli` — `udm-cli` | Standalone downloads, probes, imports, task operations, settings and diagnostics. |
-| `crates/host` — `udm-host` | Browser Native Messaging framing, local pipe forwarding and explicit per-user registration commands. |
+| `crates/core` - `usagi` | Engine API, queue admission, segment workers, transports, byte budgets, hashes, category routing, redb storage, handoff coordinator and pipe protocol. |
+| `crates/gui` - package `udm-gui`, binary `UDM` (`UDM.exe`) | Slint window, task/detail views, settings, tray popover, startup registration and coordinator boot. |
+| `crates/cli` - package `udm-cli`, binary `UDM-cli` | Standalone downloads, probes, imports, task operations, queue commands, settings, update commands and diagnostics. |
+| `crates/host` - package `udm-host`, binary `UDM-host` | Browser Native Messaging framing, local pipe forwarding and explicit per-user registration commands. |
 | `extension/` | Chrome/Firefox download interception, exclusions, local options and handoff presentation. |
 | `packaging/` | Windows resources, per-user installer, build/regeneration scripts and verification campaigns. |
 
@@ -24,14 +24,14 @@ The GUI owns an `Arc<Engine>`. The host is a separate process launched by
 the browser, not a service or a second engine instance.
 
 ```text
-Browser extension ── Native Messaging ── udm-host
+Browser extension ── Native Messaging ── UDM-host
                                              │ paired per-user named pipe
                                              ▼
-udm (Slint + tray) ── Engine API       handoff Coordinator
+UDM.exe (Slint + tray) ── Engine API   handoff Coordinator
         │                                    │ EngineAdapter
         └────────────────┬───────────────────┘
                          ▼
-                     Usagi engine ◄── udm-cli (when DB is free)
+                     Usagi engine ◄── UDM-cli (when DB is free)
                          │
             ┌────────────┼─────────────┐
             ▼            ▼             ▼
@@ -101,10 +101,18 @@ task-id counter is a `u64`; neither is JSON.
 | `meta.v1` | String | Settings JSON and the schema marker. |
 | `counters.v1` | String | Next task ID. |
 | `alt_svc.v1` | Origin string | Learned HTTP/3 service, expiry and failure state. |
+| `handoff_markers.v1` | String | Browser transaction id to the engine task id. |
+| `ui_preferences.v1` | String | Column layout and other presentation preferences. The engine does not read them. |
+| `queues.v1` | Queue id (`u64`; key 0 is the directory) | Managed-queue directory and each queue's name, cap and admission flag. |
+| `queue_members.v1` | Task id (`u64`) | Which queue a task belongs to, its order, and why it is held. |
+| `run_ledger.v1` | Intent revision (`u64`; key 0 is the high-water) | Start, stop and retry intents and how far each one got. |
+| `speed_policies.v1` | `"current"` | Optional app, queue and per-file byte budgets. Absent means no budget. |
 
-Opening a v1 database retains its tables and records while upgrading the
-schema marker. A newer unsupported schema is refused. Schema 5 prevents older
-engines from ignoring records they do not understand, including finalize intents; it does not add renamed `.v2` tables.
+Opening an older database keeps its task rows and writes schema marker 5,
+creating the managed-queue tables empty. Managed queues stay off until the
+first queue is created. A schema newer than 5 is refused, so UDM 0.4.0
+cannot open a store this build has upgraded. Keep a backup before upgrading
+if you might go back. Schema 5 does not rename the `.v1` tables.
 
 Progress crosses several boundaries: received bytes, buffered writes, flushed
 coverage and durable coverage are different facts. Before storing a progress
@@ -149,11 +157,13 @@ rows cover different predicates. See [extension details](../extension/README.md)
 
 ## Filesystem and Windows integration
 
-`Paths::discover()` resolves application data to `%LOCALAPPDATA%\udm`, or
+`Paths::discover()` resolves application data to `%LOCALAPPDATA%\UDM`, or
 `data\` beside the executable in portable mode. `UDM_DATA_DIR` overrides the
 data root; `UDM_DOWNLOAD_DIR` controls the default download destination.
 The selected download directory holds both partial and completed files.
-Legacy `quget` names remain fallbacks for upgrades.
+A lowercase `udm` store and the older `quget` directory are renamed to
+`UDM` on first start. Both `UDM.portable` and `udm.portable` select portable
+mode. The installed programs live under `%LOCALAPPDATA%\Programs\UDM`.
 
 The application runs as the current user. The disclosed Windows registry
 exceptions are the installer's uninstall entry, explicit Native Messaging
@@ -174,7 +184,12 @@ The current HTTP/1.1 and HTTP/2 pools do not expose the needed census, so
 `EngineConnections` is **Unavailable**, not zero or a derived H3 subtotal.
 All instrumentation is local; there is no metric export.
 
-Timed queue scheduling, a global speed limit, torrents and media resolving
-are absent. The authenticated updater, N2 dual-stack (IPv4/IPv6 selection)
-and N3 multi-family transfers (splitting one download across address families)
-are design-only, not built. N2/N3 implementation remains measurement-gated.
+Managed queues are on only after the first `UDM-cli queue create`, which
+also creates Main. The GUI has no queue screen; the Scheduler and Speed
+Limit menu items stay disabled. The transport's byte budget is wired into
+the engine and is inactive until a `speed_policies.v1` row enables a cap.
+Schedule evaluation and queue-level retry policy are library modules with
+no schema-5 table and no caller in the download loop. Torrents and media
+resolving are absent. The authenticated updater is built into the app and
+the CLI. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family transfers
+are not built.
