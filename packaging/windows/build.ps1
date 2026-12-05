@@ -30,6 +30,22 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Fail-fast diagnostics: every phase names itself, and any terminating
+# error reports the phase it died in. A packaging step that dies
+# silently (no exit code, no output, no dist) makes every future
+# failure mute; the trap + final artifact assertion below close that.
+$script:step = "startup"
+function Step($name) {
+    $script:step = $name
+    Write-Host ("==> [{0}] {1}" -f (Get-Date).ToString("HH:mm:ss"), $name)
+}
+trap {
+    Write-Host ("BUILD FAILED at step '{0}': {1}" -f $script:step, $_.Exception.Message)
+    Write-Host ("  at {0}:{1}" -f $_.InvocationInfo.ScriptName, $_.InvocationInfo.ScriptLineNumber)
+    exit 1
+}
+
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $dist = Join-Path $root "dist"
 # Version comes from the workspace Cargo.toml ([workspace.package]) so a
@@ -140,6 +156,11 @@ function Assert-ZipLayout($zipPath, $portableRoot, $version = $null) {
 }
 
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
+Step "environment"
+$os = Get-CimInstance Win32_OperatingSystem
+$drive = Get-PSDrive -Name (Split-Path -Qualifier $dist).TrimEnd(':')
+Write-Host ("  free RAM {0:N0} MB, free disk {1:N0} MB" -f ($os.FreePhysicalMemory / 1024), ($drive.Free / 1MB))
+
 
 $featureArgs = @()
 if ($NoSlintCompile) { $featureArgs += "--no-default-features" }
@@ -147,7 +168,7 @@ if ($NoSlintCompile) { $featureArgs += "--no-default-features" }
 # --locked pins the exact Cargo.lock versions. --offline is deliberately absent:
 # a cold CI cache must be able to fetch the locked crates (0.5.0 CI failed on
 # --offline with no blake3 in cache). Local rigs use their warm cache either way.
-Write-Host "==> cargo build ($Profile)"
+Step "cargo build ($Profile)"
 if ($Profile -eq "release") {
     cargo build --release --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
     $bin = Join-Path $root "target\release"
@@ -201,25 +222,25 @@ function Sign-File($file) {
     & (Join-Path $root "tools\signing\sign.ps1") @signArgs
 }
 if ($Sign) {
-    Write-Host "==> signing executables"
+    Step "signing executables"
     Sign-File (Join-Path $dist "UDM.exe")
     Sign-File (Join-Path $dist "UDM-cli.exe")
     Sign-File (Join-Path $dist "UDM-host.exe")
 }
 
 if (-not $SkipInstaller) {
-    Write-Host "==> makensis"
+    Step "makensis"
     Push-Location (Join-Path $root "packaging\windows")
     makensis /V2 /DVERSION=$version /DUDM_SPKI_PIN=$updatePin installer.nsi
     Pop-Location
     if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
     if ($Sign) {
-        Write-Host "==> signing installer"
+        Step "signing installer"
         Sign-File (Join-Path $dist "UDM-$version-setup.exe")
     }
 }
 
-Write-Host "==> portable zip"
+Step "portable zip"
 $portable = Join-Path $env:TEMP "udm-portable"
 Remove-Item -Recurse -Force $portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $portable | Out-Null
@@ -247,5 +268,18 @@ New-Item -ItemType File -Force -Path (Join-Path $portable "udm.portable") | Out-
 Write-Zip $portable (Join-Path $dist "UDM-$version-portable.zip")
 Assert-ZipLayout (Join-Path $dist "UDM-$version-portable.zip") $true $version
 
-Write-Host "==> done. artifacts in $dist"
+Step "artifact assertion"
+$expected = @("UDM.exe", "UDM-cli.exe", "UDM-host.exe", "LICENSE.txt", "PRIVACY.md",
+    "udm-extension-chrome-$version.zip", "udm-extension-firefox-$version.zip",
+    "UDM-$version-portable.zip")
+if (-not $SkipInstaller) { $expected += "UDM-$version-setup.exe" }
+$missing = @()
+foreach ($name in $expected) {
+    $f = Join-Path $dist $name
+    if (-not (Test-Path $f) -or (Get-Item $f).Length -eq 0) { $missing += $name }
+}
+if ($missing.Count -gt 0) { throw "dist is missing or empty: $($missing -join ', ')" }
+Write-Host "  all $($expected.Count) expected artifacts present and non-empty"
+
+Step "done. artifacts in $dist"
 Get-ChildItem $dist | Format-Table Name, Length
