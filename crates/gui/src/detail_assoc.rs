@@ -654,7 +654,7 @@ pub fn decide_transport_for_id(
         TransportRequest::Pause if caps.can_pause => TransportCall::Pause,
         TransportRequest::Cancel if caps.can_cancel => TransportCall::Cancel,
         TransportRequest::OpenFolder if caps.can_open_folder => TransportCall::OpenFolder,
-        TransportRequest::OpenFile if !snapshot.final_path.is_empty() => TransportCall::OpenFile,
+        TransportRequest::OpenFile if snapshot.state == TaskState::Completed && !snapshot.final_path.is_empty() => TransportCall::OpenFile,
         TransportRequest::ResumeOrRetry if caps.can_retry => TransportCall::Retry,
         TransportRequest::ResumeOrRetry if caps.can_resume => TransportCall::Resume,
         _ => return blocked(),
