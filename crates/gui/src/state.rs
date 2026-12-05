@@ -5013,16 +5013,27 @@ mod a3_render_tests {
         // fitted; Vietnamese used to clip both past the bar.
         let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
             let w = 1040usize;
+            // Locate the actual header ink rather than pinning the old toolbar
+            // height and gray palette. Keep this a pixel clipping check: both
+            // the actions title and remove mark must fit the painted table.
+            let header_y = (140..320)
+                .find(|y| {
+                    ((w - 150)..(w - 16)).any(|x| {
+                        let p = frame[y * w + x];
+                        p.r > 180 && p.g > 180 && p.b > 180
+                    })
+                })
+                .expect("actions header ink must be present");
+            let bar_color = frame[(header_y - 3) * w + w - 32];
             let mut bar_right = 0usize;
             for x in 0..w {
-                let p = frame[170 * w + x];
-                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b)
-                {
+                let p = frame[(header_y - 3) * w + x];
+                if p == bar_color {
                     bar_right = x;
                 }
             }
             let mut text_right = 0usize;
-            for y in 156..190 {
+            for y in header_y..header_y + 20 {
                 for x in 0..w {
                     let p = frame[y * w + x];
                     if p.r > 180 && p.g > 180 && p.b > 180 {
@@ -5035,7 +5046,7 @@ mod a3_render_tests {
                 "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
             );
             let mut mark_right = 0usize;
-            for y in 200..250 {
+            for y in header_y + 26..header_y + 100 {
                 for x in 0..w {
                     let p = frame[y * w + x];
                     if p.r > 140 && p.r > p.g.saturating_add(40) && p.r > p.b.saturating_add(40) {

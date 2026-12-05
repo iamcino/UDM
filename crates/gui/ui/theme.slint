@@ -8,14 +8,14 @@ export global Theme {
     out property <[color]> accents: [#0969da, #16743e, #ae4c00, #b83268, #7141bb];
     out property <color> accent: CinoTheme.accent;
     out property <color> accent-hi: dark ? accent.mix(#ffffff, 0.45) : accent;
-    out property <color> accent-soft: accent.with-alpha(dark ? 0.25 : 0.12);
+    out property <color> accent-soft: accent.with-alpha(dark ? 0.18 : 0.12);
     out property <color> bg: CinoTheme.window-bg;
     out property <color> bg-raised: CinoTheme.sidebar-bg;
     out property <color> panel: CinoTheme.group;
     out property <color> panel-hi: CinoTheme.group-alt;
     out property <color> text: CinoTheme.label;
     out property <color> text-dim: CinoTheme.label2;
-    out property <color> text-faint: CinoTheme.label2;
+    out property <color> text-faint: dark ? #8593aa : CinoTheme.label2;
     out property <color> border: CinoTheme.separator;
     out property <color> border-soft: CinoTheme.separator;
     out property <color> ok: dark ? CinoTheme.success : #16743e;
@@ -23,12 +23,28 @@ export global Theme {
     out property <color> err: dark ? CinoTheme.danger : #ba2424;
     out property <length> radius: CinoTheme.r-group;
     out property <length> radius-sm: CinoTheme.r-control;
-    out property <length> gap: 14px;
+    out property <length> gap: 12px;
     out property <length> pad: 16px;
     out property <string> family: CinoTheme.font;
     out property <color> row-hover: CinoTheme.sidebar-sel;
     out property <color> row-selected: accent-soft;
-    out property <color> input-bg: CinoTheme.group-alt;
+    out property <color> input-bg: dark ? #0d121b : CinoTheme.group-alt;
     out property <color> chip: CinoTheme.sidebar-sel;
     out property <color> track: CinoTheme.control-off;
+    // UI 2027 derived presentation tokens. No additional saved appearance input.
+    out property <color> border-strong: dark ? #ffffff29 : #00000029;
+    out property <color> glow-edge: accent-hi.with-alpha(0.28);
+    out property <color> glow-wash: accent.with-alpha(0.10);
+    out property <color> flow-end: accent.mix(#22d3ee, 0.55);
+    out property <color> success-end: dark ? #71edbb : ok.mix(#22d3ee, 0.35);
+    out property <color> activity: dark ? #22d3ee : accent;
+    out property <color> nav-selected-hover: accent.with-alpha(dark ? 0.23 : 0.18);
+    out property <color> shadow: CinoTheme.shadow;
+    out property <string> numeric-family: "Consolas";
+    out property <length> radius-row: 12px;
+    out property <length> radius-pill: 15px;
+    out property <length> control-height: 32px;
+    out property <length> compact-height: 28px;
+    out property <length> row-height: 72px;
+    out property <length> row-height-compact: 56px;
 }

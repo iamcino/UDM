@@ -226,7 +226,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((4282927178f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4280627268f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4293125096f64) as u32) }
                     ) as _ }
@@ -245,7 +245,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281084974f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4279375391f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4294967295f64) as u32) }
                     ) as _ }
@@ -259,7 +259,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((4282006076f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4279902768f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4294111989f64) as u32) }
                     ) as _ }
@@ -273,7 +273,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                     ) as _ }
@@ -287,7 +287,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((2582375413f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4289312201f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((2570861635f64) as u32) }
                     ) as _ }
@@ -315,7 +315,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((2569414184f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((3859814178f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((3438737144f64) as u32) }
                     ) as _ }
@@ -329,7 +329,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((452984831f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((150994943f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((218103808f64) as u32) }
                     ) as _ }
@@ -343,7 +343,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self) . get () {
-                         (sp :: Color :: from_argb_encoded ((4280032286f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4278848786f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4293717232f64) as u32) }
                     ) as _ }
@@ -1263,7 +1263,7 @@ mod slint_generatedAppWindow {
              }
          }
      # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin] pub struct InnerTheme_2167 {
-         r#accent_hi : sp :: Property < sp :: Color > , r#accent_index : sp :: Property < i32 > , r#accent_soft : sp :: Property < sp :: Color > , r#accents : sp :: Property < sp :: ModelRc < sp :: Color > > , r#chip : sp :: Property < sp :: Color > , r#mode : sp :: Property < i32 > , globals : sp :: OnceCell < sp :: Weak < SharedGlobals >> , }
+         r#accent_hi : sp :: Property < sp :: Color > , r#accent_index : sp :: Property < i32 > , r#accent_soft : sp :: Property < sp :: Color > , r#accents : sp :: Property < sp :: ModelRc < sp :: Color > > , r#chip : sp :: Property < sp :: Color > , r#err : sp :: Property < sp :: Color > , r#input_bg : sp :: Property < sp :: Color > , r#mode : sp :: Property < i32 > , r#ok : sp :: Property < sp :: Color > , r#text_faint : sp :: Property < sp :: Color > , r#warn : sp :: Property < sp :: Color > , globals : sp :: OnceCell < sp :: Weak < SharedGlobals >> , }
      impl InnerTheme_2167 {
          # [allow (dead_code)] fn globals (& self) -> sp :: Rc < SharedGlobals > {
              self . globals . get () . unwrap () . upgrade () . unwrap () }
@@ -1306,7 +1306,7 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) . with_alpha (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (0.25f64) as _ }
+                         (0.18f64) as _ }
                      else {
                          0.12f64 }
                      as f32) . color ()) as _ }
@@ -1328,9 +1328,49 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((452984831f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((150994943f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((218103808f64) as u32) }
+                    ) as _ }
+                ) ;
+                 }
+             {
+                 slint :: private_unstable_api :: set_property_binding ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self) , & self_rc , move | self_rc | {
+                     let _self = self_rc . as_ref () ;
+                     (if {
+                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                         (if {
+                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                             (sp :: Color :: from_argb_encoded ((4294472049f64) as u32)) as _ }
+                         else {
+                             sp :: Color :: from_argb_encoded ((4294916912f64) as u32) }
+                        ) as _ }
+                     else {
+                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
+                    ) as _ }
+                ) ;
+                 }
+             {
+                 slint :: private_unstable_api :: set_property_binding ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self) , & self_rc , move | self_rc | {
+                     let _self = self_rc . as_ref () ;
+                     (if {
+                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                         (sp :: Color :: from_argb_encoded ((4279046683f64) as u32)) as _ }
+                     else {
+                         if {
+                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                             (sp :: Color :: from_argb_encoded ((4279902768f64) as u32)) as _ }
+                         else {
+                             sp :: Color :: from_argb_encoded ((4294111989f64) as u32) }
+                         }
                     ) as _ }
                 ) ;
                  }
@@ -1339,6 +1379,66 @@ mod slint_generatedAppWindow {
              . apply_pin (_self) . set ({
                  (((0f64) as i32)) as i32 }
             ) ;
+             {
+                 slint :: private_unstable_api :: set_property_binding ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                 . apply_pin (_self) , & self_rc , move | self_rc | {
+                     let _self = self_rc . as_ref () ;
+                     (if {
+                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                         (if {
+                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                             (sp :: Color :: from_argb_encoded ((4283096704f64) as u32)) as _ }
+                         else {
+                             sp :: Color :: from_argb_encoded ((4281648985f64) as u32) }
+                        ) as _ }
+                     else {
+                         sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
+                    ) as _ }
+                ) ;
+                 }
+             {
+                 slint :: private_unstable_api :: set_property_binding ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self) , & self_rc , move | self_rc | {
+                     let _self = self_rc . as_ref () ;
+                     (if {
+                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                         (sp :: Color :: from_argb_encoded ((4286944170f64) as u32)) as _ }
+                     else {
+                         if {
+                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                             (sp :: Color :: from_argb_encoded ((4289312201f64) as u32)) as _ }
+                         else {
+                             sp :: Color :: from_argb_encoded ((2570861635f64) as u32) }
+                         }
+                    ) as _ }
+                ) ;
+                 }
+             {
+                 slint :: private_unstable_api :: set_property_binding ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self) , & self_rc , move | self_rc | {
+                     let _self = self_rc . as_ref () ;
+                     (if {
+                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                         (if {
+                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
+                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
+                             (sp :: Color :: from_argb_encoded ((4294688548f64) as u32)) as _ }
+                         else {
+                             sp :: Color :: from_argb_encoded ((4294939904f64) as u32) }
+                        ) as _ }
+                     else {
+                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
+                    ) as _ }
+                ) ;
+                 }
              }
          }
      # [derive (sp :: FieldOffsets , Default)] # [const_field_offset (sp :: const_field_offset)] # [repr (C)] # [pin] pub struct InnerFluentPalette_2169 {
@@ -1600,7 +1700,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGalleryCell_root_1 :: FIELD_OFFSETS . r#text_16 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((2582375413f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4289312201f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((2570861635f64) as u32) }
                 )) as _) ;
@@ -1792,7 +1892,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_6 :: FIELD_OFFSETS . r#path_6 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -2023,7 +2123,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_8 :: FIELD_OFFSETS . r#path_8 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -2035,7 +2135,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_8 :: FIELD_OFFSETS . r#path_8 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -3637,7 +3737,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_20 :: FIELD_OFFSETS . r#path_20 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -3870,7 +3970,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_22 :: FIELD_OFFSETS . r#path_22 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -3882,7 +3982,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_22 :: FIELD_OFFSETS . r#path_22 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -4813,7 +4913,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_32 :: FIELD_OFFSETS . r#path_32 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -5046,7 +5146,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_34 :: FIELD_OFFSETS . r#path_34 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -5058,7 +5158,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_34 :: FIELD_OFFSETS . r#path_34 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -5989,7 +6089,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_44 :: FIELD_OFFSETS . r#path_44 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -6222,7 +6322,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_46 :: FIELD_OFFSETS . r#path_46 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -6234,7 +6334,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_46 :: FIELD_OFFSETS . r#path_46 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -7165,7 +7265,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_56 :: FIELD_OFFSETS . r#path_56 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -7398,7 +7498,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_58 :: FIELD_OFFSETS . r#path_58 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -7410,7 +7510,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_58 :: FIELD_OFFSETS . r#path_58 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -8341,7 +8441,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_68 :: FIELD_OFFSETS . r#path_68 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -8574,7 +8674,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_70 :: FIELD_OFFSETS . r#path_70 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -8586,7 +8686,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_70 :: FIELD_OFFSETS . r#path_70 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -9507,13 +9607,13 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#root_78 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4280032286f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4278848786f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4293717232f64) as u32) }
                 )) as _) ;
                  }
              (InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#root_78 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#root_78_empty_81_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
@@ -9560,7 +9660,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((2569414184f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((3859814178f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((3438737144f64) as u32) }
                     ) as _ }
@@ -9569,13 +9669,13 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#rectangle_79 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#rectangle_80 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#root_78_wash ()) . apply_pin (_self) . get ())) as _) ;
                  }
              (InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#rectangle_80 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#swatchicons_82 () + InnerSwatchIcons_root_17 :: FIELD_OFFSETS . r#root_17_height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#root_78_empty_81_layout_cache ()) . apply_pin (_self) . get () [1usize] as sp :: Coord)) as _) ;
@@ -9593,7 +9693,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#text_83 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -9888,7 +9988,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#root_84 () + sp :: r#Rectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4280032286f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4278848786f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4293717232f64) as u32) }
                 )) as _) ;
@@ -12313,7 +12413,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#text_96 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -12343,7 +12443,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#text_97 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -12572,7 +12672,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#text_113 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -12997,7 +13097,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#text_143 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -13111,7 +13211,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#text_151 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -13243,7 +13343,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#text_159 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -13294,7 +13394,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerGallery_root_84 :: FIELD_OFFSETS . r#surfaceswatch_163 () + InnerSurfaceSwatch_root_78 :: FIELD_OFFSETS . r#root_78_wash ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((452984831f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((150994943f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((218103808f64) as u32) }
                 ) as _) ;
@@ -14198,7 +14298,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerIconExportProof_root_165 :: FIELD_OFFSETS . r#root_165 () + sp :: r#Rectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4280032286f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4278848786f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4293717232f64) as u32) }
                 )) as _) ;
@@ -14568,7 +14668,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_169 :: FIELD_OFFSETS . r#path_169 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -14801,7 +14901,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_171 :: FIELD_OFFSETS . r#path_171 () + sp :: r#Path :: FIELD_OFFSETS . r#fill ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -14813,7 +14913,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_path_171 :: FIELD_OFFSETS . r#path_171 () + sp :: r#Path :: FIELD_OFFSETS . r#stroke ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -18248,8 +18348,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerSidebarCaption_root_207 :: FIELD_OFFSETS . r#root_207 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerSidebarCaption_root_207 :: FIELD_OFFSETS . r#root_207 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -18427,7 +18527,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_208 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_208_empty_210_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
@@ -18503,16 +18603,16 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_208_text_226_visible ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (((((InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_208_badge ()) . apply_pin (_self) . get ())) != ((sp :: SharedString :: from (""))))) as _) ;
                  }
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_clip_209 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_clip_209 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_clip_209 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_clip_209 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#root_clip_209 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -18572,8 +18672,8 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) as _ }
                  else {
                      {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () }
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerNavItem_root_208 :: FIELD_OFFSETS . r#text_226 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -19949,7 +20049,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerContextMenuItem_root_228 :: FIELD_OFFSETS . r#root_228 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerContextMenuItem_root_228 :: FIELD_OFFSETS . r#root_228_empty_229_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
@@ -19983,17 +20083,13 @@ mod slint_generatedAppWindow {
              {
                  sp :: set_property_binding_erased ((InnerContextMenuItem_root_228 :: FIELD_OFFSETS . r#text_230 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if ! (InnerContextMenuItem_root_228 :: FIELD_OFFSETS . r#root_228_is_enabled ()) . apply_pin (_self) . get () {
                      ({
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) as _ }
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      if (InnerContextMenuItem_root_228 :: FIELD_OFFSETS . r#root_228_is_danger ()) . apply_pin (_self) . get () {
-                         (if {
-                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                             (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                         else {
-                             sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                        ) as _ }
+                         ({
+                             * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                         . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                      else {
                          if (InnerContextMenuItem_root_228 :: FIELD_OFFSETS . r#touch_231 () + sp :: r#TouchArea :: FIELD_OFFSETS . r#has_hover ()) . apply_pin (_self) . get () {
                              ({
@@ -20473,7 +20569,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#tasks_menu_235 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#label_m_visibility_236 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -20585,7 +20681,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#downloads_menu_240 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#label_m_visibility_241 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -20697,7 +20793,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#view_menu_245 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#label_m_visibility_246 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -20809,7 +20905,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#help_menu_250 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppMenuBar_root_233 :: FIELD_OFFSETS . r#label_m_visibility_251 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -21260,16 +21356,16 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_shadow_256 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_shadow_256 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_shadow_256 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_shadow_256 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_shadow_256 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((2281701376f64) as u32)) as sp :: Color }
@@ -21285,22 +21381,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#rectangle_257 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#rectangle_257 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_clip_258 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_clip_258 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_clip_258 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_clip_258 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_255 :: FIELD_OFFSETS . r#_clip_258 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -21822,16 +21918,16 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_shadow_264 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_shadow_264 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_shadow_264 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_shadow_264 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_shadow_264 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((2281701376f64) as u32)) as sp :: Color }
@@ -21847,22 +21943,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#rectangle_265 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#rectangle_265 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_clip_266 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_clip_266 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_clip_266 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_clip_266 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_263 :: FIELD_OFFSETS . r#_clip_266 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -22469,16 +22565,16 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_shadow_274 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_shadow_274 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_shadow_274 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_shadow_274 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_shadow_274 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((2281701376f64) as u32)) as sp :: Color }
@@ -22494,22 +22590,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#rectangle_275 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#rectangle_275 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_clip_276 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_clip_276 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_clip_276 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_clip_276 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_273 :: FIELD_OFFSETS . r#_clip_276 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -22993,16 +23089,16 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_shadow_285 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_shadow_285 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_shadow_285 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_shadow_285 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_shadow_285 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((2281701376f64) as u32)) as sp :: Color }
@@ -23018,22 +23114,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#rectangle_286 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#rectangle_286 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_clip_287 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_clip_287 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_clip_287 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_clip_287 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_popup_284 :: FIELD_OFFSETS . r#_clip_287 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -23466,7 +23562,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerLabeledIconButton_root_290 :: FIELD_OFFSETS . r#rectangle_291 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerLabeledIconButton_root_290 :: FIELD_OFFSETS . r#rectangle_291 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (((InnerLabeledIconButton_root_290 :: FIELD_OFFSETS . r#root_290 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#has_focus ()) . apply_pin (_self) . get ())) && ((! (InnerLabeledIconButton_root_290 :: FIELD_OFFSETS . r#root_290_primary ()) . apply_pin (_self) . get ())) {
@@ -24948,7 +25044,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerStripButton_root_308 :: FIELD_OFFSETS . r#rectangle_309 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerStripButton_root_308 :: FIELD_OFFSETS . r#rectangle_309 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerStripButton_root_308 :: FIELD_OFFSETS . r#root_308 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#has_focus ()) . apply_pin (_self) . get () {
@@ -26546,8 +26642,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_326 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_326 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#input_328 () + sp :: r#TextInput :: FIELD_OFFSETS . r#has_focus ()) . apply_pin (_self) . get () {
@@ -26561,7 +26657,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_326 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_326 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -26598,16 +26694,16 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_326_text_330_visible ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((((((((InnerToolbarField_root_326 :: FIELD_OFFSETS . r#input_328 () + sp :: r#TextInput :: FIELD_OFFSETS . r#text ()) . apply_pin (_self) . get ())) == ((sp :: SharedString :: from ("")))))) && ((! (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#input_328 () + sp :: r#TextInput :: FIELD_OFFSETS . r#has_focus ()) . apply_pin (_self) . get ())))) as _) ;
                  }
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_clip_327 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_clip_327 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_clip_327 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_clip_327 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#root_clip_327 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -26679,8 +26775,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerToolbarField_root_326 :: FIELD_OFFSETS . r#text_330 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerToolbarField_root_326 :: FIELD_OFFSETS . r#text_330 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -27488,19 +27584,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent__Opacity_335 :: FIELD_OFFSETS . r#rectangle_337 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_335 :: FIELD_OFFSETS . r#_clip_338 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_335 :: FIELD_OFFSETS . r#_clip_338 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_335 :: FIELD_OFFSETS . r#_clip_338 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_335 :: FIELD_OFFSETS . r#_clip_338 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_335 :: FIELD_OFFSETS . r#_clip_338 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -28576,22 +28672,14 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerProgressBar_root_354 :: FIELD_OFFSETS . r#fill_bar_356 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerProgressBar_root_354 :: FIELD_OFFSETS . r#root_354_failed ()) . apply_pin (_self) . get () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      if (InnerProgressBar_root_354 :: FIELD_OFFSETS . r#root_354_done ()) . apply_pin (_self) . get () {
-                         (if {
-                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                             (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                         else {
-                             sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                        ) as _ }
+                         ({
+                             * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                         . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                      else {
                          (InnerProgressBar_root_354 :: FIELD_OFFSETS . r#root_354_tint ()) . apply_pin (_self) . get () }
                      }
@@ -28814,7 +28902,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_357 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  # [allow (unreachable_code , unused)] sp :: set_callback_handler_erased ((InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_357_cancel_b_442_clicked ()) . apply_pin (_self) , & self_rc , {
@@ -29879,16 +29967,16 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_357_text_365_vertical_stretch ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((sp :: Item :: layout_info ((InnerRowCard_root_357 :: FIELD_OFFSETS . r#text_365 ()) . apply_pin (_self) , sp :: Orientation :: Vertical , - 1f64 as _ , & _self . globals () . window_adapter_impl () , & sp :: ItemRc :: new (_self . origin_rc () , _self . tree_index_of_first_child . get () + 14u32 - 1))) . r#stretch) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_clip_358 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_clip_358 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_clip_358 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_clip_358 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_clip_358 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30165,22 +30253,14 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerRowCard_root_357 :: FIELD_OFFSETS . r#text_389 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let r#tmp_root_357_data = (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_357_data ()) . apply_pin (_self) . get () ;
                      slint :: Brush :: SolidColor (if ((((r#tmp_root_357_data) . r#state) . clone ())) == ((sp :: SharedString :: from ("failed"))) {
-                         (if {
-                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                             (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                         else {
-                             sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                        ) as _ }
+                         ({
+                             * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                         . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                      else {
                          if ((((r#tmp_root_357_data) . r#state) . clone ())) == ((sp :: SharedString :: from ("completed"))) {
-                             (if {
-                                 * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                             . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                 (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                             else {
-                                 sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                            ) as _ }
+                             ({
+                                 * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                             . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                          else {
                              if ((((r#tmp_root_357_data) . r#state) . clone ())) == ((sp :: SharedString :: from ("downloading"))) {
                                  ({
@@ -30188,22 +30268,14 @@ mod slint_generatedAppWindow {
                                  . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                              else {
                                  if ((((r#tmp_root_357_data) . r#state) . clone ())) == ((sp :: SharedString :: from ("paused"))) {
-                                     (if {
-                                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                         (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                                     else {
-                                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                                    ) as _ }
+                                     ({
+                                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                                  else {
                                      if ((((r#tmp_root_357_data) . r#state) . clone ())) == ((sp :: SharedString :: from ("recovery-required"))) {
-                                         (if {
-                                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                             (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                                         else {
-                                             sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                                        ) as _ }
+                                         ({
+                                             * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                                         . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                                      else {
                                          {
                                              * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
@@ -30250,13 +30322,9 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerRowCard_root_357 :: FIELD_OFFSETS . r#progressbar_393 () + InnerProgressBar_root_354 :: FIELD_OFFSETS . r#root_354_tint ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (((((InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_357_data ()) . apply_pin (_self) . get ()) . r#state) . clone ())) == ((sp :: SharedString :: from ("paused"))) {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#accent () }
@@ -30315,8 +30383,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerRowCard_root_357 :: FIELD_OFFSETS . r#text_403 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#text_403 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -30376,19 +30444,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#open_b_411 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#open_b_clip_412 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#open_b_clip_412 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#open_b_clip_412 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#open_b_clip_412 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#open_b_clip_412 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30480,19 +30548,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#pause_b_417 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#pause_b_clip_418 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#pause_b_clip_418 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#pause_b_clip_418 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#pause_b_clip_418 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#pause_b_clip_418 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30503,13 +30571,9 @@ mod slint_generatedAppWindow {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) as _ }
                  else {
-                     if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                     }
+                     {
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#label_text_419 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -30585,19 +30649,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#resume_b_423 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#resume_b_clip_424 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#resume_b_clip_424 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#resume_b_clip_424 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#resume_b_clip_424 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#resume_b_clip_424 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30608,13 +30672,9 @@ mod slint_generatedAppWindow {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) as _ }
                  else {
-                     if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                     }
+                     {
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#label_text_425 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -30690,19 +30750,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#retry_b_429 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#retry_b_clip_430 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#retry_b_clip_430 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#retry_b_clip_430 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#retry_b_clip_430 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#retry_b_clip_430 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30791,19 +30851,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#folder_b_436 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#folder_b_clip_437 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#folder_b_clip_437 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#folder_b_clip_437 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#folder_b_clip_437 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#folder_b_clip_437 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30892,19 +30952,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#cancel_b_442 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#cancel_b_clip_443 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#cancel_b_clip_443 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#cancel_b_clip_443 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#cancel_b_clip_443 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#cancel_b_clip_443 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -30915,13 +30975,9 @@ mod slint_generatedAppWindow {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) as _ }
                  else {
-                     if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                     }
+                     {
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#label_text_444 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -31000,19 +31056,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#dismiss_b_448 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#dismiss_b_clip_449 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#dismiss_b_clip_449 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#dismiss_b_clip_449 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#dismiss_b_clip_449 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#dismiss_b_clip_449 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -31101,19 +31157,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#remove_b_455 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#remove_b_clip_456 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#remove_b_clip_456 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#remove_b_clip_456 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#remove_b_clip_456 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#remove_b_clip_456 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -31124,13 +31180,9 @@ mod slint_generatedAppWindow {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ()) as _ }
                  else {
-                     if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                     }
+                     {
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerRowCard_root_357 :: FIELD_OFFSETS . r#label_text_457 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -32215,16 +32267,16 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_shadow_460 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_shadow_460 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_shadow_460 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_shadow_460 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_shadow_460 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((2281701376f64) as u32)) as sp :: Color }
@@ -32240,22 +32292,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#rectangle_461 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#rectangle_461 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_clip_462 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_clip_462 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_clip_462 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_clip_462 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_menu_459 :: FIELD_OFFSETS . r#_clip_462 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -35028,13 +35080,9 @@ mod slint_generatedAppWindow {
              InnerPill_root_351 :: init (sp :: VRcMapped :: map (self_rc . clone () , | x | InnerComponent_pill_371 :: FIELD_OFFSETS . r#pill_371 () . apply_pin (x)) , _self . globals () . clone () , tree_index , tree_index_of_first_child + 1u32 - 1) ? ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_pill_371 :: FIELD_OFFSETS . r#pill_371 () + InnerPill_root_351 :: FIELD_OFFSETS . r#root_351_fg ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if ((((_self . parent . upgrade () . as_ref () . map (| x | (InnerRowCard_root_357 :: FIELD_OFFSETS . r#root_357_data ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) . r#transport) . clone ())) == ((sp :: SharedString :: from ("H3"))) {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
@@ -35263,8 +35311,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_373 :: FIELD_OFFSETS . r#text_373 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_373 :: FIELD_OFFSETS . r#text_373 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -35492,8 +35540,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_375 :: FIELD_OFFSETS . r#text_375 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_375 :: FIELD_OFFSETS . r#text_375 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -35740,13 +35788,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_377 :: FIELD_OFFSETS . r#text_377 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_377 :: FIELD_OFFSETS . r#text_377 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_377 :: FIELD_OFFSETS . r#text_377 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -35994,8 +36038,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_383 :: FIELD_OFFSETS . r#text_383 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_383 :: FIELD_OFFSETS . r#text_383 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -36249,8 +36293,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_391 :: FIELD_OFFSETS . r#text_391 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_391 :: FIELD_OFFSETS . r#text_391 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -36478,8 +36522,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_398 :: FIELD_OFFSETS . r#text_398 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_398 :: FIELD_OFFSETS . r#text_398 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -36733,8 +36777,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerSectionTitle_root_484 :: FIELD_OFFSETS . r#root_484 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerSectionTitle_root_484 :: FIELD_OFFSETS . r#root_484 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -38526,7 +38570,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerTextField_root_525 :: FIELD_OFFSETS . r#rectangle_526 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4282006076f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4279902768f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4294111989f64) as u32) }
                 )) as _) ;
@@ -38547,7 +38591,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerTextField_root_525 :: FIELD_OFFSETS . r#rectangle_526 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerTextField_root_525 :: FIELD_OFFSETS . r#rectangle_526 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -38567,7 +38611,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerTextField_root_525 :: FIELD_OFFSETS . r#input_529 () + sp :: r#TextInput :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -38760,7 +38804,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_text_527 :: FIELD_OFFSETS . r#text_527 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((2582375413f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4289312201f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((2570861635f64) as u32) }
                 )) as _) ;
@@ -44214,7 +44258,7 @@ mod slint_generatedAppWindow {
                      if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4282927178f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4280627268f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4293125096f64) as u32) }
                      }
@@ -44518,7 +44562,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerToggleRow_root_623 :: FIELD_OFFSETS . r#text_626 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -44871,7 +44915,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerSwatch_root_635 :: FIELD_OFFSETS . r#root_635 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -45490,13 +45534,13 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerSegmented_root_642 :: FIELD_OFFSETS . r#rectangle_644 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4282927178f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4280627268f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4293125096f64) as u32) }
                 )) as _) ;
                  }
              (InnerSegmented_root_642 :: FIELD_OFFSETS . r#rectangle_644 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerSegmented_root_642 :: FIELD_OFFSETS . r#rectangle_644 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) . set_constant () ;
              (InnerSegmented_root_642 :: FIELD_OFFSETS . r#rectangle_644 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set_constant () ;
@@ -45614,16 +45658,16 @@ mod slint_generatedAppWindow {
                  as sp :: Coord)) as _) ;
                  }
              (InnerComponent__shadow_646 :: FIELD_OFFSETS . r#_shadow_646 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (5f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (6f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__shadow_646 :: FIELD_OFFSETS . r#_shadow_646 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (5f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (6f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__shadow_646 :: FIELD_OFFSETS . r#_shadow_646 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (5f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (6f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__shadow_646 :: FIELD_OFFSETS . r#_shadow_646 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (5f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (6f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__shadow_646 :: FIELD_OFFSETS . r#_shadow_646 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((637534208f64) as u32)) as sp :: Color }
@@ -45668,7 +45712,7 @@ mod slint_generatedAppWindow {
                      (if {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                      . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281084974f64) as u32)) as _ }
+                         (sp :: Color :: from_argb_encoded ((4279375391f64) as u32)) as _ }
                      else {
                          sp :: Color :: from_argb_encoded ((4294967295f64) as u32) }
                     ) as _ }
@@ -45679,13 +45723,13 @@ mod slint_generatedAppWindow {
                  , None)) ;
                  }
              (InnerComponent__shadow_646 :: FIELD_OFFSETS . r#rectangle_647 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (5f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (6f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent__shadow_646 :: FIELD_OFFSETS . r#text_649 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -46366,7 +46410,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerAppearanceGroup_root_652 :: FIELD_OFFSETS . r#rectangle_656 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4281084974f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4279375391f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4294967295f64) as u32) }
                 )) as _) ;
@@ -46381,7 +46425,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppearanceGroup_root_652 :: FIELD_OFFSETS . r#rectangle_656 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (16f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppearanceGroup_root_652 :: FIELD_OFFSETS . r#rectangle_656 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -46425,7 +46469,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerAppearanceGroup_root_652 :: FIELD_OFFSETS . r#text_663 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -46793,7 +46837,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_text_654 :: FIELD_OFFSETS . r#text_654 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((2582375413f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4289312201f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((2570861635f64) as u32) }
                 )) as _) ;
@@ -47404,7 +47448,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_empty_671 :: FIELD_OFFSETS . r#text_674 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -47873,8 +47917,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerKeyValue_root_681 :: FIELD_OFFSETS . r#k_682 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerKeyValue_root_681 :: FIELD_OFFSETS . r#k_682 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -48032,7 +48076,7 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_684 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_684_empty_686_layout_cache ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: r#solve_box_layout (& sp :: BoxLayoutData {
@@ -48115,16 +48159,16 @@ mod slint_generatedAppWindow {
                 )) + (((InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_684_empty_686_layoutinfo_h ()) . apply_pin (_self) . get ())))) as _) ;
                  }
              (InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_clip_685 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_clip_685 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_clip_685 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_clip_685 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBrandButton_root_684 :: FIELD_OFFSETS . r#root_clip_685 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -63116,7 +63160,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_774 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_774 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerAppWindow :: FIELD_OFFSETS . r#focusscope_773 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#has_focus ()) . apply_pin (_self) . get () {
@@ -63133,8 +63177,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_802 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_802 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -63224,7 +63268,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_812 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_812 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (if (InnerAppWindow :: FIELD_OFFSETS . r#focusscope_811 () + sp :: r#FocusScope :: FIELD_OFFSETS . r#has_focus ()) . apply_pin (_self) . get () {
@@ -63241,8 +63285,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_840 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_840 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -63806,12 +63850,12 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#storage_box_872 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (16f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_874 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_874 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -63889,13 +63933,9 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_878 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (((((InnerAppWindow :: FIELD_OFFSETS . r#root_740_status ()) . apply_pin (_self) . get ()) . r#disk_fraction) . clone ()) as f64) > ((0.9f64) as f64) {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#accent () }
@@ -66045,19 +66085,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1034 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1035 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1035 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1035 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1035 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1035 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -66123,8 +66163,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1038 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1038 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -66132,7 +66172,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1038 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1038 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -66160,8 +66200,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1046 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1046 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -66169,7 +66209,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1046 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1046 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -66217,19 +66257,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1050 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1051 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1051 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1051 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1051 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_12 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
@@ -66340,8 +66380,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1063 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1063 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -66349,7 +66389,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1063 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1063 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -66416,8 +66456,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#hint_1071 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#hint_1071 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -66461,19 +66501,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1074 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1075 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1075 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1075 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1075 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1075 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -66725,8 +66765,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1091 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1091 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#height ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerAppWindow :: FIELD_OFFSETS . r#root_740_empty_1089_layout_cache ()) . apply_pin (_self) . get () [3usize] as sp :: Coord)) as _) ;
@@ -66857,8 +66897,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1100 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1100 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -66974,8 +67014,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1115 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1115 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -66983,7 +67023,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1115 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1115 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -67031,19 +67071,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1119 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1120 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1120 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1120 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1120 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1120 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -67136,8 +67176,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1125 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1125 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -67182,19 +67222,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1168 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1169 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1169 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1169 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1169 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1169 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -67425,8 +67465,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1223 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1223 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -67434,22 +67474,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1223 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1223 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1224 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1224 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1224 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1224 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1224 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -67547,8 +67587,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1232 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1232 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -67601,19 +67641,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1236 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1237 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1237 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1237 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1237 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1237 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -67720,8 +67760,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1251 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1251 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -67766,19 +67806,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1254 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1255 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1255 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1255 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1255 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1255 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -67844,8 +67884,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1258 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1258 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -67913,26 +67953,18 @@ mod slint_generatedAppWindow {
                      {
                          let r#tmp_root_740_rectangle_1079_chrome_status = (InnerAppWindow :: FIELD_OFFSETS . r#root_740_set_chrome_status ()) . apply_pin (_self) . get () ;
                          if sp :: ApproxEq :: < f64 > :: approx_eq (& (r#tmp_root_740_rectangle_1079_chrome_status as f64) , & (3f64 as f64)) {
-                             (if {
-                                 * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                             . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                 (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                             else {
-                                 sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                            ) as _ }
+                             ({
+                                 * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                             . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                          else {
                              if sp :: ApproxEq :: < f64 > :: approx_eq (& (r#tmp_root_740_rectangle_1079_chrome_status as f64) , & (2f64 as f64)) {
-                                 (if {
-                                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                                 else {
-                                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                                ) as _ }
+                                 ({
+                                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                              else {
                                  {
-                                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () }
+                                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                              }
                          }
                      }
@@ -68007,19 +68039,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1290 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1291 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1291 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1291 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1291 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1291 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -68085,8 +68117,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1294 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1294 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -68128,8 +68160,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1298 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1298 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -68137,22 +68169,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1298 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1298 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1299 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1299 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1299 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1299 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1299 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -68252,26 +68284,18 @@ mod slint_generatedAppWindow {
                      {
                          let r#tmp_root_740_rectangle_1079_firefox_status = (InnerAppWindow :: FIELD_OFFSETS . r#root_740_set_firefox_status ()) . apply_pin (_self) . get () ;
                          if sp :: ApproxEq :: < f64 > :: approx_eq (& (r#tmp_root_740_rectangle_1079_firefox_status as f64) , & (3f64 as f64)) {
-                             (if {
-                                 * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                             . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                 (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                             else {
-                                 sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                            ) as _ }
+                             ({
+                                 * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                             . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                          else {
                              if sp :: ApproxEq :: < f64 > :: approx_eq (& (r#tmp_root_740_rectangle_1079_firefox_status as f64) , & (2f64 as f64)) {
-                                 (if {
-                                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                                 else {
-                                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                                ) as _ }
+                                 ({
+                                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                              else {
                                  {
-                                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () }
+                                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                              }
                          }
                      }
@@ -68346,19 +68370,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1327 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1328 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1328 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1328 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1328 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1328 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -68424,8 +68448,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1333 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1333 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -68955,8 +68979,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1361 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1361 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -69004,19 +69028,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1364 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1365 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1365 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1365 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1365 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1365 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -69110,19 +69134,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1370 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1371 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1371 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1371 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1371 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1371 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -69216,21 +69240,13 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#pill_1382 () + InnerPill_root_351 :: FIELD_OFFSETS . r#root_351_fg ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerAppWindow :: FIELD_OFFSETS . r#root_740_http3_available ()) . apply_pin (_self) . get () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
-                     if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                     }
+                     {
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 ) as _) ;
                  }
              {
@@ -69245,8 +69261,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1383 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1383 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -69363,8 +69379,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1390 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1390 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -69464,19 +69480,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1399 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1400 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1400 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1400 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1400 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1400 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -69568,19 +69584,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1405 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1406 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1406 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1406 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1406 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1406 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -69696,22 +69712,14 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#detail_state_1417 () + InnerPill_root_351 :: FIELD_OFFSETS . r#root_351_fg ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
                      let r#tmp_root_740_detail = (InnerAppWindow :: FIELD_OFFSETS . r#root_740_detail ()) . apply_pin (_self) . get () ;
                      if ((((r#tmp_root_740_detail) . r#state) . clone ())) == ((sp :: SharedString :: from ("failed"))) {
-                         (if {
-                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                             (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                         else {
-                             sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                        ) as _ }
+                         ({
+                             * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                         . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                      else {
                          if ((((r#tmp_root_740_detail) . r#state) . clone ())) == ((sp :: SharedString :: from ("completed"))) {
-                             (if {
-                                 * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                             . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                 (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                             else {
-                                 sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                            ) as _ }
+                             ({
+                                 * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                             . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                          else {
                              if ((((r#tmp_root_740_detail) . r#state) . clone ())) == ((sp :: SharedString :: from ("downloading"))) {
                                  ({
@@ -69760,19 +69768,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1420 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1421 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1421 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1421 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1421 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1421 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -69861,19 +69869,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1426 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1427 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1427 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1427 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1427 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1427 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -69962,19 +69970,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1432 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1433 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1433 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1433 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1433 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1433 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -70063,19 +70071,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#rectangle_1438 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1439 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1439 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1439 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1439 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerAppWindow :: FIELD_OFFSETS . r#_clip_1439 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -70308,8 +70316,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1460 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1460 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -70328,13 +70336,9 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerAppWindow :: FIELD_OFFSETS . r#text_1461 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if ((InnerAppWindow :: FIELD_OFFSETS . r#root_740_detail ()) . apply_pin (_self) . get ()) . r#checksum_verified {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
@@ -70390,8 +70394,8 @@ mod slint_generatedAppWindow {
                      . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () }
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerAppWindow :: FIELD_OFFSETS . r#text_1469 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -74279,16 +74283,16 @@ mod slint_generatedAppWindow {
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_shadow_1473 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_shadow_1473 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_shadow_1473 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_shadow_1473 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_shadow_1473 () + sp :: r#BoxShadow :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) . set ({
                  (sp :: Color :: from_argb_encoded ((2281701376f64) as u32)) as sp :: Color }
@@ -74304,22 +74308,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#rectangle_1474 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#rectangle_1474 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_clip_1475 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_clip_1475 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_clip_1475 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_clip_1475 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_chooser_1472 :: FIELD_OFFSETS . r#_clip_1475 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -81989,19 +81993,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_898 :: FIELD_OFFSETS . r#rectangle_902 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_898 :: FIELD_OFFSETS . r#_clip_903 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_898 :: FIELD_OFFSETS . r#_clip_903 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_898 :: FIELD_OFFSETS . r#_clip_903 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_898 :: FIELD_OFFSETS . r#_clip_903 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_898 :: FIELD_OFFSETS . r#_clip_903 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -84272,8 +84276,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1058 :: FIELD_OFFSETS . r#text_1058 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1058 :: FIELD_OFFSETS . r#text_1058 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -84497,13 +84501,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1101 :: FIELD_OFFSETS . r#text_1101 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1101 :: FIELD_OFFSETS . r#text_1101 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1101 :: FIELD_OFFSETS . r#text_1101 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -84824,7 +84824,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#rectangle_1127 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#rectangle_1127 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -85231,8 +85231,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#text_1145 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#text_1145 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set ({
                  (sp :: SharedString :: from ("Consolas")) as sp :: SharedString }
@@ -85274,8 +85274,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#text_1149 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#text_1149 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -85320,19 +85320,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#rectangle_1153 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#_clip_1154 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#_clip_1154 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#_clip_1154 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#_clip_1154 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_rectangle_1127 :: FIELD_OFFSETS . r#_clip_1154 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -87194,19 +87194,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent__Opacity_1157 :: FIELD_OFFSETS . r#rectangle_1159 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1157 :: FIELD_OFFSETS . r#_clip_1160 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1157 :: FIELD_OFFSETS . r#_clip_1160 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1157 :: FIELD_OFFSETS . r#_clip_1160 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1157 :: FIELD_OFFSETS . r#_clip_1160 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1157 :: FIELD_OFFSETS . r#_clip_1160 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -88134,8 +88134,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1172 :: FIELD_OFFSETS . r#rectangle_1181 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1172 :: FIELD_OFFSETS . r#rectangle_1181 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -88143,7 +88143,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#rectangle_1181 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#rectangle_1181 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -88190,19 +88190,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#rectangle_1195 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1196 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1196 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1196 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1196 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1196 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -88279,19 +88279,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#rectangle_1201 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1202 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1202 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1202 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1202 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1172 :: FIELD_OFFSETS . r#_clip_1202 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -88701,8 +88701,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1175 :: FIELD_OFFSETS . r#text_1177 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1175 :: FIELD_OFFSETS . r#text_1177 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_family ()) . apply_pin (_self) . set ({
                  (sp :: SharedString :: from ("Consolas")) as sp :: SharedString }
@@ -89024,8 +89024,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1183 :: FIELD_OFFSETS . r#rectangle_1185 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1183 :: FIELD_OFFSETS . r#rectangle_1185 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -89033,7 +89033,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1183 :: FIELD_OFFSETS . r#rectangle_1185 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1183 :: FIELD_OFFSETS . r#rectangle_1185 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -89282,8 +89282,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1188 :: FIELD_OFFSETS . r#text_1188 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1188 :: FIELD_OFFSETS . r#text_1188 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -89527,13 +89527,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1190 :: FIELD_OFFSETS . r#text_1190 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1190 :: FIELD_OFFSETS . r#text_1190 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1190 :: FIELD_OFFSETS . r#text_1190 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -90026,19 +90022,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent__Opacity_1240 :: FIELD_OFFSETS . r#rectangle_1242 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1240 :: FIELD_OFFSETS . r#_clip_1243 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1240 :: FIELD_OFFSETS . r#_clip_1243 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1240 :: FIELD_OFFSETS . r#_clip_1243 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1240 :: FIELD_OFFSETS . r#_clip_1243 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent__Opacity_1240 :: FIELD_OFFSETS . r#_clip_1243 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -90700,8 +90696,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1260 :: FIELD_OFFSETS . r#text_1261 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#text_1261 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -90749,19 +90745,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#rectangle_1264 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#_clip_1265 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#_clip_1265 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#_clip_1265 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#_clip_1265 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1260 :: FIELD_OFFSETS . r#_clip_1265 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -92313,8 +92309,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1300 :: FIELD_OFFSETS . r#text_1300 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1300 :: FIELD_OFFSETS . r#text_1300 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -92539,8 +92535,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1303 :: FIELD_OFFSETS . r#text_1303 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1303 :: FIELD_OFFSETS . r#text_1303 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -93944,8 +93940,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1331 :: FIELD_OFFSETS . r#text_1331 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1331 :: FIELD_OFFSETS . r#text_1331 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -94191,13 +94187,9 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_keyvalue_1449 :: FIELD_OFFSETS . r#keyvalue_1449 () + InnerKeyValue_root_681 :: FIELD_OFFSETS . r#root_681_value ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ((_self . parent . upgrade () . as_ref () . map (| x | (InnerAppWindow :: FIELD_OFFSETS . r#root_740_detail ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default ()) . r#error_text) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_keyvalue_1449 :: FIELD_OFFSETS . r#keyvalue_1449 () + InnerKeyValue_root_681 :: FIELD_OFFSETS . r#root_681_value_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                ) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_keyvalue_1449 :: FIELD_OFFSETS . r#keyvalue_1449 () + InnerKeyValue_root_681 :: FIELD_OFFSETS . r#root_681_value_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_keyvalue_1449 :: FIELD_OFFSETS . r#keyvalue_1449 () + InnerKeyValue_root_681 :: FIELD_OFFSETS . r#root_681_width ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new (_self . parent . upgrade () . as_ref () . map (| x | (InnerAppWindow :: FIELD_OFFSETS . r#root_740_empty_1443_layout_cache ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get () [1usize]) . unwrap_or_default () as sp :: Coord)) as _) ;
@@ -94413,13 +94405,9 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_rectangle_1462 :: FIELD_OFFSETS . r#rectangle_1462 () + sp :: r#Rectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if _self . parent . upgrade () . as_ref () . map (| x | (InnerAppWindow :: FIELD_OFFSETS . r#root_740_toast_error ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () {
-                     (slint :: Brush :: SolidColor (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                    ) . with_alpha (0.12f64 as f32)) as _ }
+                     (slint :: Brush :: SolidColor ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) . with_alpha (0.12f64 as f32)) as _ }
                  else {
                      slint :: Brush :: SolidColor ({
                          * & InnerTheme_2167 :: FIELD_OFFSETS . r#accent_soft () }
@@ -94464,13 +94452,9 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_rectangle_1462 :: FIELD_OFFSETS . r#text_1464 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if _self . parent . upgrade () . as_ref () . map (| x | (InnerAppWindow :: FIELD_OFFSETS . r#root_740_toast_error ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2167 :: FIELD_OFFSETS . r#accent_hi () }
@@ -99457,19 +99441,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1492 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1493 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1493 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1493 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1493 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1493 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -99535,8 +99519,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerBatchWindow :: FIELD_OFFSETS . r#text_1496 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#text_1496 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -99645,8 +99629,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1510 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1510 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -99654,22 +99638,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1510 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1510 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1511 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1511 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1511 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1511 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1511 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -100292,19 +100276,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1558 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1559 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1559 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1559 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1559 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1559 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -100389,19 +100373,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1564 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1565 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1565 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1565 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1565 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1565 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -100490,19 +100474,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1570 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1571 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1571 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1571 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1571 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1571 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -100594,19 +100578,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerBatchWindow :: FIELD_OFFSETS . r#rectangle_1577 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1578 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1578 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1578 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1578 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerBatchWindow :: FIELD_OFFSETS . r#_clip_1578 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -101756,13 +101740,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1508 :: FIELD_OFFSETS . r#text_1508 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1508 :: FIELD_OFFSETS . r#text_1508 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1508 :: FIELD_OFFSETS . r#text_1508 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -102145,8 +102125,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1515 :: FIELD_OFFSETS . r#text_1520 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1515 :: FIELD_OFFSETS . r#text_1520 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -102287,13 +102267,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1518 :: FIELD_OFFSETS . r#text_1518 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1518 :: FIELD_OFFSETS . r#text_1518 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1518 :: FIELD_OFFSETS . r#text_1518 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (10f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -102909,13 +102885,9 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1553 :: FIELD_OFFSETS . r#text_1553 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if _self . parent . upgrade () . as_ref () . map (| x | (InnerBatchWindow :: FIELD_OFFSETS . r#root_1484_result_error ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
@@ -105145,31 +105117,19 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerDetailWindow :: FIELD_OFFSETS . r#keyvalue_1594 () + InnerKeyValue_root_681 :: FIELD_OFFSETS . r#root_681_value_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerDetailWindow :: FIELD_OFFSETS . r#root_1581_failed ()) . apply_pin (_self) . get () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      if (InnerDetailWindow :: FIELD_OFFSETS . r#root_1581_done ()) . apply_pin (_self) . get () {
-                         (if {
-                             * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                         . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                             (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                         else {
-                             sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                        ) as _ }
+                         ({
+                             * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                         . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                      else {
                          if (InnerDetailWindow :: FIELD_OFFSETS . r#root_1581_waiting ()) . apply_pin (_self) . get () {
-                             (if {
-                                 * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                             . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                                 (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                             else {
-                                 sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                            ) as _ }
+                             ({
+                                 * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                             . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                          else {
                              {
                                  * & InnerTheme_2167 :: FIELD_OFFSETS . r#accent_hi () }
@@ -105245,13 +105205,9 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerDetailWindow :: FIELD_OFFSETS . r#keyvalue_1600 () + InnerKeyValue_root_681 :: FIELD_OFFSETS . r#root_681_value_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (if (InnerDetailWindow :: FIELD_OFFSETS . r#root_1581_done ()) . apply_pin (_self) . get () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4281648985f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4279661630f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#ok () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2167 :: FIELD_OFFSETS . r#accent_hi () }
@@ -105319,8 +105275,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerDetailWindow :: FIELD_OFFSETS . r#text_1605 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerDetailWindow :: FIELD_OFFSETS . r#text_1605 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -105902,19 +105858,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDetailWindow :: FIELD_OFFSETS . r#rectangle_1641 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1642 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1642 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1642 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1642 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1642 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -106033,19 +105989,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDetailWindow :: FIELD_OFFSETS . r#rectangle_1647 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1648 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1648 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1648 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1648 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1648 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -106146,19 +106102,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDetailWindow :: FIELD_OFFSETS . r#rectangle_1653 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1654 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1654 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1654 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1654 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1654 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -106273,19 +106229,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDetailWindow :: FIELD_OFFSETS . r#rectangle_1659 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1660 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1660 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1660 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1660 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1660 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -106381,19 +106337,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDetailWindow :: FIELD_OFFSETS . r#rectangle_1665 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1666 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1666 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1666 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1666 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDetailWindow :: FIELD_OFFSETS . r#_clip_1666 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -106961,13 +106917,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1586 :: FIELD_OFFSETS . r#text_1586 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1586 :: FIELD_OFFSETS . r#text_1586 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1586 :: FIELD_OFFSETS . r#text_1586 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -107209,13 +107161,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1606 :: FIELD_OFFSETS . r#text_1606 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1606 :: FIELD_OFFSETS . r#text_1606 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1606 :: FIELD_OFFSETS . r#text_1606 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -107454,13 +107402,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1608 :: FIELD_OFFSETS . r#text_1608 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1608 :: FIELD_OFFSETS . r#text_1608 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1608 :: FIELD_OFFSETS . r#text_1608 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -109178,19 +109122,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1677 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1678 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1678 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1678 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1678 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1678 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -109256,8 +109200,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerDropTargetWindow :: FIELD_OFFSETS . r#text_1681 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#text_1681 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -109279,8 +109223,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1682 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1682 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -109288,22 +109232,22 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1682 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1682 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1683 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1683 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1683 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1683 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1683 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -109348,19 +109292,19 @@ mod slint_generatedAppWindow {
          # [inline (never)] fn init_chunk_1 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
              # ! [allow (unused)] let _self = self_rc . as_pin_ref () ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1690 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1691 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1691 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1691 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1691 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1691 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -109451,19 +109395,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#rectangle_1697 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1698 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1698 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1698 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1698 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerDropTargetWindow :: FIELD_OFFSETS . r#_clip_1698 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -109908,13 +109852,9 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1685 :: FIELD_OFFSETS . r#text_1685 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if _self . parent . upgrade () . as_ref () . map (| x | (InnerDropTargetWindow :: FIELD_OFFSETS . r#root_1669_status_error ()) . apply_pin (x . as_pin_ref ())) . map (| x | x . get ()) . unwrap_or_default () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
                          * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
@@ -112121,8 +112061,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1711 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1711 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -112130,7 +112070,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1711 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1711 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -112186,19 +112126,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1715 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1716 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1716 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1716 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1716 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1716 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -112264,17 +112204,13 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#text_1719 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if (InnerHandoffWindow :: FIELD_OFFSETS . r#root_1701_expired ()) . apply_pin (_self) . get () {
-                     (if {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                         (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                     else {
-                         sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                    ) as _ }
+                     ({
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ()) as _ }
                  else {
                      {
-                         * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                     . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () }
+                         * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                     . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get () }
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#text_1719 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
@@ -112358,19 +112294,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1727 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1728 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1728 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1728 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1728 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1728 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -112468,8 +112404,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1757 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1757 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -112477,7 +112413,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1757 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1757 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -112530,19 +112466,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1761 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1762 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1762 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1762 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1762 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1762 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -112635,8 +112571,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1770 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1770 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -112644,7 +112580,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1770 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1770 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -113200,19 +113136,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1809 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1810 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1810 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1810 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1810 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1810 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -113309,19 +113245,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1817 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1818 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1818 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1818 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1818 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1818 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -113387,8 +113323,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerHandoffWindow :: FIELD_OFFSETS . r#text_1821 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#text_1821 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -113440,19 +113376,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerHandoffWindow :: FIELD_OFFSETS . r#rectangle_1824 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1825 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1825 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1825 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1825 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerHandoffWindow :: FIELD_OFFSETS . r#_clip_1825 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -114208,13 +114144,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1720 :: FIELD_OFFSETS . r#text_1720 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1720 :: FIELD_OFFSETS . r#text_1720 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1720 :: FIELD_OFFSETS . r#text_1720 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -114810,8 +114742,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1733 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1733 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -114819,7 +114751,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1733 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1733 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -114844,8 +114776,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1735 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1735 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -114853,7 +114785,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1735 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1735 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -114901,19 +114833,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1742 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1743 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1743 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1743 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1743 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1743 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -115004,19 +114936,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#rectangle_1749 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1750 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1750 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1750 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1750 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_1731 :: FIELD_OFFSETS . r#_clip_1750 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -115346,13 +115278,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1737 :: FIELD_OFFSETS . r#text_1737 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1737 :: FIELD_OFFSETS . r#text_1737 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1737 :: FIELD_OFFSETS . r#text_1737 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -116084,8 +116012,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1772 :: FIELD_OFFSETS . r#text_1772 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1772 :: FIELD_OFFSETS . r#text_1772 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -116325,8 +116253,8 @@ mod slint_generatedAppWindow {
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
                  sp :: set_property_binding_erased ((InnerComponent_text_1774 :: FIELD_OFFSETS . r#text_1774 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1774 :: FIELD_OFFSETS . r#text_1774 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -116565,13 +116493,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_1776 :: FIELD_OFFSETS . r#text_1776 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_1776 :: FIELD_OFFSETS . r#text_1776 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_1776 :: FIELD_OFFSETS . r#text_1776 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -117723,7 +117647,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerIconGalleryCapture :: FIELD_OFFSETS . r#root_1828 () + sp :: r#WindowItem :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4280032286f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4278848786f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4293717232f64) as u32) }
                 )) as _) ;
@@ -117823,7 +117747,7 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerIconGalleryCapture :: FIELD_OFFSETS . r#text_1830 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
                      * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294309367f64) as u32)) as _ }
+                     (sp :: Color :: from_argb_encoded ((4293850106f64) as u32)) as _ }
                  else {
                      sp :: Color :: from_argb_encoded ((4280098079f64) as u32) }
                 )) as _) ;
@@ -133060,8 +132984,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2010 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2010 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -133069,7 +132993,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2010 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2010 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -133117,19 +133041,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2014 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2015 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2015 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2015 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2015 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2015 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -133207,8 +133131,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2019 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2019 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -133216,7 +133140,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2019 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2019 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -133238,8 +133162,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_2021 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_2021 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -133273,8 +133197,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2024 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2024 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -133282,7 +133206,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2024 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              :: core :: result :: Result :: Ok (()) }
          # [inline (never)] fn init_chunk_2 (self_rc : sp :: VRcMapped < sp :: ItemTreeVTable , Self > , tree_index : u32 , tree_index_of_first_child : u32) -> :: core :: result :: Result < () , slint :: PlatformError > {
@@ -133330,19 +133254,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2028 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2029 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2029 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2029 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2029 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2029 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -133446,8 +133370,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2035 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2035 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -133455,7 +133379,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2035 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2035 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -133511,19 +133435,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2040 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2041 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2041 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2041 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2041 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2041 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -133589,8 +133513,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_2044 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_2044 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -134183,19 +134107,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2125 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2126 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2126 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2126 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2126 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2126 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -134284,19 +134208,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2131 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2132 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2132 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2132 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2132 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2132 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -134393,19 +134317,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2139 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2140 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2140 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2140 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2140 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2140 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -134471,8 +134395,8 @@ mod slint_generatedAppWindow {
             ) ;
              {
                  sp :: set_property_binding_erased ((InnerQuickAddWindow :: FIELD_OFFSETS . r#text_2143 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#label2 () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#text_faint () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#text_2143 () + sp :: r#SimpleText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (11f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -134524,19 +134448,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#rectangle_2146 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2147 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2147 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2147 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2147 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerQuickAddWindow :: FIELD_OFFSETS . r#_clip_2147 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -135744,8 +135668,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2051 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2051 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -135753,7 +135677,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2051 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2051 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -135810,8 +135734,8 @@ mod slint_generatedAppWindow {
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2055 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#background ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#group_alt () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#input_bg () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              {
                  sp :: set_property_binding_erased ((InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2055 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
@@ -135819,7 +135743,7 @@ mod slint_generatedAppWindow {
                  . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2055 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2048 :: FIELD_OFFSETS . r#rectangle_2055 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_width ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (1f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -136275,13 +136199,9 @@ mod slint_generatedAppWindow {
              _self . tree_index . set (tree_index) ;
              _self . tree_index_of_first_child . set (tree_index_of_first_child) ;
              {
-                 sp :: set_property_binding_erased ((InnerComponent_text_2059 :: FIELD_OFFSETS . r#text_2059 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294916912f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4290389028f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_text_2059 :: FIELD_OFFSETS . r#text_2059 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#err () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_text_2059 :: FIELD_OFFSETS . r#text_2059 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -137162,13 +137082,9 @@ mod slint_generatedAppWindow {
                  sp :: set_property_binding_erased ((InnerComponent_empty_2089 :: FIELD_OFFSETS . r#sectiontitle_2090 () + InnerSectionTitle_root_484 :: FIELD_OFFSETS . r#root_484_y ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (sp :: LogicalLength :: new ((InnerComponent_empty_2089 :: FIELD_OFFSETS . r#empty_2089_layout_cache ()) . apply_pin (_self) . get () [0usize] as sp :: Coord)) as _) ;
                  }
              {
-                 sp :: set_property_binding_erased ((InnerComponent_empty_2089 :: FIELD_OFFSETS . r#text_2091 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor (if {
-                     * & InnerTheme_2164 :: FIELD_OFFSETS . r#dark () }
-                 . apply_pin (_self . globals () . global_Theme_2164 . as_ref ()) . get () {
-                     (sp :: Color :: from_argb_encoded ((4294939904f64) as u32)) as _ }
-                 else {
-                     sp :: Color :: from_argb_encoded ((4287451136f64) as u32) }
-                )) as _) ;
+                 sp :: set_property_binding_erased ((InnerComponent_empty_2089 :: FIELD_OFFSETS . r#text_2091 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#color ()) . apply_pin (_self) , & self_rc , move | _self , _ : & () | (slint :: Brush :: SolidColor ({
+                     * & InnerTheme_2167 :: FIELD_OFFSETS . r#warn () }
+                 . apply_pin (_self . globals () . global_Theme_2167 . as_ref ()) . get ())) as _) ;
                  }
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#text_2091 () + sp :: r#ComplexText :: FIELD_OFFSETS . r#font_size ()) . apply_pin (_self) . set ({
                  (sp :: LogicalLength :: new (12f64 as sp :: Coord)) as sp :: LogicalLength }
@@ -137216,19 +137132,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#rectangle_2104 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2105 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2105 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2105 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2105 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2105 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -137317,19 +137233,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#rectangle_2110 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2111 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2111 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2111 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2111 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2111 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -137418,19 +137334,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#rectangle_2117 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2118 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2118 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2118 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2118 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2089 :: FIELD_OFFSETS . r#_clip_2118 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }
@@ -137940,19 +137856,19 @@ mod slint_generatedAppWindow {
                 )) as _) ;
                  }
              (InnerComponent_empty_2092 :: FIELD_OFFSETS . r#rectangle_2096 () + sp :: r#BasicBorderRectangle :: FIELD_OFFSETS . r#border_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2092 :: FIELD_OFFSETS . r#_clip_2097 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2092 :: FIELD_OFFSETS . r#_clip_2097 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_bottom_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2092 :: FIELD_OFFSETS . r#_clip_2097 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_left_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2092 :: FIELD_OFFSETS . r#_clip_2097 () + sp :: r#Clip :: FIELD_OFFSETS . r#border_top_right_radius ()) . apply_pin (_self) . set ({
-                 (sp :: LogicalLength :: new (7f64 as sp :: Coord)) as sp :: LogicalLength }
+                 (sp :: LogicalLength :: new (8f64 as sp :: Coord)) as sp :: LogicalLength }
             ) ;
              (InnerComponent_empty_2092 :: FIELD_OFFSETS . r#_clip_2097 () + sp :: r#Clip :: FIELD_OFFSETS . r#clip ()) . apply_pin (_self) . set ({
                  (true) as bool }

@@ -65,3 +65,15 @@ originals.
 Only this compatibility entry is mapped by build.rs. Future upstream updates must
 be reviewed and tested against both UDM Slint compile paths; do not overwrite
 the snapshot blindly or silently enable the Rust Windows helpers.
+
+
+UI 2027 local extension (2026-12-05): the build pins Slint 1.18.1 and maps
+index-compat.slint; the historical 1.6 references above describe the original
+integration only. Theme still has two inputs. Dark text/surfaces/status colors
+now follow the approved Obsidian palette; original light branches and the five
+UDM saved accent fills are preserved. Shared group/control radii are 16/8px.
+UDM exposes derived flow/glow, spacing, row and control dimensions through its
+adapter. numeric-family selects system Consolas on Windows as the fixed-advance
+substitute for unsupported OpenType feature selection. No Consolas file is
+redistributed. Numeric call sites and their probes are adopted in later units.
+The upstream snapshot hash inventory remains unchanged.
