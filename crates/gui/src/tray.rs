@@ -8,6 +8,8 @@
 pub enum TrayAction {
     /// Explicit main-window Active downloads command.
     ShowPopup,
+    /// Show/raise the main window (tray double-click).
+    Show,
     ClickPopup(ClickAnchor),
     /// "Show UDM" / "Hide UDM" menu item.
     ToggleShowHide,
@@ -115,7 +117,47 @@ pub fn action_for_icon_event(event: &tray_icon::TrayIconEvent) -> Option<TrayAct
                 (rect.position.y + rect.size.height as f64).round() as i32,
             ),
         })),
+        TrayIconEvent::DoubleClick {
+            button: MouseButton::Left,
+            ..
+        } => Some(TrayAction::Show),
         _ => None,
+    }
+}
+
+/// Pair the release following a native left double-click across poll ticks.
+/// A new left-down cancels the pair, and right clicks remain independent.
+#[cfg(windows)]
+#[derive(Default)]
+pub struct IconEventMapper {
+    suppress_left_release: bool,
+}
+
+#[cfg(windows)]
+impl IconEventMapper {
+    pub fn map(&mut self, event: &tray_icon::TrayIconEvent) -> Option<TrayAction> {
+        use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+        match event {
+            TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.suppress_left_release = true;
+            }
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state,
+                ..
+            } => {
+                if *button_state == MouseButtonState::Down {
+                    self.suppress_left_release = false;
+                } else if std::mem::take(&mut self.suppress_left_release) {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+        action_for_icon_event(event)
     }
 }
 
@@ -155,6 +197,7 @@ mod imp {
         vi: bool,
         summary_cache: String,
         update_badge: bool,
+        icon_events: std::cell::RefCell<super::IconEventMapper>,
     }
 
     const ID_SUMMARY_TOTAL: &str = "udm.tray.summary_total";
@@ -250,6 +293,7 @@ mod imp {
                 vi,
                 summary_cache: String::new(),
                 update_badge: false,
+                icon_events: Default::default(),
             })
         }
 
@@ -276,7 +320,7 @@ mod imp {
                 actions.push(action);
             }
             while let Ok(event) = TrayIconEvent::receiver().try_recv() {
-                if let Some(action) = super::action_for_icon_event(&event) {
+                if let Some(action) = self.icon_events.borrow_mut().map(&event) {
                     actions.push(action);
                 }
             }
@@ -619,6 +663,38 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn left_double_click_maps_to_show() {
+        use tray_icon::{dpi, MouseButton, Rect, TrayIconEvent, TrayIconId};
+        let event = TrayIconEvent::DoubleClick {
+            id: TrayIconId::new("udm"),
+            position: dpi::PhysicalPosition::new(1.0, 2.0),
+            rect: Rect {
+                position: dpi::PhysicalPosition::new(3.0, 4.0),
+                size: dpi::PhysicalSize::new(5, 6),
+            },
+            button: MouseButton::Left,
+        };
+        assert_eq!(super::action_for_icon_event(&event), Some(TrayAction::Show));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn right_double_click_stays_unmapped() {
+        use tray_icon::{dpi, MouseButton, Rect, TrayIconEvent, TrayIconId};
+        let event = TrayIconEvent::DoubleClick {
+            id: TrayIconId::new("udm"),
+            position: dpi::PhysicalPosition::new(1.0, 2.0),
+            rect: Rect {
+                position: dpi::PhysicalPosition::new(3.0, 4.0),
+                size: dpi::PhysicalSize::new(5, 6),
+            },
+            button: MouseButton::Right,
+        };
+        assert_eq!(super::action_for_icon_event(&event), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn both_button_releases_preserve_exact_anchor_and_down_is_ignored() {
         use tray_icon::{dpi, MouseButton, MouseButtonState, Rect, TrayIconEvent, TrayIconId};
         for button in [MouseButton::Left, MouseButton::Right] {
@@ -644,5 +720,71 @@ mod tests {
                 assert_eq!(super::action_for_icon_event(&event), expected);
             }
         }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod paired_release_tests {
+    use super::*;
+    use tray_icon::{dpi, MouseButton, MouseButtonState, Rect, TrayIconEvent, TrayIconId};
+    fn click(button: MouseButton, state: MouseButtonState) -> TrayIconEvent {
+        TrayIconEvent::Click {
+            id: TrayIconId::new("udm"),
+            position: dpi::PhysicalPosition::new(12.0, 34.0),
+            rect: Rect::default(),
+            button,
+            button_state: state,
+        }
+    }
+    fn double() -> TrayIconEvent {
+        TrayIconEvent::DoubleClick {
+            id: TrayIconId::new("udm"),
+            position: dpi::PhysicalPosition::new(12.0, 34.0),
+            rect: Rect::default(),
+            button: MouseButton::Left,
+        }
+    }
+    #[test]
+    fn double_click_release_across_polls_leaves_main_without_popover() {
+        let mut mapper = IconEventMapper::default();
+        let mut popup = false;
+        let mut main = false;
+        for event in [
+            click(MouseButton::Left, MouseButtonState::Up),
+            double(),
+            click(MouseButton::Left, MouseButtonState::Up),
+        ] {
+            match mapper.map(&event) {
+                Some(TrayAction::ClickPopup(_)) => popup = true,
+                Some(TrayAction::Show) => {
+                    popup = false;
+                    main = true;
+                }
+                None => {}
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        assert!(main && !popup);
+        assert!(matches!(
+            mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
+            Some(TrayAction::ClickPopup(_))
+        ));
+    }
+    #[test]
+    fn right_click_and_new_left_click_are_not_swallowed() {
+        let mut mapper = IconEventMapper::default();
+        assert_eq!(mapper.map(&double()), Some(TrayAction::Show));
+        assert!(matches!(
+            mapper.map(&click(MouseButton::Right, MouseButtonState::Up)),
+            Some(TrayAction::ClickPopup(_))
+        ));
+        assert_eq!(
+            mapper.map(&click(MouseButton::Left, MouseButtonState::Down)),
+            None
+        );
+        assert!(matches!(
+            mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
+            Some(TrayAction::ClickPopup(_))
+        ));
     }
 }
