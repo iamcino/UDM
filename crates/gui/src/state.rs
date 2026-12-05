@@ -1069,10 +1069,20 @@ fn tray_poll(g: &Rc<Gui>) {
             }
         }
     }
+    let mut suppress_click_popup = false;
     for action in actions {
         tracing::info!(?action, "tray action handled");
+        if matches!(action, TrayAction::ClickPopup(_)) && suppress_click_popup {
+            suppress_click_popup = false;
+            continue;
+        }
         match action {
             TrayAction::ShowPopup => toggle_popup(g),
+            TrayAction::Show => {
+                close_popup(g);
+                show_main_window(g);
+                suppress_click_popup = true;
+            }
             TrayAction::ClickPopup(anchor) => {
                 *g.popup_anchor.borrow_mut() = Some(anchor);
                 open_popup(g);
