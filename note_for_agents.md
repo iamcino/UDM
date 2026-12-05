@@ -4,6 +4,16 @@ Read AGENT_START_HERE.md and AGENTS.md first. Repo-root notes are canonical whil
 Older entries below are chronological history, including superseded no-upload/no-push rules.
 Current source ownership must be checked in the latest entries. Remove this file before public release.
 
+## Current product facts (2026-12-05, UDM 0.5.0, main 79c05d3)
+
+These override older name tables in this file when they disagree:
+
+- Binaries: `UDM.exe`, `UDM-cli.exe`, `UDM-host.exe`. Packages stay `usagi`, `udm-gui`, `udm-cli`, `udm-host`.
+- Data directory: `%LOCALAPPDATA%\UDM`. A lowercase `udm` directory from 0.4.0, and a `quget` directory from 0.1.0, are renamed on first start. Markers `UDM.portable` and `udm.portable` both select portable mode.
+- Store schema 5. Opening the database upgrades an older marker. UDM 0.4.0 cannot open a schema-5 store.
+- `UDM-cli queue` is create, list, add, start, stop, reorder. The first create enables managed queues and creates Main. The GUI does not manage queues. Scheduler and speed-limit menu items stay disabled. `engine::schedule` is not called by the download loop and schema 5 has no schedule table.
+- Rust toolchain pin: 1.99.1. Workspace minimum `rust-version`: 1.92.
+
 # note_for_agents.md ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â PRIVATE handoff notes (do NOT publish into the repo)
 
 Audience: agents working on this workspace (e.g. the Windows-side reviewer
