@@ -67,6 +67,9 @@ check:
     - cargo test --workspace --locked --no-default-features
     - if ($LASTEXITCODE -ne 0) { exit 1 }
     - powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -NoSlintCompile
+    - |
+      $need = Get-ChildItem dist -Filter '*-setup.exe'; $zip = Get-ChildItem dist -Filter '*-portable.zip'
+      if (-not $need -or -not $zip) { throw 'build.ps1 finished but dist artifacts are missing' }
     - if ($LASTEXITCODE -ne 0) { exit 1 }
   artifacts:
     name: udm-$CI_COMMIT_SHORT_SHA
