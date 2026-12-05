@@ -874,3 +874,7 @@ restyle sidebar pills and pinned storage card. Regeneration and GUI suite PASS; 
 ## 2026-12-05 - Zed UI 2027 unit 2/8
 
 align sidebar counts and clip the storage wash. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Corrective unit 2 follow-up after screenshot review: explicit badge geometry and rounded storage clipping. The initial column-restore failure was 78 live disk-readout pixels; the fixture now freezes that unrelated value and retains full-frame equality. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 3/8
+
+group commands in a floating card and refine menus. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; border-only depth on the command card. Existing menu popup isolation, measured wrapping and command guards retained. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
