@@ -2,6 +2,17 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.2
+
+- Sửa lỗi khựng khi tải trên Windows: tệp đang tải (`.part`) nay
+  được đánh dấu sparse trong lúc tải. Trước đây, NTFS ghi đầy số 0
+  vào tệp trên đĩa khi các đoạn ghi không theo thứ tự, làm khựng
+  mọi đoạn và đôi khi gây thử lại ở các lượt tải lớn.
+- Tệp phát hành nay có chữ ký số: `SHA256SUMS.txt` kèm chữ ký
+  Sigstore (`SHA256SUMS.txt.sigstore.json`), ai cũng kiểm chứng
+  được bằng cosign. README có lệnh kiểm chứng cho cả bản GitLab
+  và GitHub.
+
 ## 0.5.1
 
 - Sửa gói tiện ích trình duyệt: tệp menu chuột phải (`menus.js`) bị thiếu
