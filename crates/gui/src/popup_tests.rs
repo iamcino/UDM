@@ -12,6 +12,8 @@ fn popup_renders_live_rows_and_constrained_viewport() {
     for vi in [false, true] {
         pop.set_open_label(if vi { "Mở UDM" } else { "Open UDM" }.into());
         pop.set_quit_label(if vi { "Thoát" } else { "Quit" }.into());
+        pop.set_update_label(if vi { "Cập nhật" } else { "Update" }.into());
+        pop.set_update_enabled(true);
         pop.set_total_text("3 active · 12.8 MB/s".into());
         let rows: Vec<_> = (0..5)
             .map(|i| TaskRow {
@@ -63,6 +65,62 @@ fn popup_renders_live_rows_and_constrained_viewport() {
                 .unwrap();
             }
         }
+    }
+}
+
+#[test]
+fn update_button_state_and_label_pins() {
+    use crate::state::{popup_update_label, popup_update_state, PopupUpdate};
+
+    // Derivation precedence: busy beats a held offer, the offer beats a
+    // stale failure, and nothing pending is idle.
+    assert_eq!(
+        popup_update_state(true, false, Some("0.6.0".into()), true),
+        PopupUpdate::Checking
+    );
+    assert_eq!(
+        popup_update_state(false, true, None, false),
+        PopupUpdate::Checking
+    );
+    assert_eq!(
+        popup_update_state(false, false, Some("0.6.0".into()), true),
+        PopupUpdate::Available("0.6.0".into())
+    );
+    assert_eq!(
+        popup_update_state(false, false, None, true),
+        PopupUpdate::Failed
+    );
+    assert_eq!(
+        popup_update_state(false, false, None, false),
+        PopupUpdate::Idle
+    );
+
+    for vi in [false, true] {
+        assert_eq!(
+            popup_update_label(vi, &PopupUpdate::Idle),
+            (if vi { "Cập nhật" } else { "Update" }.to_string(), true)
+        );
+        assert_eq!(
+            popup_update_label(vi, &PopupUpdate::Checking),
+            (
+                if vi { "Đang kiểm tra..." } else { "Checking..." }.to_string(),
+                false
+            )
+        );
+        assert_eq!(
+            popup_update_label(vi, &PopupUpdate::Available("0.6.0".into())),
+            (
+                if vi { "Cập nhật 0.6.0" } else { "Update 0.6.0" }.to_string(),
+                true
+            )
+        );
+        assert_eq!(
+            popup_update_label(vi, &PopupUpdate::Failed),
+            (
+                if vi { "Kiểm tra lỗi" } else { "Check failed" }.to_string(),
+                true
+            )
+        );
     }
 }
 
