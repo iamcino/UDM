@@ -2,12 +2,22 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.1
+
+- Sửa gói tiện ích trình duyệt: tệp menu chuột phải (`menus.js`) bị thiếu
+  trong các gói tiện ích của 0.5.0, nên menu chuột phải không bao giờ
+  xuất hiện. Các gói nay đã gồm tệp này, và một bài kiểm đóng gói giữ
+  mọi tệp chạy thật luôn nằm trong gói.
+
+- Sửa ghi chú 0.5.0 bên dưới: hẹn giờ hàng đợi và tự thử lại chưa hoạt
+  động.
+
 ## 0.5.0
 
 - Hàng đợi tải có quản lý: nhóm các lượt tải vào hàng đợi với giới hạn tải
-  song song riêng, bắt đầu hoặc dừng cả hàng đợi cùng lúc, hẹn giờ bắt đầu
-  và dừng hàng đợi, và tự thử lại các lượt tải thất bại. Các lệnh hàng đợi
-  cũng có trong công cụ dòng lệnh.
+  song song riêng, và bắt đầu hoặc dừng cả hàng đợi cùng lúc. Các lệnh
+  hàng đợi cũng có trong công cụ dòng lệnh. Hẹn giờ hàng đợi và tự thử
+  lại chưa hoạt động trong bản này.
 - Popover khay hệ thống được làm lại và bộ biểu tượng ứng dụng mới.
 - UDM nay viết hoa trên Windows: `UDM.exe`, `UDM-cli.exe` và
   `UDM-host.exe`, trình cài đặt và thư mục dữ liệu
