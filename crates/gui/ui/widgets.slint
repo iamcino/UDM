@@ -56,7 +56,7 @@ export component ActionButton inherits Rectangle {
     visible: root.shown;
     // Preferred width is label-driven, clamped by max-width (the layout
     // negotiates the final size; assigning width: directly would fight it).
-    preferred-width: !root.shown ? 0px : label-text.preferred-width + (root.compact ? 12px : 22px);
+    preferred-width: !root.shown ? 0px : max(root.compact ? Theme.compact-height : 0px, label-text.preferred-width + (root.compact ? 12px : 22px));
     height: root.compact ? Theme.compact-height : Theme.control-height;
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent.darker(1.06) : Theme.accent)
@@ -176,6 +176,7 @@ export component SectionTitle inherits Text {
 export component KeyValue inherits HorizontalLayout {
     in property <string> key;
     in property <string> value;
+    in property <bool> numeric: false;
     in property <color> value-color: Theme.text;
     spacing: 12px;
     height: max(k.preferred-height, v.preferred-height) + 4px;
@@ -195,7 +196,8 @@ export component KeyValue inherits HorizontalLayout {
         preferred-width: 0px;
         text: root.value;
         color: root.value-color;
-        font-size: 13px;
+        font-size: root.numeric ? 12px : 13px;
+        font-family: root.numeric ? Theme.numeric-family : Theme.family;
         font-weight: 600;
         overflow: elide;
     }

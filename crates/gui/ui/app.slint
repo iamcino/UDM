@@ -1271,11 +1271,16 @@ export component AppWindow inherits Window {
                         height: root.view == 0 && root.detail-visible ? 196px : 0px;
                         visible: root.view == 0 && root.detail-visible;
                         clip: true;
-                        background: Theme.bg-raised;
-                        Rectangle { y: 0px; width: 100%; height: 1px; background: Theme.border-soft; }
+                        Rectangle {
+                        x: Theme.pad; y: 0px; width: parent.width - 2 * Theme.pad;
+                        height: max(0px, parent.height - 12px);
+                        background: Theme.panel;
+                        border-radius: Theme.radius;
+                        border-width: 1px; border-color: Theme.border-soft;
                         VerticalLayout {
-                            padding-left: Theme.pad;
-                            padding-right: Theme.pad;
+                            width: 100%; height: 100%;
+                            padding-left: 12px;
+                            padding-right: 12px;
                             padding-top: 8px;
                             padding-bottom: 8px;
                             spacing: 6px;
@@ -1334,12 +1339,20 @@ export component AppWindow inherits Window {
                                 failed: root.detail.state == "failed";
                                 done: root.detail.state == "completed";
                             }
+                            // Scroll metadata within the fixed compact card so
+                            // every timing/hash/error value remains reachable.
+                            metadata-scroll := ScrollView {
+                                vertical-stretch: 1;
+                                min-height: 0px;
+                                VerticalLayout {
+                                    width: metadata-scroll.visible-width;
+                                    spacing: 6px;
                             HorizontalLayout {
                                 spacing: 24px;
                                 VerticalLayout {
                                     horizontal-stretch: 1;
                                     spacing: 2px;
-                                    KeyValue { key: I18n.tr("Progress"); value: root.detail.progress-text + (root.detail.percent >= 0 ? " (" + round(min(max(root.detail.percent, 0), 1) * 100) + "%)" : ""); }
+                                    KeyValue { numeric: true; key: I18n.tr("Progress"); value: root.detail.progress-text + (root.detail.percent >= 0 ? " (" + round(min(max(root.detail.percent, 0), 1) * 100) + "%)" : ""); }
                                     KeyValue { key: I18n.tr("URL"); value: root.detail.url; }
                                     KeyValue { key: I18n.tr("File"); value: root.detail.final-path; }
                                     KeyValue { key: I18n.tr("Destination"); value: root.detail.dest-dir; }
@@ -1348,13 +1361,13 @@ export component AppWindow inherits Window {
                                 VerticalLayout {
                                     horizontal-stretch: 1;
                                     spacing: 2px;
-                                    KeyValue { key: I18n.tr("Speed"); value: root.detail.speed-text + (root.detail.eta-text != "" ? "  ·  " + root.detail.eta-text : ""); }
-                                    KeyValue { key: I18n.tr("Segments"); value: root.detail.segments-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.detail.speed-text + (root.detail.eta-text != "" ? "  ·  " + root.detail.eta-text : ""); }
+                                    KeyValue { numeric: true; key: I18n.tr("Segments"); value: root.detail.segments-text; }
                                     KeyValue { key: I18n.tr("Transport"); value: root.detail.transport-label; }
-                                    KeyValue { key: I18n.tr("Created"); value: root.detail.created-text; }
-                                    KeyValue { key: I18n.tr("Started"); value: root.detail.started-text; }
-                                    KeyValue { key: I18n.tr("Finished"); value: root.detail.finished-text; }
-                                    KeyValue { key: I18n.tr("Attempts"); value: root.detail.attempts-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Created"); value: root.detail.created-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Started"); value: root.detail.started-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Finished"); value: root.detail.finished-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Attempts"); value: root.detail.attempts-text; }
                                 }
                             }
                             HorizontalLayout {
@@ -1377,6 +1390,9 @@ export component AppWindow inherits Window {
                                     overflow: elide;
                                 }
                             }
+                                }
+                            }
+                        }
                         }
                     }
                 }
