@@ -9,7 +9,7 @@ rust-version = "1.92"
 license = "MIT OR Apache-2.0"
 authors = ["udm contributors"]
 description = "No-telemetry, no-admin download manager for Windows 11 with HTTP/3 (QUIC) support"
-repository = "https://localhost/udm"
+repository = "https://github.com/iamcino/udm"
 
 [workspace.dependencies]
 # --- async runtime -----------------------------------------------------------
