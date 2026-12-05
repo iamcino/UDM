@@ -508,9 +508,14 @@ pub fn setup(
             4 => ("ADDED", 11.0),
             _ => return 100.0,
         };
-        ui.set_measure_font_size(font_size);
+        ui.set_measure_font_size(11.0);
+        ui.set_measure_numeric(false);
         ui.set_measure_text(ui.invoke_translate(title.into()));
         let mut width = ui.get_measured_text_width();
+        // Numeric cells and the auto-fit ruler must use the same fixed advances.
+        // Header labels stay in the regular UI family.
+        ui.set_measure_font_size(font_size);
+        ui.set_measure_numeric(matches!(column, 1 | 3 | 4));
         // Fit every row in the current filtered model, including rows outside
         // the viewport. Work is performed on demand, never on progress ticks.
         for row in g.tasks.iter() {
@@ -4481,6 +4486,13 @@ pub(crate) mod test_platform {
         })
     }
 
+    /// Capture settled states after the approved 120/180ms transitions. The
+    /// headless backend has no event loop advancing animations for us.
+    pub fn settle_animations() {
+        std::thread::sleep(std::time::Duration::from_millis(220));
+        slint::platform::update_timers_and_animations();
+    }
+
     /// `false` makes `slint::spawn_local` fail, which is what happens
     /// when no event-loop proxy exists yet.
     pub fn set_event_loop_proxy(enabled: bool) {
@@ -4699,9 +4711,15 @@ mod s2_render_tests {
                     window.set_size(slint::PhysicalSize::new(width, height));
                     window.request_redraw();
                     let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
-                    assert!(window.draw_if_needed(|renderer| {
-                        renderer.render(&mut pixels, width as usize);
-                    }));
+                    for pass in 0..4 {
+                        window.request_redraw();
+                        assert!(window.draw_if_needed(|renderer| {
+                            renderer.render(&mut pixels, width as usize);
+                        }));
+                        if pass == 1 {
+                            test_platform::settle_animations();
+                        }
+                    }
                     if !vietnamese && width == 800 {
                         palette_samples[theme as usize] = Some(pixels[0]);
                     }
@@ -5039,18 +5057,29 @@ mod a3_render_tests {
         refresh_ui(&g);
         assert_eq!(g.tasks.row_count(), 3);
 
+        // Other builds share this volume and can change free-space text between
+        // refreshes. Hold this unrelated live readout fixed while comparing the
+        // entire frame for exact column restore behavior.
+        let disk = ui.get_status();
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
+            let mut status = ui.get_status();
+            status.disk_text = disk.disk_text.clone();
+            status.disk_fraction = disk.disk_fraction;
+            ui.set_status(status);
             // 1040 is the window's preferred width, the width the Added
             // slack decision is made at. The second draw lets Lang.english
             // follow language-index before the probes are measured.
             let (w, h) = (1040u32, 640u32);
             window.set_size(slint::PhysicalSize::new(w, h));
             let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-            for _ in 0..2 {
+            for pass in 0..4 {
                 window.request_redraw();
                 assert!(window.draw_if_needed(|r| {
                     r.render(&mut pixels, w as usize);
                 }));
+                if pass == 1 {
+                    test_platform::settle_animations();
+                }
             }
             if let Some(root) = std::env::var_os("UDM_A3_RENDER_DIR") {
                 let root = std::path::PathBuf::from(root);
@@ -5148,16 +5177,27 @@ mod a3_render_tests {
         // fitted; Vietnamese used to clip both past the bar.
         let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
             let w = 1040usize;
+            // Locate the actual header ink rather than pinning the old toolbar
+            // height and gray palette. Keep this a pixel clipping check: both
+            // the actions title and remove mark must fit the painted table.
+            let header_y = (140..320)
+                .find(|y| {
+                    ((w - 150)..(w - 16)).any(|x| {
+                        let p = frame[y * w + x];
+                        p.r > 180 && p.g > 180 && p.b > 180
+                    })
+                })
+                .expect("actions header ink must be present");
+            let bar_color = frame[(header_y - 3) * w + w - 32];
             let mut bar_right = 0usize;
             for x in 0..w {
-                let p = frame[170 * w + x];
-                if (40..=50).contains(&p.r) && (40..=50).contains(&p.g) && (40..=52).contains(&p.b)
-                {
+                let p = frame[(header_y - 3) * w + x];
+                if p == bar_color {
                     bar_right = x;
                 }
             }
             let mut text_right = 0usize;
-            for y in 156..190 {
+            for y in header_y..header_y + 20 {
                 for x in 0..w {
                     let p = frame[y * w + x];
                     if p.r > 180 && p.g > 180 && p.b > 180 {
@@ -5170,7 +5210,7 @@ mod a3_render_tests {
                 "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
             );
             let mut mark_right = 0usize;
-            for y in 200..250 {
+            for y in header_y + 26..header_y + 100 {
                 for x in 0..w {
                     let p = frame[y * w + x];
                     if p.r > 140 && p.r > p.g.saturating_add(40) && p.r > p.b.saturating_add(40) {
@@ -5420,11 +5460,14 @@ mod a1_render_tests {
             // Two passes: a resize settles layout on the first draw (the sidebar
             // scrollbar only appears once the nav content is measured), so the
             // frame under test is the second. Settled frames compare byte-exact.
-            for _ in 0..2 {
+            for pass in 0..4 {
                 self.window.request_redraw();
                 assert!(self.window.draw_if_needed(|r| {
                     r.render(&mut pixels, w as usize);
                 }));
+                if pass == 1 {
+                    test_platform::settle_animations();
+                }
             }
             if let Some(root) = std::env::var_os("UDM_A1_RENDER_DIR") {
                 let root = std::path::PathBuf::from(root);

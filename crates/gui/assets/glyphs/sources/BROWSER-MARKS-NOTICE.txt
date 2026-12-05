@@ -1,0 +1,10 @@
+Google Chrome and the Chrome logo are marks of Google LLC.
+Firefox and the Firefox logo are marks of the Mozilla Foundation.
+
+These unchanged browser marks identify the corresponding browsers in UDM.
+They are not covered by the Fluent System Icons MIT license or UDM's source
+license. Original SVGs, source URLs and SHA-256 hashes are retained alongside
+this notice in the glyph-source manifest.
+
+Chrome source: https://www.google.com/chrome/static/images/chrome-logo.svg
+Firefox source: https://www.mozilla.org/media/protocol/img/logos/firefox/browser/logo.svg

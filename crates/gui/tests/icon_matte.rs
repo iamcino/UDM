@@ -15,6 +15,10 @@ fn assert_no_white_fringe(relative: &str) {
     let image = image::open(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
         .to_rgba8();
+    assert_pixels(relative, &image);
+}
+
+fn assert_pixels(relative: &str, image: &image::RgbaImage) {
     let (width, height) = image.dimensions();
     for (x, y, pixel) in image.enumerate_pixels() {
         let [r, g, b, a] = pixel.0;
@@ -65,5 +69,44 @@ fn committed_icons_have_no_white_fringe() {
         "tray/tray-64.png",
     ] {
         assert_no_white_fringe(file);
+    }
+}
+
+#[test]
+fn standard_glyphs_have_no_white_fringe() {
+    for entry in std::fs::read_dir(assets().join("glyphs")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|s| s.to_str()) == Some("png") {
+            assert_no_white_fringe(&format!(
+                "glyphs/{}",
+                path.file_name().unwrap().to_str().unwrap()
+            ));
+        }
+    }
+}
+
+#[test]
+fn browser_logos_and_windows_icon_frames_have_no_white_fringe() {
+    for file in [
+        "../../../extension/icons/icon48.png",
+        "../../../extension/icons/icon128.png",
+    ] {
+        assert_no_white_fringe(file);
+    }
+    for file in ["icon.ico", "tray/tray.ico"] {
+        let bytes = std::fs::read(assets().join(file)).unwrap();
+        assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
+        let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+        assert!(count >= 7);
+        for i in 0..count {
+            let e = 6 + i * 16;
+            let len = u32::from_le_bytes(bytes[e + 8..e + 12].try_into().unwrap()) as usize;
+            let off = u32::from_le_bytes(bytes[e + 12..e + 16].try_into().unwrap()) as usize;
+            assert!(off + len <= bytes.len());
+            let frame = image::load_from_memory(&bytes[off..off + len])
+                .unwrap()
+                .to_rgba8();
+            assert_pixels(&format!("{file} frame {i}"), &frame);
+        }
     }
 }

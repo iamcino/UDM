@@ -8,6 +8,7 @@
 //   * controls are compact: 28-30px tall, 7px radius
 
 import { Theme } from "theme.slint";
+import { Icon, IconData } from "@cino-ui";
 
 // Muted pill, e.g. the transport badge "HTTP/3 (QUIC)".
 export component Pill inherits Rectangle {
@@ -18,6 +19,8 @@ export component Pill inherits Rectangle {
     width: pill-text.preferred-width + 14px;
     background: root.bg;
     border-radius: 9px;
+    border-width: 1px;
+    border-color: root.fg.with-alpha(0.18);
     clip: true;
     pill-text := Text {
         width: 100%;
@@ -42,6 +45,12 @@ export component MeasuredText inherits Text {
 // Flat button; `primary` gives it the accent fill.
 export component ActionButton inherits Rectangle {
     in property <string> label;
+    in property <IconData> icon;
+    in property <string> description: root.label;
+    accessible-role: button;
+    accessible-label: root.description;
+    accessible-enabled: root.is-enabled && root.shown;
+    accessible-action-default => { if (root.is-enabled && root.shown) { root.clicked(); } }
     in property <bool> is-enabled: true;
     in property <bool> primary: false;
     in property <color> tint: Theme.text-dim;
@@ -54,17 +63,23 @@ export component ActionButton inherits Rectangle {
     visible: root.shown;
     // Preferred width is label-driven, clamped by max-width (the layout
     // negotiates the final size; assigning width: directly would fight it).
-    preferred-width: !root.shown ? 0px : label-text.preferred-width + (root.compact ? 12px : 22px);
-    height: root.compact ? 24px : 28px;
+    preferred-width: !root.shown ? 0px : max(root.compact ? Theme.compact-height : 0px, label-text.preferred-width + (root.compact ? 12px : 22px));
+    height: root.compact ? Theme.compact-height : Theme.control-height;
     background: !root.is-enabled ? transparent
-        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent-hi : Theme.accent)
+        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent.darker(1.06) : Theme.accent)
         : touch.pressed ? Theme.panel-hi
         : touch.has-hover ? Theme.panel-hi
         : transparent;
     border-radius: Theme.radius-sm;
+    animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;
+    if root.icon.uses-asset: Icon {
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        width: 14px; height: 14px; icon: root.icon; color: root.tint;
+    }
     label-text := Text {
+        visible: !root.icon.uses-asset;
         width: 100%;
         height: 100%;
         horizontal-alignment: center;
@@ -89,7 +104,10 @@ export component ProgressBar inherits Rectangle {
     in property <color> tint: Theme.accent;
     in property <bool> failed: false;
     in property <bool> done: false;
-    in property <length> bar-height: 4px;
+    in property <length> bar-height: 6px;
+    property <color> start-color: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
+    property <color> end-color: root.done ? Theme.success-end : Theme.flow-end;
+    property <bool> luminous: !root.failed && (root.done || root.tint == Theme.accent);
     height: root.bar-height;
     background: Theme.track;
     border-radius: root.bar-height / 2;
@@ -99,7 +117,29 @@ export component ProgressBar inherits Rectangle {
         width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
         height: parent.height;
         border-radius: root.bar-height / 2;
-        background: root.failed ? Theme.err : root.done ? Theme.ok : root.tint;
+        background: root.start-color;
+        // The Windows software renderer paints gradient Rectangle corners
+        // square. Keep the gradient inside the straight center and compose
+        // the final semicircle from a solid rounded Rectangle under a clip.
+        if root.luminous && fill-bar.width >= root.bar-height: Rectangle {
+            x: root.bar-height / 2;
+            width: max(0px, parent.width - root.bar-height);
+            height: parent.height;
+            background: @linear-gradient(90deg, root.start-color 0%, root.end-color 100%);
+        }
+        if root.luminous && fill-bar.width >= root.bar-height: Rectangle {
+            x: parent.width - root.bar-height / 2;
+            width: root.bar-height / 2;
+            height: parent.height;
+            clip: true;
+            Rectangle {
+                x: -root.bar-height / 2;
+                width: root.bar-height;
+                height: parent.height;
+                border-radius: root.bar-height / 2;
+                background: root.end-color;
+            }
+        }
         animate width { duration: 180ms; easing: ease-in-out; }
     }
 }
@@ -112,6 +152,7 @@ export component ContextMenuItem inherits Rectangle {
     callback clicked;
     height: 26px;
     background: !root.is-enabled ? transparent : touch.has-hover ? Theme.chip : transparent;
+    animate background { duration: 120ms; easing: ease-out; }
     border-radius: Theme.radius-sm;
     HorizontalLayout {
         padding-left: 10px;
@@ -147,6 +188,7 @@ export component SectionTitle inherits Text {
 export component KeyValue inherits HorizontalLayout {
     in property <string> key;
     in property <string> value;
+    in property <bool> numeric: false;
     in property <color> value-color: Theme.text;
     spacing: 12px;
     height: max(k.preferred-height, v.preferred-height) + 4px;
@@ -166,7 +208,8 @@ export component KeyValue inherits HorizontalLayout {
         preferred-width: 0px;
         text: root.value;
         color: root.value-color;
-        font-size: 13px;
+        font-size: root.numeric ? 12px : 13px;
+        font-family: root.numeric ? Theme.numeric-family : Theme.family;
         font-weight: 600;
         overflow: elide;
     }

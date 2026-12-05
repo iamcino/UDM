@@ -12,40 +12,45 @@ component NavItem inherits Rectangle {
     in property <bool> active: false;
     callback clicked;
     height: 30px;
-    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.row-hover : transparent;
-    border-radius: Theme.radius-sm;
+    background: root.active ? Theme.accent-soft : transparent;
+    border-radius: Theme.radius-pill;
+    border-width: root.active ? 1px : 0px;
+    border-color: Theme.glow-edge;
+    // Layered-fill glass and inset-edge substitutes; no desktop blur.
+    if root.active: Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        border-radius: Theme.radius-pill - 1px;
+        background: @linear-gradient(180deg, Theme.glow-wash 0%, transparent 100%);
+    }
     clip: true;
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 8px;
-        alignment: start;
-        VerticalLayout {
-            width: 18px;
-            alignment: center;
-            Icon {
-                icon: root.icon;
-                color: Theme.text-dim;
-                width: 18px;
-                height: 18px;
-            }
-        }
-        Text {
-            horizontal-stretch: 1;
-            text: root.label;
-            color: root.active ? Theme.text : Theme.text-dim;
-            font-size: 13px;
-            font-weight: root.active ? 600 : 400;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Text {
-            visible: root.badge != "";
-            text: root.badge;
-            color: root.active ? Theme.text-dim : Theme.text-faint;
-            font-size: 11px;
-            vertical-alignment: center;
-        }
+    // Explicit geometry keeps numeric counts on the right edge even when
+    // translated labels have very different natural widths.
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        border-radius: Theme.radius-pill - 1px;
+        background: root.active ? Theme.nav-hover-wash : Theme.row-hover;
+        opacity: touch.has-hover ? 1 : 0;
+        animate opacity { duration: 120ms; easing: ease-out; }
+    }
+    Icon {
+        x: 8px; y: (parent.height - self.height) / 2;
+        icon: root.icon; color: Theme.text-dim; width: 18px; height: 18px;
+    }
+    Text {
+        x: 34px; y: 0px; height: parent.height;
+        width: max(0px, parent.width - 42px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
+        text: root.label;
+        color: root.active ? Theme.text : Theme.text-dim;
+        font-size: 13px; font-weight: root.active ? 600 : 400;
+        vertical-alignment: center; overflow: elide;
+    }
+    badge-text := Text {
+        x: parent.width - 8px - self.preferred-width;
+        y: 0px; height: parent.height; width: self.preferred-width;
+        visible: root.badge != "";
+        text: root.badge; font-family: Theme.numeric-family;
+        color: root.active ? Theme.text-dim : Theme.text-faint;
+        font-size: 11px; vertical-alignment: center;
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -149,7 +154,8 @@ component ToolbarField inherits Rectangle {
     // focus on its own.
     in property <int> focus-token: 0;
     changed focus-token => { input.focus(); }
-    height: 28px;
+    in property <bool> compact: false;
+    height: root.compact ? Theme.compact-height : Theme.control-height;
     width: root.field-width;
     background: Theme.input-bg;
     border-radius: Theme.radius-sm;
@@ -189,7 +195,7 @@ component StripButton inherits FocusScope {
     in property <bool> is-enabled: false;
     callback clicked();
     width: 32px;
-    height: 28px;
+    height: Theme.control-height;
     accessible-role: button;
     accessible-label: root.tip;
     accessible-enabled: root.is-enabled;
@@ -209,6 +215,7 @@ component StripButton inherits FocusScope {
         border-width: root.has-focus ? 1px : 0px;
         border-color: Theme.accent;
         background: touch.has-hover && root.is-enabled ? Theme.panel-hi : transparent;
+        animate background { duration: 120ms; easing: ease-out; }
         Icon {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
@@ -249,7 +256,7 @@ component LabeledIconButton inherits FocusScope {
     in property <IconData> icon;
     in property <bool> primary: false;
     callback clicked();
-    height: 28px;
+    height: Theme.control-height;
     width: label-text.preferred-width + 40px;
     accessible-role: button;
     accessible-label: root.label;
@@ -452,12 +459,12 @@ export component AppWindow inherits Window {
     // and 16px of padding on each side. Quick URL is min(600, 75%) with a
     // 240px floor after the submit button. Filter is min(320, 50%) with a
     // 120px floor. Neither field stretches.
-    property <length> content-w: root.width - 220px - 32px;
+    property <length> content-w: root.width - 220px - 56px;
     property <length> url-ideal: min(600px, content-w * 0.75);
     property <length> url-submit-w: add-m.preferred-width + 22px;
-    property <length> url-w: max(240px, min(url-ideal, content-w - url-submit-w - 8px));
+    property <length> url-w: max(240px, content-w - url-submit-w - 8px);
     property <length> filter-w: max(120px, min(320px, content-w * 0.5));
-    property <bool> count-tight: root.width < 920px;
+    property <bool> count-tight: count-m.preferred-width + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px) + clear-measure.preferred-width + 56px > root.content-w;
     property <length> utility-w: (root.selected-count > 0 && !root.count-tight ? count-m.preferred-width + 8px : 0px)
         + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px)
         + clear-measure.preferred-width + 48px;
@@ -548,12 +555,15 @@ export component AppWindow inherits Window {
     public function clamp-table-scroll() { downloads.clamp-scroll(); }
     in property <string> measure-text;
     in property <float> measure-font-size: 13;
+    in property <bool> measure-numeric: false;
     out property <length> measured-text-width: column-measure.preferred-width;
     // One font-metric probe, used only on a divider double-click. No repeated
     // hidden rows or approximate character-width arithmetic on UI ticks.
     column-measure := Text {
         visible: false;
         text: root.measure-text;
+        font-size: root.measure-font-size * 1px;
+        font-family: root.measure-numeric ? Theme.numeric-family : Theme.family;
     }
     // G1 font-metric probes for the toolbar action labels (12px), so row 2
     // can budget each button exactly what its current-language label needs.
@@ -767,7 +777,7 @@ export component AppWindow inherits Window {
                     // Leave the brand and the storage card outside this
                     // clip. Reading the card's own height here collapses
                     // to 0 and the nav paints through the card.
-                    height: max(parent.height - 220px, 72px);
+                    height: max(parent.height - 178px, 0px);
                     nav-scroll := ScrollView {
                         width: 100%;
                         height: 100%;
@@ -879,16 +889,24 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // storage widget: linear bar, no gauge (HIG: quiet, flat)
+                // Fixed storage card; the navigation scroll band ends above it.
                 storage-box := Rectangle {
                         x: 12px;
                         y: parent.height - self.height - 12px;
                         width: parent.width - 24px;
-                        height: storage-col.preferred-height + 20px;
+                        height: 94px;
+                        clip: true;
                         background: Theme.panel;
                         border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: Theme.border-soft;
+                        Rectangle {
+                            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                            border-radius: Theme.radius - 1px;
+                            background: @linear-gradient(180deg, Theme.glow-wash 0%, transparent 100%);
+                        }
                         storage-col := VerticalLayout {
-                            padding: 10px;
+                            padding: 12px;
                             spacing: 6px;
                             Text {
                                 text: I18n.tr("STORAGE");
@@ -903,18 +921,10 @@ export component AppWindow inherits Window {
                                 font-size: 12px;
                                 overflow: elide;
                             }
-                            Rectangle {
-                                height: 4px;
-                                background: Theme.track;
-                                border-radius: 2px;
-                                clip: true;
-                                Rectangle {
-                                    x: 0px;
-                                    width: parent.width * min(max(root.status.disk-fraction, 0), 1);
-                                    height: parent.height;
-                                    border-radius: 2px;
-                                    background: root.status.disk-fraction > 0.9 ? Theme.warn : Theme.accent;
-                                }
+                            ProgressBar {
+                                fraction: min(max(root.status.disk-fraction, 0), 1);
+                                tint: root.status.disk-fraction > 0.9 ? Theme.warn : Theme.accent;
+                                bar-height: 6px;
                             }
                         }
                     }
@@ -949,13 +959,27 @@ export component AppWindow inherits Window {
                     // remains reachable from Add, Settings, and About. The
                     // action, URL, and filter bands are the task list only.
                     Rectangle {
+                        height: toolbar-col.preferred-height + 16px;
+                        Rectangle {
+                        x: Theme.pad; y: 4px;
+                        width: parent.width - 2 * Theme.pad;
                         height: toolbar-col.preferred-height;
+                        background: Theme.panel;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: Theme.border-soft;
+                        // Layered-fill glass / inset-edge substitutes.
+                        Rectangle {
+                            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                            border-radius: Theme.radius - 6px;
+                            background: @linear-gradient(135deg, Theme.glow-wash 0%, transparent 70%);
+                        }
                         clip: true;
                         toolbar-col := VerticalLayout {
-                            padding-left: Theme.pad;
-                            padding-right: Theme.pad;
-                            padding-top: 10px;
-                            padding-bottom: 10px;
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            padding-top: 12px;
+                            padding-bottom: 12px;
                             spacing: 8px;
                             HorizontalLayout {
                                 spacing: 6px;
@@ -1055,6 +1079,7 @@ export component AppWindow inherits Window {
                                 spacing: 8px;
                                 alignment: start;
                                 ToolbarField {
+                                    compact: true;
                                     field-width: root.filter-w;
                                     text <=> root.filter;
                                     focus-token: root.filter-focus-token;
@@ -1074,7 +1099,8 @@ export component AppWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: start;
                                     ToolbarField {
-                                        field-width: root.filter-w;
+                                        compact: true;
+                                    field-width: root.filter-w;
                                         text <=> root.filter;
                                         focus-token: root.filter-focus-token;
                                         placeholder: I18n.tr("Filter downloads");
@@ -1094,12 +1120,6 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        // hairline under the toolbar (single divider per region)
-                        Rectangle {
-                            y: parent.height - 1px;
-                            width: 100%;
-                            height: 1px;
-                            background: Theme.border-soft;
                         }
                     }
 
@@ -1255,11 +1275,16 @@ export component AppWindow inherits Window {
                         height: root.view == 0 && root.detail-visible ? 196px : 0px;
                         visible: root.view == 0 && root.detail-visible;
                         clip: true;
-                        background: Theme.bg-raised;
-                        Rectangle { y: 0px; width: 100%; height: 1px; background: Theme.border-soft; }
+                        Rectangle {
+                        x: Theme.pad; y: 0px; width: parent.width - 2 * Theme.pad;
+                        height: max(0px, parent.height - 12px);
+                        background: Theme.panel;
+                        border-radius: Theme.radius;
+                        border-width: 1px; border-color: Theme.border-soft;
                         VerticalLayout {
-                            padding-left: Theme.pad;
-                            padding-right: Theme.pad;
+                            width: 100%; height: 100%;
+                            padding-left: 12px;
+                            padding-right: 12px;
                             padding-top: 8px;
                             padding-bottom: 8px;
                             spacing: 6px;
@@ -1309,6 +1334,8 @@ export component AppWindow inherits Window {
                                 ActionButton {
                                     compact: true;
                                     label: "×";
+                                    icon: Icons.close;
+                                    description: I18n.tr("Close");
                                     tint: Theme.text-dim;
                                     clicked => { root.close-detail(); }
                                 }
@@ -1318,12 +1345,20 @@ export component AppWindow inherits Window {
                                 failed: root.detail.state == "failed";
                                 done: root.detail.state == "completed";
                             }
+                            // Scroll metadata within the fixed compact card so
+                            // every timing/hash/error value remains reachable.
+                            metadata-scroll := ScrollView {
+                                vertical-stretch: 1;
+                                min-height: 0px;
+                                VerticalLayout {
+                                    width: metadata-scroll.visible-width;
+                                    spacing: 6px;
                             HorizontalLayout {
                                 spacing: 24px;
                                 VerticalLayout {
                                     horizontal-stretch: 1;
                                     spacing: 2px;
-                                    KeyValue { key: I18n.tr("Progress"); value: root.detail.progress-text + (root.detail.percent >= 0 ? " (" + round(min(max(root.detail.percent, 0), 1) * 100) + "%)" : ""); }
+                                    KeyValue { numeric: true; key: I18n.tr("Progress"); value: root.detail.progress-text + (root.detail.percent >= 0 ? " (" + round(min(max(root.detail.percent, 0), 1) * 100) + "%)" : ""); }
                                     KeyValue { key: I18n.tr("URL"); value: root.detail.url; }
                                     KeyValue { key: I18n.tr("File"); value: root.detail.final-path; }
                                     KeyValue { key: I18n.tr("Destination"); value: root.detail.dest-dir; }
@@ -1332,13 +1367,13 @@ export component AppWindow inherits Window {
                                 VerticalLayout {
                                     horizontal-stretch: 1;
                                     spacing: 2px;
-                                    KeyValue { key: I18n.tr("Speed"); value: root.detail.speed-text + (root.detail.eta-text != "" ? "  ·  " + root.detail.eta-text : ""); }
-                                    KeyValue { key: I18n.tr("Segments"); value: root.detail.segments-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.detail.speed-text + (root.detail.eta-text != "" ? "  ·  " + root.detail.eta-text : ""); }
+                                    KeyValue { numeric: true; key: I18n.tr("Segments"); value: root.detail.segments-text; }
                                     KeyValue { key: I18n.tr("Transport"); value: root.detail.transport-label; }
-                                    KeyValue { key: I18n.tr("Created"); value: root.detail.created-text; }
-                                    KeyValue { key: I18n.tr("Started"); value: root.detail.started-text; }
-                                    KeyValue { key: I18n.tr("Finished"); value: root.detail.finished-text; }
-                                    KeyValue { key: I18n.tr("Attempts"); value: root.detail.attempts-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Created"); value: root.detail.created-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Started"); value: root.detail.started-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Finished"); value: root.detail.finished-text; }
+                                    KeyValue { numeric: true; key: I18n.tr("Attempts"); value: root.detail.attempts-text; }
                                 }
                             }
                             HorizontalLayout {
@@ -1361,6 +1396,9 @@ export component AppWindow inherits Window {
                                     overflow: elide;
                                 }
                             }
+                                }
+                            }
+                        }
                         }
                     }
                 }
@@ -1400,8 +1438,21 @@ export component AppWindow inherits Window {
                 padding-left: 14px;
                 padding-right: 14px;
                 spacing: 16px;
+                alignment: start;
+                // Static activity-dot fallback: the existing host has no
+                // reduced-motion signal. No timer runs when hidden or idle.
+                VerticalLayout {
+                    width: 5px;
+                    alignment: center;
+                    Rectangle {
+                        width: 5px; height: 5px; border-radius: 2.5px;
+                        background: Theme.activity;
+                        opacity: root.status.active-count > 0 ? 1 : 0.45;
+                    }
+                }
                 Text {
                     vertical-alignment: center;
+                    font-family: Theme.numeric-family;
                     text: "↓ " + root.status.speed-text;
                     color: root.status.active-count > 0 ? Theme.accent-hi : Theme.text-faint;
                     font-size: 11px;

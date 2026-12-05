@@ -862,3 +862,35 @@ target/yumi-proof/ (untracked). No merge, no version bump.
 
 
 2026-12-05 - Garen FOLD: garen/ci-red-p0 (b3df52f, Darius re-gate round 3 PASS gw 20261204T203546-2605ea) merged into garen/0.5.0-queues-speed (aafdfd7, caps + revision 1 DONE gw 20261204T213831-a913ea) for the 0.5.0 release chain. Conflicts resolved keeping both intents: paths.rs tests keep ci-red ENV_LOCK/restore_env serialisation plus caps current_name() and caps marker tests (marker tests now also lock and restore env); build.ps1 keeps --offline --locked (superset of the ci-red --locked pin, caps names/bridge untouched); dev-log/note journals keep both entries in date order. Full workspace suite at the folded tip follows in the release chain.
+
+## 2026-12-05 - Zed UI 2027 unit 1/8
+
+adopt Obsidian tokens and fixed-advance numeric route. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+restyle sidebar pills and pinned storage card. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+align sidebar counts and clip the storage wash. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Corrective unit 2 follow-up after screenshot review: explicit badge geometry and rounded storage clipping. The initial column-restore failure was 78 live disk-readout pixels; the fixture now freezes that unrelated value and retains full-frame equality. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 3/8
+
+group commands in a floating card and refine menus. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; border-only depth on the command card. Existing menu popup isolation, measured wrapping and command guards retained. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 4/8
+
+add luminous row primitives and numeric table sizing. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Clipped gradient progress and inset row surfaces; row pitch replaces list spacing. Numeric font and auto-fit probes share fixed advances. Existing scrollbar-visible width and horizontal clamp retained. Windows software cap substitute: solid semicircular ends around an inset gradient center because gradient Rectangle radii render square. Capture helpers settle the real 120/180ms transitions before byte-exact comparisons. Card washes use a 6px inset to stay inside rounded frames. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 5/8
+
+refine the status strip with a static activity dot. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 6/8
+
+restyle embedded and separate download detail cards. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Inset cards with scrollable metadata and fixed separate-window footer. Fixed-advance font substitute on numeric values; normal label font and semantic value colors retained. Below 600px, separate-detail statistics use one column inside the existing scroll body so numeric values remain readable; 600px default and 720px retain two columns. Five footer controls remain fixed at every tested size. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 7/8
+
+adopt vivid standard glyph assets across the UI. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Reproducible standard glyph assets, real browser marks and existing Icon.enabled fade. See asset provenance and license files. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.

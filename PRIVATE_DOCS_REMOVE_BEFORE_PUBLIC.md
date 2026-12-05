@@ -215,3 +215,5 @@ review-artifacts/extension-p0-contract-2026-11-10.md
 - `review-artifacts/sona-gate-field-050-item3-c48bcd8-2026-12-04.md`
 
 - `review-artifacts/zed-tray-popover-2027-2026-12-03.md`
+
+- `review-artifacts/zed-ui2027-implementation-2026-12-05.md`

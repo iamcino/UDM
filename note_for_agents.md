@@ -2786,3 +2786,35 @@ Proof logs and scratch proofs: target\proof-suite-*, final-suite-*, proof-b1-bas
 
 ## 2026-12-05 - Garen fold note (0.5.0 release chain)
 garen/ci-red-p0 merged into garen/0.5.0-queues-speed. The caps handoff open items above are closed by caps revision 1 (aafdfd7): release scripts publish caps primary assets plus the lowercase updater-bridge alias zip/sidecar, cross-build copies caps binaries, queue.rs scratch() gained an AtomicU64 counter. The ci-red open items stand as written (workflow --locked diff belongs to the workflow owner; cargo-deny follow-up). Do not remove the lowercase zip-entry bridge or the lowercase asset alias: shipped 0.4.0 updaters pin member names and fetch udm-<v>-portable.zip by exact name.
+
+## 2026-12-05 - Zed UI 2027 unit 1/8
+
+Branch zed/ui-2027; adopt Obsidian tokens and fixed-advance numeric route. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit1/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Fixed-advance font substitute: system Consolas, not redistributed. Original light branches, two cino inputs and five saved accent fills retained. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+Branch zed/ui-2027; restyle sidebar pills and pinned storage card. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit2/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+Branch zed/ui-2027; align sidebar counts and clip the storage wash. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit2/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Corrective unit 2 follow-up after screenshot review: explicit badge geometry and rounded storage clipping. The initial column-restore failure was 78 live disk-readout pixels; the fixture now freezes that unrelated value and retains full-frame equality. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 3/8
+
+Branch zed/ui-2027; group commands in a floating card and refine menus. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit3/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Layered-fill glass and inset-edge substitutes; border-only depth on the command card. Existing menu popup isolation, measured wrapping and command guards retained. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 4/8
+
+Branch zed/ui-2027; add luminous row primitives and numeric table sizing. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit4/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Clipped gradient progress and inset row surfaces; row pitch replaces list spacing. Numeric font and auto-fit probes share fixed advances. Existing scrollbar-visible width and horizontal clamp retained. Windows software cap substitute: solid semicircular ends around an inset gradient center because gradient Rectangle radii render square. Capture helpers settle the real 120/180ms transitions before byte-exact comparisons. Card washes use a 6px inset to stay inside rounded frames. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 5/8
+
+Branch zed/ui-2027; refine the status strip with a static activity dot. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit5/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Static activity-dot fallback because no existing reduced-motion host signal is available. No timer, invented sparkline or synthetic speed samples. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 6/8
+
+Branch zed/ui-2027; restyle embedded and separate download detail cards. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit6/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Inset cards with scrollable metadata and fixed separate-window footer. Fixed-advance font substitute on numeric values; normal label font and semantic value colors retained. Below 600px, separate-detail statistics use one column inside the existing scroll body so numeric values remain readable; 600px default and 720px retain two columns. Five footer controls remain fixed at every tested size. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 7/8
+
+Branch zed/ui-2027; adopt vivid standard glyph assets across the UI. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit7/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Reproducible standard glyph assets, real browser marks and existing Icon.enabled fade. See asset provenance and license files. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
