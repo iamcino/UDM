@@ -870,3 +870,7 @@ adopt Obsidian tokens and fixed-advance numeric route. Regeneration and GUI suit
 ## 2026-12-05 - Zed UI 2027 unit 2/8
 
 restyle sidebar pills and pinned storage card. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+align sidebar counts and clip the storage wash. Regeneration and GUI suite PASS; Windows software PNGs reviewed. Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Corrective unit 2 follow-up after screenshot review: explicit badge geometry and rounded storage clipping. The initial column-restore failure was 78 live disk-readout pixels; the fixture now freezes that unrelated value and retains full-frame equality. Evidence and limits: [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). No merge/release.

@@ -2794,3 +2794,7 @@ Branch zed/ui-2027; adopt Obsidian tokens and fixed-advance numeric route. GUI s
 ## 2026-12-05 - Zed UI 2027 unit 2/8
 
 Branch zed/ui-2027; restyle sidebar pills and pinned storage card. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit2/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
+
+## 2026-12-05 - Zed UI 2027 unit 2/8
+
+Branch zed/ui-2027; align sidebar counts and clip the storage wash. GUI suite and regeneration PASS. Evidence: udm-artifacts/ui2027/unit2/, private [zed-ui2027-implementation-2026-12-05.md](review-artifacts/zed-ui2027-implementation-2026-12-05.md). Layered-fill glass and inset-edge substitutes; no backdrop blur or desktop sampling. Storage remains used-space data with warning above 90 percent. Corrective unit 2 follow-up after screenshot review: explicit badge geometry and rounded storage clipping. The initial column-restore failure was 78 live disk-readout pixels; the fixture now freezes that unrelated value and retains full-frame equality. Remaining units and Garen native gate remain open. One source writer Zed through unit 8.
