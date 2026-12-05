@@ -52,6 +52,7 @@ export component PopupWindow inherits Window {
     in property <string> total-text;
     in property <string> more-text;
     in property <string> open-label;
+    in property <string> settings-label;
     in property <string> quit-label;
     in property <string> empty-text;
     in property <string> pause-label;
@@ -59,6 +60,7 @@ export component PopupWindow inherits Window {
     in property <string> folder-label;
     in property <string> update-text;
     callback open-main;
+    callback open-settings;
     callback quit;
     callback close-popup;
     callback pause-row(float);
@@ -85,7 +87,7 @@ export component PopupWindow inherits Window {
                         Text { text: "UDM"; color: #f1f5ff; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: #91a2bc; font-size: 11px; overflow: elide; }
                     }
-                    TrayButton { icon: "gear"; description: root.open-label; clicked => { root.open-main(); } }
+                    TrayButton { icon: "gear"; description: root.settings-label; clicked => { root.open-settings(); } }
                     TrayButton { icon: "close"; clicked => { root.close-popup(); } }
                 }
                 if root.update-text != "": Text { text: root.update-text; color: #60a5fa; font-size: 11px; }
