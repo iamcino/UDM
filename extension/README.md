@@ -4,7 +4,8 @@
 Firefox extension uses a local Native Messaging host, `UDM-host`, and a
 durable prepare/commit protocol to transfer download ownership.
 
-The installer and portable ZIP include `UDM-host.exe` beside the app and
+The installer ships `UDM-host.exe` beside the app. The portable zip stores
+`udm-host.exe`, renamed to `UDM-host.exe` on first start. Both include
 the extension itself in the `extension` folder (`extension\chrome`,
 `extension\firefox`), plus the Firefox build as an installable zip file,
 `udm-extension-firefox-<version>.zip`, in that folder; each release also
@@ -203,8 +204,7 @@ the Settings toggle does the same per browser.
 
 Chrome's manifest asks for `downloads`, `downloads.shelf`, `contextMenus`,
 `nativeMessaging` and `storage`. Firefox's manifest asks for `downloads`,
-`contextMenus`, `nativeMessaging` and `storage` (no shelf permission). The extension
-It sends URL, GET method, filename/size hints and browser download ID locally;
+`contextMenus`, `nativeMessaging` and `storage` (no shelf permission). It sends URL, GET method, filename/size hints and browser download ID locally;
 it does not read page content or forward cookies/authentication headers.
 Its own code makes no external HTTP requests. UDM's engine makes the actual
 file requests after commitment.

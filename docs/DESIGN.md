@@ -94,10 +94,11 @@ that the desktop user cannot see.
 ## Tray, popup and lifecycle
 
 The tray tooltip reads `UDM - Universal Download Manager`. Either mouse
-button opens the popover beside the icon. It shows a totals line, one row
-per download that is queued, probing, downloading, verifying or paused
-(name, speed, time remaining, and pause, resume or open-folder when that
-action is valid), **Open UDM** and **Quit**. When an update is offered, the
+button opens the popover beside the icon. It shows a totals line and at
+most five rows for downloads that are queued, probing, downloading,
+verifying or paused (name, speed, time remaining, and pause, resume or
+open-folder when that action is valid), plus an "and N more" line when
+more than five match, then **Open UDM** and **Quit**. When an update is offered, the
 line reads "Update available". Escape, the close control,
 or losing focus hides it. It does not open by itself when a download starts.
 The main window can open the same popover. There is no native tray menu in
