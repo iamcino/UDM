@@ -2,12 +2,23 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.5.1
+
+- Fixed the browser extension package: the context-menu script
+  (`menus.js`) was missing from the 0.5.0 extension bundles, so the
+  right-click menus never appeared. The bundles now include it, and a
+  packaging test keeps every runtime file in the bundle.
+
+- Corrected the 0.5.0 notes below: scheduled queue times and automatic
+  retry are not active yet.
+
 ## 0.5.0
 
 - Managed download queues: group downloads into queues with their own
-  parallel-download limits, start or stop a whole queue at once, schedule
-  queue start and stop times, and let failed downloads retry automatically.
+  parallel-download limits, and start or stop a whole queue at once.
   The same queue commands are available in the command-line tool.
+  Scheduled queue times and automatic retry are not active in this
+  release.
 - A rebuilt tray popover and a refreshed app icon set.
 - UDM is now written in capitals on Windows: `UDM.exe`, `UDM-cli.exe` and
   `UDM-host.exe`, the installer, and the data folder
