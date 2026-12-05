@@ -1139,7 +1139,7 @@ fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
         .collect()
 }
 
-fn show_main_window(g: &Rc<Gui>) {
+pub(crate) fn show_main_window(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         let next = crate::tray::after_show(crate::tray::ShownWindow {
             visible: ui.window().is_visible(),
@@ -4198,7 +4198,7 @@ pub fn read_clipboard_text() -> Option<String> {
     }
 }
 
-fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
+pub(crate) fn open_task_file(g: &Rc<Gui>, id: u64, folder: bool) {
     let _ = open_task_path(g, id, folder);
 }
 
