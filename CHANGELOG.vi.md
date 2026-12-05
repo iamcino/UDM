@@ -18,6 +18,8 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Cột thao tác tiếng Việt nay vừa trong bảng tải.
 
 
+## 0.4.0
+
 - Thanh menu mới (Downloads, Tasks, View, Help) với phím tắt như Ctrl+F để tìm, và các lệnh tương tự trong danh sách tải.
 - Hộp thoại Add Download mới: dán một hoặc nhiều liên kết, xem trước tên file và dung lượng, kiểm tra trùng lặp trước khi bắt đầu. "Later" thêm lượt tải ở trạng thái tạm dừng.
 - Trình tạo tải hàng loạt: mẫu file đánh số (ví dụ file001 đến file100) với bản xem trước trước khi thêm.
