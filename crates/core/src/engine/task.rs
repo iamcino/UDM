@@ -2151,7 +2151,11 @@ async fn finish(
     file.sync_all()
         .await
         .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-    drop(file);
+    // Clear the sparse attribute once all segments are written and synced so
+    // the finalized file has normal non-sparse metadata.
+    let std_file = file.into_std().await;
+    super::set_sparse_file(&std_file, false);
+    drop(std_file);
     let expected = cell.record.read().expected_hash.clone();
     if let Some(expected) = expected.filter(|_| ctx.settings.verify_checksums) {
         set_state(ctx, cell, TaskState::Verifying);

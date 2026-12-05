@@ -722,6 +722,12 @@ impl SharedState {
             }
         };
         let len = file.metadata().map_err(|e| Error::io(path, e))?.len();
+        // On Windows NTFS, preallocating a multi-segment `.part` file with
+        // `set_len(total)` leaves ValidDataLength at 0; higher-offset segments
+        // writing past VDL force NTFS to synchronously zero-fill gigabytes
+        // inside `WriteFile`, stalling all segments. Marking the `.part` file
+        // sparse avoids VDL zero-filling while keeping logical size = `total`.
+        set_sparse_file(&file, true);
         if let Some(cell) = &cell {
             *cell.checkpoint_file.lock() = Some(file.try_clone().map_err(|e| Error::io(path, e))?);
         }
@@ -1583,6 +1589,44 @@ thread_local! {
 }
 
 /// Resolve directory aliases, including case aliases on Windows, before ownership checks.
+/// Best-effort toggle of the NTFS sparse-file attribute on Windows `.part`
+/// files. Unsupported filesystems (FAT32/exFAT) and non-Windows platforms
+/// ignore this cleanly.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub(crate) fn set_sparse_file(file: &fs::File, sparse: bool) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+
+    // FSCTL_SET_SPARSE = CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 49, METHOD_BUFFERED, FILE_ANY_ACCESS)
+    const FSCTL_SET_SPARSE: u32 = 0x0009_00C4;
+    #[repr(C)]
+    struct FileSetSparseBuffer {
+        set_sparse: u8,
+    }
+    let mut buf = FileSetSparseBuffer {
+        set_sparse: u8::from(sparse),
+    };
+    let mut returned: u32 = 0;
+    // SAFETY: `file` is an open valid file handle for the duration of this
+    // synchronous call; `buf` and `returned` are stack-allocated with exact sizes.
+    unsafe {
+        let _ = DeviceIoControl(
+            file.as_raw_handle() as _,
+            FSCTL_SET_SPARSE,
+            (&mut buf as *mut FileSetSparseBuffer).cast(),
+            std::mem::size_of::<FileSetSparseBuffer>() as u32,
+            std::ptr::null_mut(),
+            0,
+            &mut returned,
+            std::ptr::null_mut(),
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn set_sparse_file(_file: &fs::File, _sparse: bool) {}
+
 fn partial_key(path: &Path) -> PathBuf {
     #[cfg(test)]
     if PANIC_ON_PARTIAL_KEY.with(|flag| flag.get()) {
