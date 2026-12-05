@@ -1,7 +1,7 @@
 //! Windows software-render evidence for the approved shell. Fixture strings are
 //! deliberately local; these tests do not start transfers or register browsers.
 use crate::{AppWindow, CategoryNav, I18n, StatusInfo, TaskRow};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::{path::PathBuf, rc::Rc};
 
 #[test]
@@ -114,6 +114,15 @@ fn shell_states_render_in_both_languages_themes_and_saved_accents() {
     };
     for language in [0, 1] {
         ui.set_language_index(language);
+        ui.set_category_nav(ModelRc::new(VecModel::from(
+            ui.get_category_nav()
+                .iter()
+                .map(|mut row| {
+                    row.label = ui.invoke_translate(row.label);
+                    row
+                })
+                .collect::<Vec<_>>(),
+        )));
         for theme in [0, 1] {
             ui.set_theme_pref(theme);
             ui.set_theme_index(theme);
@@ -146,6 +155,21 @@ fn shell_states_render_in_both_languages_themes_and_saved_accents() {
             render(&window, &format!("accent-t{theme}-a{accent}"), (1040, 640));
         }
     }
+    for fraction in [0.0, 0.9, 1.0] {
+        let mut status = ui.get_status();
+        status.disk_fraction = fraction;
+        ui.set_status(status);
+        render(
+            &window,
+            &format!("storage-{}", (fraction * 100.0) as u32),
+            (800, 460),
+        );
+    }
+    let mut status = ui.get_status();
+    status.disk_text = "".into();
+    status.disk_fraction = 0.0;
+    ui.set_status(status);
+    render(&window, "storage-measuring", (800, 460));
     ui.hide().unwrap();
 }
 
