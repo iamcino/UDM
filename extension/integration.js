@@ -52,8 +52,8 @@ const RECOVERY_POLL_MS = 5000;
 
 /** Host names registered by `udm-host --register` (one per browser). */
 const HOST_NAMES = {
-  chrome: "pw.cino.udm.handoff.chrome",
-  firefox: "pw.cino.udm.handoff.firefox",
+  chrome: "pw.cino.udm.integration.chrome",
+  firefox: "pw.cino.udm.integration.firefox",
 };
 
 /** A UUID transaction id (opaque to everyone but us). */

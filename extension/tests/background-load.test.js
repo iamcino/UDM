@@ -53,7 +53,7 @@ function makeFakeApi(hostCalls, firefox) {
     },
     runtime: {
       lastError: undefined,
-      id: firefox ? "udm-handoff@cino.pw" : "nfhcgogppockkjnjkhpmncjakpanjebl",
+      id: firefox ? "udm-integration@cino.pw" : "nfhcgogppockkjnjkhpmncjakpanjebl",
       connectNative: (name) => {
         hostCalls.push(name);
         return port;
@@ -110,7 +110,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
   await test("a download in Firefox connects to the Firefox native host", async () => {
     fx.listeners[0](ITEM);
     await tick();
-    assert.deepStrictEqual(fxHosts, ["pw.cino.udm.handoff.firefox"]);
+    assert.deepStrictEqual(fxHosts, ["pw.cino.udm.integration.firefox"]);
   });
 
   // ---- Chrome model: importScripts pulls integration.js into the worker
@@ -136,7 +136,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
   await test("a download in Chrome connects to the Chrome native host even though a `browser` global exists", async () => {
     cr.listeners[0](ITEM);
     await tick();
-    assert.deepStrictEqual(crHosts, ["pw.cino.udm.handoff.chrome"]);
+    assert.deepStrictEqual(crHosts, ["pw.cino.udm.integration.chrome"]);
   });
 
   // ---- fx.cancel confirmation polling (Chrome field case 2026-11-16):
@@ -234,7 +234,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     assert.strictEqual(sent.length, 1);
     assert.strictEqual(sent[0].op, "query");
     assert.strictEqual(sent[0].tx, "tx-boot");
-    assert.deepStrictEqual(hosts, ["pw.cino.udm.handoff.chrome"]);
+    assert.deepStrictEqual(hosts, ["pw.cino.udm.integration.chrome"]);
     assert.deepStrictEqual(cancels, []);
     assert.deepStrictEqual(downloads, []);
   });
@@ -385,7 +385,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     assert.deepStrictEqual(hosts, []);
     fake.listeners[0](Object.assign({}, ITEM, { id: 8, url: "https://example.com/other.bin" }));
     await tick();
-    assert.deepStrictEqual(hosts, ["pw.cino.udm.handoff.chrome"]);
+    assert.deepStrictEqual(hosts, ["pw.cino.udm.integration.chrome"]);
   });
 
   console.log(`\n${passed} tests passed`);

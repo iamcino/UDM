@@ -360,7 +360,7 @@ impl FileStore {
 
     /// `<data root>/integration/records.json`.
     pub fn journal_path(paths: &crate::Paths) -> PathBuf {
-        paths.root.join("handoff").join("records.json")
+        data_dir(paths).join("records.json")
     }
 }
 
@@ -1301,11 +1301,53 @@ pub fn generate_pairing_secret() -> String {
     out
 }
 
+/// The live data directory name (rename U3). The legacy name stays
+/// readable for one migration window (plan M1).
+pub const DATA_DIR_NAME: &str = "integration";
+pub const LEGACY_DATA_DIR_NAME: &str = "handoff";
+
+/// Resolve the data directory: the renamed directory when it exists,
+/// else the legacy directory when only it exists (the read fallback
+/// for the run in which the rename could not happen), else the new
+/// directory (fresh install). Never creates anything, so the fallback
+/// can never bring a second live directory into being.
+pub fn data_dir(paths: &crate::Paths) -> std::path::PathBuf {
+    data_dir_for_root(&paths.root)
+}
+
+/// `data_dir` for callers holding a bare data root (the host's
+/// launch classification).
+pub fn data_dir_for_root(root: &std::path::Path) -> std::path::PathBuf {
+    let renamed = root.join(DATA_DIR_NAME);
+    if renamed.exists() {
+        return renamed;
+    }
+    let legacy = root.join(LEGACY_DATA_DIR_NAME);
+    if legacy.exists() {
+        return legacy;
+    }
+    renamed
+}
+
+/// M1: on the first run of the renamed build, move the legacy data
+/// directory to its new name in one same-volume rename (pairing.key
+/// and the manifests move with it, byte-identical). A failed rename is
+/// not fatal: `data_dir` keeps reading the legacy directory for that
+/// run and the next start retries. Idempotent; a no-op once the new
+/// directory exists.
+pub fn migrate_data_dir(paths: &crate::Paths) {
+    let renamed = paths.root.join(DATA_DIR_NAME);
+    let legacy = paths.root.join(LEGACY_DATA_DIR_NAME);
+    if !renamed.exists() && legacy.exists() {
+        let _ = std::fs::rename(&legacy, &renamed);
+    }
+}
+
 /// Read the registered caller list (`<data>/integration/callers.json`, written
 /// by `UDM-host --register`) - the coordinator's allow-list source. A
 /// missing or malformed file means no callers.
 pub fn read_callers(paths: &crate::Paths) -> Vec<String> {
-    let path = paths.root.join("handoff").join("callers.json");
+    let path = data_dir(paths).join("callers.json");
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -1379,10 +1421,7 @@ pub fn repoint_manifest(
     browser: &str,
     exe_path: &std::path::Path,
 ) -> Result<std::path::PathBuf> {
-    let manifest_path = paths
-        .root
-        .join("handoff")
-        .join(format!("host-manifest-{browser}.json"));
+    let manifest_path = data_dir(paths).join(format!("host-manifest-{browser}.json"));
     let text =
         std::fs::read_to_string(&manifest_path).map_err(|e| Error::io(manifest_path.clone(), e))?;
     let mut value: serde_json::Value = serde_json::from_str(&text)
@@ -1407,10 +1446,7 @@ pub fn write_host_manifest(
     exe_path: &std::path::Path,
     ext_id: &str,
 ) -> Result<std::path::PathBuf> {
-    let manifest_path = paths
-        .root
-        .join("handoff")
-        .join(format!("host-manifest-{browser}.json"));
+    let manifest_path = data_dir(paths).join(format!("host-manifest-{browser}.json"));
     let mut value = serde_json::json!({
         "name": host_name,
         "description": "UDM browser integration host",
@@ -1429,4 +1465,90 @@ pub fn write_host_manifest(
         .map_err(|e| Error::Other(format!("integration: manifest encode failed: {e}")))?;
     std::fs::write(&manifest_path, out).map_err(|e| Error::io(manifest_path.clone(), e))?;
     Ok(manifest_path)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_paths(tag: &str) -> (crate::Paths, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!(
+            "udm-m1-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let paths = crate::Paths {
+            root: root.clone(),
+            db_file: root.join("udm.redb"),
+            log_file: root.join("udm.log"),
+            temp_dir: root.join("tmp"),
+            default_download_dir: root.clone(),
+            portable: true,
+            exe_dir: None,
+        };
+        (paths, root)
+    }
+
+    #[test]
+    fn m1_migration_moves_legacy_dir_with_key_byte_identical() {
+        // The U3 acceptance fixture: a legacy data dir holding a
+        // pairing.key is renamed atomically on first run; the key
+        // survives byte-identical and the legacy dir is gone.
+        let (paths, root) = temp_paths("move");
+        let legacy = root.join(LEGACY_DATA_DIR_NAME);
+        std::fs::create_dir_all(&legacy).unwrap();
+        let key_bytes = b"pairing-secret-bytes-0123456789";
+        std::fs::write(legacy.join("pairing.key"), key_bytes).unwrap();
+        std::fs::write(legacy.join("callers.json"), br#"{"callers": []}"#).unwrap();
+
+        migrate_data_dir(&paths);
+
+        let renamed = root.join(DATA_DIR_NAME);
+        assert!(renamed.is_dir(), "the renamed directory must exist");
+        assert!(!legacy.exists(), "the legacy directory must be gone");
+        assert_eq!(
+            std::fs::read(renamed.join("pairing.key")).unwrap(),
+            key_bytes,
+            "pairing.key must survive the rename byte-identical"
+        );
+        assert_eq!(data_dir(&paths), renamed);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn m1_fallback_reads_legacy_and_never_creates_a_second_dir() {
+        // Rename impossible or not yet run: data_dir resolves to the
+        // legacy directory for reads, and resolving alone must not
+        // create the new directory (never two live dirs, never a new
+        // key written into the legacy dir by the fallback itself).
+        let (paths, root) = temp_paths("fallback");
+        let legacy = root.join(LEGACY_DATA_DIR_NAME);
+        std::fs::create_dir_all(&legacy).unwrap();
+        assert_eq!(data_dir(&paths), legacy);
+        assert!(!root.join(DATA_DIR_NAME).exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn m1_migration_is_a_noop_once_the_new_dir_exists() {
+        let (paths, root) = temp_paths("noop");
+        std::fs::create_dir_all(root.join(DATA_DIR_NAME)).unwrap();
+        std::fs::create_dir_all(root.join(LEGACY_DATA_DIR_NAME)).unwrap();
+        migrate_data_dir(&paths);
+        assert_eq!(data_dir(&paths), root.join(DATA_DIR_NAME));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn m1_fresh_install_resolves_to_the_new_dir() {
+        let (paths, root) = temp_paths("fresh");
+        std::fs::create_dir_all(&root).unwrap();
+        assert_eq!(data_dir(&paths), root.join(DATA_DIR_NAME));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

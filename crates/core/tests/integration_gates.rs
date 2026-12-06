@@ -425,7 +425,7 @@ fn duplicate_commit_after_task_removal_never_recreates() {
 #[test]
 fn journal_file_round_trips_records_and_tombstones() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("handoff").join("records.json");
+    let path = dir.path().join("integration").join("records.json");
     let clock = Arc::new(ManualClock::new());
     {
         let c = Coordinator::open(
@@ -690,9 +690,9 @@ fn last_connection_ms_reads_the_newest_row_for_one_browser() {
         portable: true,
         exe_dir: None,
     };
-    let _ = std::fs::create_dir_all(dir.join("handoff"));
+    let _ = std::fs::create_dir_all(dir.join("integration"));
     std::fs::write(
-        dir.join("handoff").join("records.json"),
+        dir.join("integration").join("records.json"),
         r#"[{"tx":"a","caller":"chrome:ext-a","intent":null,"fingerprint":null,"state":"prepared","created_at_ms":1000,"expires_at_ms":null,"transition_at_ms":1000,"disposition":"unresolved","engine_task_id":null,"association_pending":false,"outcome":null},{"tx":"b","caller":"chrome:ext-a","intent":null,"fingerprint":null,"state":"prepared","created_at_ms":3000,"expires_at_ms":null,"transition_at_ms":3000,"disposition":"unresolved","engine_task_id":null,"association_pending":false,"outcome":null},{"tx":"c","caller":"firefox:ext-b","intent":null,"fingerprint":null,"state":"prepared","created_at_ms":2000,"expires_at_ms":null,"transition_at_ms":2000,"disposition":"unresolved","engine_task_id":null,"association_pending":false,"outcome":null}]"#,
     )
     .unwrap();
@@ -724,7 +724,7 @@ fn repoint_manifest_sets_the_path_field_and_fails_when_absent() {
         portable: true,
         exe_dir: None,
     };
-    let _ = std::fs::create_dir_all(dir.join("handoff"));
+    let _ = std::fs::create_dir_all(dir.join("integration"));
     assert!(usagi::integration::repoint_manifest(
         &paths,
         "chrome",
@@ -732,8 +732,8 @@ fn repoint_manifest_sets_the_path_field_and_fails_when_absent() {
     )
     .is_err());
     std::fs::write(
-        dir.join("handoff").join("host-manifest-chrome.json"),
-        r#"{"name":"pw.cino.udm.handoff.chrome","description":"UDM browser integration host","path":"D:\\old\\udm-host.exe","type":"stdio","allowed_origins":["chrome-extension://abc/"]}"#,
+        dir.join("integration").join("host-manifest-chrome.json"),
+        r#"{"name":"pw.cino.udm.integration.chrome","description":"UDM browser integration host","path":"D:\\old\\udm-host.exe","type":"stdio","allowed_origins":["chrome-extension://abc/"]}"#,
     )
     .unwrap();
     let out = usagi::integration::repoint_manifest(
@@ -742,7 +742,7 @@ fn repoint_manifest_sets_the_path_field_and_fails_when_absent() {
         std::path::Path::new(r"C:\udm\udm-host.exe"),
     )
     .unwrap();
-    assert_eq!(out, dir.join("handoff").join("host-manifest-chrome.json"));
+    assert_eq!(out, dir.join("integration").join("host-manifest-chrome.json"));
     let text = std::fs::read_to_string(&out).unwrap();
     assert!(text.contains(r#""path": "C:\\udm\\udm-host.exe""#));
     assert!(text.contains("chrome-extension://abc/"));
@@ -769,15 +769,15 @@ fn write_host_manifest_then_repoint_keeps_the_caller_list() {
     usagi::integration::write_host_manifest(
         &paths,
         "firefox",
-        "pw.cino.udm.handoff.firefox",
+        "pw.cino.udm.integration.firefox",
         exe,
-        "udm-handoff@cino.pw",
+        "udm-integration@cino.pw",
     )
     .unwrap();
     usagi::integration::write_host_manifest(
         &paths,
         "chrome",
-        "pw.cino.udm.handoff.chrome",
+        "pw.cino.udm.integration.chrome",
         exe,
         "abcdefghijklmnopabcdefghijklmnop",
     )
@@ -787,7 +787,7 @@ fn write_host_manifest_then_repoint_keeps_the_caller_list() {
     let firefox_text = std::fs::read_to_string(&firefox).unwrap();
     let chrome_text = std::fs::read_to_string(&chrome).unwrap();
     assert!(firefox_text.contains("allowed_extensions"));
-    assert!(firefox_text.contains("udm-handoff@cino.pw"));
+    assert!(firefox_text.contains("udm-integration@cino.pw"));
     assert!(chrome_text.contains("allowed_origins"));
     assert!(chrome_text.contains("chrome-extension://abcdefghijklmnopabcdefghijklmnop/"));
     let _ = std::fs::remove_dir_all(&dir);

@@ -312,7 +312,7 @@ impl PipeClient {
 }
 
 #[cfg(windows)]
-pub use windows_impl::{current_user_sid, pipe_name, serve};
+pub use windows_impl::{current_user_sid, legacy_pipe_name, pipe_name, serve};
 
 #[cfg(not(windows))]
 mod stub_impl {
@@ -332,6 +332,13 @@ mod stub_impl {
         ))
     }
 
+    pub fn legacy_pipe_name() -> io::Result<String> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "integration pipe exists only on Windows",
+        ))
+    }
+
     pub fn serve(
         _stop: Arc<AtomicBool>,
         _coordinator: Arc<Coordinator>,
@@ -345,7 +352,7 @@ mod stub_impl {
 }
 
 #[cfg(not(windows))]
-pub use stub_impl::{current_user_sid, pipe_name, serve};
+pub use stub_impl::{current_user_sid, legacy_pipe_name, pipe_name, serve};
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -416,6 +423,14 @@ mod windows_impl {
     /// which is the discovery mechanism; the name is not a credential.
     pub fn pipe_name() -> io::Result<String> {
         Ok(format!(r"\\.\pipe\udm.integration.{}", current_user_sid()?))
+    }
+
+    /// The pre-rename pipe name (plan M3): an upgrade-window client
+    /// that must stop or reach the OLD app (the installer's quit path)
+    /// probes `pipe_name()` first, then this name, for one release
+    /// cycle. Nothing in this build serves or connects to it.
+    pub fn legacy_pipe_name() -> io::Result<String> {
+        Ok(format!(r"\\.\pipe\udm.handoff.{}", current_user_sid()?))
     }
 
     /// Create one pipe instance with a DACL for the current user and

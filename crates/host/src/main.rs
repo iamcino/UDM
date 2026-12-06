@@ -64,7 +64,7 @@ fn main() {
 /// Append one coarse diagnostic line to `<data>/integration/host.log`.
 /// Op and outcome only - no URLs, no transaction contents, no payloads.
 fn log(paths: &Paths, line: &str) {
-    let dir = paths.root.join("handoff");
+    let dir = usagi::integration::data_dir(paths);
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
@@ -129,7 +129,7 @@ fn handle(req: &Value, invocation: &Option<BrowserInvocation>) -> Value {
             }
         },
     };
-    let secret = match std::fs::read_to_string(paths.root.join("handoff").join("pairing.key")) {
+    let secret = match std::fs::read_to_string(usagi::integration::data_dir(&paths).join("pairing.key")) {
         Ok(s) => s.trim().to_string(),
         Err(_) => {
             log(
@@ -139,6 +139,7 @@ fn handle(req: &Value, invocation: &Option<BrowserInvocation>) -> Value {
             return unavailable(op, tx);
         }
     };
+    usagi::integration::migrate_data_dir(&paths);
     let name = match pipe_name() {
         Ok(n) => n,
         Err(_) => return unavailable(op, tx),

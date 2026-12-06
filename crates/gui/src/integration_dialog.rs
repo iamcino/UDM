@@ -3060,10 +3060,10 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("downloads")).unwrap();
-        std::fs::create_dir_all(root.join("handoff")).unwrap();
+        std::fs::create_dir_all(root.join("integration")).unwrap();
         std::fs::create_dir_all(root.join("tmp")).unwrap();
         std::fs::write(
-            root.join("handoff").join("callers.json"),
+            root.join("integration").join("callers.json"),
             format!(r#"{{"callers":["{CALLER}"]}}"#),
         )
         .unwrap();

@@ -34,6 +34,9 @@ pub(crate) fn coordinator_lease_secs(configured: u64) -> u64 {
 /// can render recovery rows from the same authoritative instance
 /// (owner decision 2026-11-09). `None` = integration fully inert.
 pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
+    // Rename U3, plan M1: move the legacy data directory before the
+    // coordinator (or anything else) opens it.
+    usagi::integration::migrate_data_dir(paths);
     let lease_secs = match engine.settings().integration_lease_secs {
         Some(secs) if secs > 0 => coordinator_lease_secs(secs),
         _ => {
@@ -47,7 +50,7 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
         return None;
     }
     let secret = generate_pairing_secret();
-    let dir = paths.root.join("handoff");
+    let dir = usagi::integration::data_dir(paths);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         tracing::warn!(error = %e, "integration: cannot create the integration directory");
         return None;

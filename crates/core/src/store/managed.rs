@@ -1120,7 +1120,7 @@ mod tests {
                 })
                 .collect();
             rows.sort();
-            out.push(("handoff", rows));
+            out.push(("integration", rows));
         }
         {
             let table = txn.open_table(COUNTERS).unwrap();

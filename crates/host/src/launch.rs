@@ -122,7 +122,7 @@ fn is_manifest_path(arg: &str) -> bool {
 
 /// Validate a Firefox add-on ID claim (the launch's second argument):
 /// non-empty, no whitespace or path separators. Add-on IDs are email-
-/// shaped (`udm-handoff@cino.pw`) or GUID-shaped (`{...}`).
+/// shaped (`udm-integration@cino.pw`) or GUID-shaped (`{...}`).
 fn parse_addon_id(arg: &str) -> Option<String> {
     if arg.is_empty()
         || !arg
@@ -143,8 +143,7 @@ fn parse_addon_id(arg: &str) -> Option<String> {
 /// `udm-host.caller` sidecar: a browser launch stands or falls by its
 /// own browser's registration.
 pub fn registered_caller(data_root: &std::path::Path, inv: &BrowserInvocation) -> Option<String> {
-    let manifest_path = data_root
-        .join("handoff")
+    let manifest_path = usagi::integration::data_dir_for_root(data_root)
         .join(format!("host-manifest-{}.json", inv.browser));
     let text = std::fs::read_to_string(manifest_path).ok()?;
     let manifest: Value = serde_json::from_str(&text).ok()?;
@@ -216,13 +215,13 @@ mod tests {
     fn firefox_launch_shape_is_a_bridge_invocation() {
         let launch = classify(&args_of(&[
             r"C:\Users\x\AppData\Local\udm\integration\host-manifest-firefox.json",
-            "udm-handoff@cino.pw",
+            "udm-integration@cino.pw",
         ]));
         assert_eq!(
             launch,
             Launch::Bridge(Some(BrowserInvocation {
                 browser: "firefox",
-                extension_id: "udm-handoff@cino.pw".to_string(),
+                extension_id: "udm-integration@cino.pw".to_string(),
             }))
         );
     }
@@ -244,11 +243,11 @@ mod tests {
             vec![r"C:\udm\host-manifest-firefox.json"], // firefox path without id
             vec![
                 r"C:\udm\host-manifest-firefox.json",
-                "udm-handoff@cino.pw",
+                "udm-integration@cino.pw",
                 "x",
             ],
             vec![r"C:\udm\host-manifest-firefox.json", "bad id"],
-            vec!["not-a-manifest.txt", "udm-handoff@cino.pw"],
+            vec!["not-a-manifest.txt", "udm-integration@cino.pw"],
         ] {
             assert_eq!(
                 classify(&args_of(&shape)),
@@ -263,7 +262,7 @@ mod tests {
         // validation reads the real registered format.
         let spec = crate::reg::describe(browser, ext_id).unwrap();
         let manifest = crate::reg::manifest_json(&spec, ext_id, r"C:\udm\udm-host.exe");
-        let dir = root.join("handoff");
+        let dir = root.join("integration");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join(format!("host-manifest-{browser}.json")),
@@ -283,14 +282,14 @@ mod tests {
     fn registered_identity_validates_per_browser() {
         let dir = tempfile::tempdir().unwrap();
         write_manifest(dir.path(), "chrome", "abc123");
-        write_manifest(dir.path(), "firefox", "udm-handoff@cino.pw");
+        write_manifest(dir.path(), "firefox", "udm-integration@cino.pw");
         assert_eq!(
             registered_caller(dir.path(), &inv("chrome", "abc123")),
             Some("chrome:abc123".to_string())
         );
         assert_eq!(
-            registered_caller(dir.path(), &inv("firefox", "udm-handoff@cino.pw")),
-            Some("firefox:udm-handoff@cino.pw".to_string())
+            registered_caller(dir.path(), &inv("firefox", "udm-integration@cino.pw")),
+            Some("firefox:udm-integration@cino.pw".to_string())
         );
     }
 
@@ -302,10 +301,10 @@ mod tests {
         // own browser's registration.
         let dir = tempfile::tempdir().unwrap();
         write_manifest(dir.path(), "chrome", "abc123");
-        write_manifest(dir.path(), "firefox", "udm-handoff@cino.pw");
+        write_manifest(dir.path(), "firefox", "udm-integration@cino.pw");
         // Chrome launch claiming the Firefox ID: not a Chrome identity.
         assert_eq!(
-            registered_caller(dir.path(), &inv("chrome", "udm-handoff@cino.pw")),
+            registered_caller(dir.path(), &inv("chrome", "udm-integration@cino.pw")),
             None
         );
         // Firefox launch claiming the Chrome ID: not a Firefox identity.
@@ -329,7 +328,7 @@ mod tests {
             None
         );
         // A manifest that is not JSON.
-        let integration = dir.path().join("handoff");
+        let integration = dir.path().join("integration");
         std::fs::create_dir_all(&integration).unwrap();
         std::fs::write(integration.join("host-manifest-chrome.json"), "{oops").unwrap();
         assert_eq!(

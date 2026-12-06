@@ -235,7 +235,7 @@ fn discard_from_prepared_replays_and_conflicts_on_commit() {
 #[test]
 fn decision_binds_on_commit_and_survives_a_journal_reload() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("handoff").join("records.json");
+    let path = dir.path().join("integration").join("records.json");
     let clock = Arc::new(ManualClock::new());
     let engine = Arc::new(FakeEngine::default());
     let chosen = decision("D:/inbox", "file:name.bin", true);

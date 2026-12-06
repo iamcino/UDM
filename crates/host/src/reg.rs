@@ -46,15 +46,15 @@ pub fn describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
     match browser {
         "chrome" => Some(BrowserSpec {
             browser: "chrome",
-            host_name: "pw.cino.udm.handoff.chrome",
-            registry_key: r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+            host_name: "pw.cino.udm.integration.chrome",
+            registry_key: r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
                 .to_string(),
             caller: format!("chrome:{ext_id}"),
         }),
         "firefox" => Some(BrowserSpec {
             browser: "firefox",
-            host_name: "pw.cino.udm.handoff.firefox",
-            registry_key: r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+            host_name: "pw.cino.udm.integration.firefox",
+            registry_key: r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
                 .to_string(),
             caller: format!("firefox:{ext_id}"),
         }),
@@ -185,7 +185,30 @@ pub fn callers_json(callers: &[String]) -> Value {
 }
 
 fn callers_path(paths: &Paths) -> std::path::PathBuf {
-    paths.root.join("handoff").join("callers.json")
+    usagi::integration::data_dir(paths).join("callers.json")
+}
+
+/// The pre-rename (legacy) registration for one browser, plan M2:
+/// registration writes the new key and deletes this one in the same
+/// pass; unregistration deletes both.
+pub fn legacy_describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
+    match browser {
+        "chrome" => Some(BrowserSpec {
+            browser: "chrome",
+            host_name: "pw.cino.udm.handoff.chrome",
+            registry_key: "Software\\Google\\Chrome\\NativeMessagingHosts\\pw.cino.udm.handoff.chrome"
+                .to_string(),
+            caller: format!("chrome:{ext_id}"),
+        }),
+        "firefox" => Some(BrowserSpec {
+            browser: "firefox",
+            host_name: "pw.cino.udm.handoff.firefox",
+            registry_key: "Software\\Mozilla\\NativeMessagingHosts\\pw.cino.udm.handoff.firefox"
+                .to_string(),
+            caller: format!("firefox:{ext_id}"),
+        }),
+        _ => None,
+    }
 }
 
 fn read_callers(paths: &Paths) -> Vec<String> {
@@ -193,7 +216,7 @@ fn read_callers(paths: &Paths) -> Vec<String> {
 }
 
 fn write_callers(paths: &Paths, callers: &[String]) -> std::io::Result<()> {
-    let dir = paths.root.join("handoff");
+    let dir = usagi::integration::data_dir(paths);
     std::fs::create_dir_all(&dir)?;
     let text = serde_json::to_string_pretty(&callers_json(callers))
         .map_err(std::io::Error::other)?;
@@ -234,6 +257,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
             return 1;
         }
     };
+    usagi::integration::migrate_data_dir(&paths);
     let exe = match std::env::current_exe() {
         Ok(e) => e,
         Err(e) => {
@@ -242,7 +266,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         }
     };
     let exe_str = exe.to_string_lossy().to_string();
-    let dir = paths.root.join("handoff");
+    let dir = usagi::integration::data_dir(&paths);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         eprintln!("UDM-host: cannot create {}: {e}", dir.display());
         return 1;
@@ -257,6 +281,11 @@ fn register(browser: &str, ext_id: &str) -> i32 {
     if let Err(e) = platform::set_host_keys(&spec, &manifest_path.to_string_lossy()) {
         eprintln!("UDM-host: registry write failed: {e}");
         return 1;
+    }
+    // M2: the same pass removes the legacy host key, so a browser
+    // never sees two UDM hosts. Absence is success.
+    if let Some(legacy) = legacy_describe(browser, ext_id) {
+        let _ = platform::delete_host_key(&legacy);
     }
     match sidecar_path() {
         Ok(sidecar) => {
@@ -297,6 +326,10 @@ fn unregister(browser: &str) -> i32 {
     if let Err(e) = platform::delete_host_keys(&spec) {
         eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
+    }
+    // M2: unregistration removes the legacy key too.
+    if let Some(legacy) = legacy_describe(browser, "x") {
+        let _ = platform::delete_host_key(&legacy);
     }
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);

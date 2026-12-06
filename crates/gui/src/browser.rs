@@ -16,7 +16,7 @@ use usagi::Paths;
 /// Browsers this build can register. Edge is a follow-on (item 6).
 pub const BROWSERS: [&str; 2] = ["chrome", "firefox"];
 /// Firefox registers this fixed extension ID; the row has no ID field.
-pub const FIREFOX_EXTENSION_ID: &str = "udm-handoff@cino.pw";
+pub const FIREFOX_EXTENSION_ID: &str = "udm-integration@cino.pw";
 
 /// Browser engine families (Phase 1): the Settings surface and the
 /// host registration speak in family tokens; the brand tokens stay as
@@ -71,20 +71,17 @@ pub fn host_name(browser: &str) -> Option<&'static str> {
 pub fn registry_key(browser: &str) -> Option<String> {
     match family_of(browser)? {
         Family::Chromium => Some(
-            r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome".to_string(),
+            r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome".to_string(),
         ),
         Family::Gecko => {
-            Some(r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox".to_string())
+            Some(r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox".to_string())
         }
     }
 }
 
 /// The host manifest path for one browser under the current data root.
 pub fn manifest_path(paths: &Paths, browser: &str) -> PathBuf {
-    paths
-        .root
-        .join("handoff")
-        .join(format!("host-manifest-{browser}.json"))
+    usagi::integration::data_dir(paths).join(format!("host-manifest-{browser}.json"))
 }
 
 /// The manifest a family actually has on disk: the canonical family
@@ -899,7 +896,7 @@ mod tests {
     #[test]
     fn extension_id_rule_mirrors_the_host() {
         assert!(valid_extension_id("abcdefghijklmnopabcdefghijklmnop"));
-        assert!(valid_extension_id("udm-handoff@cino.pw"));
+        assert!(valid_extension_id("udm-integration@cino.pw"));
         assert!(!valid_extension_id(""));
         assert!(!valid_extension_id("has space"));
         assert!(!valid_extension_id("has/slash"));
@@ -909,21 +906,21 @@ mod tests {
 
     #[test]
     fn host_names_and_keys_match_the_host_crate() {
-        assert_eq!(host_name("chrome"), Some("pw.cino.udm.handoff.chrome"));
-        assert_eq!(host_name("firefox"), Some("pw.cino.udm.handoff.firefox"));
+        assert_eq!(host_name("chrome"), Some("pw.cino.udm.integration.chrome"));
+        assert_eq!(host_name("firefox"), Some("pw.cino.udm.integration.firefox"));
         // Family tokens resolve to the same frozen identifiers.
-        assert_eq!(host_name("chromium"), Some("pw.cino.udm.handoff.chrome"));
-        assert_eq!(host_name("gecko"), Some("pw.cino.udm.handoff.firefox"));
+        assert_eq!(host_name("chromium"), Some("pw.cino.udm.integration.chrome"));
+        assert_eq!(host_name("gecko"), Some("pw.cino.udm.integration.firefox"));
         assert_eq!(registry_key("chromium"), registry_key("chrome"));
         assert_eq!(registry_key("gecko"), registry_key("firefox"));
         assert_eq!(host_name("edge"), None);
         assert_eq!(
             registry_key("chrome").as_deref(),
-            Some(r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome")
+            Some(r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome")
         );
         assert_eq!(
             registry_key("firefox").as_deref(),
-            Some(r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox")
+            Some(r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox")
         );
     }
 
@@ -963,7 +960,7 @@ mod tests {
         let err = ensure_manifest(&paths, "chrome", exe).unwrap_err();
         assert!(err.contains("no caller"));
         assert!(!dir
-            .join("handoff")
+            .join("integration")
             .join("host-manifest-chrome.json")
             .exists());
 
@@ -974,7 +971,7 @@ mod tests {
         assert!(text.contains(r"C:\\udm\\udm-host.exe") || text.contains(r"C:\udm\udm-host.exe"));
 
         std::fs::write(
-            dir.join("handoff").join("host-manifest-firefox.json"),
+            dir.join("integration").join("host-manifest-firefox.json"),
             b"not-json",
         )
         .unwrap();
