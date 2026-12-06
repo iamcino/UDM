@@ -179,7 +179,11 @@ pub(crate) fn db_has_user_data(path: &Path) -> bool {
     }
     let settings = txn
         .open_table(META)
-        .map(|meta| meta.get(SETTINGS_KEY).map(|row| row.is_some()).unwrap_or(false))
+        .map(|meta| {
+            meta.get(SETTINGS_KEY)
+                .map(|row| row.is_some())
+                .unwrap_or(false)
+        })
         .unwrap_or(false);
     settings
         || any_row(&txn, TASKS)
