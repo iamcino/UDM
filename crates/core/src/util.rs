@@ -502,6 +502,28 @@ mod tests {
     }
 
     #[test]
+    fn sanitize_filename_truncates_long_ascii_stem_preserving_extension() {
+        let input = format!("{}.zip", "a".repeat(200));
+        let expected = format!("{}.zip", "a".repeat(146));
+        assert_eq!(sanitize_filename(&input), expected);
+    }
+
+    #[test]
+    fn sanitize_filename_truncates_at_utf8_char_boundary() {
+        let input = format!("{}.txt", "ế".repeat(60));
+        let expected = format!("{}.txt", "ế".repeat(48));
+        assert_eq!(sanitize_filename(&input), expected);
+    }
+
+    #[test]
+    fn sanitize_filename_replaces_control_characters() {
+        assert_eq!(
+            sanitize_filename("a\u{0001}b\u{007f}c.txt"),
+            "a_b_c.txt"
+        );
+    }
+
+    #[test]
     fn human_sizes() {
         assert_eq!(human_bytes(0.0), "0 B");
         assert_eq!(human_bytes(1023.0), "1023 B");
