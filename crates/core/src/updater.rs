@@ -148,6 +148,12 @@ const PORTABLE_MARKERS: [&str; 2] = ["UDM.portable", "udm.portable"];
 /// Largest update payload a download may be.
 const MAX_DOWNLOAD: usize = 128 * 1024 * 1024;
 
+/// A single update member may not expand past the largest body the
+/// downloader itself accepts. No legitimate payload member comes
+/// close to this; the cap is what stops a crafted archive from
+/// expanding far beyond memory before payload verification runs.
+const MAX_MEMBER_UNCOMPRESSED: usize = MAX_DOWNLOAD;
+
 /// Parse a `v`-optional three-part version.
 pub fn parse_version(s: &str) -> Option<(u32, u32, u32)> {
     let s = s.trim();
@@ -227,158 +233,24 @@ pub fn is_newer(latest: &str) -> bool {
 /// `versionName` inside the `latestWinVersion` object only. A
 /// `versionName` in an earlier or later sibling object is not it.
 fn parse_version_json(text: &str) -> std::result::Result<String, String> {
-    let Some(object) = json_object_after_key(text, "latestWinVersion") else {
+    let value: serde_json::Value = serde_json::from_str(text)
+        .map_err(|err| format!("version.json is not valid JSON: {err}"))?;
+    let Some(object) = value
+        .get("latestWinVersion")
+        .filter(|object| object.is_object())
+    else {
         return Err("version.json has no latestWinVersion object".into());
     };
-    let Some(name) = json_string_field(&object, "versionName") else {
+    let Some(name) = object
+        .get("versionName")
+        .and_then(serde_json::Value::as_str)
+    else {
         return Err("latestWinVersion has no versionName".into());
     };
-    if easykey_version_number(&name).is_none() {
+    if easykey_version_number(name).is_none() {
         return Err(format!("invalid version name: {name}"));
     }
-    Ok(name)
-}
-
-struct JsonScan<'a> {
-    bytes: &'a [u8],
-    i: usize,
-}
-
-fn skip_ws(scan: &mut JsonScan<'_>) {
-    while scan.bytes.get(scan.i).is_some_and(u8::is_ascii_whitespace) {
-        scan.i += 1;
-    }
-}
-
-fn parse_json_string(scan: &mut JsonScan<'_>) -> Option<String> {
-    if scan.bytes.get(scan.i) != Some(&b'"') {
-        return None;
-    }
-    scan.i += 1;
-    let mut out = String::new();
-    while scan.i < scan.bytes.len() {
-        let b = scan.bytes[scan.i];
-        scan.i += 1;
-        match b {
-            b'"' => return Some(out),
-            b'\\' => {
-                let escaped = *scan.bytes.get(scan.i)?;
-                scan.i += 1;
-                match escaped {
-                    b'"' | b'\\' | b'/' => out.push(escaped as char),
-                    b'n' => out.push('\n'),
-                    b't' => out.push('\t'),
-                    b'r' => out.push('\r'),
-                    _ => return None,
-                }
-            }
-            byte => out.push(byte as char),
-        }
-    }
-    None
-}
-
-fn skip_container(scan: &mut JsonScan<'_>, open: u8, close: u8) -> bool {
-    if scan.bytes.get(scan.i) != Some(&open) {
-        return false;
-    }
-    scan.i += 1;
-    let mut depth = 1i32;
-    while scan.i < scan.bytes.len() && depth > 0 {
-        match scan.bytes[scan.i] {
-            b'"' => {
-                if parse_json_string(scan).is_none() {
-                    return false;
-                }
-            }
-            byte if byte == open => {
-                depth += 1;
-                scan.i += 1;
-            }
-            byte if byte == close => {
-                depth -= 1;
-                scan.i += 1;
-            }
-            _ => scan.i += 1,
-        }
-    }
-    depth == 0
-}
-
-fn skip_json_value(scan: &mut JsonScan<'_>) -> bool {
-    skip_ws(scan);
-    match scan.bytes.get(scan.i).copied() {
-        Some(b'{') => skip_container(scan, b'{', b'}'),
-        Some(b'[') => skip_container(scan, b'[', b']'),
-        Some(b'"') => parse_json_string(scan).is_some(),
-        Some(b) if b == b'-' || b.is_ascii_digit() => {
-            scan.i += 1;
-            while scan.bytes.get(scan.i).is_some_and(|c| {
-                c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-')
-            }) {
-                scan.i += 1;
-            }
-            true
-        }
-        Some(b'f' | b't' | b'n') => {
-            while scan.bytes.get(scan.i).is_some_and(u8::is_ascii_alphabetic) {
-                scan.i += 1;
-            }
-            true
-        }
-        _ => false,
-    }
-}
-
-/// The object value of the first `"key": { ... }` in `text`.
-fn json_object_after_key(text: &str, key: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut scan = JsonScan { bytes, i: 0 };
-    while scan.i < bytes.len() {
-        if bytes[scan.i] != b'"' {
-            scan.i += 1;
-            continue;
-        }
-        let value = parse_json_string(&mut scan)?;
-        skip_ws(&mut scan);
-        if value == key && bytes.get(scan.i) == Some(&b':') {
-            scan.i += 1;
-            skip_ws(&mut scan);
-            if bytes.get(scan.i) != Some(&b'{') {
-                continue;
-            }
-            let start = scan.i;
-            if !skip_json_value(&mut scan) {
-                return None;
-            }
-            return Some(text[start..scan.i].to_owned());
-        }
-    }
-    None
-}
-
-/// The first string value of `"key"` inside `object` (the object text,
-/// including its braces).
-fn json_string_field(object: &str, key: &str) -> Option<String> {
-    let bytes = object.as_bytes();
-    let mut scan = JsonScan { bytes, i: 0 };
-    while scan.i < bytes.len() {
-        if bytes[scan.i] != b'"' {
-            scan.i += 1;
-            continue;
-        }
-        let value = parse_json_string(&mut scan)?;
-        skip_ws(&mut scan);
-        if value == key && bytes.get(scan.i) == Some(&b':') {
-            scan.i += 1;
-            skip_ws(&mut scan);
-            if bytes.get(scan.i) != Some(&b'"') {
-                return None;
-            }
-            return parse_json_string(&mut scan);
-        }
-    }
-    None
+    Ok(name.to_owned())
 }
 
 /// The digest named by a sidecar: exactly the first 64 bytes, read as
@@ -1718,6 +1590,13 @@ fn safe_relative(name: &str) -> std::result::Result<PathBuf, ()> {
 }
 
 fn read_zip(data: &[u8]) -> std::result::Result<Vec<ZipMember>, String> {
+    read_zip_with_limit(data, MAX_MEMBER_UNCOMPRESSED)
+}
+
+fn read_zip_with_limit(
+    data: &[u8],
+    limit: usize,
+) -> std::result::Result<Vec<ZipMember>, String> {
     let eocd = find_eocd(data)?;
     let entries = u16_at(data, eocd + 10)? as usize;
     let cd_size = u32_at(data, eocd + 12)? as usize;
@@ -1734,6 +1613,7 @@ fn read_zip(data: &[u8]) -> std::result::Result<Vec<ZipMember>, String> {
         let flags = u16_at(data, cursor + 8)?;
         let method = u16_at(data, cursor + 10)?;
         let comp_size = u32_at(data, cursor + 20)? as usize;
+        let uncomp_size = u32_at(data, cursor + 24)? as usize;
         let name_len = u16_at(data, cursor + 28)? as usize;
         let extra_len = u16_at(data, cursor + 30)? as usize;
         let comment_len = u16_at(data, cursor + 32)? as usize;
@@ -1753,7 +1633,7 @@ fn read_zip(data: &[u8]) -> std::result::Result<Vec<ZipMember>, String> {
         if flags & 1 != 0 {
             return Err(format!("{name} is encrypted"));
         }
-        let bytes = read_local(data, local_offset, method, comp_size)?;
+        let bytes = read_local(data, local_offset, method, comp_size, uncomp_size, limit)?;
         members.push(ZipMember { name, bytes });
     }
     Ok(members)
@@ -1764,8 +1644,15 @@ fn read_local(
     offset: usize,
     method: u16,
     comp_size: usize,
+    declared_size: usize,
+    limit: usize,
 ) -> std::result::Result<Vec<u8>, String> {
     use std::io::Read as _;
+    // The declared size is only a sanity check - a crafted header can
+    // lie, so the deflate path below also bounds the actual read.
+    if declared_size > limit {
+        return Err("zip member expands past the size limit".into());
+    }
     if offset + 30 > data.len() || u32_at(data, offset)? != 0x0403_4b50 {
         return Err("bad local header".into());
     }
@@ -1778,13 +1665,22 @@ fn read_local(
     }
     let compressed = &data[data_start..data_end];
     match method {
-        0 => Ok(compressed.to_vec()),
+        0 => {
+            if comp_size > limit {
+                return Err("zip member expands past the size limit".into());
+            }
+            Ok(compressed.to_vec())
+        }
         8 => {
             let mut decoder = flate2::read::DeflateDecoder::new(compressed);
             let mut out = Vec::new();
             decoder
+                .take(limit as u64 + 1)
                 .read_to_end(&mut out)
                 .map_err(|err| format!("deflate: {err}"))?;
+            if out.len() > limit {
+                return Err("zip member expands past the size limit".into());
+            }
             Ok(out)
         }
         other => Err(format!("unsupported method {other}")),
@@ -2598,6 +2494,26 @@ mod tests {
     }
 
     #[test]
+    fn version_json_escapes_and_malformed_input() {
+        // A \u escape inside the version name decodes before the
+        // version-shape check runs.
+        let escaped = "{\"latestWinVersion\": {\"versionName\": \"0.3.\\u0033\"}}";
+        assert_eq!(parse_version_json(escaped).unwrap(), "0.3.3");
+        // An escaped quote in a sibling string cannot smuggle a
+        // versionName past the parser.
+        let trick = r#"{"note": "see \"versionName\": \"9.9.9\"", "latestWinVersion": {"versionName": "0.3.3"}}"#;
+        assert_eq!(parse_version_json(trick).unwrap(), "0.3.3");
+        // A versionName nested deeper inside latestWinVersion is not
+        // the direct field.
+        let nested = "{\"latestWinVersion\": {\"nested\": {\"versionName\": \"0.3.3\"}}";
+        assert!(parse_version_json(nested).is_err());
+        // Malformed JSON errors cleanly, never panics.
+        assert!(parse_version_json("{\"latestWinVersion\": {\"versionName\": \"0.3.3\"").is_err());
+        assert!(parse_version_json("{not json}").is_err());
+        assert!(parse_version_json("").is_err());
+    }
+
+    #[test]
     fn combine_picks_newest_and_breaks_ties_with_the_snapshot() {
         let reports = [
             host(Source::GitHub, Ok("0.3.3")),
@@ -3103,6 +3019,100 @@ mod tests {
         out.extend_from_slice(&cd_offset.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes());
         out
+    }
+
+    /// Build a one-member deflate (method 8) zip. `declared` is the
+    /// uncompressed size written into both headers; it may lie.
+    fn build_zip_deflate(name: &str, raw: &[u8], declared: u32) -> Vec<u8> {
+        use std::io::Read as _;
+        let mut compressed = Vec::new();
+        flate2::read::DeflateEncoder::new(raw, flate2::Compression::default())
+            .read_to_end(&mut compressed)
+            .unwrap();
+        let mut out = Vec::new();
+        let mut central = Vec::new();
+        out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        out.extend_from_slice(&20u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&8u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+        out.extend_from_slice(&declared.to_le_bytes());
+        out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(&compressed);
+        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&8u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u32.to_le_bytes());
+        central.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+        central.extend_from_slice(&declared.to_le_bytes());
+        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u32.to_le_bytes());
+        central.extend_from_slice(&0u32.to_le_bytes());
+        central.extend_from_slice(name.as_bytes());
+        let cd_offset = out.len() as u32;
+        let cd_size = central.len() as u32;
+        out.extend_from_slice(&central);
+        out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&cd_size.to_le_bytes());
+        out.extend_from_slice(&cd_offset.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out
+    }
+
+    fn expect_zip_err(result: std::result::Result<Vec<ZipMember>, String>) -> String {
+        match result {
+            Ok(_) => panic!("the member must not decode"),
+            Err(err) => err,
+        }
+    }
+
+    #[test]
+    fn zip_bomb_member_errors_instead_of_expanding() {
+        // 4 MiB of zeros deflate to a few KiB: the classic bomb shape.
+        let raw = vec![0u8; 4 * 1024 * 1024];
+        let limit = 1024 * 1024;
+        // Honest header, actual output over the limit.
+        let zip = build_zip_deflate("udm.exe", &raw, raw.len() as u32);
+        let comp = zip.len();
+        assert!(comp < raw.len() / 100, "fixture must be high-ratio: {comp}");
+        let err = expect_zip_err(read_zip_with_limit(&zip, limit));
+        assert!(err.contains("size limit"), "{err}");
+        // Lying header: declares a tiny size, expands far past it.
+        let zip = build_zip_deflate("udm.exe", &raw, 16);
+        let err = expect_zip_err(read_zip_with_limit(&zip, limit));
+        assert!(err.contains("size limit"), "{err}");
+        // A normal member under the limit is unaffected.
+        let small = b"MZ-small-payload".to_vec();
+        let zip = build_zip_deflate("udm.exe", &small, small.len() as u32);
+        let members = read_zip_with_limit(&zip, limit).unwrap();
+        assert_eq!(members.len(), 1);
+        assert_eq!(members[0].bytes, small);
+    }
+
+    #[test]
+    fn zip_member_declared_over_production_cap_is_rejected() {
+        // The header alone (4 GiB declared) must trip read_zip before
+        // any decompression is attempted.
+        let zip = build_zip_deflate("udm.exe", b"MZ", u32::MAX);
+        let err = expect_zip_err(read_zip(&zip));
+        assert!(err.contains("size limit"), "{err}");
     }
 
     fn sums_for(zip: &[u8], version: &str) -> Vec<u8> {
