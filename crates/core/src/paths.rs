@@ -13,6 +13,7 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use crate::error::{Error, Result};
 
@@ -63,7 +64,13 @@ impl Paths {
     /// Discover locations without creating anything.
     pub fn discover() -> Result<Paths> {
         let exe_dir = current_exe_dir();
-        let portable = detect_portable(exe_dir.as_deref());
+        let mut portable = detect_portable(exe_dir.as_deref());
+        if portable {
+            // Startup heal (0.5.3): undo an in-app update that
+            // flipped a setup-style install to portable mode. Runs
+            // before any store is opened on either root.
+            portable = heal_if_flipped(exe_dir.as_deref());
+        }
 
         let root = if let Some(dir) = env_or_legacy(DATA_DIR_ENV, LEGACY_DATA_DIR_ENV) {
             if dir.trim().is_empty() {
@@ -114,7 +121,7 @@ impl Paths {
 
     /// Human-readable summary for `udm-cli doctor` and the About view.
     pub fn describe(&self) -> String {
-        format!(
+        let text = format!(
             "mode:        {}\n\
              data dir:    {}\n\
              database:    {}\n\
@@ -134,7 +141,11 @@ impl Paths {
                 .as_ref()
                 .map(|p| display(p))
                 .unwrap_or_else(|| "<unknown>".to_string()),
-        )
+        );
+        match heal_notice() {
+            Some(notice) => format!("{text}\nnotice:      {notice}"),
+            None => text,
+        }
     }
 }
 
@@ -151,6 +162,163 @@ fn current_exe_dir() -> Option<PathBuf> {
 /// `UDM_*` first, then the pre-rename `QUGET_*` name.
 fn env_or_legacy(new: &str, legacy: &str) -> Option<String> {
     env::var(new).ok().or_else(|| env::var(legacy).ok())
+}
+
+/// The one-line notice a both-populated startup heal leaves behind,
+/// surfaced by `Paths::describe` (doctor, About) and
+/// `take_heal_notice`.
+static HEAL_NOTICE: Mutex<Option<String>> = Mutex::new(None);
+
+/// The notice from a startup heal that fired during
+/// `Paths::discover`, if one is waiting.
+pub fn heal_notice() -> Option<String> {
+    HEAL_NOTICE.lock().ok().and_then(|slot| slot.clone())
+}
+
+/// Take the heal notice, clearing it: the app shows it once.
+pub fn take_heal_notice() -> Option<String> {
+    HEAL_NOTICE.lock().ok().and_then(|mut slot| slot.take())
+}
+
+fn marker_present(exe_dir: &Path) -> bool {
+    [
+        PORTABLE_MARKER,
+        PORTABLE_MARKER_CAPS,
+        LEGACY_PORTABLE_MARKER,
+    ]
+    .iter()
+    .any(|marker| exe_dir.join(marker).exists())
+}
+
+/// The database files a root can hold: the current name, or the
+/// pre-rename name before its in-place migration runs.
+fn db_files(root: &Path) -> [PathBuf; 2] {
+    [root.join("udm.redb"), root.join(LEGACY_DB_FILENAME)]
+}
+
+/// What a fired heal leaves behind: a notice only in the
+/// both-populated case.
+struct HealOutcome {
+    notice: Option<String>,
+}
+
+/// The startup heal proper, over explicit roots so it is testable
+/// without touching process state. Returns Some when the install
+/// proves flipped - a marker next to the executable while the
+/// per-user database holds the user's data:
+///
+/// * portable database empty (or never created): just remove the
+///   marker; the per-user root takes over (the field case).
+/// * portable database ALSO holds data (tasks created after the
+///   flip): the per-user database stays primary, each populated
+///   portable database file is renamed to a timestamped backup
+///   beside itself - bytes untouched, never merged, never deleted -
+///   the marker is removed, and a one-line notice is recorded. If a
+///   backup rename fails, the heal does not fire and nothing is
+///   left half-moved: the next start retries.
+fn heal_flipped(exe_dir: &Path, per_user_root: &Path) -> Option<HealOutcome> {
+    let per_user_dbs = db_files(per_user_root);
+    if !per_user_dbs
+        .iter()
+        .any(|db| crate::store::db_has_user_data(db))
+    {
+        return None; // nothing stranded: a genuine portable install
+    }
+    let portable_root = exe_dir.join("data");
+    let populated: Vec<PathBuf> = db_files(&portable_root)
+        .into_iter()
+        .filter(|db| crate::store::db_has_user_data(db))
+        .collect();
+    let mut notice = None;
+    if !populated.is_empty() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for db in &populated {
+            let backup = set_aside_name(db, stamp);
+            if fs::rename(db, &backup).is_ok() {
+                moved.push((db.clone(), backup));
+            }
+        }
+        if moved.len() != populated.len() {
+            // Preservation failed: put back whatever moved and stay
+            // portable this run rather than heal over live data.
+            for (db, backup) in &moved {
+                let _ = fs::rename(backup, db);
+            }
+            return None;
+        }
+        let names: Vec<String> = moved
+            .iter()
+            .map(|(_, backup)| {
+                backup
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        notice = Some(format!(
+            "UDM restored your tasks and settings from before the update.              Downloads created after the update were not merged; they are              preserved in {} beside the portable database.",
+            names.join(", ")
+        ));
+    }
+    for marker in [
+        PORTABLE_MARKER,
+        PORTABLE_MARKER_CAPS,
+        LEGACY_PORTABLE_MARKER,
+    ] {
+        let _ = fs::remove_file(exe_dir.join(marker));
+    }
+    Some(HealOutcome { notice })
+}
+
+/// `<name>.set-aside-<unix seconds>`, numbered further while the
+/// name is taken.
+fn set_aside_name(db: &Path, stamp: u64) -> PathBuf {
+    let name = db.file_name().unwrap_or_default().to_string_lossy();
+    let mut candidate = db.with_file_name(format!("{name}.set-aside-{stamp}"));
+    let mut n = 1;
+    while candidate.exists() {
+        candidate = db.with_file_name(format!("{name}.set-aside-{stamp}-{n}"));
+        n += 1;
+    }
+    candidate
+}
+
+/// The heal gate around `heal_flipped`: fires only for a
+/// marker-driven portable verdict with no environment override
+/// steering (an explicit `UDM_PORTABLE` / `UDM_DATA_DIR` choice is
+/// never second-guessed). Returns the portable verdict after the
+/// heal has had its say.
+fn heal_if_flipped(exe_dir: Option<&Path>) -> bool {
+    let Some(exe_dir) = exe_dir else {
+        return true;
+    };
+    if env_or_legacy(PORTABLE_ENV, LEGACY_PORTABLE_ENV).is_some()
+        || env_or_legacy(DATA_DIR_ENV, LEGACY_DATA_DIR_ENV).is_some()
+    {
+        return true;
+    }
+    if !marker_present(exe_dir) {
+        return true;
+    }
+    let Ok(per_user_root) = per_user_data_root() else {
+        return true;
+    };
+    match heal_flipped(exe_dir, &per_user_root) {
+        Some(outcome) => {
+            if let Some(notice) = outcome.notice {
+                if let Ok(mut slot) = HEAL_NOTICE.lock() {
+                    *slot = Some(notice);
+                }
+            }
+            false
+        }
+        None => true,
+    }
 }
 
 fn detect_portable(exe_dir: Option<&Path>) -> bool {
@@ -567,6 +735,107 @@ mod tests {
         assert!(p.portable);
         restore_env(DATA_DIR_ENV, prior_data);
         restore_env(PORTABLE_ENV, prior_portable);
+    }
+
+    fn populated_db(path: &Path) {
+        let store = crate::store::Store::open(path).unwrap();
+        store
+            .save_ui_preferences(&crate::store::records::UiPreferences {
+                columns: vec![],
+                sort: None,
+            })
+            .unwrap();
+        drop(store);
+    }
+
+    #[test]
+    fn heal_restores_a_flipped_install_with_an_empty_portable_db() {
+        // (c) Marker + a portable store the flipped run created but
+        // never used + the populated pre-flip per-user database.
+        let exe = tempfile::tempdir().unwrap();
+        let per_user = tempfile::tempdir().unwrap();
+        fs::write(exe.path().join(PORTABLE_MARKER_CAPS), b"").unwrap();
+        let portable_db = exe.path().join("data").join("udm.redb");
+        drop(crate::store::Store::open(&portable_db).unwrap());
+        let user_db = per_user.path().join("udm.redb");
+        populated_db(&user_db);
+        let outcome = heal_flipped(exe.path(), per_user.path()).expect("the heal must fire");
+        assert!(outcome.notice.is_none(), "the plain heal raises no notice");
+        assert!(
+            !exe.path().join(PORTABLE_MARKER_CAPS).exists(),
+            "the marker is removed"
+        );
+        assert!(
+            crate::store::db_has_user_data(&user_db),
+            "the per-user database is untouched"
+        );
+        assert!(
+            portable_db.exists(),
+            "the empty portable database is left in place, not deleted"
+        );
+    }
+
+    #[test]
+    fn heal_sets_a_populated_portable_db_aside_and_notices() {
+        // (d) Both databases populated: per-user stays primary, the
+        // portable database is preserved byte-for-byte as a
+        // timestamped backup beside itself, and a notice is raised.
+        let exe = tempfile::tempdir().unwrap();
+        let per_user = tempfile::tempdir().unwrap();
+        fs::write(exe.path().join(PORTABLE_MARKER), b"").unwrap();
+        let portable_db = exe.path().join("data").join("udm.redb");
+        populated_db(&portable_db);
+        let bytes_before = fs::read(&portable_db).unwrap();
+        let user_db = per_user.path().join("udm.redb");
+        populated_db(&user_db);
+        let outcome = heal_flipped(exe.path(), per_user.path()).expect("the heal must fire");
+        let notice = outcome
+            .notice
+            .expect("the both-populated heal must raise the notice");
+        assert!(notice.contains("not merged"), "notice: {notice}");
+        assert!(
+            !exe.path().join(PORTABLE_MARKER).exists(),
+            "the marker is removed"
+        );
+        assert!(
+            !portable_db.exists(),
+            "the portable database moved aside under its backup name"
+        );
+        let aside: Vec<_> = fs::read_dir(exe.path().join("data"))
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .starts_with("udm.redb.set-aside-")
+            })
+            .collect();
+        assert_eq!(aside.len(), 1, "exactly one backup file: {aside:?}");
+        assert_eq!(
+            fs::read(&aside[0]).unwrap(),
+            bytes_before,
+            "the backup is the portable database, byte for byte"
+        );
+        assert!(crate::store::db_has_user_data(&user_db));
+    }
+
+    #[test]
+    fn no_heal_when_the_per_user_db_has_no_data() {
+        // A genuine portable install: marker, populated portable
+        // database, nothing per-user. The heal must not fire.
+        let exe = tempfile::tempdir().unwrap();
+        let per_user = tempfile::tempdir().unwrap();
+        fs::write(exe.path().join(PORTABLE_MARKER), b"").unwrap();
+        let portable_db = exe.path().join("data").join("udm.redb");
+        populated_db(&portable_db);
+        assert!(heal_flipped(exe.path(), per_user.path()).is_none());
+        assert!(
+            exe.path().join(PORTABLE_MARKER).exists(),
+            "the marker stays"
+        );
+        assert!(portable_db.exists(), "the portable database stays");
     }
 
     #[test]
