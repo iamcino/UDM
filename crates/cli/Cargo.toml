@@ -12,6 +12,5 @@ path = "src/main.rs"
 [dependencies]
 usagi = { workspace = true }
 clap = { workspace = true }
-humantime = { workspace = true }
 tokio = { workspace = true }
 tracing-subscriber = { workspace = true }
