@@ -198,7 +198,7 @@ Copy-Item (Join-Path $root "crates\gui\vendor\cino-ui\ui\fonts\OFL.txt") (Join-P
 # installer and the portable zip, because Firefox installs the file,
 # not the folder.
 $extSrc = Join-Path $root "extension"
-$extFiles = @("background.js", "handoff.js", "menus.js", "options.html", "options.js", "popup.css", "popup.html", "popup.js", "strings.js", "README.md")
+$extFiles = @("background.js", "integration.js", "menus.js", "options.html", "options.js", "popup.css", "popup.html", "popup.js", "strings.js", "README.md")
 foreach ($browser in @("chrome", "firefox")) {
     $dest = Join-Path $dist "extension\$browser"
     New-Item -ItemType Directory -Force -Path (Join-Path $dest "icons") | Out-Null

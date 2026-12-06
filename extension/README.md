@@ -219,7 +219,7 @@ the data root. These records can be sensitive. See [Privacy](../docs/PRIVACY.md)
 | File | Responsibility |
 |---|---|
 | `manifest.json`, `manifest.firefox.json` | Browser manifests; Firefox ID `udm-handoff@cino.pw`. |
-| `handoff.js` | Eligibility, intent, wire client and ownership flow without browser APIs. |
+| `integration.js` | Eligibility, intent, wire client and ownership flow without browser APIs. |
 | `background.js` | Download interception, Native Messaging and browser-local state. |
 | `popup.*`, `options.*`, `strings.js` | Capture controls, recent outcomes, exclusions, registration command and EN/VI strings. |
 | `tests/handoff.test.js` | Node tests for the shared flow and exclusions. |
