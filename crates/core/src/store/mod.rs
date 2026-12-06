@@ -19,7 +19,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use redb::{Database, Durability, ReadableDatabase, ReadableTable, TableDefinition};
+use redb::{
+    Database, Durability, ReadableDatabase, ReadableTable, ReadableTableMetadata, TableDefinition,
+};
 use serde::{Deserialize, Serialize};
 
 pub mod managed;
@@ -141,6 +143,50 @@ impl std::fmt::Debug for SaveObserver {
             .field("armed", &self.hook.is_some())
             .finish()
     }
+}
+
+/// True when the database at `path` holds user data: any task row,
+/// any saved settings, any UI preference, queue, queue membership or
+/// speed policy row. Bookkeeping tables (schema version, counters,
+/// alt-svc cache, handoff markers, run ledger) do not count - a
+/// store that was created by a first start and never used must read
+/// as empty.
+///
+/// Read-only and side-effect free: the file is opened through
+/// `ReadOnlyDatabase`, never created, never locked for writing and
+/// never repaired. A missing or unreadable file - including one a
+/// crashed writer left needing repair - counts as NO data; the one
+/// caller (the startup heal in `crate::paths`) treats that as the
+/// conservative answer for its direction and never deletes the file
+/// either way.
+pub(crate) fn db_has_user_data(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    let Ok(db) = redb::ReadOnlyDatabase::open(path) else {
+        return false;
+    };
+    let Ok(txn) = db.begin_read() else {
+        return false;
+    };
+    fn any_row<K: redb::Key, V: redb::Value>(
+        txn: &redb::ReadTransaction,
+        table: TableDefinition<K, V>,
+    ) -> bool {
+        txn.open_table(table)
+            .map(|table| table.len().map(|n| n > 0).unwrap_or(false))
+            .unwrap_or(false)
+    }
+    let settings = txn
+        .open_table(META)
+        .map(|meta| meta.get(SETTINGS_KEY).map(|row| row.is_some()).unwrap_or(false))
+        .unwrap_or(false);
+    settings
+        || any_row(&txn, TASKS)
+        || any_row(&txn, UI_PREFERENCES)
+        || any_row(&txn, managed::QUEUES)
+        || any_row(&txn, managed::QUEUE_MEMBERS)
+        || any_row(&txn, managed::SPEED_POLICIES)
 }
 
 impl Store {
