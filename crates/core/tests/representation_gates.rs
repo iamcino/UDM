@@ -57,14 +57,33 @@ fn start(root: &Path, http3: bool) -> Engine {
 }
 
 fn wait_terminal(engine: &Engine, id: u64, secs: u64) -> TaskSnapshot {
-    let deadline = Instant::now() + Duration::from_secs(secs);
+    // `secs` is a stall budget, not a total budget: the wait fails only
+    // when the task shows no observable progress for that long. Under
+    // parallel load a healthy transfer can take far longer than the old
+    // fixed deadline, but its counters keep moving; a genuinely stuck
+    // task stops moving and still fails inside the same budget. Total
+    // wait stays bounded because progress is finite (bounded bytes and
+    // segments), so a non-terminal task must eventually stall.
+    let stall = Duration::from_secs(secs);
+    let mut last_progress = Instant::now();
+    let mut seen = None;
     loop {
         let task = engine.task(id).expect("task still exists");
         if task.state.is_terminal() {
             return task;
         }
+        let progress = (
+            task.state.as_str(),
+            task.received,
+            task.segments_done,
+            task.attempts,
+        );
+        if seen != Some(progress) {
+            seen = Some(progress);
+            last_progress = Instant::now();
+        }
         assert!(
-            Instant::now() < deadline,
+            last_progress.elapsed() < stall,
             "stuck in {} ({})",
             task.state.as_str(),
             task.error.clone().unwrap_or_default()
