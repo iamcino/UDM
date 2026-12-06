@@ -1,8 +1,12 @@
 # cino-ui snapshot used by UDM
 
-Current build: Slint 1.18.1, pinned in crates/gui/Cargo.toml and mapped through
-index-compat.slint by build.rs. The original integration notes below are
-historical; the UI 2027 extensions at the end describe the current local changes.
+Current build: Slint 1.18.1, pinned in crates/gui/Cargo.toml. build.rs maps
+`@cino-ui` to `vendor/cino-ui/ui/index.slint`. `index-compat.slint` is gone.
+`IconPart` and `IconPalette` resolve from that index. The vendor evidence
+sheet now lives at `crates/gui/examples/cino-ui-gallery.slint`, and the
+capture windows import `Gallery` from there. The original integration notes
+below are historical; the UI 2027 extensions at the end describe later local
+changes.
 
 Source: user-provided `slint-ui` library, cino-ui0.1.0, copied2026-11-04.
 The source folder had no Git repository, so no upstream commit is claimed.
@@ -93,3 +97,18 @@ are under assets/glyphs/sources. The offline generator is packaging/
 generate-ui2027-glyphs.py. This supersedes the earlier browser-pictogram note.
 No new Theme input, runtime dependency or runtime network access is introduced.
 The upstream-files.sha256 baseline inventory is unchanged.
+
+Drift gate (cino-ui 0.2.0 unit 2): packaging/cino-ui-drift-check.ps1 runs
+tools/drift_check.py from the cino-ui checkout (CINO_UI_ROOT, default
+C:\projects\slint-ui) in UDM blocking mode against this vendor tree and
+upstream-files.sha256. Exit 1 blocks. packaging/hooks/pre-push calls that
+check. Installing it is a local hooks path change and is not done by this
+branch. The gate classifies the manifest 3 ways and rejects untracked
+non-slint files other than this note, upstream-files.sha256, and LICENSE.
+
+Unit 2 reconcile: the accents model, the TextField placeholder and height
+fix, the swatch ring, IconPart, IconPalette, and the existing glyph set are
+upstream. This vendor tree matches that canonical snapshot. Glyph images are
+ui/glyphs and are listed in upstream-files.sha256. Dark surfaces stay the
+canonical Apple-gray tokens (decision D4); the Obsidian dark palette was not
+promoted. label2 alpha is 0xC7 in light mode and 0xA6 in dark mode.

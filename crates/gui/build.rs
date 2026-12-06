@@ -14,6 +14,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=assets");
+    println!("cargo:rerun-if-changed=examples");
     println!("cargo:rerun-if-changed=vendor/cino-ui");
     println!("cargo:rerun-if-changed=../../packaging/windows");
     println!("cargo:rerun-if-env-changed=UDM_EMBED_RC");
@@ -26,7 +27,7 @@ fn main() {
                 .with_library_paths(std::collections::HashMap::from([(
                     "cino-ui".into(),
                     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                        .join("vendor/cino-ui/index-compat.slint"),
+                        .join("vendor/cino-ui/ui/index.slint"),
                 )]))
                 .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles)
                 .with_style("fluent".into()),
@@ -73,8 +74,9 @@ fn main() {
 /// sources only; src/slint_generated.rs is regenerated once at merge.
 /// This check runs only in the no-compile mode that consumes the checked-in
 /// file: a stale generated file fails the build instead of silently
-/// shipping an old UI. Hash: FNV-1a 64 over ui/, vendor/cino-ui/ and
-/// assets/ inputs (sorted relative paths, text files newline-normalized),
+/// shipping an old UI. Hash: FNV-1a 64 over ui/, vendor/cino-ui/,
+/// assets/, and examples/ inputs (sorted relative paths, text files
+/// newline-normalized),
 /// stamped into the generated file header by the regenerate scripts.
 #[cfg(not(feature = "slint-compile"))]
 fn verify_slint_generated_fresh(generated: &std::path::Path) {
@@ -105,7 +107,7 @@ fn verify_slint_generated_fresh(generated: &std::path::Path) {
 #[cfg(not(feature = "slint-compile"))]
 fn slint_inputs_hash(manifest: &std::path::Path) -> String {
     let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
-    for dir in ["ui", "vendor/cino-ui", "assets"] {
+    for dir in ["ui", "vendor/cino-ui", "assets", "examples"] {
         collect_files(&manifest.join(dir), manifest, &mut files);
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));

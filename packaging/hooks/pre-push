@@ -1,0 +1,7 @@
+#!/bin/sh
+# Blocking cino-ui drift gate. From the repo root, point Git at this
+# directory with a local hooks path if you want pushes to run it.
+# This branch does not change git config.
+root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/packaging/cino-ui-drift-check.ps1"
+exit $?

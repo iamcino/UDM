@@ -302,6 +302,9 @@ export component ListSheet {
 // click-through and no-activate, sets `shown: true`, holds ~1.2 s, sets
 // `shown: false` and hides it after the 190 ms fade.
 // EXPERIMENTAL: the Rust glue is not in the library yet (see docs).
+// The shadow under the pill is drop-shadow-blur, not backdrop-blur.
+// backdrop-blur is Skia only. The house feature set uses the femtovg
+// renderer, which draws the rectangle without that blur.
 // Slint globals are per window: copy Theme.dark / Theme.accent into this
 // window's Theme before showing it.
 export component Flyout inherits Window {

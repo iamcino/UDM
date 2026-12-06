@@ -10,9 +10,9 @@
 // path data in `Icons` below, and add it to the gallery. Hex literals belong
 // in IconPalette only.
 //
-// Local UDM extension: IconPart, the `parts` field, IconPalette, and every
-// glyph after `minus`. This file is not an untouched upstream snapshot.
-// upstream-files.sha256 stays the baseline inventory and is not rewritten.
+// Promoted from UDM: IconPart, the `parts` field, IconPalette, the asset
+// fields, and the glyph set after `minus`. No new drawings in this pass.
+// Glyph images live in ui/glyphs next to this file.
 
 import { Theme } from "theme.slint";
 
@@ -92,7 +92,7 @@ export global Icons {
     };
     // Tick, cross, chevron, plus, minus
     out property <IconData> check: { stroke: "M 5 12.5 l 4.5 4.5 L 19 7.5" };
-    out property <IconData> close: { asset: @image-url("../../../assets/glyphs/close.png"), uses-asset: true };
+    out property <IconData> close: { asset: @image-url("glyphs/close.png"), uses-asset: true };
     out property <IconData> chevron-right: { stroke: "M 9.5 5.5 L 16 12 L 9.5 18.5" };
     out property <IconData> plus: { stroke: "M 12 5 v 14 M 5 12 h 14" };
     out property <IconData> minus: { stroke: "M 5 12 h 14" };
@@ -102,76 +102,76 @@ export global Icons {
     // geometry in parts. Call sites pick a udm- variant explicitly; this
     // component does not swap a baseline name for one.
     // Chevron down (collapse pair for chevron-right). Navigation.
-    out property <IconData> chevron-down: { asset: @image-url("../../../assets/glyphs/chevron-down.png"), uses-asset: true };
+    out property <IconData> chevron-down: { asset: @image-url("glyphs/chevron-down.png"), uses-asset: true };
     // Arrow into a tray (Add Download). Arrow blue, tray cyan.
-    out property <IconData> download: { asset: @image-url("../../../assets/glyphs/download.png"), uses-asset: true };
+    out property <IconData> download: { asset: @image-url("glyphs/download.png"), uses-asset: true };
     // Triangle (Resume).
-    out property <IconData> play: { asset: @image-url("../../../assets/glyphs/play.png"), uses-asset: true };
+    out property <IconData> play: { asset: @image-url("glyphs/play.png"), uses-asset: true };
     // Two bars (Pause).
-    out property <IconData> pause: { asset: @image-url("../../../assets/glyphs/pause.png"), uses-asset: true };
+    out property <IconData> pause: { asset: @image-url("glyphs/pause.png"), uses-asset: true };
     // Square (Cancel).
-    out property <IconData> stop: { asset: @image-url("../../../assets/glyphs/stop.png"), uses-asset: true };
+    out property <IconData> stop: { asset: @image-url("glyphs/stop.png"), uses-asset: true };
     // Bin (Remove from List).
-    out property <IconData> trash: { asset: @image-url("../../../assets/glyphs/trash.png"), uses-asset: true };
+    out property <IconData> trash: { asset: @image-url("glyphs/trash.png"), uses-asset: true };
     // Blank page (Open File).
-    out property <IconData> file: { asset: @image-url("../../../assets/glyphs/file.png"), uses-asset: true };
+    out property <IconData> file: { asset: @image-url("glyphs/file.png"), uses-asset: true };
     // Tabbed folder (Open Folder).
-    out property <IconData> folder: { asset: @image-url("../../../assets/glyphs/folder.png"), uses-asset: true };
+    out property <IconData> folder: { asset: @image-url("glyphs/folder.png"), uses-asset: true };
     // Two chain links (Copy URL).
-    out property <IconData> link: { asset: @image-url("../../../assets/glyphs/link.png"), uses-asset: true };
+    out property <IconData> link: { asset: @image-url("glyphs/link.png"), uses-asset: true };
     // Broom (Clear finished).
-    out property <IconData> clear: { asset: @image-url("../../../assets/glyphs/clear.png"), uses-asset: true };
+    out property <IconData> clear: { asset: @image-url("glyphs/clear.png"), uses-asset: true };
     // Three books (Library heading).
-    out property <IconData> library: { asset: @image-url("../../../assets/glyphs/library.png"), uses-asset: true };
+    out property <IconData> library: { asset: @image-url("glyphs/library.png"), uses-asset: true };
     // Four tiles (Categories heading).
-    out property <IconData> grid: { asset: @image-url("../../../assets/glyphs/grid.png"), uses-asset: true };
+    out property <IconData> grid: { asset: @image-url("glyphs/grid.png"), uses-asset: true };
     // Three rows (All downloads). Marks blue, rules cyan.
-    out property <IconData> all-downloads: { asset: @image-url("../../../assets/glyphs/all-downloads.png"), uses-asset: true };
+    out property <IconData> all-downloads: { asset: @image-url("glyphs/all-downloads.png"), uses-asset: true };
     // Open circle with a partial sector (Unfinished / pending). Distinct from udm-check.
-    out property <IconData> unfinished: { asset: @image-url("../../../assets/glyphs/unfinished.png"), uses-asset: true };
+    out property <IconData> unfinished: { asset: @image-url("glyphs/unfinished.png"), uses-asset: true };
     // Down arrow in a circle (Active downloads). Ring cyan, arrow blue.
-    out property <IconData> active-downloads: { asset: @image-url("../../../assets/glyphs/active-downloads.png"), uses-asset: true };
+    out property <IconData> active-downloads: { asset: @image-url("glyphs/active-downloads.png"), uses-asset: true };
     // Warning triangle (Failed). Dot keeps the legacy fill-and-stroke.
-    out property <IconData> failed: { asset: @image-url("../../../assets/glyphs/failed.png"), uses-asset: true };
+    out property <IconData> failed: { asset: @image-url("glyphs/failed.png"), uses-asset: true };
     // Page with lines (Documents). Page blue, rules cyan.
-    out property <IconData> documents: { asset: @image-url("../../../assets/glyphs/documents.png"), uses-asset: true };
+    out property <IconData> documents: { asset: @image-url("glyphs/documents.png"), uses-asset: true };
     // Beamed notes (Music).
-    out property <IconData> music: { asset: @image-url("../../../assets/glyphs/music.png"), uses-asset: true };
+    out property <IconData> music: { asset: @image-url("glyphs/music.png"), uses-asset: true };
     // Film frame (Videos). Frame violet, perforations cyan.
-    out property <IconData> videos: { asset: @image-url("../../../assets/glyphs/videos.png"), uses-asset: true };
+    out property <IconData> videos: { asset: @image-url("glyphs/videos.png"), uses-asset: true };
     // Frame, peak, and sun (Images). Frame orange, sun cyan.
-    out property <IconData> images: { asset: @image-url("../../../assets/glyphs/images.png"), uses-asset: true };
+    out property <IconData> images: { asset: @image-url("glyphs/images.png"), uses-asset: true };
     // Closed box (Archives).
-    out property <IconData> archives: { asset: @image-url("../../../assets/glyphs/archives.png"), uses-asset: true };
+    out property <IconData> archives: { asset: @image-url("glyphs/archives.png"), uses-asset: true };
     // Application window (Programs). Frame blue, prompt green.
-    out property <IconData> programs: { asset: @image-url("../../../assets/glyphs/programs.png"), uses-asset: true };
+    out property <IconData> programs: { asset: @image-url("glyphs/programs.png"), uses-asset: true };
     // Disc with a hole (Disk images). Disc cyan, hole blue.
-    out property <IconData> disk-images: { asset: @image-url("../../../assets/glyphs/disk-images.png"), uses-asset: true };
+    out property <IconData> disk-images: { asset: @image-url("glyphs/disk-images.png"), uses-asset: true };
     // Dotted circle (Other). Ring violet, dots cyan (fill and stroke, as legacy did).
-    out property <IconData> other: { asset: @image-url("../../../assets/glyphs/other.png"), uses-asset: true };
+    out property <IconData> other: { asset: @image-url("glyphs/other.png"), uses-asset: true };
     // Tiles inside a circle (All categories). Ring cyan, tiles blue.
-    out property <IconData> all-categories: { asset: @image-url("../../../assets/glyphs/all-categories.png"), uses-asset: true };
+    out property <IconData> all-categories: { asset: @image-url("glyphs/all-categories.png"), uses-asset: true };
     // Tag (custom category fallback). Tag pink, hole in ink so it stays readable.
-    out property <IconData> custom-category: { asset: @image-url("../../../assets/glyphs/custom-category.png"), uses-asset: true };
+    out property <IconData> custom-category: { asset: @image-url("glyphs/custom-category.png"), uses-asset: true };
         // The Chrome mark: three filled segments around a blue hub with a
     // white ring, drawn from the logo's own geometry (each segment's
     // chord is tangent to the hub circle). Fill-only parts, palette inks.
-    out property <IconData> chrome: { asset: @image-url("../../../assets/glyphs/chrome.png"), uses-asset: true };
+    out property <IconData> chrome: { asset: @image-url("glyphs/chrome.png"), uses-asset: true };
         // The Firefox mark: the orange fox wrapped around a blue globe with
     // a violet shade and a cyan light, drawn from the logo's own shapes.
     // Fill-only parts, palette inks.
-    out property <IconData> firefox: { asset: @image-url("../../../assets/glyphs/firefox.png"), uses-asset: true };
+    out property <IconData> firefox: { asset: @image-url("glyphs/firefox.png"), uses-asset: true };
 
     // Colored variants of baseline slots UDM borrows. Baseline entries above
     // stay as they are. Finished and Completed share udm-check.
     // close is not on an in-scope 0.3.1 surface (sidebar, toolbar, browser
     // group, chevron), so there is no udm-close.
-    out property <IconData> udm-sliders: { asset: @image-url("../../../assets/glyphs/udm-sliders.png"), uses-asset: true };
-    out property <IconData> udm-info: { asset: @image-url("../../../assets/glyphs/udm-info.png"), uses-asset: true };
-    out property <IconData> udm-check: { asset: @image-url("../../../assets/glyphs/udm-check.png"), uses-asset: true };
-    out property <IconData> udm-refresh: { asset: @image-url("../../../assets/glyphs/udm-refresh.png"), uses-asset: true };
-    out property <IconData> udm-chevron-right: { asset: @image-url("../../../assets/glyphs/udm-chevron-right.png"), uses-asset: true };
-    out property <IconData> udm-plus: { asset: @image-url("../../../assets/glyphs/udm-plus.png"), uses-asset: true };
+    out property <IconData> udm-sliders: { asset: @image-url("glyphs/udm-sliders.png"), uses-asset: true };
+    out property <IconData> udm-info: { asset: @image-url("glyphs/udm-info.png"), uses-asset: true };
+    out property <IconData> udm-check: { asset: @image-url("glyphs/udm-check.png"), uses-asset: true };
+    out property <IconData> udm-refresh: { asset: @image-url("glyphs/udm-refresh.png"), uses-asset: true };
+    out property <IconData> udm-chevron-right: { asset: @image-url("glyphs/udm-chevron-right.png"), uses-asset: true };
+    out property <IconData> udm-plus: { asset: @image-url("glyphs/udm-plus.png"), uses-asset: true };
 }
 
 // Legacy icons (parts empty) draw the stroke in `color`, then the optional

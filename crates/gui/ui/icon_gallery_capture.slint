@@ -10,11 +10,12 @@
 // Record the candidate commit beside those four frames. Paginated sheets
 // are not used; one frame at 820×1040 covers the expanded gallery.
 
-import { Gallery, Theme } from "@cino-ui";
+import { Theme } from "@cino-ui";
+import { Gallery } from "../examples/cino-ui-gallery.slint";
 
 export component IconGalleryCapture inherits Window {
     in property <bool> dark: true;
-    title: root.dark ? "UDM icon gallery — dark" : "UDM icon gallery — light";
+    title: root.dark ? "UDM icon gallery - dark" : "UDM icon gallery - light";
     preferred-width: 820px;
     preferred-height: 1040px;
     background: Theme.window-bg;

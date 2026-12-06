@@ -1,6 +1,6 @@
 import os, sys
 ROOT = sys.argv[1]  # crates/gui
-DIRS = ["ui", "vendor/cino-ui", "assets"]
+DIRS = ["ui", "vendor/cino-ui", "assets", "examples"]
 h = 14695981039346656037
 P = 1099511628211
 M = (1 << 64) - 1
