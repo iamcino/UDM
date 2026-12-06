@@ -118,7 +118,21 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
             return;
         }
         match result {
-            Ok(Outcome::Finished) => return,
+            Ok(Outcome::Finished) => {
+                // Rate-limit package unit 3: a completed transfer is a
+                // successful response from the host - its cooldown, if
+                // any, is over.
+                let url = {
+                    let record = cell.record.read();
+                    if record.final_url.trim().is_empty() {
+                        record.url.clone()
+                    } else {
+                        record.final_url.clone()
+                    }
+                };
+                ctx.state.net.clear_cooldown(&url);
+                return;
+            }
             Ok(Outcome::Stopped) => {
                 stopped(&ctx, &cell);
                 return;
@@ -150,6 +164,19 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                         );
                         continue;
                     }
+                }
+
+                // Rate-limit package unit 3: a 429 puts the host on
+                // cooldown until this attempt's computed retry instant,
+                // so other tasks targeting the same host wait instead
+                // of issuing requests into the limit. Recorded before
+                // the definitive split so a budget-exhausting 429 also
+                // starts the cooldown.
+                if let Error::HttpStatus { status: 429, url, .. } = &e {
+                    let until = std::time::Instant::now()
+                        + e.retry_delay(attempt.saturating_add(1))
+                            .unwrap_or(Duration::from_secs(120));
+                    ctx.state.net.note_rate_limited(url, until);
                 }
 
                 let next_attempt = attempt.saturating_add(1);
@@ -221,6 +248,45 @@ impl Drop for RunningGuard {
 // ---------------------------------------------------------------------------
 // main attempt
 // ---------------------------------------------------------------------------
+
+/// Wait until the per-host rate-limit cooldown for `url` expires
+/// (rate-limit package unit 3). The loop re-reads the deadline after
+/// every wake: another task's fresh 429 may have extended it while
+/// this task slept. Returns `false` when the run was cancelled
+/// mid-wait; the caller then stops without issuing a request.
+async fn wait_out_cooldown(
+    ctx: &Arc<RunCtx>,
+    cell: &Arc<TaskCell>,
+    url: &str,
+    token: &CancellationToken,
+) -> bool {
+    let mut logged = false;
+    loop {
+        let Some(until) = ctx.state.net.cooldown_until(url) else {
+            return true;
+        };
+        let remaining = until.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            return true;
+        }
+        if !logged {
+            logged = true;
+            ctx.state.log(
+                LogLevel::Warn,
+                format!(
+                    "#{} {}: host on rate-limit cooldown, waiting {}",
+                    cell.record.read().id,
+                    filename_of(cell),
+                    util::human_duration_ms(remaining.as_millis() as i64)
+                ),
+            );
+        }
+        tokio::select! {
+            _ = tokio::time::sleep(remaining) => {}
+            _ = token.cancelled() => return false,
+        }
+    }
+}
 
 /// Probe acquisition for one attempt (rate-limit package unit 2).
 ///
@@ -312,6 +378,14 @@ async fn execute(
             record.handoff_tx.is_some(),
         )
     };
+
+    // Rate-limit package unit 3: another task's 429 may have put this
+    // host on cooldown. Wait it out before issuing any request, the
+    // probe included - requests into the limit window are exactly
+    // what the cooldown exists to prevent.
+    if !wait_out_cooldown(ctx, cell, &request_url, token).await {
+        return Ok(Outcome::Stopped);
+    }
 
     let probe = acquire_probe(ctx, cell, &request_url, pref, is_handoff).await?;
     if !(200..300).contains(&probe.status) {

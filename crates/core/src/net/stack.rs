@@ -335,6 +335,14 @@ struct Inner {
     probe_cache: RwLock<
         std::collections::HashMap<(String, TransportPref), (ProbeInfo, std::time::Instant)>,
     >,
+    /// Per-host rate-limit cooldowns (rate-limit package unit 3): when a
+    /// host answers 429, the engine records the instant the computed
+    /// retry delay ends; tasks targeting the same host wait the
+    /// cooldown out instead of issuing requests into the limit. Keyed
+    /// by (scheme, host, port). In-memory only, per stack instance.
+    host_cooldowns: RwLock<
+        std::collections::HashMap<(String, String, u16), std::time::Instant>,
+    >,
 }
 
 /// Holds the segment tail flush after the response body has been dropped.
@@ -428,6 +436,7 @@ impl NetStack {
                 settings: RwLock::new(net_settings),
                 tail_flush: RwLock::new(None),
                 probe_cache: RwLock::new(std::collections::HashMap::new()),
+                host_cooldowns: RwLock::new(std::collections::HashMap::new()),
             }),
         })
     }
@@ -686,6 +695,76 @@ impl NetStack {
             }
         }
         cache.insert((url.to_string(), pref), (info.clone(), std::time::Instant::now()));
+    }
+
+    // ------------------------------------------------------- host cooldown
+
+    /// The (scheme, host, port) key a URL's cooldown is recorded under.
+    /// `None` for a URL that does not parse or has no host: such a URL
+    /// never carries a cooldown and is never blocked by one.
+    fn host_key(url: &str) -> Option<(String, String, u16)> {
+        let parsed = validate(url).ok()?;
+        let host = parsed.host_str()?.to_ascii_lowercase();
+        let port = parsed.port_or_known_default()?;
+        Some((parsed.scheme().to_string(), host, port))
+    }
+
+    /// Record that `url`'s host answered 429 and stays off-limits until
+    /// `until` (the engine passes the end of the retry delay it computed
+    /// for the 429). A later 429 extends the cooldown; an earlier
+    /// instant never shortens it (rate-limit package unit 3).
+    pub fn note_rate_limited(&self, url: &str, until: std::time::Instant) {
+        const COOLDOWN_CAP: usize = 256;
+        let Some(key) = Self::host_key(url) else {
+            return;
+        };
+        let mut map = self.inner.host_cooldowns.write();
+        if let Some(existing) = map.get_mut(&key) {
+            if until > *existing {
+                *existing = until;
+            }
+            return;
+        }
+        if map.len() >= COOLDOWN_CAP {
+            let now = std::time::Instant::now();
+            map.retain(|_, deadline| *deadline > now);
+            while map.len() >= COOLDOWN_CAP {
+                let soonest = map
+                    .iter()
+                    .min_by_key(|(_, deadline)| *deadline)
+                    .map(|(k, _)| k.clone());
+                match soonest {
+                    Some(k) => {
+                        map.remove(&k);
+                    }
+                    None => break,
+                }
+            }
+        }
+        map.insert(key, until);
+    }
+
+    /// The instant `url`'s host cooldown ends, if one is still running.
+    /// An expired entry is evicted and reports as no cooldown.
+    pub fn cooldown_until(&self, url: &str) -> Option<std::time::Instant> {
+        let key = Self::host_key(url)?;
+        let mut map = self.inner.host_cooldowns.write();
+        let until = *map.get(&key)?;
+        if until > std::time::Instant::now() {
+            Some(until)
+        } else {
+            map.remove(&key);
+            None
+        }
+    }
+
+    /// Clear `url`'s host cooldown: the host answered successfully, so
+    /// the limit window is over (rate-limit package unit 3).
+    pub fn clear_cooldown(&self, url: &str) {
+        let Some(key) = Self::host_key(url) else {
+            return;
+        };
+        self.inner.host_cooldowns.write().remove(&key);
     }
 
     async fn probe_uncached(&self, url: &str, pref: TransportPref) -> Result<ProbeInfo> {
