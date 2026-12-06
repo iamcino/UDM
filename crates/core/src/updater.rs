@@ -1449,11 +1449,26 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
+/// True for a root-level portable marker in a staged tree.
+fn is_staged_marker(rel: &Path) -> bool {
+    rel.components().count() == 1
+        && rel
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| PORTABLE_MARKERS.contains(&name))
+}
+
 /// Put the staged tree in place of the install, file by file: each
 /// current file steps aside to its `.old` sibling, the staged file
 /// takes its name, and any failure rolls every swapped file back.
 /// Executables that are still held open are renamed by that handle.
 /// Files the new tree does not carry are left alone.
+///
+/// Mode preservation: the payload always carries a portable marker,
+/// but it may only land where the install already runs portable. A
+/// setup-style install has no marker; installing the staged one
+/// would flip it to portable mode and strand the per-user database
+/// (the 0.5.2 field failure this hotfix closes).
 fn swap_tree(
     layout: &InstallLayout,
     staging: &Path,
@@ -1462,11 +1477,17 @@ fn swap_tree(
     let mut staged_files = Vec::new();
     collect_files(staging, &mut staged_files).map_err(|err| install_err(err.to_string(), true))?;
     staged_files.sort();
+    let base_is_portable = PORTABLE_MARKERS
+        .iter()
+        .any(|marker| layout.base().join(marker).is_file());
     let mut swapped: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
     for staged in &staged_files {
         let rel = staged
             .strip_prefix(staging)
             .expect("staged file is under staging");
+        if !base_is_portable && is_staged_marker(rel) {
+            continue;
+        }
         let target = layout.base().join(rel);
         if let Some(parent) = target.parent() {
             if let Err(err) = std::fs::create_dir_all(parent) {
@@ -3422,6 +3443,54 @@ mod tests {
         );
         assert_eq!(std::fs::read(dir.path().join("keep.txt")).unwrap(), b"keep");
         assert!(!dir.path().join("sub/new.txt.old").exists());
+    }
+
+    #[test]
+    fn swap_keeps_an_installed_mode_install_markerless() {
+        // (a) Setup-style install: no marker before the update, and
+        // the staged marker must not land - the install keeps its
+        // per-user mode even though the payload carries a marker.
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join("udm.exe"), b"old-gui").unwrap();
+        let staging = dir.path().join("scratch-staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("udm.exe"), b"new-gui").unwrap();
+        std::fs::write(staging.join("udm.portable"), b"portable").unwrap();
+        swap_tree(&layout, &staging, &mut Vec::new()).unwrap();
+        assert_eq!(
+            std::fs::read(dir.path().join("udm.exe")).unwrap(),
+            b"new-gui",
+            "the payload itself still installs"
+        );
+        assert!(
+            !dir.path().join("udm.portable").exists(),
+            "the staged marker must not flip an installed-mode install"
+        );
+        assert!(!dir.path().join("UDM.portable").exists());
+    }
+
+    #[test]
+    fn swap_keeps_a_portable_install_portable() {
+        // (b) Portable install: a marker before the update, so the
+        // staged marker lands like any other payload file.
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join("udm.exe"), b"old-gui").unwrap();
+        std::fs::write(dir.path().join("UDM.portable"), b"portable").unwrap();
+        let staging = dir.path().join("scratch-staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("udm.exe"), b"new-gui").unwrap();
+        std::fs::write(staging.join("udm.portable"), b"portable").unwrap();
+        swap_tree(&layout, &staging, &mut Vec::new()).unwrap();
+        assert!(
+            dir.path().join("udm.portable").is_file(),
+            "the staged marker replaces the old one"
+        );
+        assert!(
+            dir.path().join("UDM.portable").is_file(),
+            "the pre-update marker is still there (backed up content swapped in place)"
+        );
     }
 
     #[test]
