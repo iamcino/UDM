@@ -2,6 +2,17 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.3
+
+- Sửa lỗi cập nhật trong ứng dụng chuyển bản cài đặt sang chế độ
+  di động. Cập nhật từ 0.5.1 hoặc 0.5.2 có thể khiến UDM mở một
+  thư mục dữ liệu di động trống trong khi danh sách tải của bạn vẫn
+  nằm ở thư mục dữ liệu theo người dùng. Bộ cập nhật nay giữ nguyên
+  chế độ cài đặt của bạn, và UDM tự sửa một bản cài đã bị chuyển
+  khi khởi động: danh sách tải được khôi phục, còn cơ sở dữ liệu di
+  động có dữ liệu được cất sang bản sao lưu có dấu thời gian thay
+  vì bị gộp hoặc xóa.
+
 ## 0.5.2
 
 - Tải nhiều segment chạy lại đúng tốc độ đường truyền. Trên

@@ -2,6 +2,16 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.5.3
+
+- Fixed in-app updates switching installed copies to portable mode.
+  Updating from 0.5.1 or 0.5.2 could leave UDM opening an empty
+  portable data folder while your downloads stayed in the per-user
+  data folder. The updater now preserves your install mode, and
+  UDM repairs an already-switched install on startup: your task
+  list is restored, and a populated portable database is set aside
+  as a timestamped backup instead of being merged or deleted.
+
 ## 0.5.2
 
 - Multi-segment downloads run at full speed again. On Windows, the
