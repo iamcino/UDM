@@ -1,0 +1,44 @@
+// Keyboard focus ring. Pointer input hides it until the next Tab.
+// The ring is an overlay: its geometry binds to the parent, so it does
+// not change the control's layout size.
+
+import { Theme } from "theme.slint";
+
+export global InputModality {
+    in-out property <bool> keyboard: false;
+    in-out property <int> serial: 0;
+
+    public function pointer() {
+        InputModality.keyboard = false;
+    }
+    public function tab() {
+        InputModality.keyboard = true;
+        InputModality.serial += 1;
+    }
+}
+
+export component FocusRing inherits Rectangle {
+    in property <bool> focused;
+    property <bool> show-ring: root.focused && InputModality.keyboard;
+    // Green and orange are too light for white to clear 3:1, and no
+    // single colour clears both those fills and a dark surface. The
+    // inner band is black, against the fill. The outer band stays
+    // white, against the page. Light theme needs no inner band:
+    // black already clears every curated fill and every light surface.
+    property <bool> fill-keyline: Theme.dark && (Theme.accent == #34c759 || Theme.accent == #ff9500);
+    background: transparent;
+    border-width: root.show-ring ? 2px : 0px;
+    border-color: Theme.focus-ring;
+    border-radius: Theme.r-control + 2px;
+
+    if root.show-ring && root.fill-keyline: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        background: transparent;
+        border-width: 2px;
+        border-color: #000000;
+        border-radius: Theme.r-control;
+    }
+}

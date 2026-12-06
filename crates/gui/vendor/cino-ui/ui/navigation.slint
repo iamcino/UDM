@@ -1,6 +1,8 @@
 // cino-ui: sidebar navigation and scrolling pages.
 
 import { Theme } from "theme.slint";
+import { Motion } from "motion.slint";
+import { InputModality, FocusRing } from "focus.slint";
 import { Icon, IconData } from "icons.slint";
 import { ScrollBar } from "widgets.slint";
 
@@ -53,7 +55,33 @@ export component SidebarBrand {
             horizontal-stretch: 1;
         }
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    fs := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        focus-gained(reason) => {
+            if (reason == FocusReason.tab-navigation) { InputModality.tab(); }
+            if (reason == FocusReason.pointer-click) { InputModality.pointer(); }
+        }
+    }
+    FocusRing { focused: fs.has-focus; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; }
+    ta := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) { InputModality.pointer(); }
+        }
+        clicked => {
+            fs.focus();
+            root.clicked();
+        }
+    }
 }
 
 // Sidebar entry. The icon sits in a fixed 18px box so every label starts at
@@ -69,7 +97,7 @@ export component SidebarItem {
     Rectangle {
         background: root.selected ? Theme.sidebar-sel : ta.has-hover ? Theme.separator : transparent;
         border-radius: Theme.r-control;
-        animate background { duration: 100ms; }
+        animate background { duration: Motion.fast; }
         HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
@@ -90,7 +118,33 @@ export component SidebarItem {
                 horizontal-stretch: 1;
             }
         }
-        ta := TouchArea { clicked => { root.clicked(); } }
+        fs := FocusScope {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            key-pressed(event) => {
+                if (event.text == Key.Space || event.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                reject
+            }
+            focus-gained(reason) => {
+                if (reason == FocusReason.tab-navigation) { InputModality.tab(); }
+                if (reason == FocusReason.pointer-click) { InputModality.pointer(); }
+            }
+        }
+        FocusRing { focused: fs.has-focus; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; }
+        ta := TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { InputModality.pointer(); }
+            }
+            clicked => {
+                fs.focus();
+                root.clicked();
+            }
+        }
     }
 }
 

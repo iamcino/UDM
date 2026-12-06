@@ -45,8 +45,23 @@ export global Theme {
     out property <length> r-popup: 11px;
 
     // --- Type ---
+    // fs-sub stays 11.5px (D6). Line-height factors sit on the font's
+    // natural line box (hhea ascent + descent + lineGap = 1.265em).
+    // usWinAscent 1261 is taller than hhea ascent 1000, so the floor is
+    // 1526/1265 = 1.21 and stacked tone marks stay inside the line.
     out property <length> fs-title: 15px;
     out property <length> fs-body: 13px;
     out property <length> fs-sub: 11.5px;
+    out property <float> lh-title: 1.21;
+    out property <float> lh-body: 1.21;
+    out property <float> lh-sub: 1.21;
     out property <string> font: "Be Vietnam Pro";
+
+    // Non-text focus indicator. A tint of the accent stays near the
+    // primary fill (10, 122, 255) and fails 3:1 on that fill. Solid
+    // white on dark and solid black on light clear that fill and the
+    // dark or light window-bg, group, and group-alt surfaces. Green
+    // and orange are too light for the white band; FocusRing adds a
+    // black inner band for those two on the dark theme only.
+    out property <color> focus-ring: dark ? #ffffff : #000000;
 }

@@ -10,19 +10,25 @@
 // the rectangle without that blur.
 
 import { Theme } from "theme.slint";
+import { Motion } from "motion.slint";
+import { InputModality, FocusRing } from "focus.slint";
 
 // Minimize / close button. `danger` makes it go red on hover (close).
 export component CaptionButton {
     in property <bool> danger;
     in property <string> commands;
+    // Gallery probe only. Real hover still comes from the pointer.
+    in property <bool> preview-hover: false;
     callback clicked();
     width: 46px;
+
+    property <bool> hot: ta.has-hover || root.preview-hover;
 
     Rectangle {
         background: ta.pressed
             ? (root.danger ? Theme.close-pressed : Theme.sidebar-sel.darker(20%))
-            : ta.has-hover ? (root.danger ? Theme.close-hover : Theme.sidebar-sel) : transparent;
-        animate background { duration: 80ms; }
+            : root.hot ? (root.danger ? Theme.close-hover : Theme.sidebar-sel) : transparent;
+        animate background { duration: Motion.fast; }
     }
     Path {
         width: 10px;
@@ -30,10 +36,36 @@ export component CaptionButton {
         viewbox-width: 10;
         viewbox-height: 10;
         commands: root.commands;
-        stroke: root.danger && ta.has-hover ? #ffffff : Theme.label;
+        stroke: root.danger && root.hot ? #ffffff : Theme.label;
         stroke-width: 1px;
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    fs := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        focus-gained(reason) => {
+            if (reason == FocusReason.tab-navigation) { InputModality.tab(); }
+            if (reason == FocusReason.pointer-click) { InputModality.pointer(); }
+        }
+    }
+    FocusRing { focused: fs.has-focus; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; }
+    ta := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) { InputModality.pointer(); }
+        }
+        clicked => {
+            fs.focus();
+            root.clicked();
+        }
+    }
 }
 
 // Title bar over the content pane: the title centred, minimize / close on
@@ -44,12 +76,15 @@ export component CaptionButton {
 export component TitleBar {
     in property <string> title;
     in property <bool> show-minimize: true;
+    in property <bool> close-preview: false;
     callback close();
     callback minimize();
     callback drag();
     height: 44px;
 
     WindowMoveArea {
+        width: 100%;
+        height: 100%;
         Text {
             text: root.title;
             font-size: Theme.fs-body;
@@ -67,6 +102,7 @@ export component TitleBar {
             }
             CaptionButton {
                 danger: true;
+                preview-hover: root.close-preview;
                 commands: "M 0 0 L 10 10 M 10 0 L 0 10";
                 clicked => { root.close(); }
             }
