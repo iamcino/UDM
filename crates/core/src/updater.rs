@@ -1672,7 +1672,7 @@ fn read_local(
             Ok(compressed.to_vec())
         }
         8 => {
-            let mut decoder = flate2::read::DeflateDecoder::new(compressed);
+            let decoder = flate2::read::DeflateDecoder::new(compressed);
             let mut out = Vec::new();
             decoder
                 .take(limit as u64 + 1)
@@ -3112,6 +3112,42 @@ mod tests {
         // any decompression is attempted.
         let zip = build_zip_deflate("udm.exe", b"MZ", u32::MAX);
         let err = expect_zip_err(read_zip(&zip));
+        assert!(err.contains("size limit"), "{err}");
+    }
+
+    #[test]
+    fn zip_member_declared_exactly_at_production_cap_is_accepted() {
+        // Declared size == MAX_MEMBER_UNCOMPRESSED must pass the header
+        // check and decode in full (a member AT the cap is legal).
+        let raw = vec![0u8; MAX_MEMBER_UNCOMPRESSED];
+        let zip = build_zip_deflate("udm.exe", &raw, MAX_MEMBER_UNCOMPRESSED as u32);
+        let members = read_zip(&zip).unwrap();
+        assert_eq!(members.len(), 1);
+        assert_eq!(members[0].bytes.len(), MAX_MEMBER_UNCOMPRESSED);
+    }
+
+    #[test]
+    fn zip_member_declared_one_over_production_cap_is_rejected() {
+        // Declared size == cap + 1 trips the header check before any
+        // decompression, even with a tiny actual payload.
+        let zip = build_zip_deflate("udm.exe", b"MZ", (MAX_MEMBER_UNCOMPRESSED + 1) as u32);
+        let err = expect_zip_err(read_zip(&zip));
+        assert!(err.contains("size limit"), "{err}");
+    }
+
+    #[test]
+    fn zip_deflate_stream_boundary_at_limit() {
+        // The bounded-read check is exact: output of precisely `limit`
+        // bytes passes, output of limit + 1 bytes is rejected even when
+        // the header lies low (so only the stream check can catch it).
+        let limit = 1024 * 1024;
+        let raw = vec![0u8; limit];
+        let zip = build_zip_deflate("udm.exe", &raw, limit as u32);
+        let members = read_zip_with_limit(&zip, limit).unwrap();
+        assert_eq!(members[0].bytes.len(), limit);
+        let raw = vec![0u8; limit + 1];
+        let zip = build_zip_deflate("udm.exe", &raw, 16);
+        let err = expect_zip_err(read_zip_with_limit(&zip, limit));
         assert!(err.contains("size limit"), "{err}");
     }
 
