@@ -68,6 +68,11 @@ export component SettingsView inherits Rectangle {
     in property <bool> firefox-outdated;
     in-out property <bool> chrome-guide-visible;
     in-out property <bool> firefox-guide-visible;
+    // Family rows: the detected members each row covers, and the
+    // Gecko notice line (Zen regression / LibreWolf note), if any.
+    in property <string> chromium-members;
+    in property <string> gecko-members;
+    in property <string> gecko-notice;
     in property <bool> browser-hint-visible;
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
@@ -523,7 +528,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 10px;
                         Text {
                             horizontal-stretch: 1;
-                            text: I18n.tr("Connect Chrome or Firefox so the browser can hand downloads to UDM. Registration writes a per-user browser key and nothing else; a connection starts only when a download is handed over.");
+                            text: I18n.tr("Connect a Chromium or Gecko browser so it can hand downloads to UDM. Registration writes per-user browser keys and nothing else; a connection starts only when a download is handed over.");
                             color: Theme.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
@@ -541,9 +546,9 @@ export component SettingsView inherits Rectangle {
                                 Icon { icon: Icons.chrome; color: Theme.text; width: 18px; height: 18px; }
                             }
                             CheckBox {
-                                text: I18n.tr("Chrome");
+                                text: I18n.tr("Chromium");
                                 checked <=> root.chrome-enabled;
-                                toggled => { root.browser-toggled("chrome", root.chrome-enabled); }
+                                toggled => { root.browser-toggled("chromium", root.chrome-enabled); }
                             }
                             // The 10 px dot sat at the row's top instead of
                             // on the text's midline (field report
@@ -570,6 +575,12 @@ export component SettingsView inherits Rectangle {
                                 vertical-alignment: center;
                             }
                             ActionButton { label: I18n.tr("Install extension"); compact: true; clicked => { root.chrome-guide-visible = !root.chrome-guide-visible; } }
+                        }
+                        if root.chromium-members != "": Text {
+                            text: root.chromium-members;
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            wrap: word-wrap;
                         }
                         Text {
                             text: I18n.tr("If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting.");
@@ -618,7 +629,7 @@ export component SettingsView inherits Rectangle {
                             }
                         }
                         if root.chrome-guide-visible: Text {
-                            text: I18n.tr("Chrome guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). Open chrome://extensions, turn on Developer mode, click Load unpacked and select that folder. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list.");
+                            text: I18n.tr("Chromium guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). In Chrome, Edge, Brave, Vivaldi or Opera, open the extensions page, turn on Developer mode, click Load unpacked and select that folder. The unpacked folder has the same extension ID in every Chromium browser. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list.");
                             color: Theme.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
@@ -636,9 +647,9 @@ export component SettingsView inherits Rectangle {
                                 Icon { icon: Icons.firefox; color: Theme.text; width: 18px; height: 18px; }
                             }
                             CheckBox {
-                                text: I18n.tr("Firefox");
+                                text: I18n.tr("Gecko");
                                 checked <=> root.firefox-enabled;
-                                toggled => { root.browser-toggled("firefox", root.firefox-enabled); }
+                                toggled => { root.browser-toggled("gecko", root.firefox-enabled); }
                             }
                             VerticalLayout {
                                 alignment: center;
@@ -664,8 +675,20 @@ export component SettingsView inherits Rectangle {
                             ActionButton { label: I18n.tr("Install extension"); compact: true; clicked => { root.firefox-guide-visible = !root.firefox-guide-visible; } }
                             if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; clicked => { root.firefox-update-clicked(); } }
                         }
+                        if root.gecko-members != "": Text {
+                            text: root.gecko-members;
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                        if root.gecko-notice != "": Text {
+                            text: root.gecko-notice;
+                            color: Theme.warn;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
                         if root.firefox-guide-visible: Text {
-                            text: I18n.tr("Firefox guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). Open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-handoff@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.");
+                            text: I18n.tr("Gecko guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). In Firefox, Zen, LibreWolf, Floorp or Waterfox, open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-handoff@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.");
                             color: Theme.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
