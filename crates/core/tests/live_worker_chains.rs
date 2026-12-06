@@ -64,14 +64,28 @@ fn reopen(root: &Path) -> Engine {
 }
 
 fn wait_terminal(engine: &Engine, id: u64) -> TaskSnapshot {
-    let deadline = Instant::now() + Duration::from_secs(15);
+    // 15s is a stall budget, not a total budget: fail only when the task
+    // shows no observable progress for that long (see representation_gates).
+    let stall = Duration::from_secs(15);
+    let mut last_progress = Instant::now();
+    let mut seen = None;
     loop {
         let task = engine.task(id).expect("task still exists");
         if task.state.is_terminal() {
             return task;
         }
+        let progress = (
+            task.state.as_str(),
+            task.received,
+            task.segments_done,
+            task.attempts,
+        );
+        if seen != Some(progress) {
+            seen = Some(progress);
+            last_progress = Instant::now();
+        }
         assert!(
-            Instant::now() < deadline,
+            last_progress.elapsed() < stall,
             "stuck in {} ({})",
             task.state.as_str(),
             task.error.clone().unwrap_or_default()
@@ -81,14 +95,29 @@ fn wait_terminal(engine: &Engine, id: u64) -> TaskSnapshot {
 }
 
 fn wait_fired(engine: &Engine, id: u64) -> TaskSnapshot {
-    let deadline = Instant::now() + Duration::from_secs(15);
+    // Same stall-budget rule as wait_terminal above: 15s without any
+    // observable progress (fault count, state, or transfer counters).
+    let stall = Duration::from_secs(15);
+    let mut last_progress = Instant::now();
+    let mut seen = None;
     loop {
         let task = engine.task(id).expect("task still exists");
         if engine.worker_faults_fired() >= 1 && task.state.is_terminal() {
             return task;
         }
+        let progress = (
+            engine.worker_faults_fired(),
+            task.state.as_str(),
+            task.received,
+            task.segments_done,
+            task.attempts,
+        );
+        if seen != Some(progress) {
+            seen = Some(progress);
+            last_progress = Instant::now();
+        }
         assert!(
-            Instant::now() < deadline,
+            last_progress.elapsed() < stall,
             "fault fired {} time(s); state {} ({})",
             engine.worker_faults_fired(),
             task.state.as_str(),

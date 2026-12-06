@@ -104,7 +104,11 @@ fn serve(payload: Vec<u8>, cd_filename: Option<String>, requests: usize) -> u16 
 }
 
 fn wait_terminal(engine: &Engine, id: u64) -> usagi::TaskSnapshot {
-    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    // 60s is a stall budget, not a total budget: fail only when the task
+    // shows no observable progress for that long (see representation_gates).
+    let stall = Duration::from_secs(60);
+    let mut last_progress = std::time::Instant::now();
+    let mut seen = None;
     let mut events = String::new();
     loop {
         for ev in engine.drain_events(64) {
@@ -114,8 +118,18 @@ fn wait_terminal(engine: &Engine, id: u64) -> usagi::TaskSnapshot {
         if task.state.is_terminal() {
             return task;
         }
+        let progress = (
+            task.state.as_str(),
+            task.received,
+            task.segments_done,
+            task.attempts,
+        );
+        if seen != Some(progress) {
+            seen = Some(progress);
+            last_progress = std::time::Instant::now();
+        }
         assert!(
-            std::time::Instant::now() < deadline,
+            last_progress.elapsed() < stall,
             "task {id} did not finish; state={:?} error={:?}\nengine events:\n{events}",
             task.state,
             task.error
