@@ -22,7 +22,6 @@ use std::{
 use usagi::{
     config::TransportPref,
     engine::{AddRequest, Engine, EngineBuilder},
-    net::NetStack,
     Settings, TaskState,
 };
 
@@ -228,7 +227,11 @@ fn handoff_admission_reuses_the_dialog_probe() {
     let engine = engine(dir.path());
     dialog_probe(&engine, &server.url);
     let after_probe = server.log();
-    assert_eq!(server.heads(), 1, "the dialog probe probes once: {after_probe:?}");
+    assert_eq!(
+        server.heads(),
+        1,
+        "the dialog probe probes once: {after_probe:?}"
+    );
 
     let id = engine
         .add(AddRequest::new(server.url.clone()).handoff_tx("tx-economy"))
@@ -247,7 +250,11 @@ fn handoff_admission_reuses_the_dialog_probe() {
         after_probe.len() + 1,
         "after the dialog probe, exactly one request (the GET) may follow: {log:?}"
     );
-    assert_eq!(log.last(), Some(&Req::Get), "the one request is the download GET: {log:?}");
+    assert_eq!(
+        log.last(),
+        Some(&Req::Get),
+        "the one request is the download GET: {log:?}"
+    );
     engine.shutdown();
 }
 
@@ -290,7 +297,12 @@ fn non_handoff_add_still_probes_for_itself() {
     wait_until("task completed", Duration::from_secs(60), || {
         engine.task(id).unwrap().state == TaskState::Completed
     });
-    assert_eq!(server.heads(), 2, "a non-handoff add re-probes: {:?}", server.log());
+    assert_eq!(
+        server.heads(),
+        2,
+        "a non-handoff add re-probes: {:?}",
+        server.log()
+    );
     engine.shutdown();
 }
 

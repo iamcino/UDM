@@ -237,11 +237,13 @@ fn cooldown_map_semantics() {
         "explicit default port is the same key"
     );
     assert!(
-        net.cooldown_until("https://example.test/file.bin").is_none(),
+        net.cooldown_until("https://example.test/file.bin")
+            .is_none(),
         "a different scheme is a different key"
     );
     assert!(
-        net.cooldown_until("http://example.test:8080/file.bin").is_none(),
+        net.cooldown_until("http://example.test:8080/file.bin")
+            .is_none(),
         "a different port is a different key"
     );
 
@@ -263,11 +265,15 @@ fn cooldown_map_semantics() {
         );
     }
     let live = (0..300)
-        .filter(|i| net.cooldown_until(&format!("http://host-{i}.test/file.bin")).is_some())
+        .filter(|i| {
+            net.cooldown_until(&format!("http://host-{i}.test/file.bin"))
+                .is_some()
+        })
         .count();
     assert!(live <= 256, "map stays bounded, saw {live} live entries");
     assert!(
-        net.cooldown_until("http://host-299.test/file.bin").is_some(),
+        net.cooldown_until("http://host-299.test/file.bin")
+            .is_some(),
         "the newest entry survives eviction"
     );
     engine.shutdown();
@@ -307,9 +313,18 @@ fn second_task_waits_out_the_first_tasks_cooldown() {
         .add(AddRequest::new(format!("{}/c.bin", other.url)))
         .unwrap();
 
-    assert_eq!(wait_for_task(&engine, a, Duration::from_secs(30)), TaskState::Completed);
-    assert_eq!(wait_for_task(&engine, b, Duration::from_secs(30)), TaskState::Completed);
-    assert_eq!(wait_for_task(&engine, c, Duration::from_secs(30)), TaskState::Completed);
+    assert_eq!(
+        wait_for_task(&engine, a, Duration::from_secs(30)),
+        TaskState::Completed
+    );
+    assert_eq!(
+        wait_for_task(&engine, b, Duration::from_secs(30)),
+        TaskState::Completed
+    );
+    assert_eq!(
+        wait_for_task(&engine, c, Duration::from_secs(30)),
+        TaskState::Completed
+    );
 
     // B issued nothing until the cooldown (first ladder floor, 5 s)
     // had nearly run out; its first request is its admission probe.
@@ -333,5 +348,134 @@ fn second_task_waits_out_the_first_tasks_cooldown() {
         "C's first request was delayed {:?}; a different host must not wait",
         c_first - c_added
     );
+    engine.shutdown();
+}
+
+/// Serve one request per connection with a fixed response delay, so
+/// a transfer stays in flight long enough for the test to act while
+/// it runs. Returns (url, seen-requests counter, stop flag, thread).
+fn slow_server(
+    delay: Duration,
+) -> (
+    String,
+    Arc<AtomicUsize>,
+    Arc<AtomicBool>,
+    Arc<AtomicBool>,
+    thread::JoinHandle<()>,
+) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let seen = Arc::new(AtomicUsize::new(0));
+    let stop = Arc::new(AtomicBool::new(false));
+    // Response latch: no response is served until the gate opens, so
+    // a transfer against this server cannot complete while it is shut.
+    let gate = Arc::new(AtomicBool::new(false));
+    let (seen2, stop2, gate2) = (seen.clone(), stop.clone(), gate.clone());
+    let payload = body();
+    let handle = thread::spawn(move || {
+        while !stop2.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    seen2.fetch_add(1, Ordering::SeqCst);
+                    let payload = payload.clone();
+                    let gate3 = gate2.clone();
+                    thread::spawn(move || {
+                        let _ = stream.set_nonblocking(false);
+                        let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+                        let mut request = Vec::new();
+                        let mut byte = [0];
+                        while !request.ends_with(b"\r\n\r\n") {
+                            match stream.read_exact(&mut byte) {
+                                Ok(()) => request.push(byte[0]),
+                                Err(_) => return,
+                            }
+                        }
+                        while !gate3.load(Ordering::Relaxed) {
+                            thread::sleep(Duration::from_millis(10));
+                        }
+                        thread::sleep(delay);
+                        let head = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nETag: \"v1\"\r\nConnection: close\r\n\r\n",
+                            payload.len()
+                        );
+                        let _ = stream.write_all(head.as_bytes());
+                        let _ = stream.write_all(&payload);
+                    });
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(2));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    (url, seen, stop, gate, handle)
+}
+
+#[test]
+fn two_xx_probe_keeps_cooldown_completed_transfer_clears_it() {
+    // Darius criterion-6 ruling (RL gate 35f723): a 2xx probe does NOT
+    // clear a host's rate-limit cooldown; only a completed transfer
+    // does. Neither pre-existing test pins this: cooldown_map_semantics
+    // exercises the raw map API, and the wait-out test never asserts
+    // cooldown state after its transfers complete.
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(0);
+    let engine = engine(dir.path());
+    let net = engine.net();
+    let url = format!("{}/probe.bin", server.url);
+
+    // Probe half: with a cooldown active on the host, a 2xx probe
+    // against that host leaves the cooldown standing.
+    net.note_rate_limited(&url, Instant::now() + Duration::from_secs(60));
+    assert!(net.cooldown_until(&url).is_some(), "cooldown recorded");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let info = runtime
+        .block_on(net.probe(&url, engine.settings().transport_pref))
+        .unwrap();
+    assert!(
+        (200..300).contains(&info.status),
+        "the probe must succeed, got {}",
+        info.status
+    );
+    assert!(
+        net.cooldown_until(&url).is_some(),
+        "a 2xx probe must not clear the host cooldown"
+    );
+    net.clear_cooldown(&url);
+    assert!(net.cooldown_until(&url).is_none(), "scaffolding reset");
+
+    // Transfer half: a cooldown recorded WHILE a transfer is in
+    // flight (the entry is a full minute out, so it cannot lapse on
+    // its own) is gone once that transfer completes - the clear on
+    // the completion path is the only way it can disappear.
+    let (slow_url, seen, stop, gate, server_thread) = slow_server(Duration::from_millis(50));
+    let slow_file = format!("{slow_url}/slow.bin");
+    let task = engine.add(AddRequest::new(slow_file.clone())).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while seen.load(Ordering::SeqCst) == 0 {
+        assert!(Instant::now() < deadline, "the transfer never started");
+        thread::sleep(Duration::from_millis(10));
+    }
+    // The server holds every response on the latch, so the transfer
+    // is in flight and cannot complete until the gate opens below:
+    // this note strictly precedes the completion clear.
+    net.note_rate_limited(&slow_file, Instant::now() + Duration::from_secs(60));
+    assert!(net.cooldown_until(&slow_file).is_some());
+    gate.store(true, Ordering::Relaxed);
+    assert_eq!(
+        wait_for_task(&engine, task, Duration::from_secs(30)),
+        TaskState::Completed
+    );
+    assert!(
+        net.cooldown_until(&slow_file).is_none(),
+        "a completed transfer clears the host cooldown"
+    );
+    stop.store(true, Ordering::Relaxed);
+    let _ = server_thread.join();
     engine.shutdown();
 }
