@@ -329,6 +329,12 @@ struct Inner {
     settings: RwLock<NetSettings>,
     /// Armed only by tests. `None` means the tail flush is not held.
     tail_flush: RwLock<Option<Arc<TailFlushGate>>>,
+    /// Recent successful (2xx) probes by (url, requested pref), for the
+    /// handoff request-economy reuse (rate-limit package unit 2). Only
+    /// `probe_cached` reads it; `probe` itself always goes to the wire.
+    probe_cache: RwLock<
+        std::collections::HashMap<(String, TransportPref), (ProbeInfo, std::time::Instant)>,
+    >,
 }
 
 /// Holds the segment tail flush after the response body has been dropped.
@@ -421,6 +427,7 @@ impl NetStack {
                 alt_svc,
                 settings: RwLock::new(net_settings),
                 tail_flush: RwLock::new(None),
+                probe_cache: RwLock::new(std::collections::HashMap::new()),
             }),
         })
     }
@@ -627,7 +634,61 @@ impl NetStack {
     // ---------------------------------------------------------------- probe
 
     /// Ask the server about size / range support without downloading.
+    /// Probe a URL on the wire and, on a 2xx result, remember it for
+    /// [`NetStack::probe_cached`]. Every call issues its requests; the
+    /// cache never shortens a `probe` call itself.
     pub async fn probe(&self, url: &str, pref: TransportPref) -> Result<ProbeInfo> {
+        let info = self.probe_uncached(url, pref).await?;
+        if (200..300).contains(&info.status) {
+            self.cache_probe(url, pref, &info);
+        }
+        Ok(info)
+    }
+
+    /// The most recent 2xx probe of exactly this (url, pref), if it is
+    /// younger than `max_age`. Never issues a request. The handoff path
+    /// uses it so the engine admission can reuse the probe the handoff
+    /// dialog just ran on this same stack instead of probing again
+    /// (rate-limit package unit 2: one probe per handoff).
+    pub fn probe_cached(
+        &self,
+        url: &str,
+        pref: TransportPref,
+        max_age: Duration,
+    ) -> Option<ProbeInfo> {
+        let key = (url.to_string(), pref);
+        let mut cache = self.inner.probe_cache.write();
+        let (info, at) = cache.get(&key)?;
+        if at.elapsed() <= max_age {
+            Some(info.clone())
+        } else {
+            cache.remove(&key);
+            None
+        }
+    }
+
+    fn cache_probe(&self, url: &str, pref: TransportPref, info: &ProbeInfo) {
+        const PROBE_CACHE_CAP: usize = 64;
+        let mut cache = self.inner.probe_cache.write();
+        if cache.len() >= PROBE_CACHE_CAP {
+            cache.retain(|_, (_, at)| at.elapsed() <= Duration::from_secs(600));
+            while cache.len() >= PROBE_CACHE_CAP {
+                let oldest = cache
+                    .iter()
+                    .min_by_key(|(_, (_, at))| *at)
+                    .map(|(k, _)| k.clone());
+                match oldest {
+                    Some(k) => {
+                        cache.remove(&k);
+                    }
+                    None => break,
+                }
+            }
+        }
+        cache.insert((url.to_string(), pref), (info.clone(), std::time::Instant::now()));
+    }
+
+    async fn probe_uncached(&self, url: &str, pref: TransportPref) -> Result<ProbeInfo> {
         let parsed = validate(url)?;
         let effective = self.effective_pref(pref);
 

@@ -11,7 +11,7 @@ use crate::paths::{display, system_download_dir};
 use crate::DEFAULT_USER_AGENT;
 
 /// Which transport the engine should prefer for a task.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum TransportPref {
     /// Use HTTP/3 when the origin advertises it, otherwise HTTP/2 or 1.1.

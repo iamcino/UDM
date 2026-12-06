@@ -222,6 +222,40 @@ impl Drop for RunningGuard {
 // main attempt
 // ---------------------------------------------------------------------------
 
+/// Probe acquisition for one attempt (rate-limit package unit 2).
+///
+/// Non-handoff tasks probe on the wire exactly as before. A handoff
+/// task runs on one probe for its whole life: the first attempt reuses
+/// the probe the handoff dialog just ran on this stack (same URL,
+/// younger than the handoff lease - the coordinator's floor of 600s
+/// over the configured `handoff_lease_secs`), and every later attempt
+/// reuses the probe recorded on the cell, so retries never re-probe.
+/// Only 2xx probes are recorded: a rate-limited (429) probe must be
+/// re-run on the next attempt, inside the unit 1 ladder budget.
+async fn acquire_probe(
+    ctx: &Arc<RunCtx>,
+    cell: &Arc<TaskCell>,
+    request_url: &str,
+    pref: TransportPref,
+    is_handoff: bool,
+) -> Result<ProbeInfo> {
+    if is_handoff {
+        if let Some(probe) = cell.recorded_probe.read().clone() {
+            return Ok(probe);
+        }
+        let max_age = Duration::from_secs(ctx.settings.handoff_lease_secs.unwrap_or(600).max(600));
+        if let Some(probe) = ctx.state.net.probe_cached(request_url, pref, max_age) {
+            *cell.recorded_probe.write() = Some(probe.clone());
+            return Ok(probe);
+        }
+    }
+    let probe = ctx.state.net.probe(request_url, pref).await?;
+    if is_handoff && (200..300).contains(&probe.status) {
+        *cell.recorded_probe.write() = Some(probe.clone());
+    }
+    Ok(probe)
+}
+
 async fn execute(
     ctx: &Arc<RunCtx>,
     cell: &Arc<TaskCell>,
@@ -258,7 +292,7 @@ async fn execute(
     }
     set_state(ctx, cell, TaskState::Probing);
 
-    let (request_url, pref, previous) = {
+    let (request_url, pref, previous, is_handoff) = {
         let record = cell.record.read();
         let url = if record.final_url.trim().is_empty() {
             record.url.clone()
@@ -271,10 +305,15 @@ async fn execute(
         // never act on it.
         let part_exists = !record.route_unlocked() && record.part_path().exists();
         let previous = Previous { part_exists };
-        (url, record.transport_pref, previous)
+        (
+            url,
+            record.transport_pref,
+            previous,
+            record.handoff_tx.is_some(),
+        )
     };
 
-    let probe = ctx.state.net.probe(&request_url, pref).await?;
+    let probe = acquire_probe(ctx, cell, &request_url, pref, is_handoff).await?;
     if !(200..300).contains(&probe.status) {
         return Err(Error::HttpStatus {
             status: probe.status,

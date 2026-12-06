@@ -321,6 +321,12 @@ pub(crate) struct TaskCell {
     /// supervisor; cleared when that segment next returns cleanly and
     /// when a transfer starts. Snapshot-only, never persisted.
     pub(super) segment_retry: Mutex<Option<SegmentRetry>>,
+    /// The probe this handoff task runs on (rate-limit package unit 2):
+    /// seeded from the dialog probe via the net stack cache on the first
+    /// attempt, then reused by every retry so a task never re-probes.
+    /// In-memory only; a restart re-probes once. Always `None` and never
+    /// read for non-handoff tasks.
+    pub(super) recorded_probe: RwLock<Option<crate::net::ProbeInfo>>,
     pub(super) uses_family_paths: AtomicBool,
     proof_barrier: Mutex<Option<Arc<proof::ProofBarrier>>>,
     /// Runtime run generation (Usagi PR 3). `spawn_task` advances it once per
@@ -395,6 +401,7 @@ impl TaskCell {
             allocation_epochs: Mutex::new(Vec::new()),
             storage_failure: Mutex::new(None),
             segment_retry: Mutex::new(None),
+            recorded_probe: RwLock::new(None),
             uses_family_paths: AtomicBool::new(false),
             proof_barrier: Mutex::new(None),
             generation: AtomicU64::new(0),
