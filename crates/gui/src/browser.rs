@@ -362,11 +362,11 @@ impl Roots {
 /// A path inside a Tor Browser bundle. Tor ships a firefox.exe that
 /// must never be selected as a Gecko member.
 pub fn is_tor_bundle_path(path: &std::path::Path) -> bool {
-    path.components().any(|c| {
-        c.as_os_str()
-            .to_string_lossy()
-            .eq_ignore_ascii_case("Tor Browser")
-    })
+    // Split on both separators: a Windows path inspected on a
+    // non-Windows host is a single Path component there.
+    path.to_string_lossy()
+        .split(['/', '\\'])
+        .any(|part| part.eq_ignore_ascii_case("Tor Browser"))
 }
 
 /// The ordered probe paths for one member: install directories in
@@ -379,7 +379,16 @@ pub fn member_candidates(
     let mut out: Vec<PathBuf> = member
         .candidates
         .iter()
-        .filter_map(|(kind, rel)| roots.get(*kind).map(|root| root.join(rel).join(member.exe_name)))
+        .filter_map(|(kind, rel)| {
+            roots.get(*kind).map(|root| {
+                // Join with the root's own separator: the tables carry
+                // Windows install paths, and on a non-Windows host
+                // Path::join would insert '/' into a '\\' path.
+                let base = root.to_string_lossy();
+                let sep = if base.contains('\\') { "\\" } else { "/" };
+                PathBuf::from(format!("{base}{sep}{rel}{sep}{}", member.exe_name))
+            })
+        })
         .collect();
     if let Some(path) = app_paths {
         out.push(path);
@@ -406,7 +415,7 @@ pub struct DetectedMember {
 }
 
 /// Detect every member of one family table on this machine.
-pub fn detect_members(table: &[MemberSpec], roots: &Roots) -> Vec<DetectedMember> {
+pub fn detect_members(table: &'static [MemberSpec], roots: &Roots) -> Vec<DetectedMember> {
     table
         .iter()
         .filter_map(|member| {
@@ -1047,7 +1056,7 @@ mod tests {
             gecko_member_for_progid("LibreWolfHTML").map(|m| m.id),
             Some("librewolf")
         );
-        assert_eq!(gecko_member_for_progid("ChromeHTML"), None);
+        assert_eq!(gecko_member_for_progid("ChromeHTML").map(|m| m.id), None);
         let mk = |id: &'static str| {
             let member = GECKO_MEMBERS.iter().find(|m| m.id == id).unwrap();
             DetectedMember {
