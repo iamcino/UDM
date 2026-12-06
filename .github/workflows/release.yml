@@ -1,11 +1,19 @@
-# Publish a UDM release on GitHub with the same files as the GitLab release.
+# Build and publish a UDM release on GitHub (hosted build); GitLab mirrors it.
 #
-# Releases are built and signed once, by the GitLab release job (tools/release-gitlab.ps1).
-# This workflow is dispatched by hand (or by the release chain) only after the GitLab release
-# for the tag is published and verified: it downloads that GitLab release, checks the hashes
-# and the pinned UDM signature, and creates the GitHub release with identical files
-# (tools/release-github.ps1). It does not run on tag push - the tag reaches this repository
-# before the GitLab build finishes, and a fixed wait raced the build twice (0.5.0, 0.5.1).
+# The build runs in the `release` Environment: the signing PFX lives there as
+# UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD and never reaches other jobs.
+# Dispatched by hand for a v* tag that is already on main on both hosts.
+#
+# The tooling (tools/release-github-build.ps1, shared core tools/release-core.ps1) comes from
+# the dispatched ref; the release itself is built from the tag in a clean worktree. A real
+# release (dry_run false) must be dispatched from main. A dry run builds, signs and packages
+# without publishing and uploads dist/ as the run artifact; it also accepts a plain main
+# commit instead of a tag (nothing built from an untagged commit can be published).
+#
+# Transition: the old mirror job (download the GitLab release, republish it here through
+# tools/release-github.ps1) stays as mirror-legacy, run only with legacy_mirror true, until
+# the first hosted release passes acceptance; it is removed in the change that flips GitLab
+# to mirror mode.
 
 name: Release
 
@@ -13,8 +21,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, for example v0.1.0"
+        description: "Release tag, for example v0.6.0 (dry run: a main commit is also accepted)"
         required: true
+      dry_run:
+        description: "Build and package only; publish nothing"
+        type: boolean
+        default: false
+      legacy_mirror:
+        description: "Transition only: run the old GitLab-to-GitHub mirror job instead of the hosted build"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -22,10 +38,88 @@ permissions:
   id-token: write
 
 jobs:
-  mirror:
-    name: Publish the GitLab release on GitHub
+  build:
+    name: Build, sign and publish the GitHub release
+    if: ${{ !github.event.repository.private && !inputs.legacy_mirror }}
+    runs-on: windows-latest
+    environment: release
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # all history and tags: the tag is resolved and built in a clean worktree
+          fetch-depth: 0
+      - name: Tag must be on main
+        shell: pwsh
+        run: |
+          if ($env:DRY_RUN -ne 'true' -and $env:GITHUB_REF -ne 'refs/heads/main') {
+            throw "a real release is dispatched from main, not $env:GITHUB_REF"
+          }
+          git fetch origin main
+          $commit = git rev-parse --verify --quiet "$env:TAG^{commit}"
+          if ($LASTEXITCODE -ne 0 -or -not $commit) { throw "unknown tag $env:TAG" }
+          git merge-base --is-ancestor $commit origin/main
+          if ($LASTEXITCODE -ne 0) { throw "tag commit $commit is not on main" }
+          Write-Host "$env:TAG -> $commit, on origin/main"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install NSIS (for the per-user installer)
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          Add-Content $env:GITHUB_PATH 'C:\Program Files (x86)\NSIS'
+      - name: Install cosign (pinned)
+        # cosign v3.1.6, pinned by SHA256 (same pin as .gitlab-ci.yml and tools/sign-sums.ps1).
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cosignSha = '0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf'
+          $cosignDir = Join-Path $env:RUNNER_TEMP 'cosign'
+          $cosign = Join-Path $cosignDir 'cosign.exe'
+          New-Item -ItemType Directory -Force $cosignDir | Out-Null
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-windows-amd64.exe' -OutFile $cosign
+          if ((Get-FileHash $cosign -Algorithm SHA256).Hash.ToLower() -ne $cosignSha) { throw 'cosign download does not match the pinned SHA256' }
+          & $cosign version
+          if ($LASTEXITCODE -ne 0) { throw 'cosign is not usable' }
+          Add-Content -Path $env:GITHUB_PATH -Value $cosignDir
+          Add-Content -Path $env:GITHUB_ENV -Value "COSIGN_PATH=$cosign"
+      - name: Build, sign and package
+        shell: pwsh
+        env:
+          UDM_SIGN_PFX_BASE64: ${{ secrets.UDM_SIGN_PFX_BASE64 }}
+          UDM_SIGN_PFX_PASSWORD: ${{ secrets.UDM_SIGN_PFX_PASSWORD }}
+        run: |
+          if (-not $env:UDM_SIGN_PFX_BASE64 -or -not $env:UDM_SIGN_PFX_PASSWORD) {
+            throw 'UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD are not available in the release Environment'
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "udm-$env:GITHUB_RUN_ID.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:UDM_SIGN_PFX_BASE64))
+          try {
+            ./tools/release-github-build.ps1 -Ref $env:TAG -PfxPath $pfx -DryRun:($env:DRY_RUN -eq 'true')
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Publish GitHub release
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # verify dist (sums, Sigstore bundle, sidecars, pinned thumbprint on the installer
+          # and every exe in the zip), then create the release with the changelog notes
+          ./tools/release-github-build.ps1 -Publish -Tag $env:TAG
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.dry_run }}
+        with:
+          name: udm-release-dry-run
+          path: dist/
+
+  mirror-legacy:
+    name: Publish the GitLab release on GitHub (legacy mirror)
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.legacy_mirror }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
