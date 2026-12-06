@@ -431,6 +431,7 @@ mod tests {
             Error::HttpStatus {
                 status: 503,
                 url: "https://example.test/a".into(),
+                retry_after: None,
             },
         ];
         for err in transient {
@@ -451,6 +452,7 @@ mod tests {
                 Error::HttpStatus {
                     status: 401,
                     url: "https://example.test/a".into(),
+                    retry_after: None,
                 },
                 FailureClass::Auth,
             ),
@@ -458,6 +460,7 @@ mod tests {
                 Error::HttpStatus {
                     status: 403,
                     url: "https://example.test/a".into(),
+                    retry_after: None,
                 },
                 FailureClass::Auth,
             ),

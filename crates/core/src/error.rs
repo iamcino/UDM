@@ -1,6 +1,14 @@
 //! The single error type used across the engine.
 
 use std::path::PathBuf;
+use std::time::Duration;
+
+/// Retries a rate-limited (HTTP 429) task gets before it gives up.
+/// The generic `Settings::max_retries` budget spans ~43s of backoff,
+/// which a limiter window outlasts; a 429 task instead gets this
+/// budget, paced by the ladder in `util::rate_limit_floor` or by the
+/// server's own Retry-After.
+pub const RATE_LIMIT_RETRIES: u32 = 10;
 
 /// Convenience alias.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -15,8 +23,15 @@ pub enum Error {
     #[error("unsupported URL scheme `{0}` (only http:// and https:// are supported)")]
     UnsupportedScheme(String),
 
-    #[error("server returned HTTP {status} for {url}")]
-    HttpStatus { status: u16, url: String },
+    #[error("{}", http_status_text(*status, url, *retry_after))]
+    HttpStatus {
+        status: u16,
+        url: String,
+        /// The server's Retry-After on a 429/503, parsed and capped
+        /// when the error was built; None when the response carried
+        /// no usable header (or the status never carries one).
+        retry_after: Option<Duration>,
+    },
 
     #[error("server does not support partial downloads (Range requests); falling back to a single connection")]
     NoRangeSupport,
@@ -165,6 +180,50 @@ impl Error {
         ) || matches!(self, Error::HttpStatus { status, .. } if (400..500).contains(status) && !matches!(status, 408 | 425 | 429))
     }
 
+    /// The server-imposed wait a 429/503 carried, if it carried one.
+    pub fn retry_after(&self) -> Option<Duration> {
+        match self {
+            Error::HttpStatus { retry_after, .. } => *retry_after,
+            _ => None,
+        }
+    }
+
+    /// True when the server rate-limited the request (HTTP 429).
+    pub fn is_rate_limited(&self) -> bool {
+        matches!(self, Error::HttpStatus { status: 429, .. })
+    }
+
+    /// How many retries this error gets. A 429 gets its own larger
+    /// budget (RATE_LIMIT_RETRIES, though never less than the generic
+    /// budget a user configured); every other error keeps the
+    /// generic budget.
+    pub fn retry_budget(&self, generic: u32) -> u32 {
+        if self.is_rate_limited() {
+            generic.max(RATE_LIMIT_RETRIES)
+        } else {
+            generic
+        }
+    }
+
+    /// The wait before the next retry when the rate-limit rules set
+    /// it: a carried Retry-After is waited out exactly (it was capped
+    /// when parsed); a headerless 429 takes the ladder floor for this
+    /// retry number. None means the caller's generic backoff applies.
+    pub fn retry_delay(&self, retry: u32) -> Option<Duration> {
+        match self {
+            Error::HttpStatus {
+                status: 429,
+                retry_after,
+                ..
+            } => Some(retry_after.unwrap_or_else(|| crate::util::rate_limit_floor(retry))),
+            Error::HttpStatus {
+                retry_after: Some(wait),
+                ..
+            } => Some(*wait),
+            _ => None,
+        }
+    }
+
     /// One-line description suitable for the UI's status column.
     pub fn short(&self) -> String {
         let s = self.to_string();
@@ -196,6 +255,7 @@ impl From<reqwest::Error> for Error {
             return Error::HttpStatus {
                 status: status.as_u16(),
                 url: e.url().map(|u| u.to_string()).unwrap_or_default(),
+                retry_after: None,
             };
         }
         if e.is_decode() || e.is_body() {
@@ -260,4 +320,19 @@ impl Error {
     pub fn storage(e: impl std::fmt::Display) -> Self {
         Error::Storage(e.to_string())
     }
+}
+
+/// Display text for `Error::HttpStatus`. A 429 reads as what it is -
+/// the rate-limited surface the UI shows - and a carried Retry-After
+/// is named; every other status keeps the established wording.
+fn http_status_text(status: u16, url: &str, retry_after: Option<Duration>) -> String {
+    let mut text = if status == 429 {
+        format!("rate limited by the server (HTTP 429) for {url}")
+    } else {
+        format!("server returned HTTP {status} for {url}")
+    };
+    if let Some(wait) = retry_after {
+        text += &format!("; server asked to retry after {}s", wait.as_secs());
+    }
+    text
 }

@@ -626,6 +626,7 @@ mod tests {
             E::HttpStatus {
                 status,
                 url: "https://example.test/f".into(),
+                retry_after: None,
             }
         }
 

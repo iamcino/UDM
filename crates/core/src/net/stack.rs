@@ -738,6 +738,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
+                retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let mut probe = ProbeInfo::from_headers(
@@ -772,6 +773,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
+                retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let (response, final_url) = self
@@ -789,6 +791,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
+                retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let mut probe = ProbeInfo::from_headers(
@@ -820,6 +823,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
+                retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let mut probe = ProbeInfo::from_headers(

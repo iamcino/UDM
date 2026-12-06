@@ -439,6 +439,101 @@ pub fn backoff(attempt: u32, base: Duration, cap: Duration) -> Duration {
     Duration::from_millis(ms as u64 + jitter)
 }
 
+/// Longest Retry-After wait taken at face value; a larger server ask
+/// is clamped to this so a hostile or broken header cannot park a
+/// task for hours.
+pub const RETRY_AFTER_CAP: Duration = Duration::from_secs(300);
+
+/// Parse a `Retry-After` header value (RFC 9110): delta-seconds or an
+/// HTTP-date (IMF-fixdate). `now_unix` is the current Unix time in
+/// seconds, passed in so the parse is testable. The result is floored
+/// at zero and capped at RETRY_AFTER_CAP; None when the value matches
+/// neither form.
+pub fn parse_retry_after(value: &str, now_unix: u64) -> Option<Duration> {
+    let value = value.trim();
+    if let Ok(secs) = value.parse::<u64>() {
+        return Some(Duration::from_secs(secs).min(RETRY_AFTER_CAP));
+    }
+    let then = parse_imf_fixdate(value)?;
+    let wait = then.saturating_sub(now_unix);
+    Some(Duration::from_secs(wait).min(RETRY_AFTER_CAP))
+}
+
+/// Unix epoch seconds for an IMF-fixdate (`Sun, 06 Nov 1994 08:49:37
+/// GMT`). The weekday name is not checked against the date; the
+/// numeric fields carry the instant.
+fn parse_imf_fixdate(value: &str) -> Option<u64> {
+    let mut parts = value.split_whitespace();
+    let _weekday = parts.next()?;
+    let day: u64 = parts.next()?.parse().ok()?;
+    let month: u32 = match parts.next()? {
+        "Jan" => 1,
+        "Feb" => 2,
+        "Mar" => 3,
+        "Apr" => 4,
+        "May" => 5,
+        "Jun" => 6,
+        "Jul" => 7,
+        "Aug" => 8,
+        "Sep" => 9,
+        "Oct" => 10,
+        "Nov" => 11,
+        "Dec" => 12,
+        _ => return None,
+    };
+    let year: i64 = parts.next()?.parse().ok()?;
+    let mut time = parts.next()?.split(':');
+    let hh: u64 = time.next()?.parse().ok()?;
+    let mm: u64 = time.next()?.parse().ok()?;
+    let ss: u64 = time.next()?.parse().ok()?;
+    if parts.next()? != "GMT" || day == 0 || day > 31 || hh > 23 || mm > 59 || ss > 60 {
+        return None;
+    }
+    let days = days_from_civil(year, month, day as u32);
+    let secs = days.checked_mul(86_400)? + (hh * 3600 + mm * 60 + ss) as i64;
+    u64::try_from(secs).ok()
+}
+
+/// Days since the Unix epoch for a civil date (Howard Hinnant's
+/// algorithm; the inverse of `civil_from_days` below).
+fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = ((m + 9) % 12) as i64;
+    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The Retry-After a 429/503 response carries, if it carries a
+/// parseable one. Other statuses never carry one into the error.
+pub fn retry_after_for(status: u16, headers: &http::HeaderMap) -> Option<Duration> {
+    if !matches!(status, 429 | 503) {
+        return None;
+    }
+    let value = headers.get(http::header::RETRY_AFTER)?.to_str().ok()?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    parse_retry_after(value, now)
+}
+
+/// The no-header 429 ladder: minimum waits between the retries of a
+/// rate-limited task. Floors grow 5s, 15s, 30s, 60s, 120s and then
+/// hold at 120s - by the fifth retry the task asks at most once per
+/// two minutes, polite to a per-IP limiter shared with the browser.
+pub fn rate_limit_floor(retry: u32) -> Duration {
+    match retry {
+        0 | 1 => Duration::from_secs(5),
+        2 => Duration::from_secs(15),
+        3 => Duration::from_secs(30),
+        4 => Duration::from_secs(60),
+        _ => Duration::from_secs(120),
+    }
+}
+
 fn nanos_now() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -160,8 +160,8 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 let storage_failure = (ctx.settings.dual_stack_paths
                     || cell.uses_family_paths.load(Ordering::Acquire))
                     && matches!(e, Error::Io(_) | Error::IoPath { .. } | Error::Storage(_));
-                let definitive =
-                    storage_failure || e.is_fatal() || next_attempt > ctx.settings.max_retries;
+                let budget = e.retry_budget(ctx.settings.max_retries);
+                let definitive = storage_failure || e.is_fatal() || next_attempt > budget;
                 if definitive {
                     attempt = next_attempt;
                     cell.record.write().attempts = attempt;
@@ -178,8 +178,9 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 }
                 attempt = next_attempt;
                 cell.record.write().attempts = attempt;
-                let delay =
-                    util::backoff(attempt, Duration::from_millis(700), Duration::from_secs(30));
+                let delay = e.retry_delay(attempt).unwrap_or_else(|| {
+                    util::backoff(attempt, Duration::from_millis(700), Duration::from_secs(30))
+                });
                 ctx.state.log(
                     LogLevel::Warn,
                     format!(
@@ -188,7 +189,7 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                         filename_of(&cell),
                         e.short(),
                         attempt,
-                        ctx.settings.max_retries,
+                        budget,
                         util::human_duration_ms(delay.as_millis() as i64)
                     ),
                 );
@@ -278,6 +279,7 @@ async fn execute(
         return Err(Error::HttpStatus {
             status: probe.status,
             url: probe.final_url.clone(),
+            retry_after: crate::util::retry_after_for(probe.status, &probe.headers),
         });
     }
 
@@ -1455,6 +1457,7 @@ async fn run_segment(
             return Err(Error::HttpStatus {
                 status: opened.status,
                 url: plan.request_url.clone(),
+                retry_after: crate::util::retry_after_for(opened.status, &opened.headers),
             });
         }
         let response_length = validate_response(&opened, &plan, offset, end)?;
