@@ -26,6 +26,18 @@ use usagi::{
 
 const TOTAL: usize = 64 * 1024;
 
+/// The tests in this binary are wall-clock sensitive (cooldown waits,
+/// in-flight transfer windows). They isolate state (own tempdir, own
+/// engine, ephemeral ports) but share the machine, so under default
+/// test parallelism their timing windows race on a loaded host. This
+/// lock serializes the binary's tests; other binaries still run in
+/// parallel.
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn serial_guard() -> std::sync::MutexGuard<'static, ()> {
+    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn body() -> Vec<u8> {
     (0..TOTAL).map(|i| (i % 251) as u8).collect()
 }
@@ -209,6 +221,7 @@ fn wait_for_task(engine: &Engine, id: u64, timeout: Duration) -> TaskState {
 
 #[test]
 fn cooldown_map_semantics() {
+    let _serial = serial_guard();
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
     let net = engine.net();
@@ -281,6 +294,7 @@ fn cooldown_map_semantics() {
 
 #[test]
 fn second_task_waits_out_the_first_tasks_cooldown() {
+    let _serial = serial_guard();
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(1);
     let other = Server::start(0);
@@ -415,6 +429,7 @@ fn slow_server(
 
 #[test]
 fn two_xx_probe_keeps_cooldown_completed_transfer_clears_it() {
+    let _serial = serial_guard();
     // Darius criterion-6 ruling (RL gate 35f723): a 2xx probe does NOT
     // clear a host's rate-limit cooldown; only a completed transfer
     // does. Neither pre-existing test pins this: cooldown_map_semantics
