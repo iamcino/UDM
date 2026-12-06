@@ -471,10 +471,20 @@ fn two_xx_probe_keeps_cooldown_completed_transfer_clears_it() {
         wait_for_task(&engine, task, Duration::from_secs(30)),
         TaskState::Completed
     );
-    assert!(
-        net.cooldown_until(&slow_file).is_none(),
-        "a completed transfer clears the host cooldown"
-    );
+    // The engine publishes the Completed state inside execute(); the
+    // run loop clears the cooldown immediately after execute returns,
+    // so the state can be visible a hair before the clear lands. Poll
+    // briefly for the clear instead of asserting instantaneously: the
+    // pinned behavior is that completion clears the cooldown, and if
+    // the clear never comes this still fails.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while net.cooldown_until(&slow_file).is_some() {
+        assert!(
+            Instant::now() < deadline,
+            "a completed transfer clears the host cooldown"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
     stop.store(true, Ordering::Relaxed);
     let _ = server_thread.join();
     engine.shutdown();
