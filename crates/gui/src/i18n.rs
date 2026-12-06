@@ -24,7 +24,7 @@ pub fn vi(key: &str) -> &str {
         "Active" => "Đang xử lý",
         "Needs recovery" => "Cần khôi phục",
         "Auto (follow system)" => "Tự động (theo hệ thống)",
-        "Active downloads…" => "Active downloads…",
+        "Active downloads…" => "Tải đang chạy…",
         "Start with Windows" => "Khởi động cùng Windows",
         "Open file when a download completes" => "Mở tệp khi lượt tải hoàn tất",
         "Open UDM" => "Open UDM",
