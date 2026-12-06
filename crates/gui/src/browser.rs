@@ -5,12 +5,12 @@
 //! The registry key paths and host names below are the same strings the
 //! host binary uses in `crates/host/src/reg.rs` (the GUI crate cannot
 //! depend on the host binary crate); keep the two in sync. The journal
-//! and manifest helpers live in `usagi::handoff`, which owns the
-//! `<data>/handoff` file layout.
+//! and manifest helpers live in `usagi::integration`, which owns the
+//! `<data>/integration` file layout.
 
 use std::path::PathBuf;
 
-use usagi::handoff::{last_connection_ms, repoint_manifest};
+use usagi::integration::{last_connection_ms, repoint_manifest};
 use usagi::Paths;
 
 /// Browsers this build can register. Edge is a follow-on (item 6).
@@ -497,7 +497,7 @@ pub fn open_firefox_update(exe_dir: &std::path::Path, version: &str) -> Result<(
 /// Windows default breaks ties) - on a Zen-only machine this launches
 /// zen.exe, where the Firefox-only launcher used to error out.
 pub fn open_gecko_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
-    let zip = usagi::handoff::bundled_firefox_zip(exe_dir, version);
+    let zip = usagi::integration::bundled_firefox_zip(exe_dir, version);
     if !zip.exists() {
         return Err(format!("bundled extension zip is missing: {}", zip.display()));
     }
@@ -523,7 +523,7 @@ pub fn open_gecko_update(exe_dir: &std::path::Path, version: &str) -> Result<(),
 /// callers.json, if any (`"<browser>:<id>"`). Used to prefill the
 /// Chrome ID field when the stored setting is empty.
 pub fn registered_caller_ext_id(paths: &Paths, browser: &str) -> Option<String> {
-    let callers = usagi::handoff::read_callers(paths);
+    let callers = usagi::integration::read_callers(paths);
     // A family lookup accepts every alias token's callers; a brand
     // lookup stays exact.
     let prefixes: Vec<String> = match family_of(browser) {
@@ -616,7 +616,7 @@ fn ensure_manifest(
             .then(|| FIREFOX_EXTENSION_ID.to_string()))
         .ok_or_else(|| "manifest missing and no caller extension ID is known".to_string())?;
     let name = host_name(browser).ok_or_else(|| format!("unsupported browser '{browser}'"))?;
-    let written = usagi::handoff::write_host_manifest(paths, browser, name, exe, &ext_id)
+    let written = usagi::integration::write_host_manifest(paths, browser, name, exe, &ext_id)
         .map_err(|e| e.to_string())?;
     tracing::info!(browser, "browser host repair: recreated the host manifest");
     Ok(written)
@@ -632,10 +632,10 @@ pub(crate) fn apply_browser_toggle_done(
     ok: bool,
 ) -> (Vec<String>, &'static str, bool) {
     let toast = match (family_of(browser), enabled) {
-        (Some(Family::Chromium), true) => "Chromium handoff registered",
-        (Some(Family::Chromium), false) => "Chromium handoff unregistered",
-        (_, true) => "Gecko handoff registered",
-        (_, false) => "Gecko handoff unregistered",
+        (Some(Family::Chromium), true) => "Chromium integration registered",
+        (Some(Family::Chromium), false) => "Chromium integration unregistered",
+        (_, true) => "Gecko integration registered",
+        (_, false) => "Gecko integration unregistered",
     };
     if !ok {
         return (broken.to_vec(), toast, true);
@@ -932,7 +932,7 @@ mod tests {
         let broken = vec!["chrome".to_string(), "firefox".to_string()];
         let (next, toast, revert) = apply_browser_toggle_done(&broken, "firefox", true, true);
         assert_eq!(next, vec!["chrome".to_string()]);
-        assert_eq!(toast, "Gecko handoff registered");
+        assert_eq!(toast, "Gecko integration registered");
         assert!(!revert);
         let (still, _, revert) = apply_browser_toggle_done(&broken, "firefox", true, false);
         assert_eq!(still, broken);

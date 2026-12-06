@@ -37,11 +37,11 @@ pub use records::{
 };
 
 /// Version 2 prevents older engines from ignoring a pending finalize intent.
-/// Version 3 is the handoff-marker fence: a pre-change v2 executable would
+/// Version 3 is the integration-marker fence: a pre-change v2 executable would
 /// accept a v2 store, ignore the only remaining dedup evidence and re-add a
 /// download after a lost association write. Version 4 adds the presentation-only
 /// `ui_preferences.v1` table (A3 column/sort layout); it changes no task,
-/// segment, route, finalization or handoff record. Version 5 adds `queues.v1`,
+/// segment, route, finalization or integration record. Version 5 adds `queues.v1`,
 /// `queue_members.v1`, `run_ledger.v1` and `speed_policies.v1` in the same
 /// durable transaction as the marker. It writes no Main queue, no membership
 /// and no default speed policy. Existing v1-named tables/rows are retained
@@ -54,10 +54,10 @@ const SEGMENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("segments.v1"
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta.v1");
 const COUNTERS: TableDefinition<&str, u64> = TableDefinition::new("counters.v1");
 const ALT_SVC: TableDefinition<&str, &[u8]> = TableDefinition::new("alt_svc.v1");
-/// Browser-handoff dedup evidence retained after an automatic record removal.
+/// Browser-integration dedup evidence retained after an automatic record removal.
 /// Keyed by transaction id, value is the original task id. The marker lives
 /// as long as the coordinator journal entry for the same transaction.
-const HANDOFF_MARKERS: TableDefinition<&str, u64> = TableDefinition::new("handoff_markers.v1");
+const INTEGRATION_MARKERS: TableDefinition<&str, u64> = TableDefinition::new("integration_markers.v1");
 /// Presentation-only column/sort layout (A3, schema 4). Never read by the
 /// engine's transfer, admission or routing paths.
 const UI_PREFERENCES: TableDefinition<&str, &[u8]> = TableDefinition::new("ui_preferences.v1");
@@ -127,7 +127,7 @@ pub struct Store {
     /// commit it must not leave as the last pair. Production leaves it empty.
     save_observer: Mutex<SaveObserver>,
     /// Fault injection for the automatic record deletion. While non-zero,
-    /// [`Store::delete_task_with_handoff_marker`] fails before touching the
+    /// [`Store::delete_task_with_integration_marker`] fails before touching the
     /// database. Armed only by tests; production leaves it at zero.
     fail_deletes: std::sync::atomic::AtomicU32,
 }
@@ -148,7 +148,7 @@ impl std::fmt::Debug for SaveObserver {
 /// True when the database at `path` holds user data: any task row,
 /// any saved settings, any UI preference, queue, queue membership or
 /// speed policy row. Bookkeeping tables (schema version, counters,
-/// alt-svc cache, handoff markers, run ledger) do not count - a
+/// alt-svc cache, integration markers, run ledger) do not count - a
 /// store that was created by a first start and never used must read
 /// as empty.
 ///
@@ -271,7 +271,7 @@ impl Store {
         // Created before the equal-version early return so an existing store
         // receives the marker table in the same transaction that records the
         // schema version.
-        drop(txn.open_table(HANDOFF_MARKERS).map_err(map_table)?);
+        drop(txn.open_table(INTEGRATION_MARKERS).map_err(map_table)?);
         // Schema 4: the presentation-only layout table is created in the same
         // durable transaction that bumps the marker, so a v3 store upgrades
         // atomically. Failure leaves the old version and every record intact.
@@ -513,10 +513,10 @@ impl Store {
         Ok(())
     }
 
-    /// Delete a task and, for a browser-handoff task, insert its dedup marker
+    /// Delete a task and, for a browser-integration task, insert its dedup marker
     /// in the same transaction. Conflicting tx/id evidence aborts without
     /// mutating anything: the marker is never silently overwritten.
-    pub fn delete_task_with_handoff_marker(&self, id: u64, handoff_tx: Option<&str>) -> Result<()> {
+    pub fn delete_task_with_integration_marker(&self, id: u64, integration_tx: Option<&str>) -> Result<()> {
         if self.fail_deletes.load(std::sync::atomic::Ordering::SeqCst) > 0 {
             self.fail_deletes
                 .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
@@ -525,8 +525,8 @@ impl Store {
             ));
         }
         let txn = self.db.begin_write().map_err(map_txn)?;
-        if let Some(tx) = handoff_tx {
-            let mut markers = txn.open_table(HANDOFF_MARKERS).map_err(map_table)?;
+        if let Some(tx) = integration_tx {
+            let mut markers = txn.open_table(INTEGRATION_MARKERS).map_err(map_table)?;
             let existing_id = markers
                 .get(tx)
                 .map_err(map_table)?
@@ -536,7 +536,7 @@ impl Store {
                     drop(markers);
                     drop(txn);
                     return Err(Error::Storage(format!(
-                        "handoff marker conflict for transaction {tx}: task {existing_id} is already recorded"
+                        "integration marker conflict for transaction {tx}: task {existing_id} is already recorded"
                     )));
                 }
             }
@@ -556,13 +556,13 @@ impl Store {
         Ok(())
     }
 
-    /// Authoritative browser-handoff lookup over live rows and durable removed
+    /// Authoritative browser-integration lookup over live rows and durable removed
     /// markers. Returns `Err` on any store/table/decode/conflicting-marker
     /// failure so callers can retain association_pending and must not Add.
-    pub fn handoff_task_id(&self, tx: &str) -> Result<Option<u64>> {
+    pub fn integration_task_id(&self, tx: &str) -> Result<Option<u64>> {
         let txn = self.db.begin_read().map_err(map_txn)?;
         let marker = {
-            let markers = txn.open_table(HANDOFF_MARKERS).map_err(map_table)?;
+            let markers = txn.open_table(INTEGRATION_MARKERS).map_err(map_table)?;
             markers
                 .get(tx)
                 .map_err(map_table)?
@@ -573,10 +573,10 @@ impl Store {
         for entry in tasks.iter().map_err(map_table)? {
             let (_, value) = entry.map_err(map_table)?;
             let record: TaskRecord = serde_json::from_slice(value.value())?;
-            if record.handoff_tx.as_deref() == Some(tx) {
+            if record.integration_tx.as_deref() == Some(tx) {
                 if live.is_some_and(|previous| previous != record.id) {
                     return Err(Error::Storage(format!(
-                        "conflicting live handoff rows for transaction {tx}"
+                        "conflicting live integration rows for transaction {tx}"
                     )));
                 }
                 live = Some(record.id);
@@ -584,7 +584,7 @@ impl Store {
         }
         match (marker, live) {
             (Some(marker), Some(live)) if marker != live => Err(Error::Storage(format!(
-                "conflicting handoff evidence for transaction {tx}: marker {marker}, live {live}"
+                "conflicting integration evidence for transaction {tx}: marker {marker}, live {live}"
             ))),
             (Some(marker), _) => Ok(Some(marker)),
             (None, Some(live)) => Ok(Some(live)),
@@ -1171,7 +1171,7 @@ mod tests {
     }
 
     #[test]
-    fn handoff_marker_and_deletion_are_atomic_and_survive_reopen() {
+    fn integration_marker_and_deletion_are_atomic_and_survive_reopen() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("marker.redb");
         {
@@ -1182,20 +1182,20 @@ mod tests {
                 Path::new("."),
                 Some("file.bin".into()),
             );
-            record.handoff_tx = Some("tx-atomic".into());
+            record.integration_tx = Some("tx-atomic".into());
             store.put_task(&record).unwrap();
             store
-                .delete_task_with_handoff_marker(1, Some("tx-atomic"))
+                .delete_task_with_integration_marker(1, Some("tx-atomic"))
                 .unwrap();
             assert!(store.get_task(1).unwrap().is_none());
-            assert_eq!(store.handoff_task_id("tx-atomic").unwrap(), Some(1));
+            assert_eq!(store.integration_task_id("tx-atomic").unwrap(), Some(1));
         }
         let reopened = Store::open(&path).unwrap();
-        assert_eq!(reopened.handoff_task_id("tx-atomic").unwrap(), Some(1));
+        assert_eq!(reopened.integration_task_id("tx-atomic").unwrap(), Some(1));
     }
 
     #[test]
-    fn conflicting_handoff_marker_aborts_without_mutating_anything() {
+    fn conflicting_integration_marker_aborts_without_mutating_anything() {
         let (_dir, store) = tmp_db();
         let mut first = TaskRecord::new(
             1,
@@ -1203,10 +1203,10 @@ mod tests {
             Path::new("."),
             Some("a.bin".into()),
         );
-        first.handoff_tx = Some("tx-conflict".into());
+        first.integration_tx = Some("tx-conflict".into());
         store.put_task(&first).unwrap();
         store
-            .delete_task_with_handoff_marker(1, Some("tx-conflict"))
+            .delete_task_with_integration_marker(1, Some("tx-conflict"))
             .unwrap();
 
         let mut second = TaskRecord::new(
@@ -1215,19 +1215,19 @@ mod tests {
             Path::new("."),
             Some("b.bin".into()),
         );
-        second.handoff_tx = Some("tx-conflict".into());
+        second.integration_tx = Some("tx-conflict".into());
         store.put_task(&second).unwrap();
         assert!(store
-            .delete_task_with_handoff_marker(2, Some("tx-conflict"))
+            .delete_task_with_integration_marker(2, Some("tx-conflict"))
             .is_err());
         assert!(store.get_task(2).unwrap().is_some());
         // The marker and the live row now disagree; the lookup fails closed
         // instead of picking either side.
-        assert!(store.handoff_task_id("tx-conflict").is_err());
+        assert!(store.integration_task_id("tx-conflict").is_err());
     }
 
     #[test]
-    fn corrupt_task_row_makes_the_handoff_lookup_fail_closed() {
+    fn corrupt_task_row_makes_the_integration_lookup_fail_closed() {
         let (_dir, store) = tmp_db();
         let txn = store.db.begin_write().unwrap();
         {
@@ -1235,14 +1235,14 @@ mod tests {
             tasks.insert(9u64, b"not-json".as_slice()).unwrap();
         }
         txn.commit().unwrap();
-        assert!(store.handoff_task_id("tx-any").is_err());
+        assert!(store.integration_task_id("tx-any").is_err());
     }
 
     // ---------------------------------------------------------- A3 (schema 4)
     //
     // GA2 acceptance: the 3->4 upgrade adds the presentation-only
     // ui_preferences.v1 table and bumps the marker in one durable transaction,
-    // leaving every task, segment, checkpoint, route, finalization and handoff
+    // leaving every task, segment, checkpoint, route, finalization and integration
     // record byte-identical. A strictly newer schema is refused cleanly.
 
     /// Raw key/value bytes of every durable table except the schema marker, so
@@ -1278,7 +1278,7 @@ mod tests {
             out.push(("segments", rows));
         }
         {
-            let t = txn.open_table(HANDOFF_MARKERS).unwrap();
+            let t = txn.open_table(INTEGRATION_MARKERS).unwrap();
             let mut rows: Vec<(Vec<u8>, Vec<u8>)> = t
                 .iter()
                 .unwrap()
@@ -1291,7 +1291,7 @@ mod tests {
                 })
                 .collect();
             rows.sort();
-            out.push(("handoff_markers", rows));
+            out.push(("integration_markers", rows));
         }
         {
             let t = txn.open_table(COUNTERS).unwrap();
@@ -1365,7 +1365,7 @@ mod tests {
         let path = dir.path().join("upgrade.redb");
         let store = Store::open(&path).unwrap();
 
-        // A real, loadable record carrying a locked route and a handoff marker.
+        // A real, loadable record carrying a locked route and a integration marker.
         let mut record = TaskRecord::new(
             1,
             "https://example.test/file.bin",
@@ -1374,7 +1374,7 @@ mod tests {
         );
         record.total_size = Some(4096);
         record.state = TaskState::Completed;
-        record.handoff_tx = Some("tx-upgrade".into());
+        record.integration_tx = Some("tx-upgrade".into());
         record.route = RouteState::Locked {
             category_id: "video".into(),
             root: dir.path().display().to_string(),
@@ -1406,7 +1406,7 @@ mod tests {
             "finalization": { "version": 1, "phase": "Prepared", "length": 99 },
             "progress_checkpoint": { "version": 1, "snapshot": "abc" },
             "representation_bound": { "coverage": "full" },
-            "handoff_tx": "tx-opaque"
+            "integration_tx": "tx-opaque"
         });
         let txn = store.db.begin_write().unwrap();
         {
@@ -1414,7 +1414,7 @@ mod tests {
             tasks
                 .insert(2u64, serde_json::to_vec(&opaque).unwrap().as_slice())
                 .unwrap();
-            let mut markers = txn.open_table(HANDOFF_MARKERS).unwrap();
+            let mut markers = txn.open_table(INTEGRATION_MARKERS).unwrap();
             markers.insert("tx-upgrade", 1u64).unwrap();
             markers.insert("tx-opaque", 2u64).unwrap();
             let mut alt = txn.open_table(ALT_SVC).unwrap();
@@ -1448,12 +1448,12 @@ mod tests {
         );
         assert_eq!(upgraded.get_segments(1).unwrap().len(), 1);
         assert!(upgraded.load_settings().unwrap().is_some());
-        // Handoff markers and the opaque row are compared as raw bytes: the
+        // Integration markers and the opaque row are compared as raw bytes: the
         // opaque row intentionally carries a partial finalization stub, so it
-        // is not deserialized here (handoff_task_id scans every row). The
+        // is not deserialized here (integration_task_id scans every row). The
         // marker table and the opaque task bytes must be exactly as written.
         let txn = upgraded.db.begin_read().unwrap();
-        let markers = txn.open_table(HANDOFF_MARKERS).unwrap();
+        let markers = txn.open_table(INTEGRATION_MARKERS).unwrap();
         assert_eq!(markers.get("tx-upgrade").unwrap().unwrap().value(), 1);
         assert_eq!(markers.get("tx-opaque").unwrap().unwrap().value(), 2);
         let tasks = txn.open_table(TASKS).unwrap();

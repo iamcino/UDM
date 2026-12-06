@@ -108,7 +108,7 @@ function loadChrome(fake) {
 function loadFirefox(fake) {
   fake.api.runtime.getBrowserInfo = async () => ({ name: "Firefox", version: "160.0" });
   const ctx = vm.createContext({ browser: fake.api, setTimeout, clearTimeout, console, URL });
-  vm.runInContext(read("handoff.js"), ctx, { filename: "handoff.js" });
+  vm.runInContext(read("integration.js"), ctx, { filename: "integration.js" });
   vm.runInContext(read("background.js"), ctx, { filename: "background.js" });
   return ctx;
 }

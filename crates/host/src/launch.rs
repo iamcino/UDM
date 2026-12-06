@@ -21,7 +21,7 @@
 //! B2: a browser launch carries its claimed identity in its arguments.
 //! The bridge validates that claim against the registered allowed
 //! identity for that browser — the generated host manifest at
-//! `<data>/handoff/host-manifest-<browser>.json`, whose
+//! `<data>/integration/host-manifest-<browser>.json`, whose
 //! `allowed_origins` / `allowed_extensions` are exactly what
 //! registration recorded — and only then pairs with the coordinator
 //! under the caller string `"<browser>:<extension-id>"`. The single
@@ -136,7 +136,7 @@ fn parse_addon_id(arg: &str) -> Option<String> {
 
 /// Validate a parsed invocation against the registered allowed identity
 /// for its browser, recorded in the generated host manifest under
-/// `<data_root>/handoff/`. Returns the coordinator caller string
+/// `<data_root>/integration/`. Returns the coordinator caller string
 /// (`"<browser>:<extension-id>"`) on an exact match, `None` when the
 /// browser was never registered here, the manifest is unreadable, or
 /// the claimed identity is not the registered one. Never consults the
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn firefox_launch_shape_is_a_bridge_invocation() {
         let launch = classify(&args_of(&[
-            r"C:\Users\x\AppData\Local\udm\handoff\host-manifest-firefox.json",
+            r"C:\Users\x\AppData\Local\udm\integration\host-manifest-firefox.json",
             "udm-handoff@cino.pw",
         ]));
         assert_eq!(
@@ -329,9 +329,9 @@ mod tests {
             None
         );
         // A manifest that is not JSON.
-        let handoff = dir.path().join("handoff");
-        std::fs::create_dir_all(&handoff).unwrap();
-        std::fs::write(handoff.join("host-manifest-chrome.json"), "{oops").unwrap();
+        let integration = dir.path().join("handoff");
+        std::fs::create_dir_all(&integration).unwrap();
+        std::fs::write(integration.join("host-manifest-chrome.json"), "{oops").unwrap();
         assert_eq!(
             registered_caller(dir.path(), &inv("chrome", "abc123")),
             None

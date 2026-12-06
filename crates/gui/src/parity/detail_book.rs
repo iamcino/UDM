@@ -2,7 +2,7 @@
 //!
 //! This is deliberately *not* the browser association book
 //! ([`crate::detail_assoc::Book`]): it never holds a `(caller, tx)` pair, never
-//! forges one, and never queries the handoff coordinator. Opening a manual
+//! forges one, and never queries the integration coordinator. Opening a manual
 //! detail window is an explicit user command on a selected task; closing it
 //! removes the slot, so it can only come back from another explicit command.
 //! There are no tombstones and no waiting phase - a task id that leaves the

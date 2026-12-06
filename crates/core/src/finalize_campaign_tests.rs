@@ -563,7 +563,7 @@ fn campaign_paths(root: &Path) -> crate::Paths {
 fn open_once(root: &Path) -> Opened {
     // v4 adds the presentation-only ui_preferences.v1 table (A3); v5 adds
     // queues.v1, queue_members.v1, run_ledger.v1 and speed_policies.v1.
-    // The restart campaign still round-trips every task/segment/handoff record.
+    // The restart campaign still round-trips every task/segment/integration record.
     assert_eq!(crate::store::SCHEMA_VERSION, 5);
     let engine = crate::EngineBuilder::new()
         .paths(campaign_paths(root))

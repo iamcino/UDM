@@ -206,7 +206,7 @@ function makeApi() {
     const fake = makeApi();
     fake.api.runtime.getBrowserInfo = async () => ({ name: "Firefox", version: "160.0" });
     const ctx = vm.createContext({ browser: fake.api, setTimeout, clearTimeout, console, URL });
-    for (const file of ["handoff.js", "strings.js", "menus.js", "background.js"]) {
+    for (const file of ["integration.js", "strings.js", "menus.js", "background.js"]) {
       vm.runInContext(read(file), ctx, { filename: file });
     }
     await tick();

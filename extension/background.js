@@ -2,26 +2,26 @@
 /*
  * Universal Download Manager - background entry point.
  *
- * Chrome MV3 loads this as the service worker (handoff.js is pulled in
- * via importScripts); Firefox MV3 loads handoff.js then this file as
- * background scripts. All contract logic lives in handoff.js; this file
+ * Chrome MV3 loads this as the service worker (integration.js is pulled in
+ * via importScripts); Firefox MV3 loads integration.js then this file as
+ * background scripts. All contract logic lives in integration.js; this file
  * only wires browser APIs to it.
  */
 
 if (typeof importScripts === "function") {
   try {
-    importScripts("handoff.js");
+    importScripts("integration.js");
     importScripts("menus.js");
   } catch {
-    /* Firefox script-list loading already provided UdmHandoff. */
+    /* Firefox script-list loading already provided UdmIntegration. */
   }
 }
 
-const H = globalThis.UdmHandoff;
+const H = globalThis.UdmIntegration;
 // Firefox is the only browser whose `browser` global implements
 // runtime.getBrowserInfo; current Chrome also exposes a `browser`
 // global, so its mere presence does not identify Firefox. Picking the
-// wrong host name here makes every handoff fail with "host not found".
+// wrong host name here makes every integration fail with "host not found".
 const IS_FIREFOX =
   !!globalThis.browser &&
   !!globalThis.browser.runtime &&
@@ -30,8 +30,8 @@ const api = IS_FIREFOX ? globalThis.browser : globalThis.chrome || globalThis.br
 const HOST_NAME = IS_FIREFOX ? H.HOST_NAMES.firefox : H.HOST_NAMES.chrome;
 
 const SETTINGS_KEY = "udmSettings";
-const LOG_KEY = "udmHandoffLog";
-const PENDING_KEY = "udmHandoffPending";
+const LOG_KEY = "udmIntegrationLog";
+const PENDING_KEY = "udmIntegrationPending";
 const LOG_CAP = 20;
 
 async function getSettings() {
@@ -44,7 +44,7 @@ async function getSettings() {
   };
 }
 
-// Chrome-only: keep the downloads shelf from flashing under the handoff
+// Chrome-only: keep the downloads shelf from flashing under the integration
 // dialog. setUiOptions is the current API; setShelfEnabled is the older
 // one. Firefox has neither and needs nothing - its shelf is already
 // suppressed by cancel-first timing. Every branch is feature-detected so
@@ -83,7 +83,7 @@ function mutateLog(mutator) {
 // left alone.
 function migrateStoredLog() {
   return mutateLog(async (stored) => {
-    const migrated = H.migrateHandoffLog(stored);
+    const migrated = H.migrateIntegrationLog(stored);
     if (!migrated || !Array.isArray(stored) || migrated.length === stored.length) return;
     await api.storage.local.set({ [LOG_KEY]: migrated });
   });
@@ -104,7 +104,7 @@ function setAttentionBadge(count) {
 
 async function record(entry) {
   return mutateLog(async (stored) => {
-    const migrated = H.migrateHandoffLog(stored);
+    const migrated = H.migrateIntegrationLog(stored);
     const hadArray = Array.isArray(stored);
     // Success presentation is not stored. An existing array that still
     // contains those rows is cleaned in place; the key is not removed.
@@ -122,7 +122,7 @@ async function record(entry) {
   });
 }
 
-// Pending handoffs, keyed by the extension's own transaction id. One
+// Pending integrations, keyed by the extension's own transaction id. One
 // chain so two downloads cannot clobber each other's record.
 let storageChain = Promise.resolve();
 function mutatePending(mutator) {
@@ -179,8 +179,8 @@ function invoke(fn, thisArg, args) {
   });
 }
 
-// Downloads this layer re-issued after a cancelled handoff attempt
-// (see handoff.js): their onCreated must not start a second handoff.
+// Downloads this layer re-issued after a cancelled integration attempt
+// (see integration.js): their onCreated must not start a second integration.
 // Keyed by URL - the new download's id is not known before its
 // onCreated can fire - consumed on first sight and expired after two
 // minutes. A wrongly skipped item is harmless: skipping only means
@@ -204,7 +204,7 @@ const fx = {
     // Chrome applies a cancel asynchronously - the state can still read
     // "in_progress" for a few hundred ms after the request resolves
     // (field case 2026-11-16: a single immediate check raced that
-    // transition and Chrome handoffs aborted as unconfirmed), so poll
+    // transition and Chrome integrations aborted as unconfirmed), so poll
     // for the transition before giving up. A restart can also observe
     // an item that was already erased: the cancel request throws, and
     // an empty search is still confirmation, not a reason to skip prepare.
@@ -290,7 +290,7 @@ const EXT_VERSION =
     ? (api.runtime.getManifest() || {}).version
     : undefined;
 
-const client = H.createHandoffClient(
+const client = H.createIntegrationClient(
   () => {
     try {
       return api.runtime.connectNative(HOST_NAME);
@@ -300,14 +300,14 @@ const client = H.createHandoffClient(
   },
   { onDisconnect: scheduleResume, extVersion: EXT_VERSION },
 );
-const flow = H.createHandoffFlow(client, fx);
+const flow = H.createIntegrationFlow(client, fx);
 
 // Report once at startup so a freshly installed extension pairs its version
-// even before the first download handoff. The reply is ignored: an older
+// even before the first download integration. The reply is ignored: an older
 // coordinator answers unknown-op, a missing host answers unavailable.
 if (EXT_VERSION) client.hello();
 
-// Guarded: the Firefox test model loads only handoff.js + background.js,
+// Guarded: the Firefox test model loads only integration.js + background.js,
 // so UdmMenus may be absent; the real Firefox script list provides it.
 if (globalThis.UdmMenus) globalThis.UdmMenus.init(api, H);
 
@@ -334,9 +334,9 @@ api.downloads.onCreated.addListener((item) => {
         await flow.resume(existing);
         return;
       }
-      await flow.handoff(item);
+      await flow.integration(item);
     } catch {
-      // A handoff failure must never disturb the browser download.
+      // A integration failure must never disturb the browser download.
     } finally {
       inFlight.delete(item.id);
     }

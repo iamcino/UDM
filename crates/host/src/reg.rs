@@ -5,7 +5,7 @@
 //! Registration is per browser FAMILY (browser families Phase 1,
 //! Unit 2). For one family, registration writes:
 //!
-//! * the manifest JSON into `<data>/handoff/host-manifest-<family>.json`
+//! * the manifest JSON into `<data>/integration/host-manifest-<family>.json`
 //!   with exactly one allowed origin/extension - exactly one extension
 //!   can ever launch the host;
 //! * the HKCU Native Messaging host keys whose default value is that
@@ -15,7 +15,7 @@
 //!   each write verified by read-back;
 //! * the caller sidecar `udm-host.caller` next to the executable (this is
 //!   how the running host knows which browser launched it);
-//! * the caller into `<data>/handoff/callers.json`, the coordinator's
+//! * the caller into `<data>/integration/callers.json`, the coordinator's
 //!   allow-list source. The write side migrates the file to
 //!   `schema_version: 2` with canonical family tokens (`chromium:`,
 //!   `gecko:`); legacy brand tokens canonicalize on any write, and the
@@ -68,7 +68,7 @@ pub fn describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
 pub fn manifest_json(spec: &BrowserSpec, ext_id: &str, exe_path: &str) -> Value {
     let mut manifest = json!({
         "name": spec.host_name,
-        "description": "UDM browser handoff host",
+        "description": "UDM browser integration host",
         "path": exe_path,
         "type": "stdio",
     });
@@ -189,7 +189,7 @@ fn callers_path(paths: &Paths) -> std::path::PathBuf {
 }
 
 fn read_callers(paths: &Paths) -> Vec<String> {
-    usagi::handoff::read_callers(paths)
+    usagi::integration::read_callers(paths)
 }
 
 fn write_callers(paths: &Paths, callers: &[String]) -> std::io::Result<()> {
@@ -319,7 +319,7 @@ fn unregister(browser: &str) -> i32 {
             }
         }
     }
-    println!("unregistered the {} handoff host", spec.family);
+    println!("unregistered the {} integration host", spec.family);
     0
 }
 

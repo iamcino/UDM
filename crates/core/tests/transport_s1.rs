@@ -190,7 +190,7 @@ async fn a2_a9_s1_join_reclaim_both_directions_three_stages() {
                 } else {
                     0
                 };
-                // The sibling can finish its range before handoff. It is never restarted.
+                // The sibling can finish its range before integration. It is never restarted.
                 f.gates[1 - victim].release(3);
                 gate.release();
                 completed(&e, id).await;

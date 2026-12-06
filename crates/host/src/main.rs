@@ -1,6 +1,6 @@
 //! # UDM-host: UDM's local browser bridge
 //!
-//! Bridges Chrome/Firefox Native Messaging to the running UDM handoff
+//! Bridges Chrome/Firefox Native Messaging to the running UDM integration
 //! coordinator. It does not own a download engine or start the desktop app.
 //!
 //! What runs is decided by the invocation shape (see `launch`):
@@ -12,7 +12,7 @@
 //!   reserved for framed replies. The calling browser and extension are
 //!   taken from the launch arguments and validated against the
 //!   registered allowed identity in that browser's generated host
-//!   manifest (`<data>/handoff/host-manifest-<browser>.json`). A launch
+//!   manifest (`<data>/integration/host-manifest-<browser>.json`). A launch
 //!   whose identity is not registered is answered `unavailable`; it is
 //!   never paired under another browser's identity.
 //! * A bare launch (no arguments; developer harnesses and manual stdio
@@ -28,7 +28,7 @@
 //! and forwards the request. Connection/pairing failure returns
 //! `unavailable`; the host never invents a successful commitment or
 //! guarantees browser ownership. Coarse diagnostics are appended to
-//! `<data>/handoff/host.log`.
+//! `<data>/integration/host.log`.
 //!
 //! Registration writes an HKCU Native Messaging key, a host manifest,
 //! the coordinator caller list and the `udm-host.caller` sidecar. The
@@ -44,7 +44,7 @@ mod reg;
 
 use launch::{classify, BrowserInvocation, Launch};
 use serde_json::{json, Value};
-use usagi::handoff_pipe::{pipe_name, read_frame, write_frame, PipeClient};
+use usagi::integration_pipe::{pipe_name, read_frame, write_frame, PipeClient};
 use usagi::Paths;
 
 fn main() {
@@ -61,7 +61,7 @@ fn main() {
     }
 }
 
-/// Append one coarse diagnostic line to `<data>/handoff/host.log`.
+/// Append one coarse diagnostic line to `<data>/integration/host.log`.
 /// Op and outcome only - no URLs, no transaction contents, no payloads.
 fn log(paths: &Paths, line: &str) {
     let dir = paths.root.join("handoff");

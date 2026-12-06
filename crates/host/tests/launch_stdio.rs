@@ -14,7 +14,7 @@ use std::io::Write;
 use std::process::{Child, Command, Stdio};
 
 use serde_json::{json, Value};
-use usagi::handoff_pipe::{read_frame, write_frame};
+use usagi::integration_pipe::{read_frame, write_frame};
 
 const BIN: &str = env!("CARGO_BIN_EXE_UDM-host");
 
@@ -57,7 +57,7 @@ fn write_chrome_manifest(data_dir: &std::path::Path, ext_id: &str) {
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = json!({
         "name": "pw.cino.udm.handoff.chrome",
-        "description": "UDM browser handoff host",
+        "description": "UDM browser integration host",
         "path": "udm-host",
         "type": "stdio",
         "allowed_origins": [format!("chrome-extension://{ext_id}/")],
@@ -74,7 +74,7 @@ fn write_firefox_manifest(data_dir: &std::path::Path, ext_id: &str) {
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = json!({
         "name": "pw.cino.udm.handoff.firefox",
-        "description": "UDM browser handoff host",
+        "description": "UDM browser integration host",
         "path": "udm-host",
         "type": "stdio",
         "allowed_extensions": [ext_id],
@@ -124,7 +124,7 @@ fn firefox_launch_shape_enters_bridge() {
     let mut child = spawn(
         dir.path(),
         &[
-            r"C:\udm\handoff\host-manifest-firefox.json",
+            r"C:\udm\integration\host-manifest-firefox.json",
             "udm-handoff@cino.pw",
         ],
     );

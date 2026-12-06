@@ -1,17 +1,17 @@
 "use strict";
 /*
  * Regression test: the extension background must load in a real browser.
- * Firefox loads handoff.js then background.js as background scripts in ONE
+ * Firefox loads integration.js then background.js as background scripts in ONE
  * shared lexical scope (Chrome shares the worker global lexical scope via
  * importScripts), so a top-level `const api` in both files is a parse-time
  * SyntaxError and the background never runs. The require()-based unit tests
- * load handoff.js standalone and cannot see this; model the shared scope
+ * load integration.js standalone and cannot see this; model the shared scope
  * with node:vm instead.
  *
  * The same harness pins the browser detection: current Chrome exposes a
  * `browser` global (without runtime.getBrowserInfo), so the mere presence
  * of `browser` must NOT select the Firefox native host - that misdetection
- * made every Chrome handoff fail with "host not found".
+ * made every Chrome integration fail with "host not found".
  * Run:  node extension/tests/background-load.test.js
  * No dependencies beyond Node itself.
  */
@@ -90,16 +90,16 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     assert.strictEqual(vm.runInContext("typeof importScripts", fxContext), "undefined");
   });
 
-  await test("handoff.js loads in the Firefox scope", () => {
-    loadFx("handoff.js");
+  await test("integration.js loads in the Firefox scope", () => {
+    loadFx("integration.js");
   });
 
-  await test("background.js loads after handoff.js without a lexical collision", () => {
+  await test("background.js loads after integration.js without a lexical collision", () => {
     loadFx("background.js");
   });
 
-  await test("UdmHandoff is defined on the shared global", () => {
-    assert.ok(vm.runInContext("globalThis.UdmHandoff", fxContext));
+  await test("UdmIntegration is defined on the shared global", () => {
+    assert.ok(vm.runInContext("globalThis.UdmIntegration", fxContext));
   });
 
   await test("exactly one downloads.onCreated listener is registered (Firefox)", () => {
@@ -113,7 +113,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     assert.deepStrictEqual(fxHosts, ["pw.cino.udm.handoff.firefox"]);
   });
 
-  // ---- Chrome model: importScripts pulls handoff.js into the worker
+  // ---- Chrome model: importScripts pulls integration.js into the worker
   // ---- scope; BOTH `chrome` and a `browser` alias exist, but the alias
   // ---- has no runtime.getBrowserInfo.
   const crHosts = [];
@@ -178,7 +178,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
   });
 
   // ---- re-issue guard (0.2.3): a download this layer re-issued after
-  // ---- a cancelled handoff must not start a second handoff, or a
+  // ---- a cancelled integration must not start a second integration, or a
   // ---- down coordinator would loop cancel -> re-issue forever.
   await test("startup resumes a prepared pending record by query and does not cancel", async () => {
     const hosts = [];
@@ -187,9 +187,9 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     const downloads = [];
     const fake = makeFakeApi(hosts, false);
     fake.api.storage.local.get = async (key) => {
-      if (key === "udmHandoffPending") {
+      if (key === "udmIntegrationPending") {
         return {
-          udmHandoffPending: {
+          udmIntegrationPending: {
             "tx-boot": {
               tx: "tx-boot",
               stage: "prepared",
@@ -247,12 +247,12 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     const discarded = { tx: "d", name: "no.pdf", status: "discarded", at: 3 };
     const store = {
       udmSettings: { enabled: true, exclusions: ["*.example.com"] },
-      udmHandoffLog: [
+      udmIntegrationLog: [
         { tx: "s", name: "ok.pdf", status: "handed-off", task_ref: "1", at: 1 },
         error,
         discarded,
       ],
-      udmHandoffPending: {
+      udmIntegrationPending: {
         "tx-live": {
           tx: "tx-live",
           stage: "prepared",
@@ -269,7 +269,7 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
         },
       },
     };
-    const pendingBefore = JSON.parse(JSON.stringify(store.udmHandoffPending));
+    const pendingBefore = JSON.parse(JSON.stringify(store.udmIntegrationPending));
     const settingsBefore = JSON.parse(JSON.stringify(store.udmSettings));
     const fake = makeFakeApi(hosts, false);
     fake.api.storage.local.get = async (key) => {
@@ -304,26 +304,26 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     assert.strictEqual(sent.length, 1);
     assert.strictEqual(sent[0].op, "query");
     assert.strictEqual(sent[0].tx, "tx-live");
-    const logWrites = sets.filter((s) => Object.prototype.hasOwnProperty.call(s, "udmHandoffLog"));
+    const logWrites = sets.filter((s) => Object.prototype.hasOwnProperty.call(s, "udmIntegrationLog"));
     assert.strictEqual(logWrites.length, 1);
     assert.deepStrictEqual(
-      logWrites[0].udmHandoffLog.map((e) => e.tx),
+      logWrites[0].udmIntegrationLog.map((e) => e.tx),
       ["e", "d"],
     );
-    assert.deepStrictEqual(logWrites[0].udmHandoffLog[0], error);
-    assert.deepStrictEqual(logWrites[0].udmHandoffLog[1], discarded);
+    assert.deepStrictEqual(logWrites[0].udmIntegrationLog[0], error);
+    assert.deepStrictEqual(logWrites[0].udmIntegrationLog[1], discarded);
     assert.ok(sets.every((s) => !Object.prototype.hasOwnProperty.call(s, "udmSettings")));
-    assert.ok(sets.every((s) => !Object.prototype.hasOwnProperty.call(s, "udmHandoffPending")));
-    assert.deepStrictEqual(store.udmHandoffPending, pendingBefore);
+    assert.ok(sets.every((s) => !Object.prototype.hasOwnProperty.call(s, "udmIntegrationPending")));
+    assert.deepStrictEqual(store.udmIntegrationPending, pendingBefore);
     assert.deepStrictEqual(store.udmSettings, settingsBefore);
-    assert.ok(Array.isArray(store.udmHandoffLog));
+    assert.ok(Array.isArray(store.udmIntegrationLog));
 
     await vm.runInContext(
       "fx.record({tx:'s2', name:'again.pdf', status:'handed-off', task_ref:'9', at:9})",
       ctx,
     );
     assert.deepStrictEqual(
-      store.udmHandoffLog.map((e) => e.status),
+      store.udmIntegrationLog.map((e) => e.status),
       ["recovery-required", "discarded"],
     );
     await vm.runInContext(
@@ -331,18 +331,18 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
       ctx,
     );
     assert.deepStrictEqual(
-      store.udmHandoffLog.map((e) => [e.tx, e.status]),
+      store.udmIntegrationLog.map((e) => [e.tx, e.status]),
       [
         ["k", "kept-by-browser"],
         ["e", "recovery-required"],
         ["d", "discarded"],
       ],
     );
-    assert.deepStrictEqual(store.udmHandoffPending, pendingBefore);
+    assert.deepStrictEqual(store.udmIntegrationPending, pendingBefore);
     assert.deepStrictEqual(store.udmSettings, settingsBefore);
   });
 
-  await test("recording a success does not create udmHandoffLog", async () => {
+  await test("recording a success does not create udmIntegrationLog", async () => {
     const sets = [];
     const store = {};
     const fake = makeFakeApi([], false);
@@ -365,10 +365,10 @@ const tick = () => new Promise((r) => setTimeout(r, 100));
     vm.runInContext(read("background.js"), ctx, { filename: "background.js" });
     await tick();
     await vm.runInContext("fx.record({tx:'s', name:'a.pdf', status:'handed-off', task_ref:'1', at:1})", ctx);
-    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmHandoffLog"));
-    assert.ok(sets.every((s) => !Object.prototype.hasOwnProperty.call(s, "udmHandoffLog")));
+    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmIntegrationLog"));
+    assert.ok(sets.every((s) => !Object.prototype.hasOwnProperty.call(s, "udmIntegrationLog")));
     await vm.runInContext("fx.record({tx:'d', name:'no.pdf', status:'discarded', at:2})", ctx);
-    assert.deepStrictEqual(store.udmHandoffLog, [{ tx: "d", name: "no.pdf", status: "discarded", at: 2 }]);
+    assert.deepStrictEqual(store.udmIntegrationLog, [{ tx: "d", name: "no.pdf", status: "discarded", at: 2 }]);
   });
 
   await test("a re-issued download is skipped once; a fresh one is not", async () => {

@@ -1,24 +1,24 @@
-//! Browser-handoff coordinator (G5 slice 1).
+//! Browser-integration coordinator (G5 slice 1).
 //!
-//! The server side of the frozen browser-handoff IPC contract
-//! (`review-artifacts/zed-ipc-handoff-freeze-2026-11-08.md`, accepted
+//! The server side of the frozen browser-integration IPC contract
+//! (`review-artifacts/zed-ipc-integration-freeze-2026-11-08.md`, accepted
 //! 2026-11-08). Adapter details deferred by the freeze are settled in
-//! `review-artifacts/garen-g5-design-handoff-2026-11-09.md`:
+//! `review-artifacts/garen-g5-design-integration-2026-11-09.md`:
 //!
 //! * the wire discriminator is the `op` field of a versioned JSON object;
 //! * the intent fingerprint is SHA-256 over a canonical JSON form built
 //!   from the validated intent struct, never from raw request bytes;
-//! * the commit/task association boundary is the `handoff_tx` marker the
+//! * the commit/task association boundary is the `integration_tx` marker the
 //!   engine writes in the same durable `put_task` that creates the task,
 //!   which is the recovery evidence the freeze §5 requires.
 //!
 //! Invariants held here: transaction IDs are opaque strings; engine task
 //! IDs stay `u64` (the wire sees them only as decimal-string `task_ref`);
-//! the schema marker is upgraded independently of these additive handoff
+//! the schema marker is upgraded independently of these additive integration
 //! records; the lease is an injected configuration
 //! parameter with no default (its production value is an open owner
 //! decision, freeze §5); a lost commit surfaces as `recovery_required`
-//! and nothing else — there is no `HandoffPending` engine state and no
+//! and nothing else — there is no `IntegrationPending` engine state and no
 //! recovery UI in this slice.
 //!
 //! The coordinator owns no transport. Slice 2 brings the named pipe, the
@@ -33,7 +33,7 @@
 //! coordinator a data instance is allowed to have (freeze: one coordinator
 //! per user/data-directory instance), so at most one engine task is ever
 //! created per transaction. The only writer of the marker is
-//! [`EngineAdapter::add_handoff_task`], called solely by the coordinator.
+//! [`EngineAdapter::add_integration_task`], called solely by the coordinator.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -52,7 +52,7 @@ use crate::util;
 /// validation are material: they change the fingerprint and therefore
 /// conflict on replay (freeze §3).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HandoffIntent {
+pub struct IntegrationIntent {
     pub url: String,
     pub method: String,
     pub filename_hint: Option<String>,
@@ -64,7 +64,7 @@ pub struct HandoffIntent {
     pub dest_dir: Option<String>,
 }
 
-impl HandoffIntent {
+impl IntegrationIntent {
     /// Upper-case the method and check the intent is one this build can
     /// honour. Called by `prepare` before fingerprinting, so the
     /// fingerprint always covers the validated form.
@@ -72,19 +72,19 @@ impl HandoffIntent {
         self.method = self.method.to_ascii_uppercase();
         if self.method != "GET" {
             return Err(Error::Other(format!(
-                "handoff: unsupported method {:?} (v1 is GET only)",
+                "integration: unsupported method {:?} (v1 is GET only)",
                 self.method
             )));
         }
         if self.url.trim().is_empty() {
-            return Err(Error::Other("handoff: empty URL".into()));
+            return Err(Error::Other("integration: empty URL".into()));
         }
         // The engine's own URL validation: scheme and shape eligibility
         // are decided in exactly one place.
         crate::net::stack::validate(&self.url)?;
         if self.browser_download_id.trim().is_empty() {
             return Err(Error::Other(
-                "handoff: empty browser download identity".into(),
+                "integration: empty browser download identity".into(),
             ));
         }
         Ok(())
@@ -94,7 +94,7 @@ impl HandoffIntent {
     /// alphabetical order, no insignificant whitespace, strings
     /// JSON-escaped. Built from the struct, never from raw bytes, so
     /// equal fingerprints mean equal validated intents (freeze §3,
-    /// design handoff §2).
+    /// design integration §2).
     pub fn fingerprint(&self) -> String {
         fn js(v: &str) -> String {
             serde_json::to_string(v).expect("string serialization cannot fail")
@@ -121,7 +121,7 @@ impl HandoffIntent {
     }
 }
 
-/// Destination, filename, and start mode chosen for a handoff.
+/// Destination, filename, and start mode chosen for a integration.
 /// Bound once, on the first accepted commit, then reused for replay
 /// and materialization. `filename` is stored only after the engine's
 /// filename sanitizer has accepted it.
@@ -139,12 +139,12 @@ impl UserDecision {
     /// replay compares and what materialization uses.
     pub fn validate_and_normalize(&mut self) -> Result<()> {
         if self.dest_dir.trim().is_empty() {
-            return Err(Error::Other("handoff: decision dest_dir is empty".into()));
+            return Err(Error::Other("integration: decision dest_dir is empty".into()));
         }
         let filename = util::sanitize_filename(&self.filename);
         if filename.is_empty() {
             return Err(Error::Other(
-                "handoff: decision filename sanitizes to empty".into(),
+                "integration: decision filename sanitizes to empty".into(),
             ));
         }
         self.filename = filename;
@@ -152,17 +152,17 @@ impl UserDecision {
     }
 }
 
-/// Durable handoff phase (freeze §3). These are not engine
+/// Durable integration phase (freeze §3). These are not engine
 /// [`crate::TaskState`] values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum HandoffState {
+pub enum IntegrationState {
     Prepared,
     Committed,
     Aborted,
     Expired,
-    /// Dialog Cancel (0.3.0): the handoff was dropped before commit.
-    /// Distinct from [`HandoffState::Aborted`], which means the browser
+    /// Dialog Cancel (0.3.0): the integration was dropped before commit.
+    /// Distinct from [`IntegrationState::Aborted`], which means the browser
     /// kept its own download. A durable tombstone, same as the others.
     Discarded,
 }
@@ -175,8 +175,8 @@ pub enum HandoffState {
 pub enum BrowserDisposition {
     /// Not yet established either way.
     Unresolved,
-    /// The browser confirmed it cancelled its download for the handoff.
-    CancelledForHandoff,
+    /// The browser confirmed it cancelled its download for the integration.
+    CancelledForIntegration,
     /// The browser confirmed it keeps its download (abort path).
     Retained,
 }
@@ -184,9 +184,9 @@ pub enum BrowserDisposition {
 /// The durable logical record of one transaction (freeze §4). A record
 /// in a terminal state is the transaction's tombstone: it keeps the
 /// key, caller, intent binding and outcome so replays are answered
-/// forever, and task removal never resurrects the handoff.
+/// forever, and task removal never resurrects the integration.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HandoffRecord {
+pub struct IntegrationRecord {
     /// Opaque transaction ID (never parsed, never an engine ID).
     pub tx: String,
     /// Authenticated caller identity established by the transport.
@@ -194,24 +194,24 @@ pub struct HandoffRecord {
     /// The accepted intent. `None` only on an abort tombstone written
     /// before any prepare: the absence is recorded explicitly so a
     /// delayed prepare for the same key is rejected (freeze §4).
-    pub intent: Option<HandoffIntent>,
+    pub intent: Option<IntegrationIntent>,
     /// Fingerprint of the accepted intent; `None` exactly when
     /// `intent` is `None`.
     pub fingerprint: Option<String>,
-    pub state: HandoffState,
+    pub state: IntegrationState,
     pub created_at_ms: i64,
     /// Original lease deadline. Never extended by a retry or a
     /// coordinator restart (freeze §3/§5).
     pub expires_at_ms: Option<i64>,
     pub transition_at_ms: i64,
     pub disposition: BrowserDisposition,
-    /// The one engine task associated with this handoff, once
+    /// The one engine task associated with this integration, once
     /// materialized. Absence is not evidence that Add is safe to
     /// repeat; `association_pending` carries that distinction.
     pub engine_task_id: Option<u64>,
     /// The commitment is durable but the association write has not
     /// landed yet (or materialization has not succeeded). Recovery
-    /// resolves it through the engine's `handoff_tx` marker.
+    /// resolves it through the engine's `integration_tx` marker.
     pub association_pending: bool,
     /// Durable terminal/recovery note, sufficient for deterministic
     /// retries (freeze §4).
@@ -229,7 +229,7 @@ pub struct HandoffRecord {
 /// The reply vocabulary of the four operations (freeze §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum HandoffStatus {
+pub enum IntegrationStatus {
     Prepared,
     Committed,
     Aborted,
@@ -241,14 +241,14 @@ pub enum HandoffStatus {
     RecoveryRequired,
 }
 
-impl HandoffStatus {
-    fn of(state: HandoffState) -> HandoffStatus {
+impl IntegrationStatus {
+    fn of(state: IntegrationState) -> IntegrationStatus {
         match state {
-            HandoffState::Prepared => HandoffStatus::Prepared,
-            HandoffState::Committed => HandoffStatus::Committed,
-            HandoffState::Aborted => HandoffStatus::Aborted,
-            HandoffState::Expired => HandoffStatus::Expired,
-            HandoffState::Discarded => HandoffStatus::Discarded,
+            IntegrationState::Prepared => IntegrationStatus::Prepared,
+            IntegrationState::Committed => IntegrationStatus::Committed,
+            IntegrationState::Aborted => IntegrationStatus::Aborted,
+            IntegrationState::Expired => IntegrationStatus::Expired,
+            IntegrationState::Discarded => IntegrationStatus::Discarded,
         }
     }
 }
@@ -256,11 +256,11 @@ impl HandoffStatus {
 /// One operation's answer. Every reply identifies the transaction and
 /// the authoritative state (freeze §3).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HandoffReply {
-    pub status: HandoffStatus,
+pub struct IntegrationReply {
+    pub status: IntegrationStatus,
     pub tx: String,
-    /// The authoritative handoff state, when the transaction exists.
-    pub state: Option<HandoffState>,
+    /// The authoritative integration state, when the transaction exists.
+    pub state: Option<IntegrationState>,
     /// Engine task ID as a decimal string (freeze §2.2), once
     /// associated.
     pub task_ref: Option<String>,
@@ -269,9 +269,9 @@ pub struct HandoffReply {
     pub detail: Option<String>,
 }
 
-impl HandoffReply {
-    fn of_record(status: HandoffStatus, rec: &HandoffRecord) -> HandoffReply {
-        HandoffReply {
+impl IntegrationReply {
+    fn of_record(status: IntegrationStatus, rec: &IntegrationRecord) -> IntegrationReply {
+        IntegrationReply {
             status,
             tx: rec.tx.clone(),
             state: Some(rec.state),
@@ -281,8 +281,8 @@ impl HandoffReply {
         }
     }
 
-    fn bare(status: HandoffStatus, tx: &str) -> HandoffReply {
-        HandoffReply {
+    fn bare(status: IntegrationStatus, tx: &str) -> IntegrationReply {
+        IntegrationReply {
             status,
             tx: tx.to_string(),
             state: None,
@@ -292,26 +292,26 @@ impl HandoffReply {
         }
     }
 
-    fn with_detail(mut self, detail: impl Into<String>) -> HandoffReply {
+    fn with_detail(mut self, detail: impl Into<String>) -> IntegrationReply {
         self.detail = Some(detail.into());
         self
     }
 }
 
-/// Durable storage for handoff records. Implementations must make
+/// Durable storage for integration records. Implementations must make
 /// `persist` durable (write + fsync + atomic replace) before returning:
 /// the coordinator ACKs `prepare` and reports a successful `commit`
 /// only after the corresponding persist has landed (freeze §3/§5).
-pub trait HandoffStore: Send {
-    fn load(&mut self) -> Result<Vec<HandoffRecord>>;
-    fn persist(&mut self, records: &[HandoffRecord]) -> Result<()>;
+pub trait IntegrationStore: Send {
+    fn load(&mut self) -> Result<Vec<IntegrationRecord>>;
+    fn persist(&mut self, records: &[IntegrationRecord]) -> Result<()>;
 }
 
 /// In-memory store for tests and transport prototyping. Not durable;
 /// never used by the production coordinator.
 #[derive(Debug)]
 pub struct MemoryStore {
-    records: Vec<HandoffRecord>,
+    records: Vec<IntegrationRecord>,
 }
 
 impl MemoryStore {
@@ -321,7 +321,7 @@ impl MemoryStore {
         }
     }
 
-    pub fn with_records(records: Vec<HandoffRecord>) -> Self {
+    pub fn with_records(records: Vec<IntegrationRecord>) -> Self {
         MemoryStore { records }
     }
 }
@@ -332,12 +332,12 @@ impl Default for MemoryStore {
     }
 }
 
-impl HandoffStore for MemoryStore {
-    fn load(&mut self) -> Result<Vec<HandoffRecord>> {
+impl IntegrationStore for MemoryStore {
+    fn load(&mut self) -> Result<Vec<IntegrationRecord>> {
         Ok(self.records.clone())
     }
 
-    fn persist(&mut self, records: &[HandoffRecord]) -> Result<()> {
+    fn persist(&mut self, records: &[IntegrationRecord]) -> Result<()> {
         self.records = records.to_vec();
         Ok(())
     }
@@ -358,18 +358,18 @@ impl FileStore {
         FileStore { path }
     }
 
-    /// `<data root>/handoff/records.json`.
+    /// `<data root>/integration/records.json`.
     pub fn journal_path(paths: &crate::Paths) -> PathBuf {
         paths.root.join("handoff").join("records.json")
     }
 }
 
-impl HandoffStore for FileStore {
-    fn load(&mut self) -> Result<Vec<HandoffRecord>> {
+impl IntegrationStore for FileStore {
+    fn load(&mut self) -> Result<Vec<IntegrationRecord>> {
         match std::fs::read(&self.path) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
                 Error::Other(format!(
-                    "handoff: journal {} is unreadable: {e}",
+                    "integration: journal {} is unreadable: {e}",
                     self.path.display()
                 ))
             }),
@@ -378,12 +378,12 @@ impl HandoffStore for FileStore {
         }
     }
 
-    fn persist(&mut self, records: &[HandoffRecord]) -> Result<()> {
+    fn persist(&mut self, records: &[IntegrationRecord]) -> Result<()> {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
         }
         let bytes = serde_json::to_vec(records)
-            .map_err(|e| Error::Other(format!("handoff: journal encode failed: {e}")))?;
+            .map_err(|e| Error::Other(format!("integration: journal encode failed: {e}")))?;
         let mut tmp_os = self.path.clone().into_os_string();
         tmp_os.push(".tmp");
         let tmp = PathBuf::from(tmp_os);
@@ -408,7 +408,7 @@ impl HandoffStore for FileStore {
 }
 
 /// Time source, injected so expiry is testable without sleeping.
-pub trait HandoffClock: Send + Sync {
+pub trait IntegrationClock: Send + Sync {
     fn now_ms(&self) -> i64;
 }
 
@@ -416,28 +416,28 @@ pub trait HandoffClock: Send + Sync {
 #[derive(Debug)]
 pub struct SystemClock;
 
-impl HandoffClock for SystemClock {
+impl IntegrationClock for SystemClock {
     fn now_ms(&self) -> i64 {
         util::now_millis()
     }
 }
 
 /// The coordinator's one engine boundary. The commit protocol depends
-/// on `find_handoff_task` being truthful after a crash: it reads the
-/// durable `handoff_tx` marker, not an in-memory cache.
+/// on `find_integration_task` being truthful after a crash: it reads the
+/// durable `integration_tx` marker, not an in-memory cache.
 pub trait EnginePort: Send + Sync {
-    /// Create the engine task for a committed handoff, with the
+    /// Create the engine task for a committed integration, with the
     /// transaction marker written in the same durable store write
     /// that creates the task. A bound decision replaces the intent's
     /// destination and filename and sets whether the task starts paused.
-    fn add_handoff_task(
+    fn add_integration_task(
         &self,
-        intent: &HandoffIntent,
+        intent: &IntegrationIntent,
         tx: &str,
         decision: Option<&UserDecision>,
     ) -> Result<u64>;
     /// The task already carrying this transaction's marker, if any.
-    fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>>;
+    fn find_integration_task(&self, tx: &str) -> Result<Option<u64>>;
 }
 
 /// [`EnginePort`] over the real [`Engine`].
@@ -458,9 +458,9 @@ impl EngineAdapter {
 }
 
 impl EnginePort for EngineAdapter {
-    fn add_handoff_task(
+    fn add_integration_task(
         &self,
-        intent: &HandoffIntent,
+        intent: &IntegrationIntent,
         tx: &str,
         decision: Option<&UserDecision>,
     ) -> Result<u64> {
@@ -478,12 +478,12 @@ impl EnginePort for EngineAdapter {
                 request = request.dest_dir(dir.clone());
             }
         }
-        request = request.handoff_tx(tx.to_string());
+        request = request.integration_tx(tx.to_string());
         self.engine.add(request)
     }
 
-    fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>> {
-        self.engine.task_by_handoff(tx)
+    fn find_integration_task(&self, tx: &str) -> Result<Option<u64>> {
+        self.engine.task_by_integration(tx)
     }
 }
 
@@ -496,7 +496,7 @@ impl EnginePort for EngineAdapter {
 pub struct CoordinatorConfig {
     pub lease: Duration,
     /// Authenticated caller identities the transport may present
-    /// (design handoff §3). Anything else is refused before any
+    /// (design integration §3). Anything else is refused before any
     /// record is read or written.
     pub allowed_callers: Vec<String>,
     /// When set, committing a `Prepared` record without a user decision
@@ -512,10 +512,10 @@ impl std::fmt::Debug for Coordinator {
 }
 
 struct Inner {
-    records: Vec<HandoffRecord>,
-    store: Box<dyn HandoffStore>,
+    records: Vec<IntegrationRecord>,
+    store: Box<dyn IntegrationStore>,
     /// Authenticated caller identities the transport may present
-    /// (design handoff section 3). Lives under this mutex so a
+    /// (design integration section 3). Lives under this mutex so a
     /// running-session register/unregister can replace the list
     /// while the pipe is serving: pairing and check_caller read it
     /// from here, never from a stale snapshot.
@@ -539,7 +539,7 @@ struct Inner {
 pub struct Coordinator {
     inner: Mutex<Inner>,
     engine: Arc<dyn EnginePort>,
-    clock: Arc<dyn HandoffClock>,
+    clock: Arc<dyn IntegrationClock>,
     lease_ms: i64,
     require_decision: bool,
 }
@@ -548,9 +548,9 @@ impl Coordinator {
     /// Load the journal and reconcile any committed-but-unassociated
     /// records left by a crash (freeze §5) before serving.
     pub fn open(
-        mut store: Box<dyn HandoffStore>,
+        mut store: Box<dyn IntegrationStore>,
         engine: Arc<dyn EnginePort>,
-        clock: Arc<dyn HandoffClock>,
+        clock: Arc<dyn IntegrationClock>,
         config: CoordinatorConfig,
     ) -> Result<Coordinator> {
         let records = store.load()?;
@@ -576,24 +576,24 @@ impl Coordinator {
     }
 
     fn check_caller(&self, caller: &str) -> Result<()> {
-        let inner = self.inner.lock().expect("handoff lock poisoned");
+        let inner = self.inner.lock().expect("integration lock poisoned");
         if inner.allowed_callers.iter().any(|c| c == caller) {
             Ok(())
         } else {
             Err(Error::Other(format!(
-                "handoff: unapproved caller {caller:?}"
+                "integration: unapproved caller {caller:?}"
             )))
         }
     }
 
     fn check_tx(tx: &str) -> Result<()> {
         if tx.is_empty() || tx.len() > 128 || tx.chars().any(|c| c.is_control()) {
-            return Err(Error::Other("handoff: invalid transaction id".into()));
+            return Err(Error::Other("integration: invalid transaction id".into()));
         }
         Ok(())
     }
 
-    fn find(records: &[HandoffRecord], caller: &str, tx: &str) -> Option<usize> {
+    fn find(records: &[IntegrationRecord], caller: &str, tx: &str) -> Option<usize> {
         records
             .iter()
             .position(|r| r.caller == caller && r.tx == tx)
@@ -608,7 +608,7 @@ impl Coordinator {
     /// place a record becomes `Expired`, so the session notice set is
     /// updated here and nowhere else.
     fn reconcile_expiry(inner: &mut Inner, idx: usize, now: i64) -> Result<bool> {
-        let due = inner.records[idx].state == HandoffState::Prepared
+        let due = inner.records[idx].state == IntegrationState::Prepared
             && inner.records[idx]
                 .expires_at_ms
                 .map(|expires| now >= expires)
@@ -622,7 +622,7 @@ impl Coordinator {
         );
         {
             let rec = &mut inner.records[idx];
-            rec.state = HandoffState::Expired;
+            rec.state = IntegrationState::Expired;
             rec.transition_at_ms = now;
             rec.outcome = Some("lease expired before commit".to_string());
         }
@@ -637,7 +637,7 @@ impl Coordinator {
     /// successful persist writes the journal.
     fn reconcile_deadlines(&self) {
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let len = inner.records.len();
         for idx in 0..len {
             let _ = Self::reconcile_expiry(&mut inner, idx, now);
@@ -646,7 +646,7 @@ impl Coordinator {
 
     /// Append a recorded Add failure to a recovery detail. The base
     /// sentence stays stable for callers that only match the prefix.
-    fn detail_with_materialize_error(base: &str, rec: &HandoffRecord) -> String {
+    fn detail_with_materialize_error(base: &str, rec: &IntegrationRecord) -> String {
         match rec.materialize_error.as_deref() {
             Some(err) if !err.is_empty() => format!("{base}: {err}"),
             _ => base.to_string(),
@@ -673,7 +673,7 @@ impl Coordinator {
         };
         // Fail closed: a failed lookup keeps the association pending and never
         // reaches Add. Only a proven absence may materialize a new task.
-        let found = match self.engine.find_handoff_task(&tx) {
+        let found = match self.engine.find_integration_task(&tx) {
             Ok(found) => found,
             Err(error) => {
                 let rec = &mut inner.records[idx];
@@ -687,7 +687,7 @@ impl Coordinator {
             None => match intent {
                 Some(intent) => Some(
                     self.engine
-                        .add_handoff_task(&intent, &tx, decision.as_ref()),
+                        .add_integration_task(&intent, &tx, decision.as_ref()),
                 ),
                 None => None,
             },
@@ -719,9 +719,9 @@ impl Coordinator {
     /// exists. Runs at open; a record whose engine is unavailable
     /// stays pending and reports `recovery_required` on query.
     fn recover(&self) {
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         for idx in 0..inner.records.len() {
-            if inner.records[idx].state == HandoffState::Committed
+            if inner.records[idx].state == IntegrationState::Committed
                 && inner.records[idx].association_pending
             {
                 self.materialize(&mut inner, idx);
@@ -737,7 +737,7 @@ impl Coordinator {
     ///
     /// `browser_cancelled` is the extension's attestation that it
     /// already cancelled and erased the browser download. On creation
-    /// it sets the disposition to `CancelledForHandoff`. On an
+    /// it sets the disposition to `CancelledForIntegration`. On an
     /// identical-intent replay of a still-`Prepared` record whose
     /// disposition is still `Unresolved`, a true attestation upgrades
     /// that disposition and persists it. It does not renew the lease.
@@ -745,51 +745,51 @@ impl Coordinator {
         &self,
         caller: &str,
         tx: &str,
-        mut intent: HandoffIntent,
+        mut intent: IntegrationIntent,
         browser_cancelled: bool,
-    ) -> Result<HandoffReply> {
+    ) -> Result<IntegrationReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         intent.validate_and_normalize()?;
         let fingerprint = intent.fingerprint();
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         if let Some(idx) = Self::find(&inner.records, caller, tx) {
             Self::reconcile_expiry(&mut inner, idx, now)?;
             let rec = &inner.records[idx];
             if rec.intent.is_none() {
-                return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
                     .with_detail("an abort tombstone already holds this key"));
             }
             if rec.fingerprint.as_deref() != Some(fingerprint.as_str()) {
-                return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
                     .with_detail("same key, different intent"));
             }
-            // A late attestation can still be bound while the handoff
+            // A late attestation can still be bound while the integration
             // is prepared and the disposition was never established.
             // Any other state keeps the disposition already recorded.
             if browser_cancelled
-                && inner.records[idx].state == HandoffState::Prepared
+                && inner.records[idx].state == IntegrationState::Prepared
                 && inner.records[idx].disposition == BrowserDisposition::Unresolved
             {
-                inner.records[idx].disposition = BrowserDisposition::CancelledForHandoff;
+                inner.records[idx].disposition = BrowserDisposition::CancelledForIntegration;
                 Self::persist(&mut inner)?;
             }
             let rec = &inner.records[idx];
-            return Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec));
+            return Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec));
         }
         let expires_at_ms = now.saturating_add(self.lease_ms);
-        let rec = HandoffRecord {
+        let rec = IntegrationRecord {
             tx: tx.to_string(),
             caller: caller.to_string(),
             intent: Some(intent),
             fingerprint: Some(fingerprint),
-            state: HandoffState::Prepared,
+            state: IntegrationState::Prepared,
             created_at_ms: now,
             expires_at_ms: Some(expires_at_ms),
             transition_at_ms: now,
             disposition: if browser_cancelled {
-                BrowserDisposition::CancelledForHandoff
+                BrowserDisposition::CancelledForIntegration
             } else {
                 BrowserDisposition::Unresolved
             },
@@ -802,14 +802,14 @@ impl Coordinator {
         inner.records.push(rec);
         Self::persist(&mut inner)?;
         let rec = inner.records.last().expect("just pushed");
-        Ok(HandoffReply::of_record(HandoffStatus::Prepared, rec))
+        Ok(IntegrationReply::of_record(IntegrationStatus::Prepared, rec))
     }
 
     /// Freeze §3 `commit`, amended in 0.3.0: the commitment is persisted
     /// (and fsynced by the store) before the engine is touched and
     /// before success is reported. A supplied [`UserDecision`] is
     /// validated and bound in that same write. Materialization then
-    /// follows the marker protocol in the design handoff §4, so a crash
+    /// follows the marker protocol in the design integration §4, so a crash
     /// anywhere in this operation converges to exactly one associated
     /// task.
     ///
@@ -823,31 +823,31 @@ impl Coordinator {
         tx: &str,
         browser_cancelled: bool,
         decision: Option<UserDecision>,
-    ) -> Result<HandoffReply> {
+    ) -> Result<IntegrationReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let idx = match Self::find(&inner.records, caller, tx) {
             Some(idx) => idx,
-            None => return Ok(HandoffReply::bare(HandoffStatus::NotFound, tx)),
+            None => return Ok(IntegrationReply::bare(IntegrationStatus::NotFound, tx)),
         };
         Self::reconcile_expiry(&mut inner, idx, now)?;
         match inner.records[idx].state {
-            HandoffState::Aborted => {
+            IntegrationState::Aborted => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
-                    .with_detail("commit against an aborted handoff"))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                    .with_detail("commit against an aborted integration"))
             }
-            HandoffState::Discarded => {
+            IntegrationState::Discarded => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
-                    .with_detail("commit against a discarded handoff"))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                    .with_detail("commit against a discarded integration"))
             }
-            HandoffState::Expired => {
+            IntegrationState::Expired => {
                 let rec = &inner.records[idx];
                 Ok(
-                    HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                    IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
                         Self::detail_with_materialize_error(
                             "lease expired before commit; no automatic start",
                             rec,
@@ -855,13 +855,13 @@ impl Coordinator {
                     ),
                 )
             }
-            HandoffState::Committed => {
+            IntegrationState::Committed => {
                 if let Some(mut supplied) = decision {
                     let matches = supplied.validate_and_normalize().is_ok()
                         && inner.records[idx].decision.as_ref() == Some(&supplied);
                     if !matches {
                         let rec = &inner.records[idx];
-                        return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                        return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
                             .with_detail(
                                 "commit replay decision differs from the bound decision",
                             ));
@@ -873,7 +873,7 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 if rec.association_pending {
                     Ok(
-                        HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                        IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
                             Self::detail_with_materialize_error(
                                 "commitment durable; association pending",
                                 rec,
@@ -881,47 +881,47 @@ impl Coordinator {
                         ),
                     )
                 } else {
-                    Ok(HandoffReply::of_record(HandoffStatus::Committed, rec))
+                    Ok(IntegrationReply::of_record(IntegrationStatus::Committed, rec))
                 }
             }
-            HandoffState::Prepared => {
+            IntegrationState::Prepared => {
                 // Dialog mode does not treat the commit flag as proof.
                 // The disposition has to have been attested at prepare.
                 if self.require_decision
-                    && inner.records[idx].disposition != BrowserDisposition::CancelledForHandoff
+                    && inner.records[idx].disposition != BrowserDisposition::CancelledForIntegration
                 {
                     let rec = &inner.records[idx];
                     return Ok(
-                        HandoffReply::of_record(HandoffStatus::Conflict, rec).with_detail(
+                        IntegrationReply::of_record(IntegrationStatus::Conflict, rec).with_detail(
                             "commit requires a prepare-time browser-cancelled attestation",
                         ),
                     );
                 }
                 if !browser_cancelled {
                     let rec = &inner.records[idx];
-                    return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                    return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
                         .with_detail("commit requires the browser-cancelled confirmation"));
                 }
                 let bound = match decision {
                     Some(mut decision) => {
                         if let Err(err) = decision.validate_and_normalize() {
                             let rec = &inner.records[idx];
-                            return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                            return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
                                 .with_detail(err.to_string()));
                         }
                         Some(decision)
                     }
                     None if self.require_decision => {
                         let rec = &inner.records[idx];
-                        return Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
+                        return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
                             .with_detail("commit requires a user decision"));
                     }
                     None => None,
                 };
                 {
                     let rec = &mut inner.records[idx];
-                    rec.state = HandoffState::Committed;
-                    rec.disposition = BrowserDisposition::CancelledForHandoff;
+                    rec.state = IntegrationState::Committed;
+                    rec.disposition = BrowserDisposition::CancelledForIntegration;
                     rec.decision = bound;
                     rec.association_pending = true;
                     rec.transition_at_ms = now;
@@ -934,7 +934,7 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 if rec.association_pending {
                     Ok(
-                        HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                        IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
                             Self::detail_with_materialize_error(
                                 "commitment durable; association pending",
                                 rec,
@@ -942,7 +942,7 @@ impl Coordinator {
                         ),
                     )
                 } else {
-                    Ok(HandoffReply::of_record(HandoffStatus::Committed, rec))
+                    Ok(IntegrationReply::of_record(IntegrationStatus::Committed, rec))
                 }
             }
         }
@@ -953,20 +953,20 @@ impl Coordinator {
     /// anything weaker retains the recovery intent. Aborting an
     /// unknown key writes the tombstone that blocks a delayed
     /// `prepare` from resurrecting the transaction.
-    pub fn abort(&self, caller: &str, tx: &str, browser_retains: bool) -> Result<HandoffReply> {
+    pub fn abort(&self, caller: &str, tx: &str, browser_retains: bool) -> Result<IntegrationReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let idx = match Self::find(&inner.records, caller, tx) {
             Some(idx) => idx,
             None => {
-                let rec = HandoffRecord {
+                let rec = IntegrationRecord {
                     tx: tx.to_string(),
                     caller: caller.to_string(),
                     intent: None,
                     fingerprint: None,
-                    state: HandoffState::Aborted,
+                    state: IntegrationState::Aborted,
                     created_at_ms: now,
                     expires_at_ms: None,
                     transition_at_ms: now,
@@ -984,28 +984,28 @@ impl Coordinator {
                 inner.records.push(rec);
                 Self::persist(&mut inner)?;
                 let rec = inner.records.last().expect("just pushed");
-                return Ok(HandoffReply::of_record(HandoffStatus::Aborted, rec));
+                return Ok(IntegrationReply::of_record(IntegrationStatus::Aborted, rec));
             }
         };
         Self::reconcile_expiry(&mut inner, idx, now)?;
         match inner.records[idx].state {
-            HandoffState::Committed => {
+            IntegrationState::Committed => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Committed, rec)
+                Ok(IntegrationReply::of_record(IntegrationStatus::Committed, rec)
                     .with_detail("abort after commit has no effect on the task"))
             }
-            HandoffState::Aborted => {
+            IntegrationState::Aborted => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Aborted, rec))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Aborted, rec))
             }
-            HandoffState::Discarded => {
+            IntegrationState::Discarded => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Discarded, rec))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Discarded, rec))
             }
-            HandoffState::Prepared | HandoffState::Expired => {
+            IntegrationState::Prepared | IntegrationState::Expired => {
                 if !browser_retains {
                     let rec = &inner.records[idx];
-                    return Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec)
+                    return Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec)
                         .with_detail(
                             "recovery intent retained: abort requires the \
                          browser-retains-download confirmation",
@@ -1013,59 +1013,59 @@ impl Coordinator {
                 }
                 {
                     let rec = &mut inner.records[idx];
-                    rec.state = HandoffState::Aborted;
+                    rec.state = IntegrationState::Aborted;
                     rec.disposition = BrowserDisposition::Retained;
                     rec.transition_at_ms = now;
                     rec.outcome = Some("browser retained the download".to_string());
                 }
                 Self::persist(&mut inner)?;
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Aborted, rec))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Aborted, rec))
             }
         }
     }
 
-    /// Dialog Cancel (0.3.0): drop a still-prepared handoff. The
+    /// Dialog Cancel (0.3.0): drop a still-prepared integration. The
     /// transition is persisted with the same commitment write as
     /// `commit` before success is reported. Only `Prepared` (after
     /// expiry reconciliation) may discard. A replay of `Discarded`
     /// returns the recorded outcome. `Committed` conflicts with no
     /// mutation. `Aborted` and `Expired` answer that state.
     /// `abort` stays the browser-retains path and is not used here.
-    pub fn discard(&self, caller: &str, tx: &str) -> Result<HandoffReply> {
+    pub fn discard(&self, caller: &str, tx: &str) -> Result<IntegrationReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let idx = match Self::find(&inner.records, caller, tx) {
             Some(idx) => idx,
-            None => return Ok(HandoffReply::bare(HandoffStatus::NotFound, tx)),
+            None => return Ok(IntegrationReply::bare(IntegrationStatus::NotFound, tx)),
         };
         Self::reconcile_expiry(&mut inner, idx, now)?;
         match inner.records[idx].state {
-            HandoffState::Prepared => {
+            IntegrationState::Prepared => {
                 {
                     let rec = &mut inner.records[idx];
-                    rec.state = HandoffState::Discarded;
+                    rec.state = IntegrationState::Discarded;
                     rec.transition_at_ms = now;
                     rec.outcome = Some("discarded before commit".to_string());
                 }
                 Self::persist(&mut inner)?;
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Discarded, rec))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Discarded, rec))
             }
-            HandoffState::Discarded => {
+            IntegrationState::Discarded => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Discarded, rec))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Discarded, rec))
             }
-            HandoffState::Committed => {
+            IntegrationState::Committed => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::Conflict, rec)
-                    .with_detail("discard against a committed handoff"))
+                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                    .with_detail("discard against a committed integration"))
             }
-            HandoffState::Aborted | HandoffState::Expired => {
+            IntegrationState::Aborted | IntegrationState::Expired => {
                 let rec = &inner.records[idx];
-                Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
+                Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec))
             }
         }
     }
@@ -1073,20 +1073,20 @@ impl Coordinator {
     /// Freeze §3 `query`: read-only. Never creates, starts, or renews;
     /// expiry is materialized before the read so the answer is the
     /// authoritative current state, not a cached one.
-    pub fn query(&self, caller: &str, tx: &str) -> Result<HandoffReply> {
+    pub fn query(&self, caller: &str, tx: &str) -> Result<IntegrationReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let idx = match Self::find(&inner.records, caller, tx) {
             Some(idx) => idx,
-            None => return Ok(HandoffReply::bare(HandoffStatus::NotFound, tx)),
+            None => return Ok(IntegrationReply::bare(IntegrationStatus::NotFound, tx)),
         };
         Self::reconcile_expiry(&mut inner, idx, now)?;
         let rec = &inner.records[idx];
         if rec.association_pending {
             return Ok(
-                HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
                     Self::detail_with_materialize_error(
                         "commitment durable; association pending",
                         rec,
@@ -1094,26 +1094,26 @@ impl Coordinator {
                 ),
             );
         }
-        Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
+        Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec))
     }
 
-    /// Re-run materialization for a committed handoff whose engine
+    /// Re-run materialization for a committed integration whose engine
     /// association has not landed. Answers like `query`: `Committed`
     /// with `task_ref` once the association is recorded, or
     /// `RecoveryRequired` carrying the recorded Add error while it is
     /// still pending. Any other state is reported as it stands. This
     /// does not renew a lease.
-    pub fn retry_materialize(&self, caller: &str, tx: &str) -> Result<HandoffReply> {
+    pub fn retry_materialize(&self, caller: &str, tx: &str) -> Result<IntegrationReply> {
         self.check_caller(caller)?;
         Self::check_tx(tx)?;
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let idx = match Self::find(&inner.records, caller, tx) {
             Some(idx) => idx,
-            None => return Ok(HandoffReply::bare(HandoffStatus::NotFound, tx)),
+            None => return Ok(IntegrationReply::bare(IntegrationStatus::NotFound, tx)),
         };
         Self::reconcile_expiry(&mut inner, idx, now)?;
-        if inner.records[idx].state == HandoffState::Committed
+        if inner.records[idx].state == IntegrationState::Committed
             && inner.records[idx].association_pending
         {
             self.materialize(&mut inner, idx);
@@ -1121,7 +1121,7 @@ impl Coordinator {
         let rec = &inner.records[idx];
         if rec.association_pending {
             return Ok(
-                HandoffReply::of_record(HandoffStatus::RecoveryRequired, rec).with_detail(
+                IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
                     Self::detail_with_materialize_error(
                         "commitment durable; association pending",
                         rec,
@@ -1129,10 +1129,10 @@ impl Coordinator {
                 ),
             );
         }
-        Ok(HandoffReply::of_record(HandoffStatus::of(rec.state), rec))
+        Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec))
     }
 
-    /// Live prepared handoffs for `caller`, plus records that expired
+    /// Live prepared integrations for `caller`, plus records that expired
     /// during this coordinator's lifetime (including the open-time
     /// pass). Records that were already expired in the journal at load
     /// are not notices. Read-only for the caller: deadlines are
@@ -1141,7 +1141,7 @@ impl Coordinator {
     pub fn discovery(&self, caller: &str) -> Result<Vec<DiscoveryEntry>> {
         self.check_caller(caller)?;
         let now = self.clock.now_ms();
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         let len = inner.records.len();
         for idx in 0..len {
             Self::reconcile_expiry(&mut inner, idx, now)?;
@@ -1154,8 +1154,8 @@ impl Coordinator {
             let noticed = inner
                 .expiry_notices
                 .contains(&(rec.caller.clone(), rec.tx.clone()));
-            let expired_notice = noticed && rec.state == HandoffState::Expired;
-            if rec.state != HandoffState::Prepared && !expired_notice {
+            let expired_notice = noticed && rec.state == IntegrationState::Expired;
+            if rec.state != IntegrationState::Prepared && !expired_notice {
                 continue;
             }
             entries.push(DiscoveryEntry {
@@ -1182,7 +1182,7 @@ impl Coordinator {
 pub struct DiscoveryEntry {
     pub caller: String,
     pub tx: String,
-    pub intent: Option<HandoffIntent>,
+    pub intent: Option<IntegrationIntent>,
     pub created_at_ms: i64,
     pub expires_at_ms: Option<i64>,
     pub expired: bool,
@@ -1193,7 +1193,7 @@ impl Coordinator {
     /// transport checks this during the pairing handshake; a request
     /// payload never carries a caller (freeze section 6).
     pub fn caller_allowed(&self, caller: &str) -> bool {
-        let inner = self.inner.lock().expect("handoff lock poisoned");
+        let inner = self.inner.lock().expect("integration lock poisoned");
         inner.allowed_callers.iter().any(|c| c == caller)
     }
 
@@ -1204,15 +1204,15 @@ impl Coordinator {
     /// no longer listed. The list is the durable callers.json
     /// content, so a coordinator restart restores the same set.
     pub fn set_allowed_callers(&self, callers: Vec<String>) {
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         inner.allowed_callers = callers;
     }
 
     /// Record the extension version a paired caller reported on the wire.
     /// Presentation state only: no record, journal write, or task effect.
     pub fn note_ext_version(&self, caller: &str, version: &str) {
-        tracing::debug!(caller, version, "handoff: extension version reported");
-        let mut inner = self.inner.lock().expect("handoff lock poisoned");
+        tracing::debug!(caller, version, "integration: extension version reported");
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
         inner.ext_versions.insert(caller.to_string(), version.to_string());
     }
 
@@ -1220,7 +1220,7 @@ impl Coordinator {
     /// extension that paired but never reported (the shipped 0.5.1 build)
     /// has no entry.
     pub fn reported_ext_version(&self, caller: &str) -> Option<String> {
-        let inner = self.inner.lock().expect("handoff lock poisoned");
+        let inner = self.inner.lock().expect("integration lock poisoned");
         inner.ext_versions.get(caller).cloned()
     }
 
@@ -1232,7 +1232,7 @@ impl Coordinator {
     /// list. Presentation only; this never mutates a record, never
     /// starts a task, and never renews a deadline.
     pub fn recovery_entries(&self) -> Vec<RecoveryEntry> {
-        let inner = self.inner.lock().expect("handoff lock poisoned");
+        let inner = self.inner.lock().expect("integration lock poisoned");
         inner
             .records
             .iter()
@@ -1244,7 +1244,7 @@ impl Coordinator {
 
 /// One recovery-row presentation record (see
 /// [`Coordinator::recovery_entries`]). A flattened, read-only view of a
-/// handoff record — deliberately NOT an engine task: it carries no
+/// integration record — deliberately NOT an engine task: it carries no
 /// task state and no engine ID, because association has not landed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveryEntry {
@@ -1260,7 +1260,7 @@ pub struct RecoveryEntry {
 }
 
 impl RecoveryEntry {
-    fn of_record(rec: &HandoffRecord) -> RecoveryEntry {
+    fn of_record(rec: &IntegrationRecord) -> RecoveryEntry {
         RecoveryEntry {
             tx: rec.tx.clone(),
             caller: rec.caller.clone(),
@@ -1301,7 +1301,7 @@ pub fn generate_pairing_secret() -> String {
     out
 }
 
-/// Read the registered caller list (`<data>/handoff/callers.json`, written
+/// Read the registered caller list (`<data>/integration/callers.json`, written
 /// by `UDM-host --register`) - the coordinator's allow-list source. A
 /// missing or malformed file means no callers.
 pub fn read_callers(paths: &crate::Paths) -> Vec<String> {
@@ -1386,10 +1386,10 @@ pub fn repoint_manifest(
     let text =
         std::fs::read_to_string(&manifest_path).map_err(|e| Error::io(manifest_path.clone(), e))?;
     let mut value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| Error::Other(format!("handoff: manifest unreadable: {e}")))?;
+        .map_err(|e| Error::Other(format!("integration: manifest unreadable: {e}")))?;
     value["path"] = serde_json::Value::String(exe_path.to_string_lossy().to_string());
     let out = serde_json::to_string_pretty(&value)
-        .map_err(|e| Error::Other(format!("handoff: manifest encode failed: {e}")))?;
+        .map_err(|e| Error::Other(format!("integration: manifest encode failed: {e}")))?;
     std::fs::write(&manifest_path, out).map_err(|e| Error::io(manifest_path.clone(), e))?;
     Ok(manifest_path)
 }
@@ -1399,7 +1399,7 @@ pub fn repoint_manifest(
 /// unreadable, or the wrong shape) and the extension id is known.
 /// Same JSON the host writes at `--register`: Chrome gates on
 /// `allowed_origins`, every other browser on `allowed_extensions`.
-/// Creates the handoff directory.
+/// Creates the integration directory.
 pub fn write_host_manifest(
     paths: &crate::Paths,
     browser: &str,
@@ -1413,7 +1413,7 @@ pub fn write_host_manifest(
         .join(format!("host-manifest-{browser}.json"));
     let mut value = serde_json::json!({
         "name": host_name,
-        "description": "UDM browser handoff host",
+        "description": "UDM browser integration host",
         "path": exe_path.to_string_lossy(),
         "type": "stdio",
     });
@@ -1426,7 +1426,7 @@ pub fn write_host_manifest(
         std::fs::create_dir_all(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
     }
     let out = serde_json::to_string_pretty(&value)
-        .map_err(|e| Error::Other(format!("handoff: manifest encode failed: {e}")))?;
+        .map_err(|e| Error::Other(format!("integration: manifest encode failed: {e}")))?;
     std::fs::write(&manifest_path, out).map_err(|e| Error::io(manifest_path.clone(), e))?;
     Ok(manifest_path)
 }

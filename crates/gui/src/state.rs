@@ -17,7 +17,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 use usagi::category::{classify, CategoryRule};
 use usagi::config::{ConflictPolicy, Settings, TransportPref};
 use usagi::engine::{AddRequest, Engine, Event, TaskSnapshot};
-use usagi::handoff::{Coordinator, DiscoveryEntry, RecoveryEntry};
+use usagi::integration::{Coordinator, DiscoveryEntry, RecoveryEntry};
 use usagi::hash::ExpectedHash;
 use usagi::store::records::TaskState;
 use usagi::store::UiPreferences;
@@ -33,7 +33,7 @@ use crate::{
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
-/// Expired-handoff discovery is read on this cadence, not on every 150 ms tick.
+/// Expired-integration discovery is read on this cadence, not on every 150 ms tick.
 const NOTICE_POLL: Duration = Duration::from_secs(1);
 
 /// Sidebar status axis. Finished is the existing completed value.
@@ -47,8 +47,8 @@ const LIBRARY_UNFINISHED: i32 = 4;
 /// Virtual bucket for an empty filename or a `classify` result of `None`.
 const OTHER_CATEGORY: &str = "other";
 
-const EXPIRED_HANDOFF_TEXT: &str =
-    "A browser handoff expired before it was confirmed. The file was not downloaded.";
+const EXPIRED_INTEGRATION_TEXT: &str =
+    "A browser integration expired before it was confirmed. The file was not downloaded.";
 
 /// Row-key separator. Transaction ids cannot contain control characters.
 const NOTICE_SEP: char = '\u{1e}';
@@ -88,7 +88,7 @@ impl CategoryCache {
     }
 }
 
-/// One expired handoff the All view may show. Not an engine task.
+/// One expired integration the All view may show. Not an engine task.
 #[derive(Clone)]
 struct ExpiredNotice {
     caller: String,
@@ -147,13 +147,13 @@ pub struct Gui {
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
     pub auto_open_seen: RefCell<BTreeSet<u64>>,
     pub popup_anchor: RefCell<Option<crate::tray::ClickAnchor>>,
-    /// G5-closing: the live handoff coordinator, when one is serving.
-    /// Recovery rows stay read-only. The handoff dialog commits and
+    /// G5-closing: the live integration coordinator, when one is serving.
+    /// Recovery rows stay read-only. The integration dialog commits and
     /// discards through this same instance, and it does not hold the
     /// coordinator lock while the user or a probe is waiting.
-    pub handoff: RefCell<Option<Arc<Coordinator>>>,
+    pub integration: RefCell<Option<Arc<Coordinator>>>,
     /// Dialog queue and the independent confirmation window.
-    pub handoff_ui: RefCell<crate::handoff_dialog::DialogSession>,
+    pub integration_ui: RefCell<crate::integration_dialog::DialogSession>,
     /// Per-download detail windows. Session only: closing one does not
     /// cancel the task, and a restart does not reopen them.
     pub detail: RefCell<crate::detail_window::DetailSession>,
@@ -215,7 +215,7 @@ pub struct Gui {
     category_rules: Rc<VecModel<CategoryRuleRow>>,
     /// Filename → category id. Cleared when the effective rules change.
     category_cache: RefCell<CategoryCache>,
-    /// Session dismissals of expired-handoff notices, keyed by (caller, tx).
+    /// Session dismissals of expired-integration notices, keyed by (caller, tx).
     /// In memory only: a restart shows the notice again.
     notice_dismissed: RefCell<BTreeSet<(String, String)>>,
     notice_cache: RefCell<Vec<ExpiredNotice>>,
@@ -313,7 +313,7 @@ impl UpdateSchedule {
 pub fn setup(
     ui: &AppWindow,
     engine: Arc<Engine>,
-    handoff: Option<Arc<Coordinator>>,
+    integration: Option<Arc<Coordinator>>,
     start_hidden: bool,
     startup_notice: Option<String>,
     update_layout: Option<InstallLayout>,
@@ -366,8 +366,8 @@ pub fn setup(
                 .collect(),
         ),
         popup_anchor: RefCell::new(None),
-        handoff: RefCell::new(handoff),
-        handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
+        integration: RefCell::new(integration),
+        integration_ui: RefCell::new(crate::integration_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
@@ -1184,7 +1184,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
 }
 
 /// Native raise for a window this process already owns. winit's
-/// `focus_window` is the same call the handoff dialog uses (Alt +
+/// `focus_window` is the same call the integration dialog uses (Alt +
 /// SetForegroundWindow inside winit). No second activation hack.
 fn focus_native_window(window: &slint::Window) {
     use slint::winit_030::WinitWindowAccessor;
@@ -1924,12 +1924,12 @@ fn poll_expired_notices(g: &Gui) {
         return;
     }
     *g.notice_polled_at.borrow_mut() = Instant::now();
-    let coordinator = g.handoff.borrow().clone();
+    let coordinator = g.integration.borrow().clone();
     let Some(coordinator) = coordinator else {
         g.notice_cache.borrow_mut().clear();
         return;
     };
-    let callers = usagi::handoff::read_callers(&g.paths);
+    let callers = usagi::integration::read_callers(&g.paths);
     let dismissed = g.notice_dismissed.borrow().clone();
     let mut found = Vec::new();
     let mut all = Vec::new();
@@ -1942,12 +1942,12 @@ fn poll_expired_notices(g: &Gui) {
             }
             Err(error) => {
                 failed.insert(caller.clone());
-                tracing::debug!(%caller, %error, "handoff discovery skipped");
+                tracing::debug!(%caller, %error, "integration discovery skipped");
             }
         }
     }
     *g.notice_cache.borrow_mut() = found;
-    crate::handoff_dialog::note_discovery(g, &all, &failed);
+    crate::integration_dialog::note_discovery(g, &all, &failed);
 }
 
 fn dismiss_expired_notice(g: &Gui, caller: &str, tx: &str) {
@@ -2175,14 +2175,14 @@ fn refresh(g: &Rc<Gui>) {
         .iter()
         .map(|s| row_from(s, ui.get_language_index() == 1, selected.contains(&s.id)))
         .collect();
-    // G5-closing (owner decision 2026-11-09): durable handoff commitments
+    // G5-closing (owner decision 2026-11-09): durable integration commitments
     // whose engine association never landed are rendered as read-only
     // recovery rows in the All view. They are coordinator records, not
     // engine tasks: no id, no actions - every row handler resolves keys
     // through parse_key, which rejects the recovery: keys, so clicks on
     // them are inert. The text filter applies to them like any row.
     if library == 0 {
-        if let Some(coordinator) = g.handoff.borrow().as_ref() {
+        if let Some(coordinator) = g.integration.borrow().as_ref() {
             let vietnamese = ui.get_language_index() == 1;
             for entry in coordinator.recovery_entries() {
                 let row = recovery_row(&entry, vietnamese);
@@ -2195,12 +2195,12 @@ fn refresh(g: &Rc<Gui>) {
             }
         }
     }
-    // Expired handoffs from this GUI session (or still Prepared at startup
+    // Expired integrations from this GUI session (or still Prepared at startup
     // and now expired). Same family as recovery rows: not engine tasks, no
     // actions, never counted. They stay in All on both axes; a category or
     // a status selection hides them. Dismissals are in-memory for the session.
     poll_expired_notices(g);
-    crate::handoff_dialog::tick(g);
+    crate::integration_dialog::tick(g);
     if notices_in_view(library, &category) {
         let vietnamese = ui.get_language_index() == 1;
         let cached = g.notice_cache.borrow().clone();
@@ -2845,7 +2845,7 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
     }
 }
 
-/// A read-only recovery row for one lost-commit handoff record (see
+/// A read-only recovery row for one lost-commit integration record (see
 /// the refresh site). `state` uses the wire vocabulary
 /// (recovery-required); the label goes through the I18n translator like
 /// every state label. Size shows the browser's hint when one exists.
@@ -2862,8 +2862,8 @@ fn recovery_row(e: &RecoveryEntry, _vietnamese: bool) -> TaskRow {
         })
         .unwrap_or_else(|| url.clone());
     let detail = match &e.outcome {
-        Some(o) => format!("Browser handoff needs recovery ({o})"),
-        None => "Browser handoff needs recovery".to_string(),
+        Some(o) => format!("Browser integration needs recovery ({o})"),
+        None => "Browser integration needs recovery".to_string(),
     };
     TaskRow {
         id: -1.0,
@@ -2900,14 +2900,14 @@ fn recovery_row(e: &RecoveryEntry, _vietnamese: bool) -> TaskRow {
     }
 }
 
-/// Read-only expired-handoff notice. The sentence is the English i18n key
+/// Read-only expired-integration notice. The sentence is the English i18n key
 /// in `state_label` (the row translates it) and already translated in the
 /// meta line. No task actions: every `can_*` flag stays false.
 fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
     let message = if vietnamese {
-        crate::i18n::vi(EXPIRED_HANDOFF_TEXT).to_string()
+        crate::i18n::vi(EXPIRED_INTEGRATION_TEXT).to_string()
     } else {
-        EXPIRED_HANDOFF_TEXT.to_string()
+        EXPIRED_INTEGRATION_TEXT.to_string()
     };
     let name = if notice.filename.is_empty() {
         message.clone()
@@ -2920,8 +2920,8 @@ fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
         selected: false,
         name: SharedString::from(name.clone()),
         url: SharedString::from(notice.url.clone()),
-        state: SharedString::from("expired-handoff"),
-        state_label: SharedString::from(EXPIRED_HANDOFF_TEXT),
+        state: SharedString::from("expired-integration"),
+        state_label: SharedString::from(EXPIRED_INTEGRATION_TEXT),
         received_text: SharedString::from(""),
         total_text: SharedString::from(match notice.size_hint {
             Some(size) => util::human_bytes(size as f64),
@@ -3019,7 +3019,7 @@ fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
 
 fn submit_add(g: &Rc<Gui>) {
     // Manual Add Download does not open a detail window. The only opener
-    // is the handoff dialog's Download action (`DetailSource::HandoffDownload`).
+    // is the integration dialog's Download action (`DetailSource::IntegrationDownload`).
     let Some(ui) = g.ui.upgrade() else { return };
     let urls = ui.get_add_urls().to_string();
     if !urls
@@ -3357,18 +3357,18 @@ fn save_category_edit(g: &Rc<Gui>) {
     let mut settings = g.engine.settings();
     let rules = settings.category_rules();
     let edit = if is_new {
-        crate::handoff_dialog::CategoryEdit::New {
+        crate::integration_dialog::CategoryEdit::New {
             folder: &folder,
             suffixes: &suffixes,
         }
     } else {
-        crate::handoff_dialog::CategoryEdit::Edit {
+        crate::integration_dialog::CategoryEdit::Edit {
             id: &id,
             folder: &folder,
             suffixes: &suffixes,
         }
     };
-    let next = match crate::handoff_dialog::apply_category_edit(&rules, edit) {
+    let next = match crate::integration_dialog::apply_category_edit(&rules, edit) {
         Ok(next) => next,
         Err(error) => {
             ui.set_set_category_edit_error(SharedString::from(error));
@@ -3394,9 +3394,9 @@ fn remove_category(g: &Rc<Gui>, id: &str) {
     let Some(ui) = g.ui.upgrade() else { return };
     let mut settings = g.engine.settings();
     let rules = settings.category_rules();
-    let next = match crate::handoff_dialog::apply_category_edit(
+    let next = match crate::integration_dialog::apply_category_edit(
         &rules,
-        crate::handoff_dialog::CategoryEdit::Remove { id },
+        crate::integration_dialog::CategoryEdit::Remove { id },
     ) {
         Ok(next) => next,
         Err(error) => {
@@ -3645,7 +3645,7 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                 ui.set_set_firefox_broken(state.broken);
                 // The paired caller may carry either the family token
                 // or the legacy brand token.
-                let reported = g.handoff.borrow().as_ref().and_then(|c| {
+                let reported = g.integration.borrow().as_ref().and_then(|c| {
                     crate::browser::alias_tokens(crate::browser::Family::Gecko)
                         .iter()
                         .filter_map(|token| {
@@ -3660,7 +3660,7 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                     .paths
                     .exe_dir
                     .as_deref()
-                    .and_then(usagi::handoff::bundled_extension_version);
+                    .and_then(usagi::integration::bundled_extension_version);
                 let freshness = crate::browser::extension_freshness(
                     reported.as_deref(),
                     bundled.as_deref(),
@@ -3705,7 +3705,7 @@ fn open_firefox_extension_update(g: &Rc<Gui>) {
         toast(g, "cannot locate the install directory".into(), true);
         return;
     };
-    let Some(version) = usagi::handoff::bundled_extension_version(&exe_dir) else {
+    let Some(version) = usagi::integration::bundled_extension_version(&exe_dir) else {
         toast(g, "cannot read the bundled extension version".into(), true);
         return;
     };
@@ -3851,17 +3851,17 @@ fn poll_browser_toggle(g: &Rc<Gui>) {
 /// stored null lease stays fully inert: the key is written, the pipe
 /// does not start, and the row promises no live connection.
 fn apply_browser_session_effect(g: &Rc<Gui>) {
-    let lease = match g.engine.settings().handoff_lease_secs {
+    let lease = match g.engine.settings().integration_lease_secs {
         Some(n) if n > 0 => n,
         _ => return,
     };
     let _ = lease;
-    if g.handoff.borrow().is_none() {
-        if let Some(coordinator) = crate::handoff_boot::start(&g.paths, g.engine.clone()) {
-            *g.handoff.borrow_mut() = Some(coordinator);
+    if g.integration.borrow().is_none() {
+        if let Some(coordinator) = crate::integration_boot::start(&g.paths, g.engine.clone()) {
+            *g.integration.borrow_mut() = Some(coordinator);
         }
-    } else if let Some(coordinator) = g.handoff.borrow().as_ref() {
-        let callers = usagi::handoff::read_callers(&g.paths);
+    } else if let Some(coordinator) = g.integration.borrow().as_ref() {
+        let callers = usagi::integration::read_callers(&g.paths);
         coordinator.set_allowed_callers(callers);
     }
 }
@@ -4635,11 +4635,11 @@ pub(crate) mod test_platform {
     }
 }
 
-/// A `Gui` with no main window, for handoff tests. The dialog builds
+/// A `Gui` with no main window, for integration tests. The dialog builds
 /// its own component. No tray and no registry calls.
 #[cfg(test)]
-pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>>) -> Rc<Gui> {
-    gui_for_test_with_ui(engine, handoff, Weak::default())
+pub(crate) fn gui_for_test(engine: Arc<Engine>, integration: Option<Arc<Coordinator>>) -> Rc<Gui> {
+    gui_for_test_with_ui(engine, integration, Weak::default())
 }
 
 /// A `Gui` bound to a real window, for render/integration tests that drive
@@ -4647,7 +4647,7 @@ pub(crate) fn gui_for_test(engine: Arc<Engine>, handoff: Option<Arc<Coordinator>
 #[cfg(test)]
 pub(crate) fn gui_for_test_with_ui(
     engine: Arc<Engine>,
-    handoff: Option<Arc<Coordinator>>,
+    integration: Option<Arc<Coordinator>>,
     ui: Weak<AppWindow>,
 ) -> Rc<Gui> {
     let tasks = Rc::new(VecModel::<TaskRow>::default());
@@ -4683,8 +4683,8 @@ pub(crate) fn gui_for_test_with_ui(
                 .collect(),
         ),
         popup_anchor: RefCell::new(None),
-        handoff: RefCell::new(handoff),
-        handoff_ui: RefCell::new(crate::handoff_dialog::DialogSession::default()),
+        integration: RefCell::new(integration),
+        integration_ui: RefCell::new(crate::integration_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
@@ -5984,11 +5984,11 @@ mod a1_render_tests {
 
         let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
         let coordinator = Arc::new(
-            usagi::handoff::Coordinator::open(
-                Box::new(usagi::handoff::MemoryStore::new()),
-                Arc::new(usagi::handoff::EngineAdapter::new(f.engine.clone())),
-                Arc::new(usagi::handoff::SystemClock),
-                usagi::handoff::CoordinatorConfig {
+            usagi::integration::Coordinator::open(
+                Box::new(usagi::integration::MemoryStore::new()),
+                Arc::new(usagi::integration::EngineAdapter::new(f.engine.clone())),
+                Arc::new(usagi::integration::SystemClock),
+                usagi::integration::CoordinatorConfig {
                     lease: Duration::from_secs(60),
                     allowed_callers: vec![caller.clone()],
                     require_decision: false,
@@ -5996,7 +5996,7 @@ mod a1_render_tests {
             )
             .unwrap(),
         );
-        *g.handoff.borrow_mut() = Some(coordinator.clone());
+        *g.integration.borrow_mut() = Some(coordinator.clone());
 
         // No report and no journal row: unknown, not outdated.
         refresh_browser_rows(g);
@@ -6323,19 +6323,19 @@ mod update_schedule_tests {
 }
 
 /// Sidebar category axis, Finished / Unfinished, one-pass counts, and
-/// expired-handoff notice placement. Pure: no window and no engine.
+/// expired-integration notice placement. Pure: no window and no engine.
 #[cfg(test)]
 mod category_view_tests {
     use std::collections::BTreeSet;
 
     use usagi::category::default_categories;
-    use usagi::handoff::DiscoveryEntry;
+    use usagi::integration::DiscoveryEntry;
     use usagi::store::records::TaskState;
 
     use super::{
         badge_text, category_bucket, category_item_label, collect_expired_notices, notice_row,
         notice_row_key, notices_in_view, parse_key, parse_notice_row_key, pass_task_list,
-        status_matches, CategoryCache, CategoryRule, ExpiredNotice, ViewTask, EXPIRED_HANDOFF_TEXT,
+        status_matches, CategoryCache, CategoryRule, ExpiredNotice, ViewTask, EXPIRED_INTEGRATION_TEXT,
         LIBRARY_ACTIVE, LIBRARY_ALL, LIBRARY_FAILED, LIBRARY_FINISHED, LIBRARY_UNFINISHED,
     };
 
@@ -6570,7 +6570,7 @@ mod category_view_tests {
         assert_eq!(category_item_label("disk-images", true), "Ảnh đĩa");
         assert_eq!(category_item_label("Invoices", true), "Invoices");
         assert_eq!(crate::i18n::vi("Invoices"), "Invoices");
-        assert_ne!(crate::i18n::vi(EXPIRED_HANDOFF_TEXT), EXPIRED_HANDOFF_TEXT);
+        assert_ne!(crate::i18n::vi(EXPIRED_INTEGRATION_TEXT), EXPIRED_INTEGRATION_TEXT);
         assert_eq!(badge_text(0), "");
         assert_eq!(badge_text(4), "4");
     }
@@ -6619,7 +6619,7 @@ mod category_view_tests {
             parse_notice_row_key(row.key.as_str()),
             Some(("chrome:ext", "tx-old"))
         );
-        assert_eq!(row.state.as_str(), "expired-handoff");
+        assert_eq!(row.state.as_str(), "expired-integration");
         assert!(!row.can_pause);
         assert!(!row.can_resume);
         assert!(!row.can_cancel);
@@ -6826,7 +6826,7 @@ mod sidebar_collapse_tests {
 #[cfg(test)]
 mod category_editor_tests {
     use super::{category_rule_rows, CategoryRule};
-    use crate::handoff_dialog::{apply_category_edit, CategoryEdit};
+    use crate::integration_dialog::{apply_category_edit, CategoryEdit};
     use usagi::category::default_categories;
     use usagi::engine::AddRequest;
     use usagi::store::records::RouteState;
@@ -8115,7 +8115,7 @@ mod completion_open_tests {
             ),
             None
         );
-        // Handoff and direct tasks share the same completion event contract.
+        // Integration and direct tasks share the same completion event contract.
         assert_eq!(completion_open_id(&completed(4), true, &mut seen), Some(4));
     }
     #[test]
