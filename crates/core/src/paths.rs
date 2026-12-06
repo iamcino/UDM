@@ -143,7 +143,7 @@ impl Paths {
                 .unwrap_or_else(|| "<unknown>".to_string()),
         );
         match heal_notice() {
-            Some(notice) => format!("{text}\nnotice:      {notice}"),
+            Some(notice) => format!("{text}\nnotice:      {}", notice.to_line()),
             None => text,
         }
     }
@@ -164,19 +164,51 @@ fn env_or_legacy(new: &str, legacy: &str) -> Option<String> {
     env::var(new).ok().or_else(|| env::var(legacy).ok())
 }
 
-/// The one-line notice a both-populated startup heal leaves behind,
-/// surfaced by `Paths::describe` (doctor, About) and
-/// `take_heal_notice`.
-static HEAL_NOTICE: Mutex<Option<String>> = Mutex::new(None);
+/// Which startup heal fired, for the app to surface. Recorded for
+/// BOTH heal cases: a flipped user should always be told their data
+/// came back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HealNotice {
+    /// The marker is removed and the per-user data is live again;
+    /// nothing had to be set aside.
+    Restored,
+    /// Both databases held data: the per-user one is primary and
+    /// the portable database files were preserved under these
+    /// backup names beside the portable database.
+    SetAside { files: Vec<String> },
+}
 
-/// The notice from a startup heal that fired during
+impl HealNotice {
+    /// The English one-liner (doctor, About). The GUI renders its
+    /// own localized text from the structured value instead.
+    pub fn to_line(&self) -> String {
+        match self {
+            HealNotice::Restored => {
+                "UDM restored your tasks and settings from before the update.".to_string()
+            }
+            HealNotice::SetAside { files } => format!(
+                "UDM restored your tasks and settings from before the update. \
+                 Downloads created after the update were not merged; they are \
+                 preserved in {} beside the portable database.",
+                files.join(", ")
+            ),
+        }
+    }
+}
+
+/// The heal signal a startup heal leaves behind, surfaced by
+/// `Paths::describe` (doctor, About) and `take_heal_notice` (the
+/// app's first-start toast).
+static HEAL_NOTICE: Mutex<Option<HealNotice>> = Mutex::new(None);
+
+/// The heal signal from a startup heal that fired during
 /// `Paths::discover`, if one is waiting.
-pub fn heal_notice() -> Option<String> {
+pub fn heal_notice() -> Option<HealNotice> {
     HEAL_NOTICE.lock().ok().and_then(|slot| slot.clone())
 }
 
-/// Take the heal notice, clearing it: the app shows it once.
-pub fn take_heal_notice() -> Option<String> {
+/// Take the heal signal, clearing it: the app shows it once.
+pub fn take_heal_notice() -> Option<HealNotice> {
     HEAL_NOTICE.lock().ok().and_then(|mut slot| slot.take())
 }
 
@@ -196,10 +228,10 @@ fn db_files(root: &Path) -> [PathBuf; 2] {
     [root.join("udm.redb"), root.join(LEGACY_DB_FILENAME)]
 }
 
-/// What a fired heal leaves behind: a notice only in the
-/// both-populated case.
+/// What a fired heal leaves behind: the backup file names in the
+/// both-populated case, empty for the plain heal.
 struct HealOutcome {
-    notice: Option<String>,
+    set_aside: Vec<String>,
 }
 
 /// The startup heal proper, over explicit roots so it is testable
@@ -213,9 +245,9 @@ struct HealOutcome {
 ///   flip): the per-user database stays primary, each populated
 ///   portable database file is renamed to a timestamped backup
 ///   beside itself - bytes untouched, never merged, never deleted -
-///   the marker is removed, and a one-line notice is recorded. If a
-///   backup rename fails, the heal does not fire and nothing is
-///   left half-moved: the next start retries.
+///   and the marker is removed. If a backup rename fails, the heal
+///   does not fire and nothing is left half-moved: the next start
+///   retries.
 fn heal_flipped(exe_dir: &Path, per_user_root: &Path) -> Option<HealOutcome> {
     let per_user_dbs = db_files(per_user_root);
     if !per_user_dbs
@@ -229,7 +261,7 @@ fn heal_flipped(exe_dir: &Path, per_user_root: &Path) -> Option<HealOutcome> {
         .into_iter()
         .filter(|db| crate::store::db_has_user_data(db))
         .collect();
-    let mut notice = None;
+    let mut set_aside: Vec<String> = Vec::new();
     if !populated.is_empty() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -250,7 +282,7 @@ fn heal_flipped(exe_dir: &Path, per_user_root: &Path) -> Option<HealOutcome> {
             }
             return None;
         }
-        let names: Vec<String> = moved
+        set_aside = moved
             .iter()
             .map(|(_, backup)| {
                 backup
@@ -260,10 +292,6 @@ fn heal_flipped(exe_dir: &Path, per_user_root: &Path) -> Option<HealOutcome> {
                     .into_owned()
             })
             .collect();
-        notice = Some(format!(
-            "UDM restored your tasks and settings from before the update.              Downloads created after the update were not merged; they are              preserved in {} beside the portable database.",
-            names.join(", ")
-        ));
     }
     for marker in [
         PORTABLE_MARKER,
@@ -272,7 +300,7 @@ fn heal_flipped(exe_dir: &Path, per_user_root: &Path) -> Option<HealOutcome> {
     ] {
         let _ = fs::remove_file(exe_dir.join(marker));
     }
-    Some(HealOutcome { notice })
+    Some(HealOutcome { set_aside })
 }
 
 /// `<name>.set-aside-<unix seconds>`, numbered further while the
@@ -310,10 +338,15 @@ fn heal_if_flipped(exe_dir: Option<&Path>) -> bool {
     };
     match heal_flipped(exe_dir, &per_user_root) {
         Some(outcome) => {
-            if let Some(notice) = outcome.notice {
-                if let Ok(mut slot) = HEAL_NOTICE.lock() {
-                    *slot = Some(notice);
+            let signal = if outcome.set_aside.is_empty() {
+                HealNotice::Restored
+            } else {
+                HealNotice::SetAside {
+                    files: outcome.set_aside,
                 }
+            };
+            if let Ok(mut slot) = HEAL_NOTICE.lock() {
+                *slot = Some(signal);
             }
             false
         }
@@ -760,7 +793,10 @@ mod tests {
         let user_db = per_user.path().join("udm.redb");
         populated_db(&user_db);
         let outcome = heal_flipped(exe.path(), per_user.path()).expect("the heal must fire");
-        assert!(outcome.notice.is_none(), "the plain heal raises no notice");
+        assert!(
+            outcome.set_aside.is_empty(),
+            "the plain heal sets nothing aside"
+        );
         assert!(
             !exe.path().join(PORTABLE_MARKER_CAPS).exists(),
             "the marker is removed"
@@ -789,10 +825,21 @@ mod tests {
         let user_db = per_user.path().join("udm.redb");
         populated_db(&user_db);
         let outcome = heal_flipped(exe.path(), per_user.path()).expect("the heal must fire");
-        let notice = outcome
-            .notice
-            .expect("the both-populated heal must raise the notice");
-        assert!(notice.contains("not merged"), "notice: {notice}");
+        assert_eq!(
+            outcome.set_aside.len(),
+            1,
+            "the both-populated heal sets the portable database aside"
+        );
+        assert!(
+            outcome.set_aside[0].starts_with("udm.redb.set-aside-"),
+            "backup name: {}",
+            outcome.set_aside[0]
+        );
+        let line = HealNotice::SetAside {
+            files: outcome.set_aside.clone(),
+        }
+        .to_line();
+        assert!(line.contains("not merged"), "line: {line}");
         assert!(
             !exe.path().join(PORTABLE_MARKER).exists(),
             "the marker is removed"
@@ -836,6 +883,114 @@ mod tests {
             "the marker stays"
         );
         assert!(portable_db.exists(), "the portable database stays");
+    }
+
+    /// Save/restore the env vars the heal gate reads, and point the
+    /// per-user base at the temp dir on every platform.
+    struct HealEnv {
+        saved: Vec<(&'static str, Option<String>)>,
+    }
+
+    impl HealEnv {
+        fn new(base: &Path) -> Self {
+            let keys = [
+                PORTABLE_ENV,
+                LEGACY_PORTABLE_ENV,
+                DATA_DIR_ENV,
+                LEGACY_DATA_DIR_ENV,
+                "XDG_DATA_HOME",
+                "LOCALAPPDATA",
+                "HOME",
+            ];
+            let saved = keys
+                .iter()
+                .map(|k| (*k, env::var(k).ok()))
+                .collect::<Vec<_>>();
+            for k in keys {
+                env::remove_var(k);
+            }
+            // Each platform resolves the per-user base through a
+            // different var; set all three so the gate reads the
+            // temp base everywhere.
+            env::set_var("XDG_DATA_HOME", base);
+            env::set_var("LOCALAPPDATA", base);
+            env::set_var("HOME", base);
+            HealEnv { saved }
+        }
+    }
+
+    impl Drop for HealEnv {
+        fn drop(&mut self) {
+            for (k, v) in &self.saved {
+                restore_env(k, v.clone());
+            }
+        }
+    }
+
+    fn per_user_root(base: &Path) -> PathBuf {
+        if cfg!(target_os = "windows") {
+            base.join("UDM")
+        } else if cfg!(target_os = "macos") {
+            base.join("Library").join("Application Support").join("udm")
+        } else {
+            base.join("udm")
+        }
+    }
+
+    #[test]
+    fn heal_signal_fires_restored_for_the_plain_heal() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let _ = take_heal_notice();
+        let base = tempfile::tempdir().unwrap();
+        let _env = HealEnv::new(base.path());
+        let exe = tempfile::tempdir().unwrap();
+        fs::write(exe.path().join(PORTABLE_MARKER_CAPS), b"").unwrap();
+        let user_db = per_user_root(base.path()).join("udm.redb");
+        populated_db(&user_db);
+        assert!(
+            !heal_if_flipped(Some(exe.path())),
+            "the heal flips the verdict back to per-user"
+        );
+        assert_eq!(take_heal_notice(), Some(HealNotice::Restored));
+        assert_eq!(take_heal_notice(), None, "the signal is taken once");
+    }
+
+    #[test]
+    fn heal_signal_fires_set_aside_when_both_are_populated() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let _ = take_heal_notice();
+        let base = tempfile::tempdir().unwrap();
+        let _env = HealEnv::new(base.path());
+        let exe = tempfile::tempdir().unwrap();
+        fs::write(exe.path().join(PORTABLE_MARKER), b"").unwrap();
+        populated_db(&exe.path().join("data").join("udm.redb"));
+        let user_db = per_user_root(base.path()).join("udm.redb");
+        populated_db(&user_db);
+        assert!(!heal_if_flipped(Some(exe.path())));
+        match take_heal_notice() {
+            Some(HealNotice::SetAside { files }) => {
+                assert_eq!(files.len(), 1);
+                assert!(files[0].starts_with("udm.redb.set-aside-"));
+            }
+            other => panic!("expected the set-aside signal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn heal_signal_stays_down_on_clean_starts() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let _ = take_heal_notice();
+        let base = tempfile::tempdir().unwrap();
+        let _env = HealEnv::new(base.path());
+        // No marker at all.
+        let exe = tempfile::tempdir().unwrap();
+        assert!(heal_if_flipped(Some(exe.path())));
+        assert_eq!(take_heal_notice(), None);
+        // Marker but a genuine portable install (nothing per-user).
+        fs::write(exe.path().join(PORTABLE_MARKER), b"").unwrap();
+        populated_db(&exe.path().join("data").join("udm.redb"));
+        assert!(heal_if_flipped(Some(exe.path())));
+        assert_eq!(take_heal_notice(), None);
     }
 
     #[test]
