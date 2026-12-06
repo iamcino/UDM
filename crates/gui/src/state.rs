@@ -104,13 +104,7 @@ pub struct Gui {
     pub engine: Arc<Engine>,
     pub tasks: Rc<VecModel<TaskRow>>,
     /// GUI session only. Never persisted to engine/redb.
-    pub selected: RefCell<BTreeSet<u64>>,
-    /// Last plain/Ctrl-clicked task, for Shift range selection.
-    pub anchor: RefCell<Option<u64>>,
-    /// Focused task for the bottom Task Detail panel (Commit 2).
-    /// Separate from `selected`: changing the multi-selection never
-    /// changes the focus, and refresh never moves the focus.
-    pub focused: RefCell<Option<u64>>,
+    pub selection: RefCell<crate::selection::SelectionState>,
     /// System tray handle (Phase 2). `None` when tray creation failed or
     /// on platforms without a tray implementation yet.
     pub tray: RefCell<Option<crate::tray::Tray>>,
@@ -340,9 +334,7 @@ pub fn setup(
     let gui = Rc::new(Gui {
         engine: engine.clone(),
         tasks: tasks.clone(),
-        selected: RefCell::new(BTreeSet::new()),
-        anchor: RefCell::new(None),
-        focused: RefCell::new(None),
+        selection: RefCell::new(crate::selection::SelectionState::default()),
         tray: RefCell::new(crate::tray::Tray::new(engine.settings().language == "vi")),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
@@ -583,125 +575,8 @@ pub fn setup(
         let _ = open_task_folder(&g, id as u64);
     });
 
-    // ------------------------------------------------------------- selection / bulk (Commit 1)
-    // Selection lives in Rust session state, keyed by the u64 task id.
-    // The Slint row only carries the decimal string key and a display flag,
-    // so a 150 ms refresh cannot silently lose or invent a selection.
-    let g = gui.clone();
-    ui.on_toggle_selection(move |key| {
-        if let Some(id) = parse_key(key.as_str()) {
-            {
-                let mut sel = g.selected.borrow_mut();
-                if !sel.remove(&id) {
-                    sel.insert(id);
-                }
-            }
-            *g.anchor.borrow_mut() = Some(id);
-        }
-        refresh(&g);
-    });
-    let g = gui.clone();
-    ui.on_row_clicked(move |key, ctrl, shift| {
-        let Some(id) = parse_key(key.as_str()) else {
-            return;
-        };
-        if shift {
-            let anchor = *g.anchor.borrow();
-            if let Some(anchor_id) = anchor {
-                let order: Vec<u64> = g
-                    .tasks
-                    .iter()
-                    .filter_map(|row| parse_key(row.key.as_str()))
-                    .collect();
-                if let (Some(a), Some(b)) = (
-                    order.iter().position(|x| *x == anchor_id),
-                    order.iter().position(|x| *x == id),
-                ) {
-                    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
-                    {
-                        let mut sel = g.selected.borrow_mut();
-                        for x in &order[lo..=hi] {
-                            sel.insert(*x);
-                        }
-                    }
-                    refresh(&g);
-                    return;
-                }
-            }
-            // No usable anchor: fall through to single select below.
-            {
-                let mut sel = g.selected.borrow_mut();
-                sel.clear();
-                sel.insert(id);
-            }
-            *g.anchor.borrow_mut() = Some(id);
-        } else if ctrl {
-            {
-                let mut sel = g.selected.borrow_mut();
-                if !sel.remove(&id) {
-                    sel.insert(id);
-                }
-            }
-            *g.anchor.borrow_mut() = Some(id);
-        } else {
-            {
-                let mut sel = g.selected.borrow_mut();
-                sel.clear();
-                sel.insert(id);
-            }
-            *g.anchor.borrow_mut() = Some(id);
-            // Plain click is the only selection gesture that moves the
-            // Task Detail focus. Ctrl/Shift/checkbox change the selection
-            // set only, so the panel never jumps while bulk-selecting.
-            *g.focused.borrow_mut() = Some(id);
-        }
-        refresh(&g);
-    });
-    let g = gui.clone();
-    ui.on_select_all(move || {
-        let ids: Vec<u64> = g
-            .tasks
-            .iter()
-            .filter_map(|row| parse_key(row.key.as_str()))
-            .collect();
-        g.selected.borrow_mut().extend(ids);
-        refresh(&g);
-    });
-    let g = gui.clone();
-    ui.on_clear_selection(move || {
-        g.selected.borrow_mut().clear();
-        *g.anchor.borrow_mut() = None;
-        refresh(&g);
-    });
-    let g = gui.clone();
-    ui.on_close_detail(move || {
-        *g.focused.borrow_mut() = None;
-        refresh(&g);
-    });
-    let g = gui.clone();
-    ui.on_bulk_pause(move || bulk_act(&g, true));
-    let g = gui.clone();
-    ui.on_bulk_resume(move || bulk_act(&g, false));
-    let g = gui.clone();
-    ui.on_bulk_remove(move || {
-        let ids: Vec<u64> = g.selected.borrow().iter().copied().collect();
-        let mut handled = 0usize;
-        let mut skipped = 0usize;
-        for id in ids {
-            // Bulk Remove never deletes the file in this commit; it only
-            // removes the task from the list, reusing the existing safety
-            // path. delete_part_on_remove is handled by engine.remove
-            // according to settings, so no stronger promise is made here.
-            match g.engine.remove(id, false) {
-                Ok(()) => handled += 1,
-                Err(_) => skipped += 1,
-            }
-        }
-        g.selected.borrow_mut().clear();
-        ui_set_bulk_remove_armed(&g, false);
-        toast(&g, format!("removed {handled}, skipped {skipped}"), false);
-        refresh(&g);
-    });
+    // ------------------------------------------------------------- selection / bulk (Commit 1 + U7a)
+    wire_selection_callbacks(&ui, &gui);
     let g = gui.clone();
     ui.on_strip_pause(move || {
         if let Some(id) = sole_selected(&g) {
@@ -921,6 +796,105 @@ pub fn setup(
 
 /// Parse a Slint task-key back to the real u64 id. Anything that is not a
 /// plain decimal u64 is rejected, never coerced from a float or an index.
+fn wire_selection_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
+    let g = gui.clone();
+    ui.on_toggle_selection(move |key| {
+        if let Some(id) = parse_key(key.as_str()) {
+            g.selection.borrow_mut().toggle(id);
+        }
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_row_clicked(move |key, ctrl, shift| {
+        let Some(id) = parse_key(key.as_str()) else {
+            return;
+        };
+        let order: Vec<u64> = g
+            .tasks
+            .iter()
+            .filter_map(|row| parse_key(row.key.as_str()))
+            .collect();
+        g.selection.borrow_mut().click(id, ctrl, shift, &order);
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_select_all(move || {
+        let ids: Vec<u64> = g
+            .tasks
+            .iter()
+            .filter_map(|row| parse_key(row.key.as_str()))
+            .collect();
+        g.selection.borrow_mut().select_all(&ids);
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_clear_selection(move || {
+        g.selection.borrow_mut().clear();
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_list_key_action(move |tag, extend| {
+        let Some(action) = crate::selection::KeyAction::from_tag(tag.as_str(), extend) else {
+            return;
+        };
+        let order: Vec<u64> = g
+            .tasks
+            .iter()
+            .filter_map(|row| parse_key(row.key.as_str()))
+            .collect();
+        let effect = g.selection.borrow_mut().apply_key(action, &order, 10);
+        match effect {
+            crate::selection::KeyEffect::None => {}
+            crate::selection::KeyEffect::Activate(id) => {
+                if let Some(s) = g.engine.snapshot().into_iter().find(|s| s.id == id) {
+                    if s.state == TaskState::Completed {
+                        shell_open(std::path::Path::new(&s.final_path), false);
+                    }
+                }
+            }
+            crate::selection::KeyEffect::Delete(ids) => {
+                let mut handled = 0usize;
+                let mut skipped = 0usize;
+                for id in ids {
+                    match g.engine.remove(id, false) {
+                        Ok(()) => handled += 1,
+                        Err(_) => skipped += 1,
+                    }
+                }
+                g.selection.borrow_mut().clear();
+                ui_set_bulk_remove_armed(&g, false);
+                toast(&g, format!("removed {handled}, skipped {skipped}"), false);
+            }
+        }
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_close_detail(move || {
+        g.selection.borrow_mut().focused = None;
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_bulk_pause(move || bulk_act(&g, true));
+    let g = gui.clone();
+    ui.on_bulk_resume(move || bulk_act(&g, false));
+    let g = gui.clone();
+    ui.on_bulk_remove(move || {
+        let ids: Vec<u64> = g.selection.borrow().selected.iter().copied().collect();
+        let mut handled = 0usize;
+        let mut skipped = 0usize;
+        for id in ids {
+            match g.engine.remove(id, false) {
+                Ok(()) => handled += 1,
+                Err(_) => skipped += 1,
+            }
+        }
+        g.selection.borrow_mut().clear();
+        ui_set_bulk_remove_armed(&g, false);
+        toast(&g, format!("removed {handled}, skipped {skipped}"), false);
+        refresh(&g);
+    });
+}
+
 fn parse_key(key: &str) -> Option<u64> {
     let key = key.trim();
     if key.is_empty() {
@@ -930,9 +904,9 @@ fn parse_key(key: &str) -> Option<u64> {
 }
 
 fn sole_selected(g: &Gui) -> Option<u64> {
-    let selected = g.selected.borrow();
-    if selected.len() == 1 {
-        selected.iter().next().copied()
+    let sel = g.selection.borrow();
+    if sel.selected.len() == 1 {
+        sel.selected.iter().next().copied()
     } else {
         None
     }
@@ -948,7 +922,7 @@ fn ui_set_bulk_remove_armed(g: &Rc<Gui>, armed: bool) {
 /// Retry is deliberately not treated as Resume: Failed tasks are skipped
 /// here, because Retry resets the retry budget.
 fn bulk_act(g: &Rc<Gui>, pause: bool) {
-    let ids: Vec<u64> = g.selected.borrow().iter().copied().collect();
+    let ids: Vec<u64> = g.selection.borrow().selected.iter().copied().collect();
     let (handled, skipped) = pause_resume_ids(g, &ids, pause);
     ui_set_bulk_remove_armed(g, false);
     toast(
@@ -2163,11 +2137,12 @@ fn refresh(g: &Rc<Gui>) {
     crate::parity::columns::sort_projection(&mut visible, g.ui_prefs.borrow().sort.as_ref());
     // Prune selection to currently visible rows, so bulk actions never
     // silently affect a hidden row, and removed tasks drop out.
-    let visible_ids: BTreeSet<u64> = visible.iter().map(|s| s.id).collect();
-    g.selected
+    let visible_order: Vec<u64> = visible.iter().map(|s| s.id).collect();
+    let all_snapshot_ids: BTreeSet<u64> = snapshots.iter().map(|s| s.id).collect();
+    g.selection
         .borrow_mut()
-        .retain(|id| visible_ids.contains(id));
-    let selected = g.selected.borrow().clone();
+        .prune(&visible_order, &all_snapshot_ids);
+    let selected = g.selection.borrow().selected.clone();
     ui.set_selected_count(selected.len() as i32);
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
@@ -2228,7 +2203,7 @@ fn refresh(g: &Rc<Gui>) {
     // change does not close the panel. Refresh never changes the focus;
     // it only clears it when the focused task no longer exists at all.
     {
-        let focused_id = *g.focused.borrow();
+        let focused_id = g.selection.borrow().focused;
         match focused_id {
             Some(fid) => match snapshots.iter().find(|s| s.id == fid) {
                 Some(s) => {
@@ -2236,7 +2211,7 @@ fn refresh(g: &Rc<Gui>) {
                     ui.set_detail_visible(true);
                 }
                 None => {
-                    *g.focused.borrow_mut() = None;
+                    g.selection.borrow_mut().focused = None;
                     ui.set_detail_visible(false);
                 }
             },
@@ -2709,7 +2684,7 @@ fn publish_menu(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet<
 /// stale popup, not by a hand-written id.
 fn invoke_command(g: &Rc<Gui>, command: Command) {
     let snapshots = g.engine.snapshot();
-    let selected = g.selected.borrow().clone();
+    let selected = g.selection.borrow().selected.clone();
     if !command_state(&snapshots, &selected).enabled(command) {
         tracing::debug!(id = command.id(), "menu command refused: disabled");
         return;
@@ -4629,9 +4604,7 @@ pub(crate) fn gui_for_test_with_ui(
     Rc::new(Gui {
         engine: engine.clone(),
         tasks,
-        selected: RefCell::new(BTreeSet::new()),
-        anchor: RefCell::new(None),
-        focused: RefCell::new(None),
+        selection: RefCell::new(crate::selection::SelectionState::default()),
         tray: RefCell::new(None),
         endpoints,
         ui,
@@ -5412,11 +5385,11 @@ mod a1_render_tests {
             .expect("idle engine")
     }
 
-    struct Fixture {
+    pub(super) struct Fixture {
         _dir: Dir,
         engine: Arc<usagi::Engine>,
-        g: Rc<Gui>,
-        ui: AppWindow,
+        pub(super) g: Rc<Gui>,
+        pub(super) ui: AppWindow,
         window: Rc<MinimalSoftwareWindow>,
         ids: Vec<u64>,
     }
@@ -5428,7 +5401,7 @@ mod a1_render_tests {
         }
     }
 
-    fn fixture() -> Fixture {
+    pub(super) fn fixture() -> Fixture {
         test_platform::install();
         let ui = AppWindow::new().unwrap();
         let window = test_platform::latest_window();
@@ -5542,9 +5515,9 @@ mod a1_render_tests {
     impl Fixture {
         fn select(&self, ids: &[u64]) {
             {
-                let mut sel = self.g.selected.borrow_mut();
-                sel.clear();
-                sel.extend(ids.iter().copied());
+                let mut sel = self.g.selection.borrow_mut();
+                sel.selected.clear();
+                sel.selected.extend(ids.iter().copied());
             }
             refresh_ui(&self.g);
         }
@@ -5655,7 +5628,7 @@ mod a1_render_tests {
             let snaps = f.engine.snapshot();
             assert_eq!(
                 painted,
-                menu_from(command_state(&snaps, &g.selected.borrow())),
+                menu_from(command_state(&snaps, &g.selection.borrow().selected)),
                 "the bar and the guard read one projection"
             );
         }
@@ -5684,9 +5657,9 @@ mod a1_render_tests {
         // A stale selection that refresh has not pruned yet is still refused:
         // the guard re-reads the live snapshot, not the painted state.
         {
-            let mut sel = g.selected.borrow_mut();
-            sel.clear();
-            sel.insert(999_999);
+            let mut sel = g.selection.borrow_mut();
+            sel.selected.clear();
+            sel.selected.insert(999_999);
         }
         ui.invoke_menu_command("show-details".into());
         assert!(g.manual_detail.borrow().book.is_empty());
@@ -7411,7 +7384,7 @@ mod a4_intake_tests {
         }
     }
 
-    fn fixture() -> Fixture {
+    pub(super) fn fixture() -> Fixture {
         test_platform::install();
         let ui = AppWindow::new().unwrap();
         ui.global::<crate::I18n>().on_translate(|key, language| {
@@ -7832,7 +7805,7 @@ mod a6_batch_tests {
         }
     }
 
-    fn fixture() -> Fixture {
+    pub(super) fn fixture() -> Fixture {
         test_platform::install();
         let ui = AppWindow::new().unwrap();
         ui.global::<crate::I18n>().on_translate(|key, language| {
@@ -8103,5 +8076,51 @@ mod completion_open_tests {
         let error =
             open_existing_path(&path, false, |_| panic!("missing file reached shell")).unwrap_err();
         assert!(error.contains("file no longer exists"));
+    }
+
+    #[test]
+    fn u7a_keyboard_actions_prune_and_bulk_detail_on_last_checked() {
+        let f = a1_render_tests::fixture();
+        wire_selection_callbacks(&f.ui, &f.g);
+
+        let order: Vec<u64> = f
+            .g
+            .tasks
+            .iter()
+            .filter_map(|r| parse_key(r.key.as_str()))
+            .collect();
+        assert_eq!(order.len(), 3);
+
+        // Down selects first row and updates detail focus.
+        f.ui.invoke_list_key_action("down".into(), false);
+        assert_eq!(f.ui.get_selected_count(), 1);
+        assert!(f.ui.get_detail_visible());
+        assert_eq!(f.g.selection.borrow().focused, Some(order[0]));
+
+        // Shift+Down extends range over display order.
+        f.ui.invoke_list_key_action("down".into(), true);
+        assert_eq!(f.ui.get_selected_count(), 2);
+        assert_eq!(f.g.selection.borrow().focused, Some(order[1]));
+
+        // Checkbox toggle on third row keeps detail on last-checked.
+        f.ui.invoke_toggle_selection(order[2].to_string().into());
+        assert_eq!(f.ui.get_selected_count(), 3);
+        assert_eq!(f.g.selection.borrow().focused, Some(order[2]));
+
+        // Text filter prunes hidden rows from selection.
+        f.ui.set_filter("alpha".into());
+        refresh_ui(&f.g);
+        assert_eq!(f.ui.get_selected_count(), 1);
+
+        // Clear filter, Select All, then Delete removes all 3 and prunes.
+        f.ui.set_filter("".into());
+        refresh_ui(&f.g);
+        f.ui.invoke_select_all();
+        assert_eq!(f.ui.get_selected_count(), 3);
+        f.ui.invoke_list_key_action("delete".into(), false);
+        f.g.engine.save_settings(f.g.engine.settings()).unwrap();
+        refresh_ui(&f.g);
+        assert_eq!(f.ui.get_selected_count(), 0);
+        assert!(!f.ui.get_detail_visible());
     }
 }

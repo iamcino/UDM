@@ -549,6 +549,7 @@ export component AppWindow inherits Window {
     callback row-clicked(string, bool, bool);
     callback select-all;
     callback clear-selection;
+    callback list-key-action(string, bool);
     callback bulk-pause;
     callback bulk-resume;
     callback bulk-remove;
@@ -1158,6 +1159,7 @@ export component AppWindow inherits Window {
                             row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
                             select-all => { root.select-all(); }
                             clear-selection => { root.clear-selection(); }
+                            list-key-action(action, extend) => { root.list-key-action(action, extend); }
                             pause(id) => { root.pause(id); }
                             resume(id) => { root.resume(id); }
                             cancel(id) => { root.cancel(id); }
