@@ -18,6 +18,18 @@ fn main() {
     println!("cargo:rerun-if-changed=vendor/cino-ui");
     println!("cargo:rerun-if-changed=../../packaging/windows");
     println!("cargo:rerun-if-env-changed=UDM_EMBED_RC");
+    println!("cargo:rerun-if-env-changed=UDM_REGEN");
+
+    let generated = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("slint_generated.rs");
+    println!("cargo:rerun-if-changed=src/slint_generated.rs");
+    // packaging/regenerate-slint.ps1 sets UDM_REGEN=1 for the compile that
+    // produces the new file. Every other build checks the stamp, in compile
+    // mode and in no-compile mode.
+    if std::env::var("UDM_REGEN").ok().as_deref() != Some("1") {
+        verify_slint_generated_fresh(&generated);
+    }
 
     #[cfg(feature = "slint-compile")]
     {
@@ -37,16 +49,11 @@ fn main() {
 
     #[cfg(not(feature = "slint-compile"))]
     {
-        let generated = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join("slint_generated.rs");
         assert!(
             generated.exists(),
             "src/slint_generated.rs is missing: build once with --features \
              slint-compile (or run packaging/regenerate-slint.sh)"
         );
-        println!("cargo:rerun-if-changed=src/slint_generated.rs");
-        verify_slint_generated_fresh(&generated);
         println!(
             "cargo:rustc-env=SLINT_INCLUDE_GENERATED={}",
             generated.display()
@@ -72,13 +79,12 @@ fn main() {
 
 /// Regen-at-merge discipline (Cino 2026-12-05): branches commit .slint
 /// sources only; src/slint_generated.rs is regenerated once at merge.
-/// This check runs only in the no-compile mode that consumes the checked-in
-/// file: a stale generated file fails the build instead of silently
-/// shipping an old UI. Hash: FNV-1a 64 over ui/, vendor/cino-ui/,
+/// The stamp check runs in compile mode and in no-compile mode. A stale
+/// generated file fails the build instead of silently shipping an old UI.
+/// Hash: FNV-1a 64 over ui/, vendor/cino-ui/,
 /// assets/, and examples/ inputs (sorted relative paths, text files
 /// newline-normalized),
 /// stamped into the generated file header by the regenerate scripts.
-#[cfg(not(feature = "slint-compile"))]
 fn verify_slint_generated_fresh(generated: &std::path::Path) {
     let manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let head = std::fs::read_to_string(generated)
@@ -102,9 +108,9 @@ fn verify_slint_generated_fresh(generated: &std::path::Path) {
         actual, stamp,
         "src/slint_generated.rs is stale against the .slint sources: run packaging/regenerate-slint.ps1 (or .sh) and commit the result"
     );
+    println!("cargo:warning=slint-inputs-fnv1a64: {stamp}");
 }
 
-#[cfg(not(feature = "slint-compile"))]
 fn slint_inputs_hash(manifest: &std::path::Path) -> String {
     let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
     for dir in ["ui", "vendor/cino-ui", "assets", "examples"] {
@@ -145,7 +151,6 @@ fn slint_inputs_hash(manifest: &std::path::Path) -> String {
     format!("{h:016x}")
 }
 
-#[cfg(not(feature = "slint-compile"))]
 fn collect_files(dir: &std::path::Path, root: &std::path::Path, out: &mut Vec<(String, std::path::PathBuf)>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()))
