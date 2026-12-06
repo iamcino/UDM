@@ -3588,15 +3588,29 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let settings = g.engine.settings();
     let chrome_id = if settings.chrome_extension_id.is_empty() {
-        crate::browser::registered_caller_ext_id(&g.paths, "chrome").unwrap_or_default()
+        crate::browser::registered_caller_ext_id(&g.paths, "chromium").unwrap_or_default()
     } else {
         settings.chrome_extension_id.clone()
     };
     ui.set_set_chrome_extension_id(SharedString::from(chrome_id));
     ui.set_set_browser_hint_visible(!settings.browser_hint_dismissed);
+    // Family rows: each subtitle names the members the detection
+    // tables find on this machine.
+    let roots = crate::browser::Roots::from_env();
+    let chromium_detected = crate::browser::detect_members(crate::browser::CHROMIUM_MEMBERS, &roots);
+    let gecko_detected = crate::browser::detect_members(crate::browser::GECKO_MEMBERS, &roots);
+    let member_names = |detected: &[crate::browser::DetectedMember]| {
+        detected
+            .iter()
+            .map(|d| d.member.display)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    ui.set_set_chromium_members(SharedString::from(member_names(&chromium_detected)));
+    ui.set_set_gecko_members(SharedString::from(member_names(&gecko_detected)));
     let broken = g.browser_broken.borrow();
     let busy = g.browser_toggle_target.borrow().clone();
-    for browser in crate::browser::BROWSERS {
+    for browser in crate::browser::FAMILIES {
         let is_broken = broken.iter().any(|b| b == browser);
         let state = crate::browser::row_state(&g.paths, browser, is_broken);
         let enabled = !matches!(state.status, crate::browser::Status::NotRegistered);
@@ -3614,7 +3628,7 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
             String::new()
         };
         match browser {
-            "chrome" => {
+            "chromium" => {
                 if !skip_switch {
                     ui.set_set_chrome_enabled(enabled);
                 }
@@ -3629,12 +3643,19 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                 ui.set_set_firefox_status(tier);
                 ui.set_set_firefox_last_connected(SharedString::from(last_text));
                 ui.set_set_firefox_broken(state.broken);
-                let caller = format!("firefox:{}", crate::browser::FIREFOX_EXTENSION_ID);
-                let reported = g
-                    .handoff
-                    .borrow()
-                    .as_ref()
-                    .and_then(|c| c.reported_ext_version(&caller));
+                // The paired caller may carry either the family token
+                // or the legacy brand token.
+                let reported = g.handoff.borrow().as_ref().and_then(|c| {
+                    crate::browser::alias_tokens(crate::browser::Family::Gecko)
+                        .iter()
+                        .filter_map(|token| {
+                            c.reported_ext_version(&format!(
+                                "{token}:{}",
+                                crate::browser::FIREFOX_EXTENSION_ID
+                            ))
+                        })
+                        .next()
+                });
                 let bundled = g
                     .paths
                     .exe_dir
@@ -3646,6 +3667,12 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                     tier == 3,
                 );
                 ui.set_set_firefox_outdated(freshness == crate::browser::ExtFreshness::Outdated);
+                let notice = match crate::browser::gecko_notice(&gecko_detected, tier == 3) {
+                    crate::browser::GeckoNotice::ZenRegression => "Zen Browser 1.21.15b and later has an upstream native-messaging regression (Zen issue #15432): pairing can fail even though UDM is registered. That is a Zen bug, not a UDM registration fault.",
+                    crate::browser::GeckoNotice::LibreWolfSignedBuild => "LibreWolf: the guided temporary install works; a permanent install needs the signed build.",
+                    crate::browser::GeckoNotice::None => "",
+                };
+                ui.set_set_gecko_notice(SharedString::from(notice));
             }
         }
     }
@@ -3668,10 +3695,11 @@ fn poll_browser_rows(g: &Rc<Gui>) {
     refresh_browser_rows(g);
 }
 
-/// The one-click guided Firefox extension update (tray package unit 3):
-/// open Firefox at about:debugging and reveal the bundled zip in Explorer.
-/// The row flips to current once the new extension pairs and reports its
-/// version; poll_browser_rows re-reads that every 2 s while Settings is open.
+/// The one-click guided Gecko extension update: open the detected
+/// Gecko browser at about:debugging and reveal the bundled zip in
+/// Explorer. The row flips to current once the new extension pairs
+/// and reports its version; poll_browser_rows re-reads that every 2 s
+/// while Settings is open.
 fn open_firefox_extension_update(g: &Rc<Gui>) {
     let Some(exe_dir) = g.paths.exe_dir.clone() else {
         toast(g, "cannot locate the install directory".into(), true);
@@ -3681,10 +3709,10 @@ fn open_firefox_extension_update(g: &Rc<Gui>) {
         toast(g, "cannot read the bundled extension version".into(), true);
         return;
     };
-    match crate::browser::open_firefox_update(&exe_dir, &version) {
+    match crate::browser::open_gecko_update(&exe_dir, &version) {
         Ok(()) => toast(
             g,
-            "Firefox opened at about:debugging - load the highlighted zip via Load Temporary Add-on"
+            "Browser opened at about:debugging - load the highlighted zip via Load Temporary Add-on"
                 .into(),
             false,
         ),
@@ -3703,12 +3731,12 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
     let revert = |g: &Rc<Gui>, browser: &str, enabled: bool| {
         if let Some(ui) = g.ui.upgrade() {
             match browser {
-                "chrome" => ui.set_set_chrome_enabled(!enabled),
+                "chromium" | "chrome" => ui.set_set_chrome_enabled(!enabled),
                 _ => ui.set_set_firefox_enabled(!enabled),
             }
         }
     };
-    let ext_id = if browser == "chrome" {
+    let ext_id = if browser == "chromium" || browser == "chrome" {
         let id = ui.get_set_chrome_extension_id().to_string();
         if enabled && !crate::browser::valid_extension_id(&id) {
             revert(g, browser, enabled);
@@ -3790,7 +3818,7 @@ fn poll_browser_toggle(g: &Rc<Gui>) {
     if revert {
         if let Some(ui) = g.ui.upgrade() {
             match browser {
-                "chrome" => ui.set_set_chrome_enabled(!enabled),
+                "chromium" | "chrome" => ui.set_set_chrome_enabled(!enabled),
                 _ => ui.set_set_firefox_enabled(!enabled),
             }
         }
@@ -3800,7 +3828,7 @@ fn poll_browser_toggle(g: &Rc<Gui>) {
         return;
     }
     *g.browser_broken.borrow_mut() = broken;
-    if browser == "chrome" && enabled {
+    if (browser == "chromium" || browser == "chrome") && enabled {
         let mut settings = g.engine.settings();
         if settings.chrome_extension_id != done.ext_id {
             settings.chrome_extension_id = done.ext_id;

@@ -18,25 +18,64 @@ pub const BROWSERS: [&str; 2] = ["chrome", "firefox"];
 /// Firefox registers this fixed extension ID; the row has no ID field.
 pub const FIREFOX_EXTENSION_ID: &str = "udm-handoff@cino.pw";
 
-/// The Native Messaging host name for one browser.
-pub fn host_name(browser: &str) -> Option<&'static str> {
-    match browser {
-        "chrome" => Some("pw.cino.udm.handoff.chrome"),
-        "firefox" => Some("pw.cino.udm.handoff.firefox"),
+/// Browser engine families (Phase 1): the Settings surface and the
+/// host registration speak in family tokens; the brand tokens stay as
+/// read-side aliases so state written by 0.5.x keeps resolving. The
+/// identifiers themselves (host names, registry leaf names, the
+/// Firefox extension ID) are frozen - the rename package owns their
+/// migration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    Chromium,
+    Gecko,
+}
+
+/// The family a stored browser token names, brand or family token.
+pub fn family_of(token: &str) -> Option<Family> {
+    match token {
+        "chrome" | "chromium" => Some(Family::Chromium),
+        "firefox" | "gecko" => Some(Family::Gecko),
         _ => None,
     }
 }
 
-/// The HKCU host-key path for one browser.
+/// The canonical token a family writes from Phase 1 on.
+pub fn family_token(family: Family) -> &'static str {
+    match family {
+        Family::Chromium => "chromium",
+        Family::Gecko => "gecko",
+    }
+}
+
+/// Every token that names this family, canonical first: stored state
+/// may carry any of them and reads must accept all.
+pub fn alias_tokens(family: Family) -> [&'static str; 2] {
+    match family {
+        Family::Chromium => ["chromium", "chrome"],
+        Family::Gecko => ["gecko", "firefox"],
+    }
+}
+
+/// The family tokens, for row iteration.
+pub const FAMILIES: [&str; 2] = ["chromium", "gecko"];
+
+/// The Native Messaging host name for one browser or family token.
+pub fn host_name(browser: &str) -> Option<&'static str> {
+    match family_of(browser)? {
+        Family::Chromium => Some("pw.cino.udm.handoff.chrome"),
+        Family::Gecko => Some("pw.cino.udm.handoff.firefox"),
+    }
+}
+
+/// The HKCU host-key path for one browser or family token.
 pub fn registry_key(browser: &str) -> Option<String> {
-    match browser {
-        "chrome" => Some(
+    match family_of(browser)? {
+        Family::Chromium => Some(
             r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome".to_string(),
         ),
-        "firefox" => {
+        Family::Gecko => {
             Some(r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox".to_string())
         }
-        _ => None,
     }
 }
 
@@ -46,6 +85,21 @@ pub fn manifest_path(paths: &Paths, browser: &str) -> PathBuf {
         .root
         .join("handoff")
         .join(format!("host-manifest-{browser}.json"))
+}
+
+/// The manifest a family actually has on disk: the canonical family
+/// file when present, else the legacy brand file a 0.5.x build wrote,
+/// else the canonical path (for creation).
+pub fn existing_manifest_path(paths: &Paths, family: Family) -> PathBuf {
+    let canonical = manifest_path(paths, family_token(family));
+    if canonical.exists() {
+        return canonical;
+    }
+    let legacy = manifest_path(paths, alias_tokens(family)[1]);
+    if legacy.exists() {
+        return legacy;
+    }
+    canonical
 }
 
 /// The extension-ID rule, mirrored from the host (`reg.rs`): empty, or
@@ -83,7 +137,16 @@ pub fn row_state(paths: &Paths, browser: &str, broken: bool) -> RowState {
             broken: false,
         };
     }
-    let status = match last_connection_ms(paths, browser) {
+    // Journal rows carry the token the pairing build wrote; a family
+    // row reads every alias and takes the newest evidence.
+    let last = match family_of(browser) {
+        Some(family) => alias_tokens(family)
+            .iter()
+            .filter_map(|token| last_connection_ms(paths, token))
+            .max(),
+        None => last_connection_ms(paths, browser),
+    };
+    let status = match last {
         Some(last_ms) => Status::Connected { last_ms },
         None => Status::Registered,
     };
@@ -124,6 +187,7 @@ pub fn extension_freshness(
 
 /// The installed Firefox executable: the App Paths registration first
 /// (a read-only HKLM lookup), then the standard install directories.
+/// Kept for the pre-family call sites; new code uses the Gecko table.
 pub fn firefox_exe_path() -> Option<PathBuf> {
     if let Some(path) = platform::app_paths_firefox() {
         if path.exists() {
@@ -141,22 +205,304 @@ pub fn firefox_exe_path() -> Option<PathBuf> {
     None
 }
 
+/// Which root a member's install-dir candidate hangs off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RootKind {
+    LocalAppData,
+    ProgramFiles,
+    ProgramFilesX86,
+}
+
+/// One browser build the family tables know how to find. `candidates`
+/// are install directories in probe order (install directories first;
+/// the App Paths registration is the fallback, probed separately).
+#[derive(Clone, Copy, Debug)]
+pub struct MemberSpec {
+    pub id: &'static str,
+    pub display: &'static str,
+    pub exe_name: &'static str,
+    pub candidates: &'static [(RootKind, &'static str)],
+}
+
+/// The Gecko family. Zen is the field case: a Zen-only machine must
+/// resolve zen.exe, where the Firefox-only probe used to error out.
+pub const GECKO_MEMBERS: &[MemberSpec] = &[
+    MemberSpec {
+        id: "firefox",
+        display: "Firefox",
+        exe_name: "firefox.exe",
+        candidates: &[
+            (RootKind::LocalAppData, "Mozilla Firefox"),
+            (RootKind::ProgramFiles, "Mozilla Firefox"),
+            (RootKind::ProgramFilesX86, "Mozilla Firefox"),
+        ],
+    },
+    MemberSpec {
+        id: "zen",
+        display: "Zen Browser",
+        exe_name: "zen.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Programs\Zen Browser"),
+            (RootKind::ProgramFiles, "Zen Browser"),
+            (RootKind::ProgramFilesX86, "Zen Browser"),
+        ],
+    },
+    MemberSpec {
+        id: "librewolf",
+        display: "LibreWolf",
+        exe_name: "librewolf.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Programs\LibreWolf"),
+            (RootKind::ProgramFiles, "LibreWolf"),
+            (RootKind::ProgramFilesX86, "LibreWolf"),
+        ],
+    },
+    MemberSpec {
+        id: "floorp",
+        display: "Floorp",
+        exe_name: "floorp.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Programs\Floorp"),
+            (RootKind::ProgramFiles, "Floorp"),
+            (RootKind::ProgramFilesX86, "Floorp"),
+        ],
+    },
+    MemberSpec {
+        id: "waterfox",
+        display: "Waterfox",
+        exe_name: "waterfox.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Programs\Waterfox"),
+            (RootKind::ProgramFiles, "Waterfox"),
+            (RootKind::ProgramFilesX86, "Waterfox"),
+        ],
+    },
+];
+
+/// The Chromium family, for the row subtitle. Registration is one
+/// manifest for the whole family (the host's Unit 2); this table only
+/// names what is installed.
+pub const CHROMIUM_MEMBERS: &[MemberSpec] = &[
+    MemberSpec {
+        id: "chrome",
+        display: "Google Chrome",
+        exe_name: "chrome.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Google\Chrome\Application"),
+            (RootKind::ProgramFiles, r"Google\Chrome\Application"),
+            (RootKind::ProgramFilesX86, r"Google\Chrome\Application"),
+        ],
+    },
+    MemberSpec {
+        id: "edge",
+        display: "Microsoft Edge",
+        exe_name: "msedge.exe",
+        candidates: &[
+            (RootKind::ProgramFiles, r"Microsoft\Edge\Application"),
+            (RootKind::ProgramFilesX86, r"Microsoft\Edge\Application"),
+        ],
+    },
+    MemberSpec {
+        id: "brave",
+        display: "Brave",
+        exe_name: "brave.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"BraveSoftware\Brave-Browser\Application"),
+            (RootKind::ProgramFiles, r"BraveSoftware\Brave-Browser\Application"),
+            (RootKind::ProgramFilesX86, r"BraveSoftware\Brave-Browser\Application"),
+        ],
+    },
+    MemberSpec {
+        id: "vivaldi",
+        display: "Vivaldi",
+        exe_name: "vivaldi.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Vivaldi\Application"),
+            (RootKind::ProgramFiles, r"Vivaldi\Application"),
+            (RootKind::ProgramFilesX86, r"Vivaldi\Application"),
+        ],
+    },
+    MemberSpec {
+        id: "opera",
+        display: "Opera",
+        exe_name: "opera.exe",
+        candidates: &[
+            (RootKind::LocalAppData, r"Programs\Opera"),
+            (RootKind::ProgramFiles, "Opera"),
+            (RootKind::ProgramFilesX86, "Opera"),
+        ],
+    },
+];
+
+/// The three install roots, read from the environment on Windows.
+#[derive(Clone, Default)]
+pub struct Roots {
+    pub local_app_data: Option<PathBuf>,
+    pub program_files: Option<PathBuf>,
+    pub program_files_x86: Option<PathBuf>,
+}
+
+impl Roots {
+    pub fn from_env() -> Roots {
+        Roots {
+            local_app_data: std::env::var_os("LOCALAPPDATA").map(PathBuf::from),
+            program_files: std::env::var_os("ProgramFiles").map(PathBuf::from),
+            program_files_x86: std::env::var_os("ProgramFiles(x86)").map(PathBuf::from),
+        }
+    }
+    fn get(&self, kind: RootKind) -> Option<&std::path::Path> {
+        match kind {
+            RootKind::LocalAppData => self.local_app_data.as_deref(),
+            RootKind::ProgramFiles => self.program_files.as_deref(),
+            RootKind::ProgramFilesX86 => self.program_files_x86.as_deref(),
+        }
+    }
+}
+
+/// A path inside a Tor Browser bundle. Tor ships a firefox.exe that
+/// must never be selected as a Gecko member.
+pub fn is_tor_bundle_path(path: &std::path::Path) -> bool {
+    path.components().any(|c| {
+        c.as_os_str()
+            .to_string_lossy()
+            .eq_ignore_ascii_case("Tor Browser")
+    })
+}
+
+/// The ordered probe paths for one member: install directories in
+/// table order, the App Paths value last (the fallback).
+pub fn member_candidates(
+    member: &MemberSpec,
+    roots: &Roots,
+    app_paths: Option<PathBuf>,
+) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = member
+        .candidates
+        .iter()
+        .filter_map(|(kind, rel)| roots.get(*kind).map(|root| root.join(rel).join(member.exe_name)))
+        .collect();
+    if let Some(path) = app_paths {
+        out.push(path);
+    }
+    out
+}
+
+/// The first candidate that exists and is not a Tor bundle path.
+pub fn select_member_path(
+    candidates: &[PathBuf],
+    exists: impl Fn(&std::path::Path) -> bool,
+) -> Option<PathBuf> {
+    candidates
+        .iter()
+        .find(|path| exists(path) && !is_tor_bundle_path(path))
+        .cloned()
+}
+
+/// A member found on this machine, with the exe to launch.
+#[derive(Clone, Debug)]
+pub struct DetectedMember {
+    pub member: &'static MemberSpec,
+    pub exe: PathBuf,
+}
+
+/// Detect every member of one family table on this machine.
+pub fn detect_members(table: &[MemberSpec], roots: &Roots) -> Vec<DetectedMember> {
+    table
+        .iter()
+        .filter_map(|member| {
+            let app_paths = platform::app_paths_exe(member.exe_name);
+            let candidates = member_candidates(member, roots, app_paths);
+            select_member_path(&candidates, |path| path.exists())
+                .map(|exe| DetectedMember { member, exe })
+        })
+        .collect()
+}
+
+/// Map a Windows default-browser ProgId to a Gecko member, if the
+/// default browser is one. ProgIds look like "FirefoxURL-308046B0AF4A39CB"
+/// or "ZenHTML"; a prefix match on the member's brand is the rule.
+pub fn gecko_member_for_progid(progid: &str) -> Option<&'static MemberSpec> {
+    let lower = progid.to_ascii_lowercase();
+    GECKO_MEMBERS.iter().find(|member| {
+        lower.starts_with(&member.id.to_ascii_lowercase())
+            || (member.id == "firefox" && lower.starts_with("firefoxurl"))
+    })
+}
+
+/// Pick which detected Gecko browser the guided update launches:
+/// the Windows default browser when it is a detected member, else
+/// the first detected member in table order.
+pub fn pick_gecko<'a>(
+    detected: &'a [DetectedMember],
+    default_progid: Option<&str>,
+) -> Option<&'a DetectedMember> {
+    if let Some(progid) = default_progid {
+        if let Some(member) = gecko_member_for_progid(progid) {
+            if let Some(found) = detected.iter().find(|d| d.member.id == member.id) {
+                return Some(found);
+            }
+        }
+    }
+    detected.first()
+}
+
+/// The notice a Gecko row shows instead of a state claim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GeckoNotice {
+    None,
+    /// Zen is detected but has never paired: Zen 1.21.15b+ carries an
+    /// upstream native-messaging regression (issue #15432), so an
+    /// unpaired Zen must not read as a registration fault.
+    ZenRegression,
+    /// LibreWolf is detected: the guided temporary install works,
+    /// permanent install needs the signed build.
+    LibreWolfSignedBuild,
+}
+
+/// Notice selection: the Zen regression notice wins over the
+/// LibreWolf documentation note; a paired Zen clears it.
+pub fn gecko_notice(detected: &[DetectedMember], paired: bool) -> GeckoNotice {
+    let has = |id: &str| detected.iter().any(|d| d.member.id == id);
+    if has("zen") && !paired {
+        return GeckoNotice::ZenRegression;
+    }
+    if has("librewolf") {
+        return GeckoNotice::LibreWolfSignedBuild;
+    }
+    GeckoNotice::None
+}
+
 /// The one-click guided Firefox update: open about:debugging in Firefox
 /// and reveal the bundled zip in Explorer so the Load Temporary Add-on
 /// picker lands on the right file. Release Firefox cannot permanently
 /// install an unsigned zip (AMO signing is 0.6.0 scope); the temporary
 /// route is the one the packaging itself documents for the shipped zip.
 pub fn open_firefox_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
+    open_gecko_update(exe_dir, version)
+}
+
+/// The one-click guided Gecko update: open about:debugging in the
+/// detected Gecko browser and reveal the bundled zip in Explorer so
+/// the Load Temporary Add-on picker lands on the right file. The
+/// browser is whichever Gecko member the detection table finds (the
+/// Windows default breaks ties) - on a Zen-only machine this launches
+/// zen.exe, where the Firefox-only launcher used to error out.
+pub fn open_gecko_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
     let zip = usagi::handoff::bundled_firefox_zip(exe_dir, version);
     if !zip.exists() {
         return Err(format!("bundled extension zip is missing: {}", zip.display()));
     }
-    let firefox =
-        firefox_exe_path().ok_or_else(|| "cannot locate Firefox on this machine".to_string())?;
-    std::process::Command::new(&firefox)
+    let roots = Roots::from_env();
+    let detected = detect_members(GECKO_MEMBERS, &roots);
+    let progid = platform::default_browser_progid();
+    let picked = pick_gecko(&detected, progid.as_deref()).ok_or_else(|| {
+        "cannot locate a Gecko browser (Firefox, Zen, LibreWolf, Floorp, Waterfox) on this machine"
+            .to_string()
+    })?;
+    std::process::Command::new(&picked.exe)
         .arg("about:debugging#/runtime/this-firefox")
         .spawn()
-        .map_err(|e| format!("cannot open Firefox: {e}"))?;
+        .map_err(|e| format!("cannot open {}: {e}", picked.member.display))?;
     // explorer /select exits 1 even on success; spawn and move on.
     let _ = std::process::Command::new("explorer.exe")
         .arg(format!("/select,{}", zip.display()))
@@ -168,11 +514,22 @@ pub fn open_firefox_update(exe_dir: &std::path::Path, version: &str) -> Result<(
 /// callers.json, if any (`"<browser>:<id>"`). Used to prefill the
 /// Chrome ID field when the stored setting is empty.
 pub fn registered_caller_ext_id(paths: &Paths, browser: &str) -> Option<String> {
-    let prefix = format!("{browser}:");
-    usagi::handoff::read_callers(paths)
-        .into_iter()
-        .find(|c| c.starts_with(&prefix))
-        .map(|c| c[prefix.len()..].to_string())
+    let callers = usagi::handoff::read_callers(paths);
+    // A family lookup accepts every alias token's callers; a brand
+    // lookup stays exact.
+    let prefixes: Vec<String> = match family_of(browser) {
+        Some(family) if browser == family_token(family) => alias_tokens(family)
+            .iter()
+            .map(|token| format!("{token}:"))
+            .collect(),
+        _ => vec![format!("{browser}:")],
+    };
+    for prefix in &prefixes {
+        if let Some(found) = callers.iter().find(|c| c.starts_with(prefix.as_str())) {
+            return Some(found[prefix.len()..].to_string());
+        }
+    }
+    None
 }
 
 /// Portable relocation repair (item 3): on every GUI start, for each
@@ -185,7 +542,18 @@ pub fn registered_caller_ext_id(paths: &Paths, browser: &str) -> Option<String> 
 /// second repair loop; not gated on the autostart setting.
 pub fn repair_on_start(paths: &Paths) -> Vec<String> {
     let mut broken = Vec::new();
-    for browser in BROWSERS {
+    for family_token_name in FAMILIES {
+        // Repair under whichever token actually has state on disk:
+        // the canonical family token, or the legacy brand token when
+        // only a 0.5.x manifest exists. The registry key is the same.
+        let family = family_of(family_token_name).expect("family token");
+        let browser = if manifest_path(paths, family_token_name).exists()
+            || !manifest_path(paths, alias_tokens(family)[1]).exists()
+        {
+            family_token_name
+        } else {
+            alias_tokens(family)[1]
+        };
         if !key_exists(browser) {
             continue;
         }
@@ -235,7 +603,8 @@ fn ensure_manifest(
         }
     }
     let ext_id = registered_caller_ext_id(paths, browser)
-        .or_else(|| (browser == "firefox").then(|| FIREFOX_EXTENSION_ID.to_string()))
+        .or_else(|| (family_of(browser) == Some(Family::Gecko))
+            .then(|| FIREFOX_EXTENSION_ID.to_string()))
         .ok_or_else(|| "manifest missing and no caller extension ID is known".to_string())?;
     let name = host_name(browser).ok_or_else(|| format!("unsupported browser '{browser}'"))?;
     let written = usagi::handoff::write_host_manifest(paths, browser, name, exe, &ext_id)
@@ -253,11 +622,11 @@ pub(crate) fn apply_browser_toggle_done(
     enabled: bool,
     ok: bool,
 ) -> (Vec<String>, &'static str, bool) {
-    let toast = match (browser, enabled) {
-        ("chrome", true) => "Chrome handoff registered",
-        ("chrome", false) => "Chrome handoff unregistered",
-        (_, true) => "Firefox handoff registered",
-        (_, false) => "Firefox handoff unregistered",
+    let toast = match (family_of(browser), enabled) {
+        (Some(Family::Chromium), true) => "Chromium handoff registered",
+        (Some(Family::Chromium), false) => "Chromium handoff unregistered",
+        (_, true) => "Gecko handoff registered",
+        (_, false) => "Gecko handoff unregistered",
     };
     if !ok {
         return (broken.to_vec(), toast, true);
@@ -338,7 +707,15 @@ mod platform {
     /// The Firefox executable registered under App Paths, if any.
     /// Read-only HKLM lookup; nothing is written.
     pub fn app_paths_firefox() -> Option<std::path::PathBuf> {
-        let path = wide(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe");
+        app_paths_exe("firefox.exe")
+    }
+
+    /// The executable registered under App Paths for `exe_name`, if
+    /// any. Read-only HKLM lookup; nothing is written.
+    pub fn app_paths_exe(exe_name: &str) -> Option<std::path::PathBuf> {
+        let path = wide(&format!(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe_name}"
+        ));
         let mut key: HKEY = 0;
         let rc = unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.as_ptr(), 0, KEY_READ, &mut key) };
         if rc != ERROR_SUCCESS {
@@ -367,6 +744,44 @@ mod platform {
             None
         } else {
             Some(std::path::PathBuf::from(text))
+        }
+    }
+
+    /// The Windows default browser's ProgId for https, from the
+    /// per-user UserChoice association. Read-only; nothing is written.
+    pub fn default_browser_progid() -> Option<String> {
+        let path = wide(
+            r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice",
+        );
+        let value_name = wide("ProgId");
+        let mut key: HKEY = 0;
+        let rc = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_READ, &mut key) };
+        if rc != ERROR_SUCCESS {
+            return None;
+        }
+        let mut buf = [0u16; 256];
+        let mut len = (buf.len() * 2) as u32;
+        let rc = unsafe {
+            RegQueryValueExW(
+                key,
+                value_name.as_ptr(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                buf.as_mut_ptr() as *mut u8,
+                &mut len,
+            )
+        };
+        unsafe { RegCloseKey(key) };
+        if rc != ERROR_SUCCESS {
+            return None;
+        }
+        let chars = (len as usize / 2).min(buf.len());
+        let text = String::from_utf16_lossy(&buf[..chars]);
+        let text = text.trim_end_matches('\0');
+        if text.is_empty() {
+            None
+        } else {
+            Some(text.to_string())
         }
     }
 
@@ -437,6 +852,14 @@ mod platform {
     pub fn app_paths_firefox() -> Option<std::path::PathBuf> {
         None
     }
+
+    pub fn app_paths_exe(_exe_name: &str) -> Option<std::path::PathBuf> {
+        None
+    }
+
+    pub fn default_browser_progid() -> Option<String> {
+        None
+    }
 }
 
 pub use platform::{key_exists, set_key_value};
@@ -479,6 +902,11 @@ mod tests {
     fn host_names_and_keys_match_the_host_crate() {
         assert_eq!(host_name("chrome"), Some("pw.cino.udm.handoff.chrome"));
         assert_eq!(host_name("firefox"), Some("pw.cino.udm.handoff.firefox"));
+        // Family tokens resolve to the same frozen identifiers.
+        assert_eq!(host_name("chromium"), Some("pw.cino.udm.handoff.chrome"));
+        assert_eq!(host_name("gecko"), Some("pw.cino.udm.handoff.firefox"));
+        assert_eq!(registry_key("chromium"), registry_key("chrome"));
+        assert_eq!(registry_key("gecko"), registry_key("firefox"));
         assert_eq!(host_name("edge"), None);
         assert_eq!(
             registry_key("chrome").as_deref(),
@@ -495,7 +923,7 @@ mod tests {
         let broken = vec!["chrome".to_string(), "firefox".to_string()];
         let (next, toast, revert) = apply_browser_toggle_done(&broken, "firefox", true, true);
         assert_eq!(next, vec!["chrome".to_string()]);
-        assert_eq!(toast, "Firefox handoff registered");
+        assert_eq!(toast, "Gecko handoff registered");
         assert!(!revert);
         let (still, _, revert) = apply_browser_toggle_done(&broken, "firefox", true, false);
         assert_eq!(still, broken);
@@ -545,6 +973,132 @@ mod tests {
         let text = std::fs::read_to_string(&again).unwrap();
         assert!(text.contains("allowed_extensions"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn test_roots() -> Roots {
+        Roots {
+            local_app_data: Some(PathBuf::from(r"C:\Users\u\AppData\Local")),
+            program_files: Some(PathBuf::from(r"C:\Program Files")),
+            program_files_x86: Some(PathBuf::from(r"C:\Program Files (x86)")),
+        }
+    }
+
+    #[test]
+    fn gecko_probe_table_orders_install_dirs_before_app_paths() {
+        let roots = test_roots();
+        let zen = &GECKO_MEMBERS[1];
+        assert_eq!(zen.id, "zen");
+        let candidates = member_candidates(
+            zen,
+            &roots,
+            Some(PathBuf::from(r"C:\AppPaths\zen.exe")),
+        );
+        assert_eq!(
+            candidates,
+            vec![
+                PathBuf::from(r"C:\Users\u\AppData\Local\Programs\Zen Browser\zen.exe"),
+                PathBuf::from(r"C:\Program Files\Zen Browser\zen.exe"),
+                PathBuf::from(r"C:\Program Files (x86)\Zen Browser\zen.exe"),
+                PathBuf::from(r"C:\AppPaths\zen.exe"),
+            ]
+        );
+    }
+
+    #[test]
+    fn zen_only_machine_resolves_zen_exe() {
+        let roots = test_roots();
+        let zen_exe = PathBuf::from(r"C:\Program Files\Zen Browser\zen.exe");
+        // Every Gecko candidate misses except the Zen install dir.
+        let detected: Vec<DetectedMember> = GECKO_MEMBERS
+            .iter()
+            .filter_map(|member| {
+                let candidates = member_candidates(member, &roots, None);
+                select_member_path(&candidates, |path| path == zen_exe)
+                    .map(|exe| DetectedMember { member, exe })
+            })
+            .collect();
+        assert_eq!(detected.len(), 1);
+        assert_eq!(detected[0].member.id, "zen");
+        let picked = pick_gecko(&detected, None).expect("zen must be pickable");
+        assert_eq!(picked.exe, zen_exe);
+    }
+
+    #[test]
+    fn tor_bundle_paths_are_never_selected() {
+        let tor = PathBuf::from(r"C:\Users\u\Desktop\Tor Browser\Browser\firefox.exe");
+        assert!(is_tor_bundle_path(&tor));
+        assert!(!is_tor_bundle_path(&PathBuf::from(
+            r"C:\Program Files\Mozilla Firefox\firefox.exe"
+        )));
+        // Even when the Tor path exists and a real Firefox does not,
+        // the probe must come up empty rather than pick Tor.
+        let picked = select_member_path(&[tor], |_| true);
+        assert!(picked.is_none());
+    }
+
+    #[test]
+    fn default_browser_progid_breaks_gecko_ties() {
+        assert_eq!(
+            gecko_member_for_progid("FirefoxURL-308046B0AF4A39CB").map(|m| m.id),
+            Some("firefox")
+        );
+        assert_eq!(gecko_member_for_progid("ZenHTML").map(|m| m.id), Some("zen"));
+        assert_eq!(
+            gecko_member_for_progid("LibreWolfHTML").map(|m| m.id),
+            Some("librewolf")
+        );
+        assert_eq!(gecko_member_for_progid("ChromeHTML"), None);
+        let mk = |id: &'static str| {
+            let member = GECKO_MEMBERS.iter().find(|m| m.id == id).unwrap();
+            DetectedMember {
+                member,
+                exe: PathBuf::from(format!(r"C:\{id}\{}.exe", member.exe_name)),
+            }
+        };
+        let detected = vec![mk("firefox"), mk("zen")];
+        // Default browser Zen wins over table order.
+        assert_eq!(pick_gecko(&detected, Some("ZenHTML")).unwrap().member.id, "zen");
+        // A Chromium default leaves the table order in charge.
+        assert_eq!(
+            pick_gecko(&detected, Some("ChromeHTML")).unwrap().member.id,
+            "firefox"
+        );
+        assert_eq!(pick_gecko(&detected, None).unwrap().member.id, "firefox");
+    }
+
+    #[test]
+    fn zen_notice_needs_detection_without_pairing() {
+        let mk = |id: &'static str| {
+            let member = GECKO_MEMBERS.iter().find(|m| m.id == id).unwrap();
+            DetectedMember {
+                member,
+                exe: PathBuf::from("x.exe"),
+            }
+        };
+        assert_eq!(gecko_notice(&[mk("zen")], false), GeckoNotice::ZenRegression);
+        assert_eq!(gecko_notice(&[mk("zen")], true), GeckoNotice::None);
+        assert_eq!(
+            gecko_notice(&[mk("librewolf")], false),
+            GeckoNotice::LibreWolfSignedBuild
+        );
+        // The regression notice wins when both are present and unpaired.
+        assert_eq!(
+            gecko_notice(&[mk("zen"), mk("librewolf")], false),
+            GeckoNotice::ZenRegression
+        );
+        assert_eq!(gecko_notice(&[mk("firefox")], false), GeckoNotice::None);
+    }
+
+    #[test]
+    fn family_alias_tokens_round_trip() {
+        assert_eq!(family_of("chrome"), Some(Family::Chromium));
+        assert_eq!(family_of("chromium"), Some(Family::Chromium));
+        assert_eq!(family_of("firefox"), Some(Family::Gecko));
+        assert_eq!(family_of("gecko"), Some(Family::Gecko));
+        assert_eq!(family_of("edge"), None);
+        assert_eq!(family_token(Family::Chromium), "chromium");
+        assert_eq!(family_token(Family::Gecko), "gecko");
+        assert_eq!(alias_tokens(Family::Gecko), ["gecko", "firefox"]);
     }
 
     #[test]

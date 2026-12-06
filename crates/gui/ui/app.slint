@@ -637,6 +637,9 @@ export component AppWindow inherits Window {
     in property <bool> set-firefox-outdated: false;
     in-out property <bool> set-chrome-guide-visible: false;
     in-out property <bool> set-firefox-guide-visible: false;
+    in property <string> set-chromium-members;
+    in property <string> set-gecko-members;
+    in property <string> set-gecko-notice;
     in property <bool> set-browser-hint-visible: false;
 
     // notifications
@@ -1240,6 +1243,9 @@ export component AppWindow inherits Window {
                             drop-target-clicked => { root.drop-target-requested(); }
                             chrome-enabled <=> root.set-chrome-enabled;
                             firefox-enabled <=> root.set-firefox-enabled;
+                            chromium-members: root.set-chromium-members;
+                            gecko-members: root.set-gecko-members;
+                            gecko-notice: root.set-gecko-notice;
                             chrome-extension-id <=> root.set-chrome-extension-id;
                             chrome-status: root.set-chrome-status;
                             firefox-status: root.set-firefox-status;
