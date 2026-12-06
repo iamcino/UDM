@@ -50,16 +50,18 @@ ignore = [
     # zvariant_derive 5.15.1, unmaintained. Parent chain: zbus 5.19.0 from
     # ashpd and i-slint-backend-winit.
     { id = "RUSTSEC-2026-0372", reason = "unmaintained zvariant_derive 5.15.1, via zbus 5.19.0 from ashpd and i-slint-backend-winit" },
-    # glib 0.18.5, UNSOUND (not unmaintained) - the map's one judgment
-    # call, flagged for the gate. glib is reached from tray-icon 0.21.3
-    # by two edges: libappindicator 0.9.0 (target_os = linux) and muda
-    # 0.17.2 with its gtk feature (gtk itself cfg-gated to Linux and the
-    # BSDs); udm-gui depends on tray-icon only under cfg(windows), so
-    # neither edge is compiled into the Windows product this package
-    # ships. The patched line (>= 0.20.0) would require a dependency
-    # upgrade, which this package forbids. This ignore dies the day the
-    # Linux tray path ships or the lock moves glib.
-    { id = "RUSTSEC-2024-0429", reason = "unsound glib 0.18.5, reached from tray-icon 0.21.3 only via libappindicator 0.9.0 (target_os = linux) and muda 0.17.2 gtk feature (gtk cfg-gated to Linux/BSDs); udm-gui depends on tray-icon only under cfg(windows), so neither edge is compiled into the Windows product; patched line >= 0.20.0 would require a forbidden dependency upgrade" },
+    # glib 0.18.5, UNSOUND (not unmaintained) - RUSTSEC-2024-0429 affects
+    # glib::VariantStrIter (Iterator / DoubleEndedIterator impls: next,
+    # next_back, nth, nth_back, last, via VariantStrIter::impl_get passing
+    # &p instead of &mut p to variadic glib_sys::g_variant_get_child).
+    # In Cargo.lock, glib 0.18.5 is pulled via muda 0.17.2 -> gtk 0.18.2
+    # (from both i-slint-backend-winit 1.18.1 and tray-icon 0.21.3) and via
+    # tray-icon 0.21.3 -> libappindicator 0.9.0. UDM does not call
+    # glib::VariantStrIter anywhere in crates/, and gtk/libappindicator/glib
+    # are Linux/BSD-only targets not compiled into the shipped Windows
+    # binaries (UDM.exe, UDM-cli.exe, UDM-host.exe). Keep until upstream
+    # moves off gtk-rs 0.18 or [graph] targets excludes Linux.
+    { id = "RUSTSEC-2024-0429", reason = "unsound glib 0.18.5 (RUSTSEC-2024-0429: glib::VariantStrIter Iterator/DoubleEndedIterator impls via VariantStrIter::impl_get); reached in Cargo.lock via muda 0.17.2 -> gtk 0.18.2 (i-slint-backend-winit, tray-icon) and libappindicator 0.9.0 (tray-icon), which are Linux/BSD-only and not compiled into UDM's Windows binaries, and VariantStrIter is unused in crates/" },
 ]
 
 [licenses]
