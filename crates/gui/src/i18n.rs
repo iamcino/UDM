@@ -58,6 +58,8 @@ pub fn vi(key: &str) -> &str {
         "A browser handoff expired before it was confirmed. The file was not downloaded." => "Lượt bàn giao từ trình duyệt đã hết hạn trước khi được xác nhận. Tệp chưa được tải.",
         "Browser download" => "Tải từ trình duyệt",
         "The browser download has been handed to UDM. Cancel discards this file." => "Lượt tải phía trình duyệt đã được bàn giao cho UDM. Hủy sẽ bỏ hẳn tệp này.",
+        "UDM restored your tasks and settings from before the update." => "UDM đã khôi phục các tác vụ và cài đặt của bạn từ trước bản cập nhật.",
+        "UDM restored your tasks and settings from before the update. Downloads created after the update were not merged; they are preserved in {files} beside the portable database." => "UDM đã khôi phục các tác vụ và cài đặt của bạn từ trước bản cập nhật. Các lượt tải được tạo sau bản cập nhật không được gộp; chúng được giữ nguyên trong {files} bên cạnh cơ sở dữ liệu portable.",
         "This handoff has expired. Closing this window does not save or discard it." => "Lượt bàn giao đã hết hạn. Đóng cửa sổ này không lưu và cũng không hủy giao dịch.",
         "Use category" => "Dùng danh mục",
         "Remember folder for this category" => "Ghi nhớ thư mục cho danh mục này",

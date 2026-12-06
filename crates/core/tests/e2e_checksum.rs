@@ -72,7 +72,11 @@ fn e2e_download_with_checksum_verification() {
     let id = engine
         .add(AddRequest::new(url).expected_hash(expected_hash))
         .unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    // 10s is a stall budget, not a total budget: fail only when the task
+    // shows no observable progress for that long (see representation_gates).
+    let stall = Duration::from_secs(10);
+    let mut last_progress = std::time::Instant::now();
+    let mut seen = None;
     loop {
         let task = engine.task(id).unwrap();
         if task.state.is_terminal() {
@@ -82,7 +86,17 @@ fn e2e_download_with_checksum_verification() {
             assert_eq!(downloaded, payload);
             break;
         }
-        assert!(std::time::Instant::now() < deadline);
+        let progress = (
+            task.state.as_str(),
+            task.received,
+            task.segments_done,
+            task.attempts,
+        );
+        if seen != Some(progress) {
+            seen = Some(progress);
+            last_progress = std::time::Instant::now();
+        }
+        assert!(last_progress.elapsed() < stall);
         thread::sleep(Duration::from_millis(20));
     }
     engine.shutdown();

@@ -62,6 +62,34 @@ use usagi::updater::InstallLayout;
 
 slint::include_modules!();
 
+/// Render the startup-heal notice in the user's language. The
+/// English text doubles as the i18n catalog key, like every other
+/// string in the catalog; `{files}` is substituted after the
+/// translation lookup so the lookup sees the bare template.
+fn heal_notice_text(heal: &usagi::paths::HealNotice, vietnamese: bool) -> String {
+    let (key, files) = match heal {
+        usagi::paths::HealNotice::Restored => (
+            "UDM restored your tasks and settings from before the update.",
+            None,
+        ),
+        usagi::paths::HealNotice::SetAside { files } => (
+            "UDM restored your tasks and settings from before the update. \
+             Downloads created after the update were not merged; they are \
+             preserved in {files} beside the portable database.",
+            Some(files),
+        ),
+    };
+    let text = if vietnamese {
+        crate::i18n::vi(key)
+    } else {
+        key
+    };
+    match files {
+        Some(files) => text.replace("{files}", &files.join(", ")),
+        None => text.to_string(),
+    }
+}
+
 fn main() {
     let paths = match Paths::discover() {
         Ok(p) => p,
@@ -110,7 +138,6 @@ fn main() {
     // exe starts below, after the engine released its databases, so the
     // new build can open them.
     let relaunch_after_apply = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let notice: Option<String> = None;
     if let Some(layout) = &update_layout {
         usagi::updater::finish_previous_update(layout);
     }
@@ -177,6 +204,10 @@ fn main() {
     let layout = update_layout.clone();
     let relaunch = relaunch_after_apply.clone();
     let eng = engine.clone();
+    // 0.5.3 startup heal: if discover() healed a flipped install,
+    // the first UI says so (state::setup raises it as a toast).
+    let notice = usagi::paths::take_heal_notice()
+        .map(|heal| heal_notice_text(&heal, engine.settings().language == "vi"));
     state::setup(&ui, eng, handoff, hidden, notice, layout, relaunch);
 
     // The Run entry was just re-synced from current_exe(), which can
@@ -275,5 +306,37 @@ fn init_logging(paths: &Paths) {
                 paths.log_file.display()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod heal_notice_tests {
+    use super::heal_notice_text;
+    use usagi::paths::HealNotice;
+
+    #[test]
+    fn restored_notice_renders_in_both_languages() {
+        let en = heal_notice_text(&HealNotice::Restored, false);
+        assert_eq!(
+            en,
+            "UDM restored your tasks and settings from before the update."
+        );
+        let vi = heal_notice_text(&HealNotice::Restored, true);
+        assert!(vi.contains("khôi phục"), "vi: {vi}");
+        assert!(!vi.contains("{files}"));
+    }
+
+    #[test]
+    fn set_aside_notice_names_the_backup_files() {
+        let heal = HealNotice::SetAside {
+            files: vec!["udm.redb.set-aside-1764000000".to_string()],
+        };
+        let en = heal_notice_text(&heal, false);
+        assert!(en.contains("udm.redb.set-aside-1764000000"), "en: {en}");
+        assert!(en.contains("not merged"), "en: {en}");
+        assert!(!en.contains("{files}"));
+        let vi = heal_notice_text(&heal, true);
+        assert!(vi.contains("udm.redb.set-aside-1764000000"), "vi: {vi}");
+        assert!(!vi.contains("{files}"));
     }
 }
