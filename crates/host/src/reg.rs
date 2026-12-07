@@ -99,7 +99,7 @@ pub struct FamilySpec {
 pub fn family_describe(token: &str, ext_id: &str) -> Option<FamilySpec> {
     match token {
         "chromium" | "chrome" => {
-            let host_name = "pw.cino.udm.handoff.chrome";
+            let host_name = "pw.cino.udm.integration.chrome";
             Some(FamilySpec {
                 family: "chromium",
                 host_name,
@@ -117,7 +117,7 @@ pub fn family_describe(token: &str, ext_id: &str) -> Option<FamilySpec> {
             })
         }
         "gecko" | "firefox" => {
-            let host_name = "pw.cino.udm.handoff.firefox";
+            let host_name = "pw.cino.udm.integration.firefox";
             Some(FamilySpec {
                 family: "gecko",
                 host_name,
@@ -138,7 +138,7 @@ pub fn family_describe(token: &str, ext_id: &str) -> Option<FamilySpec> {
 pub fn manifest_json_family(spec: &FamilySpec, ext_id: &str, exe_path: &str) -> Value {
     let mut manifest = json!({
         "name": spec.host_name,
-        "description": "UDM browser handoff host",
+        "description": "UDM browser integration host",
         "path": exe_path,
         "type": "stdio",
     });
@@ -188,9 +188,6 @@ fn callers_path(paths: &Paths) -> std::path::PathBuf {
     usagi::integration::data_dir(paths).join("callers.json")
 }
 
-/// The pre-rename (legacy) registration for one browser, plan M2:
-/// registration writes the new key and deletes this one in the same
-/// pass; unregistration deletes both.
 fn read_callers(paths: &Paths) -> Vec<String> {
     usagi::integration::read_callers(paths)
 }
@@ -540,14 +537,14 @@ mod tests {
     fn chromium_keys_are_the_four_vendor_keys() {
         let spec = family_describe("chromium", "abc123").unwrap();
         assert_eq!(spec.family, "chromium");
-        assert_eq!(spec.host_name, "pw.cino.udm.handoff.chrome");
+        assert_eq!(spec.host_name, "pw.cino.udm.integration.chrome");
         assert_eq!(
             spec.registry_keys,
             [
-                r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
-                r"Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
-                r"Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
-                r"Software\Opera Software\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome",
+                r"Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome",
+                r"Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome",
+                r"Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome",
             ]
         );
         assert_eq!(spec.caller, "chromium:abc123");
@@ -559,7 +556,7 @@ mod tests {
         assert_eq!(spec.family, "gecko");
         assert_eq!(
             spec.registry_keys,
-            [r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"]
+            [r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"]
         );
         assert_eq!(spec.caller, "gecko:ext@example.com");
     }

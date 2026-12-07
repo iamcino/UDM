@@ -62,8 +62,8 @@ pub const FAMILIES: [&str; 2] = ["chromium", "gecko"];
 /// The Native Messaging host name for one browser or family token.
 pub fn host_name(browser: &str) -> Option<&'static str> {
     match family_of(browser)? {
-        Family::Chromium => Some("pw.cino.udm.handoff.chrome"),
-        Family::Gecko => Some("pw.cino.udm.handoff.firefox"),
+        Family::Chromium => Some("pw.cino.udm.integration.chrome"),
+        Family::Gecko => Some("pw.cino.udm.integration.firefox"),
     }
 }
 
