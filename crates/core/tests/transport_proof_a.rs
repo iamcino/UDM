@@ -63,19 +63,17 @@ async fn s0_dual_stack_same_representation_preflight_and_barriers() {
         }));
     }
     for stage in 1..=3 {
-        tokio::time::timeout(std::time::Duration::from_secs(30), async {
-            loop {
-                if f.gates[..2]
+        fixture::wait_until(
+            &format!("S0 both fixture paths reach stage {stage}"),
+            std::time::Duration::from_secs(30),
+            || {
+                f.gates[..2]
                     .iter()
                     .all(|g| g.events.lock().unwrap().iter().any(|e| e.stage == stage))
-                {
-                    break;
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("NOT RUN: both fixture paths did not reach barrier");
+            },
+            || fixture::fixture_dump(&f),
+        )
+        .await;
         assert!(
             jobs.iter().all(|j| !j.is_finished()),
             "both paths overlap at barrier"
@@ -216,11 +214,20 @@ async fn s0_h3_fixture_and_single_path_engine_barriers() {
             let barrier = ProofBarrier::new(point);
             engine.install_proof_barrier(id, barrier.clone()).unwrap();
             engine.resume(id).unwrap();
-            let reached = tokio::time::timeout(Duration::from_secs(30), async {
-                while !barrier.entered() {
-                    tokio::time::sleep(Duration::from_millis(5)).await;
-                }
-            })
+            let reached = fixture::try_wait_until(
+                &format!("S0 engine barrier {point:?}, repetition={repetition}"),
+                Duration::from_secs(30),
+                || barrier.entered(),
+                || {
+                    format!(
+                        "barrier_entered={} bytes={}\n{}\n{}",
+                        barrier.entered(),
+                        barrier.bytes_at_barrier(),
+                        fixture::engine_dump(&engine),
+                        fixture::fixture_dump(&f)
+                    )
+                },
+            )
             .await;
             let stored_at_barrier = reached.is_ok().then(|| {
                 engine
@@ -230,7 +237,7 @@ async fn s0_h3_fixture_and_single_path_engine_barriers() {
             });
             // Always release before assertions or shutdown, including a failed rendezvous.
             barrier.release();
-            reached.expect("NOT RUN: actual engine barrier not reached");
+            reached.unwrap_or_else(|diagnostic| panic!("{diagnostic}"));
             let stored = stored_at_barrier.unwrap().unwrap().unwrap();
             let committed: u64 = stored.segments.iter().map(|segment| segment.done).sum();
             if point == ProofPoint::TransactionCommittedBeforeAcknowledgment {
@@ -244,24 +251,27 @@ async fn s0_h3_fixture_and_single_path_engine_barriers() {
                 barrier.bytes_at_barrier() > 0,
                 "barrier must cover payload, not initial metadata"
             );
-            tokio::time::timeout(Duration::from_secs(30), async {
-                loop {
-                    let task = engine.task(id).unwrap();
-                    if task.state.is_terminal() {
-                        assert_eq!(
-                            task.state,
-                            usagi::store::TaskState::Completed,
-                            "{:?}",
-                            task.error
-                        );
-                        assert_eq!(std::fs::read(task.final_path).unwrap(), fixture::payload());
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(5)).await;
-                }
-            })
-            .await
-            .expect("engine baseline completes after barrier release");
+            fixture::wait_until(
+                "S0 engine terminal after barrier release",
+                Duration::from_secs(30),
+                || engine.task(id).unwrap().state.is_terminal(),
+                || {
+                    format!(
+                        "{}\n{}",
+                        fixture::engine_dump(&engine),
+                        fixture::fixture_dump(&f)
+                    )
+                },
+            )
+            .await;
+            let task = engine.task(id).unwrap();
+            assert_eq!(
+                task.state,
+                usagi::store::TaskState::Completed,
+                "{:?}",
+                task.error
+            );
+            assert_eq!(std::fs::read(task.final_path).unwrap(), fixture::payload());
             let evidence = engine.transport_open_evidence(id).unwrap();
             assert_eq!(evidence.pending, 0);
             assert_eq!(evidence.dropped, 0);
@@ -306,34 +316,39 @@ async fn s0_fixture_route_loss_controls_both_directions() {
                     }
                 });
                 for reached_stage in 1..=stage {
-                    tokio::time::timeout(std::time::Duration::from_secs(30), async {
-                        loop {
-                            if f.gates[victim]
+                    fixture::wait_until(
+                        &format!("S0 killed route victim={victim} reaches stage {reached_stage}"),
+                        std::time::Duration::from_secs(30),
+                        || {
+                            f.gates[victim]
                                 .events
                                 .lock()
                                 .unwrap()
                                 .iter()
                                 .any(|e| e.stage == reached_stage)
-                            {
-                                break;
-                            }
-                            tokio::task::yield_now().await;
-                        }
-                    })
-                    .await
-                    .expect("NOT RUN: victim fixture barrier not reached");
+                        },
+                        || fixture::fixture_dump(&f),
+                    )
+                    .await;
                     if reached_stage < stage {
                         f.gates[victim].release(reached_stage);
                     }
                 }
                 f.kill_path(victim);
-                assert!(
-                    tokio::time::timeout(std::time::Duration::from_secs(5), victim_request)
-                        .await
-                        .expect("killed fixture route must terminate")
-                        .unwrap()
-                        .is_err()
-                );
+                fixture::wait_until(
+                    &format!("S0 killed route request terminates victim={victim} stage={stage}"),
+                    std::time::Duration::from_secs(5),
+                    || victim_request.is_finished(),
+                    || {
+                        format!(
+                            "request_finished={}\n{}",
+                            victim_request.is_finished(),
+                            fixture::fixture_dump(&f)
+                        )
+                    },
+                )
+                .await;
+                assert!(victim_request.await.unwrap().is_err());
                 let survivor = f
                     .client(peers[1 - victim])
                     .get(f.url())

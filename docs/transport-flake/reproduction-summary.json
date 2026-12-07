@@ -1,0 +1,25 @@
+[
+  {
+    "attempt": 1,
+    "start": "2026-12-07T09:32:18.293781",
+    "command": [
+      "cargo",
+      "test",
+      "-p",
+      "usagi",
+      "--test",
+      "transport_s2",
+      "r1_s2_never_h3_h3_only_and_same_family_transport_fallback",
+      "--offline",
+      "--",
+      "--exact",
+      "--nocapture"
+    ],
+    "load_pids": [
+      35260,
+      31436
+    ],
+    "exit": 101,
+    "elapsed": 223.22765849996358
+  }
+]

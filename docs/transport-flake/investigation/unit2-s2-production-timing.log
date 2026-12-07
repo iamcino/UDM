@@ -1,0 +1,161 @@
+   Compiling usagi v0.5.3 (C:\projects\udm-zed-transport\crates\core)
+    Finished `test` profile [unoptimized] target(s) in 1m 37s
+     Running tests\transport_s2.rs (C:\projects\udm-conv\repo\target\debug\deps\transport_s2-0722191685985796.exe)
+
+running 1 test
+S2 R1 PASS rep=0 mode=never OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(7.2683ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(8.7205ms), observed_family: Some("v4"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(7.183ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(7.3327ms), observed_family: Some("v4"), protocol: Some(Http2) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "joined", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 2 }
+S2 R1 PASS rep=0 mode=only OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(7.8027ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(27.203ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(78.0652ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(78.2981ms), observed_family: Some("v4"), protocol: Some(Http3) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 0 }
+
+thread 'r1_s2_never_h3_h3_only_and_same_family_transport_fallback' (14104) panicked at crates\core\tests\common\transport_fixture.rs:626:9:
+transport rendezvous expired: condition=crates\core\tests\transport_s2.rs:91 || e.task(id).unwrap().state.is_terminal(); elapsed=30.6493009s; budget=30s; polls=596; last_condition=false; observed state:
+settings=Settings { max_concurrent_tasks: 3, segments_per_task: 4, min_segment_bytes: 65536, default_download_dir: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmp0K2LXs\\downloads", auto_categorize: false, categories: None, transport_pref: Auto, http3_enabled: true, dual_stack_paths: true, learn_alt_svc: true, alt_svc_max_age_secs: 86400, use_system_proxy: false, user_agent: "udm/0.5.3", max_redirects: 10, connect_timeout_secs: 20, stall_timeout_secs: 30, max_retries: 0, write_buffer_bytes: 16384, verify_checksums: true, conflict_policy: UniqueSuffix, persist_interval_ms: 200, delete_part_on_remove: true, keep_history_days: 0, theme: "dark", language: "en", accent: "blue", log_level: "info", handoff_lease_secs: Some(60), recent_download_dirs: [], remember_dir_by_category: {}, chrome_extension_id: "", browser_hint_dismissed: false, close_to_tray: true, minimize_to_tray: false, start_minimized: false, start_with_windows: false, open_file_on_complete: false, sidebar_library_collapsed: false, sidebar_categories_collapsed: false }
+tasks=[
+    TaskSnapshot {
+        id: 1,
+        url: "https://localhost:57487/proof.bin",
+        filename: "proof.bin",
+        dest_dir: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmp0K2LXs\\downloads",
+        state: Downloading,
+        state_label: "Downloading",
+        total_size: Some(
+            262281,
+        ),
+        received: 0,
+        fraction: Some(
+            0.0,
+        ),
+        speed_bps: 0.0,
+        eta_secs: inf,
+        segments_done: 0,
+        segments_total: 4,
+        active_requests: 0,
+        error: None,
+        transport: Some(
+            Http2,
+        ),
+        transport_summary: Unknown,
+        paths: [],
+        created_at: 1796614008316,
+        started_at: Some(
+            1796614008612,
+        ),
+        finished_at: None,
+        final_path: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmp0K2LXs\\downloads\\proof.bin",
+        expected_hash: None,
+        computed_hash: None,
+        attempts: 0,
+        segment_retry: None,
+        verify_bps: 0.0,
+        accept_ranges: true,
+        ranges_observed: true,
+    },
+]
+task=1 evidence=Some(
+    OpenEvidence {
+        observations: [],
+        pending: 0,
+        dropped: 0,
+        allocations: [],
+        probe_bytes: 0,
+    },
+)
+stored=Ok(
+    Some(
+        TaskRecord {
+            finalization: None,
+            progress_checkpoint: None,
+            id: 1,
+            url: "https://localhost:57487/proof.bin",
+            final_url: "https://localhost:57487/proof.bin",
+            filename: "proof.bin",
+            dest_dir: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmp0K2LXs\\downloads",
+            state: Downloading,
+            total_size: Some(
+                262281,
+            ),
+            accept_ranges: true,
+            etag: Some(
+                "\"fixed\"",
+            ),
+            last_modified: None,
+            content_type: None,
+            created_at: 1796614008316,
+            started_at: Some(
+                1796614008612,
+            ),
+            finished_at: None,
+            expected_hash: None,
+            computed_hash: None,
+            error: None,
+            attempts: 0,
+            representation_restarts: 0,
+            representation_bound: Some(
+                RepresentationBound {
+                    final_url: "https://localhost:57487/proof.bin",
+                    strong_etag: "\"fixed\"",
+                    total_size: Some(
+                        262281,
+                    ),
+                    header_scope: "none",
+                },
+            ),
+            logical_url_identity: true,
+            handoff_tx: None,
+            transport: Some(
+                Http2,
+            ),
+            transport_summary: Unknown,
+            transport_pref: Auto,
+            note: "",
+            segments_planned: 4,
+            route: Legacy,
+        },
+    ),
+)
+segments=Ok(
+    [
+        SegmentState {
+            index: 0,
+            start: 0,
+            end: 65569,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+        SegmentState {
+            index: 1,
+            start: 65570,
+            end: 131139,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+        SegmentState {
+            index: 2,
+            start: 131140,
+            end: 196709,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+        SegmentState {
+            index: 3,
+            start: 196710,
+            end: 262280,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+    ],
+)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r1_s2_never_h3_h3_only_and_same_family_transport_fallback ... FAILED
+
+failures:
+
+failures:
+    r1_s2_never_h3_h3_only_and_same_family_transport_fallback
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 45.81s
+
+error: test failed, to rerun pass `-p usagi --test transport_s2`

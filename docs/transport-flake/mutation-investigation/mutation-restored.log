@@ -1,0 +1,371 @@
+{"command": ["cargo", "test", "-p", "usagi", "--test", "transport_s2", "r1_s2_never_h3_h3_only_and_same_family_transport_fallback", "--offline", "--", "--exact", "--nocapture"], "start": "2026-12-07T11:04:01.146496", "load_pids": [], "log": "mutation-restored.log", "test_hashes": {"crates/core/tests/common/transport_fixture.rs": "36d4567893cbb0a65698bc05d84c97ac0be75621a62c62817c038c90d0799469", "crates/core/tests/transport_s1.rs": "a1a7e87c1a5877faa35214507d5dd377d2b5a49d4b0f40cd25f3640e7fb42208", "crates/core/tests/transport_s2.rs": "2323c06cb7f466b2f0ee9ef3aa726fab15d0f11f086288d3ea4ce681bcef2d4b", "crates/core/tests/transport_s3.rs": "1857f32e50a49054aadb44a2d871c92ad41f81d76dd0a5cc8680150ade399d51", "crates/core/tests/transport_proof_a.rs": "87e54ccd8f0d66cf1813c4bf86cddd87a8a38e3db41c6084b6c9f129c0c30049"}}
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling usagi v0.5.3 (C:\projects\udm-zed-transport\crates\core)
+    Finished `test` profile [unoptimized] target(s) in 56.27s
+     Running tests\transport_s2.rs (C:\projects\udm-conv\repo\target\debug\deps\transport_s2-0722191685985796.exe)
+
+running 1 test
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=2.2241899s
+S2 R1 PASS rep=0 mode=never OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(10.4595ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(18.1987ms), observed_family: Some("v4"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(9.1023ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(7.8696ms), observed_family: Some("v4"), protocol: Some(Http2) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "joined", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 2 }
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=3.3924804s
+S2 R1 PASS rep=0 mode=only OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(145.4569ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(146.1937ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(146.2032ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(146.1728ms), observed_family: Some("v4"), protocol: Some(Http3) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 16732 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 0 }
+test r1_s2_never_h3_h3_only_and_same_family_transport_fallback has been running for over 60 seconds
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=78.8713269s
+S2 R1 PASS rep=0 mode=fallback OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: Auto, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(9.4834ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: Auto, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(9.1999ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: Auto, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(11.5238ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: Auto, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(21.1409456s), observed_family: Some("v4"), protocol: Some(Http2) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "joined", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 2 }
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=15.092754s
+S2 R1 PASS rep=1 mode=never OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(10.0711ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(12.1929ms), observed_family: Some("v4"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(8.6246ms), observed_family: Some("v4"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(14.6775ms), observed_family: Some("v6"), protocol: Some(Http2) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "joined", done: 65571 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 2 }
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=36.7972218s
+S2 R1 PASS rep=1 mode=only OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(2.3892517s), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(2.6702598s), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(10.1352322s), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(10.1357985s), observed_family: Some("v4"), protocol: Some(Http3) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 16972 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 51052 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 0 }
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=73.607496s
+S2 R1 PASS rep=1 mode=fallback OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: Auto, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(83.5723ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: Auto, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(35.6655ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: Auto, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(23.8939ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: Auto, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(20.6470919s), observed_family: Some("v4"), protocol: Some(Http2) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 16384 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "joined", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 2 }
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=24.9093298s
+S2 R1 PASS rep=2 mode=never OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(2.9616557s), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(21.5895ms), observed_family: Some("v6"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: NoHttp3, requested_family: Some(V4), outcome: Headers, failure: None, open_to_headers: Some(5.9107042s), observed_family: Some("v4"), protocol: Some(Http2) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: NoHttp3, requested_family: Some(V6), outcome: Headers, failure: None, open_to_headers: Some(7.7208ms), observed_family: Some("v6"), protocol: Some(Http2) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "grant", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "joined", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "joined", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 2 }
+S2 terminal task=1 expected=Completed connect_timeout_secs=20 stall_timeout_secs=30 guard=90s elapsed=14.9324552s
+S2 R1 PASS rep=2 mode=only OpenEvidence { observations: [OpenObservation { task: 1, generation: 1, segment: 1, range: Some((65570, Some(131139))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(20.8448ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 2, range: Some((131140, Some(196709))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(21.9624ms), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 3, range: Some((196710, Some(262280))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(2.6179244s), observed_family: Some("v4"), protocol: Some(Http3) }, OpenObservation { task: 1, generation: 1, segment: 0, range: Some((0, Some(65569))), preference: Http3Only, requested_family: None, outcome: Headers, failure: None, open_to_headers: Some(114.3843ms), observed_family: Some("v4"), protocol: Some(Http3) }], pending: 0, dropped: 0, allocations: [AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 0 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }, AllocationObservation { generation: 1, segment: 0, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 1, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 2, epoch: 0, action: "checkpoint-committed", done: 65570 }, AllocationObservation { generation: 1, segment: 3, epoch: 0, action: "checkpoint-committed", done: 65571 }], probe_bytes: 0 }
+
+thread 'r1_s2_never_h3_h3_only_and_same_family_transport_fallback' (9048) panicked at crates\core\tests\common\transport_fixture.rs:626:9:
+transport rendezvous expired: condition=S2 terminal task=1 expected=Completed; elapsed=91.0091942s; budget=90s; polls=998; last_condition=false; observed state:
+settings=Settings { max_concurrent_tasks: 3, segments_per_task: 4, min_segment_bytes: 65536, default_download_dir: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmpM0UQzU\\downloads", auto_categorize: false, categories: None, transport_pref: Auto, http3_enabled: true, dual_stack_paths: true, learn_alt_svc: true, alt_svc_max_age_secs: 86400, use_system_proxy: false, user_agent: "udm/0.5.3", max_redirects: 10, connect_timeout_secs: 20, stall_timeout_secs: 30, max_retries: 0, write_buffer_bytes: 16384, verify_checksums: true, conflict_policy: UniqueSuffix, persist_interval_ms: 200, delete_part_on_remove: true, keep_history_days: 0, theme: "dark", language: "en", accent: "blue", log_level: "info", handoff_lease_secs: Some(60), recent_download_dirs: [], remember_dir_by_category: {}, chrome_extension_id: "", browser_hint_dismissed: false, close_to_tray: true, minimize_to_tray: false, start_minimized: false, start_with_windows: false, open_file_on_complete: false, sidebar_library_collapsed: false, sidebar_categories_collapsed: false }
+tasks=[
+    TaskSnapshot {
+        id: 1,
+        url: "https://localhost:63572/proof.bin",
+        filename: "proof.bin",
+        dest_dir: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmpM0UQzU\\downloads",
+        state: Downloading,
+        state_label: "Downloading",
+        total_size: Some(
+            262281,
+        ),
+        received: 196711,
+        fraction: Some(
+            0.7500009531761737,
+        ),
+        speed_bps: 18217.527064988368,
+        eta_secs: 3.59928105313573,
+        segments_done: 3,
+        segments_total: 4,
+        active_requests: 0,
+        error: None,
+        transport: Some(
+            Http2,
+        ),
+        transport_summary: Single(
+            Http2,
+        ),
+        paths: [
+            PathSnapshot {
+                generation: 1,
+                family: V6,
+                allocation_epoch: 0,
+                active_ranges: 0,
+                observed_protocols: [
+                    Http2,
+                ],
+                logical_url: "https://localhost:63572/proof.bin",
+                endpoint: Some(
+                    [::1]:63572,
+                ),
+            },
+        ],
+        created_at: 1796616629684,
+        started_at: Some(
+            1796616629716,
+        ),
+        finished_at: None,
+        final_path: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmpM0UQzU\\downloads\\proof.bin",
+        expected_hash: None,
+        computed_hash: None,
+        attempts: 0,
+        segment_retry: None,
+        verify_bps: 0.0,
+        accept_ranges: true,
+        ranges_observed: true,
+    },
+]
+task=1 evidence=Some(
+    OpenEvidence {
+        observations: [
+            OpenObservation {
+                task: 1,
+                generation: 1,
+                segment: 1,
+                range: Some(
+                    (
+                        65570,
+                        Some(
+                            131139,
+                        ),
+                    ),
+                ),
+                preference: Auto,
+                requested_family: Some(
+                    V6,
+                ),
+                outcome: Headers,
+                failure: None,
+                open_to_headers: Some(
+                    72.8575ms,
+                ),
+                observed_family: Some(
+                    "v6",
+                ),
+                protocol: Some(
+                    Http2,
+                ),
+            },
+            OpenObservation {
+                task: 1,
+                generation: 1,
+                segment: 2,
+                range: Some(
+                    (
+                        131140,
+                        Some(
+                            196709,
+                        ),
+                    ),
+                ),
+                preference: Auto,
+                requested_family: Some(
+                    V6,
+                ),
+                outcome: Headers,
+                failure: None,
+                open_to_headers: Some(
+                    478.2935ms,
+                ),
+                observed_family: Some(
+                    "v6",
+                ),
+                protocol: Some(
+                    Http2,
+                ),
+            },
+            OpenObservation {
+                task: 1,
+                generation: 1,
+                segment: 3,
+                range: Some(
+                    (
+                        196710,
+                        Some(
+                            262280,
+                        ),
+                    ),
+                ),
+                preference: Auto,
+                requested_family: Some(
+                    V6,
+                ),
+                outcome: Headers,
+                failure: None,
+                open_to_headers: Some(
+                    2.8305309s,
+                ),
+                observed_family: Some(
+                    "v6",
+                ),
+                protocol: Some(
+                    Http2,
+                ),
+            },
+        ],
+        pending: 1,
+        dropped: 0,
+        allocations: [
+            AllocationObservation {
+                generation: 1,
+                segment: 0,
+                epoch: 0,
+                action: "grant",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 1,
+                epoch: 0,
+                action: "grant",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 1,
+                epoch: 0,
+                action: "joined",
+                done: 65570,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 2,
+                epoch: 0,
+                action: "grant",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 0,
+                epoch: 0,
+                action: "checkpoint-committed",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 1,
+                epoch: 0,
+                action: "checkpoint-committed",
+                done: 65570,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 2,
+                epoch: 0,
+                action: "checkpoint-committed",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 3,
+                epoch: 0,
+                action: "checkpoint-committed",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 2,
+                epoch: 0,
+                action: "joined",
+                done: 65570,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 3,
+                epoch: 0,
+                action: "grant",
+                done: 0,
+            },
+            AllocationObservation {
+                generation: 1,
+                segment: 3,
+                epoch: 0,
+                action: "joined",
+                done: 65571,
+            },
+        ],
+        probe_bytes: 2,
+    },
+)
+stored=Ok(
+    Some(
+        TaskRecord {
+            finalization: None,
+            progress_checkpoint: Some(
+                ProgressCheckpoint {
+                    version: 1,
+                    identity: FileIdentity {
+                        platform: "windows",
+                        volume: 3561694790,
+                        index: 10977524092541008,
+                    },
+                    snapshot: "c0c169444dcab320c6f19fa0e46a63adaff757f19f7a3d96b1e71d2685e95e0f",
+                },
+            ),
+            id: 1,
+            url: "https://localhost:63572/proof.bin",
+            final_url: "https://localhost:63572/proof.bin",
+            filename: "proof.bin",
+            dest_dir: "C:\\Users\\Garen\\AppData\\Local\\Temp\\.tmpM0UQzU\\downloads",
+            state: Downloading,
+            total_size: Some(
+                262281,
+            ),
+            accept_ranges: true,
+            etag: Some(
+                "\"fixed\"",
+            ),
+            last_modified: None,
+            content_type: None,
+            created_at: 1796616629684,
+            started_at: Some(
+                1796616629716,
+            ),
+            finished_at: None,
+            expected_hash: None,
+            computed_hash: None,
+            error: None,
+            attempts: 0,
+            representation_restarts: 0,
+            representation_bound: Some(
+                RepresentationBound {
+                    final_url: "https://localhost:63572/proof.bin",
+                    strong_etag: "\"fixed\"",
+                    total_size: Some(
+                        262281,
+                    ),
+                    header_scope: "none",
+                },
+            ),
+            logical_url_identity: true,
+            handoff_tx: None,
+            transport: Some(
+                Http2,
+            ),
+            transport_summary: Single(
+                Http2,
+            ),
+            transport_pref: Auto,
+            note: "",
+            segments_planned: 4,
+            route: Legacy,
+        },
+    ),
+)
+segments=Ok(
+    [
+        SegmentState {
+            index: 0,
+            start: 0,
+            end: 65569,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+        SegmentState {
+            index: 1,
+            start: 65570,
+            end: 131139,
+            done: 65570,
+            finished: true,
+            allocation_epoch: 0,
+        },
+        SegmentState {
+            index: 2,
+            start: 131140,
+            end: 196709,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+        SegmentState {
+            index: 3,
+            start: 196710,
+            end: 262280,
+            done: 0,
+            finished: false,
+            allocation_epoch: 0,
+        },
+    ],
+)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r1_s2_never_h3_h3_only_and_same_family_transport_fallback ... FAILED
+
+failures:
+
+failures:
+    r1_s2_never_h3_h3_only_and_same_family_transport_fallback
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 413.52s
+
+error: test failed, to rerun pass `-p usagi --test transport_s2`

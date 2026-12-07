@@ -1,0 +1,23 @@
+{"attempt": 1, "start": "2026-12-07T09:32:18.293781", "command": ["cargo", "test", "-p", "usagi", "--test", "transport_s2", "r1_s2_never_h3_h3_only_and_same_family_transport_fallback", "--offline", "--", "--exact", "--nocapture"], "load_pids": [35260, 31436]}
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized] target(s) in 2m 17s
+     Running tests\transport_s2.rs (C:\projects\udm-conv\repo\target\debug\deps\transport_s2-0722191685985796.exe)
+
+running 1 test
+
+thread 'r1_s2_never_h3_h3_only_and_same_family_transport_fallback' (29224) panicked at crates\core\tests\transport_s2.rs:69:6:
+S2 required rendezvous: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r1_s2_never_h3_h3_only_and_same_family_transport_fallback ... FAILED
+
+failures:
+
+failures:
+    r1_s2_never_h3_h3_only_and_same_family_transport_fallback
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 49.17s
+
+error: test failed, to rerun pass `-p usagi --test transport_s2`

@@ -1,0 +1,19 @@
+2026-12-07T04:00:10.494438Z 01O 
+2026-12-07T04:00:10.494438Z 01O thread 's3_a1_two_sessions_one_path_disjoint_durable_coverage' (23776) panicked at crates\core\tests\transport_s3.rs:143:5:
+2026-12-07T04:00:10.494438Z 01O assertion `left == right` failed
+2026-12-07T04:00:10.494438Z 01O   left: 1
+2026-12-07T04:00:10.494438Z 01O  right: 2
+2026-12-07T04:00:10.494438Z 01O note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-07T04:00:10.494438Z 01O 
+2026-12-07T04:00:10.494438Z 01O 
+2026-12-07T04:00:10.494438Z 01O failures:
+2026-12-07T04:00:10.494438Z 01O     s3_a1_two_sessions_one_path_disjoint_durable_coverage
+2026-12-07T04:00:10.494438Z 01O 
+2026-12-07T04:00:10.494438Z 01O test result: FAILED. 10 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 42.39s
+2026-12-07T04:00:10.494438Z 01O 
+2026-12-07T04:00:10.503279Z 01E error: test failed, to rerun pass `-p usagi --test transport_s3`
+2026-12-07T04:00:10.570616Z 00O section_end:1796616010:step_script
+[0K
+2026-12-07T04:00:10.571252Z 00O+section_start:1796616010:upload_artifacts_on_failure
+[0K
+2026-12-07T04:00:10.571252Z 00O+[0K[36;1mUploading artifacts for failed job[0;m[0;m

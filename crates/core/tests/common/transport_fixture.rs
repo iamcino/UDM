@@ -1,9 +1,10 @@
 //! Local S0 proof origin. No OS DNS, trust-store, proxy or network mutation.
 // Integration binaries exercise different fixture controls.
 #![allow(dead_code)]
+use std::io::Read;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 use std::time::Duration;
 
@@ -94,13 +95,22 @@ impl Barrier {
             return;
         }
         let mut receiver = self.release.subscribe();
+        let start = tokio::time::Instant::now();
         tokio::time::timeout(Duration::from_secs(120), async {
             while *receiver.borrow_and_update() < stage {
                 receiver.changed().await.expect("fixture barrier owner");
             }
         })
         .await
-        .expect("NOT RUN: fixture barrier timed out");
+        .unwrap_or_else(|_| {
+            // Drop all guards before panicking: formatting guards in panic!
+            // poisons evidence mutexes and hides the original stalled stage.
+            let events = self.events.lock().unwrap().clone();
+            let accepts = self.accepts.lock().unwrap().clone();
+            let closed = self.closed.lock().unwrap().clone();
+            let released = *self.release.borrow();
+            panic!("fixture barrier release expired: stage={stage} bytes={bytes} elapsed={:?} last_release={released} events={events:#?} accepts={accepts:#?} closed={closed:#?}", start.elapsed());
+        });
     }
 }
 
@@ -567,41 +577,63 @@ impl Fixture {
             .unwrap()
     }
     pub fn manifest(&self) -> serde_json::Value {
-        let source = std::process::Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
-            .output()
-            .unwrap();
-        let source_hashes: Vec<_> = [
-            "src/engine/task.rs",
-            "src/engine/mod.rs",
-            "src/engine/proof.rs",
-            "src/net/stack.rs",
-            "src/net/lane.rs",
-            "src/net/http12.rs",
-            "src/config.rs",
-            "src/store/records.rs",
-            "src/net/h3.rs",
-            "tests/transport_proof_a.rs",
-            "tests/transport_s1.rs",
-            "tests/transport_s2.rs",
-            "tests/transport_s3.rs",
-            "tests/common/transport_fixture.rs",
-        ]
-        .into_iter()
-        .map(|path| {
-            let bytes =
-                std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
-            (path, hex::encode(Sha256::digest(bytes)))
-        })
-        .collect();
+        // These describe the executing binary, not an individual request.
+        // Re-reading the whole executable for each fault/stage can evict the
+        // engine/fixture working sets under load. Stream it once per process.
+        static EVIDENCE: OnceLock<(String, Vec<(&'static str, String)>, String)> = OnceLock::new();
+        let (source, source_hashes, binary_sha256) = EVIDENCE.get_or_init(|| {
+            let source = std::process::Command::new("git")
+                .args(["rev-parse", "HEAD"])
+                .current_dir(env!("CARGO_MANIFEST_DIR"))
+                .output()
+                .unwrap();
+            let source_hashes: Vec<_> = [
+                "src/engine/task.rs",
+                "src/engine/mod.rs",
+                "src/engine/proof.rs",
+                "src/net/stack.rs",
+                "src/net/lane.rs",
+                "src/net/http12.rs",
+                "src/config.rs",
+                "src/store/records.rs",
+                "src/net/h3.rs",
+                "tests/transport_proof_a.rs",
+                "tests/transport_s1.rs",
+                "tests/transport_s2.rs",
+                "tests/transport_s3.rs",
+                "tests/common/transport_fixture.rs",
+            ]
+            .into_iter()
+            .map(|path| {
+                let bytes =
+                    std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+                        .unwrap();
+                (path, hex::encode(Sha256::digest(bytes)))
+            })
+            .collect();
+            let mut binary = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
+            let mut hash = Sha256::new();
+            let mut buffer = [0_u8; 65536];
+            loop {
+                let count = binary.read(&mut buffer).unwrap();
+                if count == 0 {
+                    break;
+                }
+                hash.update(&buffer[..count]);
+            }
+            (
+                String::from_utf8_lossy(&source.stdout).trim().to_owned(),
+                source_hashes,
+                hex::encode(hash.finalize()),
+            )
+        });
         serde_json::json!({"seed":17,"size":SIZE,"sha256":hex::encode(Sha256::digest(payload())),
             "etag":ETAG,"coding":"identity","allowed_vary":[],"logical_url":self.url(),
             "a":self.v4,"aaaa":self.v6,"h3_v4":self.h3,"fixture_control_ranges":RANGES,
             "four_segment_planner_ranges":[[0,65569],[65570,131139],[131140,196709],[196710,262280]],
             "certificate_sha256":hex::encode(Sha256::digest(self.ca.ca_der())),
             "failure_schedule":"headers,1024 bytes,body complete; explicit release",
-            "fixture_origin_base":"08b2607","source_head":String::from_utf8_lossy(&source.stdout).trim(),"source_files":source_hashes,"binary_sha256":hex::encode(Sha256::digest(std::fs::read(std::env::current_exe().unwrap()).unwrap()))})
+            "fixture_origin_base":"08b2607","source_head":source,"source_files":source_hashes,"binary_sha256":binary_sha256})
     }
 }
 impl Drop for Fixture {
@@ -611,4 +643,79 @@ impl Drop for Fixture {
             job.abort();
         }
     }
+}
+
+// All rendezvous observe a condition; the deadline only bounds broken tests.
+// Keep the observed state separate so taking a snapshot does not perturb polls.
+pub async fn wait_until(
+    label: &str,
+    budget: Duration,
+    mut predicate: impl FnMut() -> bool,
+    dump: impl Fn() -> String,
+) {
+    if let Err(diagnostic) = try_wait_until(label, budget, &mut predicate, dump).await {
+        panic!("{diagnostic}");
+    }
+}
+
+pub async fn try_wait_until(
+    label: &str,
+    budget: Duration,
+    mut predicate: impl FnMut() -> bool,
+    dump: impl Fn() -> String,
+) -> Result<(), String> {
+    let start = tokio::time::Instant::now();
+    let mut polls = 0_u64;
+    loop {
+        polls += 1;
+        // An outer timeout can expire while a polling sleep is pending, without
+        // a final observation. Check readiness before deciding the guard expired.
+        let observed = predicate();
+        if observed {
+            return Ok(());
+        }
+        if start.elapsed() >= budget {
+            return Err(format!(
+                "transport rendezvous expired: condition={label}; elapsed={:?}; budget={budget:?}; polls={polls}; last_condition={observed}; observed state:\n{}",
+                start.elapsed(), dump()
+            ));
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+pub fn engine_dump(engine: &usagi::Engine) -> String {
+    let tasks = engine.snapshot();
+    let mut dump = format!("settings={:?}\ntasks={tasks:#?}", engine.settings());
+    for task in tasks {
+        dump.push_str(&format!(
+            "\ntask={} evidence={:#?}\nstored={:#?}\nsegments={:#?}",
+            task.id,
+            engine.transport_open_evidence(task.id),
+            engine.store().get_task(task.id),
+            engine.store().get_segments(task.id),
+        ));
+    }
+    // Only called on failure. Preserve the admission reason as well as the
+    // resulting snapshot (which may already be on the unpinned fallback).
+    for event in engine.events().try_iter() {
+        if let usagi::engine::Event::Log { level, message } = event {
+            dump.push_str(&format!("\nengine log {level:?}: {message}"));
+        }
+    }
+    dump
+}
+
+pub fn fixture_dump(fixture: &Fixture) -> String {
+    let mut dump = fixture.manifest().to_string();
+    for (path, gate) in fixture.gates.iter().enumerate() {
+        dump.push_str(&format!(
+            "\npath={path} released={} events={:#?} accepts={:#?} closed={:#?}",
+            *gate.release.borrow(),
+            gate.events.lock().unwrap(),
+            gate.accepts.lock().unwrap(),
+            gate.closed.lock().unwrap(),
+        ));
+    }
+    dump
 }

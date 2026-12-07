@@ -4,12 +4,15 @@ mod common;
 #[path = "common/transport_fixture.rs"]
 mod fixture;
 use fixture::{Fixture, ETAG, SIZE};
+#[path = "common/transport_guard.rs"]
+mod guard;
+#[path = "common/transport_timing.rs"]
+mod timing;
 use sha2::{Digest, Sha256};
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{path::Path, time::Duration};
 use usagi::config::TransportPref;
 use usagi::net::{
     altsvc::{origin_key, AltSvcEntry},
-    h3::H3Pool,
     stack::RequestSpec,
 };
 use usagi::store::{
@@ -45,28 +48,24 @@ fn engine(f: &Fixture, root: &Path, pref: TransportPref, trust_h3: bool) -> Engi
         .unwrap();
     e.net().install_test_root_der(f.ca.ca_der()).unwrap();
     if trust_h3 {
-        e.net().install_h3_pool(Arc::new(
-            H3Pool::with_client_config(
-                Duration::from_secs(2),
-                "S2-proof",
-                f.ca.quic_client_config().unwrap(),
-            )
-            .unwrap(),
-        ));
+        // Keep Quinn's endpoint driver on the runtime that polls its requests.
+        e.install_h3_client_config(f.ca.quic_client_config().unwrap())
+            .unwrap();
     }
     let mut entry = AltSvcEntry::new("localhost", f.h3.port(), 3600);
     entry.origin = origin_key("localhost", f.v4.port());
     e.net().alt_svc_store().put(entry);
     e
 }
-async fn until(mut p: impl FnMut() -> bool) {
-    tokio::time::timeout(Duration::from_secs(30), async {
-        while !p() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("S2 required rendezvous");
+macro_rules! until {
+    ($predicate:expr, $dump:expr) => {
+        fixture::wait_until(
+            concat!(file!(), ":", line!(), " ", stringify!($predicate)),
+            Duration::from_secs(30),
+            $predicate,
+            $dump,
+        )
+    };
 }
 fn payload(f: &Fixture, path: usize) -> bool {
     f.gates[path]
@@ -85,11 +84,64 @@ fn add(e: &Engine, url: String) -> u64 {
     .unwrap()
 }
 async fn terminal(e: &Engine, id: u64, expected: TaskState) {
-    until(|| e.task(id).unwrap().state.is_terminal()).await;
+    let settings = e.settings();
+    // A blackholed H3 endpoint can consume an establishment budget at metadata,
+    // v4 admission, and the first v4 payload open before H2 fallback completes.
+    let budget = Duration::from_secs(
+        settings
+            .connect_timeout_secs
+            .saturating_mul(3)
+            .saturating_add(settings.stall_timeout_secs),
+    );
+    let started = tokio::time::Instant::now();
+    // Establishment, family admission and payload work run sequentially. Their
+    // scheduling delays must not consume each other's inactivity allowance.
+    // Six existing budgets cap the whole proof even if work keeps advancing.
+    let absolute_cap = budget.saturating_mul(6);
+    let mut guard = guard::ProgressGuard::new(budget, absolute_cap);
+    let mut previous = String::new();
+    loop {
+        let task = e.task(id).unwrap();
+        if task.state.is_terminal() {
+            break;
+        }
+        let evidence = e.transport_open_evidence(id).unwrap();
+        let elapsed = started.elapsed();
+        let headers = evidence
+            .observations
+            .iter()
+            .filter(|o| o.outcome == usagi::net::lane::OpenOutcome::Headers)
+            .count() as u64;
+        let progress = [
+            task.received,
+            u64::from(task.segments_done),
+            headers,
+            evidence.probe_bytes,
+        ];
+        if std::env::var_os("S2_TIMING").is_some() {
+            let now = format!(
+                "state={:?} received={} done={} active={} attempts={} evidence={evidence:?}",
+                task.state, task.received, task.segments_done, task.active_requests, task.attempts
+            );
+            if previous != now {
+                println!("S2 TIMING task={id} elapsed={elapsed:?} {now}");
+                previous = now;
+            }
+        }
+        if let Err(reason) = guard.observe(elapsed, progress) {
+            panic!("S2 terminal task={id} expected={expected:?}: {reason}; elapsed={elapsed:?}; idle={:?}/{budget:?}; absolute_cap={absolute_cap:?}; progress={progress:?}\n{}", guard.idle_for(elapsed), fixture::engine_dump(e));
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     let task = e.task(id).unwrap();
     assert_eq!(task.state, expected, "{task:?}");
+    println!("S2 terminal task={id} expected={expected:?} connect_timeout_secs={} stall_timeout_secs={} idle_guard={budget:?} absolute_cap={absolute_cap:?} elapsed={:?}", settings.connect_timeout_secs, settings.stall_timeout_secs, started.elapsed());
     assert_eq!(task.active_requests, 0);
-    until(|| e.store().get_task(id).unwrap().unwrap().state == expected).await;
+    until!(
+        || e.store().get_task(id).unwrap().unwrap().state == expected,
+        || fixture::engine_dump(&e)
+    )
+    .await;
     if expected == TaskState::Completed {
         let bytes = std::fs::read(&task.final_path).unwrap();
         assert_eq!(bytes, fixture::payload());
@@ -144,8 +196,18 @@ async fn a1_a7_a8_s2_mixed_success_keeps_v6_and_frozen_endpoint() {
         let e = engine(&f, dir.path(), TransportPref::Auto, true);
         let id = add(&e, f.url());
         e.resume(id).unwrap();
-        until(|| payload(&f, 1) && payload(&f, 2)).await;
-        until(|| e.task(id).unwrap().paths.len() == 2).await;
+        until!(|| payload(&f, 1) && payload(&f, 2), || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
+        until!(|| e.task(id).unwrap().paths.len() == 2, || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
         let task = e.task(id).unwrap();
         assert_eq!(task.active_requests, 2);
         assert!(task.paths.iter().all(|p| p.active_ranges == 1));
@@ -241,6 +303,7 @@ async fn a1_a7_a8_s2_mixed_success_keeps_v6_and_frozen_endpoint() {
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn r1_s2_never_h3_h3_only_and_same_family_transport_fallback() {
+    timing::install();
     for rep in 0..3 {
         for mode in ["never", "only", "fallback"] {
             let Some(f) = Fixture::start().await else {
@@ -259,6 +322,7 @@ async fn r1_s2_never_h3_h3_only_and_same_family_transport_fallback() {
                 e.net().alt_svc_store().put(entry);
             }
             let id = add(&e, f.url());
+            println!("S2 TIMING begin rep={rep} mode={mode} task={id}");
             e.resume(id).unwrap();
             terminal(&e, id, TaskState::Completed).await;
             let ev = e.transport_open_evidence(id).unwrap();
@@ -431,9 +495,17 @@ async fn a13_s2_synthetic_url_discards_coverage_without_spending_restart() {
                 let e = engine(&f, dir.path(), pref, true);
                 e.resume(1).unwrap();
                 let v4 = if pref == TransportPref::Auto { 2 } else { 0 };
-                until(|| {
-                    (payload(&f, v4) && payload(&f, 1)) || e.task(1).unwrap().state.is_terminal()
-                })
+                until!(
+                    || {
+                        (payload(&f, v4) && payload(&f, 1))
+                            || e.task(1).unwrap().state.is_terminal()
+                    },
+                    || format!(
+                        "{}\n{}",
+                        fixture::engine_dump(&e),
+                        fixture::fixture_dump(&f)
+                    )
+                )
                 .await;
                 assert!(
                     payload(&f, v4) && payload(&f, 1),
@@ -445,7 +517,15 @@ async fn a13_s2_synthetic_url_discards_coverage_without_spending_restart() {
                         .map(|g| g.events.lock().unwrap().clone())
                         .collect::<Vec<_>>()
                 );
-                until(|| e.transport_open_evidence(1).unwrap().observations.len() >= 2).await;
+                until!(
+                    || e.transport_open_evidence(1).unwrap().observations.len() >= 2,
+                    || format!(
+                        "{}\n{}",
+                        fixture::engine_dump(&e),
+                        fixture::fixture_dump(&f)
+                    )
+                )
+                .await;
                 logical(&e, 1, &f.url());
                 let r = e.store().get_task(1).unwrap().unwrap();
                 assert_eq!(r.representation_restarts, 0);
@@ -569,11 +649,21 @@ async fn a7_s2_committed_checkpoint_fingerprint_uses_logical_url() {
         let gate = ProofBarrier::new(ProofPoint::TransactionCommittedBeforeAcknowledgment);
         e.install_proof_barrier(id, gate.clone()).unwrap();
         e.resume(id).unwrap();
-        until(|| payload(&f, 1) && payload(&f, 2)).await;
+        until!(|| payload(&f, 1) && payload(&f, 2), || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
         for i in [1, 2] {
             f.gates[i].release(1);
         }
-        until(|| gate.entered()).await;
+        until!(|| gate.entered(), || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
         let record = e.store().get_task(id).unwrap().unwrap();
         assert!(record.progress_checkpoint.is_some());
         assert!(e
@@ -613,7 +703,12 @@ async fn r1_s2_h3_only_failure_and_disabled_h3_do_not_fallback() {
                 let mut settings = e.settings();
                 settings.http3_enabled = false;
                 e.update_settings(settings).unwrap();
-                until(|| !e.net().settings().http3_enabled).await;
+                until!(|| !e.net().settings().http3_enabled, || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
             }
             let id = add(&e, f.url());
             e.resume(id).unwrap();
@@ -640,7 +735,12 @@ async fn r1_s2_success_then_same_family_fallback_retains_one_path_and_history() 
         let gate = ProofBarrier::for_segment(ProofPoint::AfterBodyBeforeFlush, 0);
         e.install_proof_barrier(id, gate.clone()).unwrap();
         e.resume(id).unwrap();
-        until(|| gate.entered() && payload(&f, 1)).await;
+        until!(|| gate.entered() && payload(&f, 1), || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
         assert!(e
             .transport_open_evidence(id)
             .unwrap()
@@ -649,7 +749,12 @@ async fn r1_s2_success_then_same_family_fallback_retains_one_path_and_history() 
             .any(|o| o.segment == 0 && o.protocol == Some(TransportKind::Http3)));
         f.close_h3();
         gate.release();
-        until(|| payload(&f, 0)).await;
+        until!(|| payload(&f, 0), || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
         f.gates[1].release(3);
         terminal(&e, id, TaskState::Completed).await;
         let task = e.task(id).unwrap();

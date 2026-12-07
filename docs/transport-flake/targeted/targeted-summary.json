@@ -1,0 +1,63 @@
+[
+  {
+    "command": [
+      "cargo",
+      "test",
+      "-p",
+      "usagi",
+      "--test",
+      "transport_s1",
+      "proxy",
+      "--offline",
+      "--target-dir",
+      "C:\\projects\\udm-conv\\repo\\target",
+      "-j",
+      "2",
+      "--",
+      "--nocapture"
+    ],
+    "start": "2026-12-07T10:32:37.859805",
+    "load_pids": [],
+    "log": "unit2-s1-proxy.log",
+    "test_hashes": {
+      "crates/core/tests/common/transport_fixture.rs": "36d4567893cbb0a65698bc05d84c97ac0be75621a62c62817c038c90d0799469",
+      "crates/core/tests/transport_s1.rs": "a1a7e87c1a5877faa35214507d5dd377d2b5a49d4b0f40cd25f3640e7fb42208",
+      "crates/core/tests/transport_s2.rs": "a81d4e6fe4c29d26d3fda71cdc1419206fcd5133d52ff246074a19a67c4b0d69",
+      "crates/core/tests/transport_s3.rs": "1857f32e50a49054aadb44a2d871c92ad41f81d76dd0a5cc8680150ade399d51",
+      "crates/core/tests/transport_proof_a.rs": "87e54ccd8f0d66cf1813c4bf86cddd87a8a38e3db41c6084b6c9f129c0c30049"
+    },
+    "exit": 0,
+    "elapsed": 161.26625470002182
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "-p",
+      "usagi",
+      "--test",
+      "transport_proof_a",
+      "s0_fixture_route_loss_controls_both_directions",
+      "--offline",
+      "--target-dir",
+      "C:\\projects\\udm-conv\\repo\\target",
+      "-j",
+      "2",
+      "--",
+      "--exact",
+      "--nocapture"
+    ],
+    "start": "2026-12-07T10:35:19.241748",
+    "load_pids": [],
+    "log": "unit2-proof-a-route-loss.log",
+    "test_hashes": {
+      "crates/core/tests/common/transport_fixture.rs": "36d4567893cbb0a65698bc05d84c97ac0be75621a62c62817c038c90d0799469",
+      "crates/core/tests/transport_s1.rs": "a1a7e87c1a5877faa35214507d5dd377d2b5a49d4b0f40cd25f3640e7fb42208",
+      "crates/core/tests/transport_s2.rs": "a81d4e6fe4c29d26d3fda71cdc1419206fcd5133d52ff246074a19a67c4b0d69",
+      "crates/core/tests/transport_s3.rs": "1857f32e50a49054aadb44a2d871c92ad41f81d76dd0a5cc8680150ade399d51",
+      "crates/core/tests/transport_proof_a.rs": "87e54ccd8f0d66cf1813c4bf86cddd87a8a38e3db41c6084b6c9f129c0c30049"
+    },
+    "exit": 0,
+    "elapsed": 769.1828230998944
+  }
+]

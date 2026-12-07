@@ -45,14 +45,15 @@ fn add(e: &Engine, f: &Fixture) -> u64 {
     )
     .unwrap()
 }
-async fn until(mut predicate: impl FnMut() -> bool) {
-    tokio::time::timeout(Duration::from_secs(120), async {
-        while !predicate() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("required S1 rendezvous");
+macro_rules! until {
+    ($predicate:expr, $dump:expr) => {
+        fixture::wait_until(
+            concat!(file!(), ":", line!(), " ", stringify!($predicate)),
+            Duration::from_secs(120),
+            $predicate,
+            $dump,
+        )
+    };
 }
 fn payload_events(f: &Fixture, family: usize, stage: u8) -> bool {
     f.gates[family]
@@ -63,7 +64,10 @@ fn payload_events(f: &Fixture, family: usize, stage: u8) -> bool {
         .any(|event| event.stage == stage && event.range.as_deref() != Some("bytes=0-0"))
 }
 async fn completed(e: &Engine, id: u64) {
-    until(|| e.task(id).unwrap().state.is_terminal()).await;
+    until!(|| e.task(id).unwrap().state.is_terminal(), || {
+        fixture::engine_dump(&e)
+    })
+    .await;
     let task = e.task(id).unwrap();
     assert_eq!(task.state, TaskState::Completed, "{:?}", task.error);
     let output = std::fs::read(task.final_path).unwrap();
@@ -96,10 +100,25 @@ async fn a1_s1_two_real_families_disjoint_ranges() {
         let e = engine(&f, dir.path());
         let id = add(&e, &f);
         e.resume(id).unwrap();
-        until(|| (0..2).all(|i| payload_events(&f, i, 1))).await;
-        until(|| e.task(id).unwrap().active_requests == 2).await;
+        until!(|| (0..2).all(|i| payload_events(&f, i, 1)), || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
+        until!(|| e.task(id).unwrap().active_requests == 2, || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        ))
+        .await;
         for stage in 1..=3 {
-            until(|| (0..2).all(|i| payload_events(&f, i, stage))).await;
+            until!(|| (0..2).all(|i| payload_events(&f, i, stage)), || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             for gate in &f.gates[..2] {
                 gate.release(stage);
             }
@@ -166,13 +185,28 @@ async fn a2_a9_s1_join_reclaim_both_directions_three_stages() {
                 let gate = ProofBarrier::new(ProofPoint::BeforeReclaim);
                 e.install_proof_barrier(id, gate.clone()).unwrap();
                 e.resume(id).unwrap();
-                until(|| (0..2).all(|i| payload_events(&f, i, 1))).await;
+                until!(|| (0..2).all(|i| payload_events(&f, i, 1)), || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
                 for next in 1..stage {
                     f.gates[victim].release(next);
-                    until(|| payload_events(&f, victim, next + 1)).await;
+                    until!(|| payload_events(&f, victim, next + 1), || format!(
+                        "{}\n{}",
+                        fixture::engine_dump(&e),
+                        fixture::fixture_dump(&f)
+                    ))
+                    .await;
                 }
                 f.kill_path(victim);
-                until(|| gate.entered()).await;
+                until!(|| gate.entered(), || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
                 // Survivor remains in its original range/run while victim is joined.
                 let before = e.transport_open_evidence(id).unwrap();
                 assert!(before
@@ -251,14 +285,19 @@ async fn a3_a4_a5_s1_reject_bad_family_responses() {
                     f.manifest()
                 );
                 e.resume(id).unwrap();
-                until(|| e.task(id).unwrap().state.is_terminal()).await;
+                until!(|| e.task(id).unwrap().state.is_terminal(), || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
                 let task = e.task(id).unwrap();
                 let evidence = e.transport_open_evidence(id).unwrap();
                 let first_join = evidence
                     .allocations
                     .iter()
                     .find(|a| a.segment == victim && a.action == "joined")
-                    .expect("faulted worker joined before restart/reclaim");
+                    .unwrap_or_else(|| panic!("faulted worker joined before restart/reclaim: victim={victim} fault={fault} task={task:?} evidence={evidence:#?}\n{}\n{}", fixture::engine_dump(&e), fixture::fixture_dump(&f)));
                 if !["short", "excess"].contains(&fault) {
                     assert_eq!(
                         first_join.done, 0,
@@ -316,16 +355,28 @@ async fn a10_s1_cancel_and_pause_drain_both_writers() {
             let e = engine(&f, dir.path());
             let id = add(&e, &f);
             e.resume(id).unwrap();
-            until(|| (0..2).all(|i| payload_events(&f, i, 1))).await;
+            until!(|| (0..2).all(|i| payload_events(&f, i, 1)), || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             if cancel {
                 e.cancel(id).unwrap();
             } else {
                 e.pause(id).unwrap();
             }
-            until(|| {
-                e.task(id).unwrap().active_requests == 0
-                    && e.task(id).unwrap().state != TaskState::Downloading
-            })
+            until!(
+                || {
+                    e.task(id).unwrap().active_requests == 0
+                        && e.task(id).unwrap().state != TaskState::Downloading
+                },
+                || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                )
+            )
             .await;
             let task = e.task(id).unwrap();
             if task.state != TaskState::Completed {
@@ -362,7 +413,12 @@ async fn a10_s1_sync_and_store_failures_stop_without_route_repair() {
             let id = add(&e, &f);
             e.arm_worker_fault(fault.clone());
             e.resume(id).unwrap();
-            until(|| e.task(id).unwrap().state.is_terminal()).await;
+            until!(|| e.task(id).unwrap().state.is_terminal(), || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             let task = e.task(id).unwrap();
             assert_eq!(task.state, TaskState::Failed);
             assert!(!std::path::Path::new(&task.final_path).exists());
@@ -393,10 +449,17 @@ async fn a11_s1_single_family_and_proxy_enabled_ineligible() {
                 let expected_interval = settings.persist_interval_ms;
                 let expected_proxy = settings.use_system_proxy;
                 e.update_settings(settings).unwrap();
-                until(|| {
-                    e.settings().persist_interval_ms == expected_interval
-                        && e.settings().use_system_proxy == expected_proxy
-                })
+                until!(
+                    || {
+                        e.settings().persist_interval_ms == expected_interval
+                            && e.settings().use_system_proxy == expected_proxy
+                    },
+                    || format!(
+                        "{}\n{}",
+                        fixture::engine_dump(&e),
+                        fixture::fixture_dump(&f)
+                    )
+                )
                 .await;
                 e.net().install_test_root_der(f.ca.ca_der()).unwrap();
             }
@@ -454,22 +517,44 @@ async fn a9_s1_checkpoint_boundaries_keep_committed_prefix() {
                 let expected_interval = settings.persist_interval_ms;
                 let expected_proxy = settings.use_system_proxy;
                 e.update_settings(settings).unwrap();
-                until(|| {
-                    e.settings().persist_interval_ms == expected_interval
-                        && e.settings().use_system_proxy == expected_proxy
-                })
+                until!(
+                    || {
+                        e.settings().persist_interval_ms == expected_interval
+                            && e.settings().use_system_proxy == expected_proxy
+                    },
+                    || format!(
+                        "{}\n{}",
+                        fixture::engine_dump(&e),
+                        fixture::fixture_dump(&f)
+                    )
+                )
                 .await;
                 e.net().install_test_root_der(f.ca.ca_der()).unwrap();
                 let id = add(&e, &f);
                 let barrier = ProofBarrier::new(point);
                 e.install_proof_barrier(id, barrier.clone()).unwrap();
                 e.resume(id).unwrap();
-                until(|| (0..2).all(|i| payload_events(&f, i, 1))).await;
+                until!(|| (0..2).all(|i| payload_events(&f, i, 1)), || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
                 for g in &f.gates[..2] {
                     g.release(1);
                 }
-                until(|| (0..2).all(|i| payload_events(&f, i, 2))).await;
-                until(|| barrier.entered()).await;
+                until!(|| (0..2).all(|i| payload_events(&f, i, 2)), || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
+                until!(|| barrier.entered(), || format!(
+                    "{}\n{}",
+                    fixture::engine_dump(&e),
+                    fixture::fixture_dump(&f)
+                ))
+                .await;
                 let record = e.store().get_task(id).unwrap().unwrap();
                 let old = e.store().get_segments(id).unwrap();
                 if point == ProofPoint::TransactionCommittedBeforeAcknowledgment {
@@ -531,7 +616,12 @@ async fn a9_s1_complete_unflushed_drain_without_redundant_reclaim() {
             let gate = ProofBarrier::for_segment(ProofPoint::AfterBodyBeforeFlush, victim);
             e.install_proof_barrier(id, gate.clone()).unwrap();
             e.resume(id).unwrap();
-            until(|| gate.entered()).await;
+            until!(|| gate.entered(), || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             f.kill_path(victim);
             gate.release();
             completed(&e, id).await;
@@ -600,7 +690,10 @@ async fn s1_crash_actor() {
             )
             .unwrap();
         e.resume(id).unwrap();
-        until(|| e.task(id).unwrap().state.is_terminal()).await;
+        until!(|| e.task(id).unwrap().state.is_terminal(), || {
+            fixture::engine_dump(&e)
+        })
+        .await;
         assert_eq!(e.task(id).unwrap().state, TaskState::Failed);
         assert!(e
             .transport_open_evidence(id)
@@ -627,7 +720,7 @@ async fn s1_crash_actor() {
     let gate = ProofBarrier::new(point);
     e.install_proof_barrier(id, gate.clone()).unwrap();
     e.resume(id).unwrap();
-    until(|| gate.entered()).await;
+    until!(|| gate.entered(), || fixture::engine_dump(&e)).await;
     let segments = e.store().get_segments(id).unwrap();
     let record = e.store().get_task(id).unwrap().unwrap();
     std::fs::write(
@@ -670,11 +763,17 @@ async fn a10_s1_process_kill_recovery() {
                     command.creation_flags(0x08000000);
                 }
                 let actor = tokio::task::spawn_blocking(move || command.output().unwrap());
-                until(|| (0..2).all(|i| payload_events(&f, i, 1))).await;
+                until!(|| (0..2).all(|i| payload_events(&f, i, 1)), || {
+                    fixture::fixture_dump(&f)
+                })
+                .await;
                 for gate in &f.gates[..2] {
                     gate.release(1);
                 }
-                until(|| (0..2).all(|i| payload_events(&f, i, 2))).await;
+                until!(|| (0..2).all(|i| payload_events(&f, i, 2)), || {
+                    fixture::fixture_dump(&f)
+                })
+                .await;
                 if cut == "reclaim" {
                     f.kill_path(victim);
                 }
@@ -746,7 +845,12 @@ async fn s1_two_paths_consume_one_queue_slot() {
     let mut settings = e.settings();
     settings.max_concurrent_tasks = 1;
     e.update_settings(settings).unwrap();
-    until(|| e.settings().max_concurrent_tasks == 1).await;
+    until!(|| e.settings().max_concurrent_tasks == 1, || format!(
+        "{}\n{}",
+        fixture::engine_dump(&e),
+        fixture::fixture_dump(&f)
+    ))
+    .await;
     e.net().install_test_root_der(f.ca.ca_der()).unwrap();
     let first = add(&e, &f);
     let second = e
@@ -757,9 +861,22 @@ async fn s1_two_paths_consume_one_queue_slot() {
         )
         .unwrap();
     e.resume(first).unwrap();
-    until(|| e.task(first).unwrap().active_requests == 2).await;
+    until!(|| e.task(first).unwrap().active_requests == 2, || format!(
+        "{}\n{}",
+        fixture::engine_dump(&e),
+        fixture::fixture_dump(&f)
+    ))
+    .await;
     e.resume(second).unwrap();
-    until(|| e.task(second).unwrap().state == TaskState::Queued).await;
+    until!(
+        || e.task(second).unwrap().state == TaskState::Queued,
+        || format!(
+            "{}\n{}",
+            fixture::engine_dump(&e),
+            fixture::fixture_dump(&f)
+        )
+    )
+    .await;
     assert_eq!(e.task(second).unwrap().active_requests, 0);
     for gate in &f.gates[..2] {
         gate.release(3);
@@ -790,16 +907,31 @@ async fn a10_s1_periodic_checkpoint_failure_drains_both_paths() {
             let mut settings = e.settings();
             settings.persist_interval_ms = 200;
             e.update_settings(settings).unwrap();
-            until(|| e.settings().persist_interval_ms == 200).await;
+            until!(|| e.settings().persist_interval_ms == 200, || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             e.net().install_test_root_der(f.ca.ca_der()).unwrap();
             let id = add(&e, &f);
             e.arm_worker_fault(fault.clone());
             e.resume(id).unwrap();
-            until(|| (0..2).all(|i| payload_events(&f, i, 1))).await;
+            until!(|| (0..2).all(|i| payload_events(&f, i, 1)), || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             for gate in &f.gates[..2] {
                 gate.release(1);
             }
-            until(|| e.task(id).unwrap().state.is_terminal()).await;
+            until!(|| e.task(id).unwrap().state.is_terminal(), || format!(
+                "{}\n{}",
+                fixture::engine_dump(&e),
+                fixture::fixture_dump(&f)
+            ))
+            .await;
             let task = e.task(id).unwrap();
             assert_eq!(task.state, TaskState::Failed, "{task:?}");
             assert_eq!(task.active_requests, 0);
@@ -927,10 +1059,20 @@ async fn a11_s1_configured_proxy_is_used_without_origin_bypass() {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        let requests = tokio::time::timeout(Duration::from_secs(5), server)
-            .await
-            .unwrap()
-            .unwrap();
+        fixture::wait_until(
+            "S1 proxy accepts both CONNECT requests",
+            Duration::from_secs(5),
+            || server.is_finished(),
+            || {
+                format!(
+                    "proxy_server_finished={}\n{}",
+                    server.is_finished(),
+                    fixture::fixture_dump(&f)
+                )
+            },
+        )
+        .await;
+        let requests = server.await.unwrap();
         assert_eq!(requests.len(), 2);
         assert!(f.gates[..2]
             .iter()

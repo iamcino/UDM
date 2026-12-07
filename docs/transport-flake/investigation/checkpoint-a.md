@@ -1,0 +1,9 @@
+CHECKPOINT A / Unit 2R investigation, recovery claim 20261207T023015-f88387. CASE T holds. No production transport change made or proposed.
+
+Comparison at f1f27d9:
+- crates/core/src/config.rs:239: Settings::default().connect_timeout_secs = 20; :299 clamps production settings to 3..300 seconds. The test's hardcoded 2s is even below that production minimum.
+- crates/core/src/net/stack.rs:43-46 maps the setting to NetSettings.connect_timeout; :398-403 constructs production H3Pool::new using that duration. Rebuild path :608 uses the same setting.
+- crates/core/src/net/h3.rs:199-201 forwards H3Pool::new to with_client_config; :227-228 stores connect_timeout and derives request_timeout=max(connect_timeout,10s); :554-577 enforces the establishment deadline. H3Pool has no independent fixed 2s production default.
+- crates/core/tests/transport_s2.rs:50 overrides the otherwise-default engine with a custom CA H3 pool hardcoded to 2s. The installed test pool consequently uses 2s establishment / 10s request guards versus production defaults 20s / 20s.
+
+Per RULING-0958 Case T and STEER-1005, proposed root correction: construct the test CA pool from Duration::from_secs(e.settings().connect_timeout_secs), the actual built engine setting, instead of a magic timeout value. This aligns the test transport configuration with production and prevents future default drift. No production change, retry policy, assertion weakening, or blanket assertion-timeout increase. All existing terminal/protocol/fallback/negative assertions stay. Keep the approved condition waits/diagnostic patch and S3 fixed-sleep removal; finish Proof A and S1 join diagnostics as named in STEER-0945. Targeted single tests until Lane A verdict; stress slot ruling stands. Darius gate at close remains per the latest escalation ruling unless Garen adjusts the tier.

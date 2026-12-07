@@ -1,0 +1,85 @@
+{
+  "s2": [
+    {
+      "rep": "0",
+      "mode": "never",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "683.0203ms"
+    },
+    {
+      "rep": "0",
+      "mode": "only",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "9.1884693s"
+    },
+    {
+      "rep": "0",
+      "mode": "fallback",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "62.2525461s"
+    },
+    {
+      "rep": "1",
+      "mode": "never",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "1.2462266s"
+    },
+    {
+      "rep": "1",
+      "mode": "only",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "1.8710555s"
+    },
+    {
+      "rep": "1",
+      "mode": "fallback",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "66.2406796s"
+    },
+    {
+      "rep": "2",
+      "mode": "never",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "9.7436759s"
+    },
+    {
+      "rep": "2",
+      "mode": "only",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "1.2188152s"
+    },
+    {
+      "rep": "2",
+      "mode": "fallback",
+      "connect_timeout_secs": 20,
+      "stall_timeout_secs": 30,
+      "guard": "90s",
+      "elapsed": "65.2670497s"
+    }
+  ],
+  "logs": [
+    "unit2-s2-derived-budget.log",
+    "unit2-s3-budget-fixed.log",
+    "unit2-s1-proxy.log",
+    "unit2-proof-a-route-loss.log"
+  ],
+  "production_changes": false,
+  "stage_guard_seconds": 30,
+  "s1_s3_guard_seconds": 120
+}

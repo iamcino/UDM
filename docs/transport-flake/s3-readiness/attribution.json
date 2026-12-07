@@ -1,0 +1,9 @@
+{
+  "pipeline": 3161989406,
+  "job": 18701888157,
+  "failed_commit": "df1e1c207b5b8fb1e855e58e8f2fb153afaf6468",
+  "trace_sha256": "a1ecec1481f3ec17266b2c5b3874ba5be882c16fd907ce302a52a77ffef5d845",
+  "failure": "transport_s3.rs:143 path.active_ranges 1 != 2",
+  "production_changes": false,
+  "validation": "prepared; targeted/stress validation pending assigned quiet window"
+}
