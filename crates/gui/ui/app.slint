@@ -365,6 +365,7 @@ export component AppWindow inherits Window {
     callback bulk-resume;
     callback bulk-remove;
     out property <bool> table-needs-scroll-clamp: downloads.needs-scroll-clamp;
+    out property <int> table-visible-row-count: downloads.visible-row-count;
     public function clamp-table-scroll() { downloads.clamp-scroll(); }
     in property <string> measure-text;
     in property <float> measure-font-size: 13;

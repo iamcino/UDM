@@ -479,21 +479,14 @@ pub fn setup(
     let g = gui.clone();
     ui.on_show_popup(move || toggle_popup(&g));
 
+    wire_appearance_changed(ui, &gui);
+
     let g = gui.clone();
-    ui.on_appearance_changed(move || {
+    crate::win32_theme::install_theme_refresh(ui.window(), move |os_dark| {
         let Some(ui) = g.ui.upgrade() else { return };
-        ui.invoke_apply_native_theme();
-        // The native tray menu follows the OS, not the app; keep it in
-        // step with the effective theme (0.2.3, U9). Every theme funnel
-        // in this file repeats this line after apply_native_theme.
-        crate::tray::set_menu_theme(ui.get_theme_index() == 0);
-        let mut settings = g.engine.settings();
-        read_appearance(&ui, &mut settings);
-        if let Err(error) = g.engine.update_settings(settings.clone()) {
-            toast(&g, error.to_string(), true);
+        if resolve_auto_theme_with(&ui, &g.engine.settings(), os_dark) {
+            refresh(&g);
         }
-        resolve_auto_theme(&ui, &settings);
-        refresh(&g);
     });
 
     let g = gui.clone();
@@ -832,42 +825,7 @@ fn wire_selection_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
         g.selection.borrow_mut().clear();
         refresh(&g);
     });
-    let g = gui.clone();
-    ui.on_list_key_action(move |tag, extend| {
-        let Some(action) = crate::selection::KeyAction::from_tag(tag.as_str(), extend) else {
-            return;
-        };
-        let order: Vec<u64> = g
-            .tasks
-            .iter()
-            .filter_map(|row| parse_key(row.key.as_str()))
-            .collect();
-        let effect = g.selection.borrow_mut().apply_key(action, &order, 10);
-        match effect {
-            crate::selection::KeyEffect::None => {}
-            crate::selection::KeyEffect::Activate(id) => {
-                if let Some(s) = g.engine.snapshot().into_iter().find(|s| s.id == id) {
-                    if s.state == TaskState::Completed {
-                        shell_open(std::path::Path::new(&s.final_path), false);
-                    }
-                }
-            }
-            crate::selection::KeyEffect::Delete(ids) => {
-                let mut handled = 0usize;
-                let mut skipped = 0usize;
-                for id in ids {
-                    match g.engine.remove(id, false) {
-                        Ok(()) => handled += 1,
-                        Err(_) => skipped += 1,
-                    }
-                }
-                g.selection.borrow_mut().clear();
-                ui_set_bulk_remove_armed(&g, false);
-                toast(&g, format!("removed {handled}, skipped {skipped}"), false);
-            }
-        }
-        refresh(&g);
-    });
+    wire_list_key_action(ui, &gui);
     let g = gui.clone();
     ui.on_close_detail(move || {
         g.selection.borrow_mut().focused = None;
@@ -1093,6 +1051,7 @@ fn tray_poll(g: &Rc<Gui>) {
                         let _ = ui.window().show();
                         ui.window().set_minimized(false);
                         focus_native_window(ui.window());
+                        resolve_auto_theme(&ui, &g.engine.settings());
                     }
                 }
                 arm_repaint(g);
@@ -1152,6 +1111,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
             let _ = ui.window().show();
             ui.window().set_minimized(next.minimized);
             focus_native_window(ui.window());
+            resolve_auto_theme(&ui, &g.engine.settings());
         }
     }
     arm_repaint(g);
@@ -4111,57 +4071,102 @@ fn apply_update(g: &Rc<Gui>) {
     });
 }
 
-/// OS dark-mode preference for the Auto theme (Windows: the per-user
-/// AppsUseLightTheme registry value; the app reads it, never writes it).
-/// Falls back to dark, the product default, when it cannot be read.
-#[cfg(windows)]
-fn os_prefers_dark() -> bool {
-    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
-    use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD,
-    };
-    fn wide(s: &str) -> Vec<u16> {
-        s.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-    unsafe {
-        let mut key: HKEY = 0;
-        let sub = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
-        if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut key) != ERROR_SUCCESS {
-            return true;
+fn wire_list_key_action(ui: &AppWindow, gui: &Rc<Gui>) {
+    let g = gui.clone();
+    ui.on_list_key_action(move |tag, extend| {
+        let Some(action) = crate::selection::KeyAction::from_tag(tag.as_str(), extend) else {
+            return;
+        };
+        let order: Vec<u64> = g
+            .tasks
+            .iter()
+            .filter_map(|row| parse_key(row.key.as_str()))
+            .collect();
+        let page_rows = g
+            .ui
+            .upgrade()
+            .map(|ui| ui.get_table_visible_row_count().max(1) as usize)
+            .unwrap_or(1);
+        let effect = g.selection.borrow_mut().apply_key(action, &order, page_rows);
+        match effect {
+            crate::selection::KeyEffect::None => {}
+            crate::selection::KeyEffect::Activate(id) => {
+                if let Some(s) = g.engine.snapshot().into_iter().find(|s| s.id == id) {
+                    if s.state == TaskState::Completed {
+                        shell_open(std::path::Path::new(&s.final_path), false);
+                    }
+                }
+            }
+            crate::selection::KeyEffect::Delete(ids) => {
+                let mut handled = 0usize;
+                let mut skipped = 0usize;
+                for id in ids {
+                    match g.engine.remove(id, false) {
+                        Ok(()) => handled += 1,
+                        Err(_) => skipped += 1,
+                    }
+                }
+                g.selection.borrow_mut().clear();
+                ui_set_bulk_remove_armed(&g, false);
+                toast(&g, format!("removed {handled}, skipped {skipped}"), false);
+            }
         }
-        let name = wide("AppsUseLightTheme");
-        let mut data: u32 = 0;
-        let mut ty: u32 = 0;
-        let mut len: u32 = std::mem::size_of::<u32>() as u32;
-        let rc = RegQueryValueExW(
-            key,
-            name.as_ptr(),
-            std::ptr::null_mut(),
-            &mut ty,
-            &mut data as *mut u32 as *mut u8,
-            &mut len,
-        );
-        RegCloseKey(key);
-        if rc != ERROR_SUCCESS || ty != REG_DWORD {
-            return true;
-        }
-        data == 0
-    }
+        refresh(&g);
+    });
 }
 
-#[cfg(not(windows))]
+/// Wire the SettingsView `appearance-changed` callback to apply the theme,
+/// update the tray menu, persist settings, and resolve Auto if enabled.
+fn wire_appearance_changed(ui: &AppWindow, gui: &Rc<Gui>) {
+    let g = gui.clone();
+    ui.on_appearance_changed(move || {
+        let Some(ui) = g.ui.upgrade() else { return };
+        ui.invoke_apply_native_theme();
+        // The native tray menu follows the OS, not the app; keep it in
+        // step with the effective theme (0.2.3, U9). Every theme funnel
+        // in this file repeats this line after apply_native_theme.
+        crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+        let mut settings = g.engine.settings();
+        read_appearance(&ui, &mut settings);
+        if let Err(error) = g.engine.save_settings(settings.clone()) {
+            toast(&g, error.to_string(), true);
+        }
+        resolve_auto_theme(&ui, &settings);
+        refresh(&g);
+    });
+}
+
+/// OS dark-mode preference for the Auto theme, delegating to the
+/// Lane A `win32_theme::apps_use_light_theme` contract.
+/// Falls back to dark, the product default, when it cannot be read.
 fn os_prefers_dark() -> bool {
-    true
+    crate::win32_theme::apps_use_light_theme()
+        .map(|light| !light)
+        .unwrap_or(true)
+}
+
+/// Resolve the Auto theme preference into `theme-index` from an explicit
+/// OS dark-mode flag, re-apply, and request a repaint when it changed.
+/// No-op for explicit dark/light preferences (Follow Windows off).
+fn resolve_auto_theme_with(ui: &AppWindow, settings: &Settings, os_dark: bool) -> bool {
+    if settings.theme != "auto" {
+        return false;
+    }
+    let target = if os_dark { 0 } else { 1 };
+    let changed = ui.get_theme_index() != target;
+    ui.set_theme_index(target);
+    ui.invoke_apply_native_theme();
+    crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+    if changed {
+        ui.window().request_redraw();
+    }
+    changed
 }
 
 /// Resolve the Auto theme preference into theme-index from the OS scheme
 /// and re-apply. No-op for explicit dark/light preferences.
 fn resolve_auto_theme(ui: &AppWindow, settings: &Settings) {
-    if settings.theme == "auto" {
-        ui.set_theme_index(if os_prefers_dark() { 0 } else { 1 });
-        ui.invoke_apply_native_theme();
-        crate::tray::set_menu_theme(ui.get_theme_index() == 0);
-    }
+    let _ = resolve_auto_theme_with(ui, settings, os_prefers_dark());
 }
 
 fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
@@ -5602,7 +5607,7 @@ mod a1_render_tests {
             pixels
         }
 
-        fn click(&self, x: f32, y: f32) {
+        pub(super) fn click(&self, x: f32, y: f32) {
             let position = slint::LogicalPosition::new(x, y);
             self.window
                 .dispatch_event(WindowEvent::PointerMoved { position });
@@ -8230,5 +8235,456 @@ mod completion_open_tests {
             r.render(&mut px_reset, 1040);
         }));
         assert!(px_top == px_reset, "changed view must reset settings-scroll to top");
+    }
+
+    fn wait_for_settings_theme(engine: &Engine, expected: &str) {
+        assert_eq!(engine.settings().theme, expected);
+    }
+
+    #[test]
+    fn u5_dark_toggle_control_drives_theme_and_persists() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        // Start in Light manual mode (theme-pref = 1, theme-index = 1).
+        f.ui.set_view(2);
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        let mut px_before = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_before, 1040);
+        }));
+
+        // Click the Dark mode Switch in AppearanceGroup (fails if control/wire is inert).
+        f.click(767.0, 97.0);
+        assert_eq!(f.ui.get_theme_index(), 0, "Dark toggle must switch theme-index to 0");
+        assert_eq!(f.ui.get_theme_pref(), 0, "Dark toggle must set manual dark pref (0)");
+        wait_for_settings_theme(&f.g.engine, "dark");
+
+        let mut px_dark = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_dark, 1040);
+        }));
+        assert_ne!(px_before, px_dark, "Dark toggle must repaint SettingsView");
+
+        // Click again to toggle back to Light manual mode.
+        f.click(767.0, 97.0);
+        assert_eq!(f.ui.get_theme_index(), 1, "Dark toggle off must switch theme-index to 1");
+        assert_eq!(f.ui.get_theme_pref(), 1, "Dark toggle off must set manual light pref (1)");
+        wait_for_settings_theme(&f.g.engine, "light");
+    }
+
+    #[test]
+    fn u5_follow_windows_checkbox_control_drives_auto_and_persists() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        f.ui.set_view(2);
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        let mut px_dummy = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px_dummy, 1040);
+        });
+
+        // Click Follow Windows CheckBox ON (fails if checkbox/wire is inert).
+        f.click(255.0, 250.0);
+        assert_eq!(f.ui.get_theme_pref(), 2, "Follow Windows ON must set theme-pref to 2");
+        wait_for_settings_theme(&f.g.engine, "auto");
+
+        // Click Follow Windows CheckBox OFF -> returns to manual (theme-pref == theme-index).
+        let expected_index = f.ui.get_theme_index();
+        f.click(255.0, 250.0);
+        assert_eq!(
+            f.ui.get_theme_pref(),
+            expected_index,
+            "Follow Windows OFF must set theme-pref to current theme-index"
+        );
+        wait_for_settings_theme(
+            &f.g.engine,
+            if expected_index == 1 { "light" } else { "dark" },
+        );
+    }
+
+    #[test]
+    fn u5_transition_row1_dark_on_follow_off() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        f.ui.set_view(2);
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        let mut px = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px, 1040);
+        });
+
+        f.click(767.0, 97.0);
+        assert_eq!(f.ui.get_theme_index(), 0);
+        assert_eq!(f.ui.get_theme_pref(), 0);
+        wait_for_settings_theme(&f.g.engine, "dark");
+    }
+
+    #[test]
+    fn u5_transition_row2_dark_off_follow_off() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        f.ui.set_view(2);
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        let mut px = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px, 1040);
+        });
+
+        f.click(767.0, 97.0);
+        assert_eq!(f.ui.get_theme_index(), 1);
+        assert_eq!(f.ui.get_theme_pref(), 1);
+        wait_for_settings_theme(&f.g.engine, "light");
+    }
+
+    #[test]
+    fn u5_transition_row3_follow_on_os_dark() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        f.ui.set_view(2);
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        let mut px = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px, 1040);
+        });
+
+        f.click(255.0, 250.0);
+        assert_eq!(f.ui.get_theme_pref(), 2);
+        wait_for_settings_theme(&f.g.engine, "auto");
+        let settings = f.g.engine.settings();
+
+        // Simulate OS Dark signal from win32_theme::install_theme_refresh.
+        let _ = resolve_auto_theme_with(&f.ui, &settings, true);
+        assert_eq!(f.ui.get_theme_index(), 0, "Auto + OS Dark must resolve to Dark (0)");
+        assert_eq!(f.ui.get_theme_pref(), 2);
+    }
+
+    #[test]
+    fn u5_transition_row4_follow_on_os_light() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        f.ui.set_view(2);
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        let mut px = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px, 1040);
+        });
+
+        f.click(255.0, 250.0);
+        assert_eq!(f.ui.get_theme_pref(), 2);
+        wait_for_settings_theme(&f.g.engine, "auto");
+        let settings = f.g.engine.settings();
+
+        // Simulate OS Light signal from win32_theme::install_theme_refresh.
+        let _ = resolve_auto_theme_with(&f.ui, &settings, false);
+        assert_eq!(f.ui.get_theme_index(), 1, "Auto + OS Light must resolve to Light (1)");
+        assert_eq!(f.ui.get_theme_pref(), 2);
+    }
+
+    #[test]
+    fn u5_live_auto_os_flip_repaints_while_custom_ignores_os_flip() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+        f.ui.set_view(2);
+
+        // Enable Follow Windows (Auto).
+        let mut auto_settings = f.g.engine.settings();
+        auto_settings.theme = "auto".into();
+        f.g.engine.update_settings(auto_settings.clone()).unwrap();
+        f.ui.set_theme_pref(2);
+
+        assert!(resolve_auto_theme_with(&f.ui, &auto_settings, true));
+        assert_eq!(f.ui.get_theme_index(), 0);
+        let mut px_dark = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_dark, 1040);
+        }));
+
+        // Live OS flip Dark -> Light updates state + requests redraw + repaints.
+        assert!(resolve_auto_theme_with(&f.ui, &auto_settings, false));
+        assert_eq!(f.ui.get_theme_index(), 1);
+        let mut px_light = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_light, 1040);
+        }));
+        assert_ne!(px_dark, px_light, "OS flip while Follow Windows is on must repaint");
+
+        // Switch to Custom (Follow Windows off: manual dark) -> OS flip is ignored.
+        let mut custom_settings = f.g.engine.settings();
+        custom_settings.theme = "dark".into();
+        f.g.engine.update_settings(custom_settings.clone()).unwrap();
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        assert!(
+            !resolve_auto_theme_with(&f.ui, &custom_settings, false),
+            "Custom mode must ignore OS Light flip"
+        );
+        assert_eq!(f.ui.get_theme_index(), 0);
+    }
+
+    #[test]
+    fn u5_hidden_window_restore_resolves_os_theme() {
+        let f = a1_render_tests::fixture();
+        let mut settings = f.g.engine.settings();
+        settings.theme = "auto".into();
+        f.g.engine.save_settings(settings.clone()).unwrap();
+        f.ui.set_theme_pref(2);
+        // Simulate stale theme-index while hidden, then restore.
+        let expected = if os_prefers_dark() { 0 } else { 1 };
+        f.ui.set_theme_index(1 - expected);
+        f.ui.window().hide().unwrap();
+        show_main_window(&f.g);
+        assert_eq!(
+            f.ui.get_theme_index(),
+            expected,
+            "Restoring a hidden window under Auto must resolve the current OS theme"
+        );
+    }
+
+    #[test]
+    fn u5_settings_renders_460px_and_default_dark_light() {
+        let f = a1_render_tests::fixture();
+        let window = test_platform::latest_window();
+        f.ui.set_view(2);
+
+        for theme in [0, 1] {
+            f.ui.set_theme_pref(theme);
+            f.ui.set_theme_index(theme);
+            f.ui.invoke_apply_native_theme();
+            for (w, h) in [(460u32, 720u32), (1040u32, 640u32)] {
+                window.set_size(slint::PhysicalSize::new(w, h));
+                window.request_redraw();
+                let mut px = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+                assert!(
+                    window.draw_if_needed(|r| {
+                        r.render(&mut px, w as usize);
+                    }),
+                    "SettingsView failed to render at {w}x{h} theme={theme}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn u7b_clamp_bounds_on_downloads_viewport() {
+        let f = a1_render_tests::fixture();
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+        f.ui.set_view(0);
+
+        for i in 0..16 {
+            f.g.engine
+                .add(AddRequest::new(&format!("http://127.0.0.1:9/u7b-{i:02}.bin")).start_paused(true))
+                .unwrap();
+        }
+        refresh_ui(&f.g);
+        let mut px = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px, 1040);
+        }));
+
+        // Scroll horizontally and vertically, then shrink/delete so viewport would be out of bounds.
+        window.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(500.0, 320.0),
+            delta_x: -400.0,
+            delta_y: -900.0,
+        });
+        let mut px2 = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px2, 1040);
+        });
+
+        // Remove all added tasks except 1 so content-height shrinks below scroll offset.
+        for s in f.g.engine.snapshot().into_iter().skip(1) {
+            let _ = f.g.engine.remove(s.id, false);
+        }
+        refresh_ui(&f.g);
+        assert!(
+            !f.ui.get_table_needs_scroll_clamp(),
+            "refresh_ui must clamp downloads viewport back into bounds"
+        );
+        // Header-excluded whole-row count at 1040x640 (72px row height) is < 10.
+        let vrows = f.ui.get_table_visible_row_count();
+        assert!(vrows >= 1 && vrows < 10, "unexpected visible_row_count={vrows}");
+    }
+
+    #[test]
+    fn u7b_pagedown_steps_by_visible_rows_and_clamps() {
+        let f = a1_render_tests::fixture();
+        wire_list_key_action(&f.ui, &f.g);
+        let gc = f.g.clone();
+        f.ui.on_row_clicked(move |key, ctrl, shift| {
+            if let Some(id) = parse_key(key.as_str()) {
+                let order: Vec<u64> = gc
+                    .tasks
+                    .iter()
+                    .filter_map(|row| parse_key(row.key.as_str()))
+                    .collect();
+                gc.selection.borrow_mut().click(id, ctrl, shift, &order);
+                refresh(&gc);
+            }
+        });
+
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+        f.ui.set_view(0);
+
+        for i in 0..17 {
+            f.g.engine
+                .add(AddRequest::new(&format!("http://127.0.0.1:9/pg-{i:02}.bin")).start_paused(true))
+                .unwrap();
+        }
+        refresh_ui(&f.g);
+
+        let mut px_top = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_top, 1040);
+        }));
+
+        // Click the first row to focus the downloads list-scope and select row 0.
+        f.click(350.0, 220.0);
+        let mut px_selected = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px_selected, 1040);
+        });
+        let vrows = f.ui.get_table_visible_row_count() as usize;
+        assert!(vrows >= 1 && vrows < 10, "visible_row_count={vrows} should be < 10");
+
+        let order: Vec<u64> = f
+            .g
+            .tasks
+            .iter()
+            .filter_map(|row| parse_key(row.key.as_str()))
+            .collect();
+        assert_eq!(f.g.selection.borrow().focused, Some(order[0]));
+
+        // Press PageDown: selection cursor moves by visible_row_count, AND list scrolls.
+        window.dispatch_event(slint::platform::WindowEvent::KeyPressed {
+            text: slint::platform::Key::PageDown.into(),
+        });
+        window.dispatch_event(slint::platform::WindowEvent::KeyReleased {
+            text: slint::platform::Key::PageDown.into(),
+        });
+
+        let expected_idx = vrows.min(order.len() - 1);
+        assert_eq!(
+            f.g.selection.borrow().focused,
+            Some(order[expected_idx]),
+            "PageDown must advance selection by visible_row_count ({vrows}), not hardcoded 10"
+        );
+
+        let mut px_pg1 = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_pg1, 1040);
+        }));
+        assert_ne!(px_top, px_pg1, "PageDown must scroll the downloads list");
+
+        // Repeated PageDown clamps cleanly at the bottom without out-of-bounds scroll.
+        for _ in 0..12 {
+            window.dispatch_event(slint::platform::WindowEvent::KeyPressed {
+                text: slint::platform::Key::PageDown.into(),
+            });
+            window.dispatch_event(slint::platform::WindowEvent::KeyReleased {
+                text: slint::platform::Key::PageDown.into(),
+            });
+        }
+        assert_eq!(f.g.selection.borrow().focused, Some(*order.last().unwrap()));
+        assert!(!f.ui.get_table_needs_scroll_clamp());
+    }
+
+    #[test]
+    fn u7b_empty_state_min_one_row_and_renders_460_and_default_dark_light() {
+        let f = a1_render_tests::fixture();
+        let window = test_platform::latest_window();
+        f.ui.set_view(0);
+
+        // Render non-empty first at 1040x640 light for comparison.
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+        let mut px_nonempty = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_nonempty, 1040);
+        }));
+
+        // Clear tasks -> empty state shows empty hint and min-one-row floor holds.
+        f.g.tasks.clear();
+        f.ui.set_selected_count(0);
+        f.ui.invoke_clamp_table_scroll();
+        assert_eq!(f.g.tasks.row_count(), 0);
+
+        // Even at a tiny height (200px), visible_row_count is floored to 1 (min-one-row).
+        window.set_size(slint::PhysicalSize::new(460, 200));
+        let mut px_tiny = vec![slint::Rgb8Pixel::default(); 460 * 200];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_tiny, 460);
+        }));
+        assert_eq!(f.ui.get_table_visible_row_count(), 1);
+        assert!(!f.ui.get_table_needs_scroll_clamp());
+
+        // Render empty DownloadsView at 460px + default width (1040px) in Dark (0) and Light (1).
+        for theme in [0, 1] {
+            f.ui.set_theme_pref(theme);
+            f.ui.set_theme_index(theme);
+            f.ui.invoke_apply_native_theme();
+            for (w, h) in [(460u32, 720u32), (1040u32, 640u32)] {
+                window.set_size(slint::PhysicalSize::new(w, h));
+                window.request_redraw();
+                let mut px = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+                assert!(
+                    window.draw_if_needed(|r| {
+                        r.render(&mut px, w as usize);
+                    }),
+                    "Empty DownloadsView failed to render at {w}x{h} theme={theme}"
+                );
+                if theme == 1 && w == 1040 && h == 640 {
+                    assert_ne!(px, px_nonempty, "Empty state hint must differ from populated list");
+                }
+            }
+        }
     }
 }
