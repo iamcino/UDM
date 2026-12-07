@@ -174,3 +174,44 @@ mod imp {
         None
     }
 }
+
+/// DPI scale of a window (1.0 at 96 DPI), for converting the chrome
+/// strip metrics (defined at 96 DPI) to physical pixels. 1.0 off
+/// Windows or when the query fails.
+pub fn dpi_scale(hwnd: isize) -> f32 {
+    #[cfg(windows)]
+    {
+        if hwnd != 0 {
+            let dpi = unsafe {
+                windows_sys::Win32::UI::HiDpi::GetDpiForWindow(hwnd as _)
+            };
+            if dpi > 0 {
+                return dpi as f32 / 96.0;
+            }
+        }
+        1.0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        1.0
+    }
+}
+
+/// Whether the window is currently maximized (IsZoomed). False off
+/// Windows. Used to keep the Slint surface radius in sync with
+/// OS-driven maximize changes (Win+Up, caption double-click, snap).
+pub fn is_zoomed(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        hwnd != 0
+            && unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::IsZoomed(hwnd as _)
+            } != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}

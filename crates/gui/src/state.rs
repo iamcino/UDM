@@ -131,6 +131,11 @@ pub struct Gui {
     /// becomes visible again (see repaint_guard).
     pub was_minimized: RefCell<bool>,
     pub repaint_pulses: RefCell<u8>,
+    /// Unit 4: the installed main-window chrome (Unit 2 subclass).
+    /// None until install_main_window_chrome succeeds (Windows only).
+    pub main_chrome: RefCell<Option<crate::window_chrome::WindowChrome>>,
+    /// DPI scale last written into the chrome config (0.0 = never).
+    pub main_chrome_scale: RefCell<f32>,
     /// G3 popup: the lazily created downloads popup window and whether it
     /// is currently open. Refreshed only while open, from tray_poll.
     pub popup: RefCell<Option<crate::PopupWindow>>,
@@ -346,6 +351,8 @@ pub fn setup(
         minimized_seen: RefCell::new(false),
         was_minimized: RefCell::new(false),
         repaint_pulses: RefCell::new(0),
+        main_chrome: RefCell::new(None),
+        main_chrome_scale: RefCell::new(0.0),
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
@@ -422,26 +429,46 @@ pub fn setup(
     {
         let g_close = gui.clone();
         ui.window().on_close_requested(move || {
-            let settings = g_close.engine.settings();
-            if settings.close_to_tray && g_close.tray.borrow().is_some() {
-                if let Some(ui) = g_close.ui.upgrade() {
-                    let _ = ui.window().hide();
-                }
-                if let Some(tray) = g_close.tray.borrow_mut().as_mut() {
-                    tray.set_visible(false);
-                }
-                slint::CloseRequestResponse::HideWindow
-            } else {
-                // 0.2.3 U1: with close-to-tray off (or no tray), the X
-                // button quits the app. The event loop no longer ends
-                // when the window hides, so end it explicitly; vetoing
-                // the close (the old KeepWindowShown) left the button
-                // dead.
-                let _ = slint::quit_event_loop();
-                slint::CloseRequestResponse::HideWindow
+            request_main_close(&g_close);
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
+    // Unit 4: caption-strip actions from the WindowChrome component.
+    // Close routes through request_main_close (the tray-settings path
+    // shared with the OS close and SC_CLOSE); minimize/maximize go
+    // through the Slint window API, which the subclass mirrors for OS
+    // gestures on the same strip geometry.
+    {
+        let g_min = gui.clone();
+        ui.on_chrome_minimize(move || {
+            if let Some(ui) = g_min.ui.upgrade() {
+                ui.window().set_minimized(true);
+            }
+        });
+        let g_max = gui.clone();
+        ui.on_chrome_toggle_maximize(move || {
+            if let Some(ui) = g_max.ui.upgrade() {
+                let next = !ui.window().is_maximized();
+                ui.window().set_maximized(next);
+                ui.set_window_maximized(next);
+            }
+        });
+        let g_x = gui.clone();
+        ui.on_chrome_close(move || {
+            request_main_close(&g_x);
+        });
+        let g_drag = gui.clone();
+        ui.on_chrome_drag(move || {
+            // The subclass answers HTCAPTION for real drags on Windows;
+            // this fallback covers builds with no subclass installed.
+            if let Some(ui) = g_drag.ui.upgrade() {
+                use slint::winit_030::WinitWindowAccessor;
+                let _ = ui.window().with_winit_window(|w| w.drag_window());
             }
         });
     }
+    install_main_window_chrome(&gui);
+
     if start_hidden {
         let _ = ui.window().hide();
         if let Some(tray) = gui.tray.borrow_mut().as_mut() {
@@ -781,6 +808,7 @@ pub fn setup(
         move || {
             tray_poll(&gui);
             repaint_guard(&gui);
+            sync_main_chrome_state(&gui);
             poll_update_checks(&gui);
             poll_browser_rows(&gui);
             poll_browser_toggle(&gui);
@@ -1141,7 +1169,119 @@ fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
         .collect()
 }
 
+
+/// The one close path for the main window (G3 lifecycle): hide to the
+/// tray when the setting is on and a tray exists; otherwise quit the
+/// event loop. Callers: the OS close button (on_close_requested), the
+/// painted caption X (chrome-close) and SC_CLOSE via the Unit 4
+/// subclass callback - all three share the tray settings by routing
+/// here.
+pub(crate) fn request_main_close(g: &Rc<Gui>) {
+    let settings = g.engine.settings();
+    if settings.close_to_tray && g.tray.borrow().is_some() {
+        if let Some(ui) = g.ui.upgrade() {
+            let _ = ui.window().hide();
+        }
+        if let Some(tray) = g.tray.borrow_mut().as_mut() {
+            tray.set_visible(false);
+        }
+    } else {
+        // 0.2.3 U1: with close-to-tray off (or no tray), the X button
+        // quits the app. The event loop no longer ends when the window
+        // hides, so end it explicitly; vetoing the close (the old
+        // KeepWindowShown) left the button dead.
+        let _ = slint::quit_event_loop();
+    }
+}
+
+/// Unit 4: install the retained-subclass chrome (Unit 2) and the DWM
+/// surface treatment (Unit 1) on the main window. Idempotent - the
+/// first successful install is kept in `g.main_chrome`; later calls
+/// (the first show after a hidden start, when setup ran before the
+/// native window existed) retry until it lands. The SC_CLOSE callback
+/// hops onto the event loop and routes into request_main_close.
+/// Set by the Unit 4 subclass SC_CLOSE callback (any thread); the
+/// poll turns it into request_main_close on the UI thread.
+static MAIN_CLOSE_REQUESTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn install_main_window_chrome(g: &Rc<Gui>) {
+    if g.main_chrome.borrow().is_some() {
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else {
+        return;
+    };
+    let hwnd = crate::win32_theme::hwnd_of(ui.window());
+    if hwnd == 0 {
+        return;
+    }
+    crate::win32_theme::apply_to_window(ui.window());
+    // The subclass callback must be Send, so it cannot carry the
+    // Rc<Gui>: it raises a flag and the 150 ms poll (see
+    // sync_main_chrome_state) performs the close on the UI thread.
+    let on_close: Box<dyn Fn() + Send + 'static> = Box::new(move || {
+        MAIN_CLOSE_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let scale = crate::win32_theme::dpi_scale(hwnd);
+    let config = main_chrome_config(scale);
+    if let Some(chrome) =
+        crate::window_chrome::WindowChrome::install(hwnd, config, Some(on_close))
+    {
+        *g.main_chrome_scale.borrow_mut() = scale;
+        *g.main_chrome.borrow_mut() = Some(chrome);
+    }
+}
+
+/// Chrome strip metrics at a DPI scale: the Slint WindowChrome
+/// component is authored at 44px / 46px (96 DPI); the subclass works
+/// in physical pixels.
+fn main_chrome_config(scale: f32) -> crate::window_chrome::ChromeConfig {
+    crate::window_chrome::ChromeConfig {
+        strip_height: (44.0 * scale).round() as i32,
+        button_width: (46.0 * scale).round() as i32,
+        has_maximize: true,
+        resizable: true,
+        menu_rects: Vec::new(),
+    }
+}
+
+/// Unit 4 poll sync (150 ms): keep the Slint window-maximized property
+/// (which squares the surface radius) in step with OS-driven maximize
+/// changes (Win+Up, caption double-click, snap), and re-derive the
+/// strip metrics when the window crosses a DPI boundary. No-ops until
+/// the chrome is installed.
+fn sync_main_chrome_state(g: &Rc<Gui>) {
+    if MAIN_CLOSE_REQUESTED.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        request_main_close(g);
+        return;
+    }
+    if g.main_chrome.borrow().is_none() {
+        return;
+    }
+    let Some(ui) = g.ui.upgrade() else {
+        return;
+    };
+    let hwnd = crate::win32_theme::hwnd_of(ui.window());
+    if hwnd == 0 {
+        return;
+    }
+    let zoomed = crate::win32_theme::is_zoomed(hwnd);
+    if ui.get_window_maximized() != zoomed {
+        ui.set_window_maximized(zoomed);
+    }
+    let scale = crate::win32_theme::dpi_scale(hwnd);
+    if (scale - *g.main_chrome_scale.borrow()).abs() > f32::EPSILON {
+        if let Some(chrome) = g.main_chrome.borrow().as_ref() {
+            chrome.update_layout(main_chrome_config(scale));
+        }
+        *g.main_chrome_scale.borrow_mut() = scale;
+    }
+}
+
+
 pub(crate) fn show_main_window(g: &Rc<Gui>) {
+    install_main_window_chrome(g);
     if let Some(ui) = g.ui.upgrade() {
         let next = crate::tray::after_show(crate::tray::ShownWindow {
             visible: ui.window().is_visible(),
@@ -4689,6 +4829,8 @@ pub(crate) fn gui_for_test_with_ui(
         minimized_seen: RefCell::new(false),
         was_minimized: RefCell::new(false),
         repaint_pulses: RefCell::new(0),
+        main_chrome: RefCell::new(None),
+        main_chrome_scale: RefCell::new(0.0),
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),

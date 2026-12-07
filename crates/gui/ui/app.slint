@@ -1,5 +1,5 @@
 import { I18n } from "i18n.slint";
-import { Theme as CinoTheme, Lang, Icon, Icons, IconData } from "@cino-ui";
+import { Theme as CinoTheme, Lang, Icon, Icons, IconData, FramelessSurface, WindowChrome } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -176,11 +176,13 @@ import { Palette } from "std-widgets.slint";
 export component AppWindow inherits Window {
     title: "Universal Download Manager";
     icon: @image-url("../assets/icon.png");
-    // Restore-repaint pulse: flipping this property changes the window
-    // background by an invisible 3%, which dirties the full window and
-    // forces the software renderer to repaint everything (see
-    // state::repaint_guard). The two states are visually identical.
-    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+    // Unit 4 chrome adoption: the window itself is frameless and
+    // transparent; the painted surface lives on the FramelessSurface +
+    // clipped content below. The restore-repaint pulse (see
+    // state::repaint_guard) flips the surface fill by an invisible 3%
+    // there instead of the Window background.
+    no-frame: true;
+    background: transparent;
     default-font-family: Theme.family;
     default-font-size: 13px;
     preferred-width: 1040px;
@@ -206,6 +208,15 @@ export component AppWindow inherits Window {
     // Restore-repaint guard state (state::repaint_guard flips this for a
     // few poll ticks after the window becomes visible again).
     in-out property <bool> repaint-pulse: false;
+    // Unit 4: chrome state + caption actions. window-maximized is kept
+    // in sync by state.rs (toggle callback + OS-driven changes via the
+    // winit Resized hook reading IsZoomed); the surface radius squares
+    // off while it is set.
+    in-out property <bool> window-maximized: false;
+    callback chrome-close();
+    callback chrome-minimize();
+    callback chrome-toggle-maximize();
+    callback chrome-drag();
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
     in-out property <bool> set-start-with-windows: false;
@@ -500,18 +511,49 @@ export component AppWindow inherits Window {
                 reject
             }
         }
+    // Unit 4 surface: paint-only shell under the content (Unit 3
+    // layering contract). No Slint shadow: DWM owns the main window's
+    // presentation; the fill shows only at the rounded corners.
+    FramelessSurface {
+        width: 100%;
+        height: 100%;
+        radius: root.window-maximized ? 0px : 10px;
+        surface: Theme.bg;
+        shadow: false;
+    }
+
     Rectangle {
         // A real painted surface invalidates the entire software-rendered frame
         // when the palette changes, including transparent gaps between controls.
-        background: Theme.bg;
+        // Unit 4: this is the inner clipped surface - it carries the
+        // repaint pulse and clips the content to the window radius.
+        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+        border-radius: root.window-maximized ? 0px : 10px;
+        clip: true;
         width: 100%;
         height: 100%;
 
-        HorizontalLayout {
+        // Caption strip (Unit 2 WindowChrome): the Rust subclass answers
+        // the same strip in the hit-test, so OS drag/resize/snap and the
+        // painted buttons share one geometry (44px strip, 46px buttons).
+        WindowChrome {
             x: 0px;
             y: 0px;
             width: 100%;
-            height: max(root.height - 29px - (root.toast != "" ? 32px : 0px), 0px);
+            title: "Universal Download Manager";
+            show-maximize: true;
+            maximized: root.window-maximized;
+            close => { root.chrome-close(); }
+            minimize => { root.chrome-minimize(); }
+            toggle-maximize => { root.chrome-toggle-maximize(); }
+            drag => { root.chrome-drag(); }
+        }
+
+        HorizontalLayout {
+            x: 0px;
+            y: 44px;
+            width: 100%;
+            height: max(root.height - 44px - 29px - (root.toast != "" ? 32px : 0px), 0px);
             min-height: 0px;
             vertical-stretch: 1;
 
