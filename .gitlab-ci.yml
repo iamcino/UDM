@@ -52,6 +52,7 @@ variables:
   # per runner, verified here, never mutated in-job. No rustup update or
   # install runs in this anchor; a missing or drifted toolchain fails fast.
   $pin = '1.99.1'
+  $env:RUSTUP_TOOLCHAIN = $pin
   if (-not (Test-Path "$env:CARGO_HOME\bin\cargo.exe")) {
     throw "pinned Rust $pin not installed on this runner (no cargo at $env:CARGO_HOME\bin) - install once per-runner; CI does not mutate RUSTUP_HOME (E4)"
   }
