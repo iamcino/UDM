@@ -9,9 +9,9 @@
 // not-verified at the headless seat; the text intake path (paste + classify)
 // is what ships and is tested.
 
-import { Theme as CinoTheme, Lang, FramelessSurface } from "@cino-ui";
+import { Theme, Lang, FramelessSurface } from "@cino-ui";
 import { I18n } from "i18n.slint";
-import { Theme } from "theme.slint";
+import { UdmState } from "state.slint";
 import { ActionButton } from "widgets.slint";
 import { TextEdit } from "std-widgets.slint";
 
@@ -25,7 +25,7 @@ export component DropTargetWindow inherits Window {
     // Unit 3: transparent root per the Unit 0 spike rule; the
     // FramelessSurface below paints the fill.
     background: transparent;
-    default-font-family: Theme.family;
+    default-font-family: Theme.font;
     default-font-size: 13px;
 
     in-out property <int> language-index: 0;
@@ -41,8 +41,8 @@ export component DropTargetWindow inherits Window {
     callback dismiss;
 
     public function apply-appearance() {
-        CinoTheme.dark = root.theme-index == 0;
-        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Theme.dark = root.theme-index == 0;
+        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
     }
 
@@ -52,14 +52,14 @@ export component DropTargetWindow inherits Window {
 
     FramelessSurface {
         radius: 8px;
-        surface: Theme.bg;
+        surface: Theme.window-bg;
     }
     Rectangle {
         width: 100%;
         height: 100%;
         border-radius: 8px;
         border-width: 1px;
-        border-color: Theme.border;
+        border-color: Theme.separator;
         background: transparent;
     }
     Rectangle {
@@ -89,7 +89,7 @@ export component DropTargetWindow inherits Window {
                     Text {
                         horizontal-stretch: 1;
                         text: I18n.tr("Drop Target");
-                        color: Theme.text;
+                        color: Theme.label;
                         font-size: 13px;
                         font-weight: 600;
                         vertical-alignment: center;
@@ -104,7 +104,7 @@ export component DropTargetWindow inherits Window {
 
                 Text {
                     text: I18n.tr("Paste URL text here. One URL opens the review draft; a list opens the batch preview. Files and programs are never accepted or run, and nothing downloads until you press Start.");
-                    color: Theme.text-faint;
+                    color: UdmState.text-faint;
                     font-size: 11px;
                     wrap: word-wrap;
                 }
@@ -112,10 +112,10 @@ export component DropTargetWindow inherits Window {
                 Rectangle {
                     vertical-stretch: 1;
                     min-height: 80px;
-                    background: Theme.input-bg;
-                    border-radius: Theme.radius-sm;
+                    background: UdmState.input-bg;
+                    border-radius: Theme.r-control;
                     border-width: 1px;
-                    border-color: Theme.border;
+                    border-color: Theme.separator;
                     clip: true;
                     TextEdit {
                         width: 100%;
@@ -126,7 +126,7 @@ export component DropTargetWindow inherits Window {
 
                 if root.status-text != "": Text {
                     text: root.status-text;
-                    color: root.status-error ? Theme.err : Theme.text-dim;
+                    color: root.status-error ? UdmState.err : Theme.label2;
                     font-size: 11px;
                     wrap: word-wrap;
                 }

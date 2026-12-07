@@ -6,9 +6,9 @@
 // which is what winit reads as resizable. The body scrolls. The action row
 // stays outside the scroll view.
 
-import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { Theme, Lang } from "@cino-ui";
 import { I18n } from "i18n.slint";
-import { Theme } from "theme.slint";
+import { UdmState } from "state.slint";
 import { ActionButton, KeyValue, ProgressBar } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 
@@ -18,8 +18,8 @@ export component DetailWindow inherits Window {
     // Restore-repaint pulse: two visually identical root backgrounds. Flipping
     // the property dirties the whole surface so the software renderer repaints
     // everything after a minimize/restore (see detail_window::RestorePulse).
-    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
-    default-font-family: Theme.family;
+    background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+    default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 600px;
     preferred-height: 292px;
@@ -68,8 +68,8 @@ export component DetailWindow inherits Window {
     callback close-window;
 
     public function apply-appearance() {
-        CinoTheme.dark = root.theme-index == 0;
-        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Theme.dark = root.theme-index == 0;
+        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
     }
 
@@ -80,12 +80,12 @@ export component DetailWindow inherits Window {
     Rectangle {
         width: 100%;
         height: 100%;
-        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+        background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
 
         Rectangle {
             x: 12px; y: 12px; width: parent.width - 24px; height: parent.height - 24px;
-            background: Theme.panel; border-radius: Theme.radius;
-            border-width: 1px; border-color: Theme.border-soft;
+            background: Theme.group; border-radius: Theme.r-group;
+            border-width: 1px; border-color: Theme.separator;
         }
         fs := FocusScope {
             width: 100%;
@@ -106,7 +106,7 @@ export component DetailWindow inherits Window {
 
                 Text {
                     text: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
-                    color: Theme.text;
+                    color: Theme.label;
                     font-size: 15px;
                     font-weight: 600;
                     overflow: elide;
@@ -114,7 +114,7 @@ export component DetailWindow inherits Window {
 
                 if root.waiting: Text {
                     text: root.status-text;
-                    color: Theme.warn;
+                    color: UdmState.warn;
                     font-size: 12px;
                     font-weight: 600;
                     wrap: word-wrap;
@@ -132,12 +132,12 @@ export component DetailWindow inherits Window {
 
                         if root.width < 600px: VerticalLayout {
                             spacing: 2px;
-                            KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? Theme.err : root.done ? Theme.ok : root.waiting ? Theme.warn : Theme.accent-hi; }
+                            KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
                             KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
                             KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
-                            KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? Theme.ok : Theme.accent-hi; }
-                            KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: Theme.accent-hi; }
-                            KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: Theme.accent-hi; }
+                            KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
+                            KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
+                            KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
                             KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
                             KeyValue { key: I18n.tr("Category"); value: root.category-text; }
                         }
@@ -146,17 +146,17 @@ export component DetailWindow inherits Window {
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 spacing: 2px;
-                                KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? Theme.err : root.done ? Theme.ok : root.waiting ? Theme.warn : Theme.accent-hi; }
+                                KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
                                 KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
-                                KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: Theme.accent-hi; }
+                                KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
                                 KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
                             }
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 spacing: 2px;
                                 KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
-                                KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? Theme.ok : Theme.accent-hi; }
-                                KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: Theme.accent-hi; }
+                                KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
+                                KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
                                 KeyValue { key: I18n.tr("Category"); value: root.category-text; }
                             }
                         }
@@ -164,19 +164,19 @@ export component DetailWindow inherits Window {
                         KeyValue { key: I18n.tr("Destination"); value: root.destination-text; }
                         Text {
                             text: root.resume-help;
-                            color: Theme.text-faint;
+                            color: UdmState.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
                         }
                         if root.notice-text != "": Text {
                             text: root.notice-text;
-                            color: Theme.err;
+                            color: UdmState.err;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
                         if root.error-text != "": Text {
                             text: root.error-text;
-                            color: Theme.err;
+                            color: UdmState.err;
                             font-size: 12px;
                             wrap: word-wrap;
                         }

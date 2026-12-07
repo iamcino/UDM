@@ -11,10 +11,10 @@
 // GA4: the Preview button reads metadata only (NetStack::probe); the
 // caption says so and no payload is ever fetched here.
 
-import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { Theme, Lang } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
-import { Theme } from "theme.slint";
+import { UdmState } from "state.slint";
 import { ActionButton, SectionTitle } from "widgets.slint";
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 
@@ -28,8 +28,8 @@ export component QuickAddWindow inherits Window {
     title: I18n.tr("Add Download");
     icon: @image-url("../assets/icon.png");
     // Restore-repaint pulse, same trick as the detail windows.
-    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
-    default-font-family: Theme.family;
+    background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+    default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 560px;
     preferred-height: 540px;
@@ -84,8 +84,8 @@ export component QuickAddWindow inherits Window {
     callback open-advanced;
 
     public function apply-appearance() {
-        CinoTheme.dark = root.theme-index == 0;
-        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Theme.dark = root.theme-index == 0;
+        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
     }
 
@@ -101,7 +101,7 @@ export component QuickAddWindow inherits Window {
     Rectangle {
         width: 100%;
         height: 100%;
-        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+        background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
 
         fs := FocusScope {
             width: 100%;
@@ -135,10 +135,10 @@ export component QuickAddWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 height: 30px;
-                                background: Theme.input-bg;
-                                border-radius: Theme.radius-sm;
+                                background: UdmState.input-bg;
+                                border-radius: Theme.r-control;
                                 border-width: 1px;
-                                border-color: Theme.border;
+                                border-color: Theme.separator;
                                 TextField {
                                     x: 0px;
                                     y: 0px;
@@ -157,10 +157,10 @@ export component QuickAddWindow inherits Window {
                         SectionTitle { label: I18n.tr("File name"); }
                         Rectangle {
                             height: 30px;
-                            background: Theme.input-bg;
-                            border-radius: Theme.radius-sm;
+                            background: UdmState.input-bg;
+                            border-radius: Theme.r-control;
                             border-width: 1px;
-                            border-color: Theme.border;
+                            border-color: Theme.separator;
                             TextField {
                                 x: 0px;
                                 y: 0px;
@@ -171,7 +171,7 @@ export component QuickAddWindow inherits Window {
                         }
                         Text {
                             text: I18n.tr("Suggested from the URL. Leave empty to let the server name the file.");
-                            color: Theme.text-faint;
+                            color: UdmState.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;
                         }
@@ -182,10 +182,10 @@ export component QuickAddWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 height: 30px;
-                                background: Theme.input-bg;
-                                border-radius: Theme.radius-sm;
+                                background: UdmState.input-bg;
+                                border-radius: Theme.r-control;
                                 border-width: 1px;
-                                border-color: Theme.border;
+                                border-color: Theme.separator;
                                 TextField {
                                     x: 0px;
                                     y: 0px;
@@ -203,7 +203,7 @@ export component QuickAddWindow inherits Window {
                             spacing: 8px;
                             Text {
                                 text: I18n.tr("Category");
-                                color: Theme.text-dim;
+                                color: Theme.label2;
                                 font-size: 12px;
                                 vertical-alignment: center;
                             }
@@ -217,10 +217,10 @@ export component QuickAddWindow inherits Window {
 
                         Rectangle {
                             height: 30px;
-                            background: Theme.input-bg;
-                            border-radius: Theme.radius-sm;
+                            background: UdmState.input-bg;
+                            border-radius: Theme.r-control;
                             border-width: 1px;
-                            border-color: Theme.border;
+                            border-color: Theme.separator;
                             TextField {
                                 x: 0px;
                                 y: 0px;
@@ -240,7 +240,7 @@ export component QuickAddWindow inherits Window {
                             }
                             Text {
                                 text: root.preview-busy ? I18n.tr("Reading metadata...") : I18n.tr("Reads name and size only — never file data.");
-                                color: Theme.text-faint;
+                                color: UdmState.text-faint;
                                 font-size: 11px;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
@@ -249,7 +249,7 @@ export component QuickAddWindow inherits Window {
                         }
                         if root.preview-text != "": Text {
                             text: root.preview-text;
-                            color: Theme.text-dim;
+                            color: Theme.label2;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
@@ -265,17 +265,17 @@ export component QuickAddWindow inherits Window {
                                 spacing: 8px;
                                 Text {
                                     text: I18n.tr("Segments");
-                                    color: Theme.text-dim;
+                                    color: Theme.label2;
                                     font-size: 12px;
                                     vertical-alignment: center;
                                 }
                                 Rectangle {
                                     width: 80px;
                                     height: 30px;
-                                    background: Theme.input-bg;
-                                    border-radius: Theme.radius-sm;
+                                    background: UdmState.input-bg;
+                                    border-radius: Theme.r-control;
                                     border-width: 1px;
-                                    border-color: Theme.border;
+                                    border-color: Theme.separator;
                                     TextField {
                                         x: 0px;
                                         y: 0px;
@@ -287,7 +287,7 @@ export component QuickAddWindow inherits Window {
                                 }
                                 Text {
                                     text: I18n.tr("Transport");
-                                    color: Theme.text-dim;
+                                    color: Theme.label2;
                                     font-size: 12px;
                                     vertical-alignment: center;
                                 }
@@ -300,10 +300,10 @@ export component QuickAddWindow inherits Window {
                             }
                             Rectangle {
                                 height: 30px;
-                                background: Theme.input-bg;
-                                border-radius: Theme.radius-sm;
+                                background: UdmState.input-bg;
+                                border-radius: Theme.r-control;
                                 border-width: 1px;
-                                border-color: Theme.border;
+                                border-color: Theme.separator;
                                 TextField {
                                     x: 0px;
                                     y: 0px;
@@ -322,13 +322,13 @@ export component QuickAddWindow inherits Window {
 
                         if root.error-text != "": Text {
                             text: root.error-text;
-                            color: Theme.err;
+                            color: UdmState.err;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
                         if root.status-text != "": Text {
                             text: root.status-text;
-                            color: Theme.text-dim;
+                            color: Theme.label2;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
@@ -344,7 +344,7 @@ export component QuickAddWindow inherits Window {
                     SectionTitle { label: I18n.tr("Already in the list"); }
                     Text {
                         text: root.review-text;
-                        color: Theme.warn;
+                        color: UdmState.warn;
                         font-size: 12px;
                         wrap: word-wrap;
                     }
@@ -352,7 +352,7 @@ export component QuickAddWindow inherits Window {
                         spacing: 8px;
                         Text {
                             text: row.filename + " — " + row.state-label;
-                            color: Theme.text;
+                            color: Theme.label;
                             font-size: 12px;
                             horizontal-stretch: 1;
                             overflow: elide;
@@ -402,7 +402,7 @@ export component QuickAddWindow inherits Window {
                         }
                         Text {
                             text: I18n.tr("Adds paused");
-                            color: Theme.text-faint;
+                            color: UdmState.text-faint;
                             font-size: 11px;
                             horizontal-alignment: center;
                         }

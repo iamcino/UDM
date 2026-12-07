@@ -8,7 +8,8 @@
 // refuses the id anyway, so no alias can reach a disabled action.
 
 import { I18n } from "i18n.slint";
-import { Theme } from "theme.slint";
+import { Theme } from "@cino-ui";
+import { UdmState } from "state.slint";
 import { MenuState } from "model.slint";
 import { ContextMenuItem } from "widgets.slint";
 
@@ -18,8 +19,8 @@ component MenuEntry inherits Rectangle {
     in property <string> label;
     height: 24px;
     width: label-m.preferred-width + 18px;
-    background: touch.has-hover ? Theme.row-hover : transparent;
-    border-radius: Theme.radius-sm;
+    background: touch.has-hover ? Theme.sidebar-sel : transparent;
+    border-radius: Theme.r-control;
     label-m := Text {
         visible: false;
         font-size: 12px;
@@ -32,7 +33,7 @@ component MenuEntry inherits Rectangle {
         vertical-alignment: center;
         text: root.label;
         font-size: 12px;
-        color: touch.has-hover ? Theme.text : Theme.text-dim;
+        color: touch.has-hover ? Theme.label : Theme.label2;
         overflow: elide;
     }
     public function close-menu() { popup.close(); }
@@ -41,10 +42,10 @@ component MenuEntry inherits Rectangle {
         y: root.height + 2px;
         width: 190px;
         Rectangle {
-            background: Theme.panel;
+            background: Theme.group;
             border-width: 1px;
-            border-color: Theme.border;
-            border-radius: Theme.radius-sm;
+            border-color: Theme.separator;
+            border-radius: Theme.r-control;
             drop-shadow-blur: 18px;
             drop-shadow-offset-y: 6px;
             drop-shadow-color: Theme.shadow;
@@ -64,7 +65,7 @@ component MenuEntry inherits Rectangle {
 
 component MenuSeparator inherits Rectangle {
     height: 1px;
-    background: Theme.border-soft;
+    background: Theme.separator;
 }
 
 export component AppMenuBar inherits Rectangle {
@@ -73,8 +74,8 @@ export component AppMenuBar inherits Rectangle {
     callback command(string);
     height: 26px;
     HorizontalLayout {
-        padding-left: Theme.pad;
-        padding-right: Theme.pad;
+        padding-left: UdmState.pad;
+        padding-right: UdmState.pad;
         spacing: 2px;
         alignment: start;
 

@@ -3,7 +3,8 @@ import { I18n } from "../i18n.slint";
 // The long-form texts (privacy commitments, stack notes) live in the README
 // and in docs/PRIVACY.md; this page stays a summary.
 
-import { Theme } from "../theme.slint";
+import { Theme } from "@cino-ui";
+import { UdmState } from "../state.slint";
 import { StatusInfo, EndpointRow } from "../model.slint";
 import { ActionButton, SectionTitle, KeyValue, Pill } from "../widgets.slint";
 
@@ -17,8 +18,8 @@ component BrandButton inherits Rectangle {
     callback clicked;
     preferred-width: label-text.preferred-width + 46px;
     height: 28px;
-    background: touch.pressed ? Theme.panel-hi : touch.has-hover ? Theme.panel-hi : transparent;
-    border-radius: Theme.radius-sm;
+    background: touch.pressed ? Theme.group-alt : touch.has-hover ? Theme.group-alt : transparent;
+    border-radius: Theme.r-control;
     clip: true;
     HorizontalLayout {
         padding-left: 11px;
@@ -41,7 +42,7 @@ component BrandButton inherits Rectangle {
             alignment: center;
             label-text := Text {
                 text: root.label;
-                color: touch.has-hover ? Theme.text : Theme.text-dim;
+                color: touch.has-hover ? Theme.label : Theme.label2;
                 font-size: 12px;
                 font-weight: touch.has-hover ? 600 : 400;
                 vertical-alignment: center;
@@ -73,7 +74,7 @@ export component AboutView inherits Rectangle {
         width: 100%;
         height: 100%;
         vertical-stretch: 1;
-        padding: Theme.pad;
+        padding: UdmState.pad;
         spacing: 14px;
 
         HorizontalLayout {
@@ -81,7 +82,7 @@ export component AboutView inherits Rectangle {
             alignment: start;
             Text {
                 text: "Universal Download Manager";
-                color: Theme.text;
+                color: Theme.label;
                 font-size: 22px;
                 font-weight: 700;
             }
@@ -90,18 +91,18 @@ export component AboutView inherits Rectangle {
             // 2026-11-17); centre each pill in a full-height slot.
             VerticalLayout {
                 alignment: center;
-                Pill { text: root.version-text; fg: Theme.accent-hi; }
+                Pill { text: root.version-text; fg: UdmState.accent-hi; }
             }
             VerticalLayout {
                 alignment: center;
-                Pill { text: root.http3-available ? I18n.tr("QUIC ready") : I18n.tr("QUIC unavailable"); fg: root.http3-available ? Theme.ok : Theme.warn; }
+                Pill { text: root.http3-available ? I18n.tr("QUIC ready") : I18n.tr("QUIC unavailable"); fg: root.http3-available ? UdmState.ok : UdmState.warn; }
             }
         }
 
         Text {
             width: 100%;
             text: I18n.tr("Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands.");
-            color: Theme.text-faint;
+            color: UdmState.text-faint;
             font-size: 12px;
             wrap: word-wrap;
         }
@@ -114,13 +115,13 @@ export component AboutView inherits Rectangle {
         SectionTitle { label: I18n.tr("PROJECT"); }
         Text {
             text: "© 2026 Cino";
-            color: Theme.text-dim;
+            color: Theme.label2;
             font-size: 12px;
         }
         Text {
             width: 100%;
             text: I18n.tr("Dual-licensed under the MIT License or the Apache License 2.0, at your option.");
-            color: Theme.text-faint;
+            color: UdmState.text-faint;
             font-size: 11px;
             wrap: word-wrap;
         }

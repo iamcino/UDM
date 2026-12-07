@@ -1,5 +1,5 @@
 import { I18n } from "i18n.slint";
-import { Theme as CinoTheme, Lang, Icon, Icons, IconData, WindowChrome } from "@cino-ui";
+import { Theme, Lang, Icon, Icons, IconData, WindowChrome } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -12,35 +12,35 @@ component NavItem inherits Rectangle {
     in property <bool> active: false;
     callback clicked;
     height: 30px;
-    background: root.active ? Theme.accent-soft : transparent;
-    border-radius: Theme.radius-pill;
+    background: root.active ? UdmState.accent-soft : transparent;
+    border-radius: UdmState.radius-pill;
     border-width: root.active ? 1px : 0px;
-    border-color: Theme.glow-edge;
+    border-color: UdmState.glow-edge;
     // Layered-fill glass and inset-edge substitutes; no desktop blur.
     if root.active: Rectangle {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: Theme.radius-pill - 1px;
-        background: @linear-gradient(180deg, Theme.glow-wash 0%, transparent 100%);
+        border-radius: UdmState.radius-pill - 1px;
+        background: @linear-gradient(180deg, UdmState.glow-wash 0%, transparent 100%);
     }
     clip: true;
     // Explicit geometry keeps numeric counts on the right edge even when
     // translated labels have very different natural widths.
     Rectangle {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: Theme.radius-pill - 1px;
-        background: root.active ? Theme.nav-hover-wash : Theme.row-hover;
+        border-radius: UdmState.radius-pill - 1px;
+        background: root.active ? UdmState.nav-hover-wash : Theme.sidebar-sel;
         opacity: touch.has-hover ? 1 : 0;
         animate opacity { duration: 120ms; easing: ease-out; }
     }
     Icon {
         x: 8px; y: (parent.height - self.height) / 2;
-        icon: root.icon; color: Theme.text-dim; width: 18px; height: 18px;
+        icon: root.icon; color: Theme.label2; width: 18px; height: 18px;
     }
     Text {
         x: 34px; y: 0px; height: parent.height;
         width: max(0px, parent.width - 42px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
         text: root.label;
-        color: root.active ? Theme.text : Theme.text-dim;
+        color: root.active ? Theme.label : Theme.label2;
         font-size: 13px; font-weight: root.active ? 600 : 400;
         vertical-alignment: center; overflow: elide;
     }
@@ -48,8 +48,8 @@ component NavItem inherits Rectangle {
         x: parent.width - 8px - self.preferred-width;
         y: 0px; height: parent.height; width: self.preferred-width;
         visible: root.badge != "";
-        text: root.badge; font-family: Theme.numeric-family;
-        color: root.active ? Theme.text-dim : Theme.text-faint;
+        text: root.badge; font-family: UdmState.numeric-family;
+        color: root.active ? Theme.label2 : UdmState.text-faint;
         font-size: 11px; vertical-alignment: center;
     }
     touch := TouchArea {
@@ -83,8 +83,8 @@ component SidebarSectionToggle inherits FocusScope {
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: Theme.radius-sm;
-        background: touch.has-hover ? Theme.row-hover : transparent;
+        border-radius: Theme.r-control;
+        background: touch.has-hover ? Theme.sidebar-sel : transparent;
         border-width: root.has-focus ? 1px : 0px;
         border-color: Theme.accent;
         HorizontalLayout {
@@ -97,7 +97,7 @@ component SidebarSectionToggle inherits FocusScope {
                 alignment: center;
                 Icon {
                     icon: root.collapsed ? Icons.udm-chevron-right : Icons.chevron-down;
-                    color: Theme.text-dim;
+                    color: Theme.label2;
                     width: 16px;
                     height: 16px;
                 }
@@ -107,7 +107,7 @@ component SidebarSectionToggle inherits FocusScope {
                 alignment: center;
                 Icon {
                     icon: root.mark;
-                    color: Theme.text-dim;
+                    color: Theme.label2;
                     width: 16px;
                     height: 16px;
                 }
@@ -115,7 +115,7 @@ component SidebarSectionToggle inherits FocusScope {
             Text {
                 horizontal-stretch: 1;
                 text: root.label;
-                color: Theme.text-faint;
+                color: UdmState.text-faint;
                 font-size: 10px;
                 font-weight: 600;
                 letter-spacing: 1px;
@@ -134,7 +134,7 @@ component SidebarSectionToggle inherits FocusScope {
 component SidebarCaption inherits Text {
     in property <string> label;
     text: root.label;
-    color: Theme.text-faint;
+    color: UdmState.text-faint;
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 1px;
@@ -148,7 +148,7 @@ component SidebarCaption inherits Text {
 // status strip. One unified toolbar sits on the content side; there is no
 // second header inside the views.
 
-import { Theme } from "theme.slint";
+import { UdmState } from "state.slint";
 import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow, MenuState } from "model.slint";
 import { ActionButton, Pill, ProgressBar, KeyValue, CinoScrollView } from "widgets.slint";
 import { AppMenuBar } from "menubar.slint";
@@ -183,8 +183,8 @@ export component AppWindow inherits Window {
     // (see state::repaint_guard) flips the content surface fill by
     // an invisible 3% instead of the Window background.
     no-frame: true;
-    background: Theme.bg;
-    default-font-family: Theme.family;
+    background: Theme.window-bg;
+    default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 1040px;
     preferred-height: 640px;
@@ -198,7 +198,7 @@ export component AppWindow inherits Window {
 
     // 0 = downloads, 1 = add, 2 = settings, 3 = about
     in-out property <int> view: 0;
-    in-out property <int> theme-index <=> Theme.mode;
+    in-out property <int> theme-index <=> UdmState.mode;
     // G3: theme preference as stored in Settings: 0 dark, 1 light, 2 auto
     // (follow the OS). theme-index stays the resolved dark/light value.
     in-out property <int> theme-pref: 0;
@@ -229,7 +229,7 @@ export component AppWindow inherits Window {
     in-out property <bool> set-open-file-on-complete: false;
     in-out property <bool> set-startup-location-warn: false;
     callback show-popup;
-    in-out property <int> accent-index <=> Theme.accent-index;
+    in-out property <int> accent-index <=> UdmState.accent-index;
     in-out property <int> language-index <=> I18n.language;
     in-out property <ColorScheme> native-color-scheme <=> Palette.color-scheme;
     public function apply-native-theme() {
@@ -239,8 +239,8 @@ export component AppWindow inherits Window {
         if (root.theme-pref != 2) {
             root.theme-index = root.theme-pref;
         }
-        CinoTheme.dark = root.theme-index == 0;
-        CinoTheme.accent = Theme.accents[min(max(root.accent-index, 0), 4)];
+        Theme.dark = root.theme-index == 0;
+        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
         root.native-color-scheme = root.theme-pref == 2 ? ColorScheme.unknown
             : root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
@@ -374,7 +374,7 @@ export component AppWindow inherits Window {
         visible: false;
         text: root.measure-text;
         font-size: root.measure-font-size * 1px;
-        font-family: root.measure-numeric ? Theme.numeric-family : Theme.family;
+        font-family: root.measure-numeric ? UdmState.numeric-family : Theme.font;
     }
 
     in property <StatusInfo> status;
@@ -523,7 +523,7 @@ export component AppWindow inherits Window {
         // Unit 4 (fix round): the inner surface carrying the repaint
         // pulse. Not clipped, no radius: DWM owns the main window's
         // corners, and the content geometry stays pinned.
-        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+        background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
         width: 100%;
         height: 100%;
 
@@ -541,7 +541,7 @@ export component AppWindow inherits Window {
                 height: 100%;
                 clip: true;
                 vertical-stretch: 1;
-                background: Theme.bg-raised;
+                background: Theme.sidebar-bg;
 
                 // brand row: the logo goes home, the same two assignments
                 // as All Downloads.
@@ -564,7 +564,7 @@ export component AppWindow inherits Window {
                         Text {
                             text: "UDM";
                             height: 40px;
-                            color: Theme.text;
+                            color: Theme.label;
                             font-size: 15px;
                             font-weight: 700;
                             vertical-alignment: center;
@@ -708,29 +708,29 @@ export component AppWindow inherits Window {
                         width: parent.width - 24px;
                         height: 94px;
                         clip: true;
-                        background: Theme.panel;
-                        border-radius: Theme.radius;
+                        background: Theme.group;
+                        border-radius: Theme.r-group;
                         border-width: 1px;
-                        border-color: Theme.border-soft;
+                        border-color: Theme.separator;
                         storage-col := VerticalLayout {
                             padding: 12px;
                             spacing: 6px;
                             Text {
                                 text: I18n.tr("STORAGE");
-                                color: Theme.text-faint;
+                                color: UdmState.text-faint;
                                 font-size: 10px;
                                 font-weight: 600;
                                 letter-spacing: 1px;
                             }
                             Text {
                                 text: root.status.disk-text != "" ? root.status.disk-text : "measuring…";
-                                color: Theme.text;
+                                color: Theme.label;
                                 font-size: 12px;
                                 overflow: elide;
                             }
                             ProgressBar {
                                 fraction: min(max(root.status.disk-fraction, 0), 1);
-                                tint: root.status.disk-fraction > 0.9 ? Theme.warn : Theme.accent;
+                                tint: root.status.disk-fraction > 0.9 ? UdmState.warn : Theme.accent;
                                 bar-height: 6px;
                             }
                         }
@@ -948,11 +948,11 @@ export component AppWindow inherits Window {
                         visible: root.view == 0 && root.detail-visible;
                         clip: true;
                         Rectangle {
-                        x: Theme.pad; y: 0px; width: parent.width - 2 * Theme.pad;
+                        x: UdmState.pad; y: 0px; width: parent.width - 2 * UdmState.pad;
                         height: max(0px, parent.height - 12px);
-                        background: Theme.panel;
-                        border-radius: Theme.radius;
-                        border-width: 1px; border-color: Theme.border-soft;
+                        background: Theme.group;
+                        border-radius: Theme.r-group;
+                        border-width: 1px; border-color: Theme.separator;
                         VerticalLayout {
                             width: 100%; height: 100%;
                             padding-left: 12px;
@@ -966,7 +966,7 @@ export component AppWindow inherits Window {
                                 Text {
                                     horizontal-stretch: 1;
                                     text: root.detail.name;
-                                    color: Theme.text;
+                                    color: Theme.label;
                                     font-size: 13px;
                                     font-weight: 700;
                                     vertical-alignment: center;
@@ -978,24 +978,24 @@ export component AppWindow inherits Window {
                                     detail-state := Pill {
                                         y: (parent.height - self.height) / 2;
                                         text: I18n.tr(root.detail.state-label);
-                                        fg: root.detail.state == "failed" ? Theme.err
-                                        : root.detail.state == "completed" ? Theme.ok
-                                        : root.detail.state == "downloading" ? Theme.accent-hi
-                                        : Theme.text-dim;
+                                        fg: root.detail.state == "failed" ? UdmState.err
+                                        : root.detail.state == "completed" ? UdmState.ok
+                                        : root.detail.state == "downloading" ? UdmState.accent-hi
+                                        : Theme.label2;
                                     }
                                 }
                                 ActionButton {
                                     compact: true;
                                     label: I18n.tr("Open");
                                     shown: root.detail.can-open-file;
-                                    tint: Theme.accent-hi;
+                                    tint: UdmState.accent-hi;
                                     clicked => { root.open-file(root.detail.id); }
                                 }
                                 ActionButton {
                                     compact: true;
                                     label: I18n.tr("Folder");
                                     shown: root.detail.can-open-folder;
-                                    tint: Theme.text;
+                                    tint: Theme.label;
                                     clicked => { root.open-folder(root.detail.id); }
                                 }
                                 ActionButton {
@@ -1008,7 +1008,7 @@ export component AppWindow inherits Window {
                                     label: "×";
                                     icon: Icons.close;
                                     description: I18n.tr("Close");
-                                    tint: Theme.text-dim;
+                                    tint: Theme.label2;
                                     clicked => { root.close-detail(); }
                                 }
                             }
@@ -1034,7 +1034,7 @@ export component AppWindow inherits Window {
                                     KeyValue { key: I18n.tr("URL"); value: root.detail.url; }
                                     KeyValue { key: I18n.tr("File"); value: root.detail.final-path; }
                                     KeyValue { key: I18n.tr("Destination"); value: root.detail.dest-dir; }
-                                    if root.detail.error-text != "": KeyValue { key: I18n.tr("Error"); value: root.detail.error-text; value-color: Theme.err; }
+                                    if root.detail.error-text != "": KeyValue { key: I18n.tr("Error"); value: root.detail.error-text; value-color: UdmState.err; }
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
@@ -1052,7 +1052,7 @@ export component AppWindow inherits Window {
                                 spacing: 8px;
                                 Text {
                                     text: I18n.tr("Checksum");
-                                    color: Theme.text-faint;
+                                    color: UdmState.text-faint;
                                     font-size: 12px;
                                     width: 150px;
                                     vertical-alignment: center;
@@ -1062,7 +1062,7 @@ export component AppWindow inherits Window {
                                     text: root.detail.checksum-status
                                         + (root.detail.expected-hash-text != "" ? "  ·  " + I18n.tr("Expected") + " " + root.detail.expected-hash-text + " (" + I18n.tr("preview") + ")" : "")
                                         + (root.detail.computed-hash-text != "" ? "  ·  " + I18n.tr("Computed") + " " + root.detail.computed-hash-text + " (" + I18n.tr("preview") + ")" : "");
-                                    color: root.detail.checksum-verified ? Theme.ok : Theme.text-dim;
+                                    color: root.detail.checksum-verified ? UdmState.ok : Theme.label2;
                                     font-size: 12px;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -1082,7 +1082,7 @@ export component AppWindow inherits Window {
             y: root.height - 61px;
             width: 100%;
             height: 32px;
-            background: root.toast-error ? Theme.err.with-alpha(0.12) : Theme.accent-soft;
+            background: root.toast-error ? UdmState.err.with-alpha(0.12) : UdmState.accent-soft;
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
@@ -1090,7 +1090,7 @@ export component AppWindow inherits Window {
                 Text {
                     vertical-alignment: center;
                     text: root.toast;
-                    color: root.toast-error ? Theme.err : Theme.accent-hi;
+                    color: root.toast-error ? UdmState.err : UdmState.accent-hi;
                     font-size: 12px;
                     font-weight: 500;
                     overflow: elide;
@@ -1100,12 +1100,12 @@ export component AppWindow inherits Window {
         }
 
         // ------------------------------------------------------- status bar
-        Rectangle { y: root.height - 29px; width: 100%; height: 1px; background: Theme.border-soft; }
+        Rectangle { y: root.height - 29px; width: 100%; height: 1px; background: Theme.separator; }
         Rectangle {
             y: root.height - 28px;
             width: 100%;
             height: 28px;
-            background: Theme.bg-raised;
+            background: Theme.sidebar-bg;
             HorizontalLayout {
                 padding-left: 14px;
                 padding-right: 14px;
@@ -1118,22 +1118,22 @@ export component AppWindow inherits Window {
                     alignment: center;
                     Rectangle {
                         width: 5px; height: 5px; border-radius: 2.5px;
-                        background: Theme.activity;
+                        background: UdmState.activity;
                         opacity: root.status.active-count > 0 ? 1 : 0.45;
                     }
                 }
                 Text {
                     vertical-alignment: center;
-                    font-family: Theme.numeric-family;
+                    font-family: UdmState.numeric-family;
                     text: "↓ " + root.status.speed-text;
-                    color: root.status.active-count > 0 ? Theme.accent-hi : Theme.text-faint;
+                    color: root.status.active-count > 0 ? UdmState.accent-hi : UdmState.text-faint;
                     font-size: 11px;
                     font-weight: 600;
                 }
                 Text {
                     vertical-alignment: center;
                     text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
-                    color: Theme.text-dim;
+                    color: Theme.label2;
                     font-size: 11px;
                 }
                 HorizontalLayout { horizontal-stretch: 1; }

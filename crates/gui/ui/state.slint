@@ -1,0 +1,38 @@
+// UDM app state and UDM-only derived tokens. Canonical design tokens
+// live in the cino-ui kit Theme (imported from "@cino-ui"); this
+// global carries only what is UDM's own: appearance state, the UDM
+// accent palette, and tokens derived from kit values that have no
+// canonical equivalent.
+import { Theme } from "@cino-ui";
+
+export global UdmState {
+    in-out property <int> mode: 0;
+    in-out property <int> accent-index: 0;
+    out property <[color]> accents: [#0969da, #16743e, #ae4c00, #b83268, #7141bb];
+    out property <color> accent-hi: Theme.dark ? Theme.accent.mix(#ffffff, 0.45) : Theme.accent;
+    out property <color> accent-soft: Theme.accent.with-alpha(Theme.dark ? 0.18 : 0.12);
+    out property <color> text-faint: Theme.dark ? #8593aa : Theme.label2;
+    out property <color> ok: Theme.dark ? Theme.success : #16743e;
+    out property <color> warn: Theme.dark ? Theme.warning : #8d5000;
+    out property <color> err: Theme.dark ? Theme.danger : #ba2424;
+    out property <length> gap: 12px;
+    out property <length> pad: 16px;
+    out property <color> row-selected: accent-soft;
+    out property <color> input-bg: Theme.dark ? #0d121b : Theme.group-alt;
+    // UI 2027 derived presentation tokens. No additional saved appearance input.
+    out property <color> border-strong: Theme.dark ? #ffffff29 : #00000029;
+    out property <color> glow-edge: accent-hi.with-alpha(0.28);
+    out property <color> glow-wash: Theme.accent.with-alpha(0.10);
+    out property <color> flow-end: Theme.accent.mix(#22d3ee, 0.55);
+    out property <color> success-end: Theme.dark ? #71edbb : ok.mix(#22d3ee, 0.35);
+    out property <color> activity: Theme.dark ? #22d3ee : Theme.accent;
+    out property <color> nav-hover-wash: Theme.accent.with-alpha(Theme.dark ? 0.061 : 0.068);
+    out property <color> nav-selected-hover: Theme.accent.with-alpha(Theme.dark ? 0.23 : 0.18);
+    out property <string> numeric-family: "Consolas";
+    out property <length> radius-row: 12px;
+    out property <length> radius-pill: 15px;
+    out property <length> control-height: 32px;
+    out property <length> compact-height: 28px;
+    out property <length> row-height: 72px;
+    out property <length> row-height-compact: 56px;
+}

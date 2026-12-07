@@ -5,7 +5,7 @@
 // colored icons so a selected tint cannot flatten their parts. The
 // shipping window only references this under `if false`.
 
-import { Icon, IconData, IconPalette, IconPart, Icons, Theme as CinoTheme } from "@cino-ui";
+import { Icon, IconData, IconPalette, IconPart, Icons, Theme as KitTheme } from "@cino-ui";
 import { Gallery } from "../examples/cino-ui-gallery.slint";
 
 export component IconExportProof inherits Rectangle {
@@ -15,23 +15,23 @@ export component IconExportProof inherits Rectangle {
     property <color> palette-probe: IconPalette.blue;
     width: 54px;
     height: 18px;
-    background: CinoTheme.window-bg;
+    background: KitTheme.window-bg;
     HorizontalLayout {
         Icon {
             icon: root.legacy-sample;
-            color: CinoTheme.label;
+            color: KitTheme.label;
             width: 18px;
             height: 18px;
         }
         Icon {
             icon: root.parts-sample;
-            color: CinoTheme.accent;
+            color: KitTheme.accent;
             width: 18px;
             height: 18px;
         }
         Icon {
             icon: Icons.udm-check;
-            color: CinoTheme.accent;
+            color: KitTheme.accent;
             width: 18px;
             height: 18px;
         }
