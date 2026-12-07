@@ -226,7 +226,6 @@ impl Drop for Loopback {
 
 fn spawn(handler: impl Fn(&str, &mut TcpStream) + Send + Sync + 'static) -> Loopback {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
     let requests = Arc::new(Mutex::new(Vec::new()));
     let recorded = requests.clone();
@@ -234,21 +233,29 @@ fn spawn(handler: impl Fn(&str, &mut TcpStream) + Send + Sync + 'static) -> Loop
     let flag = stop.clone();
     let join = std::thread::spawn(move || {
         let handler = Arc::new(handler);
+        // Blocking accept; Drop wakes it with a self-connect. Every
+        // connection is served on its own thread: the engine opens
+        // several segment connections at once, and a single serve
+        // thread both head-of-line blocks them under load and takes
+        // the whole server down when one handler write hits a peer
+        // that already went away (BrokenPipe). A per-connection
+        // thread confines a dead peer to its own connection.
         while !flag.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((mut stream, _)) => {
                     if flag.load(Ordering::SeqCst) {
                         break;
                     }
-                    let request = read_headers(&mut stream);
-                    if request.is_empty() {
-                        continue;
-                    }
-                    recorded.lock().unwrap().push(request.clone());
-                    handler(&request, &mut stream);
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(5));
+                    let handler = handler.clone();
+                    let recorded = recorded.clone();
+                    std::thread::spawn(move || {
+                        let request = read_headers(&mut stream);
+                        if request.is_empty() {
+                            return;
+                        }
+                        recorded.lock().unwrap().push(request.clone());
+                        handler(&request, &mut stream);
+                    });
                 }
                 Err(_) => break,
             }

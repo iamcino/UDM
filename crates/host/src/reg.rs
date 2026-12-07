@@ -132,6 +132,33 @@ pub fn family_describe(token: &str, ext_id: &str) -> Option<FamilySpec> {
     }
 }
 
+/// The pre-rename (legacy) registration for one family, plan M2: the
+/// same registry roots as `family_describe`, under the legacy host
+/// name (`pw.cino.udm.handoff.*`). Registration deletes these keys in
+/// the same pass that writes the current ones; unregistration deletes
+/// both sets. The two key sets are disjoint by construction - they
+/// differ in the leaf - so a delete can never remove a key the same
+/// pass just wrote.
+pub fn legacy_family_describe(token: &str, ext_id: &str) -> Option<FamilySpec> {
+    let spec = family_describe(token, ext_id)?;
+    let legacy_host = match spec.family {
+        "chromium" => "pw.cino.udm.handoff.chrome",
+        _ => "pw.cino.udm.handoff.firefox",
+    };
+    let registry_keys = spec
+        .registry_keys
+        .iter()
+        .map(|k| k.replace(spec.host_name, legacy_host))
+        .collect();
+    Some(FamilySpec {
+        family: spec.family,
+        host_name: legacy_host,
+        registry_keys,
+        caller: spec.caller.clone(),
+        aliases: spec.aliases,
+    })
+}
+
 /// The Native Messaging manifest for one family. Chromium pins the
 /// single allowed extension via `allowed_origins`; Gecko via
 /// `allowed_extensions`. Exactly one extension can ever launch the host.
@@ -259,10 +286,13 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         eprintln!("UDM-host: registry write failed: {e}");
         return 1;
     }
-    // M2: no separate legacy cleanup in this pass - the family host
-    // name IS the legacy host name, and set_host_keys above just wrote
-    // that key in both views with the new manifest path, overwriting
-    // any legacy value. A browser never sees two UDM hosts.
+    // M2: the same pass removes the legacy (pre-rename) host keys,
+    // so a browser never sees two UDM hosts. Best-effort: the write
+    // above already succeeded, and the legacy keys are inert without
+    // a registration pointing at them.
+    if let Some(legacy) = legacy_family_describe(browser, ext_id) {
+        let _ = platform::delete_host_keys(&legacy);
+    }
     match sidecar_path() {
         Ok(sidecar) => {
             if let Err(e) = std::fs::write(&sidecar, format!("{}\n", spec.caller)) {
@@ -303,8 +333,11 @@ fn unregister(browser: &str) -> i32 {
         eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
     }
-    // M2: the family delete above also removes the legacy key set -
-    // same leaf under the same roots (see the delete_host_keys doc).
+    // M2: unregistration removes the legacy (pre-rename) key set
+    // too - same roots, legacy leaf (see legacy_family_describe).
+    if let Some(legacy) = legacy_family_describe(browser, "x") {
+        let _ = platform::delete_host_keys(&legacy);
+    }
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);
         let callers: Vec<String> = read_callers(&paths)
@@ -475,9 +508,10 @@ mod platform {
         Ok(())
     }
 
-    /// Remove every key of the family in both views. This also covers
-    /// the legacy two-key set: the pre-family code wrote the same leaf
-    /// under the Google and Mozilla roots, in the writer's native view.
+    /// Remove every key of the family in both views. Callers pass
+    /// the legacy spec separately for the pre-rename key set (see
+    /// legacy_family_describe); this function removes exactly the
+    /// keys of the spec it is given.
     pub fn delete_host_keys(spec: &FamilySpec) -> std::io::Result<()> {
         for key in &spec.registry_keys {
             for view in VIEW_FLAGS {
@@ -559,6 +593,57 @@ mod tests {
             [r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"]
         );
         assert_eq!(spec.caller, "gecko:ext@example.com");
+    }
+
+    #[test]
+    fn legacy_chromium_keys_carry_the_handoff_leaf() {
+        let spec = legacy_family_describe("chromium", "abc123").unwrap();
+        assert_eq!(spec.family, "chromium");
+        assert_eq!(spec.host_name, "pw.cino.udm.handoff.chrome");
+        assert_eq!(
+            spec.registry_keys,
+            [
+                r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Opera Software\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+            ]
+        );
+        assert_eq!(spec.caller, "chromium:abc123");
+    }
+
+    #[test]
+    fn legacy_gecko_key_carries_the_handoff_leaf() {
+        let spec = legacy_family_describe("gecko", "ext@example.com").unwrap();
+        assert_eq!(spec.family, "gecko");
+        assert_eq!(
+            spec.registry_keys,
+            [r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"]
+        );
+        assert_eq!(spec.caller, "gecko:ext@example.com");
+    }
+
+    #[test]
+    fn legacy_and_current_key_sets_are_disjoint() {
+        // The M2 same-pass guarantee: registration writes the current
+        // set and deletes the legacy set in one pass, so the delete
+        // set must never contain a key the same pass just wrote.
+        for token in ["chromium", "gecko", "chrome", "firefox"] {
+            let current = family_describe(token, "x").unwrap();
+            let legacy = legacy_family_describe(token, "x").unwrap();
+            assert_eq!(current.registry_keys.len(), legacy.registry_keys.len());
+            for key in &legacy.registry_keys {
+                assert!(
+                    !current.registry_keys.contains(key),
+                    "legacy key {key} collides with the current set"
+                );
+            }
+            // Same roots: each legacy key is its current counterpart
+            // with only the leaf swapped.
+            for (now, old) in current.registry_keys.iter().zip(&legacy.registry_keys) {
+                assert_eq!(now.replace(current.host_name, legacy.host_name), *old);
+            }
+        }
     }
 
     #[test]
