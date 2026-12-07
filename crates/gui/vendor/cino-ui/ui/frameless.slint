@@ -48,21 +48,18 @@ export component FramelessSurface {
         height: 100%;
         border-radius: root.radius;
         background: root.surface;
-
-        // Inner clipper: concentric radius, everything the caller
-        // places lives in here and is clipped to it.
-        Rectangle {
-            x: root.inset;
-            y: root.inset;
-            width: parent.width - 2 * root.inset;
-            height: parent.height - 2 * root.inset;
-            border-radius: max(root.radius - root.inset, 0px);
-            background: transparent;
-            clip: true;
-            @children
-        }
     }
 }
+
+// LAYERING CONTRACT (Unit 3, measured on the popup render fixture):
+// FramelessSurface paints fill + shadow ONLY - it takes no children.
+// Content relocated through a component @children into a clip:true
+// element renders EMPTY in this build's software renderer (the shell
+// painted, every content pixel vanished), while the identical
+// inline tree renders fine. Callers therefore layer, as siblings
+// AFTER the surface: a border-ring Rectangle, then a content
+// Rectangle with border-radius = surface radius, background
+// transparent and clip: true holding the real content.
 
 // ScrollView with the D3 fallback binding (binding change set D3,
 // adopted because the U-3 visible-width semantics were not settled):
