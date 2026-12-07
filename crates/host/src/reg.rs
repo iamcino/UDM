@@ -285,7 +285,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
     // M2: the same pass removes the legacy host key, so a browser
     // never sees two UDM hosts. Absence is success.
     if let Some(legacy) = legacy_describe(browser, ext_id) {
-        let _ = platform::delete_host_key(&legacy);
+        let _ = platform::delete_host_keys(&legacy);
     }
     match sidecar_path() {
         Ok(sidecar) => {
@@ -329,7 +329,7 @@ fn unregister(browser: &str) -> i32 {
     }
     // M2: unregistration removes the legacy key too.
     if let Some(legacy) = legacy_describe(browser, "x") {
-        let _ = platform::delete_host_key(&legacy);
+        let _ = platform::delete_host_keys(&legacy);
     }
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);
