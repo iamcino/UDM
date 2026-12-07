@@ -35,6 +35,7 @@ use b3_origin::{payload, sha, PlainOrigin, Stall, TlsH2Origin};
 use common::dev_tls::{FileQuic, HarnessCa};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use usagi::config::TransportPref;
@@ -379,6 +380,86 @@ fn received(e: &Engine, ids: &[u64]) -> u64 {
     ids.iter().map(|id| e.task(*id).unwrap().received).sum()
 }
 
+/// Host-starvation witness (SUP2020). The work-conservation floor
+/// judges the engine by progress inside a wall-clock window, which
+/// silently assumes the host scheduled the measured tasks during that
+/// window. On a saturated CI runner that assumption failed for a full
+/// 20 s window (GL 3164122261: committed 0 at 99-100% efficiency in
+/// every isolated rerun) and the floor reported a product regression
+/// that did not exist. This witness is a plain OS thread - not a tokio
+/// task - ticking every 5 ms and recording its worst scheduling gap.
+/// It shares the host's fate but not the engine's: an engine stall
+/// leaves it ticking (window valid, floor assert fires as before),
+/// while host descheduling starves it too (window invalid). An
+/// invalid window is re-measured, never failed as a floor breach; if
+/// no valid window can be obtained, the test fails with a distinct
+/// host-starvation verdict instead of a floor verdict.
+struct StarvationWitness {
+    ticks: Arc<AtomicU64>,
+    max_gap_ns: Arc<AtomicU64>,
+    stop: Arc<AtomicBool>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+const WITNESS_TICK: Duration = Duration::from_millis(5);
+const WITNESS_MAX_GAP_NS: u64 = 5_000_000_000;
+const MAX_WINDOW_ATTEMPTS: u32 = 3;
+
+impl StarvationWitness {
+    fn start() -> Self {
+        let ticks = Arc::new(AtomicU64::new(0));
+        let max_gap_ns = Arc::new(AtomicU64::new(0));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (t2, g2, s2) = (ticks.clone(), max_gap_ns.clone(), stop.clone());
+        let handle = std::thread::spawn(move || {
+            let mut prev = Instant::now();
+            while !s2.load(Ordering::Relaxed) {
+                std::thread::sleep(WITNESS_TICK);
+                let now = Instant::now();
+                let gap = now.duration_since(prev).as_nanos() as u64;
+                g2.fetch_max(gap, Ordering::Relaxed);
+                t2.fetch_add(1, Ordering::Relaxed);
+                prev = now;
+            }
+        });
+        Self {
+            ticks,
+            max_gap_ns,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    fn ticks(&self) -> u64 {
+        self.ticks.load(Ordering::Relaxed)
+    }
+
+    fn max_gap_ns(&self) -> u64 {
+        self.max_gap_ns.load(Ordering::Relaxed)
+    }
+
+    fn reset_max_gap(&self) {
+        self.max_gap_ns.store(0, Ordering::Relaxed);
+    }
+
+    /// A window is a valid measurement only if the witness kept
+    /// roughly its cadence through it: at least half the expected
+    /// ticks and no single scheduling gap above the ceiling.
+    fn window_valid(ticks: u64, max_gap_ns: u64, window_ns: u64) -> bool {
+        let expected = window_ns / (WITNESS_TICK.as_nanos() as u64);
+        ticks * 2 >= expected && max_gap_ns <= WITNESS_MAX_GAP_NS
+    }
+}
+
+impl Drop for StarvationWitness {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
 /// One >= 20 s steady-state window per group, measured monotonically after
 /// warmup. `committed` is the service's atomic enforcement counter; `received`
 /// is an independent sample of bytes the consumer actually published.
@@ -391,14 +472,36 @@ async fn measure_window(
     let b = e.budget();
     let revision_start = b.policies().revision;
     let epoch = Instant::now();
-    tokio::time::sleep(warmup).await;
-    let t0 = Instant::now();
-    let r0: Vec<u64> = groups.iter().map(|g| received(e, &g.tasks)).collect();
-    let c0: Vec<u64> = groups.iter().map(|g| committed(&b, &g.scopes)).collect();
-    tokio::time::sleep(window).await;
-    let t1 = Instant::now();
-    let r1: Vec<u64> = groups.iter().map(|g| received(e, &g.tasks)).collect();
-    let c1: Vec<u64> = groups.iter().map(|g| committed(&b, &g.scopes)).collect();
+    let witness = StarvationWitness::start();
+    let mut attempt = 0u32;
+    let (t0, t1, r0, r1, c0, c1, witness_ticks, witness_max_gap_ns) = loop {
+        attempt += 1;
+        tokio::time::sleep(warmup).await;
+        witness.reset_max_gap();
+        let ticks0 = witness.ticks();
+        let t0 = Instant::now();
+        let r0: Vec<u64> = groups.iter().map(|g| received(e, &g.tasks)).collect();
+        let c0: Vec<u64> = groups.iter().map(|g| committed(&b, &g.scopes)).collect();
+        tokio::time::sleep(window).await;
+        let t1 = Instant::now();
+        let r1: Vec<u64> = groups.iter().map(|g| received(e, &g.tasks)).collect();
+        let c1: Vec<u64> = groups.iter().map(|g| committed(&b, &g.scopes)).collect();
+        let ticks = witness.ticks() - ticks0;
+        let max_gap_ns = witness.max_gap_ns();
+        let span_ns = t1.duration_since(t0).as_nanos() as u64;
+        if StarvationWitness::window_valid(ticks, max_gap_ns, span_ns) {
+            break (t0, t1, r0, r1, c0, c1, ticks, max_gap_ns);
+        }
+        eprintln!(
+            "measure_window: attempt {attempt} invalidated by host starvation              (witness ticks {ticks}, max gap {}ms over {}s) - re-measuring",
+            max_gap_ns / 1_000_000,
+            span_ns / 1_000_000_000
+        );
+        assert!(
+            attempt < MAX_WINDOW_ATTEMPTS,
+            "host starvation: no valid measurement window in              {MAX_WINDOW_ATTEMPTS} attempts (last: witness ticks {ticks},              max gap {max_gap_ns}ns over {span_ns}ns) - the environment              cannot judge work conservation"
+        );
+    };
     let revision_end = b.policies().revision;
 
     let t_ns = t1.duration_since(t0).as_nanos() as u64;
@@ -472,6 +575,9 @@ async fn measure_window(
             "t0_ns_since_epoch": t0.duration_since(epoch).as_nanos() as u64,
             "t1_ns_since_epoch": t1.duration_since(epoch).as_nanos() as u64,
             "window_ns": t_ns,
+            "window_attempt": attempt,
+            "witness_ticks": witness_ticks,
+            "witness_max_gap_ns": witness_max_gap_ns,
             "revision_start": revision_start,
             "revision_end": revision_end,
             "committed_start": c0[i],
