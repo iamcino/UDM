@@ -72,6 +72,8 @@ export component ActionButton inherits Rectangle {
         : touch.has-hover ? Theme.group-alt
         : transparent;
     border-radius: Theme.r-control;
+    border-width: fs.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
     animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;
@@ -91,6 +93,22 @@ export component ActionButton inherits Rectangle {
         font-size: 12px;
         font-weight: (root.primary || touch.has-hover) ? 600 : 400;
     }
+    // B11.3: keyboard focus for the tab chain. The inner FocusScope
+    // makes the button a tab stop (enabled + shown only); Space and
+    // Return activate it and are consumed here, so a parent scope's
+    // default action never fires while a button holds focus. The root
+    // border is the focus ring.
+    fs := FocusScope {
+        enabled: root.is-enabled && root.shown;
+        key-pressed(event) => {
+            if ((event.text == " " || event.text == Key.Return) && root.is-enabled && root.shown) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
     touch := TouchArea {
         enabled: root.is-enabled;
         mouse-cursor: pointer;

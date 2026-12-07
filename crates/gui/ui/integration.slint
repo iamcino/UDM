@@ -132,6 +132,17 @@ export component IntegrationWindow inherits Window {
                     root.dismiss();
                     return accept;
                 }
+                // D3 (design section 4): Return is the default action
+                // (Download) when the event reaches this root scope
+                // unconsumed - focus on the body. Text fields and open
+                // pickers consume Return themselves, and a focused
+                // button or the segmented scope consumes it for its
+                // own activation, so those never reach here. Expired
+                // locks the action like the button's is-enabled.
+                if (event.text == Key.Return && !root.expired) {
+                    root.download();
+                    return accept;
+                }
                 return reject;
             }
 
@@ -281,6 +292,8 @@ export component IntegrationWindow inherits Window {
                                     height: 30px;
                                     background: UdmState.input-bg;
                                     border-radius: Theme.r-control;
+                                    border-width: seg-fs.has-focus ? 1px : 0px;
+                                    border-color: Theme.accent;
                                     HorizontalLayout {
                                         padding: 2px;
                                         spacing: 2px;
@@ -323,6 +336,26 @@ export component IntegrationWindow inherits Window {
                                                 mouse-cursor: pointer;
                                                 clicked => { root.use-category = true; }
                                             }
+                                        }
+                                    }
+                                    // B11.3: the segmented destination
+                                    // control is one tab stop. Arrows,
+                                    // Space and Return toggle Folder /
+                                    // Category, mirroring the segments'
+                                    // TouchAreas; consumed here so the
+                                    // root scope's Return default action
+                                    // never fires from this control.
+                                    seg-fs := FocusScope {
+                                        enabled: !root.expired;
+                                        key-pressed(event) => {
+                                            if (event.text == Key.LeftArrow || event.text == Key.RightArrow
+                                                || event.text == " " || event.text == Key.Return) {
+                                                if (!root.expired) {
+                                                    root.use-category = !root.use-category;
+                                                }
+                                                return accept;
+                                            }
+                                            return reject;
                                         }
                                     }
                                 }
