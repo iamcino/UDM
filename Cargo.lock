@@ -5944,6 +5944,7 @@ dependencies = [
  "embed-resource",
  "image",
  "libc",
+ "raw-window-handle",
  "rfd",
  "slint",
  "slint-build",

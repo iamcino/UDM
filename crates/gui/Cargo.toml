@@ -11,6 +11,9 @@ name = "UDM"
 path = "src/main.rs"
 
 [dependencies]
+# HWND extraction for the Unit 1/3 DWM helpers (win32_theme::hwnd_of);
+# already in Cargo.lock at 0.6 via winit.
+raw-window-handle = "0.6"
 usagi = { path = "../core" }
 slint = { version = "=1.18.1", default-features = false, features = [
     "std",

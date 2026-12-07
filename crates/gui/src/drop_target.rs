@@ -73,6 +73,8 @@ pub fn open(g: &Rc<Gui>) {
         // Show first: an unrealised window reports a zero size, which would
         // anchor it off-screen (the popup's lesson).
         let _ = window.show();
+        // Unit 3: frameless DWM treatment for the drop-target root.
+        crate::win32_theme::apply_to_window(window.window());
         place(g);
         window.invoke_grab_focus();
     }

@@ -35,6 +35,29 @@ pub fn apps_use_light_theme() -> Option<bool> {
     imp::apps_use_light_theme()
 }
 
+/// The native handle (HWND on Windows) of a Slint window, or 0
+/// when the winit window does not exist yet or is not Win32. The
+/// handle exists once the window has been shown.
+pub fn hwnd_of(window: &slint::Window) -> isize {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use slint::winit_030::WinitWindowAccessor;
+    let mut hwnd = 0isize;
+    let _ = window.with_winit_window(|w| {
+        if let Ok(handle) = w.window_handle() {
+            if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+                hwnd = win32.hwnd.get();
+            }
+        }
+    });
+    hwnd
+}
+
+/// Apply the frameless DWM treatment (Unit 1) to a Slint window.
+/// Call after `show()`, when the native handle exists.
+pub fn apply_to_window(window: &slint::Window) {
+    apply_frameless_surface_dwm(hwnd_of(window));
+}
+
 /// Re-read the OS theme and report it through `on_change` whenever
 /// the window is shown, restored, gains focus, or the OS broadcasts a
 /// theme change (winit `WindowEvent::ThemeChanged`). The callback

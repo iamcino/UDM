@@ -1285,6 +1285,9 @@ fn open_popup(g: &Rc<Gui>) {
         // Show first: an unrealised window reports a zero size, which
         // would anchor the popup almost entirely off-screen.
         let _ = pop.show();
+        // Unit 3: frameless DWM treatment for the popover root
+        // (BUG-1 corners); the handle exists once shown.
+        crate::win32_theme::apply_to_window(pop.window());
         place_popup(pop, g);
         focus_native_window(pop.window());
         pop.invoke_grab_focus();
