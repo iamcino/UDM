@@ -53,6 +53,30 @@ pub struct Stall {
     pub limit: usize,
 }
 
+/// A test-controlled hold on the first full-body response: the origin
+/// streams `prefix` bytes, then blocks until the test releases the gate
+/// (or the origin stops). It exists so a characterization leg can arm
+/// its observation before the transfer is able to complete - the
+/// transfer cannot finish early, at any machine load.
+#[derive(Clone)]
+pub struct Gate {
+    pub prefix: usize,
+    released: Arc<AtomicBool>,
+}
+
+impl Gate {
+    pub fn new(prefix: usize) -> Self {
+        Self {
+            prefix,
+            released: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    pub fn release(&self) {
+        self.released.store(true, Ordering::SeqCst);
+    }
+}
+
 pub struct PlainOrigin {
     pub url: String,
     pub requests: Arc<AtomicUsize>,
@@ -63,14 +87,18 @@ pub struct PlainOrigin {
 
 impl PlainOrigin {
     pub fn start(size: usize) -> Self {
-        Self::spawn(size, None)
+        Self::spawn(size, None, None)
     }
 
     pub fn start_stalled(size: usize, stall: Stall) -> Self {
-        Self::spawn(size, Some(stall))
+        Self::spawn(size, Some(stall), None)
     }
 
-    fn spawn(size: usize, stall: Option<Stall>) -> Self {
+    pub fn start_gated(size: usize, gate: Gate) -> Self {
+        Self::spawn(size, None, Some(gate))
+    }
+
+    fn spawn(size: usize, stall: Option<Stall>, gate: Option<Gate>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let url = format!("http://{}/battery.bin", listener.local_addr().unwrap());
@@ -78,6 +106,8 @@ impl PlainOrigin {
         let stall_hits = Arc::new(AtomicUsize::new(0));
         let stop = Arc::new(AtomicBool::new(false));
         let (rq, hits, st) = (requests.clone(), stall_hits.clone(), stop.clone());
+        let gate_hits = Arc::new(AtomicUsize::new(0));
+        let gate = gate.map(Arc::new);
         let thread = thread::spawn(move || {
             let body = Arc::new(payload(size));
             let mut workers = Vec::new();
@@ -85,8 +115,10 @@ impl PlainOrigin {
                 match listener.accept() {
                     Ok((stream, _)) => {
                         let (body, rq, hits) = (body.clone(), rq.clone(), hits.clone());
+                        let (gate, gh, st2) = (gate.clone(), gate_hits.clone(), st.clone());
+                        let gate = gate.as_deref().cloned();
                         workers.push(thread::spawn(move || {
-                            let _ = serve_plain(stream, &body, &rq, &hits, stall);
+                            let _ = serve_plain(stream, &body, &rq, &hits, stall, gate, &gh, &st2);
                         }));
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -124,6 +156,9 @@ fn serve_plain(
     requests: &AtomicUsize,
     stall_hits: &AtomicUsize,
     stall: Option<Stall>,
+    gate: Option<Gate>,
+    gate_hits: &AtomicUsize,
+    stop: &AtomicBool,
 ) -> std::io::Result<()> {
     stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(30)))?;
@@ -173,6 +208,16 @@ fn serve_plain(
             thread::sleep(stall.hold);
         }
     }
+    // The gate holds only the first response that starts at byte 0
+    // with a body longer than the prefix - probes and range resumes
+    // never qualify.
+    let gated = match &gate {
+        Some(g) => {
+            let (a, _) = part.unwrap_or((0, body.len() - 1));
+            a == 0 && slice.len() > g.prefix && gate_hits.fetch_add(1, Ordering::SeqCst) == 0
+        }
+        None => false,
+    };
     let mut offset = 0;
     while offset < slice.len() {
         let end = (offset + 16 * 1024).min(slice.len());
@@ -180,6 +225,18 @@ fn serve_plain(
             return Ok(());
         }
         offset = end;
+        if gated && offset >= gate.as_ref().unwrap().prefix {
+            let gate = gate.as_ref().unwrap();
+            let _ = stream.flush();
+            let mut waited = Duration::ZERO;
+            while !gate.released.load(Ordering::SeqCst)
+                && !stop.load(Ordering::Relaxed)
+                && waited < Duration::from_secs(120)
+            {
+                thread::sleep(Duration::from_millis(5));
+                waited += Duration::from_millis(5);
+            }
+        }
     }
     stream.flush()
 }

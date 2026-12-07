@@ -11,7 +11,7 @@ mod b3_origin;
 #[path = "common/mod.rs"]
 mod common;
 
-use b3_origin::{payload, sha, PlainOrigin};
+use b3_origin::{payload, sha, Gate, PlainOrigin};
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -154,7 +154,8 @@ async fn h1_tiny_cap_stall60_read_timeout_control() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn h1_off_to_on_reopens_guarded_response_once() {
     let dir = tempfile::tempdir().unwrap();
-    let origin = PlainOrigin::start(OFF_TO_ON_SIZE);
+    let gate = Gate::new(256 * 1024);
+    let origin = PlainOrigin::start_gated(OFF_TO_ON_SIZE, gate.clone());
     let engine = engine(dir.path(), 5, 1);
     let expected_sha = sha(&payload(OFF_TO_ON_SIZE));
     let expected_hash = ExpectedHash::new(HashAlgo::Sha256, expected_sha.clone()).unwrap();
@@ -224,6 +225,10 @@ async fn h1_off_to_on_reopens_guarded_response_once() {
     assert_eq!(retry.attempt, 1, "{retry:?}");
     assert_eq!(retry.max, 1, "{retry:?}");
     assert_eq!(engine.task(id).unwrap().attempts, 0);
+
+    // The reopen is published; the gated first response may go now
+    // (the engine has abandoned it for the reopened one).
+    gate.release();
 
     // Do not release the cap until the reopened response has actually waited
     // for credit; otherwise a fast finish would not characterize the new client.
