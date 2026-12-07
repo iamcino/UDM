@@ -164,7 +164,7 @@ fn reopen_preserves_tasks_and_layout_together() {
         dir.path(),
         Some("a.bin".into()),
     );
-    record.handoff_tx = Some("tx-reopen".into());
+    record.integration_tx = Some("tx-reopen".into());
     store.put_task(&record).unwrap();
     let saved = prefs(
         vec![col("name", true, 220.0), col("created", true, 120.0)],
@@ -178,7 +178,7 @@ fn reopen_preserves_tasks_and_layout_together() {
 
     let reopened = Store::open(&path).unwrap();
     assert_eq!(reopened.get_task(7).unwrap().unwrap().url, record.url);
-    assert_eq!(reopened.handoff_task_id("tx-reopen").unwrap(), Some(7));
+    assert_eq!(reopened.integration_task_id("tx-reopen").unwrap(), Some(7));
     assert_eq!(reopened.load_ui_preferences().unwrap(), Some(saved));
     // A second reopen is idempotent at the current schema.
     drop(reopened);

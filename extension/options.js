@@ -26,7 +26,7 @@ document.getElementById("registrationHint").textContent =
 
 // Registration happens in UDM Settings; this page only shows the ID.
 // Chrome: the user pastes this ID into UDM. Firefox: the ID is fixed
-// (udm-handoff@cino.pw), so UDM needs no value at all.
+// (udm-integration@cino.pw), so UDM needs no value at all.
 document.getElementById("registrationCmd").textContent = api.runtime.id;
 
 const enabledBox = document.getElementById("enabled");

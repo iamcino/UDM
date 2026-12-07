@@ -146,7 +146,7 @@ function loadPopup(store, withAction) {
     clearTimeout,
   });
   ctx.chrome = api;
-  for (const file of ["strings.js", "handoff.js", "popup.js"]) {
+  for (const file of ["strings.js", "integration.js", "popup.js"]) {
     vm.runInContext(read(file), ctx, { filename: file });
   }
   return { ctx, els, sets, badge };
@@ -165,7 +165,7 @@ function loadPopup(store, withAction) {
     const bg = makeBackground(store);
     await bg.record({ tx: "ok", name: "ok.pdf", status: "handed-off", at: 1 });
     assert.deepStrictEqual(bg.badge, []);
-    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmHandoffLog"));
+    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmIntegrationLog"));
   });
 
   await test("absent action namespace: record still writes the log, silently", async () => {
@@ -173,7 +173,7 @@ function loadPopup(store, withAction) {
     const bg = makeBackground(store);
     delete bg.api.action;
     await bg.record({ tx: "a", name: "a.bin", status: "discarded", at: 1 });
-    assert.strictEqual(store.udmHandoffLog.length, 1);
+    assert.strictEqual(store.udmIntegrationLog.length, 1);
     assert.deepStrictEqual(bg.badge, []);
   });
 
@@ -184,7 +184,7 @@ function loadPopup(store, withAction) {
       throw new Error("no badge here");
     };
     await bg.record({ tx: "a", name: "a.bin", status: "discarded", at: 1 });
-    assert.strictEqual(store.udmHandoffLog.length, 1);
+    assert.strictEqual(store.udmIntegrationLog.length, 1);
     await flush();
     assert.deepStrictEqual(unhandled, []);
   });
@@ -195,7 +195,7 @@ function loadPopup(store, withAction) {
     for (let i = 0; i < 21; i++) {
       await bg.record({ tx: `t${i}`, name: `f${i}.bin`, status: "discarded", at: i });
     }
-    assert.strictEqual(store.udmHandoffLog.length, 20);
+    assert.strictEqual(store.udmIntegrationLog.length, 20);
     assert.strictEqual(bg.badge.length, 21);
     assert.deepStrictEqual(bg.badge[20], { text: "20" });
   });
@@ -203,7 +203,7 @@ function loadPopup(store, withAction) {
   await test("popup open clears the badge without extra storage writes", async () => {
     const store = {
       udmSettings: { enabled: true, exclusions: [] },
-      udmHandoffLog: [{ tx: "bad", name: "bad.pdf", status: "discarded", at: 3 }],
+      udmIntegrationLog: [{ tx: "bad", name: "bad.pdf", status: "discarded", at: 3 }],
     };
     const { els, sets, badge } = loadPopup(store, true);
     for (let i = 0; i < 10 && els.log.children.length === 0; i++) await flush();
@@ -220,7 +220,7 @@ function loadPopup(store, withAction) {
   await test("popup without action namespace loads unchanged (7-id fake)", async () => {
     const store = {
       udmSettings: { enabled: true, exclusions: [] },
-      udmHandoffLog: [{ tx: "bad", name: "bad.pdf", status: "discarded", at: 3 }],
+      udmIntegrationLog: [{ tx: "bad", name: "bad.pdf", status: "discarded", at: 3 }],
     };
     const { els, sets, badge } = loadPopup(store, false);
     for (let i = 0; i < 10 && els.log.children.length === 0; i++) await flush();

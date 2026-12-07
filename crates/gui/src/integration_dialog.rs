@@ -1,4 +1,4 @@
-//! Handoff confirmation dialog: queue, destination decision, and the
+//! Integration confirmation dialog: queue, destination decision, and the
 //! checks that must be true before a commit or a discard.
 //!
 //! The window calls [`Coordinator`] methods directly. Nothing here holds
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use usagi::category::{classify, validate_categories, CategoryRule};
-use usagi::handoff::{DiscoveryEntry, HandoffIntent, HandoffState, HandoffStatus, UserDecision};
+use usagi::integration::{DiscoveryEntry, IntegrationIntent, IntegrationState, IntegrationStatus, UserDecision};
 use usagi::util::{self, display_path};
 
 use crate::state::Gui;
@@ -99,26 +99,26 @@ pub enum TransitionGate {
     AlreadyHandled,
 }
 
-pub fn transition_gate(status: HandoffStatus) -> TransitionGate {
+pub fn transition_gate(status: IntegrationStatus) -> TransitionGate {
     match status {
-        HandoffStatus::Prepared => TransitionGate::Proceed,
-        HandoffStatus::Expired => TransitionGate::LockExpired,
-        HandoffStatus::Committed
-        | HandoffStatus::Discarded
-        | HandoffStatus::Aborted
-        | HandoffStatus::RecoveryRequired
-        | HandoffStatus::NotFound
-        | HandoffStatus::Conflict => TransitionGate::AlreadyHandled,
+        IntegrationStatus::Prepared => TransitionGate::Proceed,
+        IntegrationStatus::Expired => TransitionGate::LockExpired,
+        IntegrationStatus::Committed
+        | IntegrationStatus::Discarded
+        | IntegrationStatus::Aborted
+        | IntegrationStatus::RecoveryRequired
+        | IntegrationStatus::NotFound
+        | IntegrationStatus::Conflict => TransitionGate::AlreadyHandled,
     }
 }
 
 /// A commit landed when the record is `Committed`, including the
 /// association-pending reply. An expiry reply is not a success.
-pub fn commit_accepted(status: HandoffStatus, state_committed: bool) -> bool {
+pub fn commit_accepted(status: IntegrationStatus, state_committed: bool) -> bool {
     state_committed
         && matches!(
             status,
-            HandoffStatus::Committed | HandoffStatus::RecoveryRequired
+            IntegrationStatus::Committed | IntegrationStatus::RecoveryRequired
         )
 }
 
@@ -150,10 +150,10 @@ pub fn appearance_pending(applied: bool, differs: bool) -> bool {
 
 /// window declares the same numbers. One logical-to-physical conversion
 /// uses the target monitor's scale; refresh never converts again.
-pub const HANDOFF_DEFAULT_LOGICAL_W: f64 = 560.0;
-pub const HANDOFF_DEFAULT_LOGICAL_H: f64 = 460.0;
-pub const HANDOFF_MIN_LOGICAL_W: f64 = 460.0;
-pub const HANDOFF_MIN_LOGICAL_H: f64 = 360.0;
+pub const INTEGRATION_DEFAULT_LOGICAL_W: f64 = 560.0;
+pub const INTEGRATION_DEFAULT_LOGICAL_H: f64 = 460.0;
+pub const INTEGRATION_MIN_LOGICAL_W: f64 = 460.0;
+pub const INTEGRATION_MIN_LOGICAL_H: f64 = 360.0;
 
 /// What one poll tick does with the dialog. A row that is already open
 /// is only repainted. Opening the next head is the only path that may
@@ -308,10 +308,10 @@ pub struct AppliedPlacement {
 }
 
 pub fn placement_for(target: &MonitorSnap, native: NativeSize) -> AppliedPlacement {
-    let want_w = logical_to_physical(HANDOFF_DEFAULT_LOGICAL_W, target.scale);
-    let want_h = logical_to_physical(HANDOFF_DEFAULT_LOGICAL_H, target.scale);
-    let min_w = logical_to_physical(HANDOFF_MIN_LOGICAL_W, target.scale);
-    let min_h = logical_to_physical(HANDOFF_MIN_LOGICAL_H, target.scale);
+    let want_w = logical_to_physical(INTEGRATION_DEFAULT_LOGICAL_W, target.scale);
+    let want_h = logical_to_physical(INTEGRATION_DEFAULT_LOGICAL_H, target.scale);
+    let min_w = logical_to_physical(INTEGRATION_MIN_LOGICAL_W, target.scale);
+    let min_h = logical_to_physical(INTEGRATION_MIN_LOGICAL_H, target.scale);
     let frame_w = (native.outer_width as i32)
         .saturating_sub(native.inner_width as i32)
         .max(0);
@@ -464,7 +464,7 @@ pub fn size_view(browser: Option<u64>, probed: Option<Option<u64>>) -> SizeView 
 
 /// Filename field seed: the browser hint when it has text, otherwise
 /// the URL's last path segment. Empty when neither yields a name.
-pub fn initial_filename(intent: &HandoffIntent) -> String {
+pub fn initial_filename(intent: &IntegrationIntent) -> String {
     if let Some(hint) = intent
         .filename_hint
         .as_deref()
@@ -827,10 +827,10 @@ struct ProbeDone {
 }
 
 /// Dialog state for one GUI session. The window is created on the first
-/// live handoff and kept hidden afterwards. Discovery updates replace
+/// live integration and kept hidden afterwards. Discovery updates replace
 /// `queue`; they do not focus the window.
 pub struct DialogSession {
-    window: Option<Rc<crate::HandoffWindow>>,
+    window: Option<Rc<crate::IntegrationWindow>>,
     queue: Vec<DiscoveryEntry>,
     failed_callers: BTreeSet<String>,
     skip: BTreeSet<(String, String)>,
@@ -847,7 +847,7 @@ pub struct DialogSession {
     suppress_name: bool,
     suppress_category: bool,
     suppress_use: bool,
-    /// U4: "Remember folder for this category" is checked for this handoff.
+    /// U4: "Remember folder for this category" is checked for this integration.
     remember_dir: bool,
     suppress_remember: bool,
     closing: bool,
@@ -908,7 +908,7 @@ impl Default for DialogSession {
 /// is not treated as "everything of theirs is gone".
 pub fn note_discovery(g: &Gui, entries: &[DiscoveryEntry], failed: &BTreeSet<String>) {
     let queue = queue_from_discovery(entries);
-    let mut ui = g.handoff_ui.borrow_mut();
+    let mut ui = g.integration_ui.borrow_mut();
     ui.failed_callers = failed.clone();
     if let Some(open) = ui.open.as_mut() {
         if !failed.contains(&open.caller) {
@@ -926,11 +926,11 @@ pub fn note_discovery(g: &Gui, entries: &[DiscoveryEntry], failed: &BTreeSet<Str
 /// open is only repainted: that path calls [`decide_refresh`], which
 /// cannot place or focus. A new head goes through [`open_front`].
 pub fn tick(g: &Rc<Gui>) {
-    if g.handoff.borrow().is_none() {
+    if g.integration.borrow().is_none() {
         return;
     }
-    if g.handoff_ui.borrow().close_quietly {
-        g.handoff_ui.borrow_mut().close_quietly = false;
+    if g.integration_ui.borrow().close_quietly {
+        g.integration_ui.borrow_mut().close_quietly = false;
         abandon(g);
         return;
     }
@@ -940,30 +940,30 @@ pub fn tick(g: &Rc<Gui>) {
     // the dialog window with a second borrow of this RefCell; holding
     // the first one panics at that store (U8: no dialog while running,
     // and a silent exit when setup presents Prepared rows).
-    let action = tick_action(g.handoff_ui.borrow().open.is_some());
+    let action = tick_action(g.integration_ui.borrow().open.is_some());
     match action {
         TickAction::OpenNext => open_next(g),
         TickAction::Refresh => {
             // The result is fixed. Calling it here keeps the refresh
             // path on the function the tests assert never focuses.
-            let _ = decide_refresh(&g.handoff_ui.borrow().first_show);
+            let _ = decide_refresh(&g.integration_ui.borrow().first_show);
             sync_rules(g);
             paint(g);
         }
     }
 }
 
-fn window(g: &Gui) -> Option<Rc<crate::HandoffWindow>> {
-    g.handoff_ui.borrow().window.as_ref().map(Rc::clone)
+fn window(g: &Gui) -> Option<Rc<crate::IntegrationWindow>> {
+    g.integration_ui.borrow().window.as_ref().map(Rc::clone)
 }
 
-/// Put the open handoff dialog back in front without moving it.
+/// Put the open integration dialog back in front without moving it.
 ///
 /// Showing a detail window can activate that new window. When a successor
 /// dialog was just presented, it has to end in front of the detail window.
 /// This does not count as a new presentation and does not change position.
 pub(crate) fn refocus_open_dialog(g: &Gui) {
-    if g.handoff_ui.borrow().open.is_none() {
+    if g.integration_ui.borrow().open.is_none() {
         return;
     }
     let Some(window) = window(g) else { return };
@@ -975,13 +975,13 @@ pub(crate) fn refocus_open_dialog(g: &Gui) {
 }
 
 fn ensure_window(g: &Rc<Gui>) {
-    if g.handoff_ui.borrow().window.is_some() {
+    if g.integration_ui.borrow().window.is_some() {
         return;
     }
-    let created = match crate::HandoffWindow::new() {
+    let created = match crate::IntegrationWindow::new() {
         Ok(window) => window,
         Err(error) => {
-            tracing::error!(%error, "handoff: cannot create the dialog window");
+            tracing::error!(%error, "integration: cannot create the dialog window");
             return;
         }
     };
@@ -997,7 +997,7 @@ fn ensure_window(g: &Rc<Gui>) {
     let gui = Rc::clone(g);
     created.window().on_close_requested(move || {
         let completed = request_close(&gui);
-        let successor_open = gui.handoff_ui.borrow().open.is_some();
+        let successor_open = gui.integration_ui.borrow().open.is_some();
         if close_request_hides_window(completed, successor_open) {
             slint::CloseRequestResponse::HideWindow
         } else {
@@ -1008,32 +1008,32 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_copy_url(move || copy_url(&gui));
     let gui = Rc::clone(g);
     created.on_use_category_toggled(move |checked| {
-        if gui.handoff_ui.borrow().suppress_use {
+        if gui.integration_ui.borrow().suppress_use {
             return;
         }
-        gui.handoff_ui.borrow_mut().draft.use_category = checked;
+        gui.integration_ui.borrow_mut().draft.use_category = checked;
     });
     let gui = Rc::clone(g);
     created.on_remember_dir_toggled(move |checked| {
-        if gui.handoff_ui.borrow().suppress_remember {
+        if gui.integration_ui.borrow().suppress_remember {
             return;
         }
-        gui.handoff_ui.borrow_mut().remember_dir = checked;
+        gui.integration_ui.borrow_mut().remember_dir = checked;
     });
     let gui = Rc::clone(g);
     created.on_category_picked(move |index| {
-        if gui.handoff_ui.borrow().suppress_category || index < 0 {
+        if gui.integration_ui.borrow().suppress_category || index < 0 {
             return;
         }
-        let mut ui = gui.handoff_ui.borrow_mut();
+        let mut ui = gui.integration_ui.borrow_mut();
         let id = ui.rules.get(index as usize).map(|rule| rule.id.clone());
         ui.draft.note_category_pick(id);
     });
     let gui = Rc::clone(g);
     created.on_dir_edited(move || {
-        if gui.handoff_ui.borrow().suppress_dir
+        if gui.integration_ui.borrow().suppress_dir
             || gui
-                .handoff_ui
+                .integration_ui
                 .borrow()
                 .open
                 .as_ref()
@@ -1043,22 +1043,22 @@ fn ensure_window(g: &Rc<Gui>) {
         }
         let Some(window) = window(&gui) else { return };
         let text = window.get_dir_text().to_string();
-        gui.handoff_ui.borrow_mut().draft.note_dir_edit(&text);
+        gui.integration_ui.borrow_mut().draft.note_dir_edit(&text);
     });
     let gui = Rc::clone(g);
     created.on_browse(move || browse_dir(&gui));
     let gui = Rc::clone(g);
     created.on_recent_picked(move |value| {
-        gui.handoff_ui
+        gui.integration_ui
             .borrow_mut()
             .draft
             .note_dir_edit(value.as_str());
     });
     let gui = Rc::clone(g);
     created.on_filename_edited(move || {
-        if gui.handoff_ui.borrow().suppress_name
+        if gui.integration_ui.borrow().suppress_name
             || gui
-                .handoff_ui
+                .integration_ui
                 .borrow()
                 .open
                 .as_ref()
@@ -1068,7 +1068,7 @@ fn ensure_window(g: &Rc<Gui>) {
         }
         let Some(window) = window(&gui) else { return };
         let text = window.get_filename_text().to_string();
-        let mut ui = gui.handoff_ui.borrow_mut();
+        let mut ui = gui.integration_ui.borrow_mut();
         let rules = ui.rules.clone();
         ui.draft.note_filename_edit(&text, &rules);
     });
@@ -1083,7 +1083,7 @@ fn ensure_window(g: &Rc<Gui>) {
     let gui = Rc::clone(g);
     created.on_quick_toggle(move || {
         let open = {
-            let mut ui = gui.handoff_ui.borrow_mut();
+            let mut ui = gui.integration_ui.borrow_mut();
             if ui.open.as_ref().is_some_and(|row| row.locked) {
                 return;
             }
@@ -1099,7 +1099,7 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_quick_save(move || save_quick_add(&gui));
     let gui = Rc::clone(g);
     created.on_quick_cancel(move || {
-        let mut ui = gui.handoff_ui.borrow_mut();
+        let mut ui = gui.integration_ui.borrow_mut();
         ui.quick_open = false;
         if let Some(window) = ui.window.as_ref().map(Rc::clone) {
             drop(ui);
@@ -1107,12 +1107,12 @@ fn ensure_window(g: &Rc<Gui>) {
             window.set_quick_open(false);
         }
     });
-    g.handoff_ui.borrow_mut().window = Some(Rc::new(created));
+    g.integration_ui.borrow_mut().window = Some(Rc::new(created));
 }
 
 fn open_next(g: &Rc<Gui>) {
     let entry = {
-        let ui = g.handoff_ui.borrow();
+        let ui = g.integration_ui.borrow();
         next_live(&ui.queue, &ui.skip).cloned()
     };
     if let Some(entry) = entry {
@@ -1122,7 +1122,7 @@ fn open_next(g: &Rc<Gui>) {
 
 fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     ensure_window(g);
-    if g.handoff_ui.borrow().window.is_none() || g.handoff_ui.borrow().open.is_some() {
+    if g.integration_ui.borrow().window.is_none() || g.integration_ui.borrow().open.is_some() {
         return;
     }
     let settings = g.engine.settings();
@@ -1138,13 +1138,13 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         .unwrap_or_default();
     let browser_size = entry.intent.as_ref().and_then(|intent| intent.size_hint);
     {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         adopt_rules(&settings, &mut ui);
         let rules = ui.rules.clone();
         ui.draft = DialogDraft::initial(settings.auto_categorize, &filename, &rules);
-        // U4: the checkbox starts off for every handoff; a remembered folder
+        // U4: the checkbox starts off for every integration; a remembered folder
         // (if any) is preselected as a sticky manual override so the next
-        // handoff of the same category lands in the last confirmed directory.
+        // integration of the same category lands in the last confirmed directory.
         ui.remember_dir = false;
         if let Some(dir) = ui
             .draft
@@ -1176,22 +1176,22 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     // the foreground window we measure, and the hidden main window is not
     // consulted at all. The detail window inherits this same monitor.
     let (source, target) = current_presentation_target();
-    g.handoff_ui.borrow_mut().presented_monitor = Some(target);
+    g.integration_ui.borrow_mut().presented_monitor = Some(target);
     let _ = window.show();
     let caller = entry.caller.clone();
     let tx = entry.tx.clone();
-    let settled = handoff_native_settled(&window);
+    let settled = integration_native_settled(&window);
     let decision = {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         decide_first_show(&mut ui.first_show, &caller, &tx, settled)
     };
     match decision {
         FirstShow::Now => {
-            if !raise_handoff_window(&window, source, &target) {
+            if !raise_integration_window(&window, source, &target) {
                 tracing::error!(
                     caller,
                     tx,
-                    "handoff: the native window looked settled but focus_window was not called"
+                    "integration: the native window looked settled but focus_window was not called"
                 );
             }
         }
@@ -1200,7 +1200,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
                 caller,
                 tx,
                 monitor = ?source,
-                "handoff: native window not ready; one presentation continuation armed"
+                "integration: native window not ready; one presentation continuation armed"
             );
             if !defer_first_show(g, caller.clone(), tx.clone(), source, target) {
                 // Startup refresh runs before the event loop can queue
@@ -1210,7 +1210,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
                 tracing::info!(
                     caller,
                     tx,
-                    "handoff: presentation deferred until the event loop can schedule it"
+                    "integration: presentation deferred until the event loop can schedule it"
                 );
                 retract_unpresented(g, &caller, &tx);
             }
@@ -1220,7 +1220,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     start_probe(g, &url, &entry.caller, &entry.tx);
 }
 
-fn handoff_native_settled(window: &crate::HandoffWindow) -> bool {
+fn integration_native_settled(window: &crate::IntegrationWindow) -> bool {
     use slint::winit_030::WinitWindowAccessor;
     window
         .window()
@@ -1234,8 +1234,8 @@ fn handoff_native_settled(window: &crate::HandoffWindow) -> bool {
 
 /// Place, then `focus_window`, then the existing internal grab-focus.
 /// Returns false when the native window is still missing or zero-sized.
-fn raise_handoff_window(
-    window: &crate::HandoffWindow,
+fn raise_integration_window(
+    window: &crate::IntegrationWindow,
     source: MonitorSource,
     target: &MonitorSnap,
 ) -> bool {
@@ -1264,7 +1264,7 @@ fn raise_handoff_window(
             inner_w = placed.inner_width,
             inner_h = placed.inner_height,
             scale = target.scale,
-            "handoff: first presentation focused the dialog"
+            "integration: first presentation focused the dialog"
         );
         true
     });
@@ -1298,7 +1298,7 @@ pub(crate) fn apply_placement(
 /// and only if that queue head is still the open row.
 fn retract_unpresented(g: &Gui, caller: &str, tx: &str) {
     let window = {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         let current = ui
             .open
             .as_ref()
@@ -1343,7 +1343,7 @@ fn defer_first_show(
             tracing::error!(
                 caller,
                 tx,
-                "handoff: presentation continuation lost the native window"
+                "integration: presentation continuation lost the native window"
             );
             return;
         }
@@ -1351,7 +1351,7 @@ fn defer_first_show(
             return;
         };
         let decision = {
-            let mut ui = g.handoff_ui.borrow_mut();
+            let mut ui = g.integration_ui.borrow_mut();
             let current = ui
                 .open
                 .as_ref()
@@ -1366,11 +1366,11 @@ fn defer_first_show(
         if decision != FirstShow::Now {
             return;
         }
-        if !raise_handoff_window(&window, source, &target) {
+        if !raise_integration_window(&window, source, &target) {
             // The handle exists but the size is still zero. Focus once
             // anyway, using the logical default and an empty frame, and
             // do not arm another wait.
-            raise_handoff_window_unsettled(&window, source, &target);
+            raise_integration_window_unsettled(&window, source, &target);
         }
     });
     match scheduled {
@@ -1380,15 +1380,15 @@ fn defer_first_show(
                 %error,
                 caller = caller_log,
                 tx = tx_log,
-                "handoff: the one presentation continuation was not scheduled"
+                "integration: the one presentation continuation was not scheduled"
             );
             false
         }
     }
 }
 
-fn raise_handoff_window_unsettled(
-    window: &crate::HandoffWindow,
+fn raise_integration_window_unsettled(
+    window: &crate::IntegrationWindow,
     source: MonitorSource,
     target: &MonitorSnap,
 ) {
@@ -1409,7 +1409,7 @@ fn raise_handoff_window_unsettled(
             monitor = ?source,
             x = placed.x,
             y = placed.y,
-            "handoff: first presentation focused before the native size settled"
+            "integration: first presentation focused before the native size settled"
         );
         true
     });
@@ -1570,7 +1570,7 @@ fn monitor_snap(monitor: isize) -> Option<MonitorSnap> {
 
 fn refresh_lock(g: &Gui) {
     let now = util::now_millis();
-    let mut ui = g.handoff_ui.borrow_mut();
+    let mut ui = g.integration_ui.borrow_mut();
     if let Some(open) = ui.open.as_mut() {
         if submit_locked(now, open.expires_at_ms) {
             open.locked = true;
@@ -1580,7 +1580,7 @@ fn refresh_lock(g: &Gui) {
 
 fn sync_rules(g: &Gui) {
     let settings = g.engine.settings();
-    let mut ui = g.handoff_ui.borrow_mut();
+    let mut ui = g.integration_ui.borrow_mut();
     let previous = ui.rules_sig.clone();
     adopt_rules(&settings, &mut ui);
     if ui.rules_sig != previous {
@@ -1614,7 +1614,7 @@ fn paint(g: &Gui) {
     let root = settings.download_dir();
     let now = util::now_millis();
     let snap = {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         let Some((url, browser_size, expires_at_ms, locked_row)) = ui.open.as_ref().map(|open| {
             (
                 open.url.clone(),
@@ -1711,12 +1711,12 @@ fn paint(g: &Gui) {
     let differs = window.get_language_index() != snap.lang
         || window.get_theme_index() != snap.theme
         || window.get_accent_index() != snap.accent;
-    if appearance_pending(g.handoff_ui.borrow().appearance_applied, differs) {
+    if appearance_pending(g.integration_ui.borrow().appearance_applied, differs) {
         window.set_language_index(snap.lang);
         window.set_theme_index(snap.theme);
         window.set_accent_index(snap.accent);
         window.invoke_apply_appearance();
-        g.handoff_ui.borrow_mut().appearance_applied = true;
+        g.integration_ui.borrow_mut().appearance_applied = true;
     }
     window.set_url_text(SharedString::from(snap.url.as_str()));
     window.set_countdown_text(SharedString::from(snap.countdown.as_str()));
@@ -1728,7 +1728,7 @@ fn paint(g: &Gui) {
     window.set_expired(snap.expired);
     window.set_quick_open(snap.quick_open);
     {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         ui.suppress_use = true;
         ui.suppress_category = true;
         ui.suppress_dir = true;
@@ -1753,7 +1753,7 @@ fn paint(g: &Gui) {
         window.set_filename_text(SharedString::from(snap.filename.as_str()));
     }
     {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         ui.suppress_use = false;
         ui.suppress_category = false;
         ui.suppress_dir = false;
@@ -1810,7 +1810,7 @@ fn size_line(g: &Gui, view: SizeView) -> String {
 
 fn copy_url(g: &Gui) {
     let url = g
-        .handoff_ui
+        .integration_ui
         .borrow()
         .open
         .as_ref()
@@ -1821,7 +1821,7 @@ fn copy_url(g: &Gui) {
     }
     g.clipboard.borrow_mut().note_self_copy(&url);
     crate::state::copy_to_clipboard(&url);
-    let mut ui = g.handoff_ui.borrow_mut();
+    let mut ui = g.integration_ui.borrow_mut();
     ui.status = tr(g, "URL copied");
     ui.status_until = Some(Instant::now() + Duration::from_secs(2));
     if let Some(window) = ui.window.as_ref().map(Rc::clone) {
@@ -1836,7 +1836,7 @@ fn browse_dir(g: &Rc<Gui>) {
     let Some(dir) = rfd::FileDialog::new().set_title(title).pick_folder() else {
         return;
     };
-    g.handoff_ui
+    g.integration_ui
         .borrow_mut()
         .draft
         .note_dir_edit(&dir.to_string_lossy());
@@ -1847,7 +1847,7 @@ fn save_quick_add(g: &Rc<Gui>) {
     let Some(window) = window(g) else { return };
     let folder = window.get_quick_folder().to_string();
     let extensions = window.get_quick_extensions().to_string();
-    let existing = g.handoff_ui.borrow().rules.clone();
+    let existing = g.integration_ui.borrow().rules.clone();
     let applied = commit_quick_add(&existing, &folder, &extensions, |normalized| {
         let mut settings = g.engine.settings();
         settings.categories = Some(normalized.to_vec());
@@ -1863,7 +1863,7 @@ fn save_quick_add(g: &Rc<Gui>) {
         QuickAddApplied::Stored { rules, added_id } => (rules, added_id),
     };
     {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         ui.rules = rules;
         ui.rules_sig.clear();
         ui.held_category = Some(id.clone());
@@ -1881,7 +1881,7 @@ fn save_quick_add(g: &Rc<Gui>) {
 
 fn submit(g: &Rc<Gui>, start_paused: bool) {
     let (caller, tx, locked, expires) = {
-        let ui = g.handoff_ui.borrow();
+        let ui = g.integration_ui.borrow();
         let Some(open) = ui.open.as_ref() else { return };
         (
             open.caller.clone(),
@@ -1891,14 +1891,14 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
         )
     };
     if locked || submit_locked(util::now_millis(), expires) {
-        if let Some(open) = g.handoff_ui.borrow_mut().open.as_mut() {
+        if let Some(open) = g.integration_ui.borrow_mut().open.as_mut() {
             open.locked = true;
         }
         paint(g);
         return;
     }
-    let Some(coordinator) = g.handoff.borrow().clone() else {
-        set_error(g, "handoff is not running");
+    let Some(coordinator) = g.integration.borrow().clone() else {
+        set_error(g, "integration is not running");
         return;
     };
     let reply = match coordinator.query(&caller, &tx) {
@@ -1911,7 +1911,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
     match transition_gate(reply.status) {
         TransitionGate::Proceed => {}
         TransitionGate::LockExpired => {
-            if let Some(open) = g.handoff_ui.borrow_mut().open.as_mut() {
+            if let Some(open) = g.integration_ui.borrow_mut().open.as_mut() {
                 open.locked = true;
             }
             paint(g);
@@ -1923,7 +1923,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
         }
     }
     let (decision, remember_category) = {
-        let ui = g.handoff_ui.borrow();
+        let ui = g.integration_ui.borrow();
         let root = g.engine.settings().download_dir();
         let decision = ui.draft.decision(&root, &ui.rules, start_paused);
         // U4: capture the category before abandon() clears the draft, so a
@@ -1942,16 +1942,16 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
             return;
         }
     };
-    if commit_accepted(reply.status, reply.state == Some(HandoffState::Committed)) {
+    if commit_accepted(reply.status, reply.state == Some(IntegrationState::Committed)) {
         // Only Download opens a detail window. Add (start paused) commits
         // and returns to the list, the same as a manual Add Download.
         let open_detail = crate::detail_assoc::opens_detail_window(if start_paused {
-            crate::detail_assoc::DetailSource::HandoffAddPaused
+            crate::detail_assoc::DetailSource::IntegrationAddPaused
         } else {
-            crate::detail_assoc::DetailSource::HandoffDownload
+            crate::detail_assoc::DetailSource::IntegrationDownload
         });
         let (filename, url, monitor, successor, materialize_error) = if open_detail {
-            let ui = g.handoff_ui.borrow();
+            let ui = g.integration_ui.borrow();
             let url = ui
                 .open
                 .as_ref()
@@ -1960,7 +1960,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
             let mut skip = ui.skip.clone();
             skip.insert((caller.clone(), tx.clone()));
             let successor = next_live(&ui.queue, &skip).is_some();
-            let materialize_error = if reply.status == HandoffStatus::RecoveryRequired {
+            let materialize_error = if reply.status == IntegrationStatus::RecoveryRequired {
                 reply.detail.clone().unwrap_or_default()
             } else {
                 String::new()
@@ -1976,7 +1976,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
             (String::new(), String::new(), None, false, String::new())
         };
         remember_dir(g, &decision.dest_dir, remember_category.as_deref());
-        // The next handoff, when there is one, is shown and focused here,
+        // The next integration, when there is one, is shown and focused here,
         // before the detail window. The detail window then stays off the
         // center focus so that dialog keeps the foreground.
         abandon(g);
@@ -1985,7 +1985,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
                 caller: caller.clone(),
                 tx: tx.clone(),
             };
-            crate::detail_window::open_from_handoff_download(
+            crate::detail_window::open_from_integration_download(
                 g,
                 assoc.clone(),
                 filename,
@@ -1996,7 +1996,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
             );
             // Read-only query for this pair. Not a second commit, and not
             // a search of the task list.
-            if let Some(coordinator) = g.handoff.borrow().clone() {
+            if let Some(coordinator) = g.integration.borrow().clone() {
                 match coordinator.query(&caller, &tx) {
                     Ok(fresh) => crate::detail_window::apply_authoritative(g, &assoc, &fresh),
                     Err(error) => {
@@ -2012,8 +2012,8 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
         }
         return;
     }
-    if reply.status == HandoffStatus::Expired || reply.state == Some(HandoffState::Expired) {
-        if let Some(open) = g.handoff_ui.borrow_mut().open.as_mut() {
+    if reply.status == IntegrationStatus::Expired || reply.state == Some(IntegrationState::Expired) {
+        if let Some(open) = g.integration_ui.borrow_mut().open.as_mut() {
             open.locked = true;
         }
         paint(g);
@@ -2024,16 +2024,16 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
         reply
             .detail
             .as_deref()
-            .unwrap_or("the handoff was not saved"),
+            .unwrap_or("the integration was not saved"),
     );
 }
 
 fn request_close(g: &Rc<Gui>) -> bool {
-    if g.handoff_ui.borrow().closing {
+    if g.integration_ui.borrow().closing {
         return true;
     }
     let Some((caller, tx, locked, expires)) = ({
-        let ui = g.handoff_ui.borrow();
+        let ui = g.integration_ui.borrow();
         ui.open.as_ref().map(|open| {
             (
                 open.caller.clone(),
@@ -2049,8 +2049,8 @@ fn request_close(g: &Rc<Gui>) -> bool {
         abandon(g);
         return true;
     }
-    let Some(coordinator) = g.handoff.borrow().clone() else {
-        set_error(g, "handoff is not running");
+    let Some(coordinator) = g.integration.borrow().clone() else {
+        set_error(g, "integration is not running");
         return false;
     };
     let reply = match coordinator.query(&caller, &tx) {
@@ -2069,8 +2069,8 @@ fn request_close(g: &Rc<Gui>) -> bool {
     }
     match coordinator.discard(&caller, &tx) {
         Ok(reply)
-            if reply.status == HandoffStatus::Discarded
-                || reply.status == HandoffStatus::Expired =>
+            if reply.status == IntegrationStatus::Discarded
+                || reply.status == IntegrationStatus::Expired =>
         {
             abandon(g);
             true
@@ -2088,7 +2088,7 @@ fn request_close(g: &Rc<Gui>) -> bool {
                 reply
                     .detail
                     .as_deref()
-                    .unwrap_or("the handoff was not discarded"),
+                    .unwrap_or("the integration was not discarded"),
             );
             false
         }
@@ -2100,11 +2100,11 @@ fn request_close(g: &Rc<Gui>) -> bool {
 }
 
 fn abandon(g: &Rc<Gui>) {
-    if g.handoff_ui.borrow().closing {
+    if g.integration_ui.borrow().closing {
         return;
     }
     {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         ui.closing = true;
         if let Some(open) = ui.open.take() {
             ui.skip.insert((open.caller, open.tx));
@@ -2120,23 +2120,23 @@ fn abandon(g: &Rc<Gui>) {
         window.set_quick_open(false);
     }
     reload_discovery(g);
-    g.handoff_ui.borrow_mut().closing = false;
+    g.integration_ui.borrow_mut().closing = false;
     open_next(g);
 }
 
 fn reload_discovery(g: &Gui) {
-    let Some(coordinator) = g.handoff.borrow().clone() else {
+    let Some(coordinator) = g.integration.borrow().clone() else {
         note_discovery(g, &[], &BTreeSet::new());
         return;
     };
-    let callers = usagi::handoff::read_callers(&g.paths);
+    let callers = usagi::integration::read_callers(&g.paths);
     let mut all = Vec::new();
     let mut failed = BTreeSet::new();
     for caller in callers {
         match coordinator.discovery(&caller) {
             Ok(entries) => all.extend(entries),
             Err(error) => {
-                tracing::debug!(%caller, %error, "handoff discovery skipped");
+                tracing::debug!(%caller, %error, "integration discovery skipped");
                 failed.insert(caller);
             }
         }
@@ -2172,12 +2172,12 @@ fn remember_dir(g: &Gui, dir: &str, category: Option<&str>) {
         return;
     }
     if let Err(error) = g.engine.update_settings(settings) {
-        tracing::warn!(%error, "handoff: confirmed directory was not saved");
+        tracing::warn!(%error, "integration: confirmed directory was not saved");
     }
 }
 
 fn set_error(g: &Gui, message: &str) {
-    g.handoff_ui.borrow_mut().error = message.to_string();
+    g.integration_ui.borrow_mut().error = message.to_string();
     if let Some(window) = window(g) {
         window.set_error_text(SharedString::from(message));
     }
@@ -2185,7 +2185,7 @@ fn set_error(g: &Gui, message: &str) {
 
 fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
     let generation = {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         ui.probe_generation = ui.probe_generation.wrapping_add(1);
         ui.probed = None;
         ui.probe_generation
@@ -2194,12 +2194,12 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
     let pref = g.engine.settings().transport_pref;
     let timeout = Duration::from_secs(g.engine.settings().connect_timeout_secs.max(1));
     let (sender, receiver) = mpsc::channel();
-    g.handoff_ui.borrow_mut().probe_rx = Some(receiver);
+    g.integration_ui.borrow_mut().probe_rx = Some(receiver);
     let url = url.to_string();
     let caller = caller.to_string();
     let tx = tx.to_string();
     if std::thread::Builder::new()
-        .name("udm-handoff-probe".into())
+        .name("udm-integration-probe".into())
         .spawn(move || {
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
                 probe_blocking(net, &url, pref, timeout)
@@ -2208,7 +2208,7 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
                 Ok(Some((filename, size))) => (true, filename, size),
                 Ok(None) => (false, None, None),
                 Err(_) => {
-                    tracing::warn!("handoff: probe thread panicked");
+                    tracing::warn!("integration: probe thread panicked");
                     (false, None, None)
                 }
             };
@@ -2223,7 +2223,7 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
         })
         .is_err()
     {
-        tracing::warn!("handoff: could not start the probe thread");
+        tracing::warn!("integration: could not start the probe thread");
     }
 }
 
@@ -2254,7 +2254,7 @@ fn probe_blocking(
 
 fn drain_probe(g: &Gui) {
     let pending = {
-        let ui = g.handoff_ui.borrow();
+        let ui = g.integration_ui.borrow();
         let Some(rx) = ui.probe_rx.as_ref() else {
             return;
         };
@@ -2266,7 +2266,7 @@ fn drain_probe(g: &Gui) {
     };
     let mut dirty = false;
     for item in pending {
-        let mut ui = g.handoff_ui.borrow_mut();
+        let mut ui = g.integration_ui.borrow_mut();
         let current = ui
             .open
             .as_ref()
@@ -2299,10 +2299,10 @@ fn drain_probe(g: &Gui) {
 mod tests {
     use super::*;
     use usagi::category::default_categories;
-    use usagi::handoff::HandoffStatus;
+    use usagi::integration::IntegrationStatus;
 
-    fn intent(url: &str, filename: Option<&str>, size: Option<u64>) -> HandoffIntent {
-        HandoffIntent {
+    fn intent(url: &str, filename: Option<&str>, size: Option<u64>) -> IntegrationIntent {
+        IntegrationIntent {
             url: url.into(),
             method: "GET".into(),
             filename_hint: filename.map(str::to_string),
@@ -2473,25 +2473,25 @@ mod tests {
     #[test]
     fn query_must_still_be_prepared_before_a_transition() {
         assert_eq!(
-            transition_gate(HandoffStatus::Prepared),
+            transition_gate(IntegrationStatus::Prepared),
             TransitionGate::Proceed
         );
         assert_eq!(
-            transition_gate(HandoffStatus::Expired),
+            transition_gate(IntegrationStatus::Expired),
             TransitionGate::LockExpired
         );
         for status in [
-            HandoffStatus::Committed,
-            HandoffStatus::Discarded,
-            HandoffStatus::RecoveryRequired,
-            HandoffStatus::Conflict,
+            IntegrationStatus::Committed,
+            IntegrationStatus::Discarded,
+            IntegrationStatus::RecoveryRequired,
+            IntegrationStatus::Conflict,
         ] {
             assert_eq!(transition_gate(status), TransitionGate::AlreadyHandled);
         }
-        assert!(commit_accepted(HandoffStatus::Committed, true));
-        assert!(commit_accepted(HandoffStatus::RecoveryRequired, true));
-        assert!(!commit_accepted(HandoffStatus::RecoveryRequired, false));
-        assert!(!commit_accepted(HandoffStatus::Expired, false));
+        assert!(commit_accepted(IntegrationStatus::Committed, true));
+        assert!(commit_accepted(IntegrationStatus::RecoveryRequired, true));
+        assert!(!commit_accepted(IntegrationStatus::RecoveryRequired, false));
+        assert!(!commit_accepted(IntegrationStatus::Expired, false));
     }
 
     #[test]
@@ -2808,8 +2808,8 @@ mod tests {
     }
 
     #[test]
-    fn handoff_window_declares_the_resizable_u1_geometry() {
-        let source = include_str!("../ui/handoff.slint");
+    fn integration_window_declares_the_resizable_u1_geometry() {
+        let source = include_str!("../ui/integration.slint");
         for line in [
             "preferred-width: 560px;",
             "preferred-height: 460px;",
@@ -2835,10 +2835,10 @@ mod tests {
             !source.contains("HorizontalLayout { vertical-stretch: 1; }"),
             "the empty stretch that pinned the buttons to the bottom is back"
         );
-        assert_eq!(HANDOFF_DEFAULT_LOGICAL_W, 560.0);
-        assert_eq!(HANDOFF_DEFAULT_LOGICAL_H, 460.0);
-        assert_eq!(HANDOFF_MIN_LOGICAL_W, 460.0);
-        assert_eq!(HANDOFF_MIN_LOGICAL_H, 360.0);
+        assert_eq!(INTEGRATION_DEFAULT_LOGICAL_W, 560.0);
+        assert_eq!(INTEGRATION_DEFAULT_LOGICAL_H, 460.0);
+        assert_eq!(INTEGRATION_MIN_LOGICAL_W, 460.0);
+        assert_eq!(INTEGRATION_MIN_LOGICAL_H, 360.0);
     }
 
     #[test]
@@ -3049,7 +3049,7 @@ mod tests {
 
     const CALLER: &str = "chrome:test-ext";
 
-    fn handoff_engine(name: &str) -> (std::path::PathBuf, std::sync::Arc<usagi::Engine>) {
+    fn integration_engine(name: &str) -> (std::path::PathBuf, std::sync::Arc<usagi::Engine>) {
         let root = std::env::temp_dir().join(format!(
             "udm-s6-{name}-{}-{}",
             std::process::id(),
@@ -3060,10 +3060,10 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("downloads")).unwrap();
-        std::fs::create_dir_all(root.join("handoff")).unwrap();
+        std::fs::create_dir_all(root.join("integration")).unwrap();
         std::fs::create_dir_all(root.join("tmp")).unwrap();
         std::fs::write(
-            root.join("handoff").join("callers.json"),
+            root.join("integration").join("callers.json"),
             format!(r#"{{"callers":["{CALLER}"]}}"#),
         )
         .unwrap();
@@ -3089,15 +3089,15 @@ mod tests {
 
     fn stored_record(
         tx: &str,
-        state: HandoffState,
+        state: IntegrationState,
         at: i64,
         expires: i64,
         url: &str,
         size: u64,
-    ) -> usagi::handoff::HandoffRecord {
+    ) -> usagi::integration::IntegrationRecord {
         let mut intent = intent(url, None, Some(size));
         intent.validate_and_normalize().unwrap();
-        usagi::handoff::HandoffRecord {
+        usagi::integration::IntegrationRecord {
             tx: tx.to_string(),
             caller: CALLER.to_string(),
             fingerprint: Some(intent.fingerprint()),
@@ -3106,10 +3106,10 @@ mod tests {
             created_at_ms: at,
             expires_at_ms: Some(expires),
             transition_at_ms: at,
-            disposition: usagi::handoff::BrowserDisposition::CancelledForHandoff,
+            disposition: usagi::integration::BrowserDisposition::CancelledForIntegration,
             engine_task_id: None,
             association_pending: false,
-            outcome: if state == HandoffState::Expired {
+            outcome: if state == IntegrationState::Expired {
                 Some("lease expired before commit".to_string())
             } else {
                 None
@@ -3121,14 +3121,14 @@ mod tests {
 
     fn open_journal(
         engine: &std::sync::Arc<usagi::Engine>,
-        records: Vec<usagi::handoff::HandoffRecord>,
-    ) -> std::sync::Arc<usagi::handoff::Coordinator> {
+        records: Vec<usagi::integration::IntegrationRecord>,
+    ) -> std::sync::Arc<usagi::integration::Coordinator> {
         std::sync::Arc::new(
-            usagi::handoff::Coordinator::open(
-                Box::new(usagi::handoff::MemoryStore::with_records(records)),
-                std::sync::Arc::new(usagi::handoff::EngineAdapter::new(engine.clone())),
-                std::sync::Arc::new(usagi::handoff::SystemClock),
-                usagi::handoff::CoordinatorConfig {
+            usagi::integration::Coordinator::open(
+                Box::new(usagi::integration::MemoryStore::with_records(records)),
+                std::sync::Arc::new(usagi::integration::EngineAdapter::new(engine.clone())),
+                std::sync::Arc::new(usagi::integration::SystemClock),
+                usagi::integration::CoordinatorConfig {
                     lease: std::time::Duration::from_secs(600),
                     allowed_callers: vec![CALLER.to_string()],
                     require_decision: true,
@@ -3144,7 +3144,7 @@ mod tests {
     }
 
     fn open_tx(g: &Gui) -> Option<String> {
-        g.handoff_ui
+        g.integration_ui
             .borrow()
             .open
             .as_ref()
@@ -3158,7 +3158,7 @@ mod tests {
 
     impl Drop for ReleaseDialog<'_> {
         fn drop(&mut self) {
-            self.0.handoff_ui.borrow_mut().window = None;
+            self.0.integration_ui.borrow_mut().window = None;
             crate::state::test_platform::set_event_loop_proxy(true);
         }
     }
@@ -3170,12 +3170,12 @@ mod tests {
     #[test]
     fn boot_with_prepared_rows_presents_the_queue_head() {
         crate::state::test_platform::install();
-        let (root, engine) = handoff_engine("boot");
+        let (root, engine) = integration_engine("boot");
         let now = usagi::util::now_millis();
         let records = vec![
             stored_record(
                 "song-old",
-                HandoffState::Expired,
+                IntegrationState::Expired,
                 now - 100_000,
                 now - 90_000,
                 "http://127.0.0.1:1/song.mp3",
@@ -3183,7 +3183,7 @@ mod tests {
             ),
             stored_record(
                 "song-due",
-                HandoffState::Prepared,
+                IntegrationState::Prepared,
                 now - 50_000,
                 now - 1_000,
                 "http://127.0.0.1:1/song-due.mp3",
@@ -3191,7 +3191,7 @@ mod tests {
             ),
             stored_record(
                 "song-live",
-                HandoffState::Prepared,
+                IntegrationState::Prepared,
                 now - 20_000,
                 now + 600_000,
                 "http://127.0.0.1:1/song.mp3",
@@ -3199,7 +3199,7 @@ mod tests {
             ),
             stored_record(
                 "movie-live",
-                HandoffState::Prepared,
+                IntegrationState::Prepared,
                 now - 10_000,
                 now + 600_000,
                 "http://127.0.0.1:1/movie.mp4",
@@ -3214,7 +3214,7 @@ mod tests {
         let coordinator = open_journal(&engine, records);
         assert_eq!(
             coordinator.query(CALLER, "song-due").unwrap().status,
-            HandoffStatus::Expired,
+            IntegrationStatus::Expired,
             "a prepared row past its deadline expires when the coordinator opens"
         );
         let discovered = coordinator.discovery(CALLER).unwrap();
@@ -3233,14 +3233,14 @@ mod tests {
         crate::state::test_platform::set_event_loop_proxy(true);
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("song-live"));
-        assert!(g.handoff_ui.borrow().window.is_some());
+        assert!(g.integration_ui.borrow().window.is_some());
         let gate = {
-            let ui = g.handoff_ui.borrow();
+            let ui = g.integration_ui.borrow();
             (ui.first_show.done.clone(), ui.first_show.armed.clone())
         };
         tick(&g);
         let gate_after = {
-            let ui = g.handoff_ui.borrow();
+            let ui = g.integration_ui.borrow();
             (ui.first_show.done.clone(), ui.first_show.armed.clone())
         };
         assert_eq!(
@@ -3251,13 +3251,13 @@ mod tests {
         submit(&g, true);
         assert_eq!(
             coordinator.query(CALLER, "song-live").unwrap().status,
-            HandoffStatus::Committed
+            IntegrationStatus::Committed
         );
         assert_eq!(open_tx(&g).as_deref(), Some("movie-live"));
         assert!(request_close(&g));
         assert_eq!(
             coordinator.query(CALLER, "movie-live").unwrap().status,
-            HandoffStatus::Discarded
+            IntegrationStatus::Discarded
         );
         let _ = std::fs::remove_dir_all(root);
     }
@@ -3268,22 +3268,22 @@ mod tests {
     fn live_prepare_presents_the_dialog() {
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("live");
+        let (root, engine) = integration_engine("live");
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);
         discover_and_tick(&g);
         assert!(open_tx(&g).is_none());
-        assert!(g.handoff_ui.borrow().window.is_none());
+        assert!(g.integration_ui.borrow().window.is_none());
         let mut intent = intent("http://127.0.0.1:1/report.pdf", None, Some(2_000_013));
         intent.validate_and_normalize().unwrap();
         let reply = coordinator
             .prepare(CALLER, "tx-live", intent, true)
             .unwrap();
-        assert_eq!(reply.status, HandoffStatus::Prepared);
+        assert_eq!(reply.status, IntegrationStatus::Prepared);
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
-        assert!(g.handoff_ui.borrow().window.is_some());
+        assert!(g.integration_ui.borrow().window.is_some());
         tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
         let _ = std::fs::remove_dir_all(root);
@@ -3297,7 +3297,7 @@ mod tests {
         let slint_source = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("ui")
-                .join("handoff.slint"),
+                .join("integration.slint"),
         )
         .unwrap();
         assert!(slint_source.contains(r#"label: I18n.tr("Add");"#));
@@ -3310,7 +3310,7 @@ mod tests {
 
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u3hint");
+        let (root, engine) = integration_engine("u3hint");
         let coordinator = open_journal(&engine, Vec::new());
         let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
         let _release = ReleaseDialog(&g);
@@ -3319,7 +3319,7 @@ mod tests {
         coordinator.prepare(CALLER, "tx-u3", intent, true).unwrap();
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-u3"));
-        let ui = g.handoff_ui.borrow().window.clone().unwrap();
+        let ui = g.integration_ui.borrow().window.clone().unwrap();
         let window = crate::state::test_platform::latest_window();
         let (width, height) = (560u32, 460u32);
         window.set_size(slint::PhysicalSize::new(width, height));
@@ -3338,9 +3338,9 @@ mod tests {
                 let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
                 image::save_buffer(
                     dir.join(if language == 0 {
-                        "u3-handoff-en.png"
+                        "u3-integration-en.png"
                     } else {
-                        "u3-handoff-vi.png"
+                        "u3-integration-vi.png"
                     }),
                     &bytes,
                     width,
@@ -3356,7 +3356,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// U4 characterization: with no remembered folders, a zip handoff
+    /// U4 characterization: with no remembered folders, a zip integration
     /// routes to the category folder and a commit only updates the
     /// recent-directory list.
     ///
@@ -3371,7 +3371,7 @@ mod tests {
     fn zip_open_routes_by_category_without_remembered_folder() {
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u4char");
+        let (root, engine) = integration_engine("u4char");
         let mut settings = engine.settings();
         settings.auto_categorize = true;
         settings.categories = Some(vec![CategoryRule {
@@ -3393,7 +3393,7 @@ mod tests {
         let download_root = engine.settings().download_dir();
         let expected = display_path(&download_root.join("Compressed"));
         {
-            let ui = g.handoff_ui.borrow();
+            let ui = g.integration_ui.borrow();
             assert_eq!(ui.draft.category_id.as_deref(), Some("compressed"));
             assert_eq!(
                 ui.draft.preview(&download_root, &ui.rules).dest_dir,
@@ -3407,7 +3407,7 @@ mod tests {
         submit(&g, true);
         assert_eq!(
             coordinator.query(CALLER, "tx-char").unwrap().status,
-            HandoffStatus::Committed
+            IntegrationStatus::Committed
         );
         // remember_dir uses the async update_settings queue; wait for the
         // supervisor to apply it before reading the recent list back.
@@ -3424,14 +3424,14 @@ mod tests {
     }
 
     /// U4 rig: a checked commit stores the confirmed folder for the category,
-    /// and the next handoff of that category preselects it with the checkbox
+    /// and the next integration of that category preselects it with the checkbox
     /// reset to off. Download and Add share this path (one remember write
     /// before the detail-window branch); Add is used to stay headless.
     #[test]
     fn checked_commit_remembers_folder_and_next_zip_preselects_it() {
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u4rem");
+        let (root, engine) = integration_engine("u4rem");
         let mut settings = engine.settings();
         settings.auto_categorize = true;
         settings.categories = Some(vec![CategoryRule {
@@ -3452,15 +3452,15 @@ mod tests {
         assert_eq!(open_tx(&g).as_deref(), Some("tx-rem1"));
         let download_root = engine.settings().download_dir();
         let expected = display_path(&download_root.join("Compressed"));
-        // The checkbox starts off for every handoff.
-        assert!(!g.handoff_ui.borrow().remember_dir);
+        // The checkbox starts off for every integration.
+        assert!(!g.integration_ui.borrow().remember_dir);
         // Check it through the real callback handler.
         window(&g).unwrap().invoke_remember_dir_toggled(true);
-        assert!(g.handoff_ui.borrow().remember_dir);
+        assert!(g.integration_ui.borrow().remember_dir);
         submit(&g, true);
         assert_eq!(
             coordinator.query(CALLER, "tx-rem1").unwrap().status,
-            HandoffStatus::Committed
+            IntegrationStatus::Committed
         );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let stored = loop {
@@ -3483,7 +3483,7 @@ mod tests {
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-rem2"));
         {
-            let ui = g.handoff_ui.borrow();
+            let ui = g.integration_ui.borrow();
             assert!(!ui.remember_dir);
             assert_eq!(ui.draft.category_id.as_deref(), Some("compressed"));
             assert!(ui.draft.dir_override);
@@ -3503,7 +3503,7 @@ mod tests {
     fn unchecked_commit_writes_no_remembered_folder() {
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u4off");
+        let (root, engine) = integration_engine("u4off");
         let mut settings = engine.settings();
         settings.auto_categorize = true;
         settings.categories = Some(vec![CategoryRule {
@@ -3521,11 +3521,11 @@ mod tests {
         discover_and_tick(&g);
         let download_root = engine.settings().download_dir();
         let expected = display_path(&download_root.join("Compressed"));
-        assert!(!g.handoff_ui.borrow().remember_dir);
+        assert!(!g.integration_ui.borrow().remember_dir);
         submit(&g, true);
         assert_eq!(
             coordinator.query(CALLER, "tx-off").unwrap().status,
-            HandoffStatus::Committed
+            IntegrationStatus::Committed
         );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let recent = loop {
@@ -3546,7 +3546,7 @@ mod tests {
     fn unchecked_commit_keeps_existing_remembered_folder() {
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u4keep");
+        let (root, engine) = integration_engine("u4keep");
         let download_root = engine.settings().download_dir();
         let existing = display_path(&download_root.join("Existing"));
         let other = display_path(&download_root.join("Other"));
@@ -3571,14 +3571,14 @@ mod tests {
             .unwrap();
         discover_and_tick(&g);
         // The existing entry is preselected on open.
-        assert_eq!(g.handoff_ui.borrow().draft.manual_dir, existing);
+        assert_eq!(g.integration_ui.borrow().draft.manual_dir, existing);
         // The user picks a different folder and leaves the box unchecked.
-        g.handoff_ui.borrow_mut().draft.note_dir_edit(&other);
-        assert!(!g.handoff_ui.borrow().remember_dir);
+        g.integration_ui.borrow_mut().draft.note_dir_edit(&other);
+        assert!(!g.integration_ui.borrow().remember_dir);
         submit(&g, true);
         assert_eq!(
             coordinator.query(CALLER, "tx-keep").unwrap().status,
-            HandoffStatus::Committed
+            IntegrationStatus::Committed
         );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let recent = loop {
@@ -3609,7 +3609,7 @@ mod tests {
     fn checked_commit_remembers_manual_override_dir() {
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u4manual");
+        let (root, engine) = integration_engine("u4manual");
         let mut settings = engine.settings();
         settings.auto_categorize = true;
         settings.categories = Some(vec![CategoryRule {
@@ -3629,12 +3629,12 @@ mod tests {
         discover_and_tick(&g);
         let download_root = engine.settings().download_dir();
         let custom = display_path(&download_root.join("MyBundles"));
-        g.handoff_ui.borrow_mut().draft.note_dir_edit(&custom);
+        g.integration_ui.borrow_mut().draft.note_dir_edit(&custom);
         window(&g).unwrap().invoke_remember_dir_toggled(true);
         submit(&g, true);
         assert_eq!(
             coordinator.query(CALLER, "tx-manual").unwrap().status,
-            HandoffStatus::Committed
+            IntegrationStatus::Committed
         );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let stored = loop {
@@ -3659,7 +3659,7 @@ mod tests {
         let slint_source = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("ui")
-                .join("handoff.slint"),
+                .join("integration.slint"),
         )
         .unwrap();
         assert!(slint_source.contains(r#"text: I18n.tr("Remember folder for this category");"#));
@@ -3672,7 +3672,7 @@ mod tests {
 
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
-        let (root, engine) = handoff_engine("u4render");
+        let (root, engine) = integration_engine("u4render");
         let mut settings = engine.settings();
         settings.auto_categorize = true;
         settings.categories = Some(vec![CategoryRule {
@@ -3689,7 +3689,7 @@ mod tests {
         coordinator.prepare(CALLER, "tx-u4", intent, true).unwrap();
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-u4"));
-        let ui = g.handoff_ui.borrow().window.clone().unwrap();
+        let ui = g.integration_ui.borrow().window.clone().unwrap();
         let window = crate::state::test_platform::latest_window();
         let (width, height) = (560u32, 500u32);
         window.set_size(slint::PhysicalSize::new(width, height));
@@ -3719,16 +3719,16 @@ mod tests {
         ui.set_language_index(0);
         ui.invoke_apply_appearance();
         assert!(!ui.get_remember_dir());
-        render("u4-handoff-en-unchecked.png", &mut frames);
+        render("u4-integration-en-unchecked.png", &mut frames);
         // English, checked through the real handler + a repaint.
         ui.invoke_remember_dir_toggled(true);
         paint(&g);
         assert!(ui.get_remember_dir());
-        render("u4-handoff-en-checked.png", &mut frames);
+        render("u4-integration-en-checked.png", &mut frames);
         // Vietnamese, checked.
         ui.set_language_index(1);
         ui.invoke_apply_appearance();
-        render("u4-handoff-vi.png", &mut frames);
+        render("u4-integration-vi.png", &mut frames);
         assert_ne!(frames[0], frames[1], "unchecked and checked frames differ");
         assert_ne!(frames[1], frames[2], "English and Vietnamese frames differ");
         drop(ui);

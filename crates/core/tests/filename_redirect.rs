@@ -1,5 +1,5 @@
 //! Filename resolution across redirects (field report 2026-12-05,
-//! buzzheavier): the handoff dialog seeds the filename from the original
+//! buzzheavier): the integration dialog seeds the filename from the original
 //! URL's token basename, the download redirects to a path carrying the
 //! real name, and the final response serves no Content-Disposition. The
 //! task must land under the post-redirect name, not the token.

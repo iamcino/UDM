@@ -1,8 +1,8 @@
-//! Windows named-pipe transport for the handoff coordinator (G5 slice 2).
+//! Windows named-pipe transport for the integration coordinator (G5 slice 2).
 //!
-//! The coordinator (`crate::handoff`) owns no transport; this module is the
-//! transport the design handoff settled (F-03): one pipe per user,
-//! `\\.\pipe\udm.handoff.<user-SID>`, with a DACL granting only the current
+//! The coordinator (`crate::integration`) owns no transport; this module is the
+//! transport the design integration settled (F-03): one pipe per user,
+//! `\\.\pipe\udm.integration.<user-SID>`, with a DACL granting only the current
 //! user (and LocalSystem), remote clients rejected by the pipe mode, and a
 //! pairing handshake as the first frame on every connection - the host
 //! presents the per-instance pairing secret plus its caller identity
@@ -12,16 +12,16 @@
 //!
 //! Wire format: u32 little-endian length-prefixed JSON objects, the same
 //! framing browsers use for Native Messaging stdio, capped at 1 MiB. The
-//! request/reply shapes are the design handoff §2 contract (wire v1);
+//! request/reply shapes are the design integration §2 contract (wire v1);
 //! `status` strings are the kebab-case serde forms of
-//! [`crate::handoff::HandoffStatus`] plus the transport-produced
+//! [`crate::integration::IntegrationStatus`] plus the transport-produced
 //! `unavailable`, which only the host bridge emits (never this server).
 //!
 //! Threading: the accept loop creates one pipe instance per connection and
 //! serves each connection on its own thread with blocking reads. A wedged
 //! or slow client therefore occupies only its own thread; the coordinator
 //! lock is held only for the duration of one dispatch. Deviation from the
-//! design handoff, recorded deliberately: no per-frame read timeout in v1
+//! design integration, recorded deliberately: no per-frame read timeout in v1
 //! (same-user local threat model; the coordinator and other connections
 //! are unaffected by a stuck one).
 //!
@@ -40,9 +40,9 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::handoff::{Coordinator, HandoffIntent, UserDecision};
+use crate::integration::{Coordinator, IntegrationIntent, UserDecision};
 
-/// Maximum framed message size, both directions (design handoff §2).
+/// Maximum framed message size, both directions (design integration §2).
 pub const MAX_FRAME_BYTES: usize = 1_048_576;
 
 /// Write one length-prefixed JSON frame.
@@ -156,7 +156,7 @@ fn dispatch(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
             let intent = req
                 .get("intent")
                 .cloned()
-                .and_then(|v| serde_json::from_value::<HandoffIntent>(v).ok());
+                .and_then(|v| serde_json::from_value::<IntegrationIntent>(v).ok());
             match intent {
                 Some(intent) => {
                     coordinator.prepare(caller, &tx, intent, attested("browser_cancelled"))
@@ -258,7 +258,7 @@ fn handle_connection<S: Read + Write>(
     }
 }
 
-/// A client for the handoff pipe: used by the `UDM-host` bridge and by the
+/// A client for the integration pipe: used by the `UDM-host` bridge and by the
 /// transport tests. One request in flight per connection, per the design.
 #[derive(Debug)]
 pub struct PipeClient {
@@ -312,7 +312,7 @@ impl PipeClient {
 }
 
 #[cfg(windows)]
-pub use windows_impl::{current_user_sid, pipe_name, serve};
+pub use windows_impl::{current_user_sid, legacy_pipe_name, pipe_name, serve};
 
 #[cfg(not(windows))]
 mod stub_impl {
@@ -321,14 +321,21 @@ mod stub_impl {
     pub fn current_user_sid() -> io::Result<String> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "handoff pipe exists only on Windows",
+            "integration pipe exists only on Windows",
         ))
     }
 
     pub fn pipe_name() -> io::Result<String> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "handoff pipe exists only on Windows",
+            "integration pipe exists only on Windows",
+        ))
+    }
+
+    pub fn legacy_pipe_name() -> io::Result<String> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "integration pipe exists only on Windows",
         ))
     }
 
@@ -339,13 +346,13 @@ mod stub_impl {
     ) -> io::Result<()> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "handoff pipe exists only on Windows",
+            "integration pipe exists only on Windows",
         ))
     }
 }
 
 #[cfg(not(windows))]
-pub use stub_impl::{current_user_sid, pipe_name, serve};
+pub use stub_impl::{current_user_sid, legacy_pipe_name, pipe_name, serve};
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -412,9 +419,17 @@ mod windows_impl {
         }
     }
 
-    /// The settled endpoint (design handoff F-03): deterministic per user,
+    /// The settled endpoint (design integration F-03): deterministic per user,
     /// which is the discovery mechanism; the name is not a credential.
     pub fn pipe_name() -> io::Result<String> {
+        Ok(format!(r"\\.\pipe\udm.integration.{}", current_user_sid()?))
+    }
+
+    /// The pre-rename pipe name (plan M3): an upgrade-window client
+    /// that must stop or reach the OLD app (the installer's quit path)
+    /// probes `pipe_name()` first, then this name, for one release
+    /// cycle. Nothing in this build serves or connects to it.
+    pub fn legacy_pipe_name() -> io::Result<String> {
         Ok(format!(r"\\.\pipe\udm.handoff.{}", current_user_sid()?))
     }
 
@@ -467,7 +482,7 @@ mod windows_impl {
         pairing_secret: String,
     ) -> io::Result<()> {
         let sid = current_user_sid()?;
-        let name = format!(r"\\.\pipe\udm.handoff.{sid}");
+        let name = format!(r"\\.\pipe\udm.integration.{sid}");
         while !stop.load(Ordering::Relaxed) {
             let handle = create_instance(&name, &sid)?;
             let connected = unsafe { ConnectNamedPipe(handle, std::ptr::null_mut()) };

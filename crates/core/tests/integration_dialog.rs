@@ -1,4 +1,4 @@
-//! Stage 1 gates for the 0.3.0 handoff dialog: discard, decision
+//! Stage 1 gates for the 0.3.0 integration dialog: discard, decision
 //! binding, cancellation attestation, recorded Add failures, and
 //! discovery. The engine is a fake except in the adapter test, which
 //! checks that a bound decision becomes the task's directory, name,
@@ -8,10 +8,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use usagi::error::{Error, Result};
-use usagi::handoff::{
+use usagi::integration::{
     BrowserDisposition, Coordinator, CoordinatorConfig, DiscoveryEntry, EngineAdapter, EnginePort,
-    FileStore, HandoffClock, HandoffIntent, HandoffRecord, HandoffState, HandoffStatus,
-    HandoffStore, MemoryStore, UserDecision,
+    FileStore, IntegrationClock, IntegrationIntent, IntegrationRecord, IntegrationState, IntegrationStatus,
+    IntegrationStore, MemoryStore, UserDecision,
 };
 use usagi::{EngineBuilder, Paths, Settings, TaskState};
 
@@ -19,8 +19,8 @@ const ALICE: &str = "chrome:alice-ext";
 const BOB: &str = "firefox:bob-ext";
 const T0: i64 = 1_700_000_000_000;
 
-fn intent() -> HandoffIntent {
-    HandoffIntent {
+fn intent() -> IntegrationIntent {
+    IntegrationIntent {
         url: "https://example.com/file.bin".to_string(),
         method: "GET".to_string(),
         filename_hint: Some("file.bin".to_string()),
@@ -66,9 +66,9 @@ impl FakeEngine {
 }
 
 impl EnginePort for FakeEngine {
-    fn add_handoff_task(
+    fn add_integration_task(
         &self,
-        _intent: &HandoffIntent,
+        _intent: &IntegrationIntent,
         tx: &str,
         decision: Option<&UserDecision>,
     ) -> Result<u64> {
@@ -84,7 +84,7 @@ impl EnginePort for FakeEngine {
         Ok(id)
     }
 
-    fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>> {
+    fn find_integration_task(&self, tx: &str) -> Result<Option<u64>> {
         if *self.down.lock().unwrap() {
             return Err(Error::Other("fake engine down".into()));
         }
@@ -114,16 +114,16 @@ impl ManualClock {
     }
 }
 
-impl HandoffClock for ManualClock {
+impl IntegrationClock for ManualClock {
     fn now_ms(&self) -> i64 {
         *self.now.lock().unwrap()
     }
 }
 
 fn open(
-    store: Box<dyn HandoffStore>,
+    store: Box<dyn IntegrationStore>,
     engine: Arc<dyn EnginePort>,
-    clock: Arc<dyn HandoffClock>,
+    clock: Arc<dyn IntegrationClock>,
     require_decision: bool,
 ) -> Coordinator {
     Coordinator::open(
@@ -155,12 +155,12 @@ fn coordinator(
 fn record(
     tx: &str,
     caller: &str,
-    state: HandoffState,
+    state: IntegrationState,
     created_at_ms: i64,
     expires_at_ms: Option<i64>,
-) -> HandoffRecord {
+) -> IntegrationRecord {
     let intent = intent();
-    HandoffRecord {
+    IntegrationRecord {
         tx: tx.to_string(),
         caller: caller.to_string(),
         intent: Some(intent.clone()),
@@ -186,56 +186,56 @@ fn discard_from_prepared_replays_and_conflicts_on_commit() {
 
     assert_eq!(
         c.discard(ALICE, "missing").unwrap().status,
-        HandoffStatus::NotFound
+        IntegrationStatus::NotFound
     );
 
     c.prepare(ALICE, "tx-drop", intent(), false).unwrap();
     let first = c.discard(ALICE, "tx-drop").unwrap();
-    assert_eq!(first.status, HandoffStatus::Discarded);
-    assert_eq!(first.state, Some(HandoffState::Discarded));
+    assert_eq!(first.status, IntegrationStatus::Discarded);
+    assert_eq!(first.state, Some(IntegrationState::Discarded));
     let replay = c.discard(ALICE, "tx-drop").unwrap();
     assert_eq!(replay, first);
     let commit = c.commit(ALICE, "tx-drop", true, None).unwrap();
-    assert_eq!(commit.status, HandoffStatus::Conflict);
-    assert_eq!(commit.state, Some(HandoffState::Discarded));
+    assert_eq!(commit.status, IntegrationStatus::Conflict);
+    assert_eq!(commit.state, Some(IntegrationState::Discarded));
     assert_eq!(
         c.abort(ALICE, "tx-drop", true).unwrap().status,
-        HandoffStatus::Discarded
+        IntegrationStatus::Discarded
     );
     assert_eq!(
         c.query(ALICE, "tx-drop").unwrap().status,
-        HandoffStatus::Discarded
+        IntegrationStatus::Discarded
     );
     assert_eq!(engine.task_count(), 0);
 
     c.prepare(ALICE, "tx-keep", intent(), false).unwrap();
     c.commit(ALICE, "tx-keep", true, None).unwrap();
     let denied = c.discard(ALICE, "tx-keep").unwrap();
-    assert_eq!(denied.status, HandoffStatus::Conflict);
-    assert_eq!(denied.state, Some(HandoffState::Committed));
+    assert_eq!(denied.status, IntegrationStatus::Conflict);
+    assert_eq!(denied.state, Some(IntegrationState::Committed));
     assert_eq!(engine.task_count(), 1);
     assert_eq!(
         c.query(ALICE, "tx-keep").unwrap().status,
-        HandoffStatus::Committed
+        IntegrationStatus::Committed
     );
 
     c.prepare(ALICE, "tx-old", intent(), false).unwrap();
     clock.advance(60_000);
     let expired = c.discard(ALICE, "tx-old").unwrap();
-    assert_eq!(expired.status, HandoffStatus::Expired);
-    assert_eq!(expired.state, Some(HandoffState::Expired));
+    assert_eq!(expired.status, IntegrationStatus::Expired);
+    assert_eq!(expired.state, Some(IntegrationState::Expired));
 
     c.abort(ALICE, "tx-abort", true).unwrap();
     assert_eq!(
         c.discard(ALICE, "tx-abort").unwrap().status,
-        HandoffStatus::Aborted
+        IntegrationStatus::Aborted
     );
 }
 
 #[test]
 fn decision_binds_on_commit_and_survives_a_journal_reload() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("handoff").join("records.json");
+    let path = dir.path().join("integration").join("records.json");
     let clock = Arc::new(ManualClock::new());
     let engine = Arc::new(FakeEngine::default());
     let chosen = decision("D:/inbox", "file:name.bin", true);
@@ -250,7 +250,7 @@ fn decision_binds_on_commit_and_survives_a_journal_reload() {
         let reply = c
             .commit(ALICE, "tx-bind", true, Some(chosen.clone()))
             .unwrap();
-        assert_eq!(reply.status, HandoffStatus::Committed);
+        assert_eq!(reply.status, IntegrationStatus::Committed);
         reply.task_ref.unwrap()
     };
     let journal = std::fs::read_to_string(&path).unwrap();
@@ -260,17 +260,17 @@ fn decision_binds_on_commit_and_survives_a_journal_reload() {
 
     let c = open(Box::new(FileStore::new(path)), engine.clone(), clock, true);
     let loaded = c.query(ALICE, "tx-bind").unwrap();
-    assert_eq!(loaded.status, HandoffStatus::Committed);
+    assert_eq!(loaded.status, IntegrationStatus::Committed);
     assert_eq!(loaded.task_ref.as_deref(), Some(task_ref.as_str()));
     let other = decision("D:/elsewhere", "file_name.bin", true);
     let conflict = c.commit(ALICE, "tx-bind", true, Some(other)).unwrap();
-    assert_eq!(conflict.status, HandoffStatus::Conflict);
+    assert_eq!(conflict.status, IntegrationStatus::Conflict);
     assert_eq!(engine.task_count(), 1);
     let same = c.commit(ALICE, "tx-bind", true, Some(chosen)).unwrap();
-    assert_eq!(same.status, HandoffStatus::Committed);
+    assert_eq!(same.status, IntegrationStatus::Committed);
     assert_eq!(same.task_ref.as_deref(), Some(task_ref.as_str()));
     let absent = c.commit(ALICE, "tx-bind", true, None).unwrap();
-    assert_eq!(absent.status, HandoffStatus::Committed);
+    assert_eq!(absent.status, IntegrationStatus::Committed);
     assert_eq!(engine.add_calls(), 1);
     assert_eq!(engine.last_decision().unwrap().filename, "file_name.bin");
     assert!(engine.last_decision().unwrap().start_paused);
@@ -287,7 +287,7 @@ fn differing_decision_replay_does_not_mutate_while_pending() {
     let pending = c
         .commit(ALICE, "tx-pend", true, Some(bound.clone()))
         .unwrap();
-    assert_eq!(pending.status, HandoffStatus::RecoveryRequired);
+    assert_eq!(pending.status, IntegrationStatus::RecoveryRequired);
     assert_eq!(engine.task_count(), 0);
 
     let conflict = c
@@ -298,13 +298,13 @@ fn differing_decision_replay_does_not_mutate_while_pending() {
             Some(decision("D:/other", "clip.bin", false)),
         )
         .unwrap();
-    assert_eq!(conflict.status, HandoffStatus::Conflict);
+    assert_eq!(conflict.status, IntegrationStatus::Conflict);
     assert_eq!(engine.task_count(), 0);
     assert_eq!(engine.add_calls(), 0);
 
     engine.set_down(false);
     let healed = c.commit(ALICE, "tx-pend", true, Some(bound)).unwrap();
-    assert_eq!(healed.status, HandoffStatus::Committed);
+    assert_eq!(healed.status, IntegrationStatus::Committed);
     assert_eq!(engine.task_count(), 1);
     assert_eq!(engine.add_calls(), 1);
     assert_eq!(engine.last_decision().unwrap().dest_dir, "D:/inbox");
@@ -317,11 +317,11 @@ fn require_decision_rejects_a_bare_commit_and_accepts_a_decided_one() {
     let c = coordinator(engine.clone(), clock, true);
     c.prepare(ALICE, "tx-gate", intent(), true).unwrap();
     let bare = c.commit(ALICE, "tx-gate", true, None).unwrap();
-    assert_eq!(bare.status, HandoffStatus::Conflict);
+    assert_eq!(bare.status, IntegrationStatus::Conflict);
     assert!(bare.detail.unwrap().contains("user decision"));
     assert_eq!(
         c.query(ALICE, "tx-gate").unwrap().status,
-        HandoffStatus::Prepared
+        IntegrationStatus::Prepared
     );
     assert_eq!(engine.task_count(), 0);
 
@@ -333,10 +333,10 @@ fn require_decision_rejects_a_bare_commit_and_accepts_a_decided_one() {
             Some(decision("   ", "clip.bin", false)),
         )
         .unwrap();
-    assert_eq!(empty.status, HandoffStatus::Conflict);
+    assert_eq!(empty.status, IntegrationStatus::Conflict);
     assert_eq!(
         c.query(ALICE, "tx-gate").unwrap().status,
-        HandoffStatus::Prepared
+        IntegrationStatus::Prepared
     );
 
     let accepted = c
@@ -347,7 +347,7 @@ fn require_decision_rejects_a_bare_commit_and_accepts_a_decided_one() {
             Some(decision("D:/inbox", "clip.bin", false)),
         )
         .unwrap();
-    assert_eq!(accepted.status, HandoffStatus::Committed);
+    assert_eq!(accepted.status, IntegrationStatus::Committed);
     assert_eq!(engine.task_count(), 1);
 }
 
@@ -365,11 +365,11 @@ fn require_decision_requires_prepare_attestation_and_legacy_does_not() {
             Some(decision("D:/inbox", "clip.bin", false)),
         )
         .unwrap();
-    assert_eq!(refused.status, HandoffStatus::Conflict);
+    assert_eq!(refused.status, IntegrationStatus::Conflict);
     assert!(refused.detail.unwrap().contains("attestation"));
     assert_eq!(
         c.query(ALICE, "tx-proof").unwrap().status,
-        HandoffStatus::Prepared
+        IntegrationStatus::Prepared
     );
     assert_eq!(engine.task_count(), 0);
 
@@ -382,14 +382,14 @@ fn require_decision_requires_prepare_attestation_and_legacy_does_not() {
             Some(decision("D:/inbox", "clip.bin", true)),
         )
         .unwrap();
-    assert_eq!(accepted.status, HandoffStatus::Committed);
+    assert_eq!(accepted.status, IntegrationStatus::Committed);
 
     let legacy_clock = Arc::new(ManualClock::new());
     let legacy_engine = Arc::new(FakeEngine::default());
     let legacy = coordinator(legacy_engine.clone(), legacy_clock, false);
     legacy.prepare(ALICE, "tx-old", intent(), false).unwrap();
     let reply = legacy.commit(ALICE, "tx-old", true, None).unwrap();
-    assert_eq!(reply.status, HandoffStatus::Committed);
+    assert_eq!(reply.status, IntegrationStatus::Committed);
     assert!(legacy_engine.last_decision().is_none());
     let restated = legacy
         .commit(
@@ -399,7 +399,7 @@ fn require_decision_requires_prepare_attestation_and_legacy_does_not() {
             Some(decision("D:/inbox", "clip.bin", false)),
         )
         .unwrap();
-    assert_eq!(restated.status, HandoffStatus::Conflict);
+    assert_eq!(restated.status, IntegrationStatus::Conflict);
     assert_eq!(legacy_engine.task_count(), 1);
 }
 
@@ -438,7 +438,7 @@ fn legacy_journal_without_new_fields_commits_the_old_way() {
         false,
     );
     let reply = c.commit(ALICE, "tx-legacy", true, None).unwrap();
-    assert_eq!(reply.status, HandoffStatus::Committed);
+    assert_eq!(reply.status, IntegrationStatus::Committed);
     assert!(engine.last_decision().is_none());
     assert_eq!(engine.task_count(), 1);
 }
@@ -451,24 +451,24 @@ fn materialize_error_is_reported_and_cleared_by_retry() {
     let c = coordinator(engine.clone(), clock, false);
     c.prepare(ALICE, "tx-err", intent(), false).unwrap();
     let failed = c.commit(ALICE, "tx-err", true, None).unwrap();
-    assert_eq!(failed.status, HandoffStatus::RecoveryRequired);
+    assert_eq!(failed.status, IntegrationStatus::RecoveryRequired);
     assert!(failed.detail.unwrap().contains("fake engine down"));
     let queried = c.query(ALICE, "tx-err").unwrap();
-    assert_eq!(queried.status, HandoffStatus::RecoveryRequired);
+    assert_eq!(queried.status, IntegrationStatus::RecoveryRequired);
     assert!(queried.detail.unwrap().contains("fake engine down"));
 
     engine.set_down(false);
     let retried = c.retry_materialize(ALICE, "tx-err").unwrap();
-    assert_eq!(retried.status, HandoffStatus::Committed);
+    assert_eq!(retried.status, IntegrationStatus::Committed);
     assert!(retried.task_ref.is_some());
     assert!(retried.detail.is_none());
     let queried = c.query(ALICE, "tx-err").unwrap();
-    assert_eq!(queried.status, HandoffStatus::Committed);
+    assert_eq!(queried.status, IntegrationStatus::Committed);
     assert!(queried.detail.is_none());
     assert_eq!(engine.add_calls(), 1);
 
     let again = c.retry_materialize(ALICE, "tx-err").unwrap();
-    assert_eq!(again.status, HandoffStatus::Committed);
+    assert_eq!(again.status, IntegrationStatus::Committed);
     assert_eq!(engine.add_calls(), 1);
 }
 
@@ -476,26 +476,26 @@ fn materialize_error_is_reported_and_cleared_by_retry() {
 fn discovery_lists_live_and_newly_expired_in_order() {
     let clock = Arc::new(ManualClock::new());
     let records = vec![
-        record("pre", ALICE, HandoffState::Expired, T0 - 100, Some(T0 - 50)),
-        record("due", ALICE, HandoffState::Prepared, T0 - 30, Some(T0 - 1)),
+        record("pre", ALICE, IntegrationState::Expired, T0 - 100, Some(T0 - 50)),
+        record("due", ALICE, IntegrationState::Prepared, T0 - 30, Some(T0 - 1)),
         record(
             "live-a",
             ALICE,
-            HandoffState::Prepared,
+            IntegrationState::Prepared,
             T0 - 20,
             Some(T0 + 60_000),
         ),
         record(
             "live-b",
             ALICE,
-            HandoffState::Prepared,
+            IntegrationState::Prepared,
             T0 - 10,
             Some(T0 + 60_000),
         ),
         record(
             "bob-live",
             BOB,
-            HandoffState::Prepared,
+            IntegrationState::Prepared,
             T0 - 25,
             Some(T0 + 60_000),
         ),
@@ -581,7 +581,7 @@ fn engine_adapter_applies_the_bound_decision() {
         false,
     );
     let mut prepared = intent();
-    prepared.url = "http://127.0.0.1:9/handoff.bin".to_string();
+    prepared.url = "http://127.0.0.1:9/integration.bin".to_string();
     c.prepare(ALICE, "tx-adapt", prepared, true).unwrap();
     let dest = root.join("chosen");
     let reply = c
@@ -592,7 +592,7 @@ fn engine_adapter_applies_the_bound_decision() {
             Some(decision(&dest.to_string_lossy(), "file:name.bin", true)),
         )
         .unwrap();
-    assert_eq!(reply.status, HandoffStatus::Committed);
+    assert_eq!(reply.status, IntegrationStatus::Committed);
     let id: u64 = reply.task_ref.unwrap().parse().unwrap();
     let snap = engine.task(id).expect("task created from the decision");
     assert_eq!(snap.filename, "file_name.bin");
@@ -602,16 +602,16 @@ fn engine_adapter_applies_the_bound_decision() {
         "dest was {}",
         snap.dest_dir
     );
-    assert_eq!(engine.task_by_handoff("tx-adapt").unwrap(), Some(id));
+    assert_eq!(engine.task_by_integration("tx-adapt").unwrap(), Some(id));
 }
 
 #[test]
 fn discovery_entry_order_key_is_stable_for_equal_timestamps() {
     // Same preparation time: caller, then tx, breaks the tie.
     let records = vec![
-        record("b", BOB, HandoffState::Prepared, T0, Some(T0 + 60_000)),
-        record("a", ALICE, HandoffState::Prepared, T0, Some(T0 + 60_000)),
-        record("c", ALICE, HandoffState::Prepared, T0, Some(T0 + 60_000)),
+        record("b", BOB, IntegrationState::Prepared, T0, Some(T0 + 60_000)),
+        record("a", ALICE, IntegrationState::Prepared, T0, Some(T0 + 60_000)),
+        record("c", ALICE, IntegrationState::Prepared, T0, Some(T0 + 60_000)),
     ];
     let c = open(
         Box::new(MemoryStore::with_records(records)),

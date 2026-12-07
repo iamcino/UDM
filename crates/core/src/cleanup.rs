@@ -114,7 +114,7 @@ pub fn startup_reconcile_with_budget(store: &Store, budget: Duration) -> Result<
         }
         match result.state {
             ArtifactState::Gone => match store
-                .delete_task_with_handoff_marker(record.id, record.handoff_tx.as_deref())
+                .delete_task_with_integration_marker(record.id, record.integration_tx.as_deref())
             {
                 Ok(()) => {
                     outcome.removed += 1;
@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn startup_adds_the_handoff_marker_atomically_with_removal() {
+    fn startup_adds_the_integration_marker_atomically_with_removal() {
         let (dir, store) = store();
         let dest = dir.path().join("downloads");
         std::fs::create_dir_all(&dest).unwrap();
@@ -294,7 +294,7 @@ mod tests {
             Some("file.bin".into()),
         );
         record.state = TaskState::Completed;
-        record.handoff_tx = Some("tx-1".into());
+        record.integration_tx = Some("tx-1".into());
         store
             .save(&[record], &[(1, Vec::<SegmentState>::new())], true)
             .unwrap();
@@ -304,6 +304,6 @@ mod tests {
         // assertions stay identical.
         let outcome = startup_reconcile_with_budget(&store, Duration::from_secs(60)).unwrap();
         assert_eq!(outcome.removed, 1);
-        assert_eq!(store.handoff_task_id("tx-1").unwrap(), Some(1));
+        assert_eq!(store.integration_task_id("tx-1").unwrap(), Some(1));
     }
 }

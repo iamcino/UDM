@@ -13,7 +13,7 @@
  */
 const assert = require("node:assert");
 const path = require("node:path");
-const H = require(path.join(__dirname, "..", "handoff.js"));
+const H = require(path.join(__dirname, "..", "integration.js"));
 
 let passed = 0;
 async function test(name, fn) {
@@ -51,7 +51,7 @@ function intent() {
 (async () => {
   await test("every op carries ext_version when the wiring injects one", async () => {
     const port = fakePort();
-    const client = H.createHandoffClient(() => port, { extVersion: "0.6.0" });
+    const client = H.createIntegrationClient(() => port, { extVersion: "0.6.0" });
     // One request is outstanding at a time; queue all five and reply in
     // send order, the way the host answers.
     const ops = [
@@ -74,13 +74,13 @@ function intent() {
       assert.strictEqual(m.v, 1);
       assert.strictEqual(m.ext_version, "0.6.0");
     }
-    // hello carries no transaction: it is a report, not a handoff step.
+    // hello carries no transaction: it is a report, not a integration step.
     assert.ok(!("tx" in port.sent[0]));
   });
 
   await test("without a version the wire shape is the shipped 0.5.1 shape", async () => {
     const port = fakePort();
-    const client = H.createHandoffClient(() => port, {});
+    const client = H.createIntegrationClient(() => port, {});
     const pending = client.query("tx-2");
     port.reply({ v: 1, status: "not-found" });
     await pending;
@@ -91,7 +91,7 @@ function intent() {
 
   await test("an empty version string reports nothing", async () => {
     const port = fakePort();
-    const client = H.createHandoffClient(() => port, { extVersion: "" });
+    const client = H.createIntegrationClient(() => port, { extVersion: "" });
     const pending = client.hello();
     port.reply({ v: 1, status: "ok" });
     await pending;
@@ -99,7 +99,7 @@ function intent() {
   });
 
   await test("hello resolves unavailable when the host cannot start", async () => {
-    const client = H.createHandoffClient(() => null, { extVersion: "0.6.0" });
+    const client = H.createIntegrationClient(() => null, { extVersion: "0.6.0" });
     const reply = await client.hello();
     assert.strictEqual(reply.status, "unavailable");
   });

@@ -12,13 +12,13 @@ use std::rc::Rc;
 use slint::{ComponentHandle, SharedString};
 
 use usagi::engine::TaskSnapshot;
-use usagi::handoff::HandoffReply;
+use usagi::integration::IntegrationReply;
 
 use crate::detail_assoc::{
     decide_transport, view_model, AssocKey, Book, DetailModel, DetailSource, Phase, TransportCall,
     TransportRequest,
 };
-use crate::handoff_dialog::{
+use crate::integration_dialog::{
     appearance_pending, apply_placement, decide_continuation, decide_first_show,
     native_size_settled, FirstShow, FirstShowGate, MonitorSnap, NativeSize,
 };
@@ -86,11 +86,11 @@ impl RestorePulse {
     }
 }
 
-/// Open the window for an accepted handoff Download. The book records the
+/// Open the window for an accepted integration Download. The book records the
 /// waiting state before the native window exists, and revokes that record
 /// if the window cannot be created. A second call for the same pair does
 /// nothing: the book refuses a duplicate and a closed tombstone.
-pub fn open_from_handoff_download(
+pub fn open_from_integration_download(
     g: &Rc<Gui>,
     key: AssocKey,
     filename: String,
@@ -102,7 +102,7 @@ pub fn open_from_handoff_download(
     let cascade_index = {
         let mut session = g.detail.borrow_mut();
         session.book.request_open(
-            DetailSource::HandoffDownload,
+            DetailSource::IntegrationDownload,
             key.clone(),
             filename,
             url,
@@ -112,7 +112,7 @@ pub fn open_from_handoff_download(
     let Some(cascade_index) = cascade_index else {
         return;
     };
-    let monitor = monitor.unwrap_or_else(|| crate::handoff_dialog::presentation_target().1);
+    let monitor = monitor.unwrap_or_else(|| crate::integration_dialog::presentation_target().1);
     let created = match crate::DetailWindow::new() {
         Ok(window) => window,
         Err(error) => {
@@ -166,7 +166,7 @@ pub fn open_from_handoff_download(
     let _ = window.show();
     present_once(g, &key);
     if !allow_focus {
-        crate::handoff_dialog::refocus_open_dialog(g);
+        crate::integration_dialog::refocus_open_dialog(g);
     }
     tracing::info!(
         caller = %key.caller,
@@ -179,12 +179,12 @@ pub fn open_from_handoff_download(
 
 /// Apply one query result for this window's own `(caller, tx)`.
 /// Does not create a window and does not query anyone else.
-pub fn apply_authoritative(g: &Rc<Gui>, key: &AssocKey, reply: &HandoffReply) {
+pub fn apply_authoritative(g: &Rc<Gui>, key: &AssocKey, reply: &IntegrationReply) {
     let effect = g.detail.borrow_mut().book.apply_reply(key, reply);
     if matches!(
         effect,
         crate::detail_assoc::ApplyEffect::Bound
-            | crate::detail_assoc::ApplyEffect::HandoffClosed
+            | crate::detail_assoc::ApplyEffect::IntegrationClosed
             | crate::detail_assoc::ApplyEffect::StillWaiting
     ) {
         if let Some(task_id) = g.detail.borrow().book.bound_id(key) {
@@ -192,7 +192,7 @@ pub fn apply_authoritative(g: &Rc<Gui>, key: &AssocKey, reply: &HandoffReply) {
                 caller = %key.caller,
                 tx = %key.tx,
                 task_id,
-                "detail window bound to the handoff task"
+                "detail window bound to the integration task"
             );
         }
         let snapshots = g.engine.snapshot();
@@ -205,7 +205,7 @@ pub fn apply_authoritative(g: &Rc<Gui>, key: &AssocKey, reply: &HandoffReply) {
 pub fn sync(g: &Rc<Gui>, snapshots: &[TaskSnapshot]) {
     let keys = g.detail.borrow().book.waiting_keys();
     for key in keys {
-        let Some(coordinator) = g.handoff.borrow().clone() else {
+        let Some(coordinator) = g.integration.borrow().clone() else {
             break;
         };
         match coordinator.query(&key.caller, &key.tx) {
@@ -217,7 +217,7 @@ pub fn sync(g: &Rc<Gui>, snapshots: &[TaskSnapshot]) {
                             caller = %key.caller,
                             tx = %key.tx,
                             task_id,
-                            "detail window bound to the handoff task"
+                            "detail window bound to the integration task"
                         );
                     }
                 }

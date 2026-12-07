@@ -1,6 +1,6 @@
 //! Association book for the per-download detail window.
 //!
-//! A window exists only because the handoff dialog's Download action
+//! A window exists only because the integration dialog's Download action
 //! accepted a commit. It is keyed by that dialog's `(caller, tx)` until
 //! an authoritative query for the same pair supplies `task_ref`. Nothing
 //! here matches a filename, a URL, or the newest task. A reply for a
@@ -8,11 +8,11 @@
 //! has closed is not opened again by a later reply or snapshot.
 
 use usagi::engine::TaskSnapshot;
-use usagi::handoff::{HandoffReply, HandoffStatus};
+use usagi::integration::{IntegrationReply, IntegrationStatus};
 use usagi::store::records::TaskState;
 use usagi::util;
 
-use crate::handoff_dialog::{
+use crate::integration_dialog::{
     logical_to_physical, place_outer, AppliedPlacement, MonitorSnap, NativeSize, PxSize,
 };
 use crate::task_actions::caps_for_state;
@@ -37,19 +37,19 @@ pub const MISSING: &str = "\u{2014}";
 
 const RESUME_HELP: &str = "HTTP range support. This does not promise a future resume will succeed.";
 
-/// Who asked for a detail window. Only the handoff Download action opens one.
+/// Who asked for a detail window. Only the integration Download action opens one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DetailSource {
-    HandoffDownload,
-    HandoffAddPaused,
+    IntegrationDownload,
+    IntegrationAddPaused,
     ManualAdd,
     ListActivation,
 }
 
 pub fn opens_detail_window(source: DetailSource) -> bool {
     match source {
-        DetailSource::HandoffDownload => true,
-        DetailSource::HandoffAddPaused | DetailSource::ManualAdd | DetailSource::ListActivation => {
+        DetailSource::IntegrationDownload => true,
+        DetailSource::IntegrationAddPaused | DetailSource::ManualAdd | DetailSource::ListActivation => {
             false
         }
     }
@@ -70,9 +70,9 @@ pub enum Phase {
     Bound {
         task_id: u64,
     },
-    /// Discarded, aborted, expired, missing, or conflicting handoff.
+    /// Discarded, aborted, expired, missing, or conflicting integration.
     /// The window stays up and offers only Close.
-    HandoffClosed {
+    IntegrationClosed {
         message: String,
     },
     /// The bound id left the engine snapshot. Do not pick a replacement.
@@ -97,7 +97,7 @@ pub enum ApplyEffect {
     Unchanged,
     StillWaiting,
     Bound,
-    HandoffClosed,
+    IntegrationClosed,
     IgnoredMismatch,
     IgnoredClosed,
     IgnoredAbsent,
@@ -121,7 +121,7 @@ impl Book {
         if !opens_detail_window(source) {
             return None;
         }
-        // A live window, a closed window, or a terminal handoff for this
+        // A live window, a closed window, or a terminal integration for this
         // pair already occupies the key. Refresh must not create another.
         if self.slots.iter().any(|slot| slot.key == key) {
             return None;
@@ -163,7 +163,7 @@ impl Book {
         true
     }
 
-    pub fn apply_reply(&mut self, key: &AssocKey, reply: &HandoffReply) -> ApplyEffect {
+    pub fn apply_reply(&mut self, key: &AssocKey, reply: &IntegrationReply) -> ApplyEffect {
         let Some(slot) = self.slots.iter_mut().find(|slot| &slot.key == key) else {
             return ApplyEffect::IgnoredAbsent;
         };
@@ -183,10 +183,10 @@ impl Book {
             return ApplyEffect::Bound;
         }
         if let Some(message) = terminal_message(reply.status) {
-            slot.phase = Phase::HandoffClosed {
+            slot.phase = Phase::IntegrationClosed {
                 message: message.to_string(),
             };
-            return ApplyEffect::HandoffClosed;
+            return ApplyEffect::IntegrationClosed;
         }
         slot.phase = Phase::Waiting {
             materialize_error: reply.detail.clone().unwrap_or_default(),
@@ -252,8 +252,8 @@ impl Book {
 
 /// `Committed` plus a decimal `task_ref` is the only bind. Recovery-required
 /// stays pending even if a stray id is present: the association has not landed.
-fn committed_task_id(reply: &HandoffReply) -> Option<u64> {
-    if reply.status != HandoffStatus::Committed {
+fn committed_task_id(reply: &IntegrationReply) -> Option<u64> {
+    if reply.status != IntegrationStatus::Committed {
         return None;
     }
     let text = reply.task_ref.as_deref()?.trim();
@@ -263,13 +263,13 @@ fn committed_task_id(reply: &HandoffReply) -> Option<u64> {
     text.parse::<u64>().ok()
 }
 
-fn terminal_message(status: HandoffStatus) -> Option<&'static str> {
+fn terminal_message(status: IntegrationStatus) -> Option<&'static str> {
     match status {
-        HandoffStatus::Discarded => Some("This handoff was discarded."),
-        HandoffStatus::Aborted => Some("This handoff failed before a download started."),
-        HandoffStatus::Expired => Some("This handoff expired before a download started."),
-        HandoffStatus::NotFound => Some("This handoff was not found."),
-        HandoffStatus::Conflict => Some("This handoff could not be associated."),
+        IntegrationStatus::Discarded => Some("This integration was discarded."),
+        IntegrationStatus::Aborted => Some("This integration failed before a download started."),
+        IntegrationStatus::Expired => Some("This integration expired before a download started."),
+        IntegrationStatus::NotFound => Some("This integration was not found."),
+        IntegrationStatus::Conflict => Some("This integration could not be associated."),
         _ => None,
     }
 }
@@ -388,7 +388,7 @@ pub fn view_model(
             _ => gone_model(&identity, vietnamese),
         },
         Phase::TaskGone { .. } => gone_model(&identity, vietnamese),
-        Phase::HandoffClosed { message } => closed_model(&identity, message, vietnamese),
+        Phase::IntegrationClosed { message } => closed_model(&identity, message, vietnamese),
         Phase::Waiting { materialize_error } => {
             waiting_model(&identity, materialize_error, vietnamese)
         }
@@ -397,7 +397,7 @@ pub fn view_model(
 
 /// A1: the manual book's projection, through the same model builders as the
 /// browser window. A task id is the whole identity, so there is no waiting or
-/// handoff-closed phase: the task is either in the snapshot or no longer in
+/// integration-closed phase: the task is either in the snapshot or no longer in
 /// the list. A mismatched id renders gone rather than another task's data.
 pub fn manual_view_model(
     task_id: u64,
@@ -731,7 +731,7 @@ pub fn clamp_origin(
     y: i32,
     width: i32,
     height: i32,
-    work: crate::handoff_dialog::PxRect,
+    work: crate::integration_dialog::PxRect,
 ) -> (i32, i32) {
     (
         clamp_axis(x, width, work.left, work.right),
@@ -751,7 +751,7 @@ fn clamp_axis(origin: i32, size: i32, start: i32, end: i32) -> i32 {
     origin.clamp(start, end.saturating_sub(size))
 }
 
-/// Center the first window in the handoff monitor's work area. Later
+/// Center the first window in the integration monitor's work area. Later
 /// windows step down-right by 24 logical pixels, then clamp into that
 /// same work area. One conversion, from the monitor scale.
 pub fn detail_placement(
@@ -811,11 +811,11 @@ mod tests {
 
     fn reply(
         tx: &str,
-        status: HandoffStatus,
+        status: IntegrationStatus,
         task_ref: Option<&str>,
         detail: Option<&str>,
-    ) -> HandoffReply {
-        HandoffReply {
+    ) -> IntegrationReply {
+        IntegrationReply {
             status,
             tx: tx.into(),
             state: None,
@@ -827,7 +827,7 @@ mod tests {
 
     fn open_download(book: &mut Book, caller: &str, tx: &str) -> u32 {
         book.request_open(
-            DetailSource::HandoffDownload,
+            DetailSource::IntegrationDownload,
             key(caller, tx),
             "report.pdf".into(),
             "https://example.test/report.pdf".into(),
@@ -837,15 +837,15 @@ mod tests {
     }
 
     #[test]
-    fn only_the_handoff_download_action_opens_a_window() {
+    fn only_the_integration_download_action_opens_a_window() {
         let mut book = Book::default();
         assert!(!opens_detail_window(DetailSource::ManualAdd));
-        assert!(!opens_detail_window(DetailSource::HandoffAddPaused));
+        assert!(!opens_detail_window(DetailSource::IntegrationAddPaused));
         assert!(!opens_detail_window(DetailSource::ListActivation));
-        assert!(opens_detail_window(DetailSource::HandoffDownload));
+        assert!(opens_detail_window(DetailSource::IntegrationDownload));
         for source in [
             DetailSource::ManualAdd,
-            DetailSource::HandoffAddPaused,
+            DetailSource::IntegrationAddPaused,
             DetailSource::ListActivation,
         ] {
             assert!(book
@@ -895,7 +895,7 @@ mod tests {
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-a"),
-                &reply("tx-b", HandoffStatus::Committed, Some("99"), None)
+                &reply("tx-b", IntegrationStatus::Committed, Some("99"), None)
             ),
             ApplyEffect::IgnoredMismatch
         );
@@ -906,7 +906,7 @@ mod tests {
                 &key("chrome", "tx-a"),
                 &reply(
                     "tx-a",
-                    HandoffStatus::RecoveryRequired,
+                    IntegrationStatus::RecoveryRequired,
                     Some("77"),
                     Some("commitment durable; association pending: disk full")
                 )
@@ -922,7 +922,7 @@ mod tests {
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-a"),
-                &reply("tx-a", HandoffStatus::Committed, Some("42"), None)
+                &reply("tx-a", IntegrationStatus::Committed, Some("42"), None)
             ),
             ApplyEffect::Bound
         );
@@ -931,14 +931,14 @@ mod tests {
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-a"),
-                &reply("tx-a", HandoffStatus::Committed, Some("42"), None)
+                &reply("tx-a", IntegrationStatus::Committed, Some("42"), None)
             ),
             ApplyEffect::Unchanged
         );
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-a"),
-                &reply("tx-a", HandoffStatus::Committed, Some("100"), None)
+                &reply("tx-a", IntegrationStatus::Committed, Some("100"), None)
             ),
             ApplyEffect::Unchanged
         );
@@ -947,7 +947,7 @@ mod tests {
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-a"),
-                &reply("tx-late", HandoffStatus::Committed, Some("5"), None)
+                &reply("tx-late", IntegrationStatus::Committed, Some("5"), None)
             ),
             ApplyEffect::IgnoredMismatch
         );
@@ -961,7 +961,7 @@ mod tests {
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-missing"),
-                &reply("tx-missing", HandoffStatus::Committed, Some("3"), None)
+                &reply("tx-missing", IntegrationStatus::Committed, Some("3"), None)
             ),
             ApplyEffect::IgnoredAbsent
         );
@@ -969,21 +969,21 @@ mod tests {
     }
 
     #[test]
-    fn discarded_and_failed_handoffs_offer_only_close() {
+    fn discarded_and_failed_integrations_offer_only_close() {
         let cases = [
-            (HandoffStatus::Discarded, "This handoff was discarded."),
+            (IntegrationStatus::Discarded, "This integration was discarded."),
             (
-                HandoffStatus::Aborted,
-                "This handoff failed before a download started.",
+                IntegrationStatus::Aborted,
+                "This integration failed before a download started.",
             ),
             (
-                HandoffStatus::Expired,
-                "This handoff expired before a download started.",
+                IntegrationStatus::Expired,
+                "This integration expired before a download started.",
             ),
-            (HandoffStatus::NotFound, "This handoff was not found."),
+            (IntegrationStatus::NotFound, "This integration was not found."),
             (
-                HandoffStatus::Conflict,
-                "This handoff could not be associated.",
+                IntegrationStatus::Conflict,
+                "This integration could not be associated.",
             ),
         ];
         for (index, (status, message)) in cases.into_iter().enumerate() {
@@ -992,7 +992,7 @@ mod tests {
             open_download(&mut book, "firefox", &tx);
             assert_eq!(
                 book.apply_reply(&key("firefox", &tx), &reply(&tx, status, Some("8"), None)),
-                ApplyEffect::HandoffClosed
+                ApplyEffect::IntegrationClosed
             );
             let slot = book.slot(&key("firefox", &tx)).unwrap();
             assert!(book.bound_id(&key("firefox", &tx)).is_none());
@@ -1014,7 +1014,7 @@ mod tests {
         assert_eq!(
             book.apply_reply(
                 &key("chrome", "tx-early"),
-                &reply("tx-early", HandoffStatus::Committed, Some("42"), None)
+                &reply("tx-early", IntegrationStatus::Committed, Some("42"), None)
             ),
             ApplyEffect::IgnoredClosed
         );
@@ -1022,7 +1022,7 @@ mod tests {
         assert!(book.open_slots().is_empty());
         assert!(book
             .request_open(
-                DetailSource::HandoffDownload,
+                DetailSource::IntegrationDownload,
                 key("chrome", "tx-early"),
                 "report.pdf".into(),
                 "https://example.test/report.pdf".into(),
@@ -1040,13 +1040,13 @@ mod tests {
         open_download(&mut book, "chrome", "tx-done");
         book.apply_reply(
             &key("chrome", "tx-done"),
-            &reply("tx-done", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-done", IntegrationStatus::Committed, Some("7"), None),
         );
         assert!(book.close(&key("chrome", "tx-done")));
         book.observe_present(&[7]);
         book.apply_reply(
             &key("chrome", "tx-done"),
-            &reply("tx-done", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-done", IntegrationStatus::Committed, Some("7"), None),
         );
         assert!(book.open_slots().is_empty());
         let slot = book.slot(&key("chrome", "tx-done")).unwrap();
@@ -1064,7 +1064,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-gone");
         book.apply_reply(
             &key("chrome", "tx-gone"),
-            &reply("tx-gone", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-gone", IntegrationStatus::Committed, Some("7"), None),
         );
         let mut other = snap(8, TaskState::Downloading, Some(0.5), true, true);
         other.filename = "other.bin".into();
@@ -1098,7 +1098,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-act");
         book.apply_reply(
             &key("chrome", "tx-act"),
-            &reply("tx-act", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-act", IntegrationStatus::Committed, Some("7"), None),
         );
         let slot = book.slot(&key("chrome", "tx-act")).unwrap();
         let failed = snap(7, TaskState::Failed, Some(0.4), true, false);
@@ -1142,7 +1142,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-matrix");
         book.apply_reply(
             &key("chrome", "tx-matrix"),
-            &reply("tx-matrix", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-matrix", IntegrationStatus::Committed, Some("7"), None),
         );
         let slot = book.slot(&key("chrome", "tx-matrix")).unwrap();
         let cases = [
@@ -1215,7 +1215,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-openfile");
         book.apply_reply(
             &key("chrome", "tx-openfile"),
-            &reply("tx-openfile", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-openfile", IntegrationStatus::Committed, Some("7"), None),
         );
         let slot = book.slot(&key("chrome", "tx-openfile")).unwrap();
 
@@ -1316,7 +1316,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-pause");
         book.apply_reply(
             &key("chrome", "tx-pause"),
-            &reply("tx-pause", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-pause", IntegrationStatus::Committed, Some("7"), None),
         );
         let slot = book.slot(&key("chrome", "tx-pause")).unwrap();
         let downloading = snap(7, TaskState::Downloading, Some(0.4), true, true);
@@ -1349,7 +1349,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-bounce");
         book.apply_reply(
             &key("chrome", "tx-bounce"),
-            &reply("tx-bounce", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-bounce", IntegrationStatus::Committed, Some("7"), None),
         );
         let slot = book.slot(&key("chrome", "tx-bounce")).unwrap();
         let downloading = snap(7, TaskState::Downloading, Some(0.4), true, true);
@@ -1402,7 +1402,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-range");
         book.apply_reply(
             &key("chrome", "tx-range"),
-            &reply("tx-range", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-range", IntegrationStatus::Committed, Some("7"), None),
         );
         let slot = book.slot(&key("chrome", "tx-range")).unwrap();
         let unknown = view_model(
@@ -1440,7 +1440,7 @@ mod tests {
         open_download(&mut book, "chrome", "tx-name");
         book.apply_reply(
             &key("chrome", "tx-name"),
-            &reply("tx-name", HandoffStatus::Committed, Some("7"), None),
+            &reply("tx-name", IntegrationStatus::Committed, Some("7"), None),
         );
         let mut snapshot = snap(7, TaskState::Downloading, Some(0.5), true, true);
         snapshot.filename = "report (1).pdf".into();
@@ -1465,7 +1465,7 @@ mod tests {
     #[test]
     fn cascade_is_24_logical_pixels_down_right_and_clamped() {
         let monitor = MonitorSnap {
-            work: crate::handoff_dialog::PxRect {
+            work: crate::integration_dialog::PxRect {
                 left: 0,
                 top: 0,
                 right: 1920,
@@ -1488,7 +1488,7 @@ mod tests {
         assert_eq!(first.inner_height, 292);
 
         let tight = MonitorSnap {
-            work: crate::handoff_dialog::PxRect {
+            work: crate::integration_dialog::PxRect {
                 left: 10,
                 top: 20,
                 right: 810,
@@ -1523,11 +1523,11 @@ mod tests {
             "Unknown",
             "unknown",
             RESUME_HELP,
-            "This handoff was discarded.",
-            "This handoff failed before a download started.",
-            "This handoff expired before a download started.",
-            "This handoff was not found.",
-            "This handoff could not be associated.",
+            "This integration was discarded.",
+            "This integration failed before a download started.",
+            "This integration expired before a download started.",
+            "This integration was not found.",
+            "This integration could not be associated.",
             "Close",
             "This action is no longer available.",
             "Total size",

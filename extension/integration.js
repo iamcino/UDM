@@ -2,8 +2,8 @@
 /*
  * Universal Download Manager - shared logic for the browser extension (G4).
  *
- * Implements the extension side of the browser-handoff contract over
- * the wire settled in the G5 design handoff: JSON objects {v: 1, op,
+ * Implements the extension side of the browser-integration contract over
+ * the wire settled in the G5 design integration: JSON objects {v: 1, op,
  * tx, ...} exchanged with the udm-host native messaging host, which
  * bridges to the coordinator in the UDM app.
  *
@@ -20,7 +20,7 @@
  *  - the browser download is cancelled FIRST (0.2.3): with "ask where
  *    to save" on, Chrome parks a new download behind its Save As
  *    prompt and no other browser effect lands until the user dismisses
- *    it - the old first step (pause) stalled there, and the handoff
+ *    it - the old first step (pause) stalled there, and the integration
  *    only completed after the user cancelled the prompt by hand
  *    (field case 2026-11-17). Cancelling a prompt-parked download
  *    dismisses the prompt. The freeze's no-loss property is kept by
@@ -41,7 +41,7 @@
  *    stands untouched and prepare is never sent;
  *  - recovery-required means the commitment is durable but the task
  *    association is still pending. Keep the record, poll about every
- *    5 s, surface it on the existing handoff log, and never re-issue.
+ *    5 s, surface it on the existing integration log, and never re-issue.
  *    query of an expired record (or recovery-required whose state is
  *    expired) is the expired outcome.
  */
@@ -52,8 +52,8 @@ const RECOVERY_POLL_MS = 5000;
 
 /** Host names registered by `udm-host --register` (one per browser). */
 const HOST_NAMES = {
-  chrome: "pw.cino.udm.handoff.chrome",
-  firefox: "pw.cino.udm.handoff.firefox",
+  chrome: "pw.cino.udm.integration.chrome",
+  firefox: "pw.cino.udm.integration.firefox",
 };
 
 /** A UUID transaction id (opaque to everyone but us). */
@@ -71,7 +71,7 @@ function newTransactionId() {
 }
 
 /**
- * Decide whether a browser download is eligible for handoff.
+ * Decide whether a browser download is eligible for integration.
  * `item` is a chrome.downloads.DownloadItem-shaped object; `settings`
  * is {enabled, exclusions: [string]}. An exclusion matches when it is a
  * substring of the URL, or matches the URL's host exactly, or is a
@@ -134,13 +134,13 @@ function buildIntent(item) {
  * `hooks.onDisconnect` fires when the live port drops so the wiring
  * layer can resume pending records on the next connection.
  */
-function createHandoffClient(portFactory, hooks) {
+function createIntegrationClient(portFactory, hooks) {
   let port = null;
   let pending = null; // {resolve} of the one outstanding request
   const queue = [];
   const onDisconnect = hooks && typeof hooks.onDisconnect === "function" ? hooks.onDisconnect : null;
   // The extension's own manifest version, injected by the wiring layer
-  // (handoff.js stays environment-free). Reported on every request so the
+  // (integration.js stays environment-free). Reported on every request so the
   // app can detect a stale extension after an update; absent on the shipped
   // 0.5.1 build, which the app reads as "older than the reporting build".
   const extVersion =
@@ -214,7 +214,7 @@ function createHandoffClient(portFactory, hooks) {
     prepare(tx, intent, attestation) {
       const message = { v: WIRE_VERSION, op: "prepare", tx, intent };
       // Top-level boolean: the prepare-time attestation the coordinator
-      // stores as CancelledForHandoff. Omitted unless this transaction's
+      // stores as CancelledForIntegration. Omitted unless this transaction's
       // cancel and erase have both been confirmed.
       if (attestation && attestation.browser_cancelled === true) {
         message.browser_cancelled = true;
@@ -283,7 +283,7 @@ function taskRefOf(reply) {
 }
 
 /**
- * The per-download handoff state machine, with every browser and storage
+ * The per-download integration state machine, with every browser and storage
  * effect injected through `fx` so tests can drive it:
  *   fx.cancel(id) -> Promise<bool>
  *     (resolves true only when the browser confirms the download is
@@ -302,7 +302,7 @@ function taskRefOf(reply) {
  * Returns the terminal outcome string, or "pending" when the port dropped
  * and the same record must be resumed later.
  */
-function createHandoffFlow(client, fx, options) {
+function createIntegrationFlow(client, fx, options) {
   const opts = options || {};
   const pollMs = opts.pollMs ?? POLL_MS;
   const recoveryPollMs = opts.recoveryPollMs ?? RECOVERY_POLL_MS;
@@ -516,7 +516,7 @@ function createHandoffFlow(client, fx, options) {
             : stage;
     // The journal entry is already terminal. Write it again before clear
     // when the popup row is a no-op, so a crash still cannot bring a
-    // settled success back as a fresh pending handoff.
+    // settled success back as a fresh pending integration.
     if (isSuccessLogStatus(popup)) {
       await persist(
         pendingRecord(tx, intent, stage, {
@@ -618,7 +618,7 @@ function createHandoffFlow(client, fx, options) {
     }
   }
 
-  async function handoff(item) {
+  async function integration(item) {
     const tx = newTransactionId();
     const intent = buildIntent(item);
     return guarded(tx, () => drive(tx, intent, "recorded", item.id, { fresh: true }));
@@ -637,7 +637,7 @@ function createHandoffFlow(client, fx, options) {
     );
   }
 
-  return { handoff, resume };
+  return { integration, resume };
 }
 
 /** Popup success history. Every other stored status is attention. */
@@ -646,12 +646,12 @@ function isSuccessLogStatus(status) {
 }
 
 /**
- * Remove handed-off entries from a `udmHandoffLog` array. Non-success
+ * Remove handed-off entries from a `udmIntegrationLog` array. Non-success
  * entries are the same objects, in the same order. A non-array is not a
  * log this migration understands: return null so the caller leaves the
  * stored key alone instead of deleting or replacing it.
  */
-function migrateHandoffLog(log) {
+function migrateIntegrationLog(log) {
   if (!Array.isArray(log)) return null;
   return log.filter((entry) => !entry || typeof entry !== "object" || !isSuccessLogStatus(entry.status));
 }
@@ -728,7 +728,7 @@ function attentionRank(status) {
  * argument and does not clear the journal.
  */
 function projectPopupItems(pendingRecords, log) {
-  const cleaned = migrateHandoffLog(log) || [];
+  const cleaned = migrateIntegrationLog(log) || [];
   const logByTx = new Map();
   for (const entry of cleaned) {
     if (!entry || typeof entry !== "object" || typeof entry.tx !== "string") continue;
@@ -756,7 +756,7 @@ function projectPopupItems(pendingRecords, log) {
   return rows;
 }
 
-const handoffApi = {
+const integrationApi = {
   WIRE_VERSION,
   HOST_NAMES,
   POLL_MS,
@@ -764,12 +764,12 @@ const handoffApi = {
   newTransactionId,
   isEligible,
   buildIntent,
-  createHandoffClient,
-  createHandoffFlow,
+  createIntegrationClient,
+  createIntegrationFlow,
   isSuccessLogStatus,
-  migrateHandoffLog,
+  migrateIntegrationLog,
   clearAttentionState,
   projectPopupItems,
 };
-if (typeof module !== "undefined" && module.exports) module.exports = handoffApi;
-if (typeof globalThis !== "undefined") globalThis.UdmHandoff = handoffApi;
+if (typeof module !== "undefined" && module.exports) module.exports = integrationApi;
+if (typeof globalThis !== "undefined") globalThis.UdmIntegration = integrationApi;

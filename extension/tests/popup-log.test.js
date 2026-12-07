@@ -1,7 +1,7 @@
 "use strict";
 /*
  * Popup projection for U7. The page is a view: pending rows come from
- * udmHandoffPending, attention rows from udmHandoffLog, and handed-off
+ * udmIntegrationPending, attention rows from udmIntegrationLog, and handed-off
  * history is removed from that log without writing the other keys.
  * Run:  node extension/tests/popup-log.test.js
  */
@@ -89,7 +89,7 @@ function loadPopup(store, language) {
     clearTimeout,
   });
   ctx.chrome = api;
-  for (const file of ["strings.js", "handoff.js", "popup.js"]) {
+  for (const file of ["strings.js", "integration.js", "popup.js"]) {
     vm.runInContext(read(file), ctx, { filename: file });
   }
   return { ctx, els, sets };
@@ -99,7 +99,7 @@ function loadPopup(store, language) {
   await test("popup shows pending and recovery-required and drops success history", async () => {
     const store = {
       udmSettings: { enabled: true, exclusions: ["*.example.com"] },
-      udmHandoffPending: {
+      udmIntegrationPending: {
         "tx-live": {
           tx: "tx-live",
           stage: "prepared",
@@ -111,7 +111,7 @@ function loadPopup(store, language) {
           intent: { filename_hint: "wait.bin", url: "https://example.com/wait.bin" },
         },
       },
-      udmHandoffLog: [
+      udmIntegrationLog: [
         { tx: "ok", name: "ok.pdf", status: "handed-off", task_ref: "4", at: 1 },
         {
           tx: "k",
@@ -124,7 +124,7 @@ function loadPopup(store, language) {
         { tx: "tx-rec", name: "wait.bin", status: "recovery-required", at: 4 },
       ],
     };
-    const pendingBefore = JSON.parse(JSON.stringify(store.udmHandoffPending));
+    const pendingBefore = JSON.parse(JSON.stringify(store.udmIntegrationPending));
     const settingsBefore = JSON.parse(JSON.stringify(store.udmSettings));
     const { ctx, els, sets } = loadPopup(store, "en");
     for (let i = 0; i < 10 && els.log.children.length === 0; i++) await flush();
@@ -152,15 +152,15 @@ function loadPopup(store, language) {
 
     assert.deepStrictEqual(
       sets.map((s) => Object.keys(s)),
-      [["udmHandoffLog"]],
+      [["udmIntegrationLog"]],
     );
     assert.deepStrictEqual(
-      store.udmHandoffLog.map((e) => e.tx),
+      store.udmIntegrationLog.map((e) => e.tx),
       ["k", "bad", "tx-rec"],
     );
-    assert.strictEqual(store.udmHandoffLog[2].status, "recovery-required");
-    assert.strictEqual(store.udmHandoffLog[2].name, "wait.bin");
-    assert.deepStrictEqual(store.udmHandoffPending, pendingBefore);
+    assert.strictEqual(store.udmIntegrationLog[2].status, "recovery-required");
+    assert.strictEqual(store.udmIntegrationLog[2].name, "wait.bin");
+    assert.deepStrictEqual(store.udmIntegrationPending, pendingBefore);
     assert.deepStrictEqual(store.udmSettings, settingsBefore);
   });
 
@@ -174,14 +174,14 @@ function loadPopup(store, language) {
     assert.strictEqual(els.log.children.length, 0);
     assert.deepStrictEqual(sets, []);
     assert.strictEqual(els.enabled.checked, false);
-    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmHandoffLog"));
-    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmHandoffPending"));
+    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmIntegrationLog"));
+    assert.ok(!Object.prototype.hasOwnProperty.call(store, "udmIntegrationPending"));
   });
 
   await test("vietnamese popup uses the generic recovery wording", async () => {
     const store = {
       udmSettings: { enabled: true, exclusions: [] },
-      udmHandoffPending: {
+      udmIntegrationPending: {
         "tx-rec": {
           tx: "tx-rec",
           stage: "recovery-required",
@@ -202,7 +202,7 @@ function loadPopup(store, language) {
   await test("clear button empties the log and informational pending, keeps recovery", async () => {
     const store = {
       udmSettings: { enabled: true, exclusions: [] },
-      udmHandoffPending: {
+      udmIntegrationPending: {
         "tx-rec": {
           tx: "tx-rec",
           stage: "recovery-required",
@@ -219,7 +219,7 @@ function loadPopup(store, language) {
           intent: { url: "https://example.com/live.bin" },
         },
       },
-      udmHandoffLog: [
+      udmIntegrationLog: [
         { tx: "bad", name: "bad.pdf", status: "discarded", at: 3 },
         { tx: "exp", name: "exp.bin", status: "expired", at: 4 },
       ],
@@ -230,10 +230,10 @@ function loadPopup(store, language) {
     assert.strictEqual(els.clearLog.textContent, "Clear");
     await els.clearLog.listeners.click();
     for (let i = 0; i < 10; i++) await flush();
-    assert.deepStrictEqual(store.udmHandoffLog, []);
-    assert.ok(store.udmHandoffPending["tx-rec"], "recovery record survives clear");
-    assert.ok(store.udmHandoffPending["tx-live"], "in-flight record survives clear");
-    assert.ok(!store.udmHandoffPending["tx-kept"], "informational record cleared");
+    assert.deepStrictEqual(store.udmIntegrationLog, []);
+    assert.ok(store.udmIntegrationPending["tx-rec"], "recovery record survives clear");
+    assert.ok(store.udmIntegrationPending["tx-live"], "in-flight record survives clear");
+    assert.ok(!store.udmIntegrationPending["tx-kept"], "informational record cleared");
     const names = els.log.children.map((li) => li.children[0].textContent);
     assert.ok(!names.includes("bad.pdf"));
     assert.ok(!names.includes("exp.bin"));
@@ -242,7 +242,7 @@ function loadPopup(store, language) {
   await test("a newest-first log of 5 recovery rows is not rewritten shorter", async () => {
     const store = { udmSettings: { enabled: true, exclusions: [] } };
     const { ctx } = loadPopup(store, "en-US");
-    const migrate = vm.runInContext("globalThis.UdmHandoff.migrateHandoffLog", ctx);
+    const migrate = vm.runInContext("globalThis.UdmIntegration.migrateIntegrationLog", ctx);
     const log = [];
     for (let i = 0; i < 5; i++) {
       log.push({ tx: "t" + i, status: "recovery-required", at: 5 - i });

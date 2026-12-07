@@ -5,7 +5,7 @@
 //! Registration is per browser FAMILY (browser families Phase 1,
 //! Unit 2). For one family, registration writes:
 //!
-//! * the manifest JSON into `<data>/handoff/host-manifest-<family>.json`
+//! * the manifest JSON into `<data>/integration/host-manifest-<family>.json`
 //!   with exactly one allowed origin/extension - exactly one extension
 //!   can ever launch the host;
 //! * the HKCU Native Messaging host keys whose default value is that
@@ -15,7 +15,7 @@
 //!   each write verified by read-back;
 //! * the caller sidecar `udm-host.caller` next to the executable (this is
 //!   how the running host knows which browser launched it);
-//! * the caller into `<data>/handoff/callers.json`, the coordinator's
+//! * the caller into `<data>/integration/callers.json`, the coordinator's
 //!   allow-list source. The write side migrates the file to
 //!   `schema_version: 2` with canonical family tokens (`chromium:`,
 //!   `gecko:`); legacy brand tokens canonicalize on any write, and the
@@ -46,15 +46,15 @@ pub fn describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
     match browser {
         "chrome" => Some(BrowserSpec {
             browser: "chrome",
-            host_name: "pw.cino.udm.handoff.chrome",
-            registry_key: r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+            host_name: "pw.cino.udm.integration.chrome",
+            registry_key: r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
                 .to_string(),
             caller: format!("chrome:{ext_id}"),
         }),
         "firefox" => Some(BrowserSpec {
             browser: "firefox",
-            host_name: "pw.cino.udm.handoff.firefox",
-            registry_key: r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+            host_name: "pw.cino.udm.integration.firefox",
+            registry_key: r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
                 .to_string(),
             caller: format!("firefox:{ext_id}"),
         }),
@@ -68,7 +68,7 @@ pub fn describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
 pub fn manifest_json(spec: &BrowserSpec, ext_id: &str, exe_path: &str) -> Value {
     let mut manifest = json!({
         "name": spec.host_name,
-        "description": "UDM browser handoff host",
+        "description": "UDM browser integration host",
         "path": exe_path,
         "type": "stdio",
     });
@@ -185,15 +185,38 @@ pub fn callers_json(callers: &[String]) -> Value {
 }
 
 fn callers_path(paths: &Paths) -> std::path::PathBuf {
-    paths.root.join("handoff").join("callers.json")
+    usagi::integration::data_dir(paths).join("callers.json")
+}
+
+/// The pre-rename (legacy) registration for one browser, plan M2:
+/// registration writes the new key and deletes this one in the same
+/// pass; unregistration deletes both.
+pub fn legacy_describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
+    match browser {
+        "chrome" => Some(BrowserSpec {
+            browser: "chrome",
+            host_name: "pw.cino.udm.handoff.chrome",
+            registry_key: "Software\\Google\\Chrome\\NativeMessagingHosts\\pw.cino.udm.handoff.chrome"
+                .to_string(),
+            caller: format!("chrome:{ext_id}"),
+        }),
+        "firefox" => Some(BrowserSpec {
+            browser: "firefox",
+            host_name: "pw.cino.udm.handoff.firefox",
+            registry_key: "Software\\Mozilla\\NativeMessagingHosts\\pw.cino.udm.handoff.firefox"
+                .to_string(),
+            caller: format!("firefox:{ext_id}"),
+        }),
+        _ => None,
+    }
 }
 
 fn read_callers(paths: &Paths) -> Vec<String> {
-    usagi::handoff::read_callers(paths)
+    usagi::integration::read_callers(paths)
 }
 
 fn write_callers(paths: &Paths, callers: &[String]) -> std::io::Result<()> {
-    let dir = paths.root.join("handoff");
+    let dir = usagi::integration::data_dir(paths);
     std::fs::create_dir_all(&dir)?;
     let text = serde_json::to_string_pretty(&callers_json(callers))
         .map_err(std::io::Error::other)?;
@@ -234,6 +257,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
             return 1;
         }
     };
+    usagi::integration::migrate_data_dir(&paths);
     let exe = match std::env::current_exe() {
         Ok(e) => e,
         Err(e) => {
@@ -242,7 +266,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         }
     };
     let exe_str = exe.to_string_lossy().to_string();
-    let dir = paths.root.join("handoff");
+    let dir = usagi::integration::data_dir(&paths);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         eprintln!("UDM-host: cannot create {}: {e}", dir.display());
         return 1;
@@ -257,6 +281,11 @@ fn register(browser: &str, ext_id: &str) -> i32 {
     if let Err(e) = platform::set_host_keys(&spec, &manifest_path.to_string_lossy()) {
         eprintln!("UDM-host: registry write failed: {e}");
         return 1;
+    }
+    // M2: the same pass removes the legacy host key, so a browser
+    // never sees two UDM hosts. Absence is success.
+    if let Some(legacy) = legacy_describe(browser, ext_id) {
+        let _ = platform::delete_host_key(&legacy);
     }
     match sidecar_path() {
         Ok(sidecar) => {
@@ -298,6 +327,10 @@ fn unregister(browser: &str) -> i32 {
         eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
     }
+    // M2: unregistration removes the legacy key too.
+    if let Some(legacy) = legacy_describe(browser, "x") {
+        let _ = platform::delete_host_key(&legacy);
+    }
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);
         let callers: Vec<String> = read_callers(&paths)
@@ -319,7 +352,7 @@ fn unregister(browser: &str) -> i32 {
             }
         }
     }
-    println!("unregistered the {} handoff host", spec.family);
+    println!("unregistered the {} integration host", spec.family);
     0
 }
 

@@ -3163,7 +3163,7 @@ mod tests {
             ("udm-host.exe", b"MZ-new-host"),
             ("udm.portable", b"portable"),
             (firefox.as_str(), b"PK-firefox"),
-            ("extension/chrome/handoff.js", b"// handoff"),
+            ("extension/chrome/integration.js", b"// integration"),
             ("README.txt", b"readme"),
         ])
     }
@@ -3223,8 +3223,8 @@ mod tests {
             b"MZ-new-gui"
         );
         assert_eq!(
-            std::fs::read(staging.dir().join("extension/chrome/handoff.js")).unwrap(),
-            b"// handoff"
+            std::fs::read(staging.dir().join("extension/chrome/integration.js")).unwrap(),
+            b"// integration"
         );
         assert_eq!(
             std::fs::read(staging.dir().join("udm.portable")).unwrap(),
@@ -3277,7 +3277,7 @@ mod tests {
             ("udm.exe", b"MZ"),
             ("udm-cli.exe", b"MZ"),
             ("udm-host.exe", b"MZ"),
-            ("extension\\chrome\\handoff.js", b"x"),
+            ("extension\\chrome\\integration.js", b"x"),
         ]);
         let sums = sums_for(&zip, "9.9.9");
         assert_eq!(

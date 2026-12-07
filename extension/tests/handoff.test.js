@@ -1,12 +1,12 @@
 "use strict";
 /*
- * Unit tests for the Universal Download Manager extension logic (extension/handoff.js).
- * Run:  node extension/tests/handoff.test.js
+ * Unit tests for the Universal Download Manager extension logic (extension/integration.js).
+ * Run:  node extension/tests/integration.test.js
  * No dependencies beyond Node itself.
  */
 const assert = require("node:assert");
 const path = require("node:path");
-const H = require(path.join(__dirname, "..", "handoff.js"));
+const H = require(path.join(__dirname, "..", "integration.js"));
 
 let passed = 0;
 async function test(name, fn) {
@@ -90,7 +90,7 @@ function item(overrides) {
 
   await test("client serializes requests and matches replies in order", async () => {
     const port = fakePort();
-    const client = H.createHandoffClient(() => port);
+    const client = H.createIntegrationClient(() => port);
     const p1 = client.prepare("tx-1", { url: "https://a.b/f" });
     const p2 = client.query("tx-1");
     // Only the first request is on the wire so far.
@@ -107,10 +107,10 @@ function item(overrides) {
   });
 
   await test("client resolves unavailable when the host cannot start or drops", async () => {
-    const none = H.createHandoffClient(() => null);
+    const none = H.createIntegrationClient(() => null);
     assert.strictEqual((await none.query("tx")).status, "unavailable");
     const port = fakePort();
-    const client = H.createHandoffClient(() => port);
+    const client = H.createIntegrationClient(() => port);
     const p = client.commit("tx-9");
     port._disconnect();
     assert.strictEqual((await p).status, "unavailable");
@@ -118,7 +118,7 @@ function item(overrides) {
 
   await test("client puts browser_cancelled on prepare only when attested", async () => {
     const port = fakePort();
-    const client = H.createHandoffClient(() => port);
+    const client = H.createIntegrationClient(() => port);
     const attested = client.prepare("tx-1", { url: "https://a.b/f" }, { browser_cancelled: true });
     assert.strictEqual(port.sent[0].op, "prepare");
     assert.strictEqual(port.sent[0].browser_cancelled, true);
@@ -130,7 +130,7 @@ function item(overrides) {
     await plain;
   });
 
-  // ---- handoff flow ---------------------------------------------------
+  // ---- integration flow ---------------------------------------------------
   function fakeFx(behavior) {
     const calls = [];
     const pending = new Map();
@@ -208,7 +208,7 @@ function item(overrides) {
       prepare: { status: "prepared" },
       query: { status: "committed", task_ref: "1001" },
     });
-    await H.createHandoffFlow(client, fx).handoff(item());
+    await H.createIntegrationFlow(client, fx).integration(item());
     const recorded = persistBefore(fx.calls, "recorded");
     const cancelAt = fx.calls.findIndex((c) => c[0] === "cancel");
     assert.ok(recorded, "a recorded-stage pending record must exist");
@@ -230,7 +230,7 @@ function item(overrides) {
       prepare: { status: "prepared" },
       query: { status: "committed", task_ref: "1001" },
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "handed-off");
     const prep = client.sent.find((s) => s.op === "prepare");
     assert.strictEqual(prep.browser_cancelled, true);
@@ -244,7 +244,7 @@ function item(overrides) {
 
     const refused = fakeFx({ cancel: false });
     const refusedClient = fakeClient({ prepare: { status: "prepared" } });
-    const kept = await H.createHandoffFlow(refusedClient, refused).handoff(item());
+    const kept = await H.createIntegrationFlow(refusedClient, refused).integration(item());
     assert.strictEqual(kept, "kept-by-browser");
     assert.deepStrictEqual(refusedClient.calls, []);
     assert.ok(persistBefore(refused.calls, "recorded"));
@@ -257,7 +257,7 @@ function item(overrides) {
       prepare: { status: "prepared" },
       query: [{ status: "prepared" }, reply],
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, expected);
     assert.ok(fx.calls.some((c) => c[0] === "sleep" && c[1] === H.POLL_MS));
     const outcomeAt = fx.calls.findIndex((c) => c[0] === "persist" && c[1] === status);
@@ -303,7 +303,7 @@ function item(overrides) {
         { status: "committed", task_ref: "9" },
       ],
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "handed-off");
     const sleeps = fx.calls.filter((c) => c[0] === "sleep");
     assert.deepStrictEqual(
@@ -325,7 +325,7 @@ function item(overrides) {
       prepare: { status: "unavailable" },
       query: [{ status: "prepared" }, { status: "discarded" }],
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "discarded");
     const tx = persistBefore(fx.calls, "recorded")[2];
     assert.ok(client.sent.filter((s) => s.op === "query").every((s) => s.tx === tx));
@@ -339,7 +339,7 @@ function item(overrides) {
       prepare: { status: "conflict" },
       query: { status: "not-found" },
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "recovery-required");
     assert.ok(!fx.calls.some((c) => c[0] === "download"));
     assert.strictEqual(fx.pending.size, 0);
@@ -351,7 +351,7 @@ function item(overrides) {
       prepare: { status: "unavailable" },
       query: { status: "unavailable" },
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "kept-by-browser");
     assert.ok(client.calls.includes("prepare"));
     assert.ok(client.calls.includes("query"));
@@ -368,7 +368,7 @@ function item(overrides) {
   await test("flow: unconfirmed cancel never prepares and loses nothing", async () => {
     const fx = fakeFx({ cancel: false });
     const client = fakeClient({ prepare: { status: "prepared" }, query: { status: "prepared" } });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "kept-by-browser");
     // The browser copy stands (it completed or refused the cancel):
     // prepare is never sent and no re-issue happens.
@@ -388,7 +388,7 @@ function item(overrides) {
       prepare: { status: "unavailable" },
       query: { status: "unavailable" },
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "kept-by-browser");
     assert.ok(
       fx.calls.some(
@@ -406,7 +406,7 @@ function item(overrides) {
       prepare: { status: "prepared" },
     });
     const intent = H.buildIntent(item());
-    const out = await H.createHandoffFlow(client, fx).resume({
+    const out = await H.createIntegrationFlow(client, fx).resume({
       tx: "tx-same",
       stage: "prepared",
       intent,
@@ -437,7 +437,7 @@ function item(overrides) {
       query: [{ status: "not-found" }, { status: "committed", task_ref: "3" }],
       prepare: { status: "prepared" },
     });
-    const out = await H.createHandoffFlow(client, fx).resume({
+    const out = await H.createIntegrationFlow(client, fx).resume({
       tx: "tx-c",
       stage: "cancelled",
       intent: H.buildIntent(item()),
@@ -464,7 +464,7 @@ function item(overrides) {
       prepare: { status: "prepared" },
       query: { status: "committed", task_ref: "1001" },
     });
-    const out = await H.createHandoffFlow(client, fx).handoff(item());
+    const out = await H.createIntegrationFlow(client, fx).integration(item());
     assert.strictEqual(out, "handed-off");
     assert.deepStrictEqual(stagesAtClear, ["committed"]);
     assert.ok(!fx.calls.some((c) => c[0] === "record"));
@@ -484,7 +484,7 @@ function item(overrides) {
       return origClear(tx);
     };
     const client = fakeClient({ query: { status: "committed", task_ref: "77" } });
-    const out = await H.createHandoffFlow(client, fx).resume({
+    const out = await H.createIntegrationFlow(client, fx).resume({
       tx: "tx-done",
       stage: "committed",
       task_ref: "77",
@@ -507,7 +507,7 @@ function item(overrides) {
       return origClear(tx);
     };
     const client = fakeClient({ query: { status: "not-found" } });
-    const out = await H.createHandoffFlow(client, fx).resume({
+    const out = await H.createIntegrationFlow(client, fx).resume({
       tx: "tx-done",
       stage: "committed",
       task_ref: "77",
@@ -529,7 +529,7 @@ function item(overrides) {
       task_ref: "77",
     });
     const client = fakeClient({ query: { status: "unavailable" } });
-    const out = await H.createHandoffFlow(client, fx).resume({
+    const out = await H.createIntegrationFlow(client, fx).resume({
       tx: "tx-done",
       stage: "committed",
       task_ref: "77",
@@ -547,7 +547,7 @@ function item(overrides) {
     const kept = { tx: "k1", name: "kept.bin", status: "kept-by-browser", at: 4, extra: "keep-me" };
     const discarded = { tx: "d1", name: "no.pdf", status: "discarded", at: 5 };
     const log = [success, error, pendingNote, kept, discarded];
-    const out = H.migrateHandoffLog(log);
+    const out = H.migrateIntegrationLog(log);
     assert.strictEqual(out[0], error);
     assert.strictEqual(out[1], pendingNote);
     assert.strictEqual(out[2], kept);
@@ -555,11 +555,11 @@ function item(overrides) {
     assert.strictEqual(kept.extra, "keep-me");
     assert.strictEqual(log.length, 5);
     assert.strictEqual(log[0], success);
-    assert.strictEqual(H.migrateHandoffLog(undefined), null);
-    assert.strictEqual(H.migrateHandoffLog({}), null);
-    assert.deepStrictEqual(H.migrateHandoffLog([]), []);
+    assert.strictEqual(H.migrateIntegrationLog(undefined), null);
+    assert.strictEqual(H.migrateIntegrationLog({}), null);
+    assert.deepStrictEqual(H.migrateIntegrationLog([]), []);
     assert.deepStrictEqual(
-      H.migrateHandoffLog([{ tx: "only", status: "handed-off" }]).map((e) => e.tx),
+      H.migrateIntegrationLog([{ tx: "only", status: "handed-off" }]).map((e) => e.tx),
       [],
     );
   });

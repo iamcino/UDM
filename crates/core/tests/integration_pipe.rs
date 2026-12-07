@@ -9,11 +9,11 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use usagi::error::Result;
-use usagi::handoff::{
-    Coordinator, CoordinatorConfig, EnginePort, HandoffClock, HandoffIntent, MemoryStore,
+use usagi::integration::{
+    Coordinator, CoordinatorConfig, EnginePort, IntegrationClock, IntegrationIntent, MemoryStore,
     UserDecision,
 };
-use usagi::handoff_pipe::{pipe_name, serve, PipeClient};
+use usagi::integration_pipe::{pipe_name, serve, PipeClient};
 
 const ALICE: &str = "chrome:alice-ext";
 const BOB: &str = "firefox:bob-ext";
@@ -26,9 +26,9 @@ struct FakeEngine {
 }
 
 impl EnginePort for FakeEngine {
-    fn add_handoff_task(
+    fn add_integration_task(
         &self,
-        _intent: &HandoffIntent,
+        _intent: &IntegrationIntent,
         tx: &str,
         _decision: Option<&UserDecision>,
     ) -> Result<u64> {
@@ -39,7 +39,7 @@ impl EnginePort for FakeEngine {
         Ok(id)
     }
 
-    fn find_handoff_task(&self, tx: &str) -> Result<Option<u64>> {
+    fn find_integration_task(&self, tx: &str) -> Result<Option<u64>> {
         Ok(self
             .tasks
             .lock()
@@ -51,7 +51,7 @@ impl EnginePort for FakeEngine {
 }
 
 struct FixedClock;
-impl HandoffClock for FixedClock {
+impl IntegrationClock for FixedClock {
     fn now_ms(&self) -> i64 {
         1_700_000_000_000
     }
@@ -221,13 +221,13 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
         entries
             .iter()
             .any(|entry| entry["tx"] == "tx-live" && entry["expired"] == false),
-        "a still-prepared handoff is visible: {entries:?}"
+        "a still-prepared integration is visible: {entries:?}"
     );
     assert!(
         entries
             .iter()
             .all(|entry| entry["tx"] != "tx-decided" && entry["tx"] != "tx-discard"),
-        "committed and discarded handoffs are not discovery rows"
+        "committed and discarded integrations are not discovery rows"
     );
     drop(alice2);
 

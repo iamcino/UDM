@@ -14,7 +14,7 @@ use std::io::Write;
 use std::process::{Child, Command, Stdio};
 
 use serde_json::{json, Value};
-use usagi::handoff_pipe::{read_frame, write_frame};
+use usagi::integration_pipe::{read_frame, write_frame};
 
 const BIN: &str = env!("CARGO_BIN_EXE_UDM-host");
 
@@ -49,15 +49,15 @@ fn roundtrip(child: &mut Child) -> Value {
 }
 
 fn host_log(data_dir: &std::path::Path) -> String {
-    std::fs::read_to_string(data_dir.join("handoff").join("host.log")).unwrap_or_default()
+    std::fs::read_to_string(data_dir.join("integration").join("host.log")).unwrap_or_default()
 }
 
 fn write_chrome_manifest(data_dir: &std::path::Path, ext_id: &str) {
-    let dir = data_dir.join("handoff");
+    let dir = data_dir.join("integration");
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = json!({
-        "name": "pw.cino.udm.handoff.chrome",
-        "description": "UDM browser handoff host",
+        "name": "pw.cino.udm.integration.chrome",
+        "description": "UDM browser integration host",
         "path": "udm-host",
         "type": "stdio",
         "allowed_origins": [format!("chrome-extension://{ext_id}/")],
@@ -70,11 +70,11 @@ fn write_chrome_manifest(data_dir: &std::path::Path, ext_id: &str) {
 }
 
 fn write_firefox_manifest(data_dir: &std::path::Path, ext_id: &str) {
-    let dir = data_dir.join("handoff");
+    let dir = data_dir.join("integration");
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = json!({
-        "name": "pw.cino.udm.handoff.firefox",
-        "description": "UDM browser handoff host",
+        "name": "pw.cino.udm.integration.firefox",
+        "description": "UDM browser integration host",
         "path": "udm-host",
         "type": "stdio",
         "allowed_extensions": [ext_id],
@@ -124,8 +124,8 @@ fn firefox_launch_shape_enters_bridge() {
     let mut child = spawn(
         dir.path(),
         &[
-            r"C:\udm\handoff\host-manifest-firefox.json",
-            "udm-handoff@cino.pw",
+            r"C:\udm\integration\host-manifest-firefox.json",
+            "udm-integration@cino.pw",
         ],
     );
     let reply = roundtrip(&mut child);
@@ -165,8 +165,8 @@ fn registered_chrome_identity_passes_validation() {
 fn chrome_launch_is_not_relabelled_by_a_firefox_registration() {
     let dir = tempfile::tempdir().unwrap();
     // Only Firefox is registered (the old single-sidecar world would
-    // have paired this Chrome launch as firefox:udm-handoff@cino.pw).
-    write_firefox_manifest(dir.path(), "udm-handoff@cino.pw");
+    // have paired this Chrome launch as firefox:udm-integration@cino.pw).
+    write_firefox_manifest(dir.path(), "udm-integration@cino.pw");
     let mut child = spawn(dir.path(), &["chrome-extension://abc123/"]);
     let reply = roundtrip(&mut child);
     assert_eq!(reply["status"], "unavailable");

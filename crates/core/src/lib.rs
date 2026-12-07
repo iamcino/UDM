@@ -15,7 +15,7 @@
 //! - Saved bytes need a valid local checkpoint and a matching representation
 //!   binding for reuse. Weak ETags and Last-Modified alone are insufficient.
 //! - [`Engine`] owns its task store. A GUI and CLI cannot independently open
-//!   the same database while it is locked. Browser handoff uses the separate
+//!   the same database while it is locked. Browser integration uses the separate
 //!   local coordinator/pipe boundary and persisted task transaction markers.
 //! - No telemetry, remote crash reporting, or metric export is implemented.
 //!   [`updater`] checks the release hosts only when the update flow calls
@@ -40,8 +40,8 @@
 //! | [`category`] | Validated filename-suffix routing shared with previews. |
 //! | [`config`] | Persisted settings and supported key/value updates. |
 //! | [`hash`] | SHA-256/SHA-512/SHA-1/MD5/BLAKE3 verification. |
-//! | [`handoff`] | Durable browser ownership transactions and recovery entries. |
-//! | [`handoff_pipe`] | Framing, pairing and Windows per-user named-pipe transport. |
+//! | [`integration`] | Durable browser ownership transactions and recovery entries. |
+//! | [`integration_pipe`] | Framing, pairing and Windows per-user named-pipe transport. |
 //! | [`paths`] | Data and default download location discovery, including legacy fallbacks. |
 //! | [`updater`] | Update check via version.json on both hosts, per-file SHA-256 sidecar + Authenticode SPKI gate, rename swap. |
 //! | [`error`] | Shared errors. |
@@ -64,8 +64,8 @@ pub(crate) mod durability;
 pub mod engine;
 pub mod error;
 pub(crate) mod finalize;
-pub mod handoff;
-pub mod handoff_pipe;
+pub mod integration;
+pub mod integration_pipe;
 pub mod hash;
 pub mod net;
 pub mod paths;

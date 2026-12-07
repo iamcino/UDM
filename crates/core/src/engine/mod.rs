@@ -180,9 +180,9 @@ pub struct AddRequest {
     /// Add to the list without starting.
     pub start_paused: bool,
     pub note: String,
-    /// Browser-handoff transaction creating this task (G5); written
+    /// Browser-integration transaction creating this task (G5); written
     /// into the durable record in the same store write as the task.
-    pub handoff_tx: Option<String>,
+    pub integration_tx: Option<String>,
 }
 
 impl AddRequest {
@@ -196,7 +196,7 @@ impl AddRequest {
             transport_pref: None,
             start_paused: false,
             note: String::new(),
-            handoff_tx: None,
+            integration_tx: None,
         }
     }
 
@@ -235,8 +235,8 @@ impl AddRequest {
         self
     }
 
-    pub fn handoff_tx(mut self, tx: impl Into<String>) -> Self {
-        self.handoff_tx = Some(tx.into());
+    pub fn integration_tx(mut self, tx: impl Into<String>) -> Self {
+        self.integration_tx = Some(tx.into());
         self
     }
 }
@@ -866,7 +866,7 @@ impl SharedState {
 
     /// Called only after this range's writer has joined. The persistence mutex
     /// prevents a concurrent save from re-publishing its uncommitted cursor.
-    /// The DB receipt, never live progress, is the handoff source.
+    /// The DB receipt, never live progress, is the integration source.
     pub(super) fn reclaim_range(
         &self,
         cell: &TaskCell,
@@ -1806,13 +1806,13 @@ impl Engine {
         self.state.cell(id).map(|c| c.snapshot())
     }
 
-    /// The task created for a browser-handoff transaction, if any
+    /// The task created for a browser-integration transaction, if any
     /// (G5). Reads the durable store, not an in-memory cache: this is
-    /// the handoff coordinator's crash-recovery evidence. Removed-handoff
+    /// the integration coordinator's crash-recovery evidence. Removed-integration
     /// markers are consulted in the same authoritative lookup, and a store or
     /// decode failure is propagated instead of being treated as absence.
-    pub fn task_by_handoff(&self, tx: &str) -> Result<Option<u64>> {
-        self.store.handoff_task_id(tx)
+    pub fn task_by_integration(&self, tx: &str) -> Result<Option<u64>> {
+        self.store.integration_task_id(tx)
     }
 
     // ------------------------------------------------------------ mutations
@@ -1860,7 +1860,7 @@ impl Engine {
         record.expected_hash = request.expected_hash.clone();
         record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
-        record.handoff_tx = request.handoff_tx.clone();
+        record.integration_tx = request.integration_tx.clone();
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {
             TaskState::Paused
@@ -2436,7 +2436,7 @@ fn reap_auto_removals(state: &Arc<SharedState>) {
             continue;
         }
         let persistence = state.persistence.lock();
-        let (path, revision, eligible, pending_finalize, handoff_tx) = {
+        let (path, revision, eligible, pending_finalize, integration_tx) = {
             let record = cell.record.read();
             (
                 record.final_path(),
@@ -2446,7 +2446,7 @@ fn reap_auto_removals(state: &Arc<SharedState>) {
                     .finalization
                     .as_ref()
                     .is_some_and(crate::finalize::FinalizeIntent::pending),
-                record.handoff_tx.clone(),
+                record.integration_tx.clone(),
             )
         };
         if !eligible
@@ -2462,7 +2462,7 @@ fn reap_auto_removals(state: &Arc<SharedState>) {
         }
         match state
             .store
-            .delete_task_with_handoff_marker(id, handoff_tx.as_deref())
+            .delete_task_with_integration_marker(id, integration_tx.as_deref())
         {
             Ok(()) => {
                 // Record-only: release ownership by stored key/owner id, drop

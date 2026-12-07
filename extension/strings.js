@@ -27,7 +27,7 @@ const UDM_STRINGS = {
     status_kept: "Kept by browser",
     status_recovery: "Needs recovery in UDM",
     status_discarded: "Discarded — not downloaded",
-    status_expired: "Handoff expired",
+    status_expired: "Integration expired",
     status_aborted: "Aborted",
   },
   vi: {

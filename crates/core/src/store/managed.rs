@@ -944,7 +944,7 @@ mod tests {
         ColumnLayout, IntakePreferences, SegmentState, SortLayout, TaskState, UiPreferences,
     };
     use super::super::{
-        Settings, Store, TaskRecord, ALT_SVC, COUNTERS, HANDOFF_MARKERS, INTAKE_PREFERENCES_KEY,
+        Settings, Store, TaskRecord, ALT_SVC, COUNTERS, INTEGRATION_MARKERS, INTAKE_PREFERENCES_KEY,
         META, SCHEMA_KEY, SCHEMA_VERSION, SEGMENTS, SETTINGS_KEY, TASKS, TASK_ID_COUNTER,
         UI_PREFERENCES, UI_PREFERENCES_KEY,
     };
@@ -1107,7 +1107,7 @@ mod tests {
             out.push(("segments", rows));
         }
         {
-            let table = txn.open_table(HANDOFF_MARKERS).unwrap();
+            let table = txn.open_table(INTEGRATION_MARKERS).unwrap();
             let mut rows: Vec<_> = table
                 .iter()
                 .unwrap()
@@ -1120,7 +1120,7 @@ mod tests {
                 })
                 .collect();
             rows.sort();
-            out.push(("handoff", rows));
+            out.push(("integration", rows));
         }
         {
             let table = txn.open_table(COUNTERS).unwrap();
@@ -1232,7 +1232,7 @@ mod tests {
             "finalization": { "version": 1, "phase": "Prepared", "length": 99 },
             "progress_checkpoint": { "version": 1, "snapshot": "abc" },
             "representation_bound": { "coverage": "full" },
-            "handoff_tx": "tx-opaque"
+            "integration_tx": "tx-opaque"
         });
         let record = TaskRecord::new(
             1,
@@ -1260,7 +1260,7 @@ mod tests {
                 .unwrap();
             let mut counters = txn.open_table(COUNTERS).unwrap();
             counters.insert(TASK_ID_COUNTER, 2u64).unwrap();
-            let mut markers = txn.open_table(HANDOFF_MARKERS).unwrap();
+            let mut markers = txn.open_table(INTEGRATION_MARKERS).unwrap();
             markers.insert("tx-opaque", 2u64).unwrap();
             let mut alt = txn.open_table(ALT_SVC).unwrap();
             alt.insert("example.test:443", b"opaque-alt-svc".as_slice())
@@ -1832,11 +1832,11 @@ mod tests {
     fn both_deletion_paths_drop_managed_rows() {
         let (dir, store) = temp_store();
         plant_tasks(&store, dir.path());
-        // A fourth task is the handoff victim. put_task does not bump the
+        // A fourth task is the integration victim. put_task does not bump the
         // counter; give it an explicit id.
-        let mut handoff = task(4, dir.path());
-        handoff.handoff_tx = Some("tx-reaper".into());
-        store.put_task(&handoff).unwrap();
+        let mut integration = task(4, dir.path());
+        integration.integration_tx = Some("tx-reaper".into());
+        store.put_task(&integration).unwrap();
         let mut queues = sample_queues();
         queues.members.insert(
             4,
@@ -1907,19 +1907,19 @@ mod tests {
         }
 
         store
-            .delete_task_with_handoff_marker(4, Some("tx-reaper"))
+            .delete_task_with_integration_marker(4, Some("tx-reaper"))
             .unwrap();
         let loaded = store.load_managed().unwrap();
         assert!(!loaded.members.contains_key(&4));
         assert!(loaded.intents.get(&2).is_none());
         assert_eq!(loaded.high_water, 2);
         assert!(!loaded.speed.unwrap().file.contains_key(&4));
-        assert_eq!(store.handoff_task_id("tx-reaper").unwrap(), Some(4));
+        assert_eq!(store.integration_task_id("tx-reaper").unwrap(), Some(4));
         assert!(store.get_task(4).unwrap().is_none());
 
         // A conflicting marker aborts before any managed row moves.
         let mut other = task(5, dir.path());
-        other.handoff_tx = Some("tx-reaper".into());
+        other.integration_tx = Some("tx-reaper".into());
         store.put_task(&other).unwrap();
         let mut with_other = store.load_managed().unwrap().queues();
         with_other.members.insert(
@@ -1932,7 +1932,7 @@ mod tests {
         );
         store.save_managed(&with_other).unwrap();
         assert!(store
-            .delete_task_with_handoff_marker(5, Some("tx-reaper"))
+            .delete_task_with_integration_marker(5, Some("tx-reaper"))
             .is_err());
         assert!(store.get_task(5).unwrap().is_some());
         assert!(store.load_managed().unwrap().members.contains_key(&5));

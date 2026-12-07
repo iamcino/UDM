@@ -397,13 +397,13 @@ pub struct TaskRecord {
     #[serde(default)]
     pub logical_url_identity: bool,
 
-    /// Browser-handoff transaction that created this task (G5). Missing
+    /// Browser-integration transaction that created this task (G5). Missing
     /// on every row written before G5, which deserializes as none. The
     /// marker is written in the same durable `put_task` that creates
-    /// the task, so the handoff coordinator can recover the commit/task
+    /// the task, so the integration coordinator can recover the commit/task
     /// association after a crash (freeze section 5).
     #[serde(default)]
-    pub handoff_tx: Option<String>,
+    pub integration_tx: Option<String>,
 
     /// Transport that is currently/last delivering bytes.
     pub transport: Option<TransportKind>,
@@ -472,7 +472,7 @@ impl TaskRecord {
             representation_restarts: 0,
             representation_bound: None,
             logical_url_identity: true,
-            handoff_tx: None,
+            integration_tx: None,
             transport: None,
             transport_summary: TransportSummary::Unknown,
             transport_pref: TransportPref::Auto,

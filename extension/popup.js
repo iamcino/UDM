@@ -2,8 +2,8 @@
 const api = globalThis.browser || globalThis.chrome;
 const T = globalThis.UdmStrings.udmT();
 const SETTINGS_KEY = "udmSettings";
-const LOG_KEY = "udmHandoffLog";
-const PENDING_KEY = "udmHandoffPending";
+const LOG_KEY = "udmIntegrationLog";
+const PENDING_KEY = "udmIntegrationPending";
 
 document.getElementById("title").textContent = T.title;
 document.getElementById("enabledLabel").textContent = T.enabled;
@@ -39,11 +39,11 @@ function statusLabel(item) {
 // shared log. Success rows are removed from the log when this page loads;
 // the pending key and settings are not written here.
 async function attentionLog(stored) {
-  const migrated = globalThis.UdmHandoff.migrateHandoffLog(stored);
+  const migrated = globalThis.UdmIntegration.migrateIntegrationLog(stored);
   if (!Array.isArray(stored) || !migrated || migrated.length === stored.length) return migrated || [];
   const again = await api.storage.local.get(LOG_KEY);
   const latest = again[LOG_KEY];
-  const cleaned = Array.isArray(latest) ? globalThis.UdmHandoff.migrateHandoffLog(latest) : migrated;
+  const cleaned = Array.isArray(latest) ? globalThis.UdmIntegration.migrateIntegrationLog(latest) : migrated;
   if (Array.isArray(latest) && cleaned && cleaned.length !== latest.length) {
     await api.storage.local.set({ [LOG_KEY]: cleaned });
   }
@@ -67,7 +67,7 @@ async function load() {
   const s = got[SETTINGS_KEY] || {};
   enabledBox.checked = s.enabled !== false;
   const log = await attentionLog(got[LOG_KEY]);
-  const items = globalThis.UdmHandoff.projectPopupItems(got[PENDING_KEY], log);
+  const items = globalThis.UdmIntegration.projectPopupItems(got[PENDING_KEY], log);
   const ul = document.getElementById("log");
   ul.textContent = "";
   const none = document.getElementById("none");
@@ -99,7 +99,7 @@ enabledBox.addEventListener("change", async () => {
 
 document.getElementById("clearLog").addEventListener("click", async () => {
   const got = await api.storage.local.get([LOG_KEY, PENDING_KEY]);
-  const cleared = globalThis.UdmHandoff.clearAttentionState(got[PENDING_KEY], got[LOG_KEY]);
+  const cleared = globalThis.UdmIntegration.clearAttentionState(got[PENDING_KEY], got[LOG_KEY]);
   await api.storage.local.set({ [LOG_KEY]: cleared.log, [PENDING_KEY]: cleared.pending });
   await load();
 });

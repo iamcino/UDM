@@ -4,7 +4,7 @@
  * IIFE exposing only globalThis.UdmMenus: Firefox loads all background
  * scripts in one shared lexical scope, so no top-level names here.
  * A click resolves linkUrl || srcUrl || pageUrl and re-issues through
- * downloads.download; the existing onCreated handler owns the handoff
+ * downloads.download; the existing onCreated handler owns the integration
  * (no second listener here). Every contextMenus touch is feature-
  * detected so a browser or test fake without the surface is a no-op.
  */

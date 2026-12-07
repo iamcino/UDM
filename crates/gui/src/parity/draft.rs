@@ -1,7 +1,7 @@
 //! IDM-parity quick-add draft (A5). Pure model for the reviewed intake
 //! dialog: validation, filename suggestion, duplicate detection and the
 //! admission request builder. No Slint dependency so both GUI compile
-//! modes can unit-test it. GA3: `handoff_tx` is never set here — manual
+//! modes can unit-test it. GA3: `integration_tx` is never set here — manual
 //! intake is not a browser transaction. GA4: nothing in this module
 //! touches the network; the metadata preview lives in the session layer
 //! and uses `NetStack::probe` only.
@@ -252,9 +252,9 @@ mod tests {
         assert!(later.start_paused);
         let start = admission_request(&draft, false, false).unwrap();
         assert!(!start.start_paused);
-        // GA3: manual intake never carries a handoff transaction.
-        assert!(later.handoff_tx.is_none());
-        assert!(start.handoff_tx.is_none());
+        // GA3: manual intake never carries a integration transaction.
+        assert!(later.integration_tx.is_none());
+        assert!(start.integration_tx.is_none());
     }
 
     #[test]

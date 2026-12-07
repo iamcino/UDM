@@ -3,7 +3,7 @@
 //!
 //! Identity is a task id, held in [`crate::parity::detail_book::ManualBook`].
 //! This module never touches the browser association book, never forges a
-//! `(caller, tx)` pair and never queries the handoff coordinator. Rendering,
+//! `(caller, tx)` pair and never queries the integration coordinator. Rendering,
 //! placement, appearance and the restore-repaint pulse are the shared code the
 //! browser detail window already uses; only the bookkeeping is separate.
 //!
@@ -24,7 +24,7 @@ use crate::detail_assoc::{
     TransportRequest,
 };
 use crate::detail_window::{apply_model, folder_outcome, native_window_settled, RestorePulse};
-use crate::handoff_dialog::{
+use crate::integration_dialog::{
     appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
 };
 use crate::parity::detail_book::ManualBook;
@@ -80,7 +80,7 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
         focus_existing(g, task_id);
         return;
     }
-    let monitor = crate::handoff_dialog::presentation_target().1;
+    let monitor = crate::integration_dialog::presentation_target().1;
     let created = match crate::DetailWindow::new() {
         Ok(window) => window,
         Err(error) => {

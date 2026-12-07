@@ -3,7 +3,7 @@ name = "udm-host"
 version.workspace = true
 edition = "2021"
 license.workspace = true
-description = "udm browser handoff host (Native Messaging bridge to the coordinator pipe)"
+description = "udm browser integration host (Native Messaging bridge to the coordinator pipe)"
 publish = false
 
 [lib]

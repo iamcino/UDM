@@ -437,7 +437,7 @@ fn per_user_data_root() -> Result<PathBuf> {
 /// Resolve the installed-mode data directory under `base`, migrating a
 /// pre-rename `quget` directory in place when only the legacy one
 /// exists. The rename carries everything with it (database, update state,
-/// handoff journal), so nothing is stranded; if the rename fails - a locked
+/// integration journal), so nothing is stranded; if the rename fails - a locked
 /// file, a read-only volume - the legacy directory is used for this run and
 /// the migration is retried on the next start. On Windows the directory is
 /// `UDM` (0.5.0 caps branding); a lowercase `udm` store from an older

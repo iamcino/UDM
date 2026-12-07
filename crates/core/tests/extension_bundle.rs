@@ -3,7 +3,7 @@
 //! and the ready-to-install zip path follows the packaging layout
 //! (`extension/udm-extension-firefox-<version>.zip` at the install root).
 
-use usagi::handoff::{bundled_extension_version, bundled_firefox_zip};
+use usagi::integration::{bundled_extension_version, bundled_firefox_zip};
 
 fn fresh_dir(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(

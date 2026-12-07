@@ -7,9 +7,9 @@
 //!
 //! Closing hides to the tray by default; minimize-to-tray, start-minimized
 //! and start-with-Windows are separate opt-ins. Startup uses a disclosed
-//! per-user HKCU Run entry. The optional browser-handoff coordinator serves
+//! per-user HKCU Run entry. The optional browser-integration coordinator serves
 //! registered local callers and exposes pending associations as read-only
-//! Needs recovery rows, distinct from engine tasks. A prepared handoff
+//! Needs recovery rows, distinct from engine tasks. A prepared integration
 //! opens its own confirmation window.
 //!
 //! No telemetry, administrator rights or services are required or
@@ -40,8 +40,8 @@ mod detail_assoc;
 mod detail_manual;
 mod detail_window;
 mod drop_target;
-mod handoff_boot;
-mod handoff_dialog;
+mod integration_boot;
+mod integration_dialog;
 mod i18n;
 mod parity;
 #[cfg(test)]
@@ -143,7 +143,7 @@ fn main() {
         usagi::updater::finish_previous_update(layout);
     }
 
-    let handoff_paths = paths.clone();
+    let integration_paths = paths.clone();
     let engine = match EngineBuilder::new().paths(paths).build() {
         Ok(e) => Arc::new(e),
         Err(usagi::error::Error::DatabaseLocked(p)) => {
@@ -162,7 +162,7 @@ fn main() {
     };
 
     tracing::info!("engine ready");
-    let handoff = handoff_boot::start(&handoff_paths, engine.clone());
+    let integration = integration_boot::start(&integration_paths, engine.clone());
 
     let ui = match AppWindow::new() {
         Ok(ui) => ui,
@@ -209,7 +209,7 @@ fn main() {
     // the first UI says so (state::setup raises it as a toast).
     let notice = usagi::paths::take_heal_notice()
         .map(|heal| heal_notice_text(&heal, engine.settings().language == "vi"));
-    state::setup(&ui, eng, handoff, hidden, notice, layout, relaunch);
+    state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
 
     // The Run entry was just re-synced from current_exe(), which can
     // still report the pre-rename name. Repoint it at the caps path.

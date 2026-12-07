@@ -234,7 +234,7 @@ fn handoff_admission_reuses_the_dialog_probe() {
     );
 
     let id = engine
-        .add(AddRequest::new(server.url.clone()).handoff_tx("tx-economy"))
+        .add(AddRequest::new(server.url.clone()).integration_tx("tx-economy"))
         .unwrap();
     wait_until("task completed", Duration::from_secs(60), || {
         engine.task(id).unwrap().state == TaskState::Completed
@@ -268,7 +268,7 @@ fn handoff_retries_never_reprobe() {
     dialog_probe(&engine, &server.url);
 
     let id = engine
-        .add(AddRequest::new(server.url.clone()).handoff_tx("tx-retry"))
+        .add(AddRequest::new(server.url.clone()).integration_tx("tx-retry"))
         .unwrap();
     wait_until("task completed", Duration::from_secs(120), || {
         engine.task(id).unwrap().state == TaskState::Completed

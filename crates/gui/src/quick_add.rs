@@ -5,7 +5,7 @@
 //! the poll repaints but never moves or focuses; Start/Later with an
 //! existing task for the same URL opens the in-window duplicate review
 //! and nothing is admitted until the user answers; Later commits paused
-//! only (GA3 — no queue association in 0.4.0, `handoff_tx` never set);
+//! only (GA3 — no queue association in 0.4.0, `integration_tx` never set);
 //! Preview reads metadata through `NetStack::probe` and never payload
 //! (GA4); an admission failure keeps the window, the draft and the real
 //! error. Ids stay u64 in Rust and travel to Slint as decimal strings.
@@ -20,7 +20,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use usagi::util;
 
 use crate::detail_window::{native_window_settled, RestorePulse};
-use crate::handoff_dialog::{
+use crate::integration_dialog::{
     appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
 };
 use crate::parity::draft::{self, Draft, DuplicateDecision};
@@ -109,7 +109,7 @@ pub fn open(g: &Rc<Gui>) {
         focus_existing(g);
         return;
     }
-    let monitor = crate::handoff_dialog::presentation_target().1;
+    let monitor = crate::integration_dialog::presentation_target().1;
     let created = match crate::QuickAddWindow::new() {
         Ok(window) => window,
         Err(error) => {
@@ -409,7 +409,7 @@ fn paste_url(g: &Rc<Gui>) {
 }
 
 /// GA4: metadata preview. Explicit button, probe only, labeled result,
-/// honest unknown on failure. The thread pattern is the handoff probe's.
+/// honest unknown on failure. The thread pattern is the integration probe's.
 fn start_preview(g: &Rc<Gui>) {
     let url = g.quick_add.borrow().draft.url.trim().to_string();
     if let Err(error) = draft::validate_url(&url) {
