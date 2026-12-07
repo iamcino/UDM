@@ -1,4 +1,5 @@
-# Build and publish a UDM release on GitHub (hosted build); GitLab mirrors it.
+# Build and publish a UDM release on GitHub (hosted build). This is the primary release path;
+# GitLab is the mirror leg (SUP1843 mirror flip, Cino 2026-12-07).
 #
 # The build runs in the `release` Environment: the signing PFX lives there as
 # UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD and never reaches other jobs.
@@ -10,10 +11,11 @@
 # without publishing and uploads dist/ as the run artifact; it also accepts a plain main
 # commit instead of a tag (nothing built from an untagged commit can be published).
 #
-# Transition: the old mirror job (download the GitLab release, republish it here through
-# tools/release-github.ps1) stays as mirror-legacy, run only with legacy_mirror true, until
-# the first hosted release passes acceptance; it is removed in the change that flips GitLab
-# to mirror mode.
+# Mirror leg: after this workflow publishes, the manual GitLab `release` job on the v* tag
+# pipeline (.gitlab-ci.yml) runs tools/release-gitlab-mirror.ps1, which downloads this release,
+# verifies it (SHA256SUMS, Sigstore bundle under this workflow's identity, sidecar, pinned
+# signatures) and republishes the same binaries on GitLab. Nothing is built or signed twice.
+# The old GitLab-to-GitHub mirror job (mirror-legacy, tools/release-github.ps1) is removed.
 
 name: Release
 
@@ -27,10 +29,6 @@ on:
         description: "Build and package only; publish nothing"
         type: boolean
         default: false
-      legacy_mirror:
-        description: "Transition only: run the old GitLab-to-GitHub mirror job instead of the hosted build"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -40,7 +38,7 @@ permissions:
 jobs:
   build:
     name: Build, sign and publish the GitHub release
-    if: ${{ !github.event.repository.private && !inputs.legacy_mirror }}
+    if: ${{ !github.event.repository.private }}
     runs-on: windows-latest
     environment: release
     timeout-minutes: 90
@@ -115,35 +113,3 @@ jobs:
         with:
           name: udm-release-dry-run
           path: dist/
-
-  mirror-legacy:
-    name: Publish the GitLab release on GitHub (legacy mirror)
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
-    if: ${{ !github.event.repository.private && inputs.legacy_mirror }}
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-      - name: Install cosign (pinned)
-        # cosign v3.1.6, pinned by SHA256 (same pin as .gitlab-ci.yml and tools/sign-sums.ps1).
-        # Fails the job before the mirror step if the download or the hash check fails.
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $cosignSha = '0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf'
-          $cosignDir = Join-Path $env:RUNNER_TEMP 'cosign'
-          $cosign = Join-Path $cosignDir 'cosign.exe'
-          New-Item -ItemType Directory -Force $cosignDir | Out-Null
-          Invoke-WebRequest -UseBasicParsing 'https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-windows-amd64.exe' -OutFile $cosign
-          if ((Get-FileHash $cosign -Algorithm SHA256).Hash.ToLower() -ne $cosignSha) { throw 'cosign download does not match the pinned SHA256' }
-          & $cosign version
-          if ($LASTEXITCODE -ne 0) { throw 'cosign is not usable' }
-          Add-Content -Path $env:GITHUB_PATH -Value $cosignDir
-      - name: Mirror GitLab release
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = if ('${{ github.event.inputs.tag }}') { '${{ github.event.inputs.tag }}' } else { '${{ github.ref_name }}' }
-          .\tools\release-github.ps1 -Tag $tag -WaitMinutes 30

@@ -13,6 +13,51 @@ permissions:
   contents: read
 
 jobs:
+  # ------------------------------------------------------------ author guard
+  # Backstop for the author-guard ruling (Cino 2026-12-07): every commit entering main is
+  # Cino <duongtheson@proton.me>. The land path asserts the exact push range before the push
+  # (tools/push-both.ps1); this job re-checks the pushed range on GitHub. Mainline pushes only,
+  # never allowed to fail. Twin of the GitLab author-guard job.
+  author-guard:
+    name: Author guard (main pushes)
+    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
+    if: ${{ !github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # full history: the range starts at the pre-push tip
+          fetch-depth: 0
+      - name: Assert the pushed range is Cino-authored
+        env:
+          # event values reach the shell as environment variables, never pasted into the script
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          # Range rule (HOURLY1910 ruling, Cino 2026-12-07 18:47; same script, same semantics as
+          # the GitLab author-guard job):
+          #   normal push      BEFORE..SHA, full range, merges included, no first-parent exemption.
+          #   zero before-sha  the bare SHA is passed; the script bounds the range by the guard
+          #                    anchor in tools/author_guard_anchor.txt (a5dd4bf0, the last
+          #                    pre-guard Cino-authored mainline tip): anchor..SHA when the anchor
+          #                    is an ancestor of SHA. Standing pre-guard history is never re-judged
+          #                    and every commit after the anchor is checked. A missing or
+          #                    unreadable anchor fails closed (exit 2). This job never builds a
+          #                    HEAD~N window itself; the script's own SHA~50 fallback is reached
+          #                    only if the anchor is NOT an ancestor of SHA (a history rewrite
+          #                    past the anchor), which needs a new anchor ruling anyway.
+          set -euo pipefail
+          test -f tools/assert_main_authors.py || { echo "tools/assert_main_authors.py is missing"; exit 2; }
+          test -f tools/author_guard_anchor.txt || { echo "tools/author_guard_anchor.txt is missing"; exit 2; }
+          if [ -n "$BEFORE" ] && ! printf '%s' "$BEFORE" | grep -Eq '^0+$'; then
+            echo "author guard range: $BEFORE..$AFTER"
+            python3 tools/assert_main_authors.py "$BEFORE..$AFTER"
+          else
+            echo "author guard: zero before-sha, anchor-bounded range to $AFTER"
+            python3 tools/assert_main_authors.py "$AFTER"
+          fi
+
   # ------------------------------------------------------------------ tests
   test:
     name: Tests + compile checks (Linux)

@@ -195,24 +195,27 @@ UDM is published on GitLab ([cino-group/udm](https://gitlab.com/cino-group/udm))
 and GitHub ([iamcino/udm](https://github.com/iamcino/udm)); both carry the same
 commits and tags.
 
+- [`.github/workflows/release.yml`](../.github/workflows/release.yml) is the
+  primary release path: dispatched by hand from main for a `v*` tag, it builds,
+  signs (pinned certificate `docs/signing/UDM-codesign.cer`, key held in the
+  GitHub `release` Environment, which needs the owner's approval) and packages
+  on a GitHub-hosted runner through `tools/release-github-build.ps1` (core
+  shared in `tools/release-core.ps1`), signs `SHA256SUMS.txt` with Sigstore
+  keyless signing under the workflow identity, and publishes the GitHub
+  release. `UDM-<version>-portable.zip.sha256` is hashed from the final zip.
+  `dry_run` builds and packages without publishing (an untagged main commit is
+  also accepted) and keeps `dist/` as the run artifact.
 - [`.gitlab-ci.yml`](../.gitlab-ci.yml) runs the tests and a packaged build on
-  every push. Its manual `release` job runs `tools/release-gitlab.ps1`, which
-  builds, signs (pinned certificate `docs/signing/UDM-codesign.cer`), packages
-  and publishes the GitLab release and creates the `v<version>` tag. The job
-  also publishes `UDM-<version>-portable.zip.sha256`, hashed from the final
-  portable zip, with that versioned name as the direct download path.
-  `SHA256SUMS.txt` stays a published asset for manual downloads. The release
-  job also signs `SHA256SUMS.txt` with Sigstore keyless signing (cosign pinned
-  by version and SHA256 in the job; identity = the job's GitLab OIDC token) and
-  publishes `SHA256SUMS.txt.sigstore.json`; a signing failure stops the release
-  before upload. The GitHub mirror verifies that bundle, rewrites the listing
-  for its asset set, and signs the rewritten listing under the GitHub Actions
-  identity. User-facing verification commands are in the README.
+  every push. Its manual `release` job on the `v*` tag pipeline is the mirror
+  leg: `tools/release-gitlab-mirror.ps1` downloads the published GitHub
+  release, checks the hashes, the Sigstore bundle, the sidecar and the
+  signatures, adds the lowercase `udm-<version>-portable.zip` twin (GitHub
+  asset names are case-insensitive), signs the GitLab listing under the GitLab
+  job identity and publishes the same binaries on GitLab with the
+  `UDM-setup.exe` permalink. Nothing is built or signed twice.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs Linux tests, a
-  Slint source check, Windows MSVC packaging and a GNU cross-build.
-  [`release.yml`](../.github/workflows/release.yml) runs when a `v*` tag reaches
-  GitHub: `tools/release-github.ps1` downloads the GitLab release, checks the
-  hashes, the sidecar, and the signatures, and publishes the same files on GitHub.
+  Slint source check, Windows MSVC packaging and a GNU cross-build, and on main
+  pushes the author guard (`tools/assert_main_authors.py` over the pushed range).
 
 A version bump updates these ten files together, and is a separate commit from
 the release job: `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `CHANGELOG.vi.md`,
@@ -221,9 +224,9 @@ the release job: `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `CHANGELOG.vi.md`,
 `version.json` (`versionName` is the new version and `versionCode` increases
 by 1).
 
-A release is: publish the source snapshot (`tools/publish-gitlab-snapshot.ps1
--Push`, which also mirrors GitLab to GitHub), run the GitLab `release` job, then
-run the snapshot script with `-Push` again to carry the new tag to GitHub.
+A release is: the tag on main on both hosts, dispatch `release.yml` for it on
+GitHub (approve the `release` Environment), then run the GitLab `release` job on
+the tag pipeline to mirror it.
 
 The workflows describe automation, not release approval. The release job
 packages the browser host (`UDM-host.exe`) but not the extension itself.

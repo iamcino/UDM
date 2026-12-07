@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Fixture tests for tools/assert_main_authors.py.
+
+Eight legs, all offline:
+1. Positive: a range of real Cino commits on main exits 0.
+2. Negative: a fixture repo with one Shen-authored commit exits 1
+   and names that commit's sha.
+3. Broken input: a bogus range exits 2, never 0.
+4. Wrong name: a fixture commit with Cino's email but another author
+   name exits 1 and names that commit's sha.
+5. Merge commit: a Cino-authored merge that brings in a foreign-
+   authored commit exits 1 and names the foreign commit's sha.
+6. Zero-before, foreign at-or-before the anchor: exits 0 - standing
+   pre-guard history is not re-judged (spec case a).
+7. Zero-before, foreign after the anchor via merge ancestry: exits
+   1 and names the foreign commit's sha (spec case b).
+8. Normal before..sha range with a foreign author: exits 1 (spec
+   case c).
+
+Run: python3 -m unittest tools.test_assert_main_authors
+or:  python3 tools/test_assert_main_authors.py
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "assert_main_authors.py")
+REPO_ROOT = os.path.dirname(HERE)
+
+
+def run_guard(range_spec, cwd):
+    proc = subprocess.run(
+        [sys.executable, SCRIPT, range_spec],
+        cwd=cwd,
+        capture_output=True,
+    )
+    return proc.returncode, proc.stdout.decode("utf-8", errors="replace")
+
+
+def run_guard_zero_before(target_sha, cwd, anchor_sha):
+    """Run a copy of the guard whose anchor file names anchor_sha,
+    invoked with a bare target sha (the zero-before CI form)."""
+    tools_dir = os.path.join(cwd, "tools")
+    os.makedirs(tools_dir, exist_ok=True)
+    local_script = os.path.join(tools_dir, "assert_main_authors.py")
+    shutil.copy(SCRIPT, local_script)
+    with open(os.path.join(tools_dir, "author_guard_anchor.txt"), "w") as fh:
+        fh.write(anchor_sha + "\n# fixture anchor\n")
+    proc = subprocess.run(
+        [sys.executable, local_script, target_sha],
+        cwd=cwd,
+        capture_output=True,
+    )
+    return proc.returncode, proc.stdout.decode("utf-8", errors="replace")
+
+
+def commit_file(cwd, name, text, author, email, message):
+    git(cwd, "config", "user.name", author)
+    git(cwd, "config", "user.email", email)
+    with open(os.path.join(cwd, name), "w") as fh:
+        fh.write(text)
+    git(cwd, "add", name)
+    git(cwd, "commit", "-q", "-m", message)
+    return git(cwd, "rev-parse", "HEAD")
+
+
+def git(cwd, *args, env_extra=None):
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    proc = subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, env=env
+    )
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"git {' '.join(args)} failed: "
+            + proc.stderr.decode("utf-8", errors="replace")
+        )
+    return proc.stdout.decode("utf-8", errors="replace").strip()
+
+
+class AuthorGuardTests(unittest.TestCase):
+    def test_positive_real_main_range_exits_0(self):
+        # The guard's premise is the rewritten public main line
+        # (sole-author Cino since the 2026-12-07 rewrite). Anchor to
+        # its tip commit when the repo carries it - it is this
+        # branch's base - and fall back to origin/main otherwise.
+        # (The private repo's pre-rewrite history carries Cino's old
+        # iamcino@yahoo.com identity and is out of the guard's scope.)
+        try:
+            main = git(
+                REPO_ROOT,
+                "rev-parse",
+                "--verify",
+                "d6fcf1a5036b76a812763fc74f022126dabb48bb^{commit}",
+            )
+        except AssertionError:
+            main = git(REPO_ROOT, "rev-parse", "origin/main")
+        # The operative range shape is a landing range (BEFORE..SHA of
+        # one push), so the positive leg checks exactly one landing:
+        # main~1..main. A wider range is NOT all-Cino on the real
+        # history - merges carry their branches' authors with them,
+        # and several pre-rewrite fix-forwards sit on the mainline
+        # under Shen's name. The guard is a forward guard; the CP2
+        # checkpoint names the deeper history plainly.
+        code, out = run_guard(f"{main}~1..{main}", REPO_ROOT)
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 commit(s) checked", out)
+
+    def test_negative_fixture_names_the_offending_sha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-q")
+            git(tmp, "config", "user.name", "Shen")
+            git(tmp, "config", "user.email", "shen@example.invalid")
+            with open(os.path.join(tmp, "f.txt"), "w") as fh:
+                fh.write("fixture\n")
+            git(tmp, "add", "f.txt")
+            git(tmp, "commit", "-q", "-m", "fixture commit")
+            sha = git(tmp, "rev-parse", "HEAD")
+            code, out = run_guard("HEAD", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn(sha, out)
+            self.assertIn("shen@example.invalid", out)
+
+    def test_wrong_name_right_email_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-q")
+            git(tmp, "config", "user.name", "Not Cino")
+            git(tmp, "config", "user.email", "duongtheson@proton.me")
+            with open(os.path.join(tmp, "f.txt"), "w") as fh:
+                fh.write("fixture\n")
+            git(tmp, "add", "f.txt")
+            git(tmp, "commit", "-q", "-m", "fixture commit")
+            sha = git(tmp, "rev-parse", "HEAD")
+            code, out = run_guard("HEAD", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn(sha, out)
+            self.assertIn("Not Cino", out)
+
+    def test_merge_commit_introducing_foreign_author_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-q")
+            git(tmp, "config", "user.name", "Cino")
+            git(tmp, "config", "user.email", "duongtheson@proton.me")
+            with open(os.path.join(tmp, "f.txt"), "w") as fh:
+                fh.write("base\n")
+            git(tmp, "add", "f.txt")
+            git(tmp, "commit", "-q", "-m", "base commit")
+            base = git(tmp, "rev-parse", "HEAD")
+            main_branch = git(tmp, "rev-parse", "--abbrev-ref", "HEAD")
+            git(tmp, "checkout", "-q", "-b", "side")
+            git(tmp, "config", "user.name", "Shen")
+            git(tmp, "config", "user.email", "shen@example.invalid")
+            with open(os.path.join(tmp, "g.txt"), "w") as fh:
+                fh.write("side\n")
+            git(tmp, "add", "g.txt")
+            git(tmp, "commit", "-q", "-m", "foreign side commit")
+            foreign = git(tmp, "rev-parse", "HEAD")
+            git(tmp, "checkout", "-q", main_branch)
+            git(tmp, "config", "user.name", "Cino")
+            git(tmp, "config", "user.email", "duongtheson@proton.me")
+            git(tmp, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+            code, out = run_guard(f"{base}..HEAD", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn(foreign, out)
+            self.assertIn("shen@example.invalid", out)
+
+    def test_zero_before_foreign_at_or_before_anchor_exits_0(self):
+        # Spec case (a): the foreign commit sits at-or-before the
+        # anchor; the zero-before fallback must not re-judge it.
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-q")
+            foreign = commit_file(
+                tmp, "f.txt", "foreign\n", "Shen",
+                "shen@example.invalid", "foreign pre-guard commit")
+            anchor = commit_file(
+                tmp, "a.txt", "anchor\n", "Cino",
+                "duongtheson@proton.me", "anchor commit")
+            head = commit_file(
+                tmp, "h.txt", "head\n", "Cino",
+                "duongtheson@proton.me", "post-anchor commit")
+            code, out = run_guard_zero_before(head, tmp, anchor)
+            self.assertEqual(code, 0, out)
+            self.assertNotIn(foreign, out)
+
+    def test_zero_before_foreign_after_anchor_via_merge_exits_1(self):
+        # Spec case (b): the foreign commit lands after the anchor
+        # and reaches the tip through merge ancestry.
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-q")
+            commit_file(
+                tmp, "b.txt", "base\n", "Cino",
+                "duongtheson@proton.me", "base commit")
+            anchor = commit_file(
+                tmp, "a.txt", "anchor\n", "Cino",
+                "duongtheson@proton.me", "anchor commit")
+            main_branch = git(tmp, "rev-parse", "--abbrev-ref", "HEAD")
+            git(tmp, "checkout", "-q", "-b", "side")
+            foreign = commit_file(
+                tmp, "s.txt", "side\n", "Shen",
+                "shen@example.invalid", "foreign side commit")
+            git(tmp, "checkout", "-q", main_branch)
+            git(tmp, "config", "user.name", "Cino")
+            git(tmp, "config", "user.email", "duongtheson@proton.me")
+            git(tmp, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+            head = git(tmp, "rev-parse", "HEAD")
+            code, out = run_guard_zero_before(head, tmp, anchor)
+            self.assertEqual(code, 1, out)
+            self.assertIn(foreign, out)
+
+    def test_explicit_range_with_foreign_author_exits_1(self):
+        # Spec case (c): a normal before..sha range stays full-range.
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-q")
+            base = commit_file(
+                tmp, "b.txt", "base\n", "Cino",
+                "duongtheson@proton.me", "base commit")
+            foreign = commit_file(
+                tmp, "f.txt", "foreign\n", "Shen",
+                "shen@example.invalid", "foreign commit")
+            code, out = run_guard(f"{base}..HEAD", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn(foreign, out)
+
+    def test_bogus_range_exits_2_never_0(self):
+        code, _ = run_guard("no-such-ref..HEAD", REPO_ROOT)
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

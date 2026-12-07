@@ -1,0 +1,2 @@
+a5dd4bf0c49b54c59d83bc7634cae992a795a3ad
+# Guard anchor: last pre-guard main tip; Cino ruling 2026-12-07 18:47 (zero-before fallback is anchor-bounded, no first-parent exemption).
