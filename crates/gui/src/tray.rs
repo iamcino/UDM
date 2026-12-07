@@ -91,6 +91,18 @@ pub fn popup_position(
     (x.clamp(l, (r - w).max(l)), y.clamp(t, (b - h).max(t)))
 }
 
+/// Popup content height in logical pixels (U2): the fixed part is
+/// derived from the popup.slint layout - vertical padding 16+16,
+/// header 32 (TrayButton height), action row 32, and 12px spacing on
+/// both sides of the rows block = 120px, less the 8px trailing row
+/// spacing the 90px pitch (82 row + 8 spacing) over-counts. The
+/// more-line adds its 12px spacing + 20px text height when present.
+/// The caller caps the result at the work area; on short areas the
+/// rows scroll while the header and action row stay fixed.
+pub fn popup_height(row_count: usize, has_more: bool) -> f32 {
+    112.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
+}
+
 pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
     (
         (logical.0 * scale).round() as i32,
@@ -829,7 +841,28 @@ pub fn cursor_work_area() -> (i32, i32, i32, i32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{after_show, physical_size, popup_position, ClickAnchor, ShownWindow, TrayAction};
+    use super::{
+        after_show, physical_size, popup_height, popup_position, ClickAnchor, ShownWindow,
+        TrayAction,
+    };
+
+    #[test]
+    fn popup_height_shows_three_rows_at_800px() {
+        // P-AC3: header + 3 full rows + action row fit an 800px area
+        // with room to spare; the empty state still reserves one row.
+        assert_eq!(popup_height(3, false), 382.0);
+        assert!(popup_height(3, false) < 800.0);
+        assert_eq!(popup_height(1, false), 202.0);
+        assert_eq!(popup_height(0, false), 202.0);
+        assert_eq!(popup_height(3, true), 414.0);
+    }
+
+    #[test]
+    fn popup_height_caps_at_short_work_area() {
+        // P-AC4: capped at a 360px work area; the rows scroll inside
+        // the Flickable while header and action row stay fixed.
+        assert_eq!(popup_height(6, false).min(360.0), 360.0);
+    }
 
     #[test]
     fn show_is_idempotent_and_never_hides() {

@@ -45,7 +45,12 @@ export component PopupWindow inherits Window {
     no-frame: true;
     always-on-top: true;
     width: min(392px, root.available-width);
-    height: min(root.available-height, 148px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 20px : 0px));
+    // U2 default size: the fixed part is derived from the layout below -
+    // vertical padding 16+16, header 32 (TrayButton height), action row
+    // 32, and 12px spacing on both sides of the rows block = 120px, less
+    // the 8px trailing row spacing the 90px pitch (82 + 8) over-counts.
+    // The more-line adds its 12px spacing + 20px text height when present.
+    height: min(root.available-height, 112px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
     in property <length> available-height: 800px;
     in property <length> available-width: 392px;
     // Unit 3 (BUG-1): transparent root per the Unit 0 spike rule -
@@ -112,12 +117,11 @@ export component PopupWindow inherits Window {
                         Text { text: root.total-text; color: #91a2bc; font-size: 11px; overflow: elide; }
                     }
                     TrayButton { icon: "gear"; description: root.settings-label; clicked => { root.open-settings(); } }
-                    TrayButton { icon: "close"; clicked => { root.close-popup(); } }
                 }
                 Flickable {
                     vertical-stretch: 1;
                     content-width: self.width;
-                    content-height: max(1, root.rows.length) * 90px;
+                    content-height: max(1, root.rows.length) * 90px - 8px;
                     VerticalLayout {
                         width: parent.width;
                         spacing: 8px;

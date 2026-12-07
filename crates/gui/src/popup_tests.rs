@@ -146,3 +146,40 @@ fn speed_refresh_keeps_the_popup_model_and_updates_the_sample() {
     assert_eq!(before.row_data(0).unwrap().speed_text, "2 MB/s");
     assert_eq!(before.row_data(0).unwrap().percent, 0.5);
 }
+
+#[test]
+fn popup_has_no_in_body_close_control() {
+    // P-AC1 (popup U1): Cino's rule - the popup body carries no
+    // Close button; dismissal is Esc, the tray toggle, or an action.
+    let src = include_str!("../ui/popup.slint");
+    assert!(
+        !src.contains("icon: \"close\""),
+        "popup.slint must not contain a close control"
+    );
+}
+
+#[test]
+fn popup_escape_fires_close_popup() {
+    // P-AC2 (popup U1): with the popup shown and focus grabbed, an
+    // Escape key event fires the close-popup callback exactly once.
+    use slint::platform::{Key, WindowEvent};
+    use std::cell::Cell;
+    use std::rc::Rc;
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    let closes = Rc::new(Cell::new(0u32));
+    let counter = closes.clone();
+    pop.on_close_popup(move || counter.set(counter.get() + 1));
+    pop.show().unwrap();
+    // The test platform starts windows at 0x0; pin a real size so
+    // layout and focus exist (same lesson as the B11.3 fixture).
+    pop.window()
+        .set_size(slint::LogicalSize::new(392.0, 360.0));
+    slint::platform::update_timers_and_animations();
+    pop.invoke_grab_focus();
+    pop.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
+    slint::platform::update_timers_and_animations();
+    assert_eq!(closes.get(), 1, "Escape must fire close-popup once");
+}
+

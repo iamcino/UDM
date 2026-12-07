@@ -1455,13 +1455,10 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
     // Re-apply the logical design size at the window's current monitor DPI.
     // A move to another monitor may settle asynchronously; the next refresh
     // repeats this with its new scale without scaling desktop coordinates.
-    let height = 148.0
-        + pop.get_rows().row_count().max(1) as f32 * 90.0
-        + if pop.get_more_text().is_empty() {
-            0.0
-        } else {
-            20.0
-        };
+    let height = crate::tray::popup_height(
+        pop.get_rows().row_count(),
+        !pop.get_more_text().is_empty(),
+    );
     let (w, h) = crate::tray::physical_size((392.0, height), scale);
     let (w, h) = (
         w.min((right - left - 16).max(1)),
