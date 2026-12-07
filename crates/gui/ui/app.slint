@@ -325,6 +325,8 @@ export component AppWindow inherits Window {
     // Returning to the list is left alone: focus-filter owns that direction.
     changed view => {
         if (root.view != 0) { shell-scope.focus(); }
+        downloads.reset-scroll();
+        settings-view.reset-scroll();
     }
 
     in property <[TaskRow]> tasks;
@@ -708,7 +710,7 @@ export component AppWindow inherits Window {
                         width: parent.width - 24px;
                         height: 94px;
                         clip: true;
-                        background: Theme.group;
+                        background: @linear-gradient(180deg, UdmState.glow-wash 0%, Theme.group 100%);
                         border-radius: Theme.r-group;
                         border-width: 1px;
                         border-color: Theme.separator;
@@ -853,7 +855,7 @@ export component AppWindow inherits Window {
                             submitted => { root.add-submitted(); }
                             batch-clicked => { root.batch-requested(); }
                         }
-                        SettingsView {
+                        settings-view := SettingsView {
                             width: 100%;
                             height: 100%;
                             visible: root.view == 2;

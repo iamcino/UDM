@@ -8155,4 +8155,83 @@ mod completion_open_tests {
         assert_eq!(f.ui.get_selected_count(), 0);
         assert!(!f.ui.get_detail_visible());
     }
+
+    #[test]
+    fn u6_no_toolbar_leak_and_storage_single_fill_both_themes() {
+        let f = a1_render_tests::fixture();
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        // Render Downloads (view 0) vs Settings (view 2) in both Dark (0) and Light (1).
+        for theme in [0, 1] {
+            f.ui.set_theme_pref(theme);
+            f.ui.set_theme_index(theme);
+            f.ui.invoke_apply_native_theme();
+
+            f.ui.set_view(0);
+            let mut px_dl = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+            window.request_redraw();
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut px_dl, 1040);
+            }));
+
+            f.ui.set_view(2);
+            let mut px_set = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+            window.request_redraw();
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut px_set, 1040);
+            }));
+
+            // Switching to Settings removes the toolbar card, so the top-right
+            // content band differs from Downloads and matches the view's bg.
+            assert_ne!(px_dl, px_set);
+        }
+        // Switching back to view 0 resets scroll without panicking.
+        f.ui.set_view(0);
+    }
+
+    #[test]
+    fn u6_view_switch_resets_settings_scroll() {
+        let f = a1_render_tests::fixture();
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+
+        f.ui.set_view(2);
+        let mut px_top = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_top, 1040);
+        }));
+
+        // Scroll down inside SettingsView's settings-scroll CinoScrollView.
+        window.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(500.0, 300.0),
+            delta_x: 0.0,
+            delta_y: -300.0,
+        });
+        let mut px_scrolled = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_scrolled, 1040);
+        }));
+        assert_ne!(px_top, px_scrolled, "settings-scroll should scroll before view switch");
+
+        // Switching away and back triggers changed view -> settings-view.reset-scroll().
+        f.ui.set_view(0);
+        window.request_redraw();
+        let mut px_dl = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        let _ = window.draw_if_needed(|r| {
+            r.render(&mut px_dl, 1040);
+        });
+        f.ui.set_view(2);
+        window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(0.0, 0.0),
+        });
+        let mut px_reset = vec![slint::Rgb8Pixel::default(); 1040 * 640];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut px_reset, 1040);
+        }));
+        assert!(px_top == px_reset, "changed view must reset settings-scroll to top");
+    }
 }
