@@ -405,6 +405,16 @@ pub fn submit_locked(now_ms: i64, expires_at_ms: Option<i64>) -> bool {
     expires_at_ms.is_some_and(|deadline| now_ms >= deadline)
 }
 
+/// The countdown enters its low state under 60 s before the deadline
+/// (delta D2 of the handoff dialog redesign). At or past the deadline
+/// the dialog is expired, not low; with no deadline it is never low.
+pub fn countdown_low(now_ms: i64, expires_at_ms: Option<i64>) -> bool {
+    expires_at_ms.is_some_and(|deadline| {
+        let remaining = deadline - now_ms;
+        remaining > 0 && remaining < 60_000
+    })
+}
+
 /// Whole seconds left until the deadline. Zero once the deadline has passed.
 pub fn countdown_seconds(now_ms: i64, expires_at_ms: Option<i64>) -> i64 {
     let Some(deadline) = expires_at_ms else {
@@ -427,6 +437,17 @@ pub enum SizeProvenance {
     Probed,
     ProbedDiffers,
     Unknown,
+    ProbeFailed,
+}
+
+/// Where the probe stands for the open row. A failed probe is a
+/// recorded outcome (delta D1), not a probe that never returns: the
+/// dialog shows the failure state instead of probing forever.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProbeState {
+    Pending,
+    Done(Option<u64>),
+    Failed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -435,10 +456,11 @@ pub struct SizeView {
     pub provenance: SizeProvenance,
 }
 
-/// `probed` is `None` until the worker returns. `Some(None)` means the
-/// probe finished and the server gave no length.
-pub fn size_view(browser: Option<u64>, probed: Option<Option<u64>>) -> SizeView {
-    if let Some(Some(probed_size)) = probed {
+/// `ProbeState::Done(None)` means the probe finished and the server
+/// gave no length. A failed probe falls back to the browser hint for
+/// the value, with the failure named as the provenance.
+pub fn size_view(browser: Option<u64>, probed: ProbeState) -> SizeView {
+    if let ProbeState::Done(Some(probed_size)) = probed {
         let provenance = if browser.is_some() && browser != Some(probed_size) {
             SizeProvenance::ProbedDiffers
         } else {
@@ -447,6 +469,12 @@ pub fn size_view(browser: Option<u64>, probed: Option<Option<u64>>) -> SizeView 
         return SizeView {
             bytes: Some(probed_size),
             provenance,
+        };
+    }
+    if probed == ProbeState::Failed {
+        return SizeView {
+            bytes: browser,
+            provenance: SizeProvenance::ProbeFailed,
         };
     }
     if let Some(browser_size) = browser {
@@ -458,6 +486,28 @@ pub fn size_view(browser: Option<u64>, probed: Option<Option<u64>>) -> SizeView 
         SizeView {
             bytes: None,
             provenance: SizeProvenance::Unknown,
+        }
+    }
+}
+
+/// The `size-state` code the dialog UI switches on (delta D1):
+/// 0 probing, 1 from-browser, 2 probed, 3 probed-differs,
+/// 4 unknown, 5 probe-failed.
+pub fn size_state(browser: Option<u64>, probed: ProbeState) -> i32 {
+    match probed {
+        ProbeState::Failed => 5,
+        ProbeState::Done(_) => match size_view(browser, probed).provenance {
+            SizeProvenance::Probed => 2,
+            SizeProvenance::ProbedDiffers => 3,
+            SizeProvenance::FromBrowser => 1,
+            _ => 4,
+        },
+        ProbeState::Pending => {
+            if browser.is_some() {
+                1
+            } else {
+                0
+            }
         }
     }
 }
@@ -550,6 +600,12 @@ impl DialogDraft {
     pub fn note_category_pick(&mut self, id: Option<String>) {
         self.category_id = id.clone();
         self.category_explicit = id.is_some();
+    }
+
+    /// The shown category came from classification, not from a pick
+    /// (delta D4). The caption offering an override shows only then.
+    pub fn category_inferred(&self) -> bool {
+        self.use_category && self.category_id.is_some() && !self.category_explicit
     }
 
     /// A non-empty directory is a manual override and sticks. Clearing
@@ -842,7 +898,7 @@ pub struct DialogSession {
     held_category: Option<String>,
     probe_generation: u64,
     probe_rx: Option<mpsc::Receiver<ProbeDone>>,
-    probed: Option<Option<u64>>,
+    probed: ProbeState,
     suppress_dir: bool,
     suppress_name: bool,
     suppress_category: bool,
@@ -882,7 +938,7 @@ impl Default for DialogSession {
             held_category: None,
             probe_generation: 0,
             probe_rx: None,
-            probed: None,
+            probed: ProbeState::Pending,
             suppress_dir: false,
             suppress_name: false,
             suppress_category: false,
@@ -1154,7 +1210,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         {
             ui.draft.note_dir_edit(dir);
         }
-        ui.probed = None;
+        ui.probed = ProbeState::Pending;
         ui.error.clear();
         ui.status.clear();
         ui.status_until = None;
@@ -1664,6 +1720,7 @@ fn paint(g: &Gui) {
             .map(|index| index as i32)
             .unwrap_or(-1);
         let size = size_line(g, size_view(browser_size, ui.probed));
+        let size_state_now = size_state(browser_size, ui.probed);
         let sanitized = if preview.filename_differs {
             format!("{} {}", tr(g, "Will save as"), preview.filename)
         } else {
@@ -1683,6 +1740,9 @@ fn paint(g: &Gui) {
             error: ui.error.clone(),
             status: ui.status.clone(),
             expired: locked,
+            size_state: size_state_now,
+            countdown_low: countdown_low(now, expires_at_ms),
+            category_inferred: ui.draft.category_inferred(),
             use_category: ui.draft.use_category,
             remember: ui.remember_dir,
             category_model,
@@ -1721,6 +1781,9 @@ fn paint(g: &Gui) {
     window.set_url_text(SharedString::from(snap.url.as_str()));
     window.set_countdown_text(SharedString::from(snap.countdown.as_str()));
     window.set_size_text(SharedString::from(snap.size.as_str()));
+    window.set_size_state(snap.size_state);
+    window.set_countdown_low(snap.countdown_low);
+    window.set_category_inferred(snap.category_inferred);
     window.set_sanitized_text(SharedString::from(snap.sanitized.as_str()));
     window.set_preview_text(SharedString::from(snap.preview_text.as_str()));
     window.set_error_text(SharedString::from(snap.error.as_str()));
@@ -1771,6 +1834,9 @@ struct Paint {
     error: String,
     status: String,
     expired: bool,
+    size_state: i32,
+    countdown_low: bool,
+    category_inferred: bool,
     use_category: bool,
     remember: bool,
     category_model: Option<Vec<String>>,
@@ -1801,6 +1867,7 @@ fn size_line(g: &Gui, view: SizeView) -> String {
         SizeProvenance::Probed => tr(g, "Probed"),
         SizeProvenance::ProbedDiffers => tr(g, "Probed, differs from the browser"),
         SizeProvenance::Unknown => tr(g, "Size unknown"),
+        SizeProvenance::ProbeFailed => tr(g, "Probe failed"),
     };
     match view.bytes {
         Some(bytes) => format!("{} - {provenance}", util::human_bytes(bytes as f64)),
@@ -2113,7 +2180,7 @@ fn abandon(g: &Rc<Gui>) {
         ui.probe_rx = None;
         ui.quick_open = false;
         ui.error.clear();
-        ui.probed = None;
+        ui.probed = ProbeState::Pending;
     }
     if let Some(window) = window(g) {
         let _ = window.hide();
@@ -2187,7 +2254,7 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
     let generation = {
         let mut ui = g.handoff_ui.borrow_mut();
         ui.probe_generation = ui.probe_generation.wrapping_add(1);
-        ui.probed = None;
+        ui.probed = ProbeState::Pending;
         ui.probe_generation
     };
     let net = g.engine.net();
@@ -2278,9 +2345,11 @@ fn drain_probe(g: &Gui) {
             continue;
         }
         if !item.landed {
+            ui.probed = ProbeState::Failed;
+            dirty = true;
             continue;
         }
-        ui.probed = Some(item.size);
+        ui.probed = ProbeState::Done(item.size);
         if let Some(hint) = item.filename.filter(|hint| !hint.trim().is_empty()) {
             let rules = ui.rules.clone();
             if ui.draft.note_probe_filename(&hint, &rules) {
@@ -2778,21 +2847,70 @@ mod tests {
     #[test]
     fn size_line_names_browser_probe_or_unknown() {
         assert_eq!(
-            size_view(Some(10), None).provenance,
+            size_view(Some(10), ProbeState::Pending).provenance,
             SizeProvenance::FromBrowser
         );
         assert_eq!(
-            size_view(Some(10), Some(Some(10))).provenance,
+            size_view(Some(10), ProbeState::Done(Some(10))).provenance,
             SizeProvenance::Probed
         );
-        let differs = size_view(Some(10), Some(Some(12)));
+        let differs = size_view(Some(10), ProbeState::Done(Some(12)));
         assert_eq!(differs.provenance, SizeProvenance::ProbedDiffers);
         assert_eq!(differs.bytes, Some(12));
-        assert_eq!(size_view(None, None).provenance, SizeProvenance::Unknown);
         assert_eq!(
-            size_view(Some(10), Some(None)).provenance,
+            size_view(None, ProbeState::Pending).provenance,
+            SizeProvenance::Unknown
+        );
+        assert_eq!(
+            size_view(Some(10), ProbeState::Done(None)).provenance,
             SizeProvenance::FromBrowser
         );
+    }
+
+    #[test]
+    fn probe_failed_falls_back_to_the_browser_hint() {
+        let with_hint = size_view(Some(10), ProbeState::Failed);
+        assert_eq!(with_hint.provenance, SizeProvenance::ProbeFailed);
+        assert_eq!(with_hint.bytes, Some(10));
+        let bare = size_view(None, ProbeState::Failed);
+        assert_eq!(bare.provenance, SizeProvenance::ProbeFailed);
+        assert_eq!(bare.bytes, None);
+    }
+
+    #[test]
+    fn size_state_codes_cover_all_six_states() {
+        assert_eq!(size_state(None, ProbeState::Pending), 0);
+        assert_eq!(size_state(Some(10), ProbeState::Pending), 1);
+        assert_eq!(size_state(Some(10), ProbeState::Done(None)), 1);
+        assert_eq!(size_state(Some(10), ProbeState::Done(Some(10))), 2);
+        assert_eq!(size_state(Some(10), ProbeState::Done(Some(12))), 3);
+        assert_eq!(size_state(None, ProbeState::Done(None)), 4);
+        assert_eq!(size_state(Some(10), ProbeState::Failed), 5);
+        assert_eq!(size_state(None, ProbeState::Failed), 5);
+    }
+
+    #[test]
+    fn countdown_low_only_inside_the_last_minute() {
+        let deadline = Some(1_000_000);
+        assert!(!countdown_low(0, deadline));
+        assert!(!countdown_low(940_000, deadline));
+        assert!(countdown_low(940_001, deadline));
+        assert!(countdown_low(999_999, deadline));
+        assert!(!countdown_low(1_000_000, deadline));
+        assert!(!countdown_low(1_000_001, deadline));
+        assert!(!countdown_low(0, None));
+    }
+
+    #[test]
+    fn category_inferred_until_the_user_picks() {
+        let rules = default_categories();
+        let mut draft = DialogDraft::initial(true, "clip.mp4", &rules);
+        assert!(draft.category_id.is_some());
+        assert!(draft.category_inferred());
+        draft.note_category_pick(draft.category_id.clone());
+        assert!(!draft.category_inferred());
+        let off = DialogDraft::initial(false, "clip.mp4", &rules);
+        assert!(!off.category_inferred());
     }
 
     fn snap(left: i32, top: i32, right: i32, bottom: i32, scale: f64) -> MonitorSnap {
