@@ -5355,7 +5355,7 @@ mod a3_render_tests {
 /// toolbar strip uses, Show details owns a separate manual book, and the bar
 /// renders at min/normal/max in EN/VI and light/dark. Pixel counts stand in for
 /// eyeballing here; the PNGs under UDM_A1_RENDER_DIR are the evidence for QA.
-#[cfg(all(test, windows))]
+#[cfg(test)] // not windows-gated: completion_open_tests shares this module fixture (E0433 on Linux test builds), and its software-renderer tests pass on Linux
 mod a1_render_tests {
     use super::test_platform;
     use super::*;
