@@ -1,4 +1,4 @@
-import { Icons } from "@cino-ui";
+import { Icons, Icon, IconData } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // Downloads table, Apple-HIG style: quiet uppercase header, divider-less
 // rounded rows, depth from hover wash only, actions revealed on hover.
@@ -6,8 +6,206 @@ import { I18n } from "../i18n.slint";
 
 import { Theme } from "../theme.slint";
 import { TaskRow } from "../model.slint";
-import { ActionButton, ProgressBar, Pill, ContextMenuItem } from "../widgets.slint";
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView } from "../widgets.slint";
+import { ListView } from "std-widgets.slint";
+
+// Recessed single-line text field used by the unified toolbar.
+component ToolbarField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <length> field-width: 240px;
+    callback submit;
+    // A1 Ctrl-F target. Elements inside an `if` cannot be named from outside,
+    // so the focus request travels in as a token: `changed` fires only on a
+    // real change (never at init), which keeps a view switch from stealing
+    // focus on its own.
+    in property <int> focus-token: 0;
+    changed focus-token => { input.focus(); }
+    in property <bool> compact: false;
+    height: root.compact ? Theme.compact-height : Theme.control-height;
+    width: root.field-width;
+    background: Theme.input-bg;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border-soft;
+    clip: true;
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        vertical-alignment: center;
+        text <=> root.text;
+        color: Theme.text;
+        font-size: 12px;
+        accepted => { root.submit(); }
+    }
+    // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
+    Text {
+        visible: root.text == "" && !input.has-focus;
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.placeholder;
+        color: Theme.text-faint;
+        font-size: 12px;
+        overflow: elide;
+    }
+}
+
+// Icon-only toolbar action. Disabled glyphs use Icon.enabled (opacity),
+// not a second path. The row is a button: tab focus, Enter/Space, and a
+// translated accessible label plus a hover tip.
+component StripButton inherits FocusScope {
+    in property <IconData> icon;
+    in property <string> tip;
+    in property <bool> is-enabled: false;
+    callback clicked();
+    width: 32px;
+    height: Theme.control-height;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-enabled: root.is-enabled;
+    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+    key-pressed(event) => {
+        if (root.is-enabled && (event.text == " " || event.text == "\n")) {
+            root.clicked();
+            accept
+        } else {
+            reject
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: Theme.radius-sm;
+        border-width: root.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+        background: touch.has-hover && root.is-enabled ? Theme.panel-hi : transparent;
+        animate background { duration: 120ms; easing: ease-out; }
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            icon: root.icon;
+            color: Theme.text;
+            enabled: root.is-enabled;
+        }
+        touch := TouchArea {
+            enabled: root.is-enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+        if touch.has-hover || root.has-focus: Rectangle {
+            y: parent.height + 2px;
+            height: 18px;
+            width: tip-text.preferred-width + 8px;
+            background: Theme.panel;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.border-soft;
+            tip-text := Text {
+                x: 4px;
+                height: 100%;
+                text: root.tip;
+                font-size: 11px;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// Primary or quiet button with a colored icon and a translated label.
+component LabeledIconButton inherits FocusScope {
+    in property <string> label;
+    in property <IconData> icon;
+    in property <bool> primary: false;
+    callback clicked();
+    height: Theme.control-height;
+    width: label-text.preferred-width + 40px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    key-pressed(event) => {
+        if (event.text == " " || event.text == "\n") {
+            root.clicked();
+            accept
+        } else {
+            reject
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: Theme.radius-sm;
+        background: root.primary ? Theme.accent : touch.has-hover ? Theme.panel-hi : transparent;
+        border-width: root.has-focus && !root.primary ? 1px : 0px;
+        border-color: Theme.accent;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 10px;
+            spacing: 6px;
+            alignment: center;
+            VerticalLayout {
+                width: 16px;
+                alignment: center;
+                Icon {
+                    width: 16px;
+                    height: 16px;
+                    icon: root.icon;
+                    color: Theme.text;
+                }
+            }
+            label-text := Text {
+                text: root.label;
+                color: root.primary ? #ffffff : Theme.text;
+                font-size: 12px;
+                font-weight: root.primary ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// Filter-band utilities: the selection count, the armed bulk-remove
+// confirmation, and Clear finished. Measured width, never stretched.
+component UtilityCluster inherits Rectangle {
+    in property <bool> armed;
+    in property <int> count;
+    in property <bool> show-count;
+    callback confirmed();
+    callback clear();
+    height: 28px;
+    horizontal-stretch: 0;
+    width: inner.preferred-width;
+    inner := HorizontalLayout {
+        spacing: 8px;
+        if root.show-count: Text {
+            vertical-alignment: center;
+            text: root.count + " " + I18n.tr("selected");
+            color: Theme.accent-hi;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        if root.armed: ActionButton {
+            label: I18n.tr("Confirm remove") + " " + root.count + "?";
+            clicked => { root.confirmed(); }
+        }
+        LabeledIconButton {
+            icon: Icons.clear;
+            label: I18n.tr("Clear finished");
+            clicked => { root.clear(); }
+        }
+    }
+}
+
+
 
 // Header dividers own the column width shared by every virtualized row.
 // A3: the body is a sort affordance (left-click cycles asc/desc/none) and a
@@ -571,6 +769,51 @@ component RowCard inherits Rectangle {
 export component DownloadsView inherits Rectangle {
     in property <[TaskRow]> tasks;
     in property <int> selected-count: 0;
+    in-out property <string> add-urls;
+    in-out property <string> filter;
+    in property <int> filter-focus-token: 0;
+    in-out property <bool> bulk-remove-armed: false;
+    in property <bool> can-strip-resume: false;
+    in property <bool> can-strip-pause: false;
+    in property <bool> can-strip-cancel: false;
+    in property <bool> can-strip-remove: false;
+    in property <bool> can-strip-open: false;
+    in property <bool> can-strip-folder: false;
+    in property <bool> can-strip-copy: false;
+    in property <bool> can-strip-retry: false;
+    callback quick-add-requested();
+    callback add-submitted();
+    callback strip-resume();
+    callback strip-pause();
+    callback strip-cancel();
+    callback strip-remove();
+    callback strip-open-file();
+    callback strip-open-folder();
+    callback strip-copy-url();
+    callback bulk-resume();
+    callback bulk-pause();
+    callback bulk-remove();
+    callback clear-finished();
+    changed filter => { scroll.viewport-y = 0px; }
+    public function reset-scroll() {
+        scroll.viewport-y = 0px;
+        scroll.viewport-x = 0px;
+    }
+
+    add-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Add"); }
+    remove-m := Text { visible: false; font-size: 12px; text: I18n.tr("Confirm remove") + " " + root.selected-count + "?"; }
+    count-m := Text { visible: false; font-size: 12px; font-weight: 600; text: root.selected-count + " " + I18n.tr("selected"); }
+    clear-measure := Text { visible: false; font-size: 12px; text: I18n.tr("Clear finished"); }
+
+    property <length> content-w: max(0px, root.width - 2 * Theme.pad - 24px);
+    property <length> url-submit-w: add-m.preferred-width + 22px;
+    property <length> url-w: max(240px, content-w - url-submit-w - 8px);
+    property <length> filter-w: max(120px, min(320px, content-w * 0.5));
+    property <bool> count-tight: count-m.preferred-width + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px) + clear-measure.preferred-width + 56px > root.content-w;
+    property <length> utility-w: (root.selected-count > 0 && !root.count-tight ? count-m.preferred-width + 8px : 0px)
+        + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px)
+        + clear-measure.preferred-width + 48px;
+    property <bool> utility-wrap: root.filter-w + root.utility-w > root.content-w;
     callback fit-column(int) -> length;
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
@@ -679,68 +922,238 @@ export component DownloadsView inherits Rectangle {
     property <length> actions-x: root.added-x + root.added-width;
     property <length> table-width: root.actions-x + root.actions-width;
 
+    property <length> active-row-height: root.height < 300px ? Theme.row-height-compact : Theme.row-height;
+    out property <int> visible-row-count: max(1, floor(max(scroll.visible-height - 36px, 0px) / root.active-row-height));
     out property <bool> needs-scroll-clamp: scroll.viewport-x > 0px
-        || scroll.viewport-x < scroll.visible-width - scroll.viewport-width;
+        || scroll.viewport-x < scroll.visible-width - scroll.viewport-width
+        || list.content-y > 0px
+        || list.content-y < min(0px, list.visible-height - list.content-height);
     public function clamp-scroll() {
         scroll.viewport-x = max(scroll.visible-width - scroll.viewport-width, min(scroll.viewport-x, 0px));
+        list.content-y = max(min(0px, list.visible-height - list.content-height), min(list.content-y, 0px));
     }
     width: 100%; height: 100%; vertical-stretch: 1;
     background: transparent;
 
-    // Bento list surface stays behind the viewport and its scrollbars.
-    Rectangle {
-        x: Theme.pad; y: 0px; width: parent.width - 2 * Theme.pad;
-        height: max(0px, parent.height - 12px);
-        background: Theme.panel; border-radius: Theme.radius;
-        border-width: 1px; border-color: Theme.border-soft;
-    }
-    list-scope := FocusScope {
+    VerticalLayout {
         width: 100%;
         height: 100%;
-        key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                root.clear-selection();
-                accept
-            } else if (event.modifiers.control && (event.text == "a" || event.text == "A" || event.text == "\u{1}")) {
-                root.select-all();
-                accept
-            } else if (event.text == Key.UpArrow) {
-                root.list-key-action("up", event.modifiers.shift);
-                accept
-            } else if (event.text == Key.DownArrow) {
-                root.list-key-action("down", event.modifiers.shift);
-                accept
-            } else if (event.text == Key.PageUp) {
-                root.list-key-action("page-up", event.modifiers.shift);
-                accept
-            } else if (event.text == Key.PageDown) {
-                root.list-key-action("page-down", event.modifiers.shift);
-                accept
-            } else if (event.text == Key.Home) {
-                root.list-key-action("home", event.modifiers.shift);
-                accept
-            } else if (event.text == Key.End) {
-                root.list-key-action("end", event.modifiers.shift);
-                accept
-            } else if (event.text == Key.Space || event.text == " ") {
-                root.list-key-action("space", false);
-                accept
-            } else if (event.text == Key.Return) {
-                root.list-key-action("enter", false);
-                accept
-            } else if (event.text == Key.Delete) {
-                root.list-key-action("delete", false);
-                accept
-            } else {
-                reject
+        padding-left: Theme.pad;
+        padding-right: Theme.pad;
+        padding-top: 4px;
+        padding-bottom: Theme.gap;
+        spacing: Theme.gap;
+
+        // Unified downloads toolbar inside DownloadsView.
+        Rectangle {
+            width: 100%;
+            height: toolbar-col.preferred-height;
+            background: Theme.panel;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border-soft;
+            clip: true;
+            toolbar-col := VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    LabeledIconButton {
+                        primary: true;
+                        icon: Icons.download;
+                        label: I18n.tr("Add Download");
+                        clicked => { root.quick-add-requested(); }
+                    }
+                    HorizontalLayout {
+                        spacing: 2px;
+                        StripButton {
+                            icon: root.can-strip-retry ? Icons.udm-refresh : Icons.play;
+                            tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
+                            is-enabled: root.can-strip-resume;
+                            clicked => {
+                                root.bulk-remove-armed = false;
+                                if (root.selected-count > 1) { root.bulk-resume(); }
+                                else { root.strip-resume(); }
+                            }
+                        }
+                        StripButton {
+                            icon: Icons.pause;
+                            tip: I18n.tr("Pause");
+                            is-enabled: root.can-strip-pause;
+                            clicked => {
+                                root.bulk-remove-armed = false;
+                                if (root.selected-count > 1) { root.bulk-pause(); }
+                                else { root.strip-pause(); }
+                            }
+                        }
+                        StripButton {
+                            icon: Icons.stop;
+                            tip: I18n.tr("Cancel");
+                            is-enabled: root.can-strip-cancel;
+                            clicked => { root.strip-cancel(); }
+                        }
+                        StripButton {
+                            icon: Icons.trash;
+                            tip: root.bulk-remove-armed
+                                ? I18n.tr("Confirm remove") + " " + root.selected-count + "?"
+                                : I18n.tr("Remove from List");
+                            is-enabled: root.can-strip-remove;
+                            clicked => {
+                                if (root.selected-count > 1) {
+                                    if (root.bulk-remove-armed) {
+                                        root.bulk-remove-armed = false;
+                                        root.bulk-remove();
+                                    } else {
+                                        root.bulk-remove-armed = true;
+                                    }
+                                } else {
+                                    root.bulk-remove-armed = false;
+                                    root.strip-remove();
+                                }
+                            }
+                        }
+                        StripButton {
+                            icon: Icons.file;
+                            tip: I18n.tr("Open File");
+                            is-enabled: root.can-strip-open;
+                            clicked => { root.strip-open-file(); }
+                        }
+                        StripButton {
+                            icon: Icons.folder;
+                            tip: I18n.tr("Open Folder");
+                            is-enabled: root.can-strip-folder;
+                            clicked => { root.strip-open-folder(); }
+                        }
+                        StripButton {
+                            icon: Icons.link;
+                            tip: I18n.tr("Copy URL");
+                            is-enabled: root.can-strip-copy;
+                            clicked => { root.strip-copy-url(); }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    ToolbarField {
+                        field-width: root.url-w;
+                        text <=> root.add-urls;
+                        placeholder: I18n.tr("Paste a URL and press Enter to download");
+                        submit => { root.add-submitted(); }
+                    }
+                    ActionButton {
+                        label: I18n.tr("Add");
+                        primary: true;
+                        clicked => { root.add-submitted(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if !root.utility-wrap: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    ToolbarField {
+                        compact: true;
+                        field-width: root.filter-w;
+                        text <=> root.filter;
+                        focus-token: root.filter-focus-token;
+                        placeholder: I18n.tr("Filter downloads");
+                    }
+                    UtilityCluster {
+                        armed: root.bulk-remove-armed;
+                        count: root.selected-count;
+                        show-count: root.selected-count > 0 && !root.count-tight;
+                        confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
+                        clear => { root.clear-finished(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if root.utility-wrap: VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        alignment: start;
+                        ToolbarField {
+                            compact: true;
+                            field-width: root.filter-w;
+                            text <=> root.filter;
+                            focus-token: root.filter-focus-token;
+                            placeholder: I18n.tr("Filter downloads");
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        UtilityCluster {
+                            armed: root.bulk-remove-armed;
+                            count: root.selected-count;
+                            show-count: root.selected-count > 0 && !root.count-tight;
+                            confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
+                            clear => { root.clear-finished(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
             }
         }
-    }
 
-    scroll := ScrollView {
-        x: Theme.pad; y: 10px;
-        width: parent.width - 2 * Theme.pad;
-        height: parent.height - 16px;
+        // Bento list surface stays behind the viewport and its scrollbars.
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 0px;
+            background: Theme.panel; border-radius: Theme.radius;
+            border-width: 1px; border-color: Theme.border-soft;
+            list-scope := FocusScope {
+                width: 100%;
+                height: 100%;
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        root.list-key-action("clear", false);
+                        accept
+                    } else if (event.modifiers.control && (event.text == "a" || event.text == "A" || event.text == "\u{1}")) {
+                        root.list-key-action("select-all", false);
+                        accept
+                    } else if (event.text == Key.UpArrow) {
+                        root.list-key-action("up", event.modifiers.shift);
+                        accept
+                    } else if (event.text == Key.DownArrow) {
+                        root.list-key-action("down", event.modifiers.shift);
+                        accept
+                    } else if (event.text == Key.Home) {
+                        root.list-key-action("home", event.modifiers.shift);
+                        list.content-y = 0px;
+                        accept
+                    } else if (event.text == Key.End) {
+                        root.list-key-action("end", event.modifiers.shift);
+                        list.content-y = min(0px, list.visible-height - list.content-height);
+                        accept
+                    } else if (event.text == Key.PageUp) {
+                        root.list-key-action("page-up", event.modifiers.shift);
+                        list.content-y = min(0px, list.content-y + root.visible-row-count * root.active-row-height);
+                        accept
+                    } else if (event.text == Key.PageDown) {
+                        root.list-key-action("page-down", event.modifiers.shift);
+                        list.content-y = max(min(0px, list.visible-height - list.content-height), list.content-y - root.visible-row-count * root.active-row-height);
+                        accept
+                    } else if (event.text == Key.Space || event.text == " ") {
+                        root.list-key-action("space", false);
+                        accept
+                    } else if (event.text == Key.Return) {
+                        root.list-key-action("enter", false);
+                        accept
+                    } else if (event.text == Key.Delete) {
+                        root.list-key-action("delete", false);
+                        accept
+                    } else {
+                        reject
+                    }
+                }
+            }
+
+            scroll := CinoScrollView {
+                x: 0px; y: 10px;
+                width: parent.width;
+                height: max(0px, parent.height - 16px);
         viewport-width: max(self.visible-width, root.table-width);
         viewport-height: self.visible-height;
 
@@ -884,7 +1297,7 @@ export component DownloadsView inherits Rectangle {
             list := ListView {
                 x: 0px; y: 36px;
                 width: parent.width;
-                height: max(parent.height - 36px, 0px);
+                height: max(parent.height - 36px, root.active-row-height);
                 for row in root.tasks: RowCard {
                     data: row;
                     compact: root.height < 300px;
@@ -919,6 +1332,8 @@ export component DownloadsView inherits Rectangle {
                 text: I18n.tr("No downloads here. Paste a URL above or open Add Download.");
                 color: Theme.text-dim; font-size: 13px;
             }
+        }
+    }
         }
     }
 

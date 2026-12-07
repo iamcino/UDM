@@ -5,8 +5,8 @@ import { CategoryRuleRow } from "../model.slint";
 // engine, which persists them into the redb file.
 
 import { Theme } from "../theme.slint";
-import { ActionButton, SectionTitle } from "../widgets.slint";
-import { LineEdit, CheckBox, SpinBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { ActionButton, SectionTitle, CinoScrollView } from "../widgets.slint";
+import { LineEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
 
 export component SettingsView inherits Rectangle {
     in-out property <string> download-dir;
@@ -150,7 +150,7 @@ export component SettingsView inherits Rectangle {
         padding: Theme.pad;
         spacing: 14px;
 
-        ScrollView {
+        CinoScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
                 alignment: start;
@@ -161,7 +161,11 @@ export component SettingsView inherits Rectangle {
 
                     AppearanceGroup {
                         accents: Theme.accents;
-                        dark-changed(on) => { root.theme-index = on ? 0 : 1; root.appearance-changed(); }
+                        dark-changed(on) => {
+                            root.theme-index = on ? 0 : 1;
+                            root.theme-pref = on ? 0 : 1;
+                            root.appearance-changed();
+                        }
                         accent-picked(c) => {
                             root.accent-index = c == Theme.accents[0] ? 0 : c == Theme.accents[1] ? 1
                                 : c == Theme.accents[2] ? 2 : c == Theme.accents[3] ? 3 : 4;
@@ -169,18 +173,22 @@ export component SettingsView inherits Rectangle {
                         }
                         language-changed(english) => { root.language-index = english ? 0 : 1; root.appearance-changed(); }
                     }
-                    Text { text: I18n.tr("Applied immediately; saved locally."); color: Theme.text-faint; }
-                    VerticalLayout {
-                        width: 280px;
-                        spacing: 6px;
-                        Text { text: I18n.tr("Theme"); color: Theme.text-dim; font-size: 12px; }
-                        ComboBox {
-                            height: 30px;
-                            model: [I18n.tr("Dark"), I18n.tr("Light"), I18n.tr("Auto (follow system)")];
-                            current-index <=> root.theme-pref;
-                            selected => { root.appearance-changed(); }
+                    CheckBox {
+                        text: I18n.tr("Follow Windows");
+                        checked: root.theme-pref == 2;
+                        toggled => {
+                            root.theme-pref = self.checked ? 2 : root.theme-index;
+                            root.appearance-changed();
                         }
                     }
+                    Text {
+                        text: root.theme-pref == 2
+                            ? (root.theme-index == 0 ? I18n.tr("Current theme: Dark (from Windows)") : I18n.tr("Current theme: Light (from Windows)"))
+                            : (root.theme-index == 0 ? I18n.tr("Current theme: Dark (manual)") : I18n.tr("Current theme: Light (manual)"));
+                        color: Theme.text-faint;
+                        font-size: 11px;
+                    }
+                    Text { text: I18n.tr("Applied immediately; saved locally."); color: Theme.text-faint; }
 
                     SectionTitle { label: I18n.tr("WINDOW"); }
                     CheckBox {
@@ -704,6 +712,13 @@ export component SettingsView inherits Rectangle {
             }
         }
 
+        Text {
+            width: min(root.width - 48px, 580px);
+            text: I18n.tr("Save applies changes to Window, Queue, Destination, Transport, Integrity, and Identity & Logging. Appearance, Updates, Clipboard, and Browser toggles apply immediately.");
+            color: Theme.text-faint;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
         HorizontalLayout {
             spacing: 10px;
             Text {

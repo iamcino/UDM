@@ -2080,6 +2080,10 @@ fn completion_open_id(event: &Event, enabled: bool, seen: &mut BTreeSet<u64>) ->
 
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
+    // Live Auto: re-read OS preference on every poll tick when Follow Windows
+    // is active. resolve_auto_theme is a no-op unless the resolved theme
+    // actually changed (win32_theme signal is not present on this base).
+    resolve_auto_theme(&ui, &g.engine.settings());
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
     // Reuse the existing refresh (no extra timer), writing only invalid offsets.
     if ui.get_table_needs_scroll_clamp() {
@@ -4160,13 +4164,47 @@ fn os_prefers_dark() -> bool {
     true
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ThemeAction {
+    SetDark(bool),
+    SetFollowWindows(bool),
+}
+
+/// Pure 4-transition state machine for (light/dark) x (manual/follow).
+/// Returns `(theme_pref, theme_index)` where `theme_pref` is 0=dark, 1=light,
+/// 2=follow, and `theme_index` is 0=dark, 1=light.
+pub(crate) fn apply_theme_transition(
+    _pref: i32,
+    current_index: i32,
+    action: ThemeAction,
+    os_dark: bool,
+) -> (i32, i32) {
+    match action {
+        ThemeAction::SetDark(on) => {
+            let idx = if on { 0 } else { 1 };
+            (idx, idx)
+        }
+        ThemeAction::SetFollowWindows(follow) => {
+            if follow {
+                (2, if os_dark { 0 } else { 1 })
+            } else {
+                let idx = if current_index == 1 { 1 } else { 0 };
+                (idx, idx)
+            }
+        }
+    }
+}
+
 /// Resolve the Auto theme preference into theme-index from the OS scheme
-/// and re-apply. No-op for explicit dark/light preferences.
+/// and re-apply when changed. No-op for explicit dark/light preferences.
 fn resolve_auto_theme(ui: &AppWindow, settings: &Settings) {
     if settings.theme == "auto" {
-        ui.set_theme_index(if os_prefers_dark() { 0 } else { 1 });
-        ui.invoke_apply_native_theme();
-        crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+        let next = if os_prefers_dark() { 0 } else { 1 };
+        if ui.get_theme_index() != next {
+            ui.set_theme_index(next);
+            ui.invoke_apply_native_theme();
+            crate::tray::set_menu_theme(next == 0);
+        }
     }
 }
 
@@ -7238,7 +7276,7 @@ mod settings_field_width_tests {
 /// 220px sidebar and 32px of padding.
 #[cfg(test)]
 mod toolbar_tests {
-    use super::strip_enablement;
+    use super::{apply_theme_transition, strip_enablement, ThemeAction};
     use crate::task_actions::{caps_for_state, StripCaps};
     use usagi::store::records::TaskState;
 
@@ -7275,6 +7313,38 @@ mod toolbar_tests {
 
     fn states(list: &[TaskState]) -> Vec<StripCaps> {
         list.iter().copied().map(caps_for_state).collect()
+    }
+
+    #[test]
+    fn theme_four_transitions_cover_manual_and_follow_windows() {
+        assert_eq!(
+            apply_theme_transition(0, 0, ThemeAction::SetDark(false), true),
+            (1, 1)
+        );
+        assert_eq!(
+            apply_theme_transition(1, 1, ThemeAction::SetDark(true), false),
+            (0, 0)
+        );
+        assert_eq!(
+            apply_theme_transition(2, 1, ThemeAction::SetFollowWindows(false), false),
+            (1, 1)
+        );
+        assert_eq!(
+            apply_theme_transition(2, 0, ThemeAction::SetFollowWindows(false), true),
+            (0, 0)
+        );
+        assert_eq!(
+            apply_theme_transition(2, 0, ThemeAction::SetDark(false), true),
+            (1, 1)
+        );
+        assert_eq!(
+            apply_theme_transition(0, 0, ThemeAction::SetFollowWindows(true), false),
+            (2, 1)
+        );
+        assert_eq!(
+            apply_theme_transition(1, 1, ThemeAction::SetFollowWindows(true), true),
+            (2, 0)
+        );
     }
 
     #[test]

@@ -43,6 +43,7 @@ mod drop_target;
 mod handoff_boot;
 mod handoff_dialog;
 mod i18n;
+mod list_state;
 mod parity;
 #[cfg(test)]
 mod popup_tests;
