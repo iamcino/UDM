@@ -8414,6 +8414,12 @@ mod completion_open_tests {
     fn u7a_keyboard_escape_select_all_and_page_step_use_visible_rows() {
         let f = a1_render_tests::fixture();
         wire_selection_callbacks(&f.ui, &f.g);
+        // Select-all through the keyboard path selects the visible order.
+        f.ui.invoke_list_key_action("select-all".into(), false);
+        assert_eq!(f.ui.get_selected_count(), 3);
+
+        // Snapshot the display order AFTER the first refresh cycle:
+        // refresh rebuilds the row model from the engine snapshot.
         let order: Vec<u64> = f
             .g
             .tasks
@@ -8422,14 +8428,13 @@ mod completion_open_tests {
             .collect();
         assert_eq!(order.len(), 3);
 
-        // Select-all through the keyboard path selects the visible order.
-        f.ui.invoke_list_key_action("select-all".into(), false);
-        assert_eq!(f.ui.get_selected_count(), 3);
-
         // Escape (clear) through the keyboard path clears the selection
         // AND the detail focus (RULING-1028 port of UI567 escape).
+        // select_all seeds the cursor at the first row, so Down lands
+        // on the second row and focus follows the cursor.
+        assert_eq!(f.g.selection.borrow().cursor, Some(order[0]));
         f.ui.invoke_list_key_action("down".into(), false);
-        assert_eq!(f.g.selection.borrow().focused, Some(order[0]));
+        assert_eq!(f.g.selection.borrow().focused, Some(order[1]));
         f.ui.invoke_list_key_action("clear".into(), false);
         assert_eq!(f.ui.get_selected_count(), 0);
         assert_eq!(f.g.selection.borrow().focused, None);
