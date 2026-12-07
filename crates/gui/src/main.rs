@@ -46,6 +46,8 @@ mod i18n;
 mod list_state;
 mod parity;
 #[cfg(test)]
+mod b112_render_tests;
+#[cfg(test)]
 mod popup_tests;
 mod quick_add;
 mod selection;
