@@ -511,6 +511,16 @@ mod tests {
     }
 
     #[test]
+    fn strip_height_boundary_is_caption_above_client_below() {
+        let c = config();
+        // y = strip_height - 1 is the last caption row and
+        // y = strip_height the first client row: the boundary is
+        // the y < strip_height comparison in hit_test_with_height.
+        assert_eq!(hit_test_with_height(&c, 900, 600, 300, 43, false, true), HitZone::Caption);
+        assert_eq!(hit_test_with_height(&c, 900, 600, 300, 44, false, true), HitZone::Client);
+    }
+
+    #[test]
     fn no_maximize_slot_shifts_minimize_left() {
         let mut c = config();
         c.has_maximize = false;
