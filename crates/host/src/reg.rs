@@ -613,27 +613,46 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn both_views_are_distinct_hives_with_readback() {
+    fn both_views_share_hkcu_software_with_readback() {
         use super::platform::{
             delete_key_tree, read_key_default_value, set_key_default_value, VIEW_FLAGS,
         };
+        // HKCU\Software is a SHARED key across the WOW64 views:
+        // KEY_WOW64_64KEY / KEY_WOW64_32KEY redirection covers
+        // HKLM\Software and specific HKCU\Software\Classes subkeys,
+        // not HKCU\Software\<vendor>. A write through one view is
+        // therefore the same key read through the other. Production
+        // set/delete still runs in BOTH views (VIEW_FLAGS unchanged):
+        // idempotent on shared keys, and correct on the subkeys
+        // Windows does redirect. This test pins the true semantics.
+        //
+        // The guard deletes the test key in both views on drop, so
+        // even a panicking assert leaves no residue that could flip
+        // the next run.
+        struct Cleanup(String);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                for view in VIEW_FLAGS {
+                    let _ = delete_key_tree(&self.0, view);
+                }
+            }
+        }
         let scratch = format!(r"Software\UDM-Test-U2-{}", std::process::id());
         let key = format!(r"{scratch}\NativeMessagingHosts\pw.cino.udm.test");
         let v64 = VIEW_FLAGS[0];
         let v32 = VIEW_FLAGS[1];
+        let _cleanup = Cleanup(key.clone());
         let _ = delete_key_tree(&key, v64);
         let _ = delete_key_tree(&key, v32);
-        set_key_default_value(&key, "path-32", v32).unwrap();
-        assert_eq!(read_key_default_value(&key, v32).unwrap(), "path-32");
-        // The 32-bit view write must not leak into the 64-bit view.
-        assert!(read_key_default_value(&key, v64).is_err());
-        set_key_default_value(&key, "path-64", v64).unwrap();
-        assert_eq!(read_key_default_value(&key, v64).unwrap(), "path-64");
-        assert_eq!(read_key_default_value(&key, v32).unwrap(), "path-32");
-        delete_key_tree(&key, v32).unwrap();
+        // Write via the 32-bit view; the SAME value reads back
+        // through both views (one shared key, not two hives).
+        set_key_default_value(&key, "path-shared", v32).unwrap();
+        assert_eq!(read_key_default_value(&key, v32).unwrap(), "path-shared");
+        assert_eq!(read_key_default_value(&key, v64).unwrap(), "path-shared");
+        // Delete via the 64-bit view; gone through both.
         delete_key_tree(&key, v64).unwrap();
-        assert!(read_key_default_value(&key, v32).is_err());
         assert!(read_key_default_value(&key, v64).is_err());
+        assert!(read_key_default_value(&key, v32).is_err());
         // Deleting an absent key is success.
         delete_key_tree(&key, v32).unwrap();
     }
