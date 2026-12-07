@@ -276,11 +276,38 @@ fn is_reparse(path: &Path) -> bool {
 /// `C:\Windows\Temp`, and a root the user typed as `c:\downloads` comes back
 /// as `C:\Downloads`. A difference in letter case alone is not a redirection
 /// (junctions and symlinks are caught component by component before this),
-/// so it must not be refused. Any other difference, such as an 8.3 short name
-/// expanding to its long name, still counts as a different spelling.
+/// so it must not be refused.
+///
+/// The same holds for an 8.3 short name: a GitHub-hosted runner spells its
+/// temp root `C:\Users\RUNNER~1\...` for the `runneradmin` profile, and
+/// canonicalize expands the short component to its long name. That expansion
+/// names the same directory, so it is identity, not redirection. The check
+/// therefore compares canonical forms of both sides, component by component:
+/// each prefix of the given path is canonicalized and compared against the
+/// same-depth prefix of the canonical path. A component that truly redirects
+/// (a junction or symlink) is refused by the component walk before this
+/// check runs, and any other mismatch still fails here.
 #[cfg(windows)]
 fn same_spelling(real: &Path, given: &Path) -> bool {
-    real == given || real.to_string_lossy().to_uppercase() == given.to_string_lossy().to_uppercase()
+    // Compare canonical forms of both sides along the ancestor chain.
+    // Prefixes come from ancestors() (slices of the original path), not
+    // from pushing components onto an empty buffer: a rebuilt first
+    // component is the drive-relative spelling `C:`, whose canonical
+    // form is the process working directory on that drive, not `C:\`.
+    let mut chain: Vec<&Path> = given.ancestors().collect();
+    chain.reverse();
+    for prefix in chain {
+        let depth = prefix.components().count();
+        let Ok(canon) = std::fs::canonicalize(prefix) else {
+            return false;
+        };
+        let canon = dunce::simplified(&canon);
+        let expect: PathBuf = real.components().take(depth).collect();
+        if canon.to_string_lossy().to_uppercase() != expect.to_string_lossy().to_uppercase() {
+            return false;
+        }
+    }
+    true
 }
 
 /// Elsewhere paths are case-sensitive and must match exactly.
@@ -602,6 +629,81 @@ mod tests {
         assert!(verify_plain_dir(&shouted).is_ok());
         let dest = prepare_category_dir(&shouted, "Music", "x.mp3").unwrap();
         assert!(dest.is_dir());
+    }
+
+    #[cfg(windows)]
+    fn short_spelling(path: &Path) -> Option<String> {
+        // The crate forbids unsafe code, so GetShortPathNameW is out;
+        // ask cmd's dir /x listing for the 8.3 name instead. Its line
+        // for the directory ends with the long name, and the token
+        // before it is the short name when one exists (when none
+        // exists, that token is the <DIR> marker itself).
+        let parent = path.parent()?;
+        let long_name = path.file_name()?.to_string_lossy().into_owned();
+        let out = std::process::Command::new("cmd")
+            .args(["/C", "dir", "/x", &parent.to_string_lossy()])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        for line in text.lines() {
+            let Some(head) = line.trim_end().strip_suffix(&long_name) else {
+                continue;
+            };
+            let short = head.split_whitespace().last()?;
+            if short == "<DIR>" {
+                return None;
+            }
+            return Some(parent.join(short).to_string_lossy().into_owned());
+        }
+        None
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_root_spelled_with_an_8dot3_short_name_is_accepted() {
+        // Hosted dry-run 47814963309: the runner TEMP root carries an
+        // 8.3 component (RUNNER~1 for runneradmin) and canonicalize
+        // expands it, which the old spelling comparison refused as a
+        // redirected root. The expansion is the same directory.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("a long directory name");
+        std::fs::create_dir(&root).unwrap();
+        let Some(short) = short_spelling(&root) else {
+            return;
+        };
+        if short == root.to_string_lossy() {
+            return; // 8.3 name generation is disabled on this volume
+        }
+        assert!(
+            verify_plain_dir(Path::new(&short)).is_ok(),
+            "8.3 spelling refused: {short}"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_root_is_still_refused() {
+        // The 8.3 acceptance must not weaken the reparse refusal: a
+        // root that IS a junction is refused by the component walk.
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        let link = tmp.path().join("link");
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                &link.to_string_lossy(),
+                &outside.to_string_lossy(),
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success(), "mklink /J failed");
+        assert!(verify_plain_dir(&link).is_err());
     }
 
     #[test]
