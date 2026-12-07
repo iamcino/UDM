@@ -47,6 +47,7 @@ mod parity;
 #[cfg(test)]
 mod popup_tests;
 mod quick_add;
+mod selection;
 mod startup;
 mod state;
 mod task_actions;

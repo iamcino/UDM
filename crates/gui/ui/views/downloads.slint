@@ -252,7 +252,10 @@ component RowCard inherits Rectangle {
         check-touch := TouchArea {
             enabled: !root.data.can-dismiss;
             mouse-cursor: pointer;
-            clicked => { root.toggle-selection(root.data.key); }
+            clicked => {
+                root.request-focus();
+                root.toggle-selection(root.data.key);
+            }
         }
     }
 
@@ -573,6 +576,7 @@ export component DownloadsView inherits Rectangle {
     callback row-clicked(string, bool, bool);
     callback select-all;
     callback clear-selection;
+    callback list-key-action(string, bool);
     callback pause(float);
     callback resume(float);
     callback cancel(float);
@@ -699,6 +703,33 @@ export component DownloadsView inherits Rectangle {
                 accept
             } else if (event.modifiers.control && (event.text == "a" || event.text == "A" || event.text == "\u{1}")) {
                 root.select-all();
+                accept
+            } else if (event.text == Key.UpArrow) {
+                root.list-key-action("up", event.modifiers.shift);
+                accept
+            } else if (event.text == Key.DownArrow) {
+                root.list-key-action("down", event.modifiers.shift);
+                accept
+            } else if (event.text == Key.PageUp) {
+                root.list-key-action("page-up", event.modifiers.shift);
+                accept
+            } else if (event.text == Key.PageDown) {
+                root.list-key-action("page-down", event.modifiers.shift);
+                accept
+            } else if (event.text == Key.Home) {
+                root.list-key-action("home", event.modifiers.shift);
+                accept
+            } else if (event.text == Key.End) {
+                root.list-key-action("end", event.modifiers.shift);
+                accept
+            } else if (event.text == Key.Space || event.text == " ") {
+                root.list-key-action("space", false);
+                accept
+            } else if (event.text == Key.Return) {
+                root.list-key-action("enter", false);
+                accept
+            } else if (event.text == Key.Delete) {
+                root.list-key-action("delete", false);
                 accept
             } else {
                 reject
