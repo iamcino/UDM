@@ -1,0 +1,87 @@
+// cino-ui: frameless surface primitives (UDM UI fix cluster, Unit 1).
+//
+// Corner rules implemented here come from the Unit 0 spike verdict and
+// binding change set D2/D3:
+// - A transparent window or popup root must set `background:
+//   transparent` explicitly: with no background, Slint paints the
+//   style default (opaque), which the spike measured directly.
+// - The drop shadow is a SIBLING behind the clipped shell, never part
+//   of the clipped surface, so clipping can never eat it.
+// - The content clipper is inset from the shell and its radius is the
+//   outer radius minus the inset (inner-radius math), so nested
+//   rounded corners stay concentric.
+// - Sizes on clipped surfaces stay integral: this component derives
+//   no fractional geometry; callers pass whole-pixel sizes.
+// - No SetWindowRgn anywhere: corner shaping is DWM + alpha only
+//   (the Rust half is apply_frameless_surface_dwm in win32_theme.rs).
+
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// A rounded, clipped surface for a frameless window or popup root.
+// Place it as the root element under a Window whose background is
+// transparent (the spike rule above binds the hosting Window);
+// children render inside the inner clipper.
+export component FramelessSurface {
+    in property <length> radius: 8px;
+    in property <color> surface: Theme.window-bg;
+    // Inset of the inner clipper from the shell edge (e.g. a 1px
+    // border ring drawn by the shell shows through this gap).
+    in property <length> inset: 0px;
+    in property <bool> shadow: true;
+
+    // Shadow sibling: behind the shell, outside its clip.
+    if root.shadow: Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.radius;
+        background: transparent;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 4px;
+    }
+
+    // Shell: paints the surface fill with the outer radius.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.radius;
+        background: root.surface;
+
+        // Inner clipper: concentric radius, everything the caller
+        // places lives in here and is clipped to it.
+        Rectangle {
+            x: root.inset;
+            y: root.inset;
+            width: parent.width - 2 * root.inset;
+            height: parent.height - 2 * root.inset;
+            border-radius: max(root.radius - root.inset, 0px);
+            background: transparent;
+            clip: true;
+            @children
+        }
+    }
+}
+
+// ScrollView with the D3 fallback binding (binding change set D3,
+// adopted because the U-3 visible-width semantics were not settled):
+// the content width is bound arithmetically - viewport width minus
+// gutter minus reserve - and the vertical scrollbar is always on, so
+// the gutter is a constant and content never reflows when a scrollbar
+// appears. Callers bind their content width to `content-width`.
+export component CinoScrollView {
+    in property <length> gutter: 12px;
+    in property <length> reserve: 0px;
+    in property <bool> horizontal: false;
+    out property <length> content-width: root.width - root.gutter - root.reserve;
+    out property <length> viewport-y <=> sv.viewport-y;
+
+    sv := ScrollView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-on;
+        horizontal-scrollbar-policy: root.horizontal ? ScrollBarPolicy.as-needed : ScrollBarPolicy.always-off;
+        content-width: root.content-width;
+        @children
+    }
+}

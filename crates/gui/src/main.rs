@@ -52,6 +52,7 @@ mod startup;
 mod state;
 mod task_actions;
 mod tray;
+mod win32_theme;
 #[cfg(all(test, windows))]
 mod ui2027_tests;
 
