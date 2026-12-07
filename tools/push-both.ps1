@@ -112,6 +112,35 @@ if (-not $Branch) {
     $Branch = $Branch.Trim()
 }
 
+# Author guard (Cino ruling 2026-12-07): a main push asserts the exact
+# pushed range is Cino-authored before anything is pushed. The pre-push
+# hook and the CI author-guard jobs are the other two layers; this step
+# makes the land path itself unable to skip the assert (SUP0603).
+if ($Branch -eq "main") {
+    $localTip = (& git rev-parse $Branch).Trim()
+    foreach ($remote in @($RemoteA, $RemoteB)) {
+        $remoteLine = & git ls-remote $remote "refs/heads/main"
+        if ($LASTEXITCODE -ne 0) {
+            throw "author guard: ls-remote $remote failed"
+        }
+        $remoteTip = ($remoteLine -split "\s+")[0]
+        if ($remoteTip -and $remoteTip -ne $localTip) {
+            $range = "$remoteTip..$localTip"
+        } elseif (-not $remoteTip) {
+            $range = $localTip
+        } else {
+            $range = $null
+        }
+        if ($range) {
+            Write-Host "Author guard: asserting $range for '$remote'..."
+            & python tools\assert_main_authors.py $range
+            if ($LASTEXITCODE -ne 0) {
+                throw "author guard: range $range is not fully Cino-authored - push to main blocked"
+            }
+        }
+    }
+}
+
 Write-Host "Pushing branch '$Branch' to '$RemoteA' and '$RemoteB'..."
 Invoke-Git @("push", $RemoteA, $Branch)
 Invoke-Git @("push", $RemoteB, $Branch)
