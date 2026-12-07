@@ -588,8 +588,15 @@ async fn b3_disabled_path_artifact() {
         assert_eq!(v["state"], "failed", "{v}");
         assert_eq!(v["received"], 0, "{v}");
         let error = v["error"].as_str().unwrap_or_default().to_ascii_lowercase();
+        // Behavior class, not wording: which stall/timeout guard trips first
+        // is load-dependent (reqwest read guard -> "operation timed out ...";
+        // engine per-chunk guard -> "no data received for ...s"). Either
+        // wording proves the held origin surfaced a stall-class failure; any
+        // non-stall error (connect, HTTP status, checksum, empty) still fails.
         assert!(
-            error.contains("stall") || error.contains("timed out"),
+            error.contains("stall")
+                || error.contains("timed out")
+                || error.contains("no data received"),
             "a held origin must still surface a network timeout: {v}"
         );
         f.gates[0].release(3);
