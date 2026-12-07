@@ -45,6 +45,8 @@ mod handoff_dialog;
 mod i18n;
 mod parity;
 #[cfg(test)]
+mod grow_render_tests;
+#[cfg(test)]
 mod popup_tests;
 mod quick_add;
 mod startup;
