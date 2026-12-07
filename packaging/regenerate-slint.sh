@@ -7,7 +7,7 @@
 # `--no-default-features` and rely on the checked-in generated file instead.
 #
 # Requires a machine with enough RAM to compile i-slint-compiler (~2 GB).
-# Slint is pinned to 1.18.1; regenerate with the same version to avoid churn.
+# Slint is pinned to 1.19.1; regenerate with the same version to avoid churn.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
