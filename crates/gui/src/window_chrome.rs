@@ -247,12 +247,13 @@ mod imp {
     use super::{hit_test_with_height, ChromeState, HitZone};
     use std::sync::{Arc, Mutex};
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, ScreenToClient, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetSystemMetrics, IsZoomed, ScreenToClient, MINMAXINFO,
-        MONITOR_DEFAULTTONEAREST, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CXSIZEFRAME,
-        SM_CYSIZEFRAME,
+        GetClientRect, GetSystemMetrics, IsZoomed, MINMAXINFO, NCCALCSIZE_PARAMS,
+        SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SM_CYSIZEFRAME,
     };
 
     const SUBCLASS_ID: usize = 0x5544_4D43; // "UDMC"
