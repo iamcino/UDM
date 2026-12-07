@@ -98,6 +98,106 @@ pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
     )
 }
 
+/// Shipped per-size tray PNG frames.
+pub const TRAY_SIZES: [u32; 7] = [16, 20, 24, 32, 40, 48, 64];
+
+/// Map a Windows DPI (96 = 100%, 144 = 150%, 192 = 200%) to the target
+/// physical small-icon width in pixels.
+pub fn target_icon_px_for_dpi(dpi: u32) -> u32 {
+    (16 * dpi.max(96) + 48) / 96
+}
+
+/// Select the smallest shipped tray frame >= `target_px` (or 64 if larger).
+pub fn select_frame_size(target_px: u32) -> u32 {
+    for &s in &TRAY_SIZES {
+        if s >= target_px {
+            return s;
+        }
+    }
+    64
+}
+
+/// Embedded PNG bytes for one exact shipped tray frame size.
+pub fn frame_png_bytes(size: u32) -> &'static [u8] {
+    match select_frame_size(size) {
+        16 => include_bytes!("../assets/tray/tray-16.png"),
+        20 => include_bytes!("../assets/tray/tray-20.png"),
+        24 => include_bytes!("../assets/tray/tray-24.png"),
+        32 => include_bytes!("../assets/tray/tray-32.png"),
+        40 => include_bytes!("../assets/tray/tray-40.png"),
+        48 => include_bytes!("../assets/tray/tray-48.png"),
+        _ => include_bytes!("../assets/tray/tray-64.png"),
+    }
+}
+
+/// Paint a crisp green up-arrow update badge directly onto the physical
+/// `size x size` RGBA buffer so 125%/150%/200% DPI trays never downscale
+/// a 32 px badge.
+pub fn draw_update_badge(rgba: &mut [u8], size: u32) {
+    let s = size as i32;
+    let rad = ((size as f32) * 0.25).round().max(3.0) as i32;
+    let cx = s - rad - 1;
+    let cy = s - rad - 1;
+    let set_px = |buf: &mut [u8], x: i32, y: i32, col: [u8; 4]| {
+        if x >= 0 && x < s && y >= 0 && y < s {
+            let idx = ((y * s + x) * 4) as usize;
+            if idx + 3 < buf.len() {
+                buf[idx..idx + 4].copy_from_slice(&col);
+            }
+        }
+    };
+    for y in (cy - rad)..=(cy + rad) {
+        for x in (cx - rad)..=(cx + rad) {
+            let dx = x - cx;
+            let dy = y - cy;
+            let d2 = dx * dx + dy * dy;
+            if d2 <= rad * rad {
+                let border = d2 >= (rad - 1) * (rad - 1);
+                set_px(
+                    rgba,
+                    x,
+                    y,
+                    if border {
+                        [20, 120, 55, 255]
+                    } else {
+                        [34, 197, 94, 255]
+                    },
+                );
+            }
+        }
+    }
+    let arrow_h = (rad / 2).max(2);
+    for ay in -arrow_h..=arrow_h {
+        if ay <= 0 {
+            let hw = ay + arrow_h;
+            for ax in -hw..=hw {
+                set_px(rgba, cx + ax, cy + ay, [255, 255, 255, 255]);
+            }
+        } else {
+            let stem = if rad >= 6 { 1 } else { 0 };
+            for ax in -stem..=stem {
+                set_px(rgba, cx + ax, cy + ay, [255, 255, 255, 255]);
+            }
+        }
+    }
+}
+
+/// Decode the exact shipped frame for `target_px` and optionally paint the
+/// update badge onto its physical RGBA buffer.
+#[cfg(any(windows, test))]
+pub fn build_tray_rgba(target_px: u32, badge: bool) -> Option<(Vec<u8>, u32, u32)> {
+    let size = select_frame_size(target_px);
+    let img = image::load_from_memory_with_format(frame_png_bytes(size), image::ImageFormat::Png)
+        .ok()?
+        .into_rgba8();
+    let (w, h) = (img.width(), img.height());
+    let mut raw = img.into_raw();
+    if badge {
+        draw_update_badge(&mut raw, w);
+    }
+    Some((raw, w, h))
+}
+
 #[cfg(windows)]
 pub fn action_for_icon_event(event: &tray_icon::TrayIconEvent) -> Option<TrayAction> {
     use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
@@ -185,6 +285,8 @@ mod imp {
         // Kept alive for the lifetime of the app; dropping the TrayIcon
         // removes the icon from the notification area.
         _icon: TrayIcon,
+        menu: Menu,
+        listener: Option<BroadcastListener>,
         show_hide: MenuItem,
         summary_total: MenuItem,
         summary_files: Vec<MenuItem>,
@@ -196,8 +298,115 @@ mod imp {
         visible: bool,
         vi: bool,
         summary_cache: String,
+        tooltip_cache: Option<String>,
+        frame_size: u32,
         update_badge: bool,
         icon_events: std::cell::RefCell<super::IconEventMapper>,
+    }
+
+    struct BroadcastListener {
+        hwnd: isize,
+    }
+
+    static TASKBAR_CREATED_MSG: std::sync::atomic::AtomicU32 =
+        std::sync::atomic::AtomicU32::new(0);
+    static TASKBAR_CREATED_FLAG: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+    static DPI_OR_SETTING_FLAG: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+
+    unsafe extern "system" fn listener_wndproc(
+        hwnd: isize,
+        msg: u32,
+        wparam: usize,
+        lparam: isize,
+    ) -> isize {
+        use std::sync::atomic::Ordering;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DefWindowProcW, WM_DPICHANGED, WM_SETTINGCHANGE,
+        };
+        let tb_msg = TASKBAR_CREATED_MSG.load(Ordering::Relaxed);
+        if tb_msg != 0 && msg == tb_msg {
+            TASKBAR_CREATED_FLAG.store(true, Ordering::Relaxed);
+        } else if msg == WM_DPICHANGED || msg == WM_SETTINGCHANGE {
+            DPI_OR_SETTING_FLAG.store(true, Ordering::Relaxed);
+        }
+        DefWindowProcW(hwnd, msg, wparam, lparam)
+    }
+
+    impl BroadcastListener {
+        fn new() -> Option<Self> {
+            use std::sync::atomic::Ordering;
+            use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                CreateWindowExW, RegisterClassW, RegisterWindowMessageW, WNDCLASSW, WS_POPUP,
+            };
+            let tb_name: Vec<u16> = "TaskbarCreated\0".encode_utf16().collect();
+            let class_name: Vec<u16> = "UDM_TrayBroadcastListener\0".encode_utf16().collect();
+            unsafe {
+                let msg_id = RegisterWindowMessageW(tb_name.as_ptr());
+                if msg_id != 0 {
+                    TASKBAR_CREATED_MSG.store(msg_id, Ordering::Relaxed);
+                }
+                let hinst = GetModuleHandleW(core::ptr::null());
+                let wc = WNDCLASSW {
+                    style: 0,
+                    lpfnWndProc: Some(listener_wndproc),
+                    cbClsExtra: 0,
+                    cbWndExtra: 0,
+                    hInstance: hinst,
+                    hIcon: 0,
+                    hCursor: 0,
+                    hbrBackground: 0,
+                    lpszMenuName: core::ptr::null(),
+                    lpszClassName: class_name.as_ptr(),
+                };
+                RegisterClassW(&wc);
+                let hwnd = CreateWindowExW(
+                    0,
+                    class_name.as_ptr(),
+                    class_name.as_ptr(),
+                    WS_POPUP,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    hinst,
+                    core::ptr::null(),
+                );
+                if hwnd == 0 {
+                    None
+                } else {
+                    Some(Self { hwnd })
+                }
+            }
+        }
+
+        fn pump(&self) {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+            };
+            unsafe {
+                let mut msg: MSG = core::mem::zeroed();
+                while PeekMessageW(&mut msg, self.hwnd, 0, 0, PM_REMOVE) != 0 {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        }
+    }
+
+    impl Drop for BroadcastListener {
+        fn drop(&mut self) {
+            use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
+            if self.hwnd != 0 {
+                unsafe {
+                    DestroyWindow(self.hwnd);
+                }
+            }
+        }
     }
 
     const ID_SUMMARY_TOTAL: &str = "udm.tray.summary_total";
@@ -212,7 +421,8 @@ mod imp {
 
     impl Tray {
         pub fn new(vi: bool) -> Option<Tray> {
-            let icon = load_icon()?;
+            let (icon, frame_size) = load_icon_for_current_dpi(false)?;
+            let listener = BroadcastListener::new();
             let show_hide =
                 MenuItem::with_id(ID_SHOW_HIDE, text(vi, "Hide UDM", "Ẩn UDM"), true, None);
             let pause_all = MenuItem::with_id(
@@ -278,9 +488,11 @@ mod imp {
                 .with_icon(icon)
                 .build()
                 .ok()?;
-            tracing::info!(vi, "tray icon initialized");
+            tracing::info!(vi, frame_size, "tray icon initialized");
             Some(Tray {
                 _icon: icon_handle,
+                menu,
+                listener,
                 show_hide,
                 summary_total,
                 summary_files,
@@ -292,6 +504,8 @@ mod imp {
                 visible: true,
                 vi,
                 summary_cache: String::new(),
+                tooltip_cache: None,
+                frame_size,
                 update_badge: false,
                 icon_events: Default::default(),
             })
@@ -344,6 +558,7 @@ mod imp {
                 return;
             }
             self.summary_cache = key;
+            self.tooltip_cache = tooltip.map(str::to_string);
             self.summary_total.set_text(total);
             for (i, item) in self.summary_files.iter().enumerate() {
                 item.set_text(files.get(i).map(String::as_str).unwrap_or(""));
@@ -362,10 +577,53 @@ mod imp {
             if on == self.update_badge {
                 return;
             }
-            let icon = if on { load_icon_update() } else { load_icon() };
-            let Some(icon) = icon else { return };
+            let Some((icon, frame_size)) = load_icon_for_current_dpi(on) else {
+                return;
+            };
             if self._icon.set_icon(Some(icon)).is_ok() {
                 self.update_badge = on;
+                self.frame_size = frame_size;
+            }
+        }
+
+        /// Re-register after Explorer restart (`TaskbarCreated`) or re-select
+        /// the exact per-size tray frame when taskbar DPI / settings / show
+        /// changes.
+        pub fn refresh_icon_if_needed(&mut self) {
+            use std::sync::atomic::Ordering;
+            if let Some(listener) = self.listener.as_ref() {
+                listener.pump();
+            }
+            if TASKBAR_CREATED_FLAG.swap(false, Ordering::Relaxed) {
+                if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.update_badge) {
+                    let tip = self
+                        .tooltip_cache
+                        .as_deref()
+                        .unwrap_or(DEFAULT_TOOLTIP);
+                    if let Ok(rebuilt) = TrayIconBuilder::new()
+                        .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
+                        .with_tooltip(tip)
+                        .with_icon(icon)
+                        .build()
+                    {
+                        let _ = &self.menu;
+                        self._icon = rebuilt;
+                        self.frame_size = frame_size;
+                        tracing::info!(frame_size, "tray icon re-registered on TaskbarCreated");
+                    }
+                }
+                DPI_OR_SETTING_FLAG.store(false, Ordering::Relaxed);
+                return;
+            }
+            let dpi_changed = DPI_OR_SETTING_FLAG.swap(false, Ordering::Relaxed);
+            let want_size = super::select_frame_size(current_target_icon_px());
+            if dpi_changed || want_size != self.frame_size {
+                if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.update_badge) {
+                    if self._icon.set_icon(Some(icon)).is_ok() {
+                        self.frame_size = frame_size;
+                        tracing::info!(frame_size, dpi_changed, "tray icon frame re-selected");
+                    }
+                }
             }
         }
 
@@ -445,22 +703,45 @@ mod imp {
         }
     }
 
-    fn icon_from_png(png: &[u8]) -> Option<Icon> {
-        let img = image::load_from_memory_with_format(png, image::ImageFormat::Png)
-            .ok()?
-            .into_rgba8();
-        let (width, height) = (img.width(), img.height());
-        Icon::from_rgba(img.into_raw(), width, height).ok()
+    /// Query taskbar DPI from `Shell_TrayWnd` HWND, falling back to system DPI.
+    pub fn taskbar_dpi() -> u32 {
+        use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow};
+        use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+        let class_name: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
+        unsafe {
+            let hwnd = FindWindowW(class_name.as_ptr(), core::ptr::null());
+            if hwnd != 0 {
+                let dpi = GetDpiForWindow(hwnd);
+                if dpi > 0 {
+                    return dpi;
+                }
+            }
+            let sys = GetDpiForSystem();
+            if sys > 0 {
+                sys
+            } else {
+                96
+            }
+        }
     }
 
-    fn load_icon() -> Option<Icon> {
-        icon_from_png(include_bytes!("../assets/tray/tray-32.png"))
+    pub fn current_target_icon_px() -> u32 {
+        use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SM_CXSMICON;
+        let dpi = taskbar_dpi();
+        let sm = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, dpi) };
+        if sm > 0 {
+            sm as u32
+        } else {
+            super::target_icon_px_for_dpi(dpi)
+        }
     }
 
-    /// The same 32 px art with a bright green up-arrow badge at the
-    /// bottom-right, shown while a verified update candidate is held.
-    fn load_icon_update() -> Option<Icon> {
-        icon_from_png(include_bytes!("../assets/tray/tray-32-update.png"))
+    fn load_icon_for_current_dpi(badge: bool) -> Option<(Icon, u32)> {
+        let target_px = current_target_icon_px();
+        let (rgba, w, h) = super::build_tray_rgba(target_px, badge)?;
+        let icon = Icon::from_rgba(rgba, w, h).ok()?;
+        Some((icon, w))
     }
 
     /// Makes Windows draw the tray menu dark or light to match the app
@@ -528,6 +809,8 @@ mod imp {
         pub fn set_summary(&mut self, _total: &str, _files: &[String], _tooltip: Option<&str>) {}
 
         pub fn set_update_badge(&mut self, _on: bool) {}
+
+        pub fn refresh_icon_if_needed(&mut self) {}
     }
 
     pub fn work_area_at(point: Option<(i32, i32)>) -> (i32, i32, i32, i32) {
@@ -786,5 +1069,62 @@ mod paired_release_tests {
             mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
             Some(TrayAction::ClickPopup(_))
         ));
+    }
+
+    #[test]
+    fn tray_pngs_have_exact_per_size_dimensions() {
+        for size in super::TRAY_SIZES {
+            let img = image::load_from_memory_with_format(
+                super::frame_png_bytes(size),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+            assert_eq!(
+                (img.width(), img.height()),
+                (size, size),
+                "tray-{size}.png must be {size}x{size}"
+            );
+        }
+        let upd = image::load_from_memory_with_format(
+            include_bytes!("../assets/tray/tray-32-update.png"),
+            image::ImageFormat::Png,
+        )
+        .unwrap();
+        assert_eq!((upd.width(), upd.height()), (32, 32));
+    }
+
+    #[test]
+    fn tray_ico_has_all_seven_per_size_frames() {
+        let bytes = include_bytes!("../assets/tray/tray.ico");
+        assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
+        let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+        assert_eq!(count, super::TRAY_SIZES.len());
+        for (i, &expected) in super::TRAY_SIZES.iter().enumerate() {
+            let off = 6 + i * 16;
+            let w = if bytes[off] == 0 { 256 } else { u32::from(bytes[off]) };
+            let h = if bytes[off + 1] == 0 {
+                256
+            } else {
+                u32::from(bytes[off + 1])
+            };
+            assert_eq!((w, h), (expected, expected));
+        }
+    }
+
+    #[test]
+    fn dpi_selects_exact_frame_and_renders_crisp_badge_at_150_percent() {
+        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(96)), 16);
+        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(120)), 20);
+        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(144)), 24);
+        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(192)), 32);
+
+        let (plain, pw, ph) = super::build_tray_rgba(24, false).unwrap();
+        let (badged, bw, bh) = super::build_tray_rgba(24, true).unwrap();
+        assert_eq!((pw, ph), (24, 24));
+        assert_eq!((bw, bh), (24, 24));
+        assert_ne!(plain, badged);
+        // Bottom-right quadrant center pixel (17, 17) must be inside the crisp badge.
+        let idx = (17 * 24 + 17) * 4;
+        assert_eq!(badged[idx + 3], 255, "badge pixel at 150% must be opaque");
     }
 }

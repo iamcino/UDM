@@ -1038,6 +1038,9 @@ fn repaint_guard(g: &Rc<Gui>) {
 /// the event-loop thread; the tray module itself never touches the UI.
 fn tray_poll(g: &Rc<Gui>) {
     use crate::tray::TrayAction;
+    if let Some(tray) = g.tray.borrow_mut().as_mut() {
+        tray.refresh_icon_if_needed();
+    }
     let actions = match g.tray.borrow().as_ref() {
         Some(tray) => tray.drain(),
         None => return,
@@ -1154,6 +1157,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
     arm_repaint(g);
     if let Some(tray) = g.tray.borrow_mut().as_mut() {
         tray.set_visible(true);
+        tray.refresh_icon_if_needed();
     }
 }
 
