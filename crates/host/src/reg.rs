@@ -191,26 +191,6 @@ fn callers_path(paths: &Paths) -> std::path::PathBuf {
 /// The pre-rename (legacy) registration for one browser, plan M2:
 /// registration writes the new key and deletes this one in the same
 /// pass; unregistration deletes both.
-pub fn legacy_describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
-    match browser {
-        "chrome" => Some(BrowserSpec {
-            browser: "chrome",
-            host_name: "pw.cino.udm.handoff.chrome",
-            registry_key: "Software\\Google\\Chrome\\NativeMessagingHosts\\pw.cino.udm.handoff.chrome"
-                .to_string(),
-            caller: format!("chrome:{ext_id}"),
-        }),
-        "firefox" => Some(BrowserSpec {
-            browser: "firefox",
-            host_name: "pw.cino.udm.handoff.firefox",
-            registry_key: "Software\\Mozilla\\NativeMessagingHosts\\pw.cino.udm.handoff.firefox"
-                .to_string(),
-            caller: format!("firefox:{ext_id}"),
-        }),
-        _ => None,
-    }
-}
-
 fn read_callers(paths: &Paths) -> Vec<String> {
     usagi::integration::read_callers(paths)
 }
@@ -282,11 +262,10 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         eprintln!("UDM-host: registry write failed: {e}");
         return 1;
     }
-    // M2: the same pass removes the legacy host key, so a browser
-    // never sees two UDM hosts. Absence is success.
-    if let Some(legacy) = legacy_describe(browser, ext_id) {
-        let _ = platform::delete_host_keys(&legacy);
-    }
+    // M2: no separate legacy cleanup in this pass - the family host
+    // name IS the legacy host name, and set_host_keys above just wrote
+    // that key in both views with the new manifest path, overwriting
+    // any legacy value. A browser never sees two UDM hosts.
     match sidecar_path() {
         Ok(sidecar) => {
             if let Err(e) = std::fs::write(&sidecar, format!("{}\n", spec.caller)) {
@@ -327,10 +306,8 @@ fn unregister(browser: &str) -> i32 {
         eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
     }
-    // M2: unregistration removes the legacy key too.
-    if let Some(legacy) = legacy_describe(browser, "x") {
-        let _ = platform::delete_host_keys(&legacy);
-    }
+    // M2: the family delete above also removes the legacy key set -
+    // same leaf under the same roots (see the delete_host_keys doc).
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);
         let callers: Vec<String> = read_callers(&paths)
