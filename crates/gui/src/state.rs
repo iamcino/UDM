@@ -5063,7 +5063,16 @@ mod s2_render_tests {
                         }
                     }
                     if !vietnamese && width == 800 {
-                        palette_samples[theme as usize] = Some(pixels[0]);
+                        // Sample INSIDE the rendered surface, inset
+                        // beyond the FramelessSurface corner radius
+                        // (8px, frameless.slint): pixel (0,0) sits in
+                        // the rounded corner, which is transparent
+                        // whenever the root does not paint it, so dark
+                        // and light both read (0,0,0) there (landgate2
+                        // P1-1). (10,10) is surface fill on every tree:
+                        // dark (33,33,36), light (243,243,246).
+                        palette_samples[theme as usize] =
+                            Some(pixels[10 * width as usize + 10]);
                     }
                     if let Some(root) = std::env::var_os("UDM_S2_RENDER_DIR") {
                         let root = std::path::PathBuf::from(root);
@@ -5547,8 +5556,27 @@ mod a3_render_tests {
                     }
                 }
             }
+            // Geometry derivation (SUP1043, from the render and
+            // downloads.slint): the header separator spans the full
+            // table width and ends at the bar's right edge, so the
+            // table edge IS bar_right (1022 at 1040 on both font
+            // stacks). The ACTIONS header Text is right-aligned in a
+            // box inset 8px from the column edge (x: 8, width:
+            // parent - 16), putting its layout edge at bar_right - 8;
+            // the scanned ink trails that edge by the font's right
+            // bearing - measured 12px on the LXC stack and 20px on
+            // the Windows stack that produced the landgate2 numbers
+            // (ink 1002 / 994 against the same bar 1022). The old
+            // flat 20px allowance predates the bento layout and
+            // encoded a smaller inset chain. Bound: slack <= 8
+            // (inset) + 28 (bearing + raster budget). The no-clip
+            // clause (ink <= bar) is unchanged, and the presence
+            // floor keeps the check from passing vacuously.
             assert!(
-                bar_right > 900 && text_right + 20 >= bar_right && text_right <= bar_right,
+                bar_right > 900
+                    && bar_right - text_right <= 36
+                    && text_right <= bar_right
+                    && text_right + 64 >= bar_right,
                 "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
             );
             let mut mark_right = 0usize;
