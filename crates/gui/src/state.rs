@@ -873,7 +873,24 @@ fn wire_selection_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
             .iter()
             .filter_map(|row| parse_key(row.key.as_str()))
             .collect();
-        let effect = g.selection.borrow_mut().apply_key(action, &order, 10);
+        // RULING-1028 port: page size is the computed visible-row
+        // count (UI567 window-height derivation), not a hardcoded 10.
+        let visible_rows = g
+            .ui
+            .upgrade()
+            .map(|u| {
+                let h = u.window().size().height as f32;
+                crate::list_state::visible_rows(
+                    h,
+                    crate::list_state::HEADER_HEIGHT_PX,
+                    crate::list_state::ROW_HEIGHT_PX,
+                )
+            })
+            .unwrap_or(1);
+        let effect = g
+            .selection
+            .borrow_mut()
+            .apply_key(action, &order, visible_rows);
         match effect {
             crate::selection::KeyEffect::None => {}
             crate::selection::KeyEffect::Activate(id) => {
@@ -8391,5 +8408,42 @@ mod completion_open_tests {
         refresh_ui(&f.g);
         assert_eq!(f.ui.get_selected_count(), 0);
         assert!(!f.ui.get_detail_visible());
+    }
+
+    #[test]
+    fn u7a_keyboard_escape_select_all_and_page_step_use_visible_rows() {
+        let f = a1_render_tests::fixture();
+        wire_selection_callbacks(&f.ui, &f.g);
+        let order: Vec<u64> = f
+            .g
+            .tasks
+            .iter()
+            .filter_map(|r| parse_key(r.key.as_str()))
+            .collect();
+        assert_eq!(order.len(), 3);
+
+        // Select-all through the keyboard path selects the visible order.
+        f.ui.invoke_list_key_action("select-all".into(), false);
+        assert_eq!(f.ui.get_selected_count(), 3);
+
+        // Escape (clear) through the keyboard path clears the selection
+        // AND the detail focus (RULING-1028 port of UI567 escape).
+        f.ui.invoke_list_key_action("down".into(), false);
+        assert_eq!(f.g.selection.borrow().focused, Some(order[0]));
+        f.ui.invoke_list_key_action("clear".into(), false);
+        assert_eq!(f.ui.get_selected_count(), 0);
+        assert_eq!(f.g.selection.borrow().focused, None);
+        assert!(!f.ui.get_detail_visible());
+
+        // Page step uses the computed visible_rows: a 150px-high window
+        // fits exactly 1 row ((150 - 36) / 72), so page-down moves one
+        // row, not the old hardcoded 10 (which would land on the last).
+        f.ui
+            .window()
+            .set_size(slint::PhysicalSize::new(800, 150));
+        f.ui.invoke_list_key_action("down".into(), false);
+        assert_eq!(f.g.selection.borrow().cursor, Some(order[0]));
+        f.ui.invoke_list_key_action("page-down".into(), false);
+        assert_eq!(f.g.selection.borrow().cursor, Some(order[1]));
     }
 }
