@@ -397,11 +397,63 @@ SectionEnd
 ; on the TC rig). When, and only when, a machine key is present,
 ; RemoveMachineHostKeys re-launches this uninstaller elevated with
 ; /HKLMONLY; that pass (see un.onInit) deletes the machine-scope
-; host keys - the legacy handoff pair at first, and since Unit 3
-; also the integration.* keys and, when told to, the HKLM uninstall
-; entry - and quits. The prompt appears only inside the explicit
-; checked opt-in or on the uninstall of a machine-scope install;
-; silent per-user uninstalls never reach this code.
+; host keys and, when told to, the HKLM uninstall entry, then quits.
+; The prompt appears only inside the explicit checked opt-in or on
+; the uninstall of a machine-scope install; silent per-user
+; uninstalls never reach this code.
+;
+; Gecko/Chromium Phase 2 U3 sweep. Five keys, each in HKCU and HKLM,
+; each in both registry views: the four Chromium vendor keys (Google
+; Chrome, Microsoft Edge, Vivaldi, Opera) plus the Mozilla
+; Firefox-family key. Brave has no key of its own; Phase 1 pairs it
+; through the Google Chrome key. Legacy handoff leaves come first,
+; then the current integration leaves, vendor order matching the
+; host (Chrome, Edge, Vivaldi, Opera, then Mozilla). This uninstaller
+; is 32-bit: callers SetRegView 64 and SetRegView 32 around the
+; insert, or an HKLM delete lands only in WOW6432Node.
+;
+; Zen Browser regression notice (Phase 1 synthesis, the Settings
+; notice and the Zen-only field bug): Zen is Gecko-family and uses
+; the Firefox-family host registration. The Firefox-key registration
+; covers Zen; there is no Zen-specific Native Messaging key, and the
+; extension update path must not error with "cannot locate Firefox
+; on this machine". Zen Browser 1.21.15b and later has an upstream
+; native-messaging regression (Zen issue #15432): pairing can fail
+; even though UDM is registered. That is a Zen bug, not a UDM
+; registration fault. Uninstall still removes the Firefox-family
+; keys; the upstream bug is not a leftover key.
+!macro UdmSweepHostKeys HIVE
+    DeleteRegKey ${HIVE} "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    DeleteRegKey ${HIVE} "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    DeleteRegKey ${HIVE} "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    DeleteRegKey ${HIVE} "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    DeleteRegKey ${HIVE} "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+    DeleteRegKey ${HIVE} "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey ${HIVE} "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey ${HIVE} "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey ${HIVE} "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey ${HIVE} "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
+!macroend
+
+!macro UdmNoteMachineHostKey KEY
+    ReadRegStr $0 HKLM "${KEY}" ""
+    IfErrors +2
+    StrCpy $MachineKeysPresent 1
+!macroend
+
+!macro UdmNoteMachineHostKeys
+    !insertmacro UdmNoteMachineHostKey "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+    !insertmacro UdmNoteMachineHostKey "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    !insertmacro UdmNoteMachineHostKey "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
+!macroend
+
 Function un.MachineKeyPresent
     StrCpy $MachineKeysPresent 0
     ; This uninstaller is 32-bit: without SetRegView every HKLM read
@@ -412,31 +464,9 @@ Function un.MachineKeyPresent
     ; Check both views; the final SetRegView 32 restores the process
     ; default so later registry accesses mean what they meant before.
     SetRegView 64
-    ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
-    ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
-    ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
-    ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
+    !insertmacro UdmNoteMachineHostKeys
     SetRegView 32
-    ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
-    ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
-    ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
-    ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox" ""
-    IfErrors +2
-    StrCpy $MachineKeysPresent 1
+    !insertmacro UdmNoteMachineHostKeys
 FunctionEnd
 
 Function un.RemoveMachineHostKeys
@@ -540,24 +570,12 @@ Function un.onInit
     StrCmp $R1 "" hklm_only_absent
     ReadINIStr $R6 "$TEMP\udm-hklm-only.ini" "pass" "arp"
     SetRegView 64
-    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
-    DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
-    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
+    !insertmacro UdmSweepHostKeys HKLM
     ${If} $R6 == "1"
         DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
     ${EndIf}
     SetRegView 32
-    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
-    DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
-    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-    DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
+    !insertmacro UdmSweepHostKeys HKLM
     ${If} $R6 == "1"
         DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
     ${EndIf}
@@ -597,24 +615,31 @@ Section "Uninstall"
         DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
     ${EndIf}
 
-    ; Browser handoff sweep (item 5): unregister both browsers through
-    ; the installed host while it still exists. That deletes exactly
-    ; this build's host key, strips the browser's entries from
-    ; <data>\handoff\callers.json (per-user data root, and the portable
-    ; data folder when the host runs from one), and removes
-    ; udm-host.caller when it names that browser. The two DeleteRegKey
-    ; lines are the guarantee behind it: they remove the keys even if
-    ; the host binary is missing or its unregister fails. Each key is
-    ; the leaf host key itself - never a parent key, never another
-    ; product's key. The journal, udm.redb and downloads are user data
-    ; and stay behind, like the rest of %LOCALAPPDATA%\UDM.
+    ; Browser host sweep: unregister both families through the
+    ; installed host while it still exists. chromium/gecko are the
+    ; family tokens; chrome/firefox remain accepted aliases and sweep
+    ; the same keys. That deletes every vendor key the host wrote,
+    ; strips the family's entries from callers.json, and removes
+    ; udm-host.caller when it names that family. The DeleteRegKey
+    ; list is the guarantee behind it: the same five keys, legacy
+    ; leaf first, in both registry views, even if the host binary is
+    ; missing or its unregister fails. Each key is the leaf host key
+    ; itself - never a parent key, never another product's key.
+    ; HKCU\Software is shared across views; both views are still
+    ; named, and SetRegView 32 restores the process default. The
+    ; journal, udm.redb and downloads are user data and stay behind,
+    ; like the rest of %LOCALAPPDATA%\UDM.
     IfFileExists "$INSTDIR\${HOSTEXE}" host_exists host_missing
     host_exists:
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister chromium'
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister gecko'
     ExecWait '"$INSTDIR\${HOSTEXE}" --unregister chrome'
     ExecWait '"$INSTDIR\${HOSTEXE}" --unregister firefox'
     host_missing:
-    DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
-    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+    SetRegView 64
+    !insertmacro UdmSweepHostKeys HKCU
+    SetRegView 32
+    !insertmacro UdmSweepHostKeys HKCU
 
     ; Opt-in full removal (checkbox on the data page; default
     ; unchecked, and silent uninstalls never see the page, so they
