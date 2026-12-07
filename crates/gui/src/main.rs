@@ -43,6 +43,7 @@ mod drop_target;
 mod integration_boot;
 mod integration_dialog;
 mod i18n;
+mod list_state;
 mod parity;
 #[cfg(test)]
 mod popup_tests;
@@ -52,6 +53,8 @@ mod startup;
 mod state;
 mod task_actions;
 mod tray;
+mod win32_theme;
+mod window_chrome;
 #[cfg(all(test, windows))]
 mod ui2027_tests;
 

@@ -1,5 +1,5 @@
 import { I18n } from "i18n.slint";
-import { Theme as CinoTheme, Lang, Icon, Icons, IconData } from "@cino-ui";
+import { Theme as CinoTheme, Lang, Icon, Icons, IconData, WindowChrome } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -142,202 +142,6 @@ component SidebarCaption inherits Text {
     vertical-alignment: bottom;
 }
 
-// Recessed single-line text field used by the unified toolbar.
-component ToolbarField inherits Rectangle {
-    in-out property <string> text;
-    in property <string> placeholder;
-    in property <length> field-width: 240px;
-    callback submit;
-    // A1 Ctrl-F target. Elements inside an `if` cannot be named from outside,
-    // so the focus request travels in as a token: `changed` fires only on a
-    // real change (never at init), which keeps a view switch from stealing
-    // focus on its own.
-    in property <int> focus-token: 0;
-    changed focus-token => { input.focus(); }
-    in property <bool> compact: false;
-    height: root.compact ? Theme.compact-height : Theme.control-height;
-    width: root.field-width;
-    background: Theme.input-bg;
-    border-radius: Theme.radius-sm;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.border-soft;
-    clip: true;
-    input := TextInput {
-        x: 10px;
-        width: parent.width - 20px;
-        height: parent.height;
-        vertical-alignment: center;
-        text <=> root.text;
-        color: Theme.text;
-        font-size: 12px;
-        accepted => { root.submit(); }
-    }
-    // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
-    Text {
-        visible: root.text == "" && !input.has-focus;
-        x: 10px;
-        width: parent.width - 20px;
-        height: parent.height;
-        vertical-alignment: center;
-        text: root.placeholder;
-        color: Theme.text-faint;
-        font-size: 12px;
-        overflow: elide;
-    }
-}
-
-// Icon-only toolbar action. Disabled glyphs use Icon.enabled (opacity),
-// not a second path. The row is a button: tab focus, Enter/Space, and a
-// translated accessible label plus a hover tip.
-component StripButton inherits FocusScope {
-    in property <IconData> icon;
-    in property <string> tip;
-    in property <bool> is-enabled: false;
-    callback clicked();
-    width: 32px;
-    height: Theme.control-height;
-    accessible-role: button;
-    accessible-label: root.tip;
-    accessible-enabled: root.is-enabled;
-    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
-    key-pressed(event) => {
-        if (root.is-enabled && (event.text == " " || event.text == "\n")) {
-            root.clicked();
-            accept
-        } else {
-            reject
-        }
-    }
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: Theme.radius-sm;
-        border-width: root.has-focus ? 1px : 0px;
-        border-color: Theme.accent;
-        background: touch.has-hover && root.is-enabled ? Theme.panel-hi : transparent;
-        animate background { duration: 120ms; easing: ease-out; }
-        Icon {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: 18px;
-            height: 18px;
-            icon: root.icon;
-            color: Theme.text;
-            enabled: root.is-enabled;
-        }
-        touch := TouchArea {
-            enabled: root.is-enabled;
-            mouse-cursor: pointer;
-            clicked => { root.clicked(); }
-        }
-        if touch.has-hover || root.has-focus: Rectangle {
-            y: parent.height + 2px;
-            height: 18px;
-            width: tip-text.preferred-width + 8px;
-            background: Theme.panel;
-            border-radius: 4px;
-            border-width: 1px;
-            border-color: Theme.border-soft;
-            tip-text := Text {
-                x: 4px;
-                height: 100%;
-                text: root.tip;
-                font-size: 11px;
-                color: Theme.text;
-                vertical-alignment: center;
-            }
-        }
-    }
-}
-
-// Primary or quiet button with a colored icon and a translated label.
-component LabeledIconButton inherits FocusScope {
-    in property <string> label;
-    in property <IconData> icon;
-    in property <bool> primary: false;
-    callback clicked();
-    height: Theme.control-height;
-    width: label-text.preferred-width + 40px;
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-action-default => { root.clicked(); }
-    key-pressed(event) => {
-        if (event.text == " " || event.text == "\n") {
-            root.clicked();
-            accept
-        } else {
-            reject
-        }
-    }
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: Theme.radius-sm;
-        background: root.primary ? Theme.accent : touch.has-hover ? Theme.panel-hi : transparent;
-        border-width: root.has-focus && !root.primary ? 1px : 0px;
-        border-color: Theme.accent;
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 10px;
-            spacing: 6px;
-            alignment: center;
-            VerticalLayout {
-                width: 16px;
-                alignment: center;
-                Icon {
-                    width: 16px;
-                    height: 16px;
-                    icon: root.icon;
-                    color: Theme.text;
-                }
-            }
-            label-text := Text {
-                text: root.label;
-                color: root.primary ? #ffffff : Theme.text;
-                font-size: 12px;
-                font-weight: root.primary ? 600 : 400;
-                vertical-alignment: center;
-            }
-        }
-        touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.clicked(); }
-        }
-    }
-}
-
-// Filter-band utilities: the selection count, the armed bulk-remove
-// confirmation, and Clear finished. Measured width, never stretched.
-component UtilityCluster inherits Rectangle {
-    in property <bool> armed;
-    in property <int> count;
-    in property <bool> show-count;
-    callback confirmed();
-    callback clear();
-    height: 28px;
-    horizontal-stretch: 0;
-    width: inner.preferred-width;
-    inner := HorizontalLayout {
-        spacing: 8px;
-        if root.show-count: Text {
-            vertical-alignment: center;
-            text: root.count + " " + I18n.tr("selected");
-            color: Theme.accent-hi;
-            font-size: 12px;
-            font-weight: 600;
-        }
-        if root.armed: ActionButton {
-            label: I18n.tr("Confirm remove") + " " + root.count + "?";
-            clicked => { root.confirmed(); }
-        }
-        LabeledIconButton {
-            icon: Icons.clear;
-            label: I18n.tr("Clear finished");
-            clicked => { root.clear(); }
-        }
-    }
-}
-
 // udm main window.
 //
 // Layout: dark sidebar (recessed) + content canvas (raised) + hairline
@@ -346,7 +150,7 @@ component UtilityCluster inherits Rectangle {
 
 import { Theme } from "theme.slint";
 import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow, MenuState } from "model.slint";
-import { ActionButton, Pill, ProgressBar, KeyValue } from "widgets.slint";
+import { ActionButton, Pill, ProgressBar, KeyValue, CinoScrollView } from "widgets.slint";
 import { AppMenuBar } from "menubar.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
@@ -367,16 +171,19 @@ export { BatchWindow, BatchRow }
 import { IconExportProof } from "icon_export_proof.slint";
 import { IconGalleryCapture } from "icon_gallery_capture.slint";
 export { IconGalleryCapture }
-import { ScrollView, Palette } from "std-widgets.slint";
+import { Palette } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Universal Download Manager";
     icon: @image-url("../assets/icon.png");
-    // Restore-repaint pulse: flipping this property changes the window
-    // background by an invisible 3%, which dirties the full window and
-    // forces the software renderer to repaint everything (see
-    // state::repaint_guard). The two states are visually identical.
-    background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
+    // Unit 4 chrome adoption (fix round): the window is frameless,
+    // but the scene keeps its pre-adoption geometry and opaque
+    // surface - DWM owns the main window's corners and shadow, and
+    // the render tests pin this layout. The restore-repaint pulse
+    // (see state::repaint_guard) flips the content surface fill by
+    // an invisible 3% instead of the Window background.
+    no-frame: true;
+    background: Theme.bg;
     default-font-family: Theme.family;
     default-font-size: 13px;
     preferred-width: 1040px;
@@ -402,6 +209,20 @@ export component AppWindow inherits Window {
     // Restore-repaint guard state (state::repaint_guard flips this for a
     // few poll ticks after the window becomes visible again).
     in-out property <bool> repaint-pulse: false;
+    // Unit 4: chrome state + caption actions. window-maximized is kept
+    // in sync by state.rs (toggle callback + OS-driven changes via the
+    // winit Resized hook reading IsZoomed); the surface radius squares
+    // off while it is set.
+    in-out property <bool> window-maximized: false;
+    // Set by state.rs only when the native chrome (subclass) actually
+    // installed: the painted caption strip exists exactly when the
+    // native chrome backs it. Render tests and non-Windows builds
+    // never set it, so their scene is the pre-adoption one.
+    in-out property <bool> chrome-active: false;
+    callback chrome-close();
+    callback chrome-minimize();
+    callback chrome-toggle-maximize();
+    callback chrome-drag();
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
     in-out property <bool> set-start-with-windows: false;
@@ -456,20 +277,8 @@ export component AppWindow inherits Window {
     // substring filter on the file name, applied in Rust
     in-out property <string> filter;
 
-    // Toolbar bands. Content width is the window minus the 220px sidebar
-    // and 16px of padding on each side. Quick URL is min(600, 75%) with a
-    // 240px floor after the submit button. Filter is min(320, 50%) with a
-    // 120px floor. Neither field stretches.
-    property <length> content-w: root.width - 220px - 56px;
-    property <length> url-ideal: min(600px, content-w * 0.75);
-    property <length> url-submit-w: add-m.preferred-width + 22px;
-    property <length> url-w: max(240px, content-w - url-submit-w - 8px);
-    property <length> filter-w: max(120px, min(320px, content-w * 0.5));
-    property <bool> count-tight: count-m.preferred-width + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px) + clear-measure.preferred-width + 56px > root.content-w;
-    property <length> utility-w: (root.selected-count > 0 && !root.count-tight ? count-m.preferred-width + 8px : 0px)
-        + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px)
-        + clear-measure.preferred-width + 48px;
-    property <bool> utility-wrap: root.filter-w + root.utility-w > root.content-w;
+    changed library => { downloads.reset-scroll(); }
+    changed category => { downloads.reset-scroll(); }
     // Action-strip enablement, published from the selection. Retry replaces
     // the Resume slot only for exactly one Failed task.
     in-out property <bool> can-strip-resume: false;
@@ -567,13 +376,7 @@ export component AppWindow inherits Window {
         font-size: root.measure-font-size * 1px;
         font-family: root.measure-numeric ? Theme.numeric-family : Theme.family;
     }
-    // G1 font-metric probes for the toolbar action labels (12px), so row 2
-    // can budget each button exactly what its current-language label needs.
-    // Invisible and layout-free, same pattern as column-measure above.
-    add-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Add"); }
-    remove-m := Text { visible: false; font-size: 12px; text: I18n.tr("Confirm remove") + " " + root.selected-count + "?"; }
-    count-m := Text { visible: false; font-size: 12px; font-weight: 600; text: root.selected-count + " " + I18n.tr("selected"); }
-    clear-measure := Text { visible: false; font-size: 12px; text: I18n.tr("Clear finished"); }
+
     in property <StatusInfo> status;
     in property <[EndpointRow]> endpoints;
     in property <string> version-text;
@@ -717,7 +520,10 @@ export component AppWindow inherits Window {
     Rectangle {
         // A real painted surface invalidates the entire software-rendered frame
         // when the palette changes, including transparent gaps between controls.
-        background: Theme.bg;
+        // Unit 4 (fix round): the inner surface carrying the repaint
+        // pulse. Not clipped, no radius: DWM owns the main window's
+        // corners, and the content geometry stays pinned.
+        background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
         width: 100%;
         height: 100%;
 
@@ -783,12 +589,13 @@ export component AppWindow inherits Window {
                     // clip. Reading the card's own height here collapses
                     // to 0 and the nav paints through the card.
                     height: max(parent.height - 178px, 0px);
-                    nav-scroll := ScrollView {
+                    nav-scroll := CinoScrollView {
                         width: 100%;
                         height: 100%;
                         VerticalLayout {
                             spacing: 2px;
-                            width: parent.width;
+                            padding-right: 4px;
+                            width: nav-scroll.visible-width;
 
                             // GENERAL is above LIBRARY so Settings stays on
                             // screen when the category list is long.
@@ -905,11 +712,6 @@ export component AppWindow inherits Window {
                         border-radius: Theme.radius;
                         border-width: 1px;
                         border-color: Theme.border-soft;
-                        Rectangle {
-                            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
-                            border-radius: Theme.radius - 1px;
-                            background: @linear-gradient(180deg, Theme.glow-wash 0%, transparent 100%);
-                        }
                         storage-col := VerticalLayout {
                             padding: 12px;
                             spacing: 6px;
@@ -956,178 +758,13 @@ export component AppWindow inherits Window {
                     // a native bar would redefine the Window client area and
                     // move every pinned vertical offset. Skinned like the rest
                     // of the shell and present on every view.
-                    AppMenuBar {
-                        state: root.menu-state;
-                        command(id) => { root.menu-command(id); }
-                    }
-                    // Toolbar stays in the tree on every view so Add Download
-                    // remains reachable from Add, Settings, and About. The
-                    // action, URL, and filter bands are the task list only.
+                    // Unit 4 fix round: AppMenuBar paints as an overlay
+                    // sibling (see the end of this Rectangle) so the
+                    // caption strip can sit under it without moving any
+                    // content; this spacer holds its exact 26px here.
                     Rectangle {
-                        height: toolbar-col.preferred-height + 16px;
-                        Rectangle {
-                        x: Theme.pad; y: 4px;
-                        width: parent.width - 2 * Theme.pad;
-                        height: toolbar-col.preferred-height;
-                        background: Theme.panel;
-                        border-radius: Theme.radius;
-                        border-width: 1px;
-                        border-color: Theme.border-soft;
-                        // Layered-fill glass / inset-edge substitutes.
-                        Rectangle {
-                            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
-                            border-radius: Theme.radius - 6px;
-                            background: @linear-gradient(135deg, Theme.glow-wash 0%, transparent 70%);
-                        }
-                        clip: true;
-                        toolbar-col := VerticalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
-                            padding-top: 12px;
-                            padding-bottom: 12px;
-                            spacing: 8px;
-                            HorizontalLayout {
-                                spacing: 6px;
-                                alignment: start;
-                                LabeledIconButton {
-                                    primary: true;
-                                    icon: Icons.download;
-                                    label: I18n.tr("Add Download");
-                                    clicked => { root.quick-add-requested(); }
-                                }
-                                if root.view == 0: HorizontalLayout {
-                                    spacing: 2px;
-                                    StripButton {
-                                        icon: root.can-strip-retry ? Icons.udm-refresh : Icons.play;
-                                        tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
-                                        is-enabled: root.can-strip-resume;
-                                        clicked => {
-                                            root.bulk-remove-armed = false;
-                                            if (root.selected-count > 1) { root.bulk-resume(); }
-                                            else { root.strip-resume(); }
-                                        }
-                                    }
-                                    StripButton {
-                                        icon: Icons.pause;
-                                        tip: I18n.tr("Pause");
-                                        is-enabled: root.can-strip-pause;
-                                        clicked => {
-                                            root.bulk-remove-armed = false;
-                                            if (root.selected-count > 1) { root.bulk-pause(); }
-                                            else { root.strip-pause(); }
-                                        }
-                                    }
-                                    StripButton {
-                                        icon: Icons.stop;
-                                        tip: I18n.tr("Cancel");
-                                        is-enabled: root.can-strip-cancel;
-                                        clicked => { root.strip-cancel(); }
-                                    }
-                                    StripButton {
-                                        icon: Icons.trash;
-                                        tip: root.bulk-remove-armed
-                                            ? I18n.tr("Confirm remove") + " " + root.selected-count + "?"
-                                            : I18n.tr("Remove from List");
-                                        is-enabled: root.can-strip-remove;
-                                        clicked => {
-                                            if (root.selected-count > 1) {
-                                                if (root.bulk-remove-armed) {
-                                                    root.bulk-remove-armed = false;
-                                                    root.bulk-remove();
-                                                } else {
-                                                    root.bulk-remove-armed = true;
-                                                }
-                                            } else {
-                                                root.bulk-remove-armed = false;
-                                                root.strip-remove();
-                                            }
-                                        }
-                                    }
-                                    StripButton {
-                                        icon: Icons.file;
-                                        tip: I18n.tr("Open File");
-                                        is-enabled: root.can-strip-open;
-                                        clicked => { root.strip-open-file(); }
-                                    }
-                                    StripButton {
-                                        icon: Icons.folder;
-                                        tip: I18n.tr("Open Folder");
-                                        is-enabled: root.can-strip-folder;
-                                        clicked => { root.strip-open-folder(); }
-                                    }
-                                    StripButton {
-                                        icon: Icons.link;
-                                        tip: I18n.tr("Copy URL");
-                                        is-enabled: root.can-strip-copy;
-                                        clicked => { root.strip-copy-url(); }
-                                    }
-                                }
-                                Rectangle { horizontal-stretch: 1; }
-                            }
-                            if root.view == 0: HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                ToolbarField {
-                                    field-width: root.url-w;
-                                    text <=> root.add-urls;
-                                    placeholder: I18n.tr("Paste a URL and press Enter to download");
-                                    submit => { root.add-submitted(); }
-                                }
-                                ActionButton {
-                                    label: I18n.tr("Add");
-                                    primary: true;
-                                    clicked => { root.add-submitted(); }
-                                }
-                                Rectangle { horizontal-stretch: 1; }
-                            }
-                            if root.view == 0 && !root.utility-wrap: HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                ToolbarField {
-                                    compact: true;
-                                    field-width: root.filter-w;
-                                    text <=> root.filter;
-                                    focus-token: root.filter-focus-token;
-                                    placeholder: I18n.tr("Filter downloads");
-                                }
-                                UtilityCluster {
-                                    armed: root.bulk-remove-armed;
-                                    count: root.selected-count;
-                                    show-count: root.selected-count > 0 && !root.count-tight;
-                                    confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
-                                    clear => { root.clear-finished(); }
-                                }
-                                Rectangle { horizontal-stretch: 1; }
-                            }
-                            if root.view == 0 && root.utility-wrap: VerticalLayout {
-                                spacing: 8px;
-                                HorizontalLayout {
-                                    alignment: start;
-                                    ToolbarField {
-                                        compact: true;
-                                    field-width: root.filter-w;
-                                        text <=> root.filter;
-                                        focus-token: root.filter-focus-token;
-                                        placeholder: I18n.tr("Filter downloads");
-                                    }
-                                    Rectangle { horizontal-stretch: 1; }
-                                }
-                                HorizontalLayout {
-                                    alignment: start;
-                                    UtilityCluster {
-                                        armed: root.bulk-remove-armed;
-                                        count: root.selected-count;
-                                        show-count: root.selected-count > 0 && !root.count-tight;
-                                        confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
-                                        clear => { root.clear-finished(); }
-                                    }
-                                    Rectangle { horizontal-stretch: 1; }
-                                }
-                            }
-                        }
-                        }
+                        height: 26px;
                     }
-
                     Rectangle {
                         vertical-stretch: 1;
                         min-height: 0px;
@@ -1138,6 +775,31 @@ export component AppWindow inherits Window {
                             visible: root.view == 0;
                             tasks: root.tasks;
                             selected-count: root.selected-count;
+                            add-urls <=> root.add-urls;
+                            filter <=> root.filter;
+                            filter-focus-token: root.filter-focus-token;
+                            bulk-remove-armed <=> root.bulk-remove-armed;
+                            can-strip-resume: root.can-strip-resume;
+                            can-strip-pause: root.can-strip-pause;
+                            can-strip-cancel: root.can-strip-cancel;
+                            can-strip-remove: root.can-strip-remove;
+                            can-strip-open: root.can-strip-open;
+                            can-strip-folder: root.can-strip-folder;
+                            can-strip-copy: root.can-strip-copy;
+                            can-strip-retry: root.can-strip-retry;
+                            quick-add-requested => { root.quick-add-requested(); }
+                            add-submitted => { root.add-submitted(); }
+                            strip-resume => { root.strip-resume(); }
+                            strip-pause => { root.strip-pause(); }
+                            strip-cancel => { root.strip-cancel(); }
+                            strip-remove => { root.strip-remove(); }
+                            strip-open-file => { root.strip-open-file(); }
+                            strip-open-folder => { root.strip-open-folder(); }
+                            strip-copy-url => { root.strip-copy-url(); }
+                            bulk-resume => { root.bulk-resume(); }
+                            bulk-pause => { root.bulk-pause(); }
+                            bulk-remove => { root.bulk-remove(); }
+                            clear-finished => { root.clear-finished(); }
                             fit-column(index) => { root.fit-column(index) }
                             sort-column(id) => { root.sort-column(id); }
                             resize-column(id, w) => { root.resize-column(id, w); }
@@ -1357,7 +1019,7 @@ export component AppWindow inherits Window {
                             }
                             // Scroll metadata within the fixed compact card so
                             // every timing/hash/error value remains reachable.
-                            metadata-scroll := ScrollView {
+                            metadata-scroll := CinoScrollView {
                                 vertical-stretch: 1;
                                 min-height: 0px;
                                 VerticalLayout {
@@ -1478,5 +1140,32 @@ export component AppWindow inherits Window {
             }
         }
     }
+        // Unit 4 fix round: caption strip + menu bar overlays. The
+        // strip paints only when the native chrome installed
+        // (chrome-active); the menu bar paints over the strip at its
+        // original rect, so its entries keep their input, and the
+        // subclass excludes the same rect from HTCAPTION.
+        WindowChrome {
+            x: 220px;
+            y: 0px;
+            width: root.width - 220px;
+            strip-height: 26px;
+            title: "";
+            show-maximize: true;
+            maximized: root.window-maximized;
+            visible: root.chrome-active;
+            close => { root.chrome-close(); }
+            minimize => { root.chrome-minimize(); }
+            toggle-maximize => { root.chrome-toggle-maximize(); }
+            drag => { root.chrome-drag(); }
+        }
+
+        AppMenuBar {
+            x: 220px;
+            y: 0px;
+            width: root.width - 220px;
+            state: root.menu-state;
+            command(id) => { root.menu-command(id); }
+        }
     }
 }

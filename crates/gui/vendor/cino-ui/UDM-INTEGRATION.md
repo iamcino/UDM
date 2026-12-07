@@ -112,3 +112,17 @@ upstream. This vendor tree matches that canonical snapshot. Glyph images are
 ui/glyphs and are listed in upstream-files.sha256. Dark surfaces stay the
 canonical Apple-gray tokens (decision D4); the Obsidian dark palette was not
 promoted. label2 alpha is 0xC7 in light mode and 0xA6 in dark mode.
+UI fix cluster local extension (2026-12-07, Lane A Units 1-3):
+`ui/frameless.slint` is a local extension of the snapshot, exported
+through ui/index.slint. It adds FramelessSurface (paint-only
+frameless surface: fill + drop shadow; callers layer border and
+clipped content as siblings - content relocated through @children
+into a clip:true element renders empty in the software renderer,
+measured in Unit 3), CinoScrollView (D3 fallback binding: content
+width = width - gutter - reserve, vertical scrollbar always on) and
+the WindowChrome caption strip (Unit 2). The Rust halves live
+outside the snapshot in `crates/gui/src/win32_theme.rs` (DWM
+backdrop/corner helper + AppsUseLightTheme reader + event-driven
+theme refresh; no registry notify thread) and
+`crates/gui/src/window_chrome.rs` (retained-style subclass
+contract). upstream-files.sha256 is unchanged.

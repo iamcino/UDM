@@ -11,6 +11,9 @@ name = "UDM"
 path = "src/main.rs"
 
 [dependencies]
+# HWND extraction for the Unit 1/3 DWM helpers (win32_theme::hwnd_of);
+# already in Cargo.lock at 0.6 via winit.
+raw-window-handle = "0.6"
 usagi = { path = "../core" }
 slint = { version = "=1.18.1", default-features = false, features = [
     "std",
@@ -39,7 +42,7 @@ url = { workspace = true }
 # Free-space readout for the sidebar storage widget (already in the lock file
 # as transitive dependencies; used only for one FFI call each).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.52", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi"] }
+windows-sys = { version = "0.52", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_Shell"] }
 # System tray (Phase 2, src/tray.rs). tray-icon pulls muda for the menu.
 # image is used only to decode the embedded tray PNG into RGBA.
 tray-icon = "0.21"

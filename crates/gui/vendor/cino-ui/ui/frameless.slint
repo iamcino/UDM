@@ -1,0 +1,155 @@
+// cino-ui: frameless surface primitives (UDM UI fix cluster, Unit 1).
+//
+// Corner rules implemented here come from the Unit 0 spike verdict and
+// binding change set D2/D3:
+// - A transparent window or popup root must set `background:
+//   transparent` explicitly: with no background, Slint paints the
+//   style default (opaque), which the spike measured directly.
+// - The drop shadow is a SIBLING behind the clipped shell, never part
+//   of the clipped surface, so clipping can never eat it.
+// - The content clipper is inset from the shell and its radius is the
+//   outer radius minus the inset (inner-radius math), so nested
+//   rounded corners stay concentric.
+// - Sizes on clipped surfaces stay integral: this component derives
+//   no fractional geometry; callers pass whole-pixel sizes.
+// - No SetWindowRgn anywhere: corner shaping is DWM + alpha only
+//   (the Rust half is apply_frameless_surface_dwm in win32_theme.rs).
+
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { CaptionButton } from "chrome.slint";
+
+// A rounded, clipped surface for a frameless window or popup root.
+// Place it as the root element under a Window whose background is
+// transparent (the spike rule above binds the hosting Window);
+// children render inside the inner clipper.
+export component FramelessSurface {
+    in property <length> radius: 8px;
+    in property <color> surface: Theme.window-bg;
+    // Inset of the inner clipper from the shell edge (e.g. a 1px
+    // border ring drawn by the shell shows through this gap).
+    in property <length> inset: 0px;
+    in property <bool> shadow: true;
+
+    // Shadow sibling: behind the shell, outside its clip.
+    if root.shadow: Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.radius;
+        background: transparent;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 4px;
+    }
+
+    // Shell: paints the surface fill with the outer radius.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.radius;
+        background: root.surface;
+    }
+}
+
+// LAYERING CONTRACT (Unit 3, measured on the popup render fixture):
+// FramelessSurface paints fill + shadow ONLY - it takes no children.
+// Content relocated through a component @children into a clip:true
+// element renders EMPTY in this build's software renderer (the shell
+// painted, every content pixel vanished), while the identical
+// inline tree renders fine. Callers therefore layer, as siblings
+// AFTER the surface: a border-ring Rectangle, then a content
+// Rectangle with border-radius = surface radius, background
+// transparent and clip: true holding the real content.
+
+// ScrollView with the D3 fallback binding (binding change set D3,
+// adopted because the U-3 visible-width semantics were not settled):
+// the content width is bound arithmetically - viewport width minus
+// gutter minus reserve - and the vertical scrollbar is always on, so
+// the gutter is a constant and content never reflows when a scrollbar
+// appears. Callers bind their content width to `content-width`.
+export component CinoScrollView {
+    in property <length> gutter: 12px;
+    in property <length> reserve: 0px;
+    in property <bool> horizontal: false;
+    out property <length> content-width: root.width - root.gutter - root.reserve;
+    out property <length> viewport-y <=> sv.viewport-y;
+
+    sv := ScrollView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-on;
+        horizontal-scrollbar-policy: root.horizontal ? ScrollBarPolicy.as-needed : ScrollBarPolicy.always-off;
+        content-width: root.content-width;
+        @children
+    }
+}
+
+// Caption strip for the retained-style WindowChrome contract (Unit 2,
+// binding change D4 / finding F-6.1). The Rust half is
+// window_chrome.rs: the window keeps WS_OVERLAPPEDWINDOW, a subclass
+// answers WM_NCHITTEST with HTMINBUTTON / HTMAXBUTTON / HTCLOSE over
+// these buttons' rects, and the OS delivers the commands as
+// WM_SYSCOMMAND - HTMAXBUTTON is what restores the Snap Layouts
+// flyout. The strip therefore only paints and stays accessible: the
+// buttons carry accessible labels, and the callbacks below serve the
+// paths where the strip stays client-area (non-Windows, or a window
+// the adopter did not subclass). Geometry contract consumed by the
+// Rust hit-test: strip height and button width are out properties;
+// button rects derive from the live window width in the fixed order
+// close, maximize (optional slot), minimize.
+export component WindowChrome {
+    in property <string> title;
+    in property <bool> show-maximize: true;
+    in property <bool> maximized: false;
+    callback close();
+    callback minimize();
+    callback toggle-maximize();
+    callback drag();
+    in property <length> strip-height: 44px;
+    out property <length> button-width: 46px;
+
+    height: root.strip-height;
+
+    // Drag zone: the empty strip area. Menu elements placed over the
+    // strip by the adopter sit above this and keep their own input -
+    // the Rust side excludes their rects from HTCAPTION to match.
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.drag();
+            }
+        }
+    }
+    Text {
+        text: root.title;
+        font-size: Theme.fs-body;
+        font-weight: 600;
+        color: Theme.label2;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    HorizontalLayout {
+        alignment: end;
+        CaptionButton {
+            accessible-role: AccessibleRole.button;
+            accessible-label: "Minimize";
+            commands: "M2 5 L8 5";
+            clicked => { root.minimize(); }
+        }
+        if root.show-maximize: CaptionButton {
+            accessible-role: AccessibleRole.button;
+            accessible-label: root.maximized ? "Restore" : "Maximize";
+            commands: root.maximized ? "M2 2 H8 V8 H2 Z M4 4 V2 H9 V7 H8" : "M2 2 H8 V8 H2 Z";
+            clicked => { root.toggle-maximize(); }
+        }
+        CaptionButton {
+            danger: true;
+            accessible-role: AccessibleRole.button;
+            accessible-label: "Close";
+            commands: "M2 2 L8 8 M8 2 L2 8";
+            clicked => { root.close(); }
+        }
+    }
+}

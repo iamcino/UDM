@@ -37,7 +37,9 @@ export component IntegrationWindow inherits Window {
 
     in property <string> url-text;
     in property <string> countdown-text;
+    in property <bool> countdown-low: false;
     in property <string> size-text;
+    in property <int> size-state: 0;
     in property <string> sanitized-text;
     in property <string> preview-text;
     in property <string> error-text;
@@ -46,6 +48,7 @@ export component IntegrationWindow inherits Window {
 
     in-out property <bool> use-category: false;
     in property <[string]> category-labels;
+    in property <bool> category-inferred: false;
     in-out property <int> category-index: 0;
 
     in-out property <string> dir-text;

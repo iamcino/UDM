@@ -214,3 +214,104 @@ export component KeyValue inherits HorizontalLayout {
         overflow: elide;
     }
 }
+
+// Thin themed scroll container using Flickable and cino-ui-style scrollbars.
+// Gutter is the kit token (SUP0813 integration swap): an in property
+// carrying the @cino-ui CinoScrollView gutter default, so visible-width/
+// height never depend on content size and the token is shared, not a
+// private fixed literal. (The Mel stack shipped 10px here; the swap to
+// the kit 12px is named in the integration checkpoint.)
+export component CinoScrollView {
+    in-out property <length> viewport-width <=> flick.content-width;
+    in-out property <length> viewport-height <=> flick.content-height;
+    in-out property <length> viewport-x <=> flick.content-x;
+    in-out property <length> viewport-y <=> flick.content-y;
+    in property <length> gutter: 12px;
+    out property <length> visible-width: max(0px, root.width - root.gutter);
+    out property <length> visible-height: max(0px, root.height - root.gutter);
+
+    property <length> v-range: max(0px, flick.content-height - root.visible-height);
+    property <length> h-range: max(0px, flick.content-width - root.visible-width);
+    property <length> v-thumb-h: v-range > 0px
+        ? max(32px, v-track.height * root.visible-height / flick.content-height)
+        : v-track.height;
+    property <length> h-thumb-w: h-range > 0px
+        ? max(32px, h-track.width * root.visible-width / flick.content-width)
+        : h-track.width;
+    property <length> v-start-y;
+    property <length> h-start-x;
+
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: root.visible-width;
+        height: root.visible-height;
+        @children
+    }
+
+    v-track := Rectangle {
+        x: parent.width - root.gutter;
+        y: 0px;
+        width: root.gutter;
+        height: root.visible-height;
+        visible: root.v-range > 0px;
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: root.v-range > 0px ? (parent.height - root.v-thumb-h) * (-flick.content-y / root.v-range) : 0px;
+            width: v-ta.has-hover || v-ta.pressed ? 7px : 5px;
+            height: root.v-thumb-h;
+            border-radius: self.width / 2;
+            background: v-ta.pressed ? Theme.text-dim : Theme.text-faint.with-alpha(0.55);
+            animate width { duration: 120ms; }
+        }
+
+        v-ta := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    root.v-start-y = flick.content-y;
+                }
+            }
+            moved => {
+                if (self.pressed && v-track.height > root.v-thumb-h) {
+                    flick.content-y = clamp(
+                        root.v-start-y - (self.mouse-y - self.pressed-y) * root.v-range / (v-track.height - root.v-thumb-h),
+                        -root.v-range, 0px);
+                }
+            }
+        }
+    }
+
+    h-track := Rectangle {
+        x: 0px;
+        y: parent.height - root.gutter;
+        width: root.visible-width;
+        height: root.gutter;
+        visible: root.h-range > 0px;
+
+        Rectangle {
+            x: root.h-range > 0px ? (parent.width - root.h-thumb-w) * (-flick.content-x / root.h-range) : 0px;
+            y: (parent.height - self.height) / 2;
+            width: root.h-thumb-w;
+            height: h-ta.has-hover || h-ta.pressed ? 7px : 5px;
+            border-radius: self.height / 2;
+            background: h-ta.pressed ? Theme.text-dim : Theme.text-faint.with-alpha(0.55);
+            animate height { duration: 120ms; }
+        }
+
+        h-ta := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    root.h-start-x = flick.content-x;
+                }
+            }
+            moved => {
+                if (self.pressed && h-track.width > root.h-thumb-w) {
+                    flick.content-x = clamp(
+                        root.h-start-x - (self.mouse-x - self.pressed-x) * root.h-range / (h-track.width - root.h-thumb-w),
+                        -root.h-range, 0px);
+                }
+            }
+        }
+    }
+}

@@ -187,6 +187,9 @@ impl SelectionState {
         match action {
             KeyAction::ClearSelection => {
                 self.clear();
+                // RULING-1028 port (UI567 escape): the keyboard clear
+                // also drops the detail focus, not just the selection.
+                self.focused = None;
                 KeyEffect::None
             }
             KeyAction::SelectAll => {
@@ -470,6 +473,25 @@ mod tests {
             KeyEffect::Activate(11)
         );
         assert_eq!(s.focused, Some(11));
+    }
+
+    #[test]
+    fn clear_selection_via_keyboard_also_drops_focus_and_page_uses_page_size() {
+        let order = [11, 22, 33, 44, 55];
+        let mut s = SelectionState::default();
+        s.click(22, false, false, &order);
+        assert_eq!(s.focused, Some(22));
+        s.apply_key(KeyAction::ClearSelection, &order, 2);
+        assert!(s.selected.is_empty());
+        assert_eq!(s.cursor, None);
+        assert_eq!(s.focused, None);
+
+        // Page step honors the caller-supplied page size (visible_rows).
+        let mut s = SelectionState::default();
+        s.apply_key(KeyAction::MoveDown { extend: false }, &order, 2);
+        assert_eq!(s.cursor, Some(11));
+        s.apply_key(KeyAction::PageDown { extend: false }, &order, 2);
+        assert_eq!(s.cursor, Some(33));
     }
 
     #[test]

@@ -9,7 +9,7 @@
 // not-verified at the headless seat; the text intake path (paste + classify)
 // is what ships and is tested.
 
-import { Theme as CinoTheme, Lang } from "@cino-ui";
+import { Theme as CinoTheme, Lang, FramelessSurface } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { Theme } from "theme.slint";
 import { ActionButton } from "widgets.slint";
@@ -22,7 +22,9 @@ export component DropTargetWindow inherits Window {
     always-on-top: true;
     width: 420px;
     height: 300px;
-    background: Theme.bg;
+    // Unit 3: transparent root per the Unit 0 spike rule; the
+    // FramelessSurface below paints the fill.
+    background: transparent;
     default-font-family: Theme.family;
     default-font-size: 13px;
 
@@ -48,13 +50,24 @@ export component DropTargetWindow inherits Window {
         fs.focus();
     }
 
+    FramelessSurface {
+        radius: 8px;
+        surface: Theme.bg;
+    }
     Rectangle {
         width: 100%;
         height: 100%;
-        background: Theme.bg;
+        border-radius: 8px;
         border-width: 1px;
         border-color: Theme.border;
+        background: transparent;
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
         border-radius: 8px;
+        background: transparent;
+        clip: true;
 
         fs := FocusScope {
             width: 100%;

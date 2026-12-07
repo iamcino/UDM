@@ -1,4 +1,4 @@
-import { Icon, Icons } from "@cino-ui";
+import { Icon, Icons, FramelessSurface } from "@cino-ui";
 import { TaskRow } from "model.slint";
 
 // Local vector controls keep their silhouettes sharp at fractional DPI.
@@ -48,7 +48,11 @@ export component PopupWindow inherits Window {
     height: min(root.available-height, 148px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 20px : 0px));
     in property <length> available-height: 800px;
     in property <length> available-width: 392px;
-    background: #0B0E14;
+    // Unit 3 (BUG-1): transparent root per the Unit 0 spike rule -
+    // the FramelessSurface below paints the fill, the four corner
+    // triangles show the desktop. An opaque root here is what
+    // squared the popover corners off.
+    background: transparent;
     in property <[TaskRow]> rows;
     in property <string> total-text;
     in property <string> more-text;
@@ -70,11 +74,28 @@ export component PopupWindow inherits Window {
     callback resume-row(float);
     callback open-row(float);
     public function grab-focus() { fs.focus(); }
+    FramelessSurface {
+        radius: 14px;
+        shadow: false;
+        surface: #0B0E14;
+    }
+    // Border ring, layered over the surface (see the layering
+    // contract in frameless.slint).
     Rectangle {
+        width: 100%;
+        height: 100%;
         border-radius: 14px;
         border-width: 1px;
         border-color: #ffffff14;
-        background: #0B0E14;
+        background: transparent;
+    }
+    // Content layer, clipped to the rounded rect.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 14px;
+        background: transparent;
+        clip: true;
         fs := FocusScope {
             key-pressed(event) => {
                 if (event.text == Key.Escape) { root.close-popup(); return accept; }
