@@ -1,5 +1,5 @@
 import { I18n } from "i18n.slint";
-import { Theme as CinoTheme, Lang, Icon, Icons, IconData, FramelessSurface, WindowChrome } from "@cino-ui";
+import { Theme as CinoTheme, Lang, Icon, Icons, IconData, WindowChrome } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -176,13 +176,14 @@ import { Palette } from "std-widgets.slint";
 export component AppWindow inherits Window {
     title: "Universal Download Manager";
     icon: @image-url("../assets/icon.png");
-    // Unit 4 chrome adoption: the window itself is frameless and
-    // transparent; the painted surface lives on the FramelessSurface +
-    // clipped content below. The restore-repaint pulse (see
-    // state::repaint_guard) flips the surface fill by an invisible 3%
-    // there instead of the Window background.
+    // Unit 4 chrome adoption (fix round): the window is frameless,
+    // but the scene keeps its pre-adoption geometry and opaque
+    // surface - DWM owns the main window's corners and shadow, and
+    // the render tests pin this layout. The restore-repaint pulse
+    // (see state::repaint_guard) flips the content surface fill by
+    // an invisible 3% instead of the Window background.
     no-frame: true;
-    background: transparent;
+    background: Theme.bg;
     default-font-family: Theme.family;
     default-font-size: 13px;
     preferred-width: 1040px;
@@ -213,6 +214,11 @@ export component AppWindow inherits Window {
     // winit Resized hook reading IsZoomed); the surface radius squares
     // off while it is set.
     in-out property <bool> window-maximized: false;
+    // Set by state.rs only when the native chrome (subclass) actually
+    // installed: the painted caption strip exists exactly when the
+    // native chrome backs it. Render tests and non-Windows builds
+    // never set it, so their scene is the pre-adoption one.
+    in-out property <bool> chrome-active: false;
     callback chrome-close();
     callback chrome-minimize();
     callback chrome-toggle-maximize();
@@ -511,49 +517,21 @@ export component AppWindow inherits Window {
                 reject
             }
         }
-    // Unit 4 surface: paint-only shell under the content (Unit 3
-    // layering contract). No Slint shadow: DWM owns the main window's
-    // presentation; the fill shows only at the rounded corners.
-    FramelessSurface {
-        width: 100%;
-        height: 100%;
-        radius: root.window-maximized ? 0px : 10px;
-        surface: Theme.bg;
-        shadow: false;
-    }
-
     Rectangle {
         // A real painted surface invalidates the entire software-rendered frame
         // when the palette changes, including transparent gaps between controls.
-        // Unit 4: this is the inner clipped surface - it carries the
-        // repaint pulse and clips the content to the window radius.
+        // Unit 4 (fix round): the inner surface carrying the repaint
+        // pulse. Not clipped, no radius: DWM owns the main window's
+        // corners, and the content geometry stays pinned.
         background: root.repaint-pulse ? Theme.bg.brighter(1.03) : Theme.bg;
-        border-radius: root.window-maximized ? 0px : 10px;
-        clip: true;
         width: 100%;
         height: 100%;
 
-        // Caption strip (Unit 2 WindowChrome): the Rust subclass answers
-        // the same strip in the hit-test, so OS drag/resize/snap and the
-        // painted buttons share one geometry (44px strip, 46px buttons).
-        WindowChrome {
+        HorizontalLayout {
             x: 0px;
             y: 0px;
             width: 100%;
-            title: "Universal Download Manager";
-            show-maximize: true;
-            maximized: root.window-maximized;
-            close => { root.chrome-close(); }
-            minimize => { root.chrome-minimize(); }
-            toggle-maximize => { root.chrome-toggle-maximize(); }
-            drag => { root.chrome-drag(); }
-        }
-
-        HorizontalLayout {
-            x: 0px;
-            y: 44px;
-            width: 100%;
-            height: max(root.height - 44px - 29px - (root.toast != "" ? 32px : 0px), 0px);
+            height: max(root.height - 29px - (root.toast != "" ? 32px : 0px), 0px);
             min-height: 0px;
             vertical-stretch: 1;
 
@@ -780,9 +758,12 @@ export component AppWindow inherits Window {
                     // a native bar would redefine the Window client area and
                     // move every pinned vertical offset. Skinned like the rest
                     // of the shell and present on every view.
-                    AppMenuBar {
-                        state: root.menu-state;
-                        command(id) => { root.menu-command(id); }
+                    // Unit 4 fix round: AppMenuBar paints as an overlay
+                    // sibling (see the end of this Rectangle) so the
+                    // caption strip can sit under it without moving any
+                    // content; this spacer holds its exact 26px here.
+                    Rectangle {
+                        height: 26px;
                     }
                     Rectangle {
                         vertical-stretch: 1;
@@ -1159,5 +1140,32 @@ export component AppWindow inherits Window {
             }
         }
     }
+        // Unit 4 fix round: caption strip + menu bar overlays. The
+        // strip paints only when the native chrome installed
+        // (chrome-active); the menu bar paints over the strip at its
+        // original rect, so its entries keep their input, and the
+        // subclass excludes the same rect from HTCAPTION.
+        WindowChrome {
+            x: 220px;
+            y: 0px;
+            width: root.width - 220px;
+            strip-height: 26px;
+            title: "";
+            show-maximize: true;
+            maximized: root.window-maximized;
+            visible: root.chrome-active;
+            close => { root.chrome-close(); }
+            minimize => { root.chrome-minimize(); }
+            toggle-maximize => { root.chrome-toggle-maximize(); }
+            drag => { root.chrome-drag(); }
+        }
+
+        AppMenuBar {
+            x: 220px;
+            y: 0px;
+            width: root.width - 220px;
+            state: root.menu-state;
+            command(id) => { root.menu-command(id); }
+        }
     }
 }

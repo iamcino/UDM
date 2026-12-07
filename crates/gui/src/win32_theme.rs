@@ -215,3 +215,30 @@ pub fn is_zoomed(hwnd: isize) -> bool {
         false
     }
 }
+
+/// Client-area width of a window in physical pixels (0 when the
+/// handle is invalid or off Windows). Used to size the chrome
+/// menu-exclusion rect, which ends at the client right edge.
+pub fn client_width(hwnd: isize) -> i32 {
+    #[cfg(windows)]
+    {
+        if hwnd != 0 {
+            let mut rect = windows_sys::Win32::Foundation::RECT::default();
+            let ok = unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(
+                    hwnd as _,
+                    &mut rect,
+                )
+            };
+            if ok != 0 {
+                return rect.right - rect.left;
+            }
+        }
+        0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        0
+    }
+}

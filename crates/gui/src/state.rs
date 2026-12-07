@@ -136,6 +136,8 @@ pub struct Gui {
     pub main_chrome: RefCell<Option<crate::window_chrome::WindowChrome>>,
     /// DPI scale last written into the chrome config (0.0 = never).
     pub main_chrome_scale: RefCell<f32>,
+    /// Client width last written into the chrome config (0 = never).
+    pub main_chrome_width: RefCell<i32>,
     /// G3 popup: the lazily created downloads popup window and whether it
     /// is currently open. Refreshed only while open, from tray_poll.
     pub popup: RefCell<Option<crate::PopupWindow>>,
@@ -353,6 +355,7 @@ pub fn setup(
         repaint_pulses: RefCell::new(0),
         main_chrome: RefCell::new(None),
         main_chrome_scale: RefCell::new(0.0),
+        main_chrome_width: RefCell::new(0),
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
@@ -1216,7 +1219,8 @@ pub(crate) fn install_main_window_chrome(g: &Rc<Gui>) {
     if hwnd == 0 {
         return;
     }
-    crate::win32_theme::apply_to_window(ui.window());
+    // No DWM surface treatment for the main window: unlike the
+    // frameless popups, its corners and shadow stay DWM defaults.
     // The subclass callback must be Send, so it cannot carry the
     // Rc<Gui>: it raises a flag and the 150 ms poll (see
     // sync_main_chrome_state) performs the close on the UI thread.
@@ -1224,25 +1228,38 @@ pub(crate) fn install_main_window_chrome(g: &Rc<Gui>) {
         MAIN_CLOSE_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
     });
     let scale = crate::win32_theme::dpi_scale(hwnd);
-    let config = main_chrome_config(scale);
+    let width = crate::win32_theme::client_width(hwnd);
+    let config = main_chrome_config(scale, width);
     if let Some(chrome) =
         crate::window_chrome::WindowChrome::install(hwnd, config, Some(on_close))
     {
         *g.main_chrome_scale.borrow_mut() = scale;
+        *g.main_chrome_width.borrow_mut() = width;
         *g.main_chrome.borrow_mut() = Some(chrome);
+        ui.set_chrome_active(true);
     }
 }
 
-/// Chrome strip metrics at a DPI scale: the Slint WindowChrome
-/// component is authored at 44px / 46px (96 DPI); the subclass works
-/// in physical pixels.
-fn main_chrome_config(scale: f32) -> crate::window_chrome::ChromeConfig {
+/// Chrome metrics at a DPI scale: the caption strip is the app's
+/// 26px menu row (the Slint WindowChrome overlay adopts it at
+/// strip-height 26px, buttons 46px); the subclass works in physical
+/// pixels. The menu bar rect (from the content column start to the
+/// client right edge, one strip tall) is excluded from HTCAPTION so
+/// menu titles keep their clicks; the button slots are derived
+/// inside the same strip by the hit-test itself.
+fn main_chrome_config(scale: f32, client_width: i32) -> crate::window_chrome::ChromeConfig {
+    let strip = (26.0 * scale).round() as i32;
     crate::window_chrome::ChromeConfig {
-        strip_height: (44.0 * scale).round() as i32,
+        strip_height: strip,
         button_width: (46.0 * scale).round() as i32,
         has_maximize: true,
         resizable: true,
-        menu_rects: Vec::new(),
+        menu_rects: vec![crate::window_chrome::ChromeRect::new(
+            (220.0 * scale).round() as i32,
+            0,
+            client_width.max(0),
+            strip,
+        )],
     }
 }
 
@@ -1271,11 +1288,15 @@ fn sync_main_chrome_state(g: &Rc<Gui>) {
         ui.set_window_maximized(zoomed);
     }
     let scale = crate::win32_theme::dpi_scale(hwnd);
-    if (scale - *g.main_chrome_scale.borrow()).abs() > f32::EPSILON {
+    let width = crate::win32_theme::client_width(hwnd);
+    if (scale - *g.main_chrome_scale.borrow()).abs() > f32::EPSILON
+        || width != *g.main_chrome_width.borrow()
+    {
         if let Some(chrome) = g.main_chrome.borrow().as_ref() {
-            chrome.update_layout(main_chrome_config(scale));
+            chrome.update_layout(main_chrome_config(scale, width));
         }
         *g.main_chrome_scale.borrow_mut() = scale;
+        *g.main_chrome_width.borrow_mut() = width;
     }
 }
 
@@ -4831,6 +4852,7 @@ pub(crate) fn gui_for_test_with_ui(
         repaint_pulses: RefCell::new(0),
         main_chrome: RefCell::new(None),
         main_chrome_scale: RefCell::new(0.0),
+        main_chrome_width: RefCell::new(0),
         popup: RefCell::new(None),
         popup_open: RefCell::new(false),
         popup_area: RefCell::new(None),
