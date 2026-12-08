@@ -717,9 +717,20 @@ Section "Uninstall"
     Delete "$INSTDIR\${HOSTEXE}.old"
     ; Update staging dirs carry an unpredictable suffix
     ; (updater.rs STAGING_DIR_PREFIX, update-staging-<name>) and can
-    ; survive an interrupted update; the wildcard sweep removes only
-    ; that prefix family.
-    RMDir /r "$INSTDIR\update-staging-*"
+    ; survive an interrupted update. They are removed by ENUMERATION
+    ; (D5): RMDir does not expand wildcards in NSIS - a globbed
+    ; RMDir /r silently removes nothing (micro-proof on NSIS 3.13,
+    ; Viktor A4 rerig 2026-12-08). Walk the FindFirst/FindNext
+    ; matches and remove each enumerated dir by name; non-matching
+    ; directories are never touched.
+    FindFirst $R8 $R9 "$INSTDIR\update-staging-*"
+    d3_staging_loop:
+        StrCmp $R9 "" d3_staging_done
+        RMDir /r "$INSTDIR\$R9"
+        FindNext $R8 $R9
+        Goto d3_staging_loop
+    d3_staging_done:
+    FindClose $R8
     Delete "$INSTDIR\uninstall.exe"
     ; On an in-place (_?=) run the Delete above cannot remove the
     ; running image, and neither can a Rename: this process holds its
