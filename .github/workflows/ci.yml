@@ -90,7 +90,7 @@ jobs:
           restore-keys: |
             sccache-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # ci-cut item 6 A/B variant: rust-cache layer removed (sccache only)
       # U2 REV1 sec. 2.1/2.5: installer pin and binary pin must be the same
       # compiled constant; the check needs only Python 3, no toolchain.
       - name: Update-pin consistency
