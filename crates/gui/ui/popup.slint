@@ -9,6 +9,7 @@ component TrayButton inherits Rectangle {
     in property <bool> danger;
     in property <bool> enabled: true;
     in property <string> description: label;
+    in property <bool> focus-ring;
     accessible-role: button;
     accessible-label: description;
     callback clicked;
@@ -16,7 +17,7 @@ component TrayButton inherits Rectangle {
     min-width: 32px;
     border-radius: 8px;
     border-width: 1px;
-    border-color: #ffffff14;
+    border-color: root.focus-ring ? #3B82F6 : #ffffff14;
     background: !root.enabled ? #131822 : (hit.has-hover ? #24344d : (primary ? #1c3964 : #131822));
     animate background { duration: 120ms; }
     HorizontalLayout {
@@ -36,12 +37,38 @@ component TrayButton inherits Rectangle {
                     : root.icon == "file" ? Icons.file
                     : root.icon == "refresh" ? Icons.refresh
                     : root.icon == "grid" ? Icons.grid
+                    : root.icon == "copy" ? Icons.documents
+                    : root.icon == "check" ? Icons.check
                     : Icons.close;
             }
         }
         if root.label != "": Text { text: root.label; color: !root.enabled ? #6b7688 : (root.danger ? #f87171 : #e7edf8); font-size: 12px; vertical-alignment: center; }
     }
     hit := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// U4: compact icon-only button used on the selected row's card
+// (Copy URL / Copy Destination). Mirrors TrayButton's tokens.
+component PopupIconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> focus-ring;
+    in property <string> description;
+    callback clicked;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: root.focus-ring ? #3B82F6 : #ffffff14;
+    background: hit.has-hover ? #24344d : #131822;
+    accessible-role: button;
+    accessible-label: description;
+    Icon {
+        width: 16px; height: 16px; color: #cbd5e1;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon: root.icon == "check" ? Icons.check : Icons.documents;
+    }
+    hit := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component PopupWindow inherits Window {
@@ -102,7 +129,66 @@ export component PopupWindow inherits Window {
     callback open-row(float);
     callback cancel-row(float);
     callback open-file-row(float);
+    callback copy-url(float);
+    callback copy-destination(float);
+    in property <string> copy-url-label;
+    in property <string> copy-dest-label;
+    // U4 keyboard/copy state: which copy action just fired (check
+    // feedback for 1.2s) and the Tab focus position (-1 = none,
+    // Enter/Space then means the contextual primary).
+    in-out property <string> copied-which: "";
+    in-out property <int> tab-index: -1;
+    function focus-enabled(i: int) -> bool {
+        if (i == 0) { return root.sel-can-resume || root.sel-can-retry; }
+        if (i == 1) { return root.sel-can-pause; }
+        if (i == 2) { return root.sel-can-cancel; }
+        if (i == 3) { return root.sel-can-open-file; }
+        if (i == 4) { return root.sel-can-open-folder; }
+        if (i == 5 || i == 6) { return root.rows.length > 0; }
+        if (i == 7 || i == 9 || i == 10) { return true; }
+        if (i == 8) { return root.update-enabled; }
+        return false;
+    }
+    function cycle-focus(dir: int) {
+        let i = root.tab-index;
+        for step in 0..11: {
+            i += dir;
+            if (i >= 11) { i = 0; }
+            if (i < 0) { i = 10; }
+            if (root.focus-enabled(i)) { root.tab-index = i; return; }
+        }
+    }
+    function do-copy-url() { root.copied-which = "url"; root.copy-url(root.sel-id); }
+    function do-copy-dest() { root.copied-which = "dest"; root.copy-destination(root.sel-id); }
+    function activate-primary() {
+        if (root.sel-can-resume || root.sel-can-retry) {
+            if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); }
+        } else if (root.sel-can-pause) { root.pause-row(root.sel-id); }
+        else if (root.sel-can-open-file) { root.open-file-row(root.sel-id); }
+        else { root.open-main(); }
+    }
+    function activate-focused() {
+        let i = root.tab-index;
+        if (i == 0) {
+            if (root.sel-can-retry) { root.retry-row(root.sel-id); } else if (root.sel-can-resume) { root.resume-row(root.sel-id); }
+        }
+        else if (i == 1) { root.pause-row(root.sel-id); }
+        else if (i == 2) { root.cancel-row(root.sel-id); }
+        else if (i == 3) { root.open-file-row(root.sel-id); }
+        else if (i == 4) { root.open-row(root.sel-id); }
+        else if (i == 5) { root.do-copy-url(); }
+        else if (i == 6) { root.do-copy-dest(); }
+        else if (i == 7) { root.open-main(); }
+        else if (i == 8) { root.update-clicked(); }
+        else if (i == 9) { root.quit(); }
+        else if (i == 10) { root.open-settings(); }
+    }
     public function grab-focus() { fs.focus(); }
+    copy-timer := Timer {
+        interval: 1200ms;
+        running: root.copied-which != "";
+        triggered => { root.copied-which = ""; }
+    }
     FramelessSurface {
         radius: 14px;
         shadow: false;
@@ -128,6 +214,16 @@ export component PopupWindow inherits Window {
         fs := FocusScope {
             key-pressed(event) => {
                 if (event.text == Key.Escape) { root.close-popup(); return accept; }
+                if (event.modifiers.control && event.text == "c") {
+                    if (root.rows.length > 0) { root.do-copy-url(); }
+                    return accept;
+                }
+                if (event.text == Key.Tab) { root.cycle-focus(1); return accept; }
+                if (event.text == Key.Backtab) { root.cycle-focus(-1); return accept; }
+                if (event.text == Key.Return || event.text == " ") {
+                    if (root.tab-index >= 0) { root.activate-focused(); } else { root.activate-primary(); }
+                    return accept;
+                }
                 return reject;
             }
             VerticalLayout {
@@ -140,7 +236,7 @@ export component PopupWindow inherits Window {
                         Text { text: "UDM"; color: #f1f5ff; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: #91a2bc; font-size: 11px; overflow: elide; }
                     }
-                    TrayButton { icon: "gear"; description: root.settings-label; clicked => { root.open-settings(); } }
+                    TrayButton { icon: "gear"; description: root.settings-label; focus-ring: root.tab-index == 10; clicked => { root.open-settings(); } }
                 }
                 Flickable {
                     vertical-stretch: 1;
@@ -164,9 +260,23 @@ export component PopupWindow inherits Window {
                                         horizontal-stretch: 1; spacing: 5px;
                                         Text { text: row.name; color: #e7edf8; font-size: 12px; font-weight: 600; overflow: elide; }
                                         HorizontalLayout {
-                                            Text { text: row.speed-text; color: #60a5fa; font-family: "Consolas"; font-size: 10px; }
-                                            Text { text: row.eta-text; color: #91a2bc; font-family: "Consolas"; font-size: 10px; horizontal-alignment: right; }
+                                            spacing: 8px;
+                                            Rectangle { width: 118px; Text { text: row.speed-text; color: #60a5fa; font-family: "Consolas"; font-size: 10px; } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            Rectangle { width: 92px; Text { text: row.eta-text; width: 100%; color: #91a2bc; font-family: "Consolas"; font-size: 10px; horizontal-alignment: right; } }
                                         }
+                                    }
+                                    if idx == root.sel-index: PopupIconButton {
+                                        icon: root.copied-which == "url" ? "check" : "copy";
+                                        description: root.copy-url-label;
+                                        focus-ring: root.tab-index == 5;
+                                        clicked => { root.do-copy-url(); }
+                                    }
+                                    if idx == root.sel-index: PopupIconButton {
+                                        icon: root.copied-which == "dest" ? "check" : "copy";
+                                        description: root.copy-dest-label;
+                                        focus-ring: root.tab-index == 6;
+                                        clicked => { root.do-copy-dest(); }
                                     }
                                 }
                                 Rectangle {
@@ -193,17 +303,17 @@ export component PopupWindow inherits Window {
                 // UDM takes primary when no row action applies.
                 HorizontalLayout {
                     spacing: 8px;
-                    TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
-                    TrayButton { icon: "pause"; label: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; clicked => { root.pause-row(root.sel-id); } }
-                    TrayButton { label: root.cancel-label; danger: true; enabled: root.sel-can-cancel; clicked => { root.cancel-row(root.sel-id); } }
-                    TrayButton { icon: "file"; label: root.bar-narrow ? "" : root.file-label; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; clicked => { root.open-file-row(root.sel-id); } }
-                    TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; clicked => { root.open-row(root.sel-id); } }
-                    TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; clicked => { root.open-main(); } }
+                    TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; focus-ring: root.tab-index == 0; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
+                    TrayButton { icon: "pause"; label: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; focus-ring: root.tab-index == 1; clicked => { root.pause-row(root.sel-id); } }
+                    TrayButton { label: root.cancel-label; danger: true; enabled: root.sel-can-cancel; focus-ring: root.tab-index == 2; clicked => { root.cancel-row(root.sel-id); } }
+                    TrayButton { icon: "file"; label: root.bar-narrow ? "" : root.file-label; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; focus-ring: root.tab-index == 3; clicked => { root.open-file-row(root.sel-id); } }
+                    TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; focus-ring: root.tab-index == 4; clicked => { root.open-row(root.sel-id); } }
+                    TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; focus-ring: root.tab-index == 7; clicked => { root.open-main(); } }
                 }
                 HorizontalLayout {
                     spacing: 8px;
-                    TrayButton { horizontal-stretch: 1; label: root.update-label; enabled: root.update-enabled; clicked => { root.update-clicked(); } }
-                    TrayButton { label: root.quit-label; clicked => { root.quit(); } }
+                    TrayButton { horizontal-stretch: 1; label: root.update-label; enabled: root.update-enabled; focus-ring: root.tab-index == 8; clicked => { root.update-clicked(); } }
+                    TrayButton { label: root.quit-label; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
                 }
             }
         }
