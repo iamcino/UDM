@@ -421,6 +421,29 @@ impl H3Pool {
         })
     }
 
+    /// The remote address of a live pooled connection for `host`, if one
+    /// exists. This is the frozen endpoint for the origin: while a QUIC
+    /// connection to the host is established, it - not a later Alt-Svc
+    /// advertisement - decides where new exchanges go. The advertisement
+    /// takes effect only once no live connection remains.
+    pub async fn live_endpoint(&self, host: &str) -> Option<std::net::SocketAddr> {
+        let state = self.state.lock().await;
+        for (key, conn) in state.conns.iter() {
+            let Some((key_host, _)) = key.rsplit_once(':') else {
+                continue;
+            };
+            if !key_host.eq_ignore_ascii_case(host) {
+                continue;
+            }
+            if conn.quinn.close_reason().is_none()
+                && !conn.use_axis.draining.load(Ordering::Acquire)
+            {
+                return Some(conn.quinn.remote_address());
+            }
+        }
+        None
+    }
+
     /// Reuse a pooled connection or share the one in-flight handshake.
     async fn connection(&self, host: &str, port: u16) -> Result<PooledConn> {
         let key = origin_key(host, port);
