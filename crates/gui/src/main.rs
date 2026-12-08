@@ -50,6 +50,10 @@ mod b112_render_tests;
 #[cfg(test)]
 mod b113_keyboard_tests;
 #[cfg(test)]
+mod b114_behavior_tests;
+#[cfg(test)]
+mod b114_render_tests;
+#[cfg(test)]
 mod popup_tests;
 mod quick_add;
 mod selection;
