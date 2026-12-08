@@ -23,13 +23,46 @@
 #   VT_API_KEY             VirusTotal key for the scan job (masked, protected);
 #                          the same key the GitHub workflow uses
 
-stages: [test, release, scan]
+stages: [preflight, quick, test, release, scan]
 
 default:
   tags: [udm-windows]
+  # Classification trailer (f86f79, Cino 2026-12-08 19:30): every
+  # job marks its current phase (Mark-Class) and the after_script
+  # ends the log with ONE machine-readable line, CI-CLASS: <class>,
+  # using the build_reliability ledger vocabulary for what the job
+  # itself can know: OK, E1 (tool missing/invisible), COMPILE,
+  # TEST-FAIL, PROBE-FAIL, RELEASE, SCAN, UNKNOWN. Finer flake
+  # classes (T1-T4, load) stay a reader's call on the trace.
+  before_script:
+    - |
+      function Mark-Class($phase) {
+        Set-Content -Path (Join-Path $env:CI_PROJECT_DIR 'ci-phase.txt') -Value $phase -NoNewline
+      }
+      Mark-Class TOOL
+  after_script:
+    - |
+      $phase = 'UNKNOWN'
+      $phaseFile = Join-Path $env:CI_PROJECT_DIR 'ci-phase.txt'
+      if (Test-Path $phaseFile) { $phase = (Get-Content $phaseFile -Raw).Trim() }
+      if ($env:CI_JOB_STATUS -eq 'success') {
+        Write-Host 'CI-CLASS: OK'
+      } else {
+        $class = switch ($phase) {
+          'TOOL' { 'E1' }
+          'COMPILE' { 'COMPILE' }
+          'TEST' { 'TEST-FAIL' }
+          'PROBE' { 'PROBE-FAIL' }
+          'RELEASE' { 'RELEASE' }
+          'SCAN' { 'SCAN' }
+          default { 'UNKNOWN' }
+        }
+        Write-Host "CI-CLASS: $class (phase $phase, job $env:CI_JOB_NAME)"
+      }
 
 workflow:
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
@@ -42,6 +75,28 @@ variables:
 
 # Windows PowerShell treats anything a native tool writes to stderr (cargo's progress) as an
 # error, so failures are judged by exit codes, not by $ErrorActionPreference.
+.measure_env: &measure_env |
+  # AC4 (pipeline-speed): measurement environment by construction. This
+  # job pins itself to the measurement cores (logical CPUs 6-7, mask
+  # 0xC0); child processes inherit the affinity mask, so every cargo /
+  # rustc / test process of this job stays on those cores. Sibling
+  # build jobs on this runner pin themselves to cores 0-5 (mask 0x3F)
+  # and cap CARGO_BUILD_JOBS, so a sibling can saturate its own cores
+  # without descheduling the witness/engine threads here. The
+  # resource_group on the check job serializes measurement jobs
+  # across pipelines. Witness rules are unchanged.
+  (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]192
+  $env:CARGO_BUILD_JOBS = '2'
+  Write-Host "measure-env: affinity 0xC0 (cores 6-7), CARGO_BUILD_JOBS=2"
+
+# AC4 sibling terms for non-measurement cargo jobs: pin to cores
+# 0-5 (mask 0x3F) and cap build jobs, so a sibling can saturate its
+# own cores without descheduling the measurement job's threads.
+.sibling_env: &sibling_env |
+  (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]63
+  $env:CARGO_BUILD_JOBS = '2'
+  Write-Host "sibling-env: affinity 0x3F (cores 0-5), CARGO_BUILD_JOBS=2"
+
 .rust: &rust |
   $ErrorActionPreference = 'Continue'
   $rust = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'rust'
@@ -64,10 +119,118 @@ variables:
   rustc --version
   cargo --version
   if ($LASTEXITCODE -ne 0) { throw 'Cargo is not available' }
+  # AC1 (pipeline-speed): persistent per-project target dir OUTSIDE the
+  # checkout, beside the builds dir, so the shell executor's checkout
+  # clean cannot remove it and compiles stay warm across pipes.
+  $env:CARGO_TARGET_DIR = Join-Path (Split-Path $env:CI_BUILDS_DIR) "target-$env:CI_PROJECT_NAME"
+  # AC1: sccache as RUSTC_WRAPPER with a per-runner local cache (20 GB
+  # cap), installed once per runner at a machine-wide path beside the
+  # toolchain (the winget per-user install is not visible to the
+  # LocalSystem runner account). Missing sccache fails fast, E4-style:
+  # CI never installs or mutates it in-job.
+  $sccacheDir = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'sccache'
+  $sccache = Join-Path $sccacheDir 'sccache.exe'
+  if (-not (Test-Path $sccache)) {
+    throw "sccache not installed on this runner at $sccache - install once per-runner (machine-wide path); CI does not mutate it (E4)"
+  }
+  $env:SCCACHE_DIR = Join-Path $sccacheDir 'cache'
+  $env:SCCACHE_CACHE_SIZE = '20G'
+  $env:RUSTC_WRAPPER = $sccache
+  & $sccache --version
+  if ($LASTEXITCODE -ne 0) { throw 'sccache is not usable' }
+
+# Cold variant of the rust anchor (false-green guard, Darius gate
+# 865bd1 P1): same pinned toolchain verification, but NO sccache
+# wrapper and a FRESH target dir inside the job workspace, so nothing
+# compiled before can be served. Used by the weekly cold pipe only.
+.rust_cold: &rust_cold |
+  $ErrorActionPreference = 'Continue'
+  $rust = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'rust'
+  $env:RUSTUP_HOME = Join-Path $rust 'rustup'
+  $env:CARGO_HOME = Join-Path $rust 'cargo'
+  $env:Path = "$env:CARGO_HOME\bin;${env:ProgramFiles(x86)}\NSIS;$env:Path"
+  $pin = '1.99.1'
+  $env:RUSTUP_TOOLCHAIN = $pin
+  if (-not (Test-Path "$env:CARGO_HOME\bin\cargo.exe")) {
+    throw "pinned Rust $pin not installed on this runner (no cargo at $env:CARGO_HOME\bin) - install once per-runner; CI does not mutate RUSTUP_HOME (E4)"
+  }
+  $rustcVer = rustc --version
+  if ($LASTEXITCODE -ne 0) { throw 'Rust is not available' }
+  if ($rustcVer -notmatch [regex]::Escape($pin)) {
+    throw "toolchain pin mismatch: expected rustc $pin, found '$rustcVer' - reinstall the pinned toolchain per-runner (E4)"
+  }
+  rustc --version
+  cargo --version
+  if ($LASTEXITCODE -ne 0) { throw 'Cargo is not available' }
+  Remove-Item Env:RUSTC_WRAPPER -ErrorAction SilentlyContinue
+  $env:CARGO_TARGET_DIR = Join-Path $env:CI_PROJECT_DIR 'cold-target'
+  if (Test-Path $env:CARGO_TARGET_DIR) { Remove-Item -Recurse -Force $env:CARGO_TARGET_DIR }
+  Write-Host "cold-env: sccache wrapper OFF, fresh CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR"
+
+# Runner preflight (f86f79 acceptance, Cino 2026-12-08 19:27): the
+# FIRST job of every pipeline, running in the runner service
+# context (LocalSystem). It verifies every tool the pipeline jobs
+# consume - git, python, the pinned cargo/rustc, sccache at the
+# CI-resolved path, NSIS - and fails fast NAMING the missing tool,
+# so an E1-class gap (a tool invisible to the service account)
+# stops the pipeline here instead of surfacing as a red herring
+# inside a long job. It is an environment check, not a quality
+# gate (Cino 2026-12-08 19:29): small (seconds), first stage only,
+# and the stage order stops the pipeline when it fails.
+preflight:
+  stage: preflight
+  timeout: 10m
+  script:
+    - |
+      $ErrorActionPreference = 'Continue'
+      $missing = @()
+      function Probe($name, $found, $detail) {
+        if ($found) { Write-Host "PREFLIGHT OK: $name - $detail" }
+        else { Write-Host "PREFLIGHT MISSING: $name"; $script:missing += $name }
+      }
+      $git = Get-Command git -ErrorAction SilentlyContinue
+      Probe 'git' ($null -ne $git) $(if ($git) { (git --version) } else { '' })
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      Probe 'python' ($null -ne $python) $(if ($python) { (& $python.Source --version 2>&1) } else { '' })
+      $rust = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'rust'
+      $env:RUSTUP_HOME = Join-Path $rust 'rustup'
+      $env:CARGO_HOME = Join-Path $rust 'cargo'
+      $env:RUSTUP_TOOLCHAIN = '1.99.1'
+      $cargoExe = Join-Path $env:CARGO_HOME 'bin\cargo.exe'
+      Probe 'cargo (pinned 1.99.1)' (Test-Path $cargoExe) $(if (Test-Path $cargoExe) { (& $cargoExe --version) } else { $cargoExe })
+      $rustcVer = if (Test-Path $cargoExe) { (& $cargoExe rustc --version 2>&1) } else { '' }
+      Probe 'rustc (pinned 1.99.1)' ($rustcVer -match '1\.99\.1') $rustcVer
+      $sccacheExe = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'sccache\sccache.exe'
+      Probe 'sccache' (Test-Path $sccacheExe) $(if (Test-Path $sccacheExe) { (& $sccacheExe --version) } else { $sccacheExe })
+      $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+      Probe 'nsis (makensis)' (Test-Path $nsis) $nsis
+      if ($missing.Count -gt 0) {
+        throw "PREFLIGHT FAILED - missing: $($missing -join ', ')"
+      }
+      Write-Host 'PREFLIGHT PASS: every pipeline tool visible in the runner service context'
+
+# Fail-fast quick job: the lib unit subset (plus clippy when the
+# tree is clippy-clean) on the sibling cores, before the long
+# check job starts. A red here surfaces in minutes; the stage
+# order keeps check from starting at all.
+quick:
+  stage: quick
+  timeout: 20m
+  script:
+    - *sibling_env
+    - *rust
+    - Mark-Class TEST
+    - cargo test --workspace --lib --locked --no-default-features
+    - if ($LASTEXITCODE -ne 0) { exit 1 }
 
 check:
   stage: test
+  # AC4: measurement jobs never overlap each other on the runner.
+  resource_group: udm-measurement
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_COMMIT_TAG == null
   timeout: 90m
   script:
@@ -78,8 +241,17 @@ check:
       & $python.Source tools/check-update-pin.py
       if ($LASTEXITCODE -ne 0) { exit 1 }
     - *rust
-    - cargo test --workspace --locked --no-default-features
+    - *measure_env
+    - Mark-Class TEST
+    # Battery shape (owner ruling 2026-12-08): per-push runs the
+    # defect-covering SUBSET of the measurement battery - the cases
+    # that have caught real defects (composed_caps floor,
+    # tiny_real_limit, the real_segmented core). The remaining
+    # battery cases are skipped here and run in full by the
+    # battery-nightly job and at dangerous-surface land gates.
+    - cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin
     - if ($LASTEXITCODE -ne 0) { exit 1 }
+    - Mark-Class COMPILE
     - cargo check -p udm-gui --locked --features slint-compile
     - if ($LASTEXITCODE -ne 0) { exit 1 }
     - powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -NoSlintCompile
@@ -94,6 +266,27 @@ check:
       - dist/*-setup.exe
       - dist/*-portable.zip
     expire_in: 3 days
+
+# Full measurement battery, nightly (owner ruling 2026-12-08). Runs
+# only on scheduled pipelines (the schedule itself is created in the
+# GitLab UI by the coordinator: target main, nightly). A red nightly
+# holds the next day's lands until the failure is classified - the
+# same law as a red per-push pipe. AC5's saturation proof runs on
+# this shape.
+battery-nightly:
+  stage: test
+  resource_group: udm-measurement
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  timeout: 90m
+  script:
+    - *rust
+    - *measure_env
+    - Mark-Class TEST
+    - cargo test -p usagi --test b3_measurement_battery --locked --no-default-features
+    - if ($LASTEXITCODE -ne 0) { exit 1 }
+    - |
+      & $env:RUSTC_WRAPPER --show-stats
 
 release:
   stage: release
@@ -138,3 +331,65 @@ virustotal:
   timeout: 30m
   script:
     - .\tools\virustotal\scan-gitlab.ps1
+
+# Weekly cold pipe (false-green guard, Darius gate 865bd1 P1): the
+# full workspace suite built and tested with every cache bypassed -
+# no sccache wrapper, no persistent target dir. Runs on the weekly
+# schedule the coordinator creates in the GitLab UI (target main,
+# weekly cron, variable COLD_PIPE=1), or by hand from a web pipeline
+# with COLD_PIPE=1. A red cold pipe is classified like a red nightly.
+cold-weekly:
+  stage: test
+  resource_group: udm-measurement
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $COLD_PIPE == "1"
+    - if: $CI_PIPELINE_SOURCE == "web" && $COLD_PIPE == "1"
+      when: manual
+  timeout: 180m
+  script:
+    - *rust_cold
+    - Mark-Class TEST
+    - cargo test --workspace --locked --no-default-features
+    - if ($LASTEXITCODE -ne 0) { exit 1 }
+    - cargo check -p udm-gui --locked --features slint-compile
+    - if ($LASTEXITCODE -ne 0) { exit 1 }
+  after_script:
+    - |
+      if ($env:CI_JOB_STATUS -eq 'success') { Write-Host 'CI-CLASS: OK' }
+      else { Write-Host "CI-CLASS: TEST-FAIL (phase TEST, job $env:CI_JOB_NAME)" }
+      if ($env:CARGO_TARGET_DIR -and (Test-Path $env:CARGO_TARGET_DIR)) {
+        Remove-Item -Recurse -Force $env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
+      }
+
+# Deliberate-break probe (false-green guard, Darius gate 865bd1 P1):
+# under the NORMAL warm wiring (persistent target dir + sccache),
+# tools/cache-break-probe.py verifies a baseline check, appends a
+# compile_error to a leaf source file, and asserts the same check
+# goes red. Green here means the break was caught; a cache that
+# swallows the error turns this job red. Runs automatically on the
+# pipeline-speed fix branch (the executed-probe evidence), on the
+# weekly cold schedule, or by hand (web pipeline, CACHE_PROBE=1).
+probe-break:
+  stage: test
+  # The probe is two full cargo checks on the shared runner: it
+  # serializes with the measurement jobs (resource_group) and pins
+  # itself to the sibling cores. Without this it starved the check
+  # job's b1_queue_live state-progress assertion on its first run
+  # (pipe 3169259637: expected Paused, still Probing at the cut).
+  resource_group: udm-measurement
+  rules:
+    - if: $CI_COMMIT_BRANCH == "shen/pipeline-speed"
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $COLD_PIPE == "1"
+    - if: $CI_PIPELINE_SOURCE == "web" && $CACHE_PROBE == "1"
+      when: manual
+  timeout: 30m
+  script:
+    - *sibling_env
+    - *rust
+    - Mark-Class PROBE
+    - |
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      if (-not $python) { throw 'Python 3 was not found on PATH.' }
+      & $python.Source tools/cache-break-probe.py
+      if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -1,0 +1,55 @@
+name: Nightly full battery
+
+# Owner ruling 2026-12-08: the full measurement battery runs
+# nightly, not per-push (per-push runs the defect-covering subset,
+# see ci.yml). A red nightly holds the next day's lands until the
+# failure is classified - the same law as a red per-push pipe.
+# The full battery also runs at Darius land gates for dangerous
+# surfaces; this workflow is the standing nightly leg.
+
+on:
+  schedule:
+    # 17:00 UTC = 00:00 Asia/Ho_Chi_Minh
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  battery:
+    name: Full measurement battery (Linux)
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+      SCCACHE_CACHE_SIZE: "5G"
+    steps:
+      - uses: actions/checkout@v4
+      # AC1 (pipeline-speed): sccache, pinned + SHA256-verified.
+      - name: Install sccache (pinned)
+        run: |
+          set -euo pipefail
+          ver=v0.20.1
+          sha=c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9
+          curl -sL -o /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/$ver/sccache-$ver-x86_64-unknown-linux-musl.tar.gz"
+          echo "$sha  /tmp/sccache.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-$ver-x86_64-unknown-linux-musl/sccache"
+          sccache --version
+      - name: Restore sccache cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: sccache-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install GUI system libraries
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - name: Full measurement battery
+        run: cargo test -p usagi --test b3_measurement_battery --no-default-features
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats || true

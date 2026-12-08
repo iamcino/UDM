@@ -64,8 +64,31 @@ jobs:
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+      SCCACHE_CACHE_SIZE: "5G"
     steps:
       - uses: actions/checkout@v4
+      # AC1 (pipeline-speed): sccache with a cache dir persisted through
+      # actions/cache (hosted runners are ephemeral). Pinned download,
+      # SHA256-verified on every use (same pattern as ensure-nsis).
+      - name: Install sccache (pinned)
+        run: |
+          set -euo pipefail
+          ver=v0.20.1
+          sha=c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9
+          curl -sL -o /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/$ver/sccache-$ver-x86_64-unknown-linux-musl.tar.gz"
+          echo "$sha  /tmp/sccache.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-$ver-x86_64-unknown-linux-musl/sccache"
+          sccache --version
+      - name: Restore sccache cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: sccache-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # U2 REV1 sec. 2.1/2.5: installer pin and binary pin must be the same
@@ -76,10 +99,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
       # --no-default-features: use the checked-in crates/gui/src/slint_generated.rs
       # instead of compiling the .slint sources (faster; identical runtime code).
+      # Battery shape (owner ruling 2026-12-08): per-push runs the
+      # defect-covering subset; the full battery runs nightly
+      # (.github/workflows/nightly.yml) and at land gates.
       - name: Tests (incl. the no-telemetry guard)
-        run: cargo test --workspace --no-default-features
+        run: cargo test --workspace --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin
       - name: Compile checks, all targets
         run: cargo check --workspace --all-targets --no-default-features
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats || true
 
   # ------------------------------------------------- Slint source compile
   slint-compile:
@@ -87,8 +116,31 @@ jobs:
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+      SCCACHE_CACHE_SIZE: "5G"
     steps:
       - uses: actions/checkout@v4
+      # AC1 (pipeline-speed): sccache with a cache dir persisted through
+      # actions/cache (hosted runners are ephemeral). Pinned download,
+      # SHA256-verified on every use (same pattern as ensure-nsis).
+      - name: Install sccache (pinned)
+        run: |
+          set -euo pipefail
+          ver=v0.20.1
+          sha=c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9
+          curl -sL -o /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/$ver/sccache-$ver-x86_64-unknown-linux-musl.tar.gz"
+          echo "$sha  /tmp/sccache.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-$ver-x86_64-unknown-linux-musl/sccache"
+          sccache --version
+      - name: Restore sccache cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: sccache-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install GUI system libraries
@@ -99,6 +151,9 @@ jobs:
       # Windows regeneration (keeps the Windows QA pass short).
       - name: Compile .slint sources
         run: cargo check -p udm-gui --features slint-compile
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats || true
 
   # ------------------------------------------------- native Windows build
   windows-msvc:
@@ -106,8 +161,34 @@ jobs:
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private }}
     runs-on: windows-latest
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+      SCCACHE_CACHE_SIZE: "5G"
     steps:
       - uses: actions/checkout@v4
+      # AC1 (pipeline-speed): sccache, pinned download, SHA256-verified.
+      - name: Install sccache (pinned)
+        shell: pwsh
+        run: |
+          $ver = 'v0.20.1'
+          $sha = 'ca500a01139e9af8d5f5a5e69b6a0dd941ed79ed3399a91cc35bba484fe732fa'
+          $zip = Join-Path $env:RUNNER_TEMP 'sccache.zip'
+          Invoke-WebRequest -UseBasicParsing "https://github.com/mozilla/sccache/releases/download/$ver/sccache-$ver-x86_64-pc-windows-msvc.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $sha) { throw 'sccache download does not match the pinned SHA256' }
+          $dest = Join-Path $env:RUNNER_TEMP 'sccache-bin'
+          Expand-Archive $zip $dest -Force
+          $exe = Get-ChildItem $dest -Recurse -Filter sccache.exe | Select-Object -First 1
+          $env:Path = "$($exe.DirectoryName);$env:Path"
+          "$($exe.DirectoryName)" | Out-File -FilePath $env:GITHUB_PATH -Append
+          sccache --version
+      - name: Restore sccache cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: sccache-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # NSIS without a live package feed at job time (build_reliability E8): the runner image's
@@ -134,6 +215,10 @@ jobs:
         with:
           name: udm-windows-x64-msvc
           path: dist/
+      - name: sccache stats
+        if: always()
+        shell: pwsh
+        run: sccache --show-stats
 
   # --------------------------------------------- cross-build from Linux
   windows-gnu:
@@ -141,8 +226,31 @@ jobs:
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+      SCCACHE_CACHE_SIZE: "5G"
     steps:
       - uses: actions/checkout@v4
+      # AC1 (pipeline-speed): sccache with a cache dir persisted through
+      # actions/cache (hosted runners are ephemeral). Pinned download,
+      # SHA256-verified on every use (same pattern as ensure-nsis).
+      - name: Install sccache (pinned)
+        run: |
+          set -euo pipefail
+          ver=v0.20.1
+          sha=c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9
+          curl -sL -o /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/$ver/sccache-$ver-x86_64-unknown-linux-musl.tar.gz"
+          echo "$sha  /tmp/sccache.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-$ver-x86_64-unknown-linux-musl/sccache"
+          sccache --version
+      - name: Restore sccache cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: sccache-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnu
@@ -153,6 +261,9 @@ jobs:
           sudo apt-get install -y gcc-mingw-w64-x86-64 zip
       - name: Cross-build
         run: bash ./packaging/cross/build-windows.sh
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats || true
       - uses: actions/upload-artifact@v4
         with:
           name: udm-windows-x64-gnu

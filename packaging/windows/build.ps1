@@ -169,12 +169,16 @@ if ($NoSlintCompile) { $featureArgs += "--no-default-features" }
 # a cold CI cache must be able to fetch the locked crates (0.5.0 CI failed on
 # --offline with no blake3 in cache). Local rigs use their warm cache either way.
 Step "cargo build ($Profile)"
+# AC1 (pipeline-speed): cargo writes to CARGO_TARGET_DIR when CI sets it
+# (a persistent per-project dir outside the checkout); fall back to the
+# in-tree target dir for local builds.
+$targetRoot = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root "target" }
 if ($Profile -eq "release") {
     cargo build --release --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
-    $bin = Join-Path $root "target\release"
+    $bin = Join-Path $targetRoot "release"
 } else {
     cargo build --locked @featureArgs -p udm-gui -p udm-cli -p udm-host
-    $bin = Join-Path $root "target\debug"
+    $bin = Join-Path $targetRoot "debug"
 }
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 
