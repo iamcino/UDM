@@ -23,8 +23,26 @@
 //!   same `callers` array).
 //!
 //! The legacy brand tokens `chrome`/`firefox` stay accepted as aliases
-//! of the family tokens. HKLM writes are out of scope here (the
-//! installer owns machine scope).
+//! of the family tokens.
+//!
+//! Install scope (installer Unit 3): the installer never writes Native
+//! Messaging keys; it records the chosen scope as the `InstallScope`
+//! string value (`machine` or `user`) under the UDM uninstall key in
+//! the scope's hive. This module is the single source of truth for
+//! registration: `register` resolves the scope from that marker (HKLM
+//! first, then HKCU; no marker means a 0.5.x per-user install) and
+//! writes the keys in the resolved hive only, and `unregister`
+//! deletes in the resolved hive only, for both the current
+//! `integration.*` family and the legacy `handoff.*` family. The
+//! other hive's keys are removed exclusively by the installer's
+//! elevated /HKLMONLY pass, under its gate (TC-16 contract): a
+//! best-effort cross-hive delete here would succeed whenever the
+//! calling process holds an admin-capable token and would strip
+//! machine keys during an ordinary per-user uninstall. A per-machine registration is
+//! invoked elevated by the installer at install end; run unprivileged
+//! against a machine-scope marker, the HKLM write fails with access
+//! denied and the failure surfaces - it is never silently redirected
+//! to HKCU.
 //!
 //! Unregistration removes every key registration writes, in both views
 //! (which also covers the legacy two-key set), and the caller, and
@@ -47,8 +65,9 @@ pub fn describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
         "chrome" => Some(BrowserSpec {
             browser: "chrome",
             host_name: "pw.cino.udm.integration.chrome",
-            registry_key: r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
-                .to_string(),
+            registry_key:
+                r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+                    .to_string(),
             caller: format!("chrome:{ext_id}"),
         }),
         "firefox" => Some(BrowserSpec {
@@ -177,6 +196,105 @@ pub fn manifest_json_family(spec: &FamilySpec, ext_id: &str, exe_path: &str) -> 
     manifest
 }
 
+/// A registry hive a registration can live in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Hive {
+    LocalMachine,
+    CurrentUser,
+}
+
+/// The install scope chosen at install time (installer Unit 3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InstallScope {
+    Machine,
+    User,
+}
+
+impl InstallScope {
+    /// The hive this scope registers in.
+    pub fn hive(self) -> Hive {
+        match self {
+            InstallScope::Machine => Hive::LocalMachine,
+            InstallScope::User => Hive::CurrentUser,
+        }
+    }
+}
+
+/// The uninstall key the installer writes the scope marker under, in
+/// the scope's hive.
+pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\UDM";
+
+/// The string value under [`UNINSTALL_KEY`] carrying the scope:
+/// `machine` or `user`.
+pub const SCOPE_VALUE_NAME: &str = "InstallScope";
+
+/// Resolve the install scope from the two hives' marker values. The
+/// first RECOGNIZED marker wins, HKLM before HKCU (a machine-scope
+/// install's marker is authoritative for every user on the box); an
+/// unrecognized value falls through to the other hive; no recognized
+/// marker anywhere means a 0.5.x per-user install.
+pub fn resolve_scope(hklm_marker: Option<&str>, hkcu_marker: Option<&str>) -> InstallScope {
+    for marker in [hklm_marker, hkcu_marker].into_iter().flatten() {
+        match marker.trim().to_ascii_lowercase().as_str() {
+            "machine" => return InstallScope::Machine,
+            "user" => return InstallScope::User,
+            _ => {}
+        }
+    }
+    InstallScope::User
+}
+
+/// The legacy `handoff.*` key set for one family: the same vendor
+/// roots with the pre-rename host name. Unregistration sweeps these
+/// alongside the current family keys.
+pub fn legacy_registry_keys(spec: &FamilySpec) -> Vec<String> {
+    spec.registry_keys
+        .iter()
+        .map(|k| k.replace("pw.cino.udm.integration.", "pw.cino.udm.handoff."))
+        .collect()
+}
+
+/// One planned registration from `--register-all`: the hive the
+/// resolved scope dictates, the family token, and the extension id.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PlannedRegistration {
+    pub hive: Hive,
+    pub family: &'static str,
+    pub ext_id: String,
+}
+
+/// Plan `--register-all` from the recorded callers: canonicalize each
+/// caller, keep the two browser families, drop anything else and any
+/// duplicate, and bind every entry to the resolved scope's hive -
+/// never both hives. An empty caller list plans nothing (the mode is
+/// a no-op success then).
+pub fn plan_registrations(callers: &[String], scope: InstallScope) -> Vec<PlannedRegistration> {
+    let mut out: Vec<PlannedRegistration> = Vec::new();
+    for caller in callers {
+        let canonical = canonical_caller(caller);
+        let Some((family, ext_id)) = canonical.split_once(':') else {
+            continue;
+        };
+        let family: &'static str = match family {
+            "chromium" => "chromium",
+            "gecko" => "gecko",
+            _ => continue,
+        };
+        if ext_id.is_empty() {
+            continue;
+        }
+        let planned = PlannedRegistration {
+            hive: scope.hive(),
+            family,
+            ext_id: ext_id.to_string(),
+        };
+        if !out.contains(&planned) {
+            out.push(planned);
+        }
+    }
+    out
+}
+
 /// Canonicalize one caller string to its family token: a legacy brand
 /// prefix (`chrome:`, `firefox:`) becomes the family prefix; anything
 /// else passes through unchanged.
@@ -222,8 +340,8 @@ fn read_callers(paths: &Paths) -> Vec<String> {
 fn write_callers(paths: &Paths, callers: &[String]) -> std::io::Result<()> {
     let dir = usagi::integration::data_dir(paths);
     std::fs::create_dir_all(&dir)?;
-    let text = serde_json::to_string_pretty(&callers_json(callers))
-        .map_err(std::io::Error::other)?;
+    let text =
+        serde_json::to_string_pretty(&callers_json(callers)).map_err(std::io::Error::other)?;
     std::fs::write(callers_path(paths), text)
 }
 
@@ -236,13 +354,47 @@ pub fn run(args: &[String]) -> i32 {
     match args.first().map(String::as_str) {
         Some("--register") if args.len() == 3 => register(&args[1], &args[2]),
         Some("--unregister") if args.len() == 2 => unregister(&args[1]),
+        Some("--register-all") if args.len() == 1 => register_all(),
         _ => {
             eprintln!("usage: UDM-host --register <chromium|gecko|chrome|firefox> <extension-id>");
             eprintln!("       UDM-host --unregister <chromium|gecko|chrome|firefox>");
+            eprintln!("       UDM-host --register-all");
             eprintln!("       UDM-host            (bridge mode, run by the browser)");
             2
         }
     }
+}
+
+/// Re-register every recorded caller into the resolved scope's hive.
+/// This is the installer's install-end entry for a per-machine
+/// install (installer Unit 3): the installer is already elevated, so
+/// the HKLM writes the scope resolver selects can succeed. It reads
+/// callers.json only - no caller file, no registrations; zero callers
+/// is a no-op success. Each caller goes through the same `register`
+/// path as an explicit `--register`, which re-resolves the scope, so
+/// a plan entry and its execution can never disagree about the hive
+/// inside one process.
+fn register_all() -> i32 {
+    let paths = match Paths::discover() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("UDM-host: cannot locate the data directory: {e}");
+            return 1;
+        }
+    };
+    let scope = platform::install_scope();
+    let plan = plan_registrations(&read_callers(&paths), scope);
+    if plan.is_empty() {
+        println!("register-all: no recorded callers, nothing to register");
+        return 0;
+    }
+    let mut rc = 0;
+    for entry in &plan {
+        if register(entry.family, &entry.ext_id) != 0 {
+            rc = 1;
+        }
+    }
+    rc
 }
 
 fn register(browser: &str, ext_id: &str) -> i32 {
@@ -282,7 +434,8 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         eprintln!("UDM-host: cannot write the manifest: {e}");
         return 1;
     }
-    if let Err(e) = platform::set_host_keys(&spec, &manifest_path.to_string_lossy()) {
+    let scope = platform::install_scope();
+    if let Err(e) = platform::set_host_keys(&spec, &manifest_path.to_string_lossy(), scope.hive()) {
         eprintln!("UDM-host: registry write failed: {e}");
         return 1;
     }
@@ -291,7 +444,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
     // above already succeeded, and the legacy keys are inert without
     // a registration pointing at them.
     if let Some(legacy) = legacy_family_describe(browser, ext_id) {
-        let _ = platform::delete_host_keys(&legacy);
+        let _ = platform::delete_host_keys(&legacy, scope.hive());
     }
     match sidecar_path() {
         Ok(sidecar) => {
@@ -314,7 +467,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         return 1;
     }
     println!(
-        "registered {} for {} ({})",
+        "registered {} for {} ({}) scope={scope:?}",
         spec.host_name, spec.family, spec.caller
     );
     println!("manifest: {}", manifest_path.display());
@@ -329,14 +482,25 @@ fn unregister(browser: &str) -> i32 {
         eprintln!("UDM-host: unsupported browser '{browser}' (chromium, gecko, chrome or firefox)");
         return 2;
     };
-    if let Err(e) = platform::delete_host_keys(&spec) {
+    // Delete in the resolved scope's hive ONLY, for both name
+    // families (a failure there fails the run). The other hive is
+    // never touched here: its cleanup belongs exclusively to the
+    // installer's elevated /HKLMONLY pass under the remove-all /
+    // machine-scope gate (TC-16 contract). A best-effort cross-hive
+    // delete succeeds under an admin-capable token and stripped the
+    // HKLM legacy keys during plain per-user uninstalls (Unit 3 rig
+    // TC16-UNCHECKED / TC16-SILENT, 2026-12-08).
+    let scope = platform::install_scope();
+    if let Err(e) = platform::delete_host_keys(&spec, scope.hive()) {
         eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
     }
+    let _ = platform::delete_legacy_host_keys(&spec, scope.hive());
     // M2: unregistration removes the legacy (pre-rename) key set
-    // too - same roots, legacy leaf (see legacy_family_describe).
+    // too - same roots, legacy leaf (see legacy_family_describe) -
+    // deleted in the resolved scope's hive, like the deletes above.
     if let Some(legacy) = legacy_family_describe(browser, "x") {
-        let _ = platform::delete_host_keys(&legacy);
+        let _ = platform::delete_host_keys(&legacy, scope.hive());
     }
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);
@@ -365,12 +529,19 @@ fn unregister(browser: &str) -> i32 {
 
 #[cfg(windows)]
 mod platform {
-    use super::FamilySpec;
+    use super::{resolve_scope, FamilySpec, Hive, InstallScope, SCOPE_VALUE_NAME, UNINSTALL_KEY};
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegOpenKeyExW, RegQueryValueExW,
-        RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
-        KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+        RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY,
+        KEY_WOW64_64KEY, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
     };
+
+    fn hive_root(hive: Hive) -> HKEY {
+        match hive {
+            Hive::LocalMachine => HKEY_LOCAL_MACHINE,
+            Hive::CurrentUser => HKEY_CURRENT_USER,
+        }
+    }
 
     fn to_wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -393,12 +564,13 @@ mod platform {
         key_path: &str,
         value: &str,
         view: u32,
+        hive: Hive,
     ) -> std::io::Result<()> {
         unsafe {
             let key = to_wide(key_path);
             let mut hkey: HKEY = 0;
             let code = RegCreateKeyExW(
-                HKEY_CURRENT_USER,
+                hive_root(hive),
                 key.as_ptr(),
                 0,
                 std::ptr::null_mut(),
@@ -426,17 +598,15 @@ mod platform {
     }
 
     /// Read one key's default value in one view.
-    pub fn read_key_default_value(key_path: &str, view: u32) -> std::io::Result<String> {
+    pub fn read_key_default_value(
+        key_path: &str,
+        view: u32,
+        hive: Hive,
+    ) -> std::io::Result<String> {
         unsafe {
             let key = to_wide(key_path);
             let mut hkey: HKEY = 0;
-            let code = RegOpenKeyExW(
-                HKEY_CURRENT_USER,
-                key.as_ptr(),
-                0,
-                KEY_READ | view,
-                &mut hkey,
-            );
+            let code = RegOpenKeyExW(hive_root(hive), key.as_ptr(), 0, KEY_READ | view, &mut hkey);
             check(code, "open key")?;
             let mut buf = vec![0u16; 1024];
             let mut bytes = (buf.len() * 2) as u32;
@@ -461,7 +631,7 @@ mod platform {
     }
 
     /// Delete one key tree in one view. An absent key is success.
-    pub fn delete_key_tree(key_path: &str, view: u32) -> std::io::Result<()> {
+    pub fn delete_key_tree(key_path: &str, view: u32, hive: Hive) -> std::io::Result<()> {
         unsafe {
             let Some(split) = key_path.rfind('\\') else {
                 return Err(std::io::Error::other("key path has no parent"));
@@ -470,7 +640,7 @@ mod platform {
             let parent = to_wide(parent_path);
             let mut hkey: HKEY = 0;
             let code = RegOpenKeyExW(
-                HKEY_CURRENT_USER,
+                hive_root(hive),
                 parent.as_ptr(),
                 0,
                 KEY_WRITE | view,
@@ -491,13 +661,80 @@ mod platform {
         }
     }
 
-    /// Write every key of the family in both views, each verified by
-    /// read-back in the same view.
-    pub fn set_host_keys(spec: &FamilySpec, manifest_path: &str) -> std::io::Result<()> {
+    /// Read one NAMED string value under a key in one view. `Ok(None)`
+    /// when the key or the value is absent.
+    pub fn read_named_value(
+        key_path: &str,
+        name: &str,
+        view: u32,
+        hive: Hive,
+    ) -> std::io::Result<Option<String>> {
+        unsafe {
+            let key = to_wide(key_path);
+            let mut hkey: HKEY = 0;
+            let code = RegOpenKeyExW(hive_root(hive), key.as_ptr(), 0, KEY_READ | view, &mut hkey);
+            // 2 == ERROR_FILE_NOT_FOUND: no key, so no value.
+            if code == 2 {
+                return Ok(None);
+            }
+            check(code, "open key for named value")?;
+            let name_w = to_wide(name);
+            let mut buf = vec![0u16; 256];
+            let mut bytes = (buf.len() * 2) as u32;
+            let mut ty: u32 = 0;
+            let code = RegQueryValueExW(
+                hkey,
+                name_w.as_ptr(),
+                std::ptr::null_mut(),
+                &mut ty,
+                buf.as_mut_ptr() as *mut u8,
+                &mut bytes,
+            );
+            let _ = RegCloseKey(hkey);
+            if code == 2 {
+                return Ok(None);
+            }
+            check(code, "read named value")?;
+            let units = (bytes as usize / 2).min(buf.len());
+            buf.truncate(units);
+            while buf.last() == Some(&0) {
+                buf.pop();
+            }
+            Ok(Some(String::from_utf16_lossy(&buf)))
+        }
+    }
+
+    /// The scope marker in one hive, trying each registry view in
+    /// turn (the installer writes it with the 64-bit registry view;
+    /// the 32-bit probe keeps a WOW6432Node-written marker readable).
+    fn read_scope_marker(hive: Hive) -> Option<String> {
+        for view in VIEW_FLAGS {
+            if let Ok(Some(v)) = read_named_value(UNINSTALL_KEY, SCOPE_VALUE_NAME, view, hive) {
+                return Some(v);
+            }
+        }
+        None
+    }
+
+    /// Resolve the install scope from the installer's marker.
+    pub fn install_scope() -> InstallScope {
+        resolve_scope(
+            read_scope_marker(Hive::LocalMachine).as_deref(),
+            read_scope_marker(Hive::CurrentUser).as_deref(),
+        )
+    }
+
+    /// Write every key of the family in both views of one hive, each
+    /// verified by read-back in the same view.
+    pub fn set_host_keys(
+        spec: &FamilySpec,
+        manifest_path: &str,
+        hive: Hive,
+    ) -> std::io::Result<()> {
         for key in &spec.registry_keys {
             for view in VIEW_FLAGS {
-                set_key_default_value(key, manifest_path, view)?;
-                let back = read_key_default_value(key, view)?;
+                set_key_default_value(key, manifest_path, view, hive)?;
+                let back = read_key_default_value(key, view, hive)?;
                 if back != manifest_path {
                     return Err(std::io::Error::other(format!(
                         "read-back mismatch for {key} (view {view}): {back}"
@@ -508,14 +745,27 @@ mod platform {
         Ok(())
     }
 
-    /// Remove every key of the family in both views. Callers pass
-    /// the legacy spec separately for the pre-rename key set (see
-    /// legacy_family_describe); this function removes exactly the
-    /// keys of the spec it is given.
-    pub fn delete_host_keys(spec: &FamilySpec) -> std::io::Result<()> {
+    /// Remove every key of the family in both views of one hive. This
+    /// also covers the legacy two-key set: the pre-family code wrote
+    /// the same leaf under the Google and Mozilla roots, in the
+    /// writer's native view. Callers pass the legacy spec separately
+    /// for the pre-rename key set (see legacy_family_describe); this
+    /// function removes exactly the keys of the spec it is given.
+    pub fn delete_host_keys(spec: &FamilySpec, hive: Hive) -> std::io::Result<()> {
         for key in &spec.registry_keys {
             for view in VIEW_FLAGS {
-                delete_key_tree(key, view)?;
+                delete_key_tree(key, view, hive)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Remove the legacy `handoff.*` keys of the family in both views
+    /// of one hive.
+    pub fn delete_legacy_host_keys(spec: &FamilySpec, hive: Hive) -> std::io::Result<()> {
+        for key in super::legacy_registry_keys(spec) {
+            for view in VIEW_FLAGS {
+                delete_key_tree(&key, view, hive)?;
             }
         }
         Ok(())
@@ -524,16 +774,31 @@ mod platform {
 
 #[cfg(not(windows))]
 mod platform {
-    use super::FamilySpec;
+    use super::{FamilySpec, Hive, InstallScope};
 
-    pub fn set_host_keys(_spec: &FamilySpec, _manifest_path: &str) -> std::io::Result<()> {
+    pub fn install_scope() -> InstallScope {
+        InstallScope::User
+    }
+
+    pub fn set_host_keys(
+        _spec: &FamilySpec,
+        _manifest_path: &str,
+        _hive: Hive,
+    ) -> std::io::Result<()> {
         Err(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
             "registration exists only on Windows",
         ))
     }
 
-    pub fn delete_host_keys(_spec: &FamilySpec) -> std::io::Result<()> {
+    pub fn delete_host_keys(_spec: &FamilySpec, _hive: Hive) -> std::io::Result<()> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "registration exists only on Windows",
+        ))
+    }
+
+    pub fn delete_legacy_host_keys(_spec: &FamilySpec, _hive: Hive) -> std::io::Result<()> {
         Err(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
             "registration exists only on Windows",
@@ -725,7 +990,7 @@ mod tests {
         impl Drop for Cleanup {
             fn drop(&mut self) {
                 for view in VIEW_FLAGS {
-                    let _ = delete_key_tree(&self.0, view);
+                    let _ = delete_key_tree(&self.0, view, Hive::CurrentUser);
                 }
             }
         }
@@ -734,18 +999,126 @@ mod tests {
         let v64 = VIEW_FLAGS[0];
         let v32 = VIEW_FLAGS[1];
         let _cleanup = Cleanup(key.clone());
-        let _ = delete_key_tree(&key, v64);
-        let _ = delete_key_tree(&key, v32);
+        let _ = delete_key_tree(&key, v64, Hive::CurrentUser);
+        let _ = delete_key_tree(&key, v32, Hive::CurrentUser);
         // Write via the 32-bit view; the SAME value reads back
         // through both views (one shared key, not two hives).
-        set_key_default_value(&key, "path-shared", v32).unwrap();
-        assert_eq!(read_key_default_value(&key, v32).unwrap(), "path-shared");
-        assert_eq!(read_key_default_value(&key, v64).unwrap(), "path-shared");
+        set_key_default_value(&key, "path-shared", v32, Hive::CurrentUser).unwrap();
+        assert_eq!(
+            read_key_default_value(&key, v32, Hive::CurrentUser).unwrap(),
+            "path-shared"
+        );
+        assert_eq!(
+            read_key_default_value(&key, v64, Hive::CurrentUser).unwrap(),
+            "path-shared"
+        );
         // Delete via the 64-bit view; gone through both.
-        delete_key_tree(&key, v64).unwrap();
-        assert!(read_key_default_value(&key, v64).is_err());
-        assert!(read_key_default_value(&key, v32).is_err());
+        delete_key_tree(&key, v64, Hive::CurrentUser).unwrap();
+        assert!(read_key_default_value(&key, v64, Hive::CurrentUser).is_err());
+        assert!(read_key_default_value(&key, v32, Hive::CurrentUser).is_err());
         // Deleting an absent key is success.
-        delete_key_tree(&key, v32).unwrap();
+        delete_key_tree(&key, v32, Hive::CurrentUser).unwrap();
+    }
+
+    #[test]
+    fn scope_resolution_hklm_marker_wins() {
+        assert_eq!(
+            resolve_scope(Some("machine"), Some("user")),
+            InstallScope::Machine
+        );
+        assert_eq!(
+            resolve_scope(Some("user"), Some("machine")),
+            InstallScope::User
+        );
+    }
+
+    #[test]
+    fn scope_resolution_falls_back_to_hkcu_then_user_default() {
+        assert_eq!(resolve_scope(None, Some("machine")), InstallScope::Machine);
+        assert_eq!(resolve_scope(None, Some("user")), InstallScope::User);
+        assert_eq!(resolve_scope(None, None), InstallScope::User);
+        assert_eq!(resolve_scope(Some(""), None), InstallScope::User);
+    }
+
+    #[test]
+    fn scope_resolution_skips_unrecognized_values() {
+        assert_eq!(
+            resolve_scope(Some("bogus"), Some("machine")),
+            InstallScope::Machine
+        );
+        assert_eq!(
+            resolve_scope(Some(" Machine "), None),
+            InstallScope::Machine
+        );
+        assert_eq!(resolve_scope(Some("USER"), None), InstallScope::User);
+    }
+
+    #[test]
+    fn scope_maps_to_its_hive() {
+        assert_eq!(InstallScope::Machine.hive(), Hive::LocalMachine);
+        assert_eq!(InstallScope::User.hive(), Hive::CurrentUser);
+    }
+
+    #[test]
+    fn register_all_plan_binds_every_caller_to_the_machine_hive() {
+        let plan = plan_registrations(
+            &["chromium:abc".to_string(), "gecko:e@x".to_string()],
+            InstallScope::Machine,
+        );
+        assert_eq!(plan.len(), 2);
+        assert!(plan.iter().all(|p| p.hive == Hive::LocalMachine));
+        assert_eq!(plan[0].family, "chromium");
+        assert_eq!(plan[0].ext_id, "abc");
+        assert_eq!(plan[1].family, "gecko");
+        assert_eq!(plan[1].ext_id, "e@x");
+    }
+
+    #[test]
+    fn register_all_plan_binds_every_caller_to_the_user_hive() {
+        let plan = plan_registrations(&["chromium:abc".to_string()], InstallScope::User);
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0].hive, Hive::CurrentUser);
+    }
+
+    #[test]
+    fn register_all_plan_with_zero_callers_is_empty() {
+        assert!(plan_registrations(&[], InstallScope::Machine).is_empty());
+        assert!(plan_registrations(&[], InstallScope::User).is_empty());
+    }
+
+    #[test]
+    fn register_all_plan_canonicalizes_dedups_and_skips_junk() {
+        let plan = plan_registrations(
+            &[
+                "chrome:abc".to_string(),
+                "chromium:abc".to_string(),
+                "installer:udm-host".to_string(),
+                "chromium:".to_string(),
+                "no-separator".to_string(),
+            ],
+            InstallScope::User,
+        );
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0].family, "chromium");
+        assert_eq!(plan[0].ext_id, "abc");
+    }
+
+    #[test]
+    fn legacy_keys_mirror_the_family_roots_with_the_handoff_leaf() {
+        let spec = family_describe("chromium", "abc123").unwrap();
+        assert_eq!(
+            legacy_registry_keys(&spec),
+            [
+                r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+                r"Software\Opera Software\NativeMessagingHosts\pw.cino.udm.handoff.chrome",
+            ]
+        );
+        let spec = family_describe("gecko", "e@x").unwrap();
+        assert_eq!(
+            legacy_registry_keys(&spec),
+            [r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"]
+        );
     }
 }

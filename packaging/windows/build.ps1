@@ -229,6 +229,19 @@ if ($Sign) {
 }
 
 if (-not $SkipInstaller) {
+    # Resolve makensis even when the NSIS install dir is not on PATH
+    # (scheduled-task and hosted-runner sessions often lack it).
+    if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+        foreach ($nsisDir in @('C:\Program Files (x86)\NSIS', 'C:\Program Files\NSIS')) {
+            if (Test-Path (Join-Path $nsisDir 'makensis.exe')) {
+                $env:PATH = "$nsisDir;$env:PATH"
+                break
+            }
+        }
+    }
+    if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+        throw "makensis not found on PATH or in the standard NSIS install dirs"
+    }
     Step "makensis"
     Push-Location (Join-Path $root "packaging\windows")
     makensis /V2 /DVERSION=$version /DUDM_SPKI_PIN=$updatePin installer.nsi

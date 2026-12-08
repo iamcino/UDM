@@ -1,12 +1,31 @@
-; UDM per-user installer (NSIS 3.x).
+; UDM dual-scope installer (NSIS 3.x) - installer Unit 3.
 ;
 ; Design rules, in order of importance:
-;   1. RequestExecutionLevel user   -> the UAC shield never appears.
-;   2. Install to $LOCALAPPDATA\Programs\UDM (per user, writable without
-;      elevation). Never $PROGRAMFILES, never $PROGRAMDATA.
-;   3. Registry writes only under HKCU (uninstall entry, start-menu shortcut
-;      metadata). No services, no scheduled tasks, no HKLM.
-;   4. Silent, reboot-free, and fully reversible.
+;   1. Two install scopes, chosen on the scope page (or /PERMACHINE /
+;      /PERUSER): all users (per-machine: $PROGRAMFILES64\UDM, HKLM
+;      uninstall entry) or only for me (per-user:
+;      $LOCALAPPDATA\Programs\UDM, HKCU entry - the 0.5.x shape). A
+;      fresh install defaults to all users; an upgrade keeps the
+;      existing install's scope; picking the other scope migrates -
+;      the old copy is uninstalled silently first, data kept.
+;   2. The installer never writes Native Messaging host keys. It
+;      records the scope as the InstallScope value under the UDM
+;      uninstall key in the scope's hive; UDM-host (crates/host,
+;      reg.rs) is the single source of truth for registration and
+;      resolves the hive from that marker. At the end of a
+;      per-machine install the installer runs UDM-host
+;      --register-all from its elevated context so the recorded
+;      callers land in HKLM.
+;   3. A per-machine install needs elevation: an unelevated start
+;      relaunches itself with the runas verb and quits. A per-user
+;      install never elevates, so it can never bind to another
+;      account's hive by accident. An elevated installer sees only
+;      the ELEVATED account's per-user install; a per-user install
+;      owned by a different account is invisible to it and is left
+;      untouched.
+;   4. Silent, reboot-free, and fully reversible. Silent installs
+;      honor /PERMACHINE and /PERUSER; no switch means rule 1's
+;      default resolution. No services, no scheduled tasks.
 ;
 ; Build on Windows:  makensis packaging\windows\installer.nsi
 ; (expects ..\..\target\x86_64-pc-windows-msvc\release\UDM.exe, UDM-cli.exe and UDM-host.exe,
@@ -34,8 +53,10 @@ Unicode true
 
 Name "${APPNAME} ${VERSION}"
 OutFile "..\..\dist\UDM-${VERSION}-setup.exe"
+; Pre-.onInit default only: .onInit re-points $INSTDIR at the
+; resolved scope's directory before any page shows.
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
-RequestExecutionLevel user          ; <-- no admin, ever
+RequestExecutionLevel user          ; elevation is by relaunch, never by manifest
 SetCompressor /solid lzma
 ShowInstDetails show
 ShowUninstDetails show
@@ -45,15 +66,25 @@ ShowUninstDetails show
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
 !include "StrFunc.nsh"
+!include "FileFunc.nsh"
 ${UnStrStr}
 
 ; State for the uninstall full-removal opt-in (see un.DataPageCreate).
 Var RemoveAllData
 Var MachineKeysPresent
 Var RemoveAllDataCheckbox
+; Install-scope state (Unit 3), resolved in .onInit.
+Var InstallScope
+Var ExistingScope
+Var OtherScopeDir
+Var ScopeMachineRadio
+Var ScopeUserRadio
+; The uninstaller's own scope, resolved in un.onInit.
+Var UnScope
 !define MUI_ICON "..\..\crates\gui\assets\icon.ico"
 !define MUI_UNICON "..\..\crates\gui\assets\icon.ico"
 !define MUI_ABORTWARNING
+Page custom ScopePageCreate ScopePageLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 UninstPage custom un.DataPageCreate un.DataPageLeave
@@ -64,7 +95,7 @@ UninstPage custom un.DataPageCreate un.DataPageLeave
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileVersion" "${VERSION}"
-VIAddVersionKey "FileDescription" "${APPNAME} installer (per-user, no admin)"
+VIAddVersionKey "FileDescription" "${APPNAME} installer"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Cino - MIT OR Apache-2.0"
 
 Function un.DataPageCreate
@@ -84,8 +115,203 @@ Function un.DataPageLeave
     ${NSD_GetState} $RemoveAllDataCheckbox $RemoveAllData
 FunctionEnd
 
+; Point $INSTDIR and the shell-variable context at the resolved
+; scope. Called from .onInit and again when the scope page is left
+; with a changed choice.
+Function ApplyScope
+    ${If} $InstallScope == "machine"
+        StrCpy $INSTDIR "$PROGRAMFILES64\${APPNAME}"
+        SetShellVarContext all
+    ${Else}
+        StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APPNAME}"
+        SetShellVarContext current
+    ${EndIf}
+FunctionEnd
+
+; Refresh $OtherScopeDir for the CURRENT $InstallScope: the install
+; directory of the other scope's copy, or "" when there is none.
+Function RefreshOtherScope
+    StrCpy $OtherScopeDir ""
+    ${If} $InstallScope == "machine"
+    ${AndIf} $ExistingScope == "user"
+        ReadRegStr $OtherScopeDir HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+    ${ElseIf} $InstallScope == "user"
+    ${AndIf} $ExistingScope == "machine"
+        ReadRegStr $OtherScopeDir HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+    ${EndIf}
+FunctionEnd
+
+Function .onInit
+    ; Existing scope: a machine (HKLM) uninstall entry wins over a
+    ; per-user (HKCU) one, mirroring the host's marker resolution.
+    ; Presence alone decides - Unit 3+ installs also write the
+    ; InstallScope marker with the same answer, and a 0.5.x per-user
+    ; entry carries no marker at all.
+    StrCpy $ExistingScope ""
+    ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+    ${If} $0 != ""
+        StrCpy $ExistingScope "machine"
+    ${Else}
+        ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+        ${If} $0 != ""
+            StrCpy $ExistingScope "user"
+        ${EndIf}
+    ${EndIf}
+    ; Target scope: explicit switch, then the existing scope, then
+    ; the fresh-install default (machine).
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "/PERMACHINE" $R1
+    ${IfNot} ${Errors}
+        StrCpy $InstallScope "machine"
+        Goto scope_resolved
+    ${EndIf}
+    ClearErrors
+    ${GetOptions} $R0 "/PERUSER" $R1
+    ${IfNot} ${Errors}
+        StrCpy $InstallScope "user"
+        Goto scope_resolved
+    ${EndIf}
+    ${If} $ExistingScope != ""
+        StrCpy $InstallScope $ExistingScope
+    ${Else}
+        StrCpy $InstallScope "machine"
+    ${EndIf}
+    scope_resolved:
+    Call RefreshOtherScope
+    ; A per-machine install writes HKLM and Program Files: an
+    ; unelevated process relaunches itself with the runas verb and
+    ; quits. The /ELEVATED marker keeps a still-unelevated second
+    ; start from looping - it aborts with the reason instead.
+    ${If} $InstallScope == "machine"
+        UserInfo::GetAccountType
+        Pop $R1
+        ${If} $R1 != "Admin"
+            ClearErrors
+            ${GetOptions} $R0 "/ELEVATED" $R2
+            ${IfNot} ${Errors}
+                ${IfNot} ${Silent}
+                    MessageBox MB_ICONSTOP "UDM needs administrator approval to install for all users. Run this setup as an administrator, or install with /PERUSER."
+                ${EndIf}
+                Abort
+            ${EndIf}
+            ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED" SW_SHOWNORMAL
+            Quit
+        ${EndIf}
+    ${EndIf}
+    Call ApplyScope
+FunctionEnd
+
+Function ScopePageCreate
+    ; Silent installs never see pages; the scope is already resolved.
+    ${If} ${Silent}
+        Abort
+    ${EndIf}
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+        Abort
+    ${EndIf}
+    ${NSD_CreateLabel} 0 0 100% 24u "Choose who UDM is installed for. You can change this later by reinstalling and picking the other choice."
+    ${NSD_CreateRadioButton} 0 30u 100% 12u "All users on this computer (requires administrator approval)"
+    Pop $ScopeMachineRadio
+    ${NSD_CreateRadioButton} 0 46u 100% 12u "Only for me"
+    Pop $ScopeUserRadio
+    ${If} $InstallScope == "machine"
+        ${NSD_SetState} $ScopeMachineRadio ${BST_CHECKED}
+    ${Else}
+        ${NSD_SetState} $ScopeUserRadio ${BST_CHECKED}
+    ${EndIf}
+    ${If} $OtherScopeDir != ""
+        ${NSD_CreateLabel} 0 66u 100% 24u "UDM is currently installed with the other choice. Installing with a different choice removes that copy first; your downloads and settings are kept."
+    ${EndIf}
+    nsDialogs::Show
+FunctionEnd
+
+Function ScopePageLeave
+    ${NSD_GetState} $ScopeMachineRadio $0
+    ${If} $0 == ${BST_CHECKED}
+        StrCpy $InstallScope "machine"
+    ${Else}
+        StrCpy $InstallScope "user"
+    ${EndIf}
+    Call RefreshOtherScope
+    ; Elevation can only be missing here when the startup scope was
+    ; per-user and the user picked all-users on the page: relaunch
+    ; elevated with the choice pinned, and quit this instance.
+    ${If} $InstallScope == "machine"
+        UserInfo::GetAccountType
+        Pop $R1
+        ${If} $R1 != "Admin"
+            ${GetParameters} $R0
+            ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED /PERMACHINE" SW_SHOWNORMAL
+            Quit
+        ${EndIf}
+    ${EndIf}
+    Call ApplyScope
+FunctionEnd
+
+; The uninstall entry for one scope: same values in either hive,
+; plus the InstallScope marker the host resolves registration from.
+!macro WriteArp ROOT SCOPEVALUE
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "DisplayName" "${APPNAME} ${VERSION}"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "DisplayVersion" "${VERSION}"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "Publisher" "${PUBLISHER}"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "InstallLocation" "$INSTDIR"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "DisplayIcon" "$INSTDIR\${EXE},0"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "UninstallString" "$INSTDIR\uninstall.exe _?=$INSTDIR"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "QuietUninstallString" "$INSTDIR\uninstall.exe /S _?=$INSTDIR"
+    WriteRegStr ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "InstallScope" "${SCOPEVALUE}"
+    WriteRegDWORD ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "NoModify" 1
+    WriteRegDWORD ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "NoRepair" 1
+    WriteRegDWORD ${ROOT} "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
+        "EstimatedSize" 12000
+!macroend
+
 Section "UDM" SecMain
     SectionIn RO
+
+    ; Scope migration: the other scope's copy comes off first
+    ; (silently, data kept - a default uninstall). Wait until its
+    ; uninstall entry disappears before writing anything, so the
+    ; two installs never half-overlap. A machine-scope copy's own
+    ; uninstaller elevates itself for its HKLM parts (see the
+    ; uninstall section), so this also works machine -> user.
+    ${If} $OtherScopeDir != ""
+    ${AndIf} $OtherScopeDir != $INSTDIR
+        IfFileExists "$OtherScopeDir\uninstall.exe" 0 mig_done
+        ExecWait '"$OtherScopeDir\uninstall.exe" /S _?=$OtherScopeDir'
+        StrCpy $R1 0
+        mig_poll:
+            ${If} $InstallScope == "machine"
+                ReadRegStr $R2 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+            ${Else}
+                ReadRegStr $R2 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+            ${EndIf}
+            ${If} $R2 == ""
+                Goto mig_done
+            ${EndIf}
+            Sleep 500
+            IntOp $R1 $R1 + 1
+            IntCmp $R1 120 mig_fail mig_poll mig_fail
+        mig_fail:
+            ${IfNot} ${Silent}
+                MessageBox MB_ICONSTOP "The previous UDM install could not be removed, so this install cannot continue."
+            ${EndIf}
+            Abort
+        mig_done:
+    ${EndIf}
+
     SetOutPath "$INSTDIR"
 
     ; A setup overwrite must land in installed mode: strip any portable
@@ -135,38 +361,33 @@ Section "UDM" SecMain
     CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe" "_?=$INSTDIR"
     CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 
-    ; Uninstall entry under HKCU only. Registry value/key names and
-    ; shortcut paths are case-insensitive on Windows, so an upgrade over
-    ; a lowercase 0.4.0 install reuses the same Uninstall key and shortcut
-    ; files (no duplicate entries); lowercase exe files left by an upgrade
-    ; are flipped to caps by the app's startup rename.
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "DisplayName" "${APPNAME} ${VERSION}"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "Publisher" "${PUBLISHER}"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "DisplayIcon" "$INSTDIR\${EXE},0"
+    ; Uninstall entry in the scope's hive, with the InstallScope
+    ; marker. Registry value/key names and shortcut paths are
+    ; case-insensitive on Windows, so an upgrade over a lowercase
+    ; 0.4.0 install reuses the same Uninstall key and shortcut
+    ; files (no duplicate entries); lowercase exe files left by an
+    ; upgrade are flipped to caps by the app's startup rename.
     ; _?=$INSTDIR: the uninstaller runs in place instead of from
     ; an NSIS temp copy. The temp-copy structure is what lingered
     ; windowless after checked uninstalls (Rig10: ~nsuN.tmp\Un.exe
     ; alive 30+ min, uninstall.exe left behind); in place, NSIS
     ; self-delete removes the exe and the install dir at exit.
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "UninstallString" "$INSTDIR\uninstall.exe _?=$INSTDIR"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "QuietUninstallString" "$INSTDIR\uninstall.exe /S _?=$INSTDIR"
-    WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "NoModify" 1
-    WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "NoRepair" 1
-    WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" \
-        "EstimatedSize" 12000
+    ${If} $InstallScope == "machine"
+        !insertmacro WriteArp HKLM "machine"
+    ${Else}
+        !insertmacro WriteArp HKCU "user"
+    ${EndIf}
 
     WriteUninstaller "$INSTDIR\uninstall.exe"
+
+    ; Per-machine only: re-register the recorded browser callers
+    ; into HKLM now, from this elevated context (the host resolves
+    ; the scope from the marker just written; zero recorded callers
+    ; is a no-op). Per-user installs register from the app, as
+    ; before.
+    ${If} $InstallScope == "machine"
+        ExecWait '"$INSTDIR\${HOSTEXE}" --register-all'
+    ${EndIf}
 SectionEnd
 
 ; TC-16: the checked RemoveAllData path promises the machine-scope
@@ -175,9 +396,12 @@ SectionEnd
 ; token returns Access denied - the deletes silently no-op (proven
 ; on the TC rig). When, and only when, a machine key is present,
 ; RemoveMachineHostKeys re-launches this uninstaller elevated with
-; /HKLMONLY; that pass (see un.onInit) deletes just the two keys
-; and quits. The prompt appears only inside the explicit checked
-; opt-in; silent and unchecked uninstalls never reach this code.
+; /HKLMONLY; that pass (see un.onInit) deletes the machine-scope
+; host keys - the legacy handoff pair at first, and since Unit 3
+; also the integration.* keys and, when told to, the HKLM uninstall
+; entry - and quits. The prompt appears only inside the explicit
+; checked opt-in or on the uninstall of a machine-scope install;
+; silent per-user uninstalls never reach this code.
 Function un.MachineKeyPresent
     StrCpy $MachineKeysPresent 0
     ; This uninstaller is 32-bit: without SetRegView every HKLM read
@@ -194,11 +418,23 @@ Function un.MachineKeyPresent
     ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox" ""
     IfErrors +2
     StrCpy $MachineKeysPresent 1
+    ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome" ""
+    IfErrors +2
+    StrCpy $MachineKeysPresent 1
+    ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox" ""
+    IfErrors +2
+    StrCpy $MachineKeysPresent 1
     SetRegView 32
     ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome" ""
     IfErrors +2
     StrCpy $MachineKeysPresent 1
     ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox" ""
+    IfErrors +2
+    StrCpy $MachineKeysPresent 1
+    ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome" ""
+    IfErrors +2
+    StrCpy $MachineKeysPresent 1
+    ReadRegStr $0 HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox" ""
     IfErrors +2
     StrCpy $MachineKeysPresent 1
 FunctionEnd
@@ -207,6 +443,17 @@ Function un.RemoveMachineHostKeys
     Call un.MachineKeyPresent
     StrCmp $MachineKeysPresent 0 rmhk_done
     ClearErrors
+    ; The elevated pass deletes the HKLM uninstall entry only when
+    ; the machine install itself is going away (this uninstall IS
+    ; the machine one, or a full removal takes both scopes) - a
+    ; per-user remove-all must not strip a live machine install's
+    ; entry. The intent rides in an INI next to the copied exe.
+    ${If} $UnScope == "machine"
+    ${OrIf} $RemoveAllData == 1
+        WriteINIStr "$TEMP\udm-hklm-only.ini" "pass" "arp" "1"
+    ${Else}
+        WriteINIStr "$TEMP\udm-hklm-only.ini" "pass" "arp" "0"
+    ${EndIf}
     CopyFiles /SILENT "$INSTDIR\uninstall.exe" "$TEMP\udm-hklm-uninstall.exe"
     ExecShell "runas" "$TEMP\udm-hklm-uninstall.exe" "/HKLMONLY" SW_HIDE
     IfErrors rmhk_warn
@@ -223,9 +470,26 @@ Function un.RemoveMachineHostKeys
         MessageBox MB_ICONEXCLAMATION "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed."
     rmhk_done:
     Delete "$TEMP\udm-hklm-uninstall.exe"
+    Delete "$TEMP\udm-hklm-only.ini"
 FunctionEnd
 
 Function un.onInit
+    ; Resolve this install's own scope first: the hive whose
+    ; uninstall entry points at this directory. The shell-variable
+    ; context follows, so the shortcut deletes in the section land
+    ; in the same profile set that created them. (The /SELFDELETE
+    ; and /HKLMONLY instances run this too; for them it is a
+    ; read-only no-op in practice - their $INSTDIR is $TEMP.)
+    StrCpy $UnScope "user"
+    ReadRegStr $R5 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+    ${If} $R5 == $INSTDIR
+        StrCpy $UnScope "machine"
+    ${EndIf}
+    ${If} $UnScope == "machine"
+        SetShellVarContext all
+    ${Else}
+        SetShellVarContext current
+    ${EndIf}
     ; /SELFDELETE: this instance is the detached self-removal helper,
     ; copied to $TEMP by the main uninstaller at the end of its section
     ; (see the section tail). The main process holds its own image open
@@ -274,12 +538,30 @@ Function un.onInit
     selfdelete_absent:
     ${UnStrStr} $R1 $CMDLINE "HKLMONLY"
     StrCmp $R1 "" hklm_only_absent
+    ReadINIStr $R6 "$TEMP\udm-hklm-only.ini" "pass" "arp"
     SetRegView 64
     DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
     DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
+    ${If} $R6 == "1"
+        DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ${EndIf}
     SetRegView 32
     DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome"
     DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox"
+    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Microsoft\Edge\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Vivaldi\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Opera Software\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+    DeleteRegKey HKLM "Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox"
+    ${If} $R6 == "1"
+        DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ${EndIf}
+    Delete "$TEMP\udm-hklm-only.ini"
     Quit
     hklm_only_absent:
     ; A direct launch (double-click, a driver running the file)
@@ -305,7 +587,15 @@ Section "Uninstall"
     Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
     RMDir "$SMPROGRAMS\${APPNAME}"
 
-    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ; The uninstall entry lives in this install's scope hive. The
+    ; HKLM delete from an unelevated run fails silently - the
+    ; elevated /HKLMONLY pass below removes it for real (it is told
+    ; to via its INI whenever this uninstall is the machine one).
+    ${If} $UnScope == "machine"
+        DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ${Else}
+        DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ${EndIf}
 
     ; Browser handoff sweep (item 5): unregister both browsers through
     ; the installed host while it still exists. That deletes exactly
@@ -329,15 +619,47 @@ Section "Uninstall"
     ; Opt-in full removal (checkbox on the data page; default
     ; unchecked, and silent uninstalls never see the page, so they
     ; keep data too): the per-user data root, the autostart entry,
-    ; and the machine-scope browser host keys. The HKCU host keys
+    ; the machine-scope browser host keys, and the OTHER scope's
+    ; install directory and uninstall entry. The HKCU host keys
     ; above are swept unconditionally, as before. Portable data
     ; beside the exe is covered by the recursive install-dir
     ; removal at the end of this section - in portable mode the
     ; data root IS the exe dir.
     ${If} $RemoveAllData == 1
         DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "UDM"
+        ; The data root belongs to the uninstalling user, but a
+        ; machine-scope uninstall runs with SetShellVarContext all
+        ; (un.onInit), where $LOCALAPPDATA names the all-users
+        ; profile instead - the machine remove-all deleted that
+        ; (empty) path and left the real %LOCALAPPDATA%\UDM behind
+        ; (Unit 3 CP3 rig, TC16-REMOVEALL "data root absent" FAIL).
+        ; Capture the root in the current-user context, restore the
+        ; scope context, then remove the captured path.
+        SetShellVarContext current
+        StrCpy $R7 "$LOCALAPPDATA\${APPNAME}"
+        ${If} $UnScope == "machine"
+            SetShellVarContext all
+        ${EndIf}
+        RMDir /r "$R7"
+        ${If} $UnScope == "machine"
+            ReadRegStr $R6 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+            DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+        ${Else}
+            ReadRegStr $R6 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+        ${EndIf}
+        ${If} $R6 != ""
+        ${AndIf} $R6 != $INSTDIR
+            RMDir /r "$R6"
+        ${EndIf}
+    ${EndIf}
+
+    ; The elevated machine-key pass fires for a full removal (as
+    ; before, TC-16) and for ANY uninstall of a machine-scope
+    ; install - its HKLM keys and uninstall entry cannot be removed
+    ; by this unelevated process.
+    ${If} $RemoveAllData == 1
+    ${OrIf} $UnScope == "machine"
         Call un.RemoveMachineHostKeys
-        RMDir /r "$LOCALAPPDATA\${APPNAME}"
     ${EndIf}
 
     Delete "$INSTDIR\${EXE}"
