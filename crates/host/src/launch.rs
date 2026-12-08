@@ -143,8 +143,24 @@ fn parse_addon_id(arg: &str) -> Option<String> {
 /// `udm-host.caller` sidecar: a browser launch stands or falls by its
 /// own browser's registration.
 pub fn registered_caller(data_root: &std::path::Path, inv: &BrowserInvocation) -> Option<String> {
-    let manifest_path = usagi::integration::data_dir_for_root(data_root)
-        .join(format!("host-manifest-{}.json", inv.browser));
+    // Manifest resolution mirrors the GUI repair path: the canonical
+    // family file first, the legacy brand file second. Registration
+    // writes the family file (`host-manifest-chromium.json`, caller
+    // `chromium:<id>`) while a Chromium launch still claims the brand
+    // token `chrome` - reading only the brand file missed every fresh
+    // family registration, and the returned caller must carry the
+    // canonical family token the registration recorded. The Gecko
+    // side has no split: a Firefox launch's brand token already names
+    // its manifest file and its caller.
+    let (file_tokens, caller_token): (&[&str], &str) = match inv.browser {
+        "chrome" => (&["chromium", "chrome"], "chromium"),
+        _ => (&[inv.browser], inv.browser),
+    };
+    let dir = usagi::integration::data_dir_for_root(data_root);
+    let manifest_path = file_tokens
+        .iter()
+        .map(|t| dir.join(format!("host-manifest-{t}.json")))
+        .find(|p| p.exists())?;
     let text = std::fs::read_to_string(manifest_path).ok()?;
     let manifest: Value = serde_json::from_str(&text).ok()?;
     let key = if inv.browser == "chrome" {
@@ -159,7 +175,7 @@ pub fn registered_caller(data_root: &std::path::Path, inv: &BrowserInvocation) -
         inv.extension_id.clone()
     };
     if allowed.iter().any(|a| a.as_str() == Some(claimed.as_str())) {
-        Some(format!("{}:{}", inv.browser, inv.extension_id))
+        Some(format!("{}:{}", caller_token, inv.extension_id))
     } else {
         None
     }
@@ -285,7 +301,7 @@ mod tests {
         write_manifest(dir.path(), "firefox", "udm-integration@cino.pw");
         assert_eq!(
             registered_caller(dir.path(), &inv("chrome", "abc123")),
-            Some("chrome:abc123".to_string())
+            Some("chromium:abc123".to_string())
         );
         assert_eq!(
             registered_caller(dir.path(), &inv("firefox", "udm-integration@cino.pw")),
@@ -333,6 +349,56 @@ mod tests {
         std::fs::write(integration.join("host-manifest-chrome.json"), "{oops").unwrap();
         assert_eq!(
             registered_caller(dir.path(), &inv("chrome", "abc123")),
+            None
+        );
+    }
+
+    fn write_family_manifest(root: &std::path::Path, token: &str, ext_id: &str) {
+        // Build the manifest exactly the way the family register path
+        // does (reg.rs register()): family_describe + manifest_json_family,
+        // filed under the canonical family name.
+        let spec = crate::reg::family_describe(token, ext_id).unwrap();
+        let manifest = crate::reg::manifest_json_family(&spec, ext_id, r"C:\udm\udm-host.exe");
+        let dir = root.join("integration");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(format!("host-manifest-{}.json", spec.family)),
+            serde_json::to_string_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn family_manifest_resolves_chromium_launch_identity() {
+        // A fresh family registration writes only the family file; a
+        // chrome-brand launch must still resolve, under the canonical
+        // family caller token.
+        let dir = tempfile::tempdir().unwrap();
+        write_family_manifest(dir.path(), "chromium", "abc123");
+        assert_eq!(
+            registered_caller(dir.path(), &inv("chrome", "abc123")),
+            Some("chromium:abc123".to_string())
+        );
+        // An unregistered ID against the family file: refused.
+        assert_eq!(
+            registered_caller(dir.path(), &inv("chrome", "zzz999")),
+            None
+        );
+    }
+
+    #[test]
+    fn family_manifest_wins_over_legacy_brand_file() {
+        // Both files present (a 0.5.x brand registration beside the
+        // family one): the family file is authoritative.
+        let dir = tempfile::tempdir().unwrap();
+        write_manifest(dir.path(), "chrome", "legacy1");
+        write_family_manifest(dir.path(), "chromium", "abc123");
+        assert_eq!(
+            registered_caller(dir.path(), &inv("chrome", "abc123")),
+            Some("chromium:abc123".to_string())
+        );
+        assert_eq!(
+            registered_caller(dir.path(), &inv("chrome", "legacy1")),
             None
         );
     }
