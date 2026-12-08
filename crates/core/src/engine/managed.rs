@@ -728,6 +728,11 @@ pub(crate) fn install_records(state: &SharedState, records: &[TaskRecord]) {
 }
 
 pub(crate) fn stop_live(state: &Arc<SharedState>, queue: u64) -> Result<StopOutcome> {
+    // Lost-update fence: the pause commits run under the persistence
+    // mutex, serialized against save_locked, and each install bumps
+    // the run generation so a worker save that snapshotted the
+    // pre-pause record is stale at write time and saves nothing.
+    let _persistence = state.persistence.lock();
     let outcome = state.managed.stop(&state.store, queue, &views_of(state))?;
     for record in &outcome.pause {
         let Some(cell) = state.cell(record.id) else {
@@ -736,6 +741,7 @@ pub(crate) fn stop_live(state: &Arc<SharedState>, queue: u64) -> Result<StopOutc
         cell.stop_reason
             .store(super::stop_reason::PAUSE, Ordering::SeqCst);
         cell.token().cancel();
+        cell.generation.fetch_add(1, Ordering::SeqCst);
         *cell.record.write() = record.clone();
         cell.dirty.store(false, Ordering::Relaxed);
         state.emit(super::Event::TaskStateChanged {
@@ -869,6 +875,11 @@ fn replay(state: &Arc<SharedState>) -> Result<()> {
                 state.managed.ledger.lock().mark_issued(intent.revision);
                 if let Some(mut record) = state.store.get_task(intent.task.0)? {
                     if !record.state.is_terminal() {
+                        // Lost-update fence, as in stop_live: the
+                        // pause commit runs under the persistence
+                        // mutex and the install bumps the run
+                        // generation, fencing in-flight worker saves.
+                        let _persistence = state.persistence.lock();
                         record.state = TaskState::Paused;
                         record.error = None;
                         state
@@ -893,6 +904,7 @@ fn replay(state: &Arc<SharedState>) -> Result<()> {
                             cell.stop_reason
                                 .store(super::stop_reason::PAUSE, Ordering::SeqCst);
                             cell.token().cancel();
+                            cell.generation.fetch_add(1, Ordering::SeqCst);
                         }
                     }
                 }
