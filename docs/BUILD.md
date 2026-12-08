@@ -79,39 +79,18 @@ both browsers (host keys, caller-list entries and the sidecar) but keeps
 application data and downloads; undo optional startup first, as explained
 in [Operations](OPERATIONS.md#removing-udm).
 
-## Keep both UI build modes in step
+## Slint UI generation
 
-`udm-gui` pins `slint` and `slint-build` to **1.18.1**. Its default
-`slint-compile` feature compiles `crates/gui/ui/app.slint` with the Fluent
-style, embedded resources and the vendored cino-ui import mapping.
-
-With `--no-default-features`, the build uses
-`crates/gui/src/slint_generated.rs`. This reduces compiler memory use, but
-it makes regeneration part of every Slint source or embedded UI asset change.
-Commit the generated file alongside the source change.
-
-On Windows:
-
-```powershell
-.\packaging\regenerate-slint.ps1
-```
-
-The PowerShell script runs Cargo with `--locked --offline`, so dependencies
-must already be cached. It rewrites embedded asset includes to be relative
-to `CARGO_MANIFEST_DIR`, then writes strict UTF-8 output. An ordinary
-feature-enabled build alone does not refresh the checked-in file.
-
-On a Unix development machine:
-
-```sh
-./packaging/regenerate-slint.sh
-```
-
-Review the generated includes for relocatability before moving the checkout
-or cross-building. The shell script still prints a legacy `1.6.0` header;
-the actual compiler comes from the crate's 1.18.1 pin. Unlike the PowerShell
-script, it copies output without rewriting asset includes. Check its chosen
-`out/app.rs` and resulting diff carefully. Keep compiler and runtime pins identical.
+`udm-gui` pins `slint` and `slint-build` to **1.19.1**. `crates/gui/build.rs`
+always compiles `crates/gui/ui/app.slint` with the Fluent style, embedded
+resources and the vendored cino-ui import mapping, and writes the generated
+Rust into the build's `OUT_DIR`; `slint::include_modules!` reads it from
+there. There is no checked-in generated file and no regeneration step:
+editing any .slint source is enough, the next build derives fresh output
+from the sources. (A checked-in `slint_generated.rs` used to redden
+pipelines whenever a .slint edit landed without a manual regen - defect
+class C4 in the house build_reliability ledger; the class is closed by
+construction.) The build needs a couple of GB of RAM for i-slint-compiler.
 
 ## Cross-build for Windows
 
@@ -122,7 +101,7 @@ rustup target add x86_64-pc-windows-gnu
 ./packaging/cross/build-windows.sh
 ```
 
-The script uses `--no-default-features`, builds the GUI, CLI and host, and
+The script builds the GUI, CLI and host, and
 creates the portable ZIP in `dist/` (it now contains `udm-host.exe`);
 unlike the Windows `build.ps1` package, the cross-build keeps lowercase
 file and zip names. It does not create an NSIS installer. It uses

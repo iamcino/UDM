@@ -34,3 +34,7 @@ Cargo.lock.bak
 /.signing/
 *.pfx
 *.p12
+
+# Slint UI is generated into OUT_DIR at build time (class C4 fix);
+# a checked-in copy must never return.
+/crates/gui/src/slint_generated.rs
