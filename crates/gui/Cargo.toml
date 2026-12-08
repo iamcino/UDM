@@ -61,12 +61,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # slint-build's default "renderer-software" pulls resvg/swash/skrifa/rayon into
 # i-slint-compiler (we only need EmbedFiles, and the runtime renderer is a
 # separate feature on the `slint` crate itself).
-slint-build = { version = "=1.19.1", optional = true }
+slint-build = { version = "=1.19.1" }
 embed-resource = "3.0.12"
 
 [features]
-default = ["slint-compile"]
-# Compile ui/app.slint at build time (needs ~2 GB RAM for i-slint-compiler).
-# Without it, the checked-in src/slint_generated.rs is used instead - regenerate
-# with packaging/regenerate-slint.sh after editing any .slint file.
-slint-compile = ["dep:slint-build"]
+default = []
