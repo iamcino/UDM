@@ -52,6 +52,29 @@ use usagi::{
 const SIZE: usize = 1_048_576;
 /// 512 KiB also cuts 8 segments; used by the short composed/override legs.
 const SIZE_MID: usize = 524_288;
+/// Battery-only payload, sized by the sizing law asserted in
+/// real_segmented_measurement_battery: a transfer must outlive the
+/// worst-case measurement exposure (MAX_WINDOW_ATTEMPTS warmup+window
+/// cycles on the same live transfers). 6 MiB at the 40 KiB/s file rate
+/// lives ~154 s against a 92 s four-attempt exposure (112 s with the
+/// sizing-law invariant's extra window of margin); the previous 1 MiB
+/// (25.6 s) was sized for a single window and a witness retry let the
+/// transfer finish inside a later valid window (GL 3166003100).
+const SIZE_BATTERY: usize = 6 * 1024 * 1024;
+
+/// Workload size for the SIZE_MID tests that measure through
+/// `measure_window` (composed, unlimited override). Worst-case exposure
+/// before the last attempt closes: MAX_WINDOW_ATTEMPTS x (WARMUP + 8 s
+/// window) + 8 s = 52 s of live drain. The fastest per-file drain any
+/// of these tests allows is the unlimited test's app cap, 80 KiB/s
+/// (the free file can draw the whole aggregate while its capped
+/// siblings starve), so a file must hold 80 KiB/s x 52 s = 4160 KiB;
+/// 5 MiB gives 64 s at that rate (23% headroom). SIZE_MID's 512 KiB
+/// (6-13 s at these rates) died inside attempt 1-2 whenever an early
+/// attempt invalidated under load - the round-7 gate failure. The
+/// settle for these tests runs at the slowest sibling rate (24 KiB/s),
+/// so they settle with settled_within(300 s), not settled().
+const SIZE_MID_WINDOWED: usize = 5 * 1024 * 1024;
 const SEGMENTS: u32 = 8;
 const TASKS: usize = 3;
 const FILE_RATE: u64 = 40 * 1024;
@@ -111,7 +134,14 @@ async fn wait_for(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
 /// `received` counter, and active requests drain just after the terminal drop.
 /// Wait for the settled counters rather than sampling a publication step.
 async fn settled(e: &Engine, id: u64, received: Option<u64>) {
-    wait_for("terminal state", Duration::from_secs(120), || {
+    settled_within(e, id, received, Duration::from_secs(120)).await;
+}
+
+/// settled() with an explicit terminal-state budget. The measurement
+/// battery's post-window drain runs at measurement rates, so its
+/// budget must cover the sized workload's remainder (see SIZE_BATTERY).
+async fn settled_within(e: &Engine, id: u64, received: Option<u64>, limit: Duration) {
+    wait_for("terminal state", limit, || {
         e.task(id).unwrap().state.is_terminal()
     })
     .await;
@@ -402,8 +432,22 @@ struct StarvationWitness {
 }
 
 const WITNESS_TICK: Duration = Duration::from_millis(5);
-const WITNESS_MAX_GAP_NS: u64 = 5_000_000_000;
-const MAX_WINDOW_ATTEMPTS: u32 = 3;
+const MAX_WINDOW_ATTEMPTS: u32 = 4;
+/// Absolute duty anchor for window validity (round 6): the witness
+/// must sustain at least 25% of its design cadence (200 ticks/s at
+/// the 5 ms quantum) - 50 ticks/s. Baseline-relative duty alone
+/// certifies whatever the host's current normal happens to be: on
+/// garen-pc's deepest load night the baseline was captured inside
+/// the degradation and windows passed validity while the same call's
+/// printed witness rate was 18.2/s, producing a floor verdict
+/// (committed 0) the environment, not the product, owned. The
+/// anchor is an integrated rate term - it prices sustained
+/// degradation in the assertion's own units and does not
+/// reintroduce any per-freeze (fixed-gap) term. Calibration against
+/// the recorded nights: every garen-pc witness rate except round
+/// 4's two best attempts (76/97 per s) falls below it; LXC and
+/// Viktor windows sit near design cadence.
+const MIN_ABSOLUTE_TPS: f64 = 50.0;
 
 impl StarvationWitness {
     fn start() -> Self {
@@ -442,12 +486,35 @@ impl StarvationWitness {
         self.max_gap_ns.store(0, Ordering::Relaxed);
     }
 
-    /// A window is a valid measurement only if the witness kept
-    /// roughly its cadence through it: at least half the expected
-    /// ticks and no single scheduling gap above the ceiling.
-    fn window_valid(ticks: u64, max_gap_ns: u64, window_ns: u64) -> bool {
-        let expected = window_ns / (WITNESS_TICK.as_nanos() as u64);
-        ticks * 2 >= expected && max_gap_ns <= WITNESS_MAX_GAP_NS
+    /// A window is a valid measurement only if the witness kept its
+    /// cadence through it. The cadence is judged against the rate this
+    /// host demonstrated in this call's warmups (the running maximum),
+    /// NOT against the ideal tick rate: on a loaded Windows host the
+    /// witness's natural cadence is 25-45 ms per tick even with no
+    /// scheduling gap at all (garen-pc round 1: ticks 908/817/530 per
+    /// 20 s window, max gaps only 138-175 ms), so the old
+    /// >= 50%-of-ideal bar sat above the witness's healthy operating
+    /// band and made validity a load-weighted coin flip. The relative
+    /// term (>= 60% of the demonstrated baseline) detects degradation
+    /// from the host's own normal; the absolute anchor
+    /// (MIN_ABSOLUTE_TPS, 25% of design cadence) keeps a degraded
+    /// baseline from certifying absolutely-degraded windows (round 5).
+    ///
+    /// There is deliberately NO fixed max-gap term (round 5): the tick
+    /// deficit against the baseline already IS the integrated frozen
+    /// fraction of the window - it prices one 2.5 s freeze as 12.5% of
+    /// a 20 s window and a train of small stalls as their sum, in
+    /// exactly the units the floor assertion cares about (the floor
+    /// tolerates a 50% loss). A fixed gap ceiling prices the same
+    /// freeze as total invalidity below it and as nothing above it:
+    /// at 5 s it let garen-pc's 2.5 s freezes pass (round 3), at 1 s
+    /// it discarded four judgeable windows whose duty had already
+    /// priced the freezes correctly (round 4: gaps 1322-3097 ms, all
+    /// invalidated on the gap term alone). max_gap is still recorded
+    /// in every row and log line as evidence; it no longer gates.
+    fn window_valid(ticks: u64, _max_gap_ns: u64, window_ns: u64, baseline_tps: f64) -> bool {
+        let rate = ticks as f64 * 1e9 / (window_ns.max(1)) as f64;
+        rate >= MIN_ABSOLUTE_TPS && rate >= baseline_tps * 0.6
     }
 }
 
@@ -474,9 +541,22 @@ async fn measure_window(
     let epoch = Instant::now();
     let witness = StarvationWitness::start();
     let mut attempt = 0u32;
+    // The host's demonstrated witness cadence for this call: the best
+    // warmup tick rate seen so far. Judged against this, never against
+    // the ideal tick rate (see window_valid).
+    let mut baseline_tps: f64 = 0.0;
     let (t0, t1, r0, r1, c0, c1, witness_ticks, witness_max_gap_ns) = loop {
         attempt += 1;
+        let warm_ticks0 = witness.ticks();
+        let warm_start = Instant::now();
         tokio::time::sleep(warmup).await;
+        let warm_ns = warm_start.elapsed().as_nanos() as u64;
+        if warm_ns > 0 {
+            let rate = (witness.ticks() - warm_ticks0) as f64 * 1e9 / warm_ns as f64;
+            if rate > baseline_tps {
+                baseline_tps = rate;
+            }
+        }
         witness.reset_max_gap();
         let ticks0 = witness.ticks();
         let t0 = Instant::now();
@@ -489,9 +569,40 @@ async fn measure_window(
         let ticks = witness.ticks() - ticks0;
         let max_gap_ns = witness.max_gap_ns();
         let span_ns = t1.duration_since(t0).as_nanos() as u64;
-        if StarvationWitness::window_valid(ticks, max_gap_ns, span_ns) {
-            break (t0, t1, r0, r1, c0, c1, ticks, max_gap_ns);
+        if StarvationWitness::window_valid(ticks, max_gap_ns, span_ns, baseline_tps) {
+            // Asymmetric starvation (T4, garen-pc 2026-12-08): the witness
+            // thread can keep ticking while the engine's worker threads
+            // are descheduled, so a witness-valid window can still show a
+            // work-conservation floor breach that is the host's, not the
+            // limiter's. A floor breach is therefore re-measured on the
+            // same attempt budget instead of failing on first sight; a
+            // limiter that truly idles its budget breaches every window,
+            // and the row builder's floor assert then fires on the final
+            // attempt with its canonical message. The ceiling is never
+            // excused this way: over-delivery is not a starvation artifact.
+            let floor_breach = groups.iter().enumerate().find_map(|(i, g)| {
+                let dc = c1[i] - c0[i];
+                let share_allowance = g.share * span_ns / 1_000_000_000;
+                let floor = (share_allowance * MIN_EFFICIENCY_PCT / 100).saturating_sub(g.rate + R);
+                (dc < floor).then_some((g.label.clone(), dc, floor))
+            });
+            match floor_breach {
+                None => break (t0, t1, r0, r1, c0, c1, ticks, max_gap_ns),
+                Some((label, dc, floor)) if attempt < MAX_WINDOW_ATTEMPTS => {
+                    eprintln!(
+                        "measure_window: attempt {attempt} floor-suspect ({label}: committed {dc} below floor {floor}; witness ticks {ticks}, rate {:.1}/s vs baseline {:.1}/s) - re-measuring",
+                        ticks as f64 * 1e9 / (span_ns.max(1)) as f64,
+                        baseline_tps
+                    );
+                    continue;
+                }
+                Some(_) => break (t0, t1, r0, r1, c0, c1, ticks, max_gap_ns),
+            }
         }
+        // A floor breach in a duty-degraded window also lands here: the
+        // breach is attributed to the host, never to the limiter. Only a
+        // breach in a duty-healthy window (above) counts toward the
+        // floor verdict.
         eprintln!(
             "measure_window: attempt {attempt} invalidated by host starvation              (witness ticks {ticks}, max gap {}ms over {}s) - re-measuring",
             max_gap_ns / 1_000_000,
@@ -668,7 +779,7 @@ async fn real_segmented_measurement_battery() {
 
     for proto in [Proto::H1, Proto::H2, Proto::H3] {
         for scope in ["per_file", "app_aggregate", "queue_aggregate"] {
-            let rig = Rig::start(proto, SIZE, TASKS, None, |_| {}).await;
+            let rig = Rig::start(proto, SIZE_BATTERY, TASKS, None, |_| {}).await;
             let b = rig.budget();
             let groups: Vec<Group> = match scope {
                 "per_file" => rig
@@ -706,12 +817,36 @@ async fn real_segmented_measurement_battery() {
             b.set_policies(policy);
             let revision = b.policies().revision;
             assert!(b.is_active(), "{scope} policy did not activate the service");
+            // Sizing law (T4 completion race): the workload must outlive
+            // the worst-case measurement exposure - every witness retry
+            // re-measures on the same live transfers, so the budget is
+            // MAX_WINDOW_ATTEMPTS full warmup+window cycles plus one
+            // window of margin. A fixture that breaks this law fails
+            // here, named as a fixture error, instead of letting the
+            // steady-state assert blame the engine for a transfer that
+            // simply finished.
+            let exposure_s = (MAX_WINDOW_ATTEMPTS as u64) * ((WARMUP + WINDOW).as_secs()) + WINDOW.as_secs();
+            for g in &groups {
+                let total = (g.tasks.len() as u64) * (SIZE_BATTERY as u64);
+                assert!(
+                    total > g.rate * exposure_s,
+                    "{}: fixture mis-sized: workload {total}B drains in {}s at rate {} but worst-case measurement exposure is {exposure_s}s",
+                    g.label,
+                    total / g.rate,
+                    g.rate
+                );
+            }
             rig.launch();
 
             let rows = measure_window(&rig.engine, &groups, WARMUP, WINDOW).await;
 
             for id in &rig.ids {
-                settled(&rig.engine, *id, Some(SIZE as u64)).await;
+                // Settle law: the post-window remainder drains at the
+                // measurement rate (~5.1 MiB at 40 KiB/s is ~127 s),
+                // past the shared 120 s settle budget; this battery
+                // waits 300 s. What is asserted after settling - the
+                // exact charged-vs-delivered accounting - is unchanged.
+                settled_within(&rig.engine, *id, Some(SIZE_BATTERY as u64), Duration::from_secs(300)).await;
             }
             // Sample final counters only after every task settles. Sampling at
             // the measurement-window boundary would compare a partial charged
@@ -744,7 +879,7 @@ async fn real_segmented_measurement_battery() {
             let mut outcomes = Vec::new();
             for id in &rig.ids {
                 let v = task_outcome(&rig.engine, *id);
-                expect_complete(&v, SIZE, proto.transport());
+                expect_complete(&v, SIZE_BATTERY, proto.transport());
                 assert_eq!(v["attempts"], serde_json::json!(0), "{v}");
                 assert_eq!(v["segment_retry"], serde_json::Value::Null, "{v}");
                 outcomes.push(v);
@@ -762,7 +897,7 @@ async fn real_segmented_measurement_battery() {
                 .iter()
                 .map(|id| rig.engine.task(*id).unwrap().received)
                 .sum();
-            assert_eq!(grand, (SIZE * TASKS) as u64);
+            assert_eq!(grand, (SIZE_BATTERY * TASKS) as u64);
             assert_eq!(app_total + queue_total + file_total, grand);
 
             windows.push(serde_json::json!({
@@ -771,7 +906,7 @@ async fn real_segmented_measurement_battery() {
                 "policy_revision": revision,
                 "tasks": TASKS,
                 "segments_per_task": SEGMENTS,
-                "payload_bytes": SIZE,
+                "payload_bytes": SIZE_BATTERY,
                 "origin_requests": origin_requests,
                 "windows": rows,
                 "outcomes": outcomes,
@@ -794,7 +929,7 @@ async fn real_segmented_measurement_battery() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn composed_caps_charge_each_scope_once() {
     let _guard = serial().lock().await;
-    let rig = Rig::start(Proto::H1, SIZE_MID, TASKS, None, |_| {}).await;
+    let rig = Rig::start(Proto::H1, SIZE_MID_WINDOWED, TASKS, None, |_| {}).await;
     let b = rig.budget();
     b.set_policies(SpeedPolicies {
         default_file: Cap::capped(64 * 1024).unwrap(),
@@ -824,7 +959,7 @@ async fn composed_caps_charge_each_scope_once() {
     let rows = measure_window(&rig.engine, &groups, WARMUP, Duration::from_secs(8)).await;
 
     for id in &rig.ids {
-        settled(&rig.engine, *id, Some(SIZE_MID as u64)).await;
+        settled_within(&rig.engine, *id, Some(SIZE_MID_WINDOWED as u64), Duration::from_secs(300)).await;
     }
     let app = b.committed_bytes(Scope::App);
     let files: Vec<u64> = rig
@@ -838,7 +973,7 @@ async fn composed_caps_charge_each_scope_once() {
         .iter()
         .map(|id| rig.engine.task(*id).unwrap().received)
         .sum();
-    assert_eq!(delivered, (SIZE_MID * TASKS) as u64);
+    assert_eq!(delivered, (SIZE_MID_WINDOWED * TASKS) as u64);
     // Each byte is charged exactly once per distinct scope, never twice to the
     // same scope: the file budgets and the app budget see the same delivery.
     assert_eq!(app, delivered, "app scope did not see every delivered byte");
@@ -850,7 +985,7 @@ async fn composed_caps_charge_each_scope_once() {
     let mut outcomes = Vec::new();
     for id in &rig.ids {
         let v = task_outcome(&rig.engine, *id);
-        expect_complete(&v, SIZE_MID, Proto::H1.transport());
+        expect_complete(&v, SIZE_MID_WINDOWED, Proto::H1.transport());
         outcomes.push(v);
     }
     emit(
@@ -874,7 +1009,7 @@ async fn composed_caps_charge_each_scope_once() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn unlimited_file_override_obeys_app_cap() {
     let _guard = serial().lock().await;
-    let rig = Rig::start(Proto::H1, SIZE_MID, TASKS, None, |_| {}).await;
+    let rig = Rig::start(Proto::H1, SIZE_MID_WINDOWED, TASKS, None, |_| {}).await;
     let b = rig.budget();
     let free = rig.ids[0];
     // Two capped members demand 48 KiB/s, so the unlimited one draws the
@@ -919,14 +1054,14 @@ async fn unlimited_file_override_obeys_app_cap() {
     );
 
     for id in &rig.ids {
-        settled(&rig.engine, *id, Some(SIZE_MID as u64)).await;
+        settled_within(&rig.engine, *id, Some(SIZE_MID_WINDOWED as u64), Duration::from_secs(300)).await;
     }
     let delivered: u64 = rig
         .ids
         .iter()
         .map(|id| rig.engine.task(*id).unwrap().received)
         .sum();
-    assert_eq!(delivered, (SIZE_MID * TASKS) as u64);
+    assert_eq!(delivered, (SIZE_MID_WINDOWED * TASKS) as u64);
     assert_eq!(b.committed_bytes(Scope::App), delivered);
     // Unlimited selects no file bucket at all; the other two keep the default.
     assert_eq!(
@@ -935,12 +1070,12 @@ async fn unlimited_file_override_obeys_app_cap() {
         "Unlimited task was charged a file budget"
     );
     for id in &rig.ids[1..] {
-        assert_eq!(b.committed_bytes(Scope::File(*id)), SIZE_MID as u64);
+        assert_eq!(b.committed_bytes(Scope::File(*id)), SIZE_MID_WINDOWED as u64);
     }
     let mut outcomes = Vec::new();
     for id in &rig.ids {
         let v = task_outcome(&rig.engine, *id);
-        expect_complete(&v, SIZE_MID, Proto::H1.transport());
+        expect_complete(&v, SIZE_MID_WINDOWED, Proto::H1.transport());
         outcomes.push(v);
     }
     emit(
@@ -957,6 +1092,69 @@ async fn unlimited_file_override_obeys_app_cap() {
             "outcomes": outcomes,
         }),
     );
+    rig.close().await;
+}
+
+// ---------------------------------------------------------------------------
+// Sizing-law regression: a windowed workload must outlive the FULL
+// attempt budget at its fastest allowed drain. This pins the round-7
+// gate failure (the old SIZE_MID exhausted during an attempt-2 retry)
+// as a sizing invariant. With the capped siblings pinned to 1 KiB/s,
+// the unlimited file draws ~the whole 80 KiB/s app aggregate for the
+// entire worst-case exposure E = MAX_WINDOW_ATTEMPTS x (WARMUP +
+// window) + window, and still must not finish. On the old 512 KiB
+// sizing the free file completed in ~7 s (RED); on SIZE_MID_WINDOWED
+// it reaches ~4160 KiB of 5120 KiB (GREEN). Deterministic by design:
+// invalidation itself is environmental and cannot be forced from
+// inside a test, so the case pins the invariant that makes
+// invalidation harmless.
+// ---------------------------------------------------------------------------
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn windowed_workloads_survive_full_attempt_exposure() {
+    let _guard = serial().lock().await;
+    let rig = Rig::start(Proto::H1, SIZE_MID_WINDOWED, TASKS, None, |_| {}).await;
+    let b = rig.budget();
+    let free = rig.ids[0];
+    const APP: u64 = 80 * 1024;
+    let mut files = HashMap::from([(free, FileLimit::Unlimited)]);
+    for id in &rig.ids[1..] {
+        files.insert(*id, FileLimit::capped(1024).unwrap());
+    }
+    b.set_policies(SpeedPolicies {
+        default_file: Cap::capped(24 * 1024).unwrap(),
+        app: Cap::capped(APP).unwrap(),
+        file: files,
+        ..Default::default()
+    });
+    rig.launch();
+    // The full worst-case exposure, expressed from the law's own
+    // constants: every attempt's warmup + window, plus the last window.
+    let window = Duration::from_secs(8);
+    let exposure = Duration::from_secs(
+        MAX_WINDOW_ATTEMPTS as u64 * (WARMUP.as_secs() + window.as_secs())
+            + window.as_secs(),
+    );
+    tokio::time::sleep(exposure).await;
+    let free_received = rig.engine.task(free).unwrap().received;
+    // Vacuity guard: the drain really ran near the worst case (load can
+    // only slow delivery, never push it past the cap).
+    assert!(
+        free_received >= APP * exposure.as_secs() / 2,
+        "exposure drain too slow to prove the sizing law: {} bytes in {:?}",
+        free_received,
+        exposure
+    );
+    for id in &rig.ids {
+        let received = rig.engine.task(*id).unwrap().received;
+        assert!(
+            received < SIZE_MID_WINDOWED as u64,
+            "task {} exhausted its workload inside the full attempt exposure ({} >= {})",
+            id,
+            received,
+            SIZE_MID_WINDOWED
+        );
+    }
     rig.close().await;
 }
 
@@ -1100,11 +1298,22 @@ async fn tiny_real_limit_progresses() {
     let revision = b.policies().revision;
     rig.launch();
 
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    // First delivery is awaited, not assumed at a fixed 3 s: on a loaded
+    // host the engine's workers can be descheduled past any fixed sleep
+    // (T4 asymmetric starvation, garen-pc 2026-12-08). The burst ceiling
+    // uses the measured elapsed time (never less than the original 3 s
+    // observation period), so the check keeps its strength on an honest
+    // clock.
+    let t_start = Instant::now();
+    wait_for("first tiny-cap delivery", Duration::from_secs(30), || {
+        rig.engine.task(id).unwrap().received > 0
+    })
+    .await;
+    let elapsed_s = t_start.elapsed().as_secs().max(3);
     let early = rig.engine.task(id).unwrap().received;
-    assert!(early > 0, "tiny cap delivered nothing after 3 s");
+    assert!(early > 0, "tiny cap delivered nothing after {elapsed_s} s");
     assert!(
-        early <= RATE * 3 + RATE + R,
+        early <= RATE * elapsed_s + RATE + R,
         "tiny cap burst {early} exceeds allowance"
     );
     let waited = b.throttle_wait(id);
@@ -1129,7 +1338,8 @@ async fn tiny_real_limit_progresses() {
             "policy_revision": revision,
             "rate": RATE,
             "payload_bytes": TINY,
-            "received_after_3s": early,
+            "received_early": early,
+            "first_delivery_elapsed_s": elapsed_s,
             "throttle_wait_ns": waited.as_nanos() as u64,
             "outcome": v,
         }),
@@ -1366,6 +1576,9 @@ async fn cancel_while_asleep_and_after_grant() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stalled_origin_fails_while_throttled_tasks_complete() {
     let _guard = serial().lock().await;
+    let mut leg_attempt = 0u32;
+    loop {
+        leg_attempt += 1;
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let healthy_a = PlainOrigin::start(SIZE_MID);
@@ -1410,6 +1623,21 @@ async fn stalled_origin_fails_while_throttled_tasks_complete() {
                 .unwrap(),
         );
     }
+    // Host-attribution witness (T4 round 4): a 3 s pre-roll measures
+    // this host's witness cadence. If the leg then overruns its stall
+    // deadline while the witness's duty is degraded, the overrun is
+    // attributed to the host and the leg re-runs on the shared attempt
+    // budget instead of asserting on host time; on a duty-healthy leg
+    // the deadline assert below fires at full strength.
+    let witness = StarvationWitness::start();
+    let preroll_ticks0 = witness.ticks();
+    let preroll_start = Instant::now();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let preroll_tps = (witness.ticks() - preroll_ticks0) as f64 * 1e9
+        / (preroll_start.elapsed().as_nanos() as u64).max(1) as f64;
+    witness.reset_max_gap();
+    let leg_ticks0 = witness.ticks();
+    let leg_start = Instant::now();
     for id in &ids {
         engine.resume(*id).unwrap();
     }
@@ -1429,6 +1657,20 @@ async fn stalled_origin_fails_while_throttled_tasks_complete() {
         "expected the engine per-chunk stall, got {error:?}"
     );
     // The stall timeout is 5 s; a throttle wait must not extend or mask it.
+    let leg_ticks = witness.ticks() - leg_ticks0;
+    let leg_ns = leg_start.elapsed().as_nanos() as u64;
+    if fail_elapsed >= Duration::from_secs(20)
+        && !StarvationWitness::window_valid(leg_ticks, witness.max_gap_ns(), leg_ns, preroll_tps)
+        && leg_attempt < MAX_WINDOW_ATTEMPTS
+    {
+        eprintln!(
+            "stalled_origin: leg attempt {leg_attempt} overran with degraded witness duty (ticks {leg_ticks}, max gap {}ms over {}s) - re-running leg",
+            witness.max_gap_ns() / 1_000_000,
+            leg_ns / 1_000_000_000
+        );
+        engine.shutdown();
+        continue;
+    }
     assert!(
         fail_elapsed < Duration::from_secs(20),
         "stalled origin took {fail_elapsed:?} to fail; budget wait masked the stall"
@@ -1464,6 +1706,8 @@ async fn stalled_origin_fails_while_throttled_tasks_complete() {
         }),
     );
     engine.shutdown();
+        break;
+    }
 }
 
 // ---------------------------------------------------------------------------
