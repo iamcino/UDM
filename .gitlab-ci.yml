@@ -83,8 +83,10 @@ variables:
   # build jobs on this runner pin themselves to cores 0-5 (mask 0x3F)
   # and cap CARGO_BUILD_JOBS, so a sibling can saturate its own cores
   # without descheduling the witness/engine threads here. The
-  # resource_group on the check job serializes measurement jobs
-  # across pipelines. Witness rules are unchanged.
+  # resource_group is per-runner (SUP0012): jobs serialize only
+  # against legs on the SAME runner, so a measurement leg holds
+  # its machine's heavy cargo jobs behind it while other runners
+  # proceed in parallel. Witness rules are unchanged.
   (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]192
   $env:CARGO_BUILD_JOBS = '2'
   Write-Host "measure-env: affinity 0xC0 (cores 6-7), CARGO_BUILD_JOBS=2"
@@ -232,7 +234,7 @@ quick:
 check:
   stage: test
   # AC4: measurement jobs never overlap each other on the runner.
-  resource_group: udm-measurement
+  resource_group: udm-measurement-$CI_RUNNER_ID
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
@@ -280,7 +282,7 @@ check:
 # this shape.
 battery-nightly:
   stage: test
-  resource_group: udm-measurement
+  resource_group: udm-measurement-$CI_RUNNER_ID
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   timeout: 90m
@@ -345,7 +347,7 @@ virustotal:
 # with COLD_PIPE=1. A red cold pipe is classified like a red nightly.
 cold-weekly:
   stage: test
-  resource_group: udm-measurement
+  resource_group: udm-measurement-$CI_RUNNER_ID
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $COLD_PIPE == "1"
     - if: $CI_PIPELINE_SOURCE == "web" && $COLD_PIPE == "1"
@@ -377,11 +379,12 @@ cold-weekly:
 probe-break:
   stage: test
   # The probe is two full cargo checks on the shared runner: it
-  # serializes with the measurement jobs (resource_group) and pins
+  # serializes with the measurement jobs on this runner
+  # (per-runner resource_group) and pins
   # itself to the sibling cores. Without this it starved the check
   # job's b1_queue_live state-progress assertion on its first run
   # (pipe 3169259637: expected Paused, still Probing at the cut).
-  resource_group: udm-measurement
+  resource_group: udm-measurement-$CI_RUNNER_ID
   rules:
     - if: $CI_COMMIT_BRANCH == "shen/pipeline-speed"
     - if: $CI_PIPELINE_SOURCE == "schedule" && $COLD_PIPE == "1"
