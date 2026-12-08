@@ -149,14 +149,23 @@ export component PopupWindow inherits Window {
         if (i == 8) { return root.update-enabled; }
         return false;
     }
+    function step1(i: int, dir: int) -> int {
+        if (i + dir >= 11) { return 0; }
+        if (i + dir < 0) { return 10; }
+        return i + dir;
+    }
     function cycle-focus(dir: int) {
-        let i = root.tab-index;
-        for step in 0..11: {
-            i += dir;
-            if (i >= 11) { i = 0; }
-            if (i < 0) { i = 10; }
-            if (root.focus-enabled(i)) { root.tab-index = i; return; }
-        }
+        if (root.focus-enabled(root.step1(root.tab-index, dir))) { root.tab-index = root.step1(root.tab-index, dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.tab-index, dir), dir))) { root.tab-index = root.step1(root.step1(root.tab-index, dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir), dir), dir); return; }
+        if (root.focus-enabled(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir), dir), dir), dir))) { root.tab-index = root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.step1(root.tab-index, dir), dir), dir), dir), dir), dir), dir), dir), dir), dir), dir); return; }
     }
     function do-copy-url() { root.copied-which = "url"; root.copy-url(root.sel-id); }
     function do-copy-dest() { root.copied-which = "dest"; root.copy-destination(root.sel-id); }
@@ -168,20 +177,19 @@ export component PopupWindow inherits Window {
         else { root.open-main(); }
     }
     function activate-focused() {
-        let i = root.tab-index;
-        if (i == 0) {
+        if (root.tab-index == 0) {
             if (root.sel-can-retry) { root.retry-row(root.sel-id); } else if (root.sel-can-resume) { root.resume-row(root.sel-id); }
         }
-        else if (i == 1) { root.pause-row(root.sel-id); }
-        else if (i == 2) { root.cancel-row(root.sel-id); }
-        else if (i == 3) { root.open-file-row(root.sel-id); }
-        else if (i == 4) { root.open-row(root.sel-id); }
-        else if (i == 5) { root.do-copy-url(); }
-        else if (i == 6) { root.do-copy-dest(); }
-        else if (i == 7) { root.open-main(); }
-        else if (i == 8) { root.update-clicked(); }
-        else if (i == 9) { root.quit(); }
-        else if (i == 10) { root.open-settings(); }
+        else if (root.tab-index == 1) { root.pause-row(root.sel-id); }
+        else if (root.tab-index == 2) { root.cancel-row(root.sel-id); }
+        else if (root.tab-index == 3) { root.open-file-row(root.sel-id); }
+        else if (root.tab-index == 4) { root.open-row(root.sel-id); }
+        else if (root.tab-index == 5) { root.do-copy-url(); }
+        else if (root.tab-index == 6) { root.do-copy-dest(); }
+        else if (root.tab-index == 7) { root.open-main(); }
+        else if (root.tab-index == 8) { root.update-clicked(); }
+        else if (root.tab-index == 9) { root.quit(); }
+        else if (root.tab-index == 10) { root.open-settings(); }
     }
     public function grab-focus() { fs.focus(); }
     copy-timer := Timer {
