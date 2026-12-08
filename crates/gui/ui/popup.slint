@@ -6,17 +6,18 @@ component TrayButton inherits Rectangle {
     in property <string> label;
     in property <string> icon;
     in property <bool> primary;
+    in property <bool> danger;
     in property <bool> enabled: true;
     in property <string> description: label;
     accessible-role: button;
     accessible-label: description;
     callback clicked;
-    height: 32px;
+    height: 34px;
     min-width: 32px;
     border-radius: 8px;
     border-width: 1px;
     border-color: #ffffff14;
-    background: !root.enabled ? #10141d : (hit.has-hover ? #24344d : (primary ? #1c3964 : #131822));
+    background: !root.enabled ? #131822 : (hit.has-hover ? #24344d : (primary ? #1c3964 : #131822));
     animate background { duration: 120ms; }
     HorizontalLayout {
         padding-left: 10px; padding-right: 10px; spacing: 7px;
@@ -32,10 +33,13 @@ component TrayButton inherits Rectangle {
                     : root.icon == "play" ? Icons.play
                     : root.icon == "open" ? Icons.folder
                     : root.icon == "gear" ? Icons.udm-sliders
+                    : root.icon == "file" ? Icons.file
+                    : root.icon == "refresh" ? Icons.refresh
+                    : root.icon == "grid" ? Icons.grid
                     : Icons.close;
             }
         }
-        if root.label != "": Text { text: root.label; color: root.enabled ? #e7edf8 : #5b6b84; font-size: 12px; vertical-alignment: center; }
+        if root.label != "": Text { text: root.label; color: !root.enabled ? #6b7688 : (root.danger ? #f87171 : #e7edf8); font-size: 12px; vertical-alignment: center; }
     }
     hit := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
@@ -44,15 +48,15 @@ export component PopupWindow inherits Window {
     title: "UDM";
     no-frame: true;
     always-on-top: true;
-    width: min(392px, root.available-width);
-    // U2 default size: the fixed part is derived from the layout below -
-    // vertical padding 16+16, header 32 (TrayButton height), action row
-    // 32, and 12px spacing on both sides of the rows block = 120px, less
-    // the 8px trailing row spacing the 90px pitch (82 + 8) over-counts.
-    // The more-line adds its 12px spacing + 20px text height when present.
-    height: min(root.available-height, 112px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
+    width: min(620px, root.available-width);
+    // U3 size: the fixed part is derived from the layout below -
+    // vertical padding 16+16, header 34 (TrayButton height), action bar
+    // 34, footer 34, and 12px spacing between the five blocks = 162px,
+    // less the 8px trailing row spacing the 90px pitch (82 + 8)
+    // over-counts. The more-line adds 12px spacing + 20px text height.
+    height: min(root.available-height, 162px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
     in property <length> available-height: 800px;
-    in property <length> available-width: 392px;
+    in property <length> available-width: 620px;
     // Unit 3 (BUG-1): transparent root per the Unit 0 spike rule -
     // the FramelessSurface below paints the fill, the four corner
     // triangles show the desktop. An opaque root here is what
@@ -67,9 +71,26 @@ export component PopupWindow inherits Window {
     in property <string> empty-text;
     in property <string> pause-label;
     in property <string> resume-label;
+    in property <string> retry-label;
     in property <string> folder-label;
     in property <string> update-label;
     in property <bool> update-enabled;
+    in property <string> cancel-label;
+    in property <string> file-label;
+    // U3: the action bar binds the selected row. Selection is popup-
+    // local UI state (never the main window selection); row clicks set
+    // it, refresh clamps it. sel-* derive from the clamped index so an
+    // empty or shrunk model disables the bar instead of misfiring.
+    in-out property <int> selected-index: 0;
+    property <int> sel-index: root.rows.length == 0 ? 0 : min(root.selected-index, root.rows.length - 1);
+    property <float> sel-id: root.rows.length == 0 ? -1 : root.rows[root.sel-index].id;
+    property <bool> sel-can-pause: root.rows.length > 0 && root.rows[root.sel-index].can-pause;
+    property <bool> sel-can-resume: root.rows.length > 0 && root.rows[root.sel-index].can-resume;
+    property <bool> sel-can-retry: root.rows.length > 0 && root.rows[root.sel-index].can-retry;
+    property <bool> sel-can-cancel: root.rows.length > 0 && root.rows[root.sel-index].can-cancel;
+    property <bool> sel-can-open-file: root.rows.length > 0 && root.rows[root.sel-index].can-open-file;
+    property <bool> sel-can-open-folder: root.rows.length > 0 && root.rows[root.sel-index].can-open-folder;
+    property <bool> bar-narrow: root.width < 560px;
     callback open-main;
     callback open-settings;
     callback update-clicked;
@@ -77,7 +98,10 @@ export component PopupWindow inherits Window {
     callback close-popup;
     callback pause-row(float);
     callback resume-row(float);
+    callback retry-row(float);
     callback open-row(float);
+    callback cancel-row(float);
+    callback open-file-row(float);
     public function grab-focus() { fs.focus(); }
     FramelessSurface {
         radius: 14px;
@@ -125,12 +149,13 @@ export component PopupWindow inherits Window {
                     VerticalLayout {
                         width: parent.width;
                         spacing: 8px;
-                        for row in root.rows: Rectangle {
+                        for row[idx] in root.rows: Rectangle {
                             height: 82px;
-                            border-radius: 10px; border-width: 1px; border-color: #ffffff14;
-                            background: row-hit.has-hover ? #192232 : #131822;
+                            border-radius: 10px; border-width: 1px;
+                            border-color: idx == root.sel-index ? #3B82F6 : #ffffff14;
+                            background: idx == root.sel-index ? #1a2740 : (row-hit.has-hover ? #192232 : #131822);
                             animate background { duration: 120ms; }
-                            row-hit := TouchArea { clicked => { root.open-row(row.id); } }
+                            row-hit := TouchArea { clicked => { root.selected-index = idx; } }
                             VerticalLayout {
                                 padding: 12px; spacing: 7px;
                                 HorizontalLayout {
@@ -143,9 +168,6 @@ export component PopupWindow inherits Window {
                                             Text { text: row.eta-text; color: #91a2bc; font-family: "Consolas"; font-size: 10px; horizontal-alignment: right; }
                                         }
                                     }
-                                    if row.can-pause: TrayButton { icon: "pause"; description: root.pause-label; clicked => { root.pause-row(row.id); } }
-                                    if row.can-resume: TrayButton { icon: "play"; description: root.resume-label; clicked => { root.resume-row(row.id); } }
-                                    if row.can-open-folder: TrayButton { icon: "open"; description: root.folder-label; clicked => { root.open-row(row.id); } }
                                 }
                                 Rectangle {
                                     height: 4px; border-radius: 2px; background: #ffffff0d;
@@ -165,10 +187,22 @@ export component PopupWindow inherits Window {
                     }
                 }
                 if root.more-text != "": Text { text: root.more-text; color: #91a2bc; font-size: 11px; }
+                // U3 action bar: one row bound to the selected row.
+                // Primary promotion: Resume when it can resume, Pause
+                // while it downloads, Open File when it is done; Open
+                // UDM takes primary when no row action applies.
                 HorizontalLayout {
                     spacing: 8px;
-                    TrayButton { horizontal-stretch: 1; label: root.open-label; primary: true; clicked => { root.open-main(); } }
-                    TrayButton { label: root.update-label; enabled: root.update-enabled; clicked => { root.update-clicked(); } }
+                    TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
+                    TrayButton { icon: "pause"; label: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; clicked => { root.pause-row(root.sel-id); } }
+                    TrayButton { label: root.cancel-label; danger: true; enabled: root.sel-can-cancel; clicked => { root.cancel-row(root.sel-id); } }
+                    TrayButton { icon: "file"; label: root.bar-narrow ? "" : root.file-label; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; clicked => { root.open-file-row(root.sel-id); } }
+                    TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; clicked => { root.open-row(root.sel-id); } }
+                    TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; clicked => { root.open-main(); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    TrayButton { horizontal-stretch: 1; label: root.update-label; enabled: root.update-enabled; clicked => { root.update-clicked(); } }
                     TrayButton { label: root.quit-label; clicked => { root.quit(); } }
                 }
             }

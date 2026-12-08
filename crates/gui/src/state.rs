@@ -1088,13 +1088,24 @@ fn tray_poll(g: &Rc<Gui>) {
 /// downloading, verifying) plus paused tasks, whose Resume button is the
 /// popup's most useful per-row action. The tray summary's per-file lines
 /// use only the downloading subset (see update_tray_summary).
+/// The popup's row set (Cino ruling 2026-12-08 17:44): the active
+/// states plus the two terminal states whose bar actions must be
+/// real - completed (Open File primary) and failed (Retry).
+/// Canceled stays out: its enum contract is "not meant to resume",
+/// and it carries neither can-open-file nor can-retry.
 fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
     g.tasks
         .iter()
         .filter(|r| {
             matches!(
                 r.state.as_str(),
-                "queued" | "probing" | "downloading" | "verifying" | "paused"
+                "queued"
+                    | "probing"
+                    | "downloading"
+                    | "verifying"
+                    | "paused"
+                    | "completed"
+                    | "failed"
             )
         })
         .collect()
@@ -1204,9 +1215,27 @@ fn open_popup(g: &Rc<Gui>) {
             }
         });
         let gw = Rc::downgrade(g);
+        pop.on_retry_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                act_verb(&g, id as u64, TaskVerb::Retry);
+            }
+        });
+        let gw = Rc::downgrade(g);
         pop.on_open_row(move |id| {
             if let Some(g) = gw.upgrade() {
                 open_task_file(&g, id as u64, true);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_cancel_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                act_verb(&g, id as u64, TaskVerb::Cancel);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_file_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                open_task_file(&g, id as u64, false);
             }
         });
         pop.on_quit(|| {
@@ -1319,6 +1348,17 @@ pub(crate) fn popup_update_label(vi: bool, state: &PopupUpdate) -> (String, bool
 /// popup is open, inside the existing 150 ms poll - no separate timer,
 /// no extra engine queries beyond the totals the status bar already
 /// reads.
+/// Popup control labels follow the house terminology standard: the
+/// catalog decides the Vietnamese form (UI labels keep the canonical
+/// English form unless the catalog pins a translation, e.g. Open UDM).
+fn popup_label(vi: bool, key: &str) -> String {
+    if vi {
+        crate::i18n::vi(key).to_string()
+    } else {
+        key.to_string()
+    }
+}
+
 fn refresh_popup(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let vi = ui.get_language_index() == 1;
@@ -1339,28 +1379,15 @@ fn refresh_popup(g: &Rc<Gui>) {
     let (label, enabled) = popup_update_label(vi, &update);
     pop.set_update_label(SharedString::from(label));
     pop.set_update_enabled(enabled);
-    pop.set_quit_label(SharedString::from(if vi { "Thoát" } else { "Quit" }));
-    pop.set_pause_label(SharedString::from(if vi {
-        "Tạm dừng"
-    } else {
-        "Pause"
-    }));
-    pop.set_resume_label(SharedString::from(if vi {
-        "Tiếp tục"
-    } else {
-        "Resume"
-    }));
-    pop.set_folder_label(SharedString::from(if vi {
-        "Mở thư mục"
-    } else {
-        "Open folder"
-    }));
-    pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
-    pop.set_settings_label(SharedString::from(if vi {
-        "Cài đặt"
-    } else {
-        "Settings"
-    }));
+    pop.set_quit_label(SharedString::from(popup_label(vi, "Quit")));
+    pop.set_pause_label(SharedString::from(popup_label(vi, "Pause")));
+    pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
+    pop.set_retry_label(SharedString::from(popup_label(vi, "Retry")));
+    pop.set_cancel_label(SharedString::from(popup_label(vi, "Cancel")));
+    pop.set_file_label(SharedString::from(popup_label(vi, "Open file")));
+    pop.set_folder_label(SharedString::from(popup_label(vi, "Open folder")));
+    pop.set_open_label(SharedString::from(popup_label(vi, "Open UDM")));
+    pop.set_settings_label(SharedString::from(popup_label(vi, "Settings")));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -1375,6 +1402,12 @@ fn refresh_popup(g: &Rc<Gui>) {
     } else {
         String::new()
     }));
+    let visible = rows.len().min(5);
+    if visible == 0 {
+        pop.set_selected_index(0);
+    } else if pop.get_selected_index() >= visible as i32 {
+        pop.set_selected_index(visible as i32 - 1);
+    }
     set_popup_rows(pop, rows.into_iter().take(5).collect());
     place_popup(pop, g);
 }
@@ -1419,7 +1452,7 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
         pop.get_rows().row_count(),
         !pop.get_more_text().is_empty(),
     );
-    let (w, h) = crate::tray::physical_size((392.0, height), scale);
+    let (w, h) = crate::tray::physical_size((620.0, height), scale);
     let (w, h) = (
         w.min((right - left - 16).max(1)),
         h.min((bottom - top - 16).max(1)),
@@ -5848,6 +5881,30 @@ mod a1_render_tests {
     }
 
     #[test]
+    fn popup_rows_include_completed_and_failed_but_not_canceled() {
+        // Seam regression for the 2026-12-08 17:44 widening ruling:
+        // active_task_rows is the filter that kept completed/failed
+        // rows out of the popup, which made the bar's Open File and
+        // Retry controls decorative. Red on the pre-widening filter,
+        // green after.
+        let f = fixture();
+        let g = &f.g;
+        let row = |id: f32, state: &str| TaskRow {
+            id,
+            state: state.into(),
+            ..TaskRow::default()
+        };
+        g.tasks.set_vec(vec![
+            row(1.0, "downloading"),
+            row(2.0, "completed"),
+            row(3.0, "failed"),
+            row(4.0, "canceled"),
+        ]);
+        let ids: Vec<f32> = active_task_rows(g).iter().map(|r| r.id).collect();
+        assert_eq!(ids, vec![1.0, 2.0, 3.0]);
+    }
+
+    #[test]
     fn tray_popover_gear_opens_settings_and_open_main_lands_on_downloads() {
         let f = fixture();
         let g = &f.g;
@@ -5861,7 +5918,16 @@ mod a1_render_tests {
             assert_eq!(pop.get_settings_label(), "Settings");
             ui.set_language_index(1);
             refresh_popup(g);
-            assert_eq!(pop.get_settings_label(), "Cài đặt");
+            // Hermetic form: the expectation comes from the terminology
+            // catalog itself, never a frozen translation literal - the
+            // test pins the routing (refresh_popup consults the catalog
+            // for the current language), not one language's wording.
+            // The catalog pins Settings to Settings (standard R9:
+            // Settings is never "Cài đặt").
+            assert_eq!(
+                pop.get_settings_label(),
+                crate::i18n::vi("Settings")
+            );
             ui.set_language_index(0);
 
             // The gear fires open-settings, not open-main: the window shows

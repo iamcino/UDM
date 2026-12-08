@@ -55,6 +55,8 @@ mod b114_behavior_tests;
 mod b114_render_tests;
 #[cfg(test)]
 mod popup_tests;
+#[cfg(test)]
+mod popup_u3_tests;
 mod quick_add;
 mod selection;
 mod startup;

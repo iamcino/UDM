@@ -100,7 +100,7 @@ pub fn popup_position(
 /// The caller caps the result at the work area; on short areas the
 /// rows scroll while the header and action row stay fixed.
 pub fn popup_height(row_count: usize, has_more: bool) -> f32 {
-    112.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
+    162.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
 }
 
 pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
@@ -850,11 +850,11 @@ mod tests {
     fn popup_height_shows_three_rows_at_800px() {
         // P-AC3: header + 3 full rows + action row fit an 800px area
         // with room to spare; the empty state still reserves one row.
-        assert_eq!(popup_height(3, false), 382.0);
+        assert_eq!(popup_height(3, false), 432.0);
         assert!(popup_height(3, false) < 800.0);
-        assert_eq!(popup_height(1, false), 202.0);
-        assert_eq!(popup_height(0, false), 202.0);
-        assert_eq!(popup_height(3, true), 414.0);
+        assert_eq!(popup_height(1, false), 252.0);
+        assert_eq!(popup_height(0, false), 252.0);
+        assert_eq!(popup_height(3, true), 464.0);
     }
 
     #[test]
