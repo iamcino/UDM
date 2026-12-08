@@ -1183,8 +1183,20 @@ impl NetStack {
         let mut spec = spec;
         let mut current = spec.url.clone();
 
+        // Deterministic freeze: a live pooled connection for this host
+        // is the frozen endpoint. A later Alt-Svc advertisement that
+        // repoints the origin (the store may already name another port)
+        // does not move exchanges while that connection lives; it takes
+        // effect on the next cold open, once the pool is empty for the
+        // host. Without this, whether an open lands on the frozen
+        // endpoint or the newly advertised one is a race between header
+        // processing and the open - the T2/T3 load flake.
+        let dial_port = match pool.live_endpoint(&entry.host).await {
+            Some(addr) => addr.port(),
+            None => entry.port,
+        };
         for _ in 0..=max_redirects {
-            let mut response = pool.request_at(&spec, &entry.host, entry.port).await?;
+            let mut response = pool.request_at(&spec, &entry.host, dial_port).await?;
             if !response.status.is_redirection() {
                 return Ok((response, current));
             }

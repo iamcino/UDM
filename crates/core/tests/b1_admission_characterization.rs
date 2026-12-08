@@ -423,7 +423,10 @@ async fn pausing_a_running_task_frees_its_slot_for_the_next_queued_task() {
         running(&e, &[first, second]) == vec![first]
     })
     .await;
-    assert_eq!(e.task(second).unwrap().state, TaskState::Queued);
+    until("second is queued behind the slot holder", || {
+        e.task(second).unwrap().state == TaskState::Queued
+    })
+    .await;
     e.pause(first).unwrap();
     until("pause publishes Paused", || {
         e.task(first).unwrap().state == TaskState::Paused

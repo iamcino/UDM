@@ -1078,6 +1078,23 @@ impl SharedState {
                 }
                 return Err(Error::Storage("injected save failure (test fault)".into()));
             }
+            // Lost-update fence: re-validate the caller's generation
+            // under the persistence mutex, immediately before the
+            // write. A managed pause commit that landed while this
+            // save was preparing (checkpoint / proof gates) bumped
+            // the generation, so this save's records are stale: save
+            // nothing and leave `dirty` set - the pause already wrote
+            // the current record, and a later pass saves the current
+            // pair. Without this, the stale record landed after the
+            // pause commit and resurrected the task past its stop.
+            if let Some(generation) = generation {
+                if ready.iter().any(|snap| snap.cell.fence(generation).is_err()) {
+                    for snap in &ready {
+                        snap.cell.dirty.store(true, Ordering::Relaxed);
+                    }
+                    return Ok(());
+                }
+            }
             if let Err(error) = self.store.save(&records, &segments, durable) {
                 for snap in &ready {
                     snap.cell.dirty.store(true, Ordering::Relaxed);
