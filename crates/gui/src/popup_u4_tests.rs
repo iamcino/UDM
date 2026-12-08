@@ -7,7 +7,7 @@
 //! recorders; activation is by real pointer clicks and real key
 //! events at the rendered positions.
 use crate::{PopupWindow, TaskRow};
-use slint::platform::{Key, KeyboardModifiers, PointerEventButton, WindowEvent};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -140,15 +140,17 @@ fn copy_destination_button_fires_for_the_selected_row() {
 fn ctrl_c_copies_the_selected_rows_url() {
     let f = build();
     f.ui.invoke_grab_focus();
+    let control: slint::SharedString = Key::Control.into();
     f.ui.window()
-        .dispatch_event(WindowEvent::ModifiersChanged {
-            state: KeyboardModifiers {
-                control: true,
-                ..Default::default()
-            },
-        });
-    key(&f.ui, "c".into());
+        .dispatch_event(WindowEvent::KeyPressed { text: control.clone() });
+    f.ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: "c".into() });
     assert_eq!(*f.copy_url.borrow(), vec![1.0]);
+    f.ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: "c".into() });
+    f.ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: control });
+    slint::platform::update_timers_and_animations();
 }
 
 #[test]
