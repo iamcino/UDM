@@ -1238,6 +1238,18 @@ fn open_popup(g: &Rc<Gui>) {
                 open_task_file(&g, id as u64, false);
             }
         });
+        let gw = Rc::downgrade(g);
+        pop.on_copy_url(move |id| {
+            if let Some(g) = gw.upgrade() {
+                copy_task_url(&g, id as u64);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_copy_destination(move |id| {
+            if let Some(g) = gw.upgrade() {
+                copy_task_destination(&g, id as u64);
+            }
+        });
         pop.on_quit(|| {
             let _ = slint::quit_event_loop();
         });
@@ -1384,9 +1396,11 @@ fn refresh_popup(g: &Rc<Gui>) {
     pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
     pop.set_retry_label(SharedString::from(popup_label(vi, "Retry")));
     pop.set_cancel_label(SharedString::from(popup_label(vi, "Cancel")));
-    pop.set_file_label(SharedString::from(popup_label(vi, "Open file")));
-    pop.set_folder_label(SharedString::from(popup_label(vi, "Open folder")));
+    pop.set_file_label(SharedString::from(popup_label(vi, "Open File")));
+    pop.set_folder_label(SharedString::from(popup_label(vi, "Open Folder")));
     pop.set_open_label(SharedString::from(popup_label(vi, "Open UDM")));
+    pop.set_copy_url_label(SharedString::from(popup_label(vi, "Copy URL")));
+    pop.set_copy_dest_label(SharedString::from(popup_label(vi, "Copy Destination")));
     pop.set_settings_label(SharedString::from(popup_label(vi, "Settings")));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
@@ -4316,6 +4330,15 @@ fn copy_task_url(g: &Rc<Gui>, id: u64) {
     g.clipboard.borrow_mut().note_self_copy(&s.url);
     copy_to_clipboard(&s.url);
     toast(g, "URL copied to clipboard".into(), false);
+}
+
+fn copy_task_destination(g: &Rc<Gui>, id: u64) {
+    let Some(s) = g.engine.task(id) else { return };
+    // Same self-copy suppression as copy_task_url: the clipboard
+    // monitor must not prompt on our own copy-out.
+    g.clipboard.borrow_mut().note_self_copy(&s.final_path);
+    copy_to_clipboard(&s.final_path);
+    toast(g, "Destination copied to clipboard".into(), false);
 }
 
 pub fn copy_to_clipboard(text: &str) {
