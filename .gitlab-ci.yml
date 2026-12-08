@@ -205,6 +205,13 @@ preflight:
       Probe 'sccache' (Test-Path $sccacheExe) $(if (Test-Path $sccacheExe) { (& $sccacheExe --version) } else { $sccacheExe })
       $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
       Probe 'nsis (makensis)' (Test-Path $nsis) $nsis
+      $ciText = Get-Content .gitlab-ci.yml -Raw
+      $skipNames = [regex]::Matches($ciText, '--skip\s+(\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+      Write-Host "PREFLIGHT SKIP LIST (per-push): $($skipNames -join ', ')"
+      foreach ($b3name in @('tiny_real_limit_progresses', 'composed_caps_charge_each_scope_once', 'real_segmented_measurement_battery')) {
+        if ($skipNames -notcontains $b3name) { Write-Host "PREFLIGHT MISSING: b3 skip $b3name"; $missing += "b3-skip:$b3name" }
+        else { Write-Host "PREFLIGHT OK: b3 skip $b3name" }
+      }
       if ($missing.Count -gt 0) {
         throw "PREFLIGHT FAILED - missing: $($missing -join ', ')"
       }
@@ -248,8 +255,10 @@ check:
     # that have caught real defects (composed_caps floor,
     # tiny_real_limit, the real_segmented core). The remaining
     # battery cases are skipped here and run in full by the
+    # battery-nightly job; the b3 measurement battery is also
+    # excluded per-push (SUP2303) and runs explicitly there.
     # battery-nightly job and at dangerous-surface land gates.
-    - cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin
+    - cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
     - if ($LASTEXITCODE -ne 0) { exit 1 }
     - Mark-Class COMPILE
     - cargo check -p udm-gui --locked --features slint-compile
@@ -283,6 +292,7 @@ battery-nightly:
     - *rust
     - *measure_env
     - Mark-Class TEST
+    - 'Write-Host "BATTERY-NIGHTLY LEG: b3 measurement battery (explicit, SUP2303)"'
     - cargo test -p usagi --test b3_measurement_battery --locked --no-default-features
     - if ($LASTEXITCODE -ne 0) { exit 1 }
     - |
