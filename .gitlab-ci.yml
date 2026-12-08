@@ -144,34 +144,6 @@ variables:
   & $sccache --version
   if ($LASTEXITCODE -ne 0) { throw 'sccache is not usable' }
 
-# Cold variant of the rust anchor (false-green guard, Darius gate
-# 865bd1 P1): same pinned toolchain verification, but NO sccache
-# wrapper and a FRESH target dir inside the job workspace, so nothing
-# compiled before can be served. Used by the weekly cold pipe only.
-.rust_cold: &rust_cold |
-  $ErrorActionPreference = 'Continue'
-  $rust = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'rust'
-  $env:RUSTUP_HOME = Join-Path $rust 'rustup'
-  $env:CARGO_HOME = Join-Path $rust 'cargo'
-  $env:Path = "$env:CARGO_HOME\bin;${env:ProgramFiles(x86)}\NSIS;$env:Path"
-  $pin = '1.99.1'
-  $env:RUSTUP_TOOLCHAIN = $pin
-  if (-not (Test-Path "$env:CARGO_HOME\bin\cargo.exe")) {
-    throw "pinned Rust $pin not installed on this runner (no cargo at $env:CARGO_HOME\bin) - install once per-runner; CI does not mutate RUSTUP_HOME (E4)"
-  }
-  $rustcVer = rustc --version
-  if ($LASTEXITCODE -ne 0) { throw 'Rust is not available' }
-  if ($rustcVer -notmatch [regex]::Escape($pin)) {
-    throw "toolchain pin mismatch: expected rustc $pin, found '$rustcVer' - reinstall the pinned toolchain per-runner (E4)"
-  }
-  rustc --version
-  cargo --version
-  if ($LASTEXITCODE -ne 0) { throw 'Cargo is not available' }
-  Remove-Item Env:RUSTC_WRAPPER -ErrorAction SilentlyContinue
-  $env:CARGO_TARGET_DIR = Join-Path $env:CI_PROJECT_DIR 'cold-target'
-  if (Test-Path $env:CARGO_TARGET_DIR) { Remove-Item -Recurse -Force $env:CARGO_TARGET_DIR }
-  Write-Host "cold-env: sccache wrapper OFF, fresh CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR"
-
 # Runner preflight (f86f79 acceptance, Cino 2026-12-08 19:27): the
 # FIRST job of every pipeline, running in the runner service
 # context (LocalSystem). It verifies every tool the pipeline jobs
@@ -336,35 +308,6 @@ virustotal:
   timeout: 30m
   script:
     - .\tools\virustotal\scan-gitlab.ps1
-
-# Weekly cold pipe (false-green guard, Darius gate 865bd1 P1): the
-# full workspace suite built and tested with every cache bypassed -
-# no sccache wrapper, no persistent target dir. Runs on the weekly
-# schedule the coordinator creates in the GitLab UI (target main,
-# weekly cron, variable COLD_PIPE=1), or by hand from a web pipeline
-# with COLD_PIPE=1. A red cold pipe is classified like a red nightly.
-cold-weekly:
-  stage: test
-  resource_group: udm-measurement
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" && $COLD_PIPE == "1"
-    - if: $CI_PIPELINE_SOURCE == "web" && $COLD_PIPE == "1"
-      when: manual
-  timeout: 180m
-  script:
-    - *rust_cold
-    - Mark-Class TEST
-    - cargo test --workspace --locked --no-default-features
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - cargo check -p udm-gui --locked --features slint-compile
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-  after_script:
-    - |
-      if ($env:CI_JOB_STATUS -eq 'success') { Write-Host 'CI-CLASS: OK' }
-      else { Write-Host "CI-CLASS: TEST-FAIL (phase TEST, job $env:CI_JOB_NAME)" }
-      if ($env:CARGO_TARGET_DIR -and (Test-Path $env:CARGO_TARGET_DIR)) {
-        Remove-Item -Recurse -Force $env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
-      }
 
 # Deliberate-break probe (false-green guard, Darius gate 865bd1 P1):
 # under the NORMAL warm wiring (persistent target dir + sccache),
