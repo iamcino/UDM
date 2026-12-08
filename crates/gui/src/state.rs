@@ -8258,6 +8258,36 @@ mod completion_open_tests {
         f.ui.set_view(0);
     }
 
+    /// Settle-until-stable pixel capture (screenshot_evidence discipline):
+    /// render frames until two consecutive frames are byte-identical,
+    /// bounded at 30 frames, failing loud if the UI never settles. The
+    /// behavior assertion stays exact pixel equality of settled frames:
+    /// no weakening, no retry-to-green.
+    fn settled_pixels(
+        window: &Rc<slint::platform::software_renderer::MinimalSoftwareWindow>,
+    ) -> Vec<slint::Rgb8Pixel> {
+        const W: usize = 1040;
+        const H: usize = 640;
+        let mut prev = vec![slint::Rgb8Pixel::default(); W * H];
+        window.request_redraw();
+        assert!(window.draw_if_needed(|r| {
+            r.render(&mut prev, W);
+        }));
+        for _ in 0..30 {
+            test_platform::settle_animations();
+            let mut next = vec![slint::Rgb8Pixel::default(); W * H];
+            window.request_redraw();
+            assert!(window.draw_if_needed(|r| {
+                r.render(&mut next, W);
+            }));
+            if prev == next {
+                return next;
+            }
+            prev = next;
+        }
+        panic!("settled capture: frame never stabilized after 30 renders");
+    }
+
     #[test]
     fn u6_view_switch_resets_settings_scroll() {
         let f = a1_render_tests::fixture();
@@ -8265,11 +8295,7 @@ mod completion_open_tests {
         window.set_size(slint::PhysicalSize::new(1040, 640));
 
         f.ui.set_view(2);
-        let mut px_top = vec![slint::Rgb8Pixel::default(); 1040 * 640];
-        window.request_redraw();
-        assert!(window.draw_if_needed(|r| {
-            r.render(&mut px_top, 1040);
-        }));
+        let px_top = settled_pixels(&window);
 
         // Scroll down inside SettingsView's settings-scroll CinoScrollView.
         window.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
@@ -8277,11 +8303,7 @@ mod completion_open_tests {
             delta_x: 0.0,
             delta_y: -300.0,
         });
-        let mut px_scrolled = vec![slint::Rgb8Pixel::default(); 1040 * 640];
-        window.request_redraw();
-        assert!(window.draw_if_needed(|r| {
-            r.render(&mut px_scrolled, 1040);
-        }));
+        let px_scrolled = settled_pixels(&window);
         assert_ne!(px_top, px_scrolled, "settings-scroll should scroll before view switch");
 
         // Switching away and back triggers changed view -> settings-view.reset-scroll().
@@ -8295,11 +8317,7 @@ mod completion_open_tests {
         window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
             position: slint::LogicalPosition::new(0.0, 0.0),
         });
-        let mut px_reset = vec![slint::Rgb8Pixel::default(); 1040 * 640];
-        window.request_redraw();
-        assert!(window.draw_if_needed(|r| {
-            r.render(&mut px_reset, 1040);
-        }));
+        let px_reset = settled_pixels(&window);
         assert!(px_top == px_reset, "changed view must reset settings-scroll to top");
     }
 
