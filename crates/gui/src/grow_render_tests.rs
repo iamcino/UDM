@@ -1,5 +1,6 @@
 //! Terminology v3 GROW renders: the U1 header surfaces at 460px width in
-//! English and Vietnamese, via the software-renderer test platform.
+//! English and Vietnamese, via the software-renderer test platform. The
+//! Settings content pane is 460px wide (664px AppWindow, including sidebar).
 //! PNG evidence lands under UDM_GROW_RENDER_DIR when that env var is set.
 //! Surfaces: main (GENERAL sidebar caption), Add (CONNECTIONS), Settings
 //! (CATEGORIES + the settings section titles), About (WHERE YOUR DATA
@@ -52,12 +53,13 @@ fn save(
 fn grow_renders_460px() {
     crate::state::test_platform::install();
     let out = std::env::var_os("UDM_GROW_RENDER_DIR").map(std::path::PathBuf::from);
-    // (view index, surface name, frame height at 460px width)
-    let surfaces: [(i32, &str, u32); 4] = [
-        (0, "main", 1200),
-        (1, "add", 1000),
-        (2, "settings", 1600),
-        (3, "about", 1200),
+    // (view index, surface name, AppWindow width, frame height)
+    // Settings uses a 460px content pane beside the ~204px sidebar.
+    let surfaces: [(i32, &str, u32, u32); 4] = [
+        (0, "main", 460, 1200),
+        (1, "add", 460, 1000),
+        (2, "settings", 664, 2400),
+        (3, "about", 460, 1200),
     ];
     let mut en_settings: Vec<slint::Rgb8Pixel> = Vec::new();
     let mut vi_settings: Vec<slint::Rgb8Pixel> = Vec::new();
@@ -79,23 +81,28 @@ fn grow_renders_460px() {
         ui.invoke_apply_native_theme();
         ui.show().unwrap();
         let window = crate::state::test_platform::latest_window();
-        for (view, name, height) in surfaces {
+        for (view, name, width, height) in surfaces {
             ui.set_view(view);
             slint::platform::update_timers_and_animations();
-            let pixels = render_frame(&window, 460, height);
+            let pixels = render_frame(&window, width, height);
             assert!(
                 pixels.iter().filter(|p| p.b > 60).count() > 1000,
                 "{name} frame looks blank"
             );
             if let Some(dir) = &out {
+                let surface_name = if name == "settings" {
+                    "settings-pane460"
+                } else {
+                    name
+                };
                 save(
                     dir,
                     &format!(
-                        "grow-{name}-{}-460.png",
+                        "grow-{surface_name}-{}-460.png",
                         if language == 1 { "vi" } else { "en" }
                     ),
                     &pixels,
-                    460,
+                    width,
                     height,
                 );
             }

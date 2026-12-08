@@ -98,7 +98,7 @@ pub fn vi(key: &str) -> &str {
         "Clear finished" => "Clear finished",
         "Completed" => "Hoàn tất",
         "CONNECTIONS" => "CONNECTIONS",
-        "Connections per task" => "Connection cho mỗi tác vụ",
+        "Connections per task" => "Connection mỗi tác vụ",
         "Copy URL" => "Copy URL",
         "Ctrl+V works in the URL box; the file is verified before it is renamed." => "Dán URL bằng Ctrl+V. Xác minh checksum nếu đã cung cấp.",
         "data directory" => "thư mục dữ liệu",
@@ -371,6 +371,7 @@ mod tests {
     #[test]
     fn u5_u6_settings_terminology_keeps_pinned_vietnamese_terms() {
         assert_eq!(vi("Parallel tasks"), "Tác vụ song song");
+        assert_eq!(vi("Connections per task"), "Connection mỗi tác vụ");
         assert_eq!(
             vi("Open file when a download completes"),
             "Mở file khi lượt tải hoàn tất"
