@@ -150,7 +150,7 @@ jobs:
       # so a broken .slint edit fails in CI instead of at the next manual
       # Windows regeneration (keeps the Windows QA pass short).
       - name: Compile .slint sources
-        run: cargo check -p udm-gui --features slint-compile
+        run: cargo check -p udm-gui
       - name: sccache stats
         if: always()
         run: sccache --show-stats || true

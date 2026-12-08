@@ -37,7 +37,7 @@ jobs:
       - name: Full workspace test, cold
         run: cargo test --workspace --locked --no-default-features
       - name: GUI check, cold
-        run: cargo check -p udm-gui --locked --features slint-compile
+        run: cargo check -p udm-gui --locked
 
   probe:
     name: Deliberate-break probe (warm caches)

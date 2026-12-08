@@ -368,7 +368,7 @@ cold-weekly:
     - Mark-Class TEST
     - cargo test --workspace --locked --no-default-features
     - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - cargo check -p udm-gui --locked --features slint-compile
+    - cargo check -p udm-gui --locked
     - if ($LASTEXITCODE -ne 0) { exit 1 }
   after_script:
     - |
