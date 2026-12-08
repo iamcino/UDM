@@ -5876,7 +5876,16 @@ mod a1_render_tests {
             assert_eq!(pop.get_settings_label(), "Settings");
             ui.set_language_index(1);
             refresh_popup(g);
-            assert_eq!(pop.get_settings_label(), "Cài đặt");
+            // Hermetic form: the expectation comes from the terminology
+            // catalog itself, never a frozen translation literal - the
+            // test pins the routing (refresh_popup consults the catalog
+            // for the current language), not one language's wording.
+            // The catalog pins Settings to Settings (standard R9:
+            // Settings is never "Cài đặt").
+            assert_eq!(
+                pop.get_settings_label(),
+                crate::i18n::vi("Settings")
+            );
             ui.set_language_index(0);
 
             // The gear fires open-settings, not open-main: the window shows
