@@ -110,11 +110,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install NSIS (for the per-user installer)
+      # NSIS without a live package feed at job time (build_reliability E8): the runner image's
+      # makensis if present, else the pinned zip restored by actions/cache, else the pinned
+      # download; the zip is SHA256-verified on every use. Fails here, naming every source tried,
+      # never mid-build. Same cache key in ci.yml and release.yml.
+      - name: Restore pinned NSIS zip
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/udm-nsis-cache
+          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.ps1') }}
+      - name: Ensure NSIS (for the per-user installer)
+        id: nsis
         shell: pwsh
-        run: |
-          choco install nsis --no-progress -y
-          Add-Content $env:GITHUB_PATH 'C:\Program Files (x86)\NSIS'
+        run: ./tools/ensure-nsis.ps1 -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+      - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
+        if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
+        shell: pwsh
+        run: ./tools/test-ensure-nsis.ps1 -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
       - name: Build + package
         shell: pwsh
         run: ./packaging/windows/build.ps1 -NoSlintCompile
