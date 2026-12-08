@@ -1088,13 +1088,24 @@ fn tray_poll(g: &Rc<Gui>) {
 /// downloading, verifying) plus paused tasks, whose Resume button is the
 /// popup's most useful per-row action. The tray summary's per-file lines
 /// use only the downloading subset (see update_tray_summary).
+/// The popup's row set (Cino ruling 2026-12-08 17:44): the active
+/// states plus the two terminal states whose bar actions must be
+/// real - completed (Open File primary) and failed (Retry).
+/// Canceled stays out: its enum contract is "not meant to resume",
+/// and it carries neither can-open-file nor can-retry.
 fn active_task_rows(g: &Rc<Gui>) -> Vec<TaskRow> {
     g.tasks
         .iter()
         .filter(|r| {
             matches!(
                 r.state.as_str(),
-                "queued" | "probing" | "downloading" | "verifying" | "paused"
+                "queued"
+                    | "probing"
+                    | "downloading"
+                    | "verifying"
+                    | "paused"
+                    | "completed"
+                    | "failed"
             )
         })
         .collect()
@@ -1201,6 +1212,12 @@ fn open_popup(g: &Rc<Gui>) {
         pop.on_resume_row(move |id| {
             if let Some(g) = gw.upgrade() {
                 act_verb(&g, id as u64, TaskVerb::Resume);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_retry_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                act_verb(&g, id as u64, TaskVerb::Retry);
             }
         });
         let gw = Rc::downgrade(g);
@@ -1365,6 +1382,7 @@ fn refresh_popup(g: &Rc<Gui>) {
     pop.set_quit_label(SharedString::from(popup_label(vi, "Quit")));
     pop.set_pause_label(SharedString::from(popup_label(vi, "Pause")));
     pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
+    pop.set_retry_label(SharedString::from(popup_label(vi, "Retry")));
     pop.set_cancel_label(SharedString::from(popup_label(vi, "Cancel")));
     pop.set_file_label(SharedString::from(popup_label(vi, "Open file")));
     pop.set_folder_label(SharedString::from(popup_label(vi, "Open folder")));
@@ -5860,6 +5878,30 @@ mod a1_render_tests {
             resumed(&via_shared),
             "menu Resume all and the tray/bulk path agree"
         );
+    }
+
+    #[test]
+    fn popup_rows_include_completed_and_failed_but_not_canceled() {
+        // Seam regression for the 2026-12-08 17:44 widening ruling:
+        // active_task_rows is the filter that kept completed/failed
+        // rows out of the popup, which made the bar's Open File and
+        // Retry controls decorative. Red on the pre-widening filter,
+        // green after.
+        let f = fixture();
+        let g = &f.g;
+        let row = |id: f32, state: &str| TaskRow {
+            id,
+            state: state.into(),
+            ..TaskRow::default()
+        };
+        g.tasks.set_vec(vec![
+            row(1.0, "downloading"),
+            row(2.0, "completed"),
+            row(3.0, "failed"),
+            row(4.0, "canceled"),
+        ]);
+        let ids: Vec<f32> = active_task_rows(g).iter().map(|r| r.id).collect();
+        assert_eq!(ids, vec![1.0, 2.0, 3.0]);
     }
 
     #[test]

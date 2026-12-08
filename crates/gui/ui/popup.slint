@@ -71,6 +71,7 @@ export component PopupWindow inherits Window {
     in property <string> empty-text;
     in property <string> pause-label;
     in property <string> resume-label;
+    in property <string> retry-label;
     in property <string> folder-label;
     in property <string> update-label;
     in property <bool> update-enabled;
@@ -85,6 +86,7 @@ export component PopupWindow inherits Window {
     property <float> sel-id: root.rows.length == 0 ? -1 : root.rows[root.sel-index].id;
     property <bool> sel-can-pause: root.rows.length > 0 && root.rows[root.sel-index].can-pause;
     property <bool> sel-can-resume: root.rows.length > 0 && root.rows[root.sel-index].can-resume;
+    property <bool> sel-can-retry: root.rows.length > 0 && root.rows[root.sel-index].can-retry;
     property <bool> sel-can-cancel: root.rows.length > 0 && root.rows[root.sel-index].can-cancel;
     property <bool> sel-can-open-file: root.rows.length > 0 && root.rows[root.sel-index].can-open-file;
     property <bool> sel-can-open-folder: root.rows.length > 0 && root.rows[root.sel-index].can-open-folder;
@@ -96,6 +98,7 @@ export component PopupWindow inherits Window {
     callback close-popup;
     callback pause-row(float);
     callback resume-row(float);
+    callback retry-row(float);
     callback open-row(float);
     callback cancel-row(float);
     callback open-file-row(float);
@@ -190,12 +193,12 @@ export component PopupWindow inherits Window {
                 // UDM takes primary when no row action applies.
                 HorizontalLayout {
                     spacing: 8px;
-                    TrayButton { icon: "play"; label: root.resume-label; primary: root.sel-can-resume; enabled: root.sel-can-resume; clicked => { root.resume-row(root.sel-id); } }
+                    TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
                     TrayButton { icon: "pause"; label: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; clicked => { root.pause-row(root.sel-id); } }
                     TrayButton { label: root.cancel-label; danger: true; enabled: root.sel-can-cancel; clicked => { root.cancel-row(root.sel-id); } }
                     TrayButton { icon: "file"; label: root.bar-narrow ? "" : root.file-label; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; clicked => { root.open-file-row(root.sel-id); } }
                     TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; clicked => { root.open-row(root.sel-id); } }
-                    TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-pause && !root.sel-can-open-file; clicked => { root.open-main(); } }
+                    TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; clicked => { root.open-main(); } }
                 }
                 HorizontalLayout {
                     spacing: 8px;

@@ -31,6 +31,19 @@ fn row(
     }
 }
 
+fn failed_row(id: f32, name: &str) -> TaskRow {
+    // Failed caps (caps_for_state): can-retry only.
+    TaskRow {
+        id,
+        name: name.into(),
+        percent: 0.42,
+        speed_text: "4.27 MB/s".into(),
+        eta_text: "02:34 left".into(),
+        can_retry: true,
+        ..TaskRow::default()
+    }
+}
+
 struct Fixture {
     ui: PopupWindow,
     pause: Rc<RefCell<Vec<f32>>>,
@@ -39,6 +52,7 @@ struct Fixture {
     open_row: Rc<RefCell<Vec<f32>>>,
     open_file: Rc<RefCell<Vec<f32>>>,
     open_main: Rc<Cell<u32>>,
+    retry: Rc<RefCell<Vec<f32>>>,
 }
 
 fn build() -> Fixture {
@@ -48,6 +62,7 @@ fn build() -> Fixture {
     ui.set_open_label("Open UDM".into());
     ui.set_pause_label("Pause".into());
     ui.set_resume_label("Resume".into());
+    ui.set_retry_label("Retry".into());
     ui.set_cancel_label("Cancel".into());
     ui.set_file_label("Open file".into());
     ui.set_folder_label("Open folder".into());
@@ -60,6 +75,7 @@ fn build() -> Fixture {
         row(1.0, "Ubuntu 27.04 desktop.iso", true, false, true, false),
         row(2.0, "Design resources.zip", false, true, true, false),
         row(3.0, "Documentation.pdf", false, false, false, true),
+        failed_row(4.0, "Manual.pdf"),
     ];
     ui.set_rows(ModelRc::new(VecModel::from(rows)));
     let f = Fixture {
@@ -69,12 +85,15 @@ fn build() -> Fixture {
         open_row: Rc::new(RefCell::new(Vec::new())),
         open_file: Rc::new(RefCell::new(Vec::new())),
         open_main: Rc::new(Cell::new(0)),
+        retry: Rc::new(RefCell::new(Vec::new())),
         ui,
     };
     let v = f.pause.clone();
     f.ui.on_pause_row(move |id| v.borrow_mut().push(id));
     let v = f.resume.clone();
     f.ui.on_resume_row(move |id| v.borrow_mut().push(id));
+    let v = f.retry.clone();
+    f.ui.on_retry_row(move |id| v.borrow_mut().push(id));
     let v = f.cancel.clone();
     f.ui.on_cancel_row(move |id| v.borrow_mut().push(id));
     let v = f.open_row.clone();
@@ -217,4 +236,15 @@ fn popup_u3_render() {
         )
         .unwrap();
     }
+}
+
+#[test]
+fn bar_retry_fires_for_the_failed_row() {
+    let f = build();
+    // The failed row is the 4th row; selecting it turns the shared
+    // Resume/Retry slot into Retry (refresh glyph, retry-row verb).
+    f.ui.set_selected_index(3);
+    click(&f.ui, X_RESUME, BAR_Y);
+    assert_eq!(*f.retry.borrow(), vec![4.0]);
+    assert!(f.resume.borrow().is_empty());
 }
