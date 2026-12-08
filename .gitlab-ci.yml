@@ -144,6 +144,33 @@ variables:
   & $sccache --version
   if ($LASTEXITCODE -ne 0) { throw 'sccache is not usable' }
 
+# Mirror integrity (ci-cut item 7, Cino 2026-12-09): GitHub is the
+# primary host and carries the full per-push CI; this GitLab side only
+# proves the mirror is faithful - the pushed tip must be identical to
+# GitHub main or an ancestor of it (fast-forward related). A diverged
+# or GitLab-only tip fails here. Runs on main pushes only.
+mirror-integrity:
+  stage: preflight
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"
+  timeout: 10m
+  script:
+    - Mark-Class TOOL
+    - |
+      $headers = @{ "User-Agent" = "udm-mirror-integrity" }
+      $ref = Invoke-RestMethod -Uri "https://api.github.com/repos/iamcino/udm/git/ref/heads/main" -Headers $headers
+      $tip = $ref.object.sha
+      if ($tip -eq $env:CI_COMMIT_SHA) {
+        Write-Host "MIRROR OK: GitLab tip identical to GitHub main ($tip)"
+        exit 0
+      }
+      $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/iamcino/udm/compare/$($env:CI_COMMIT_SHA)...$tip" -Headers $headers
+      if ($cmp.status -eq "ahead") {
+        Write-Host "MIRROR OK: GitLab tip is an ancestor of GitHub main (behind by $($cmp.ahead_by))"
+        exit 0
+      }
+      throw "MIRROR DIVERGED: GitLab tip $($env:CI_COMMIT_SHA) vs GitHub main $tip (compare status $($cmp.status))"
+
 # Runner preflight (f86f79 acceptance, Cino 2026-12-08 19:27): the
 # FIRST job of every pipeline, running in the runner service
 # context (LocalSystem). It verifies every tool the pipeline jobs
@@ -194,6 +221,11 @@ preflight:
 quick:
   stage: quick
   timeout: 20m
+  # ci-cut item 7: per-push test/build legs live on the primary host
+  # (GitHub); this leg runs at gate (web) cadence only.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - when: never
   script:
     - *sibling_env
     - *rust
@@ -205,10 +237,12 @@ check:
   stage: test
   # AC4: measurement jobs never overlap each other on the runner.
   resource_group: udm-measurement
+  # ci-cut item 7: per-push test/build legs live on the primary host
+  # (GitHub); this leg runs at gate (web) cadence only. The nightly
+  # battery keeps its own schedule leg (battery-nightly).
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: never
-    - if: $CI_COMMIT_TAG == null
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - when: never
   timeout: 90m
   script:
     - |
