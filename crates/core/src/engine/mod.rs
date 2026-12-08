@@ -3025,6 +3025,23 @@ mod tests {
         engine.shutdown();
     }
 
+    // `remove` is processed by the supervisor thread; under a loaded
+    // host the wait for it to land is a wall-clock deadline, not an
+    // iteration count - a counted loop of short sleeps can exhaust its
+    // budget while the supervisor is starved of CPU (af3517: the pair
+    // below failed inside a full parallel suite on a loaded host while
+    // passing in 0.6s isolated). 60s is two orders of magnitude past
+    // the isolated cost; expiry still fails, with the elapsed evidence.
+    fn wait_until_task_gone(engine: &Engine, id: u64) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while engine.task(id).is_some() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "task {id} still present 60s after remove"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
     #[test]
     fn removing_an_unstarted_task_preserves_unclaimed_partial() {
         let dir = tempfile::tempdir().unwrap();
@@ -3041,13 +3058,7 @@ mod tests {
         std::fs::write(downloads.join("f.bin.udm.part"), b"partial").unwrap();
         // `remove` is processed by the supervisor; drive it via the channel.
         engine.remove(id, true).unwrap();
-        for _ in 0..100 {
-            if engine.task(id).is_none() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(engine.task(id).is_none());
+        wait_until_task_gone(&engine, id);
         assert!(downloads.join("f.bin.udm.part").exists());
         engine.shutdown();
     }
@@ -3074,13 +3085,7 @@ mod tests {
         drop(store);
         let engine = make_engine(dir.path());
         engine.remove(id, false).unwrap();
-        for _ in 0..100 {
-            if engine.task(id).is_none() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(engine.task(id).is_none());
+        wait_until_task_gone(&engine, id);
         assert!(!record.part_path().exists());
         engine.shutdown();
     }
