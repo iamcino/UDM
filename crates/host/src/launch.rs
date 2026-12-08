@@ -144,23 +144,26 @@ fn parse_addon_id(arg: &str) -> Option<String> {
 /// own browser's registration.
 pub fn registered_caller(data_root: &std::path::Path, inv: &BrowserInvocation) -> Option<String> {
     // Manifest resolution mirrors the GUI repair path: the canonical
-    // family file first, the legacy brand file second. Registration
-    // writes the family file (`host-manifest-chromium.json`, caller
-    // `chromium:<id>`) while a Chromium launch still claims the brand
-    // token `chrome` - reading only the brand file missed every fresh
-    // family registration, and the returned caller must carry the
-    // canonical family token the registration recorded. The Gecko
-    // side has no split: a Firefox launch's brand token already names
-    // its manifest file and its caller.
-    let (file_tokens, caller_token): (&[&str], &str) = match inv.browser {
-        "chrome" => (&["chromium", "chrome"], "chromium"),
-        _ => (&[inv.browser], inv.browser),
+    // family file first, the legacy brand file second, and the first
+    // existing file is authoritative. Registration writes the family
+    // file (`host-manifest-chromium.json` / `host-manifest-gecko.json`,
+    // caller `<family>:<id>`) while a launch still claims the brand
+    // token (`chrome` / `firefox`) - reading only the brand file missed
+    // every fresh family registration. The returned caller carries the
+    // token of the file that resolved: the canonical family token for
+    // a family resolution (and for Chromium also for the legacy file,
+    // whose registered caller the family rename superseded), the brand
+    // token for a legacy Firefox resolution.
+    let candidates: &[(&str, &str)] = match inv.browser {
+        "chrome" => &[("chromium", "chromium"), ("chrome", "chromium")],
+        "firefox" => &[("gecko", "gecko"), ("firefox", "firefox")],
+        _ => &[(inv.browser, inv.browser)],
     };
     let dir = usagi::integration::data_dir_for_root(data_root);
-    let manifest_path = file_tokens
+    let (manifest_path, caller_token) = candidates
         .iter()
-        .map(|t| dir.join(format!("host-manifest-{t}.json")))
-        .find(|p| p.exists())?;
+        .map(|(file, caller)| (dir.join(format!("host-manifest-{file}.json")), *caller))
+        .find(|(p, _)| p.exists())?;
     let text = std::fs::read_to_string(manifest_path).ok()?;
     let manifest: Value = serde_json::from_str(&text).ok()?;
     let key = if inv.browser == "chrome" {
@@ -399,6 +402,45 @@ mod tests {
         );
         assert_eq!(
             registered_caller(dir.path(), &inv("chrome", "legacy1")),
+            None
+        );
+    }
+
+    #[test]
+    fn family_manifest_resolves_gecko_launch_identity() {
+        // The gecko side of the same split: a fresh family registration
+        // writes only host-manifest-gecko.json; a firefox-brand launch
+        // must still resolve, under the canonical family caller token.
+        let dir = tempfile::tempdir().unwrap();
+        write_family_manifest(dir.path(), "gecko", "udm-integration@cino.pw");
+        assert_eq!(
+            registered_caller(dir.path(), &inv("firefox", "udm-integration@cino.pw")),
+            Some("gecko:udm-integration@cino.pw".to_string())
+        );
+        // An unregistered ID against the family file: refused.
+        assert_eq!(
+            registered_caller(dir.path(), &inv("firefox", "other@cino.pw")),
+            None
+        );
+    }
+
+    #[test]
+    fn gecko_family_manifest_wins_over_legacy_brand_file() {
+        // Both files present: the family file is authoritative, and a
+        // legacy-only resolution keeps the brand caller token.
+        let dir = tempfile::tempdir().unwrap();
+        write_manifest(dir.path(), "firefox", "legacy@cino.pw");
+        assert_eq!(
+            registered_caller(dir.path(), &inv("firefox", "legacy@cino.pw")),
+            Some("firefox:legacy@cino.pw".to_string())
+        );
+        write_family_manifest(dir.path(), "gecko", "udm-integration@cino.pw");
+        assert_eq!(
+            registered_caller(dir.path(), &inv("firefox", "udm-integration@cino.pw")),
+            Some("gecko:udm-integration@cino.pw".to_string())
+        );
+        assert_eq!(
+            registered_caller(dir.path(), &inv("firefox", "legacy@cino.pw")),
             None
         );
     }
