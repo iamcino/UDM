@@ -699,6 +699,27 @@ Section "Uninstall"
     Delete "$INSTDIR\BROWSER-MARKS-NOTICE.txt"
     RMDir /r "$INSTDIR\extension"
     Delete "$INSTDIR\update-pin.txt"
+    ; Runtime-written files in $INSTDIR (census D3, 2026-12-08): the
+    ; updater appends update-check.log on every check outcome and
+    ; writes the update-checks-enabled flag when checks are toggled
+    ; (crates/core/src/updater.rs CHECK_LOG_FILE / CHECKS_FLAG_FILE,
+    ; both joined onto the install base = this dir); an update swap
+    ; steps each binary aside to a <name>.old sibling that finalize
+    ; cleans on the next launch - a machine that never relaunches
+    ; still holds them at uninstall time. Each is deleted by name so
+    ; the plain RMDir below stays fail-loud for any future runtime
+    ; file. These deletes run before the self-delete handoff below,
+    ; so the detached helper inherits an already-emptied dir.
+    Delete "$INSTDIR\update-check.log"
+    Delete "$INSTDIR\update-checks-enabled"
+    Delete "$INSTDIR\${EXE}.old"
+    Delete "$INSTDIR\${CLIEXE}.old"
+    Delete "$INSTDIR\${HOSTEXE}.old"
+    ; Update staging dirs carry an unpredictable suffix
+    ; (updater.rs STAGING_DIR_PREFIX, update-staging-<name>) and can
+    ; survive an interrupted update; the wildcard sweep removes only
+    ; that prefix family.
+    RMDir /r "$INSTDIR\update-staging-*"
     Delete "$INSTDIR\uninstall.exe"
     ; On an in-place (_?=) run the Delete above cannot remove the
     ; running image, and neither can a Rename: this process holds its
