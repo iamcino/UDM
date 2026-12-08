@@ -1209,6 +1209,18 @@ fn open_popup(g: &Rc<Gui>) {
                 open_task_file(&g, id as u64, true);
             }
         });
+        let gw = Rc::downgrade(g);
+        pop.on_cancel_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                act_verb(&g, id as u64, TaskVerb::Cancel);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_file_row(move |id| {
+            if let Some(g) = gw.upgrade() {
+                open_task_file(&g, id as u64, false);
+            }
+        });
         pop.on_quit(|| {
             let _ = slint::quit_event_loop();
         });
@@ -1319,6 +1331,17 @@ pub(crate) fn popup_update_label(vi: bool, state: &PopupUpdate) -> (String, bool
 /// popup is open, inside the existing 150 ms poll - no separate timer,
 /// no extra engine queries beyond the totals the status bar already
 /// reads.
+/// Popup control labels follow the house terminology standard: the
+/// catalog decides the Vietnamese form (UI labels keep the canonical
+/// English form unless the catalog pins a translation, e.g. Open UDM).
+fn popup_label(vi: bool, key: &str) -> String {
+    if vi {
+        crate::i18n::vi(key).to_string()
+    } else {
+        key.to_string()
+    }
+}
+
 fn refresh_popup(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let vi = ui.get_language_index() == 1;
@@ -1339,28 +1362,14 @@ fn refresh_popup(g: &Rc<Gui>) {
     let (label, enabled) = popup_update_label(vi, &update);
     pop.set_update_label(SharedString::from(label));
     pop.set_update_enabled(enabled);
-    pop.set_quit_label(SharedString::from(if vi { "Thoát" } else { "Quit" }));
-    pop.set_pause_label(SharedString::from(if vi {
-        "Tạm dừng"
-    } else {
-        "Pause"
-    }));
-    pop.set_resume_label(SharedString::from(if vi {
-        "Tiếp tục"
-    } else {
-        "Resume"
-    }));
-    pop.set_folder_label(SharedString::from(if vi {
-        "Mở thư mục"
-    } else {
-        "Open folder"
-    }));
-    pop.set_open_label(SharedString::from(if vi { "Mở UDM" } else { "Open UDM" }));
-    pop.set_settings_label(SharedString::from(if vi {
-        "Cài đặt"
-    } else {
-        "Settings"
-    }));
+    pop.set_quit_label(SharedString::from(popup_label(vi, "Quit")));
+    pop.set_pause_label(SharedString::from(popup_label(vi, "Pause")));
+    pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
+    pop.set_cancel_label(SharedString::from(popup_label(vi, "Cancel")));
+    pop.set_file_label(SharedString::from(popup_label(vi, "Open file")));
+    pop.set_folder_label(SharedString::from(popup_label(vi, "Open folder")));
+    pop.set_open_label(SharedString::from(popup_label(vi, "Open UDM")));
+    pop.set_settings_label(SharedString::from(popup_label(vi, "Settings")));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -1375,6 +1384,12 @@ fn refresh_popup(g: &Rc<Gui>) {
     } else {
         String::new()
     }));
+    let visible = rows.len().min(5);
+    if visible == 0 {
+        pop.set_selected_index(0);
+    } else if pop.get_selected_index() >= visible as i32 {
+        pop.set_selected_index(visible as i32 - 1);
+    }
     set_popup_rows(pop, rows.into_iter().take(5).collect());
     place_popup(pop, g);
 }
@@ -1419,7 +1434,7 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
         pop.get_rows().row_count(),
         !pop.get_more_text().is_empty(),
     );
-    let (w, h) = crate::tray::physical_size((392.0, height), scale);
+    let (w, h) = crate::tray::physical_size((620.0, height), scale);
     let (w, h) = (
         w.min((right - left - 16).max(1)),
         h.min((bottom - top - 16).max(1)),
