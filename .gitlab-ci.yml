@@ -119,10 +119,15 @@ variables:
   rustc --version
   cargo --version
   if ($LASTEXITCODE -ne 0) { throw 'Cargo is not available' }
-  # AC1 (pipeline-speed): persistent per-project target dir OUTSIDE the
+  # AC1 (pipeline-speed): persistent per-SLOT target dir OUTSIDE the
   # checkout, beside the builds dir, so the shell executor's checkout
-  # clean cannot remove it and compiles stay warm across pipes.
-  $env:CARGO_TARGET_DIR = Join-Path (Split-Path $env:CI_BUILDS_DIR) "target-$env:CI_PROJECT_NAME"
+  # clean cannot remove it and compiles stay warm across pipes. Per-slot
+  # isolation (SUP2253): one dir shared by both runner slots reused the
+  # other slot's build-script output (SLINT_INCLUDE_GENERATED), so each
+  # concurrent slot gets its own dir via CI_CONCURRENT_ID (0 when empty).
+  $slot = $env:CI_CONCURRENT_ID
+  if ([string]::IsNullOrEmpty($slot)) { $slot = '0' }
+  $env:CARGO_TARGET_DIR = Join-Path (Split-Path $env:CI_BUILDS_DIR) "target-$env:CI_PROJECT_NAME-$slot"
   # AC1: sccache as RUSTC_WRAPPER with a per-runner local cache (20 GB
   # cap), installed once per runner at a machine-wide path beside the
   # toolchain (the winget per-user install is not visible to the
