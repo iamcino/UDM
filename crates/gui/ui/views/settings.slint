@@ -541,7 +541,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 10px;
                         Text {
                             horizontal-stretch: 1;
-                            text: I18n.tr("Connect a Chromium or Gecko browser so it can hand downloads to UDM. Registration writes per-user browser keys and nothing else; a connection starts only when a download is handed over.");
+                            text: I18n.tr("Connect a Chromium or Gecko browser to UDM. Per-user and portable registration writes HKCU. All-users registration requests administrator approval and writes HKLM.");
                             color: UdmState.text-faint;
                             font-size: 11px;
                             wrap: word-wrap;

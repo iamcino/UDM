@@ -63,7 +63,15 @@ pub fn classify(args: &[String]) -> Launch {
     let Some(first) = args.first() else {
         return Launch::Bridge(None);
     };
-    if first == "--register" || first == "--unregister" {
+    if matches!(
+        first.as_str(),
+        "--register"
+            | "--unregister"
+            | "--unregister-local"
+            | "--register-all"
+            | "--machine-register"
+            | "--machine-unregister"
+    ) {
         return Launch::Maintenance;
     }
     if let Some(id) = parse_chrome_origin(first) {
@@ -199,6 +207,14 @@ mod tests {
 
     #[test]
     fn maintenance_surface_routes_to_the_registry_cli() {
+        for command in [
+            "--register-all",
+            "--unregister-local",
+            "--machine-register",
+            "--machine-unregister",
+        ] {
+            assert_eq!(classify(&args_of(&[command])), Launch::Maintenance);
+        }
         assert_eq!(
             classify(&args_of(&["--register", "chrome", "abc"])),
             Launch::Maintenance
