@@ -6094,6 +6094,7 @@ dependencies = [
  "redb",
  "reqwest",
  "ring",
+ "roxmltree",
  "rustls",
  "rustls-native-certs",
  "serde",
