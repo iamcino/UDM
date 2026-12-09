@@ -67,6 +67,7 @@ pub fn classify(args: &[String]) -> Launch {
         first.as_str(),
         "--register"
             | "--unregister"
+            | "--unregister-local"
             | "--register-all"
             | "--machine-register"
             | "--machine-unregister"
@@ -206,6 +207,14 @@ mod tests {
 
     #[test]
     fn maintenance_surface_routes_to_the_registry_cli() {
+        for command in [
+            "--register-all",
+            "--unregister-local",
+            "--machine-register",
+            "--machine-unregister",
+        ] {
+            assert_eq!(classify(&args_of(&[command])), Launch::Maintenance);
+        }
         assert_eq!(
             classify(&args_of(&["--register", "chrome", "abc"])),
             Launch::Maintenance
