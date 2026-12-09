@@ -134,7 +134,7 @@ const PAYLOAD_EXES: [&str; 3] = ["UDM.exe", "UDM-cli.exe", "UDM-host.exe"];
 
 /// Bridge spelling: the shipped 0.4.0 updater pins these exact lowercase
 /// member names, so the 0.5.0 portable zip still carries them
-/// (packaging/windows/build.ps1). This updater accepts either spelling
+/// (packaging/windows/build.py). This updater accepts either spelling
 /// per item, but never both for the same item.
 const PAYLOAD_EXES_BRIDGE: [&str; 3] = ["udm.exe", "udm-cli.exe", "udm-host.exe"];
 

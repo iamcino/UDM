@@ -10,8 +10,8 @@ Verifies, with no network and no toolchain beyond Python 3:
      that release is byte-identical).
   2. The installer never carries its own pin: no literal pin appears
      in installer.nsi; the installer requires the build-time define
-     that build.ps1 passes, and writes it to update-pin.txt.
-  3. build.ps1 reads the pin from crates/core/src/updater.rs (the
+     that build.py passes, and writes it to update-pin.txt.
+  3. build.py reads the pin from crates/core/src/updater.rs (the
      single source of truth) and passes it to makensis; it never
      generates or fetches a pin.
   4. `udm-cli update pin` prints the compiled pin constant.
@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UPDATER = ROOT / "crates/core/src/updater.rs"
 INSTALLER = ROOT / "packaging/windows/installer.nsi"
-BUILD_PS1 = ROOT / "packaging/windows/build.ps1"
+BUILD_PY = ROOT / "packaging/windows/build.py"
 CLI_MAIN = ROOT / "crates/cli/src/main.rs"
 
 # DER SubjectPublicKeyInfo of the UDM code-signing certificate (EC
@@ -81,13 +81,13 @@ def main():
     if pin is not None:
         check(pin not in nsi, "installer.nsi carries no literal pin")
 
-    ps1 = read(BUILD_PS1)
+    build_py = read(BUILD_PY)
     check(
-        "crates\\core\\src\\updater.rs" in ps1 or "crates/core/src/updater.rs" in ps1,
-        "build.ps1 reads the pin from crates/core/src/updater.rs",
+        '"crates" / "core" / "src" / "updater.rs"' in build_py or "crates/core/src/updater.rs" in build_py,
+        "build.py reads the pin from crates/core/src/updater.rs",
     )
-    check("PINNED_SPKI_SHA256_HEX" in ps1, "build.ps1 extracts PINNED_SPKI_SHA256_HEX")
-    check("/DUDM_SPKI_PIN=" in ps1, "build.ps1 passes /DUDM_SPKI_PIN= to makensis")
+    check("PINNED_SPKI_SHA256_HEX" in build_py, "build.py extracts PINNED_SPKI_SHA256_HEX")
+    check("/DUDM_SPKI_PIN=" in build_py, "build.py passes /DUDM_SPKI_PIN= to makensis")
 
     cli = read(CLI_MAIN)
     check("UpdateCommand::Pin" in cli, "udm-cli wires the update pin subcommand")

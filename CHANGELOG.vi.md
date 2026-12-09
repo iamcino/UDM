@@ -4,6 +4,8 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 
 ## 0.6.1
 
+- Công cụ build và phát hành nay chạy bằng Python thay vì PowerShell;
+  ứng dụng đã cài và các lượt tải không thay đổi.
 - Sửa lỗi cửa sổ chính không kéo được bằng thanh tiêu đề và các
   nút thu nhỏ, phóng to, đóng không hoạt động. Khung cửa sổ nay
   được cài đúng ở mọi lần mở, kể cả khi khởi động thu nhỏ xuống

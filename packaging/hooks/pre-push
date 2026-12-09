@@ -3,5 +3,9 @@
 # directory with a local hooks path if you want pushes to run it.
 # This branch does not change git config.
 root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/packaging/cino-ui-drift-check.ps1"
+if command -v python >/dev/null 2>&1; then
+  python "$root/packaging/cino-ui-drift-check.py"
+else
+  py -3 "$root/packaging/cino-ui-drift-check.py"
+fi
 exit $?

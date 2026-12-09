@@ -29,7 +29,7 @@
 ;
 ; Build on Windows:  makensis packaging\windows\installer.nsi
 ; (expects ..\..\target\x86_64-pc-windows-msvc\release\UDM.exe, UDM-cli.exe and UDM-host.exe,
-;  or set QUIET_EXE_DIR / see build.ps1 which stages dist\ first)
+;  or set QUIET_EXE_DIR / see build.py which stages dist\ first)
 
 Unicode true
 !define APPNAME        "UDM"
@@ -42,13 +42,13 @@ Unicode true
 !define HOSTEXE        "UDM-host.exe"
 
 ; Update trust pin: the installer never generates or fetches a pin.
-; packaging/windows/build.ps1 reads the single source of truth
+; packaging/windows/build.py reads the single source of truth
 ; (crates/core/src/updater.rs, PINNED_SPKI_SHA256_HEX - the SPKI
 ; SHA-256 of the code-signing key) and passes it as /DUDM_SPKI_PIN=... .
 ; A direct makensis run without that define fails here on purpose; no
 ; literal pin lives in this file.
 !ifndef UDM_SPKI_PIN
-!error "UDM_SPKI_PIN is required: build via packaging/windows/build.ps1, which reads it from crates/core/src/updater.rs"
+!error "UDM_SPKI_PIN is required: build via packaging/windows/build.py, which reads it from crates/core/src/updater.rs"
 !endif
 
 Name "${APPNAME} ${VERSION}"
@@ -337,7 +337,7 @@ Section "UDM" SecMain
     File /oname=BROWSER-MARKS-NOTICE.txt "..\..\crates\gui\assets\glyphs\sources\BROWSER-MARKS-NOTICE.txt"
 
     ; Browser extension bundles (Settings > Browser points here): one
-    ; self-contained folder per browser, staged by build.ps1 into dist.
+    ; self-contained folder per browser, staged by build.py into dist.
     SetOutPath "$INSTDIR\extension\chrome"
     File /r "..\..\dist\extension\chrome\*.*"
     SetOutPath "$INSTDIR\extension\firefox"

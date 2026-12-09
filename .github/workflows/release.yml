@@ -5,7 +5,7 @@
 # UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD and never reaches other jobs.
 # Dispatched by hand for a v* tag that is already on main on both hosts.
 #
-# The tooling (tools/release-github-build.ps1, shared core tools/release-core.ps1) comes from
+# The tooling (tools/release-github-build.py, shared core tools/release-core.py) comes from
 # the dispatched ref; the release itself is built from the tag in a clean worktree. A real
 # release (dry_run false) is dispatched from the release tag itself (ref refs/tags/vX.Y.Z):
 # the release Environment's deployment policy accepts only v* tag refs, and the guard in
@@ -15,10 +15,10 @@
 # instead of a tag (nothing built from an untagged commit can be published).
 #
 # Mirror leg: after this workflow publishes, the manual GitLab `release` job on the v* tag
-# pipeline (.gitlab-ci.yml) runs tools/release-gitlab-mirror.ps1, which downloads this release,
+# pipeline (.gitlab-ci.yml) runs tools/release-gitlab-mirror.py, which downloads this release,
 # verifies it (SHA256SUMS, Sigstore bundle under this workflow's identity, sidecar, pinned
 # signatures) and republishes the same binaries on GitLab. Nothing is built or signed twice.
-# The old GitLab-to-GitHub mirror job (mirror-legacy, tools/release-github.ps1) is removed.
+# The old GitLab-to-GitHub mirror job (mirror-legacy, tools/release-github.py) is removed.
 
 name: Release
 
@@ -84,13 +84,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/udm-nsis-cache
-          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.ps1') }}
+          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.py') }}
       - name: Ensure NSIS (for the per-user installer)
         id: nsis
         shell: pwsh
-        run: ./tools/ensure-nsis.ps1 -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+        run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
       - name: Install cosign (pinned)
-        # cosign v3.1.6, pinned by SHA256 (same pin as .gitlab-ci.yml and tools/sign-sums.ps1).
+        # cosign v3.1.6, pinned by SHA256 (same pin as .gitlab-ci.yml and tools/sign-sums.py).
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -116,7 +116,9 @@ jobs:
           $pfx = Join-Path $env:RUNNER_TEMP "udm-$env:GITHUB_RUN_ID.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:UDM_SIGN_PFX_BASE64))
           try {
-            ./tools/release-github-build.ps1 -Ref $env:TAG -PfxPath $pfx -DryRun:($env:DRY_RUN -eq 'true')
+            $buildArgs = @('./tools/release-github-build.py', '-Ref', $env:TAG, '-PfxPath', $pfx)
+            if ($env:DRY_RUN -eq 'true') { $buildArgs += '-DryRun' }
+            python @buildArgs
           } finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
@@ -128,7 +130,7 @@ jobs:
         run: |
           # verify dist (sums, Sigstore bundle, sidecars, pinned thumbprint on the installer
           # and every exe in the zip), then create the release with the changelog notes
-          ./tools/release-github-build.ps1 -Publish -Tag $env:TAG
+          python ./tools/release-github-build.py -Publish -Tag $env:TAG
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.dry_run }}
         with:
