@@ -2,6 +2,26 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.6.1
+
+- Sửa lỗi cửa sổ chính không kéo được bằng thanh tiêu đề và các
+  nút thu nhỏ, phóng to, đóng không hoạt động. Khung cửa sổ nay
+  được cài đúng ở mọi lần mở, kể cả khi khởi động thu nhỏ xuống
+  khay hệ thống.
+- Sửa lỗi popup ở khay hệ thống hiển thị nền trong suốt, khó đọc.
+  Popup nay dùng bề mặt đặc theo giao diện ở cả hai chế độ tối và
+  sáng.
+- Popup ở khay hệ thống có thêm nút Update gọn, chỉ sáng khi có
+  bản cập nhật. Nhấn biểu tượng ở khay nay mở và đóng popup, và
+  popup có nút Hide để ẩn.
+- Sửa lỗi cài đặt cho mọi người dùng bị báo lỗi quyền, và nhãn
+  phạm vi cài đặt hiển thị sai chế độ. Đăng ký tiện ích trình
+  duyệt nay theo đúng phạm vi đã ghi lúc cài: phạm vi máy đăng ký
+  cho mọi người dùng qua đường nâng quyền, phạm vi riêng từng
+  người dùng đăng ký không cần nâng quyền.
+- Biểu tượng giao diện được làm mới theo bộ biểu tượng hiện hành
+  trên cửa sổ chính, popup và các hộp thoại.
+
 ## 0.6.0
 
 - Trình cài đặt nay cho chọn cài cho riêng tài khoản của bạn hoặc

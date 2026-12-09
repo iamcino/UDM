@@ -2,6 +2,26 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.6.1
+
+- Fixed the main window not responding to drags on its title strip
+  and its minimize, maximize, and close buttons not working. The
+  window frame now installs correctly on every launch, including
+  starts minimized to the tray.
+- Fixed the tray popup rendering with a transparent, unreadable
+  background. The popup now uses the solid themed surface in both
+  dark and light themes.
+- The tray popup gains a compact Update button that lights up only
+  when an update is available. Clicking the tray icon now toggles
+  the popup open and closed, and the popup has a Hide button.
+- Fixed installing for all users failing with a permission error,
+  and the install scope label showing the wrong mode. The browser
+  extension registration now follows the scope recorded at install
+  time: machine scope registers for all users through the elevated
+  path, per-user scope registers without elevation.
+- Interface icons refreshed to the current icon set across the
+  main window, popup, and dialogs.
+
 ## 0.6.0
 
 - The installer now offers a choice of installing for your user
