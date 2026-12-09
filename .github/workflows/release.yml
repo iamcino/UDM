@@ -7,9 +7,12 @@
 #
 # The tooling (tools/release-github-build.ps1, shared core tools/release-core.ps1) comes from
 # the dispatched ref; the release itself is built from the tag in a clean worktree. A real
-# release (dry_run false) must be dispatched from main. A dry run builds, signs and packages
-# without publishing and uploads dist/ as the run artifact; it also accepts a plain main
-# commit instead of a tag (nothing built from an untagged commit can be published).
+# release (dry_run false) is dispatched from the release tag itself (ref refs/tags/vX.Y.Z):
+# the release Environment's deployment policy accepts only v* tag refs, and the guard in
+# the first step requires the dispatched ref to be exactly the input tag, whose commit
+# must be an ancestor of main. A dry run builds, signs and packages without publishing
+# and uploads dist/ as the run artifact; it accepts a branch ref, and a plain main commit
+# instead of a tag (nothing built from an untagged commit can be published).
 #
 # Mirror leg: after this workflow publishes, the manual GitLab `release` job on the v* tag
 # pipeline (.gitlab-ci.yml) runs tools/release-gitlab-mirror.ps1, which downloads this release,
@@ -53,8 +56,18 @@ jobs:
       - name: Tag must be on main
         shell: pwsh
         run: |
-          if ($env:DRY_RUN -ne 'true' -and $env:GITHUB_REF -ne 'refs/heads/main') {
-            throw "a real release is dispatched from main, not $env:GITHUB_REF"
+          if ($env:DRY_RUN -ne 'true') {
+            # The release Environment deploys only v* tag refs, so a real
+            # release is dispatched from the tag itself; the dispatched ref
+            # must be exactly the input tag, and the ancestor check below
+            # proves that tag's commit is on main.
+            if ($env:TAG -notmatch '^v\d') {
+              throw "a real release tag must be a version tag (v*), not $env:TAG"
+            }
+            $expectedRef = "refs/tags/$env:TAG"
+            if ($env:GITHUB_REF -ne $expectedRef) {
+              throw "a real release is dispatched from its tag ref ($expectedRef), not $env:GITHUB_REF"
+            }
           }
           git fetch origin main
           $commit = git rev-parse --verify --quiet "$env:TAG^{commit}"
