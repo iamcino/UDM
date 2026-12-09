@@ -20,6 +20,9 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - Fixed downloads silently falling back to a slower connection
   after a server advertised a new HTTP/3 endpoint mid-session.
   Downloads now stay on the live HTTP/3 connection.
+- Fixed upgrading from 0.5.3 losing your settings: a renamed
+  settings field made 0.6.0 reject the settings stored by 0.5.3
+  as corrupt. Settings you already have now carry over as-is.
 
 ## 0.5.3
 
