@@ -47,17 +47,19 @@
 //! | [`integration_pipe`] | Framing, pairing and Windows per-user named-pipe transport. |
 //! | [`integration_wire`] | The single wire v1/v2 parser shared by every integration transport. |
 //! | [`request_context`] | Captured browser request context (filtered, DPAPI-sealed at rest). |
+//! | [`media`] | HLS/DASH manifest parsing, original-object transfer planning and plain encryption/DRM refusal. |
 //! | [`paths`] | Data and default download location discovery, including legacy fallbacks. |
 //! | [`updater`] | Update check via version.json on both hosts, per-file SHA-256 sidecar + Authenticode SPKI gate, rename swap. |
 //! | [`error`] | Shared errors. |
 //! | [`util`] | Filename, path, byte-count and duration helpers. |
 //!
 //! Internal durability and finalization modules enforce file-sync ordering
-//! and reconcile rename/database boundaries. Timed scheduling, a global
-//! speed limit, torrents and media resolving are not implemented here.
-//! Updates are implemented in [`updater`]. N2 dual-stack (IPv4/IPv6
-//! selection) and N3 multi-family transfers remain measurement-gated and
-//! are not built.
+//! and reconcile rename/database boundaries. Timed scheduling, torrents and
+//! automatic media muxing are not implemented here. [`media`] contains the
+//! native manifest/parser core; media capture UI and product UI are
+//! outside this engine crate. Updates are implemented in [`updater`]. N2 dual-stack
+//! (IPv4/IPv6 selection) and N3 multi-family transfers remain
+//! measurement-gated and are not built.
 
 pub mod artifact;
 pub(crate) mod artifact_probe;
@@ -72,13 +74,14 @@ pub(crate) mod durability;
 pub mod engine;
 pub mod error;
 pub(crate) mod finalize;
+pub mod hash;
 pub mod integration;
 pub mod integration_pipe;
 pub mod integration_wire;
-pub mod hash;
+pub mod media;
 pub mod net;
-pub mod request_context;
 pub mod paths;
+pub mod request_context;
 pub mod store;
 pub mod updater;
 pub mod util;

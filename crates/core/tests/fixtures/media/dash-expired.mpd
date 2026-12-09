@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT4S">
+  <Period>
+    <BaseURL>https://cdn.example/video/</BaseURL>
+    <AdaptationSet contentType="video" mimeType="video/mp4">
+      <Representation id="vexpired" bandwidth="1000" codecs="avc1.4d401f">
+        <SegmentTemplate timescale="1" duration="4" startNumber="1" media="seg-$Number$.m4s?expires=1700000000&amp;token=secret-token" />
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>
