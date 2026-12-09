@@ -22,6 +22,11 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
   duyệt nay theo đúng phạm vi đã ghi lúc cài: phạm vi máy đăng ký
   cho mọi người dùng qua đường nâng quyền, phạm vi riêng từng
   người dùng đăng ký không cần nâng quyền.
+- Trình cài đặt nay đóng bản đang chạy một cách êm ái trước khi
+  nâng cấp; nếu không thay được file chương trình đang bị khóa, trình
+  cài đặt dừng lại và báo lỗi rõ ràng, giữ nguyên bản cũ - thay vì
+  lặng lẽ bỏ qua file bị khóa trong khi sổ đăng ký đã lật sang bản
+  mới.
 - Biểu tượng giao diện được làm mới theo bộ biểu tượng hiện hành
   trên cửa sổ chính, popup và các hộp thoại.
 
