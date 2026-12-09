@@ -1372,10 +1372,12 @@ fn toggle_popup(g: &Rc<Gui>) {
     }
 }
 
-/// Unit 2: a tray-icon click toggles the popover. Clicking the icon while
-/// it is open closes it; clicking it again reopens. The focus-loss path
-/// below must not steal the closing click (see
-/// `tray::click_is_tray_activation`).
+/// Unit 2 (Cino 22:23): a tray-icon RIGHT click toggles the popover -
+/// the only click this handler serves. Clicking the icon while it is
+/// open closes it; clicking it again reopens. The focus-loss path below
+/// must not steal the closing click (see
+/// `tray::click_is_tray_activation`). A LEFT click never reaches here:
+/// it maps to `TrayAction::Show` and opens/focuses the main window.
 fn tray_click_popup(g: &Rc<Gui>, anchor: crate::tray::ClickAnchor) {
     if *g.popup_open.borrow() {
         close_popup(g);
@@ -6380,8 +6382,11 @@ mod a1_render_tests {
     }
 
     #[test]
-    fn tray_click_toggles_the_popover_both_directions_and_hide_closes_it() {
-        // Unit 2 AC5 at the seam: the same handler the tray event drives.
+    fn tray_right_click_toggles_the_popover_both_directions_and_hide_closes_it() {
+        // Unit 2 AC5 at the seam (Cino 22:23): the same handler the tray
+        // RIGHT-click event drives. Left click maps to TrayAction::Show
+        // (see tray::button_releases_map_to_show_and_popup_with_exact_anchor)
+        // and never reaches this handler.
         let f = fixture();
         let g = &f.g;
         let anchor = crate::tray::ClickAnchor {
@@ -6390,11 +6395,11 @@ mod a1_render_tests {
         };
         assert!(!*g.popup_open.borrow());
         tray_click_popup(g, anchor);
-        assert!(*g.popup_open.borrow(), "first tray click opens");
+        assert!(*g.popup_open.borrow(), "first right click opens");
         tray_click_popup(g, anchor);
-        assert!(!*g.popup_open.borrow(), "second tray click closes");
+        assert!(!*g.popup_open.borrow(), "second right click closes");
         tray_click_popup(g, anchor);
-        assert!(*g.popup_open.borrow(), "third tray click reopens");
+        assert!(*g.popup_open.borrow(), "third right click reopens");
         {
             let borrowed = g.popup.borrow();
             borrowed.as_ref().unwrap().invoke_hide_clicked();

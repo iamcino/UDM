@@ -1,4 +1,5 @@
-//! Windows tray integration. Both button releases open the Slint popover
+//! Windows tray integration. A left-button release shows the main window
+//! (restore/focus); a right-button release toggles the Slint popover
 //! using the event's physical click point and icon rect. Events are drained
 //! non-blockingly by the existing GUI poll; no worker or second runtime.
 //! The icon and update badge retain their lifetime and failure behavior.
@@ -265,8 +266,15 @@ pub fn build_tray_rgba(target_px: u32, badge: bool) -> Option<(Vec<u8>, u32, u32
 pub fn action_for_icon_event(event: &tray_icon::TrayIconEvent) -> Option<TrayAction> {
     use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
     match event {
+        // Cino 22:23: left click opens/focuses the main window, right
+        // click toggles the popup. Button-downs stay unmapped.
         TrayIconEvent::Click {
-            button: MouseButton::Left | MouseButton::Right,
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } => Some(TrayAction::Show),
+        TrayIconEvent::Click {
+            button: MouseButton::Right,
             button_state: MouseButtonState::Up,
             position,
             rect,
@@ -290,6 +298,8 @@ pub fn action_for_icon_event(event: &tray_icon::TrayIconEvent) -> Option<TrayAct
 
 /// Pair the release following a native left double-click across poll ticks.
 /// A new left-down cancels the pair, and right clicks remain independent.
+/// Both the double-click and a single left release map to Show; the paired
+/// release is still suppressed so one gesture shows the window once.
 #[cfg(windows)]
 #[derive(Default)]
 pub struct IconEventMapper {
@@ -1104,8 +1114,10 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn both_button_releases_preserve_exact_anchor_and_down_is_ignored() {
+    fn button_releases_map_to_show_and_popup_with_exact_anchor() {
         use tray_icon::{dpi, MouseButton, MouseButtonState, Rect, TrayIconEvent, TrayIconId};
+        // Cino 22:23: left release shows the main window, right release
+        // toggles the popup. Downs stay unmapped on both buttons.
         for button in [MouseButton::Left, MouseButton::Right] {
             for state in [MouseButtonState::Up, MouseButtonState::Down] {
                 let event = TrayIconEvent::Click {
@@ -1118,13 +1130,15 @@ mod tests {
                     button,
                     button_state: state,
                 };
-                let expected = if state == MouseButtonState::Up {
-                    Some(TrayAction::ClickPopup(ClickAnchor {
-                        point: (-123, 1050),
-                        icon: (-140, 1040, -116, 1080),
-                    }))
-                } else {
-                    None
+                let expected = match (button, state) {
+                    (MouseButton::Left, MouseButtonState::Up) => Some(TrayAction::Show),
+                    (MouseButton::Right, MouseButtonState::Up) => {
+                        Some(TrayAction::ClickPopup(ClickAnchor {
+                            point: (-123, 1050),
+                            icon: (-140, 1040, -116, 1080),
+                        }))
+                    }
+                    _ => None,
                 };
                 assert_eq!(super::action_for_icon_event(&event), expected);
             }
@@ -1174,10 +1188,10 @@ mod paired_release_tests {
             }
         }
         assert!(main && !popup);
-        assert!(matches!(
+        assert_eq!(
             mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
-            Some(TrayAction::ClickPopup(_))
-        ));
+            Some(TrayAction::Show)
+        );
     }
     #[test]
     fn right_click_and_new_left_click_are_not_swallowed() {
@@ -1191,10 +1205,12 @@ mod paired_release_tests {
             mapper.map(&click(MouseButton::Left, MouseButtonState::Down)),
             None
         );
-        assert!(matches!(
+        // Cino 22:23: a fresh left release shows the main window; only
+        // the right release toggles the popup.
+        assert_eq!(
             mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
-            Some(TrayAction::ClickPopup(_))
-        ));
+            Some(TrayAction::Show)
+        );
     }
 
     #[test]

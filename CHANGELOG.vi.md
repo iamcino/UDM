@@ -14,8 +14,9 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
   Popup nay dùng bề mặt đặc theo giao diện ở cả hai chế độ tối và
   sáng.
 - Popup ở khay hệ thống có thêm nút Update gọn, chỉ sáng khi có
-  bản cập nhật. Nhấn biểu tượng ở khay nay mở và đóng popup, và
-  popup có nút Hide để ẩn.
+  bản cập nhật. Nhấn chuột phải vào biểu tượng ở khay nay mở và
+  đóng popup, và popup có nút Hide để ẩn; nhấn chuột trái mở
+  cửa sổ chính.
 - Sửa lỗi cài đặt cho mọi người dùng bị báo lỗi quyền, và nhãn
   phạm vi cài đặt hiển thị sai chế độ. Đăng ký tiện ích trình
   duyệt nay theo đúng phạm vi đã ghi lúc cài: phạm vi máy đăng ký

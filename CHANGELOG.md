@@ -14,8 +14,9 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
   background. The popup now uses the solid themed surface in both
   dark and light themes.
 - The tray popup gains a compact Update button that lights up only
-  when an update is available. Clicking the tray icon now toggles
-  the popup open and closed, and the popup has a Hide button.
+  when an update is available. Right-clicking the tray icon toggles
+  the popup open and closed, and the popup has a Hide button;
+  left-clicking the tray icon opens the main window.
 - Fixed installing for all users failing with a permission error,
   and the install scope label showing the wrong mode. The browser
   extension registration now follows the scope recorded at install
