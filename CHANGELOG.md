@@ -22,6 +22,11 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
   extension registration now follows the scope recorded at install
   time: machine scope registers for all users through the elevated
   path, per-user scope registers without elevation.
+- The installer now closes the running instance gracefully before
+  upgrading; if the program file cannot be replaced because it is
+  locked, setup aborts with a clear error and leaves the previous
+  version intact, instead of silently skipping the locked file while
+  the version record flips to the new release.
 - Interface icons refreshed to the current icon set across the
   main window, popup, and dialogs.
 
