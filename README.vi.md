@@ -53,6 +53,18 @@ cửa sổ nhỏ; chọn **Thoát** ở đó để thoát hẳn. Nếu Windows h
 | 🔒 **Riêng tư, theo từng người dùng** | Không phân tích, quảng cáo hay báo lỗi từ xa. Kiểm tra cập nhật mặc định bật, chạy lúc khởi động và mỗi 6 giờ; việc áp dụng bản cập nhật luôn là thao tác Áp dụng rõ ràng của bạn. Không dịch vụ, không quyền quản trị; cài đặt và lịch sử nằm trong thư mục của bạn. |
 | 🪶 **Nhẹ và gốc** | Một ứng dụng Rust với giao diện [Slint](https://slint.dev), kèm công cụ dòng lệnh dùng chung engine. |
 
+## Ảnh chụp màn hình
+
+Cửa sổ chính với giao diện tối và sáng:
+
+![Cửa sổ chính, giao diện tối](docs/screenshots/main-dark.png)
+
+![Cửa sổ chính, giao diện sáng](docs/screenshots/main-light.png)
+
+Trọn bộ - hộp thoại Thêm lượt tải, popup khay hệ thống khi đang tải và
+popup khay hệ thống khi tạm dừng, mỗi loại ở cả hai giao diện - nằm
+trong [docs/screenshots](docs/screenshots/).
+
 ## Tính năng
 
 ### Usagi: engine tải

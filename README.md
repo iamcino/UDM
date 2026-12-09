@@ -53,6 +53,18 @@ shows a warning, see [Windows warnings](#windows-and-antivirus-warnings).
 | 🔒 **Private and per-user** | No analytics, ads or crash reporting. Update checks are on by default and run at startup and every 6 hours; applying an update is always your explicit Apply. No services and no administrator rights; settings and history stay in your user folder. |
 | 🪶 **Light and native** | One Rust app with a [Slint](https://slint.dev) interface, plus a command-line tool on the same engine. |
 
+## Screenshots
+
+The main window in dark and light themes:
+
+![Main window, dark theme](docs/screenshots/main-dark.png)
+
+![Main window, light theme](docs/screenshots/main-light.png)
+
+The full set - the Add Download dialog, the tray popup with an active
+download and the tray popup with a paused download, each in both
+themes - lives in [docs/screenshots](docs/screenshots/).
+
 ## Features
 
 ### Usagi: the download engine
