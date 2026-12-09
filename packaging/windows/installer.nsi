@@ -355,6 +355,15 @@ Section "UDM" SecMain
     FileWrite $0 "signing_key_pin_spki_sha256=${UDM_SPKI_PIN}$\r$\n"
     FileClose $0
 
+    ; Durable per-copy scope. Data remains in each user's own profile.
+    ClearErrors
+    FileOpen $0 "$INSTDIR\UDM.install-scope" w
+    FileWrite $0 "$InstallScope$\r$\n"
+    FileClose $0
+    ${If} ${Errors}
+        Abort "Cannot record installation scope."
+    ${EndIf}
+
     ; Per-user start menu + desktop shortcut (user profile, not all users).
     CreateDirectory "$SMPROGRAMS\${APPNAME}"
     CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
@@ -699,6 +708,10 @@ Section "Uninstall"
     Delete "$INSTDIR\BROWSER-MARKS-NOTICE.txt"
     RMDir /r "$INSTDIR\extension"
     Delete "$INSTDIR\update-pin.txt"
+    Delete "$INSTDIR\UDM.install-scope"
+    Delete "$INSTDIR\integration\host-manifest-chromium.json"
+    Delete "$INSTDIR\integration\host-manifest-gecko.json"
+    RMDir "$INSTDIR\integration"
     ; Runtime-written files in $INSTDIR (census D3, 2026-12-08): the
     ; updater appends update-check.log on every check outcome and
     ; writes the update-checks-enabled flag when checks are toggled

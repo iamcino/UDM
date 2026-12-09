@@ -40,7 +40,7 @@
 //! recovery limits.
 
 mod launch;
-mod reg;
+use udm_host::reg;
 
 use launch::{classify, BrowserInvocation, Launch};
 use serde_json::{json, Value};

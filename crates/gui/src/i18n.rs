@@ -192,6 +192,7 @@ pub fn vi(key: &str) -> &str {
         "active" => "Active",
         "queued" => "đang chờ",
         "per-user install" => "cài đặt cá nhân",
+        "Installed for all Windows accounts" => "Đã cài đặt cho mọi tài khoản Windows",
         "Installed for this Windows account" => "Đã Install cho tài khoản Windows này",
         "Runs without installation" => "Chạy không cần Install",
         "portable mode" => "chế độ portable",

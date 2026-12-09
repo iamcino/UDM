@@ -2239,10 +2239,10 @@ fn refresh(g: &Rc<Gui>) {
         failed_count: totals.failed as i32,
         speed_text: SharedString::from(util::human_speed(totals.active_speed)),
         db_text: prev_status.db_text,
-        mode_text: SharedString::from(if paths.portable {
-            "Runs without installation"
-        } else {
-            "Installed for this Windows account"
+        mode_text: SharedString::from(match udm_host::scope::discover(paths) {
+            udm_host::reg::InstallScope::Portable => "Runs without installation",
+            udm_host::reg::InstallScope::Machine => "Installed for all Windows accounts",
+            udm_host::reg::InstallScope::User => "Installed for this Windows account",
         }),
         data_dir_text: SharedString::from(util::display_path(&paths.root)),
         disk_text: prev_status.disk_text,

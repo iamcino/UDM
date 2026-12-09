@@ -4,6 +4,9 @@
 //! call this library. `UDM` and `UDM-cli` can call [`installed_zone`] later,
 //! when a schedule is saved.
 
+mod elevation;
+pub mod reg;
+pub mod scope;
 mod zone;
 
 pub use zone::{installed_zone, InstalledZone, ZoneCapture, ZoneError};

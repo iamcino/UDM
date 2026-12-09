@@ -208,6 +208,7 @@ pub enum Hive {
 pub enum InstallScope {
     Machine,
     User,
+    Portable,
 }
 
 impl InstallScope {
@@ -215,7 +216,7 @@ impl InstallScope {
     pub fn hive(self) -> Hive {
         match self {
             InstallScope::Machine => Hive::LocalMachine,
-            InstallScope::User => Hive::CurrentUser,
+            InstallScope::User | InstallScope::Portable => Hive::CurrentUser,
         }
     }
 }
@@ -350,11 +351,87 @@ fn sidecar_path() -> std::io::Result<std::path::PathBuf> {
     Ok(exe.with_file_name("udm-host.caller"))
 }
 
+/// IDs cross the elevation command line as single ASCII tokens. Reject shell
+/// metacharacters, control bytes and argument delimiters before requesting it.
+pub fn valid_extension_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 256
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"@._-{}".contains(&b))
+}
+
+fn machine_operation(browser: &str, id: Option<&str>) -> i32 {
+    match machine_operation_result(browser, id) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("UDM-host: {e}");
+            1
+        }
+    }
+}
+
+fn machine_operation_result(browser: &str, id: Option<&str>) -> std::io::Result<()> {
+    // This runs before creating a directory or opening a write-capable key.
+    // A direct unelevated helper invocation is a refusal, not another runas.
+    crate::elevation::authorize_write(Hive::LocalMachine)?;
+    if id.is_some_and(|id| !valid_extension_id(id)) {
+        return Err(std::io::Error::other("invalid extension ID"));
+    }
+    let spec = family_describe(browser, id.unwrap_or("x"))
+        .ok_or_else(|| std::io::Error::other("unsupported browser family"))?;
+    let exe = std::env::current_exe()?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| std::io::Error::other("host directory missing"))?
+        .join("integration");
+    let manifest = dir.join(format!("host-manifest-{}.json", spec.family));
+    if let Some(id) = id {
+        std::fs::create_dir_all(&dir)?;
+        let text =
+            serde_json::to_vec_pretty(&manifest_json_family(&spec, id, &exe.to_string_lossy()))?;
+        std::fs::write(&manifest, text)?;
+        platform::set_host_keys(&spec, &manifest.to_string_lossy(), Hive::LocalMachine)?;
+    } else {
+        platform::delete_host_keys(&spec, Hive::LocalMachine)?;
+    }
+    platform::delete_legacy_host_keys(&spec, Hive::LocalMachine)?;
+    if let Some(legacy) = legacy_family_describe(browser, id.unwrap_or("x")) {
+        platform::delete_host_keys(&legacy, Hive::LocalMachine)?;
+    }
+    Ok(())
+}
+
+/// Read status in the same hive that registration uses. Never opens for write.
+pub fn registration_present(paths: &Paths, browser: &str) -> bool {
+    let Some(spec) = family_describe(browser, "x") else {
+        return false;
+    };
+    #[cfg(windows)]
+    return platform::VIEW_FLAGS.iter().any(|&view| {
+        platform::read_key_default_value(
+            &spec.registry_keys[0],
+            view,
+            crate::scope::discover(paths).hive(),
+        )
+        .is_ok_and(|path| !path.is_empty() && std::path::Path::new(&path).is_file())
+    });
+    #[cfg(not(windows))]
+    {
+        let _ = (paths, spec);
+        false
+    }
+}
+
 pub fn run(args: &[String]) -> i32 {
     match args.first().map(String::as_str) {
         Some("--register") if args.len() == 3 => register(&args[1], &args[2]),
         Some("--unregister") if args.len() == 2 => unregister(&args[1]),
         Some("--register-all") if args.len() == 1 => register_all(),
+        Some("--machine-register") if args.len() == 3 => {
+            machine_operation(&args[1], Some(&args[2]))
+        }
+        Some("--machine-unregister") if args.len() == 2 => machine_operation(&args[1], None),
         _ => {
             eprintln!("usage: UDM-host --register <chromium|gecko|chrome|firefox> <extension-id>");
             eprintln!("       UDM-host --unregister <chromium|gecko|chrome|firefox>");
@@ -382,7 +459,7 @@ fn register_all() -> i32 {
             return 1;
         }
     };
-    let scope = platform::install_scope();
+    let scope = crate::scope::discover(&paths);
     let plan = plan_registrations(&read_callers(&paths), scope);
     if plan.is_empty() {
         println!("register-all: no recorded callers, nothing to register");
@@ -402,7 +479,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         eprintln!("UDM-host: unsupported browser '{browser}' (chromium, gecko, chrome or firefox)");
         return 2;
     };
-    if ext_id.is_empty() || ext_id.contains(['/', '\\', ' ', '"']) {
+    if !valid_extension_id(ext_id) {
         eprintln!("UDM-host: extension id looks invalid");
         return 2;
     }
@@ -434,28 +511,46 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         eprintln!("UDM-host: cannot write the manifest: {e}");
         return 1;
     }
-    let scope = platform::install_scope();
-    if let Err(e) = platform::set_host_keys(&spec, &manifest_path.to_string_lossy(), scope.hive()) {
-        eprintln!("UDM-host: registry write failed: {e}");
+    let scope = crate::scope::discover(&paths);
+    let result = if scope == InstallScope::Machine {
+        if crate::elevation::is_elevated() {
+            machine_operation_result(browser, Some(ext_id))
+        } else {
+            crate::elevation::request(
+                &format!("--machine-register {} {}", spec.family, ext_id),
+                scope,
+            )
+        }
+    } else {
+        platform::set_host_keys(&spec, &manifest_path.to_string_lossy(), scope.hive())
+    };
+    if let Err(e) = result {
+        eprintln!("UDM-host: registration failed: {e}");
         return 1;
     }
     // M2: the same pass removes the legacy (pre-rename) host keys,
     // so a browser never sees two UDM hosts. Best-effort: the write
     // above already succeeded, and the legacy keys are inert without
     // a registration pointing at them.
-    if let Some(legacy) = legacy_family_describe(browser, ext_id) {
-        let _ = platform::delete_host_keys(&legacy, scope.hive());
+    if scope != InstallScope::Machine {
+        if let Some(legacy) = legacy_family_describe(browser, ext_id) {
+            let _ = platform::delete_host_keys(&legacy, scope.hive());
+        }
     }
-    match sidecar_path() {
-        Ok(sidecar) => {
-            if let Err(e) = std::fs::write(&sidecar, format!("{}\n", spec.caller)) {
-                eprintln!("UDM-host: cannot write the caller sidecar: {e}");
+    // Program Files is read-only to the original caller. The browser launch
+    // validates its per-family manifest, never this legacy bare-launch file.
+    if scope != InstallScope::Machine {
+        match sidecar_path() {
+            Ok(sidecar) => {
+                if let Err(e) = std::fs::write(&sidecar, format!("{}\n", spec.caller)) {
+                    eprintln!("UDM-host: cannot write the caller sidecar: {e}");
+                    return 1;
+                }
+            }
+            Err(e) => {
+                eprintln!("UDM-host: cannot locate the sidecar path: {e}");
                 return 1;
             }
-        }
-        Err(e) => {
-            eprintln!("UDM-host: cannot locate the sidecar path: {e}");
-            return 1;
         }
     }
     let mut callers = read_callers(&paths);
@@ -490,17 +585,35 @@ fn unregister(browser: &str) -> i32 {
     // delete succeeds under an admin-capable token and stripped the
     // HKLM legacy keys during plain per-user uninstalls (Unit 3 rig
     // TC16-UNCHECKED / TC16-SILENT, 2026-12-08).
-    let scope = platform::install_scope();
-    if let Err(e) = platform::delete_host_keys(&spec, scope.hive()) {
+    let paths = match Paths::discover() {
+        Ok(paths) => paths,
+        Err(e) => {
+            eprintln!("UDM-host: cannot locate the data directory: {e}");
+            return 1;
+        }
+    };
+    let scope = crate::scope::discover(&paths);
+    let result = if scope == InstallScope::Machine {
+        if crate::elevation::is_elevated() {
+            machine_operation_result(browser, None)
+        } else {
+            crate::elevation::request(&format!("--machine-unregister {}", spec.family), scope)
+        }
+    } else {
+        platform::delete_host_keys(&spec, scope.hive())
+    };
+    if let Err(e) = result {
         eprintln!("UDM-host: registry delete failed: {e}");
         return 1;
     }
-    let _ = platform::delete_legacy_host_keys(&spec, scope.hive());
-    // M2: unregistration removes the legacy (pre-rename) key set
-    // too - same roots, legacy leaf (see legacy_family_describe) -
-    // deleted in the resolved scope's hive, like the deletes above.
-    if let Some(legacy) = legacy_family_describe(browser, "x") {
-        let _ = platform::delete_host_keys(&legacy, scope.hive());
+    if scope != InstallScope::Machine {
+        let _ = platform::delete_legacy_host_keys(&spec, scope.hive());
+        // M2: unregistration removes the legacy (pre-rename) key set
+        // too - same roots, legacy leaf (see legacy_family_describe) -
+        // deleted in the resolved scope's hive, like the deletes above.
+        if let Some(legacy) = legacy_family_describe(browser, "x") {
+            let _ = platform::delete_host_keys(&legacy, scope.hive());
+        }
     }
     if let Ok(paths) = Paths::discover() {
         let prefix = format!("{}:", spec.family);
@@ -510,16 +623,18 @@ fn unregister(browser: &str) -> i32 {
             .collect();
         let _ = write_callers(&paths, &callers);
     }
-    if let Ok(sidecar) = sidecar_path() {
-        if let Ok(text) = std::fs::read_to_string(&sidecar) {
-            let head = text.trim_start();
-            let names_family = head.starts_with(&format!("{}:", spec.family))
-                || spec
-                    .aliases
-                    .iter()
-                    .any(|a| head.starts_with(&format!("{a}:")));
-            if names_family {
-                let _ = std::fs::remove_file(&sidecar);
+    if scope != InstallScope::Machine {
+        if let Ok(sidecar) = sidecar_path() {
+            if let Ok(text) = std::fs::read_to_string(&sidecar) {
+                let head = text.trim_start();
+                let names_family = head.starts_with(&format!("{}:", spec.family))
+                    || spec
+                        .aliases
+                        .iter()
+                        .any(|a| head.starts_with(&format!("{a}:")));
+                if names_family {
+                    let _ = std::fs::remove_file(&sidecar);
+                }
             }
         }
     }
@@ -528,8 +643,8 @@ fn unregister(browser: &str) -> i32 {
 }
 
 #[cfg(windows)]
-mod platform {
-    use super::{resolve_scope, FamilySpec, Hive, InstallScope, SCOPE_VALUE_NAME, UNINSTALL_KEY};
+pub(crate) mod platform {
+    use super::{FamilySpec, Hive};
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegOpenKeyExW, RegQueryValueExW,
         RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY,
@@ -566,6 +681,7 @@ mod platform {
         view: u32,
         hive: Hive,
     ) -> std::io::Result<()> {
+        crate::elevation::authorize_write(hive)?;
         unsafe {
             let key = to_wide(key_path);
             let mut hkey: HKEY = 0;
@@ -632,6 +748,7 @@ mod platform {
 
     /// Delete one key tree in one view. An absent key is success.
     pub fn delete_key_tree(key_path: &str, view: u32, hive: Hive) -> std::io::Result<()> {
+        crate::elevation::authorize_write(hive)?;
         unsafe {
             let Some(split) = key_path.rfind('\\') else {
                 return Err(std::io::Error::other("key path has no parent"));
@@ -704,26 +821,6 @@ mod platform {
         }
     }
 
-    /// The scope marker in one hive, trying each registry view in
-    /// turn (the installer writes it with the 64-bit registry view;
-    /// the 32-bit probe keeps a WOW6432Node-written marker readable).
-    fn read_scope_marker(hive: Hive) -> Option<String> {
-        for view in VIEW_FLAGS {
-            if let Ok(Some(v)) = read_named_value(UNINSTALL_KEY, SCOPE_VALUE_NAME, view, hive) {
-                return Some(v);
-            }
-        }
-        None
-    }
-
-    /// Resolve the install scope from the installer's marker.
-    pub fn install_scope() -> InstallScope {
-        resolve_scope(
-            read_scope_marker(Hive::LocalMachine).as_deref(),
-            read_scope_marker(Hive::CurrentUser).as_deref(),
-        )
-    }
-
     /// Write every key of the family in both views of one hive, each
     /// verified by read-back in the same view.
     pub fn set_host_keys(
@@ -773,12 +870,8 @@ mod platform {
 }
 
 #[cfg(not(windows))]
-mod platform {
-    use super::{FamilySpec, Hive, InstallScope};
-
-    pub fn install_scope() -> InstallScope {
-        InstallScope::User
-    }
+pub(crate) mod platform {
+    use super::{FamilySpec, Hive};
 
     pub fn set_host_keys(
         _spec: &FamilySpec,
@@ -1057,6 +1150,34 @@ mod tests {
     fn scope_maps_to_its_hive() {
         assert_eq!(InstallScope::Machine.hive(), Hive::LocalMachine);
         assert_eq!(InstallScope::User.hive(), Hive::CurrentUser);
+        assert_eq!(InstallScope::Portable.hive(), Hive::CurrentUser);
+    }
+
+    #[test]
+    fn elevation_ids_are_single_safe_tokens() {
+        assert!(valid_extension_id("hemfeeakmjofmpkbjfpdimmabgjohncm"));
+        assert!(valid_extension_id("udm-integration@cino.pw"));
+        for bad in ["", "x y", "x\ty", "x\ny", "x\"y", "x\\y", "x/y", "x&y"] {
+            assert!(!valid_extension_id(bad), "{bad:?}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unelevated_machine_set_and_delete_refuse_before_registry_open() {
+        if crate::elevation::is_elevated() {
+            return;
+        }
+        let key = format!(r"Software\UDM-scope-refusal-{}", std::process::id());
+        for view in platform::VIEW_FLAGS {
+            let set =
+                platform::set_key_default_value(&key, "never-written", view, Hive::LocalMachine)
+                    .unwrap_err();
+            assert_eq!(set.kind(), std::io::ErrorKind::PermissionDenied);
+            assert!(set.to_string().contains("refused before registry write"));
+            let delete = platform::delete_key_tree(&key, view, Hive::LocalMachine).unwrap_err();
+            assert_eq!(delete.kind(), std::io::ErrorKind::PermissionDenied);
+        }
     }
 
     #[test]

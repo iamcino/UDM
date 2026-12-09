@@ -63,7 +63,14 @@ pub fn classify(args: &[String]) -> Launch {
     let Some(first) = args.first() else {
         return Launch::Bridge(None);
     };
-    if first == "--register" || first == "--unregister" {
+    if matches!(
+        first.as_str(),
+        "--register"
+            | "--unregister"
+            | "--register-all"
+            | "--machine-register"
+            | "--machine-unregister"
+    ) {
         return Launch::Maintenance;
     }
     if let Some(id) = parse_chrome_origin(first) {

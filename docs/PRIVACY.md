@@ -223,16 +223,20 @@ into a task. Closing the window drops its field text.
 
 ## Windows privileges and registrations
 
-The app manifest requests `asInvoker`. The installer runs per-user. Neither
-requires administrator rights, installs a service, creates a scheduled task,
-writes HKLM or changes Windows network/security/privacy configuration.
+The app manifest requests `asInvoker` and runtime data stays in the user's
+profile (or the portable folder). The installer offers all-users and
+per-user scopes and records that choice beside the installed executable.
+All-users installation requires administrator approval. No scope installs
+a service, creates a scheduled task, or changes Windows network, security
+or privacy configuration.
 
-There are three narrow, disclosed registry uses under the current user:
+The disclosed registry uses follow the selected installation scope:
 
 | Integration | What it writes | How to undo it |
 |---|---|---|
 | Per-user installation | UDM uninstall metadata under HKCU, plus user shortcuts/files. | Run the uninstaller. |
-| Native Messaging host | HKCU keys `Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.handoff.chrome` and `Software\Mozilla\NativeMessagingHosts\pw.cino.udm.handoff.firefox`, plus the local registration files. | Turn the browser off in Settings → Browser integration, run `UDM-host --unregister chrome` / `--unregister firefox`, or run the app uninstaller (it sweeps both browsers). |
+| All-users installation | UDM uninstall metadata under HKLM, plus shared shortcuts/files. | Run the uninstaller. |
+| Native Messaging host | Per-user and portable copies write HKCU. All-users copies write HKLM through an administrator-approved helper when you toggle integration. Chromium keys use `pw.cino.udm.integration.chrome` under Chrome, Edge, Vivaldi and Opera; Gecko uses `pw.cino.udm.integration.firefox` under Mozilla. Both registry views are covered. Machine manifests stay in the installed program folder; caller metadata stays in your own data folder. | Turn the browser off in Settings > Browser integration (all-users removal requests administrator approval), run `UDM-host --unregister chromium` / `--unregister gecko`, or run the app uninstaller. |
 | Start with Windows | `UDM` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing to the current executable. | Disable Start with Windows in UDM. |
 
 Startup is off by default. Once selected, the saved setting synchronizes
