@@ -75,6 +75,8 @@ Var MachineKeysPresent
 Var RemoveAllDataCheckbox
 ; Install-scope state (Unit 3), resolved in .onInit.
 Var InstallScope
+Var TargetPid
+Var WasRunning
 Var ExistingScope
 Var OtherScopeDir
 Var ScopeMachineRadio
@@ -278,6 +280,23 @@ FunctionEnd
         "EstimatedSize" 12000
 !macroend
 
+; Running-instance handling (I1): find the process whose image is
+; $INSTDIR\${EXE}. The GUI has no quit IPC an installer can speak
+; (single-instance is a database lock; the only named pipe is the
+; browser-integration channel, which needs the pairing secret), so
+; the graceful path is a window close, then a bounded wait, then -
+; and only for this verified target-dir process - a force kill.
+; Output: $TargetPid = the PID as a string, "" when none is running.
+Function FindTargetPid
+    StrCpy $TargetPid ""
+    nsExec::ExecToStack `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$p = Get-CimInstance Win32_Process | Where-Object { $$_.Name -eq '${EXE}' -and $$_.ExecutablePath -eq '$INSTDIR\${EXE}' } | Select-Object -First 1; if ($$p) { [Console]::Out.Write($$p.ProcessId) }"`
+    Pop $0
+    Pop $1
+    ${If} $0 == 0
+        StrCpy $TargetPid $1
+    ${EndIf}
+FunctionEnd
+
 Section "UDM" SecMain
     SectionIn RO
 
@@ -324,10 +343,66 @@ Section "UDM" SecMain
     Delete "$INSTDIR\UDM.portable"
     Delete "$INSTDIR\quget.portable"
 
-    ; If an older copy is running, ask politely instead of failing midway.
+    ; Running instance (I1): an upgrade over a running copy used to
+    ; flip the uninstall entry to the new version while NSIS silently
+    ; skipped the locked exe, leaving the old binary in place. Now:
+    ; ask the window to close, wait a bounded 6 s, force-kill ONLY the
+    ; verified target-dir process, wait 2 s more - and if the exe is
+    ; still held, abort loudly BEFORE anything is written, so the
+    ; uninstall entry and the old exe stay exactly as they were.
+    StrCpy $WasRunning 0
+    Call FindTargetPid
+    ${If} $TargetPid != ""
+        StrCpy $WasRunning 1
+        DetailPrint "${APPNAME} is running (pid $TargetPid); asking it to close."
+        nsExec::ExecToLog `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$p = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue; if ($$p) { $$p.CloseMainWindow() | Out-Null }"`
+        StrCpy $R1 0
+        i1_close_poll:
+            Call FindTargetPid
+            ${If} $TargetPid == ""
+                Goto i1_close_done
+            ${EndIf}
+            Sleep 500
+            IntOp $R1 $R1 + 1
+            IntCmp $R1 12 i1_close_force i1_close_poll i1_close_force
+        i1_close_force:
+            DetailPrint "${APPNAME} (pid $TargetPid) did not close; stopping that process."
+            nsExec::ExecToLog `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "Stop-Process -Id $TargetPid -Force -ErrorAction SilentlyContinue"`
+            StrCpy $R1 0
+            i1_kill_poll:
+                Call FindTargetPid
+                ${If} $TargetPid == ""
+                    Goto i1_close_done
+                ${EndIf}
+                Sleep 500
+                IntOp $R1 $R1 + 1
+                IntCmp $R1 4 i1_close_fail i1_kill_poll i1_close_fail
+        i1_close_fail:
+            DetailPrint "${APPNAME} is running and could not be closed; setup aborted before changing anything."
+            ${IfNot} ${Silent}
+                MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
+            ${EndIf}
+            SetErrorLevel 3
+            Abort "${APPNAME} is running and could not be closed; setup aborted before changing anything."
+        i1_close_done:
+    ${EndIf}
+
     File /oname=${EXE}        "..\..\dist\${EXE}"
     File /oname=${CLIEXE}     "..\..\dist\${CLIEXE}"
     File /oname=${HOSTEXE}    "..\..\dist\${HOSTEXE}"
+    ; Verify the replace actually landed (I1): if the exe on disk is
+    ; not the version being installed, the copy was skipped - abort
+    ; before the uninstall entry is written, so the entry can never
+    ; claim a version the binary does not have.
+    ${GetFileVersion} "$INSTDIR\${EXE}" $R0
+    ${If} $R0 != "${VERSION}.0"
+        DetailPrint "The installed ${EXE} is version $R0, not ${VERSION}.0; setup aborted."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "The installed ${EXE} could not be replaced (it is still version $R0). Setup cannot continue; close ${APPNAME} and run setup again."
+        ${EndIf}
+        SetErrorLevel 4
+        Abort "The installed ${EXE} could not be replaced; setup aborted."
+    ${EndIf}
     File /oname=LICENSE.txt   "..\..\LICENSE"
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
     File /oname=CINO-UI-LICENSE.txt "..\..\crates\gui\vendor\cino-ui\LICENSE"
@@ -396,6 +471,17 @@ Section "UDM" SecMain
     ; before.
     ${If} $InstallScope == "machine"
         ExecWait '"$INSTDIR\${HOSTEXE}" --register-all'
+    ${EndIf}
+
+    ; If a copy was running when setup started, bring the new build
+    ; back up (I1). A per-machine install runs elevated, so launch
+    ; through explorer to land in the interactive user's context.
+    ${If} $WasRunning == 1
+        ${If} $InstallScope == "machine"
+            Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+        ${Else}
+            Exec '"$INSTDIR\${EXE}"'
+        ${EndIf}
     ${EndIf}
 SectionEnd
 
