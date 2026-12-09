@@ -2,6 +2,17 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.6.1
+
+- Tích hợp trình duyệt nay tôn trọng phạm vi cài đặt đã ghi lúc
+  cài: đăng ký và bảo trì tiện ích chỉ tác động đúng phạm vi bạn
+  đã cài, không bao giờ sang phạm vi còn lại.
+- Popup khay hệ thống có thêm nút Update gọn - kiểm tra, rồi
+  Apply khi có bản cập nhật - và nút Hide, và bấm biểu tượng
+  khay nay bật tắt popup.
+- Cửa sổ chính nay kéo được bằng thanh tiêu đề tùy biến, và
+  popup khay hiển thị trên nền đục ở cả hai theme.
+
 ## 0.6.0
 
 - Trình cài đặt nay cho chọn cài cho riêng tài khoản của bạn hoặc

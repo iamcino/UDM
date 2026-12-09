@@ -135,7 +135,7 @@ grabbing is not part of 0.5.0 (planned for 0.6.0).
 | Check a file against the publisher's hash | **Add Download** › checksum, or `UDM-cli get <url> --hash sha256:<digest>` |
 | Sort downloads into folders | Turn on category routing in settings |
 | Use a network that forces an HTTP proxy | Set the transport to **Never HTTP/3** (QUIC uses UDP and skips system proxies) |
-| Reopen the window | Click the tray icon, then **Open UDM** |
+| Reopen the window | Click the tray icon to open the popup, then **Open UDM** |
 | Quit for real | Tray popover › **Quit** |
 
 ## Where your files go
@@ -208,6 +208,11 @@ Apply downloads the portable zip and its `.sha256` file, checks the hash,
 and accepts the programs only when their signatures match the compiled pin.
 **Applying an update is always your explicit Apply** - nothing is installed
 until you press it, and your settings, history and downloads are kept.
+
+The tray popup carries the same control in compact form: its **Update**
+button checks, and offers the same explicit Apply when an update is ready.
+**Hide** on the popup closes it without quitting; clicking the tray icon
+toggles the popup open and closed.
 
 Turn checks off with **Settings › Enable update checks**, or
 `UDM-cli update checks off`. Turning checks off stops new checks from starting;

@@ -2,6 +2,17 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.6.1
+
+- Browser integration now honors the install scope recorded at
+  install time: extension registration and maintenance act on the
+  scope you installed with, never the other one.
+- The tray popup gains a compact Update control - check, then
+  Apply when an update is offered - and a Hide action, and
+  clicking the tray icon now toggles the popup open and closed.
+- The main window now drags by its custom title bar, and the
+  tray popup renders on an opaque surface in both themes.
+
 ## 0.6.0
 
 - The installer now offers a choice of installing for your user

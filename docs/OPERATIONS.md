@@ -8,7 +8,7 @@ rights or a background service. This guide covers 0.5.0; see
 
 | Form | How to run it | Default application data |
 |---|---|---|
-| Per-user installer | Run `UDM-0.6.0-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\UDM` and creates shortcuts. | `%LOCALAPPDATA%\UDM` |
+| Per-user installer | Run `UDM-0.6.1-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\UDM` and creates shortcuts. | `%LOCALAPPDATA%\UDM` |
 | Portable ZIP | Extract the archive, then run `UDM.exe` inside the extracted program folder with its `UDM.portable` marker. | `data\` beside the executable |
 | Bare executable | Put `UDM.exe` in a user-writable location and run it without a portable marker. | `%LOCALAPPDATA%\UDM` |
 

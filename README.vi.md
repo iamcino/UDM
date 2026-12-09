@@ -132,7 +132,7 @@ cũ. Tiện ích không lấy luồng media. Lấy media không có trong 0.5.0 
 | Kiểm tra tệp theo mã của bên phát hành | **Thêm lượt tải** › checksum, hoặc `UDM-cli get <url> --hash sha256:<digest>` |
 | Xếp tệp vào thư mục theo loại | Bật phân loại trong cài đặt |
 | Dùng mạng bắt buộc qua HTTP proxy | Đặt truyền tải thành **Không dùng HTTP/3** (QUIC dùng UDP, không qua proxy hệ thống) |
-| Mở lại cửa sổ | Nhấp biểu tượng khay, rồi **Mở UDM** |
+| Mở lại cửa sổ | Nhấp biểu tượng khay để mở popup, rồi **Mở UDM** |
 | Thoát hẳn | Cửa sổ khay › **Thoát** |
 
 ## Tệp được lưu ở đâu?
@@ -204,6 +204,11 @@ portable và tệp `.sha256` của nó, kiểm tra mã băm, và chỉ nhận c�
 khi chữ ký khớp pin đã ghim. **Việc áp dụng bản cập nhật luôn là thao tác Áp
 dụng rõ ràng của bạn** - không cài đặt gì cho tới khi bạn bấm, và cài đặt, lịch
 sử cùng tệp tải về vẫn được giữ.
+
+Popup khay hệ thống mang cùng điều khiển đó ở dạng gọn: nút **Update** của
+popup kiểm tra, và đưa ra cùng thao tác Áp dụng rõ ràng khi có bản cập nhật.
+Nút **Hide** trên popup đóng popup mà không thoát; bấm biểu tượng khay bật
+tắt popup.
 
 Tắt kiểm tra bằng **Cài đặt › Bật kiểm tra cập nhật**, hoặc
 `UDM-cli update checks off`. Tắt kiểm tra sẽ ngăn các lần kiểm tra mới bắt đầu;
