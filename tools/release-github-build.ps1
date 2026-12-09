@@ -133,15 +133,20 @@ if ($info.commit -ne $commit -or $info.version -ne $version) { throw "dist was b
 
 $aliasDir = Join-Path $DistDir 'alias'
 $setupName = "UDM-$version-setup.exe"
-$zipName = "UDM-$version-portable.zip"
-$aliasZipName = "udm-$version-portable.zip"
-function DistPath($name) {
-    foreach ($dir in @($DistDir, $aliasDir)) {
-        $p = Join-Path $dir $name
-        # case-sensitive: the caps primary and the lowercase alias live in different folders
-        if ((Test-Path $p) -and (Get-Item $p).Name -ceq $name) { return $p }
-    }
-    return $null
+$zipNames = Get-PortableZipNames $version
+$zipName = $zipNames.Primary
+$aliasZipName = $zipNames.Alias
+# Resolve inside ONE canonical directory via the enumerated on-disk names
+# (release-sidecar.ps1). The old cross-directory search trusted
+# (Get-Item <queried path>).Name, which echoes the queried spelling on the
+# case-insensitive disk and silently returned the caps twin for the alias.
+function DistPath($name, $dir) {
+    if (-not $dir) { $dir = $DistDir }
+    Resolve-DistFile -Dir $dir -Name $name
+}
+function DistDirFor($name) {
+    if ($name -ceq $aliasZipName -or $name -ceq 'udm-setup.exe') { return $aliasDir }
+    return $DistDir
 }
 $sumsFile = Join-Path $DistDir 'SHA256SUMS.txt'
 if (-not (Test-Path $sumsFile)) { throw 'SHA256SUMS.txt is missing from dist' }
@@ -149,7 +154,7 @@ $listed = @()
 foreach ($line in Get-Content $sumsFile) {
     if (-not $line.Trim()) { continue }
     $hash, $name = $line -split '\s+', 2
-    $p = DistPath $name
+    $p = DistPath $name (DistDirFor $name)
     if (-not $p) { throw "$name is listed in SHA256SUMS.txt but is not in dist" }
     if ((Get-FileHash $p -Algorithm SHA256).Hash.ToLower() -ne $hash.ToLower()) { throw "$name does not match SHA256SUMS.txt" }
     $listed += $name
@@ -166,12 +171,12 @@ if (-not $cosign) { $cmd = Get-Command cosign -ErrorAction SilentlyContinue; if 
 if (-not $cosign) { throw 'cosign is not available to verify the Sigstore bundle' }
 Run $cosign verify-blob --bundle $bundlePath --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' --certificate-identity-regexp $identityRegexp $sumsFile
 Write-Host '  SHA256SUMS.txt Sigstore signature OK'
-foreach ($z in @($zipName, $aliasZipName)) {
+foreach ($pair in @(@($zipName, $DistDir), @($aliasZipName, $aliasDir))) {
+    $z, $zDir = $pair
     $sidecarName = "$z.sha256"
-    $sidecar = DistPath $sidecarName
+    $sidecar = DistPath $sidecarName $zDir
     if (-not $sidecar) { throw "the sidecar $sidecarName is missing from dist" }
-    Test-PortableSidecar -ZipPath (DistPath $z) -SidecarPath $sidecar
-    if ([IO.File]::ReadAllText($sidecar).Substring(64).Trim() -cne $z) { throw "the sidecar name line does not name $z" }
+    Test-PortableSidecar -ZipPath (DistPath $z $zDir) -SidecarPath $sidecar -ExpectedName $z
     # the asset name is the versioned path the updaters fetch
     Test-VersionedSidecarLink -Link @{ direct_asset_path = "/$sidecarName" } -SidecarName "$z.sha256"
     Write-Host "  $sidecarName OK"
@@ -179,12 +184,12 @@ foreach ($z in @($zipName, $aliasZipName)) {
 $env:CODESIGN_PROJECT_NAME = 'UDM'
 $verify = Join-Path $Repo 'tools\signing\verify.ps1'
 $thumb = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 (Join-Path $Repo 'docs\signing\UDM-codesign.cer')).Thumbprint.ToUpperInvariant()
-& $verify -Path (DistPath $setupName) -ExpectedThumbprint $thumb -ProjectName UDM
-& $verify -Path (DistPath 'udm-setup.exe') -ExpectedThumbprint $thumb -ProjectName UDM
+& $verify -Path (DistPath $setupName $DistDir) -ExpectedThumbprint $thumb -ProjectName UDM
+& $verify -Path (DistPath 'udm-setup.exe' $aliasDir) -ExpectedThumbprint $thumb -ProjectName UDM
 # the alias zip is byte-identical (SHA256SUMS above), so one signature sweep covers both
 $check = Join-Path $Repo "target\release-github\$Tag-zip"
 Remove-Item -Recurse -Force $check -ErrorAction SilentlyContinue
-Expand-Archive (DistPath $zipName) $check -Force
+Expand-Archive (DistPath $zipName $DistDir) $check -Force
 $exes = @(Get-ChildItem $check -Recurse -Filter *.exe)
 if (-not $exes.Count) { throw 'the portable zip carries no executables' }
 foreach ($exe in $exes) { & $verify -Path $exe.FullName -ExpectedThumbprint $thumb -ProjectName UDM }

@@ -13,6 +13,8 @@
 # Publishing is host-specific and stays in the calling script.
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
+. (Join-Path $PSScriptRoot 'release-sidecar.ps1')
+
 function Step($text) { Write-Host "`n== $text" -ForegroundColor Cyan }
 function Quiet { $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & $args[0] @($args | Select-Object -Skip 1) 2>&1 | Out-Null } finally { $ErrorActionPreference = $old } }
 function Run($exe) {
@@ -154,7 +156,7 @@ function Invoke-UdmReleaseBuild {
         }
         $dist = Join-Path $work 'dist'
         $setup = "UDM-$version-setup.exe"
-        $zip = "UDM-$version-portable.zip"
+        $zip = (Get-PortableZipNames $version).Primary
         $extChrome = "udm-extension-chrome-$version.zip"
         $extFirefox = "udm-extension-firefox-$version.zip"
         foreach ($f in @($setup, $zip, $extChrome, $extFirefox)) {
@@ -184,7 +186,7 @@ function Invoke-UdmReleaseBuild {
         # The shipped 0.4.0 updater fetches udm-<v>-portable.zip, so both names must ship.
         $aliasDir = Join-Path $out 'alias'
         New-Item -ItemType Directory -Force $aliasDir | Out-Null
-        $aliasZip = "udm-$version-portable.zip"
+        $aliasZip = (Get-PortableZipNames $version).Alias
         Copy-Item (Join-Path $out $zip) (Join-Path $aliasDir $aliasZip)
         # The lowercase installer permalink needs its own package file: GitLab
         # release links must have unique URLs, so a second link to the caps

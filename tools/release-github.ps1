@@ -143,9 +143,7 @@ foreach ($z in @($zip, $aliasZip)) {
     $sidecarName = "$zipName.sha256"
     if (-not $paths.ContainsKey($sidecarName)) { throw "the sidecar $sidecarName is missing from the GitLab release" }
     $sidecar = $paths[$sidecarName]
-    Test-PortableSidecar -ZipPath $z -SidecarPath $sidecar
-    $sideText = [IO.File]::ReadAllText($sidecar)
-    if ($sideText.Substring(64).Trim() -cne $zipName) { throw "the sidecar name line does not name $zipName" }
+    Test-PortableSidecar -ZipPath $z -SidecarPath $sidecar -ExpectedName $zipName
     $sideLink = @($release.assets.links) | Where-Object { $_.name -eq $sidecarName } | Select-Object -First 1
     if (-not $sideLink) { throw "the GitLab release has no $sidecarName link" }
     Test-VersionedSidecarLink -Link $sideLink -SidecarName $sidecarName

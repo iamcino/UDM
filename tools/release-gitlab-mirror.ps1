@@ -132,8 +132,9 @@ foreach ($asset in $release.assets) {
 # ---------------------------------------------------------------- checks
 Step 'Checking the files'
 $setupName = "UDM-$version-setup.exe"
-$zipName = "UDM-$version-portable.zip"
-$aliasZipName = "udm-$version-portable.zip"
+$zipNames = Get-PortableZipNames $version
+$zipName = $zipNames.Primary
+$aliasZipName = $zipNames.Alias
 $sumsFile = Join-Path $out 'SHA256SUMS.txt'
 if (-not $paths.ContainsKey('SHA256SUMS.txt')) { throw 'SHA256SUMS.txt is missing from the GitHub release' }
 $listed = @()
@@ -160,8 +161,7 @@ if (-not $cosign) { throw 'cosign is not available to verify the GitHub Sigstore
 if ($LASTEXITCODE -ne 0) { throw 'Sigstore verification of the GitHub SHA256SUMS.txt failed' }
 Write-Host '  SHA256SUMS.txt Sigstore signature OK (GitHub release workflow identity)'
 $zip = $paths[$zipName]
-Test-PortableSidecar -ZipPath $zip -SidecarPath $paths["$zipName.sha256"]
-if ([IO.File]::ReadAllText($paths["$zipName.sha256"]).Substring(64).Trim() -cne $zipName) { throw "the sidecar name line does not name $zipName" }
+Test-PortableSidecar -ZipPath $zip -SidecarPath $paths["$zipName.sha256"] -ExpectedName $zipName
 Write-Host "  $zipName.sha256 OK"
 & $verify -Path $paths[$setupName] -ExpectedThumbprint $thumb -ProjectName UDM
 & $verify -Path $paths['udm-setup.exe'] -ExpectedThumbprint $thumb -ProjectName UDM
@@ -180,7 +180,7 @@ $aliasZip = Join-Path $aliasDir $aliasZipName
 Copy-Item $zip $aliasZip
 $aliasSidecar = New-PortableSidecar -ZipPath $aliasZip -OutDir $aliasDir
 $aliasSidecarName = Split-Path $aliasSidecar -Leaf
-Test-PortableSidecar -ZipPath $aliasZip -SidecarPath $aliasSidecar
+Test-PortableSidecar -ZipPath $aliasZip -SidecarPath $aliasSidecar -ExpectedName $aliasZipName
 # The GitLab listing = the verified GitHub listing + the twin zip (sidecars are not listed, as in
 # tools\release-core.ps1); the GitHub bundle covers the GitHub
 # listing only, so it stays out of the GitLab set and the new listing is signed here.

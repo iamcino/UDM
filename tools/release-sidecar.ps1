@@ -1,7 +1,38 @@
 # Shared sidecar rules for the GitLab and GitHub release scripts.
 # The portable zip's .sha256 file is generated from the final zip, and the
 # GitLab link keeps that versioned name as its direct path.
+#
+# The two portable zip names are defined ONCE here (Get-PortableZipNames):
+# the caps primary and the lowercase bridge alias - the shipped 0.4.0 updater
+# fetches the lowercase name, so both ship. Producers and verifiers take the
+# names from that one definition, never from a filesystem query. On the
+# case-insensitive Windows disk, (Get-Item <path>).Name echoes the QUERIED
+# spelling instead of the on-disk casing, so a case guard built on it passes
+# vacuously and a cross-case lookup silently reads the twin file - that is
+# exactly how the v0.6.0 publish verify read the caps sidecar for the alias
+# zip and threw at the name line (run 48245307466). Resolve-DistFile below
+# is the only sanctioned lookup: one known directory, matched against the
+# directory's enumerated on-disk names.
 # SPDX-License-Identifier: MIT OR Apache-2.0
+
+function Get-PortableZipNames {
+    param([Parameter(Mandatory)][string]$Version)
+    [pscustomobject]@{
+        Primary = "UDM-$Version-portable.zip"
+        Alias   = "udm-$Version-portable.zip"
+    }
+}
+
+function Resolve-DistFile {
+    param(
+        [Parameter(Mandatory)][string]$Dir,
+        [Parameter(Mandatory)][string]$Name
+    )
+    foreach ($f in Get-ChildItem $Dir -File) {
+        if ($f.Name -ceq $Name) { return $f.FullName }
+    }
+    return $null
+}
 
 function New-PortableSidecar {
     param(
@@ -19,7 +50,8 @@ function New-PortableSidecar {
 function Test-PortableSidecar {
     param(
         [Parameter(Mandatory)][string]$ZipPath,
-        [Parameter(Mandatory)][string]$SidecarPath
+        [Parameter(Mandatory)][string]$SidecarPath,
+        [Parameter(Mandatory)][string]$ExpectedName
     )
     $text = [IO.File]::ReadAllText($SidecarPath)
     if ($text.Length -lt 64 -or $text.Substring(0, 64) -notmatch '^[0-9a-fA-F]{64}$') {
@@ -28,6 +60,7 @@ function Test-PortableSidecar {
     $hex = $text.Substring(0, 64).ToLower()
     $actual = (Get-FileHash $ZipPath -Algorithm SHA256).Hash.ToLower()
     if ($hex -ne $actual) { throw "the sidecar does not match the portable zip" }
+    if ($text.Substring(64).Trim() -cne $ExpectedName) { throw "the sidecar name line does not name $ExpectedName" }
 }
 
 function Test-VersionedSidecarLink {
