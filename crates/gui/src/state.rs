@@ -141,6 +141,10 @@ pub struct Gui {
     pub popup_area: RefCell<Option<(i32, i32, i32, i32)>>,
     pub auto_open_seen: RefCell<BTreeSet<u64>>,
     pub popup_anchor: RefCell<Option<crate::tray::ClickAnchor>>,
+    /// Unit 2: the tray click that opened the popover, shared with the
+    /// native focus-loss closure (an Arc so the closure stays Send; the
+    /// anchor itself lives on the UI thread).
+    pub popup_icon: std::sync::Arc<std::sync::Mutex<Option<crate::tray::ClickAnchor>>>,
     /// G5-closing: the live integration coordinator, when one is serving.
     /// Recovery rows stay read-only. The integration dialog commits and
     /// discards through this same instance, and it does not hold the
@@ -358,6 +362,7 @@ pub fn setup(
                 .collect(),
         ),
         popup_anchor: RefCell::new(None),
+        popup_icon: std::sync::Arc::new(std::sync::Mutex::new(None)),
         integration: RefCell::new(integration),
         integration_ui: RefCell::new(crate::integration_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
@@ -766,6 +771,28 @@ pub fn setup(
     ui.on_open_github(move || shell_open_url("https://github.com/iamcino/udm"));
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
 
+    // Debug-only evidence hook: auto-show the popover so a PrintWindow rig
+    // can capture the real window without racing the shared tray icon. A
+    // release build never reads this variable.
+    #[cfg(debug_assertions)]
+    if std::env::var("UDM_POPUP_RIG_SHOW").ok().as_deref() == Some("1") {
+        let g = gui.clone();
+        let rig_show = slint::Timer::default();
+        rig_show.start(
+            slint::TimerMode::SingleShot,
+            Duration::from_millis(1200),
+            move || {
+                let anchor = crate::tray::ClickAnchor {
+                    point: (320, 240),
+                    icon: (0, 0, 0, 0),
+                };
+                *g.popup_anchor.borrow_mut() = Some(anchor);
+                open_popup(&g);
+            },
+        );
+        std::mem::forget(rig_show);
+    }
+
     // ------------------------------------------------------------- poll timer
     let timer = slint::Timer::default();
     timer.start(
@@ -1033,10 +1060,7 @@ fn tray_poll(g: &Rc<Gui>) {
                 close_popup(g);
                 show_main_window(g);
             }
-            TrayAction::ClickPopup(anchor) => {
-                *g.popup_anchor.borrow_mut() = Some(anchor);
-                open_popup(g);
-            }
+            TrayAction::ClickPopup(anchor) => tray_click_popup(g, anchor),
             TrayAction::ToggleShowHide => {
                 let visible = g
                     .tray
@@ -1155,13 +1179,35 @@ fn toggle_popup(g: &Rc<Gui>) {
     }
 }
 
+/// Unit 2: a tray-icon click toggles the popover. Clicking the icon while
+/// it is open closes it; clicking it again reopens. The focus-loss path
+/// below must not steal the closing click (see
+/// `tray::click_is_tray_activation`).
+fn tray_click_popup(g: &Rc<Gui>, anchor: crate::tray::ClickAnchor) {
+    if *g.popup_open.borrow() {
+        close_popup(g);
+    } else {
+        *g.popup_anchor.borrow_mut() = Some(anchor);
+        open_popup(g);
+    }
+}
+
 fn open_popup(g: &Rc<Gui>) {
+    if let Ok(mut slot) = g.popup_icon.lock() {
+        *slot = *g.popup_anchor.borrow();
+    }
     if g.popup.borrow().is_none() {
         let Ok(pop) = crate::PopupWindow::new() else {
             return;
         };
         let gw = Rc::downgrade(g);
         pop.on_close_popup(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_hide_clicked(move || {
             if let Some(g) = gw.upgrade() {
                 close_popup(&g);
             }
@@ -1194,11 +1240,15 @@ fn open_popup(g: &Rc<Gui>) {
                 // Same routing as the Settings buttons: a held offer
                 // applies, anything else runs the manual check. Both
                 // calls own their single-flight guards and worker threads.
-                let offered = g.update_offered.lock().ok().and_then(|s| s.clone()).is_some();
-                if offered {
-                    apply_update(&g);
-                } else {
-                    start_update_check(&g);
+                let offered = g
+                    .update_offered
+                    .lock()
+                    .ok()
+                    .and_then(|s| s.clone())
+                    .is_some();
+                match popup_update_action(offered) {
+                    PopupUpdateAction::Apply => apply_update(&g),
+                    PopupUpdateAction::Check => start_update_check(&g),
                 }
             }
         });
@@ -1258,9 +1308,11 @@ fn open_popup(g: &Rc<Gui>) {
         // Queue the hide to avoid re-entering the native event dispatcher.
         use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
         let weak = pop.as_weak();
+        let icon_slot = g.popup_icon.clone();
         pop.window().on_winit_window_event(move |_, event| {
             if matches!(event, winit::event::WindowEvent::Focused(false)) {
                 let weak = weak.clone();
+                let icon_slot = icon_slot.clone();
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(pop) = weak.upgrade() {
                         // Ignore a queued loss from before a later tray activation.
@@ -1269,7 +1321,20 @@ fn open_popup(g: &Rc<Gui>) {
                             .with_winit_window(|w| w.has_focus())
                             .unwrap_or(false);
                         if !focused {
-                            pop.invoke_close_popup();
+                            // Unit 2: the focus loss caused by the user clicking
+                            // the tray icon must not hide the popup behind the
+                            // tray handler's back; that same click is the
+                            // toggle. Any other focus loss still auto-hides.
+                            let anchor = icon_slot.lock().ok().and_then(|slot| *slot);
+                            let on_icon = anchor.is_some_and(|a| {
+                                crate::tray::click_is_tray_activation(
+                                    &a,
+                                    crate::tray::cursor_point(),
+                                )
+                            });
+                            if !on_icon {
+                                pop.invoke_close_popup();
+                            }
                         }
                     }
                 });
@@ -1331,6 +1396,22 @@ pub(crate) fn popup_update_state(
     }
 }
 
+/// Unit 1 AC3: what a click on the compact Update control does. A held
+/// offer starts the update flow (apply); otherwise the click runs a check.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PopupUpdateAction {
+    Check,
+    Apply,
+}
+
+pub(crate) fn popup_update_action(offer_held: bool) -> PopupUpdateAction {
+    if offer_held {
+        PopupUpdateAction::Apply
+    } else {
+        PopupUpdateAction::Check
+    }
+}
+
 /// Label and enablement for the popover update button. Clicking routes
 /// to the same calls Settings uses: check when idle/failed, apply when
 /// an offer is held; the checking state is disabled.
@@ -1338,21 +1419,43 @@ pub(crate) fn popup_update_label(vi: bool, state: &PopupUpdate) -> (String, bool
     match state {
         PopupUpdate::Idle => (if vi { "Cập nhật" } else { "Update" }.to_string(), true),
         PopupUpdate::Checking => (
-            if vi { "Đang kiểm tra..." } else { "Checking..." }.to_string(),
+            if vi {
+                "Đang kiểm tra..."
+            } else {
+                "Checking..."
+            }
+            .to_string(),
             false,
         ),
-        PopupUpdate::Available(version) => (
-            if vi {
-                format!("Cập nhật {version}")
-            } else {
-                format!("Update {version}")
-            },
-            true,
-        ),
+        PopupUpdate::Available(_) => (if vi { "Cập nhật" } else { "Update" }.to_string(), true),
         PopupUpdate::Failed => (
             if vi { "Kiểm tra lỗi" } else { "Check failed" }.to_string(),
             true,
         ),
+    }
+}
+
+/// Unit 1: the version shown in the kit badge while an offer is held. The
+/// label stays the short action word, so the compact pill does not grow
+/// with the version string; the badge carries it.
+pub(crate) fn popup_update_version(state: &PopupUpdate) -> String {
+    match state {
+        PopupUpdate::Available(version) => version.clone(),
+        _ => String::new(),
+    }
+}
+
+/// Debug-only evidence hook (never in a release build): lets the popup rig
+/// render the lit `available` state without a live signed offer. The value
+/// is read once per refresh; an unset or unknown value leaves the real
+/// session facts untouched.
+#[cfg(debug_assertions)]
+fn popup_rig_update_override() -> Option<PopupUpdate> {
+    match std::env::var("UDM_POPUP_RIG_UPDATE").ok().as_deref() {
+        Some("available") => Some(PopupUpdate::Available("9.9.9".into())),
+        Some("checking") => Some(PopupUpdate::Checking),
+        Some("failed") => Some(PopupUpdate::Failed),
+        _ => None,
     }
 }
 
@@ -1388,9 +1491,14 @@ fn refresh_popup(g: &Rc<Gui>) {
         g.update_offered.lock().ok().and_then(|s| s.clone()),
         g.update_check_failed.load(Ordering::SeqCst),
     );
+    #[cfg(debug_assertions)]
+    let update = popup_rig_update_override().unwrap_or(update);
     let (label, enabled) = popup_update_label(vi, &update);
     pop.set_update_label(SharedString::from(label));
     pop.set_update_enabled(enabled);
+    pop.set_update_version(SharedString::from(popup_update_version(&update)));
+    pop.set_update_available(matches!(update, PopupUpdate::Available(_)));
+    pop.set_update_checking(matches!(update, PopupUpdate::Checking));
     pop.set_quit_label(SharedString::from(popup_label(vi, "Quit")));
     pop.set_pause_label(SharedString::from(popup_label(vi, "Pause")));
     pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
@@ -1402,6 +1510,7 @@ fn refresh_popup(g: &Rc<Gui>) {
     pop.set_copy_url_label(SharedString::from(popup_label(vi, "Copy URL")));
     pop.set_copy_dest_label(SharedString::from(popup_label(vi, "Copy Destination")));
     pop.set_settings_label(SharedString::from(popup_label(vi, "Settings")));
+    pop.set_hide_label(SharedString::from(popup_label(vi, "Hide")));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -1457,6 +1566,15 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
         return;
     };
     let scale = pop.window().scale_factor();
+    #[cfg(debug_assertions)]
+    if std::env::var_os("UDM_POPUP_RIG_SHOW").is_some() {
+        tracing::info!(
+            scale,
+            area = ?(left, top, right, bottom),
+            window = ?pop.window().size(),
+            "popup rig placement"
+        );
+    }
     pop.set_available_height(((bottom - top - 16).max(1) as f32) / scale);
     pop.set_available_width(((right - left - 16).max(1) as f32) / scale);
     // Re-apply the logical design size at the window's current monitor DPI.
@@ -4718,6 +4836,7 @@ pub(crate) fn gui_for_test_with_ui(
                 .collect(),
         ),
         popup_anchor: RefCell::new(None),
+        popup_icon: std::sync::Arc::new(std::sync::Mutex::new(None)),
         integration: RefCell::new(integration),
         integration_ui: RefCell::new(crate::integration_dialog::DialogSession::default()),
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
@@ -5988,10 +6107,13 @@ mod a1_render_tests {
         assert_eq!(pop.get_update_label(), "Update");
         assert!(pop.get_update_enabled());
 
-        // A held offer names the version and stays enabled (apply).
+        // A held offer shortens to the action word and lights the pill;
+        // the version moves to the kit Badge text.
         *g.update_offered.lock().unwrap() = Some("0.6.0".into());
         refresh_popup(g);
-        assert_eq!(pop.get_update_label(), "Update 0.6.0");
+        assert_eq!(pop.get_update_label(), "Update");
+        assert_eq!(pop.get_update_version(), "0.6.0");
+        assert!(pop.get_update_available());
         assert!(pop.get_update_enabled());
 
         // A check in flight disables the button with the checking label,
@@ -5999,6 +6121,7 @@ mod a1_render_tests {
         g.update_check_running.store(true, Ordering::SeqCst);
         refresh_popup(g);
         assert_eq!(pop.get_update_label(), "Checking...");
+        assert!(pop.get_update_checking());
         assert!(!pop.get_update_enabled());
         g.update_check_running.store(false, Ordering::SeqCst);
 
@@ -6026,6 +6149,35 @@ mod a1_render_tests {
         );
         assert!(!g.update_check_running.load(Ordering::SeqCst));
         assert!(!g.update_apply_running.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn popup_update_action_pins_check_versus_apply() {
+        assert_eq!(popup_update_action(false), PopupUpdateAction::Check);
+        assert_eq!(popup_update_action(true), PopupUpdateAction::Apply);
+    }
+
+    #[test]
+    fn tray_click_toggles_the_popover_both_directions_and_hide_closes_it() {
+        // Unit 2 AC5 at the seam: the same handler the tray event drives.
+        let f = fixture();
+        let g = &f.g;
+        let anchor = crate::tray::ClickAnchor {
+            point: (100, 100),
+            icon: (80, 80, 120, 120),
+        };
+        assert!(!*g.popup_open.borrow());
+        tray_click_popup(g, anchor);
+        assert!(*g.popup_open.borrow(), "first tray click opens");
+        tray_click_popup(g, anchor);
+        assert!(!*g.popup_open.borrow(), "second tray click closes");
+        tray_click_popup(g, anchor);
+        assert!(*g.popup_open.borrow(), "third tray click reopens");
+        {
+            let borrowed = g.popup.borrow();
+            borrowed.as_ref().unwrap().invoke_hide_clicked();
+        }
+        assert!(!*g.popup_open.borrow(), "Hide closes immediately");
     }
 
     #[test]
