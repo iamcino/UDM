@@ -49,8 +49,8 @@ package. The script reads the version from the workspace manifest and
 stages these outputs under `dist\`:
 
 - `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe` (signed with `-Sign`);
-- `UDM-0.5.3-setup.exe` unless the installer is skipped;
-- `UDM-0.5.3-portable.zip`, containing the executables, the `extension`
+- `UDM-0.6.0-setup.exe` unless the installer is skipped;
+- `UDM-0.6.0-portable.zip`, containing the executables, the `extension`
   folder, `udm.portable`, privacy documentation and bundled licence notices.
 
 Dist outputs, installer and release asset names are caps, but the portable

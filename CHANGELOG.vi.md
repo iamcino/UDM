@@ -2,6 +2,25 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.6.0
+
+- Trình cài đặt nay cho chọn cài cho riêng tài khoản của bạn hoặc
+  cho mọi người dùng trên máy, và cài mới mặc định chọn mọi người
+  dùng. Gỡ cài đặt sẽ xóa đúng các mục thuộc phạm vi bạn đã cài.
+- Popup ở khay hệ thống: thao tác Mở tệp và Thử lại nay dùng được
+  ngay trong popup cho cả lượt tải đã xong và lượt tải lỗi.
+- Thuật ngữ trong giao diện được thống nhất khắp ứng dụng, cùng
+  một thao tác mang cùng một tên ở cửa sổ chính, popup khay, hộp
+  thoại và Cài đặt.
+- Trong hộp thoại tải mới, nhấn Enter nay bắt đầu tải, và phím
+  Tab di chuyển qua các điều khiển trong hộp thoại theo đúng thứ
+  tự.
+- Thẻ lưu trữ trong Cài đặt dùng thanh dung lượng một màu liền,
+  và danh sách cuộn về đầu khi bạn chuyển chế độ xem.
+- Đã sửa lỗi lượt tải âm thầm rơi về kết nối chậm hơn sau khi
+  máy chủ quảng bá một điểm cuối HTTP/3 mới giữa phiên. Lượt tải
+  nay giữ kết nối HTTP/3 đang hoạt động.
+
 ## 0.5.3
 
 - Sửa lỗi cập nhật trong ứng dụng chuyển bản cài đặt sang chế độ

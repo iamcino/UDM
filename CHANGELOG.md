@@ -2,6 +2,25 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.6.0
+
+- The installer now offers a choice of installing for your user
+  account only or for all users on the machine, and fresh installs
+  default to all users. Uninstalling removes the entries for the
+  scope you installed with.
+- Tray popup: the Open File and Retry actions now work from the
+  popup for finished and failed downloads.
+- Interface terminology is unified across the app, so the same
+  action carries the same name in the main window, the tray popup,
+  dialogs, and Settings.
+- In the new-download dialog, pressing Enter now starts the
+  download, and Tab moves through the dialog controls in order.
+- The storage card in Settings uses a single-fill usage bar, and
+  lists scroll back to the top when you switch views.
+- Fixed downloads silently falling back to a slower connection
+  after a server advertised a new HTTP/3 endpoint mid-session.
+  Downloads now stay on the live HTTP/3 connection.
+
 ## 0.5.3
 
 - Fixed in-app updates switching installed copies to portable mode.
