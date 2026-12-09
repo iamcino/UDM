@@ -9,7 +9,11 @@
 # Runs in drill mode (-SkipNetwork): item 7 verifies its recorded
 # fields only. Prints "precheck rules ok" and exits 0 on success.
 [CmdletBinding()]
-param([string]$RepoRoot = (Split-Path $PSScriptRoot -Parent))
+param([string]$RepoRoot)
+if (-not $RepoRoot) {
+    $here = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path $MyInvocation.MyCommand.Path -Parent }
+    $RepoRoot = Split-Path $here -Parent
+}
 $ErrorActionPreference = 'Stop'
 $precheck = Join-Path $RepoRoot 'tools\release-precheck.ps1'
 

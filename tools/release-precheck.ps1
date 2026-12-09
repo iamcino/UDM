@@ -14,9 +14,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Index,
-    [string]$RepoRoot = (Split-Path $PSScriptRoot -Parent),
+    [string]$RepoRoot,
     [switch]$SkipNetwork
 )
+if (-not $RepoRoot) {
+    $here = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path $MyInvocation.MyCommand.Path -Parent }
+    $RepoRoot = Split-Path $here -Parent
+}
 $ErrorActionPreference = 'Stop'
 
 $script:Results = @()
