@@ -5955,6 +5955,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tray-icon",
+ "udm-host",
  "url",
  "usagi",
  "windows-sys 0.52.0",

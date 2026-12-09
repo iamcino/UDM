@@ -104,7 +104,7 @@ pub fn existing_manifest_path(paths: &Paths, family: Family) -> PathBuf {
 /// refuses to register with such an ID; the host refuses it again at
 /// `--register`. Never invent or hard-code a Chrome ID.
 pub fn valid_extension_id(id: &str) -> bool {
-    !id.is_empty() && !id.contains(['/', '\\', ' ', '"'])
+    udm_host::reg::valid_extension_id(id)
 }
 
 /// Status-light tier for one browser (item 2). Tier 1 = no HKCU host
@@ -581,6 +581,11 @@ pub fn repair_on_start(paths: &Paths) -> Vec<String> {
                 continue;
             }
         };
+        // Machine keys point at a protected manifest. Startup repairs only
+        // this user's identity file; elevation is restricted to toggles.
+        if udm_host::scope::discover(paths) == udm_host::reg::InstallScope::Machine {
+            continue;
+        }
         if let Err(reason) = set_key_value(browser, &manifest.to_string_lossy()) {
             tracing::warn!(browser, %reason, "browser host repair: cannot write the host key");
             broken.push(browser.to_string());
@@ -792,18 +797,7 @@ mod platform {
     }
 
     pub fn key_exists(browser: &str) -> bool {
-        let Some(key_path) = super::registry_key(browser) else {
-            return false;
-        };
-        let path = wide(&key_path);
-        let mut key: HKEY = 0;
-        let rc = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_READ, &mut key) };
-        if rc == ERROR_SUCCESS {
-            unsafe { RegCloseKey(key) };
-            true
-        } else {
-            false
-        }
+        usagi::Paths::discover().is_ok_and(|paths| udm_host::reg::registration_present(&paths, browser))
     }
 
     pub fn set_key_value(browser: &str, value: &str) -> Result<(), String> {
