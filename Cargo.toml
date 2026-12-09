@@ -91,8 +91,8 @@ debug-assertions = false
 overflow-checks = false
 
 [profile.release]
-opt-level = 3
-lto = "thin"
+opt-level = "z"
+lto = true
 codegen-units = 1
 debug = false
 strip = true

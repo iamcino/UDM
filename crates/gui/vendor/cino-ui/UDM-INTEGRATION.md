@@ -141,3 +141,15 @@ backdrop/corner helper + AppsUseLightTheme reader + event-driven
 theme refresh; no registry notify thread) and
 `crates/gui/src/window_chrome.rs` (retained-style subclass
 contract). upstream-files.sha256 is unchanged.
+
+KIT REPIN 0.3.2 (2026-12-10, shen/k5b-size-profile): vendor tree refreshed
+from 0.3.1 (ae4032a) to 0.3.2 (0a6f27c), slint stays 1.19.1. The 0.3.2 fix
+is crate-level only (the winit feature no longer forces
+slint/renderer-femtovg; renderer-femtovg and renderer-software passthrough
+features added) and touches no snapshot file: drift_check against the
+0.3.2 tag reads all 67 upstream-files.sha256 entries IN_SYNC except
+ui/index.slint, which keeps its one local export line for frameless.slint
+(DOWNSTREAM_EDITED, same posture as at 0.3.1). upstream-files.sha256 is
+therefore unchanged and manifest-sha256 in KIT-VERSION stays 91e9e62c.
+crates.io cino-ui 0.3.2 (published 2026-12-09) carries the same feature
+set. cargo check stays green.
