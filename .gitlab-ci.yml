@@ -242,6 +242,35 @@ quick:
     - cargo test --workspace --lib --locked --no-default-features
     - if ($LASTEXITCODE -ne 0) { exit 1 }
 
+# ------------------------------------------------------------ author guard
+# Backstop for the author-guard ruling (Cino 2026-12-07): every commit entering main is
+# Cino <duongtheson@proton.me>. The land path asserts the exact push range before the push
+# (tools/push-both.ps1); this job re-checks the pushed range on GitLab. Twin of the GitHub
+# author-guard job - this GitLab leg was missing (author_guard fix round, 2026-12-09).
+# Mainline pushes only, never allowed to fail: running it on agent branches makes every
+# pre-land pipeline permanently red and blocks the test stage (Lux gate P1, 2026-12-07).
+author-guard:
+  stage: quick
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - |
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      if (-not $python) { throw 'Python 3 was not found on PATH.' }
+      if (-not (Test-Path 'tools/assert_main_authors.py')) { throw 'tools/assert_main_authors.py is missing' }
+      if (-not (Test-Path 'tools/author_guard_anchor.txt')) { throw 'tools/author_guard_anchor.txt is missing' }
+      $before = $env:CI_COMMIT_BEFORE_SHA
+      $after = $env:CI_COMMIT_SHA
+      if ($before -and $before -notmatch '^0+$') {
+        Write-Host "author guard range: $before..$after"
+        & $python.Source tools/assert_main_authors.py "$before..$after"
+      } else {
+        Write-Host "author guard: zero before-sha, anchor-bounded range to $after"
+        & $python.Source tools/assert_main_authors.py "$after"
+      }
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 check:
   stage: test
   # AC4: measurement jobs never overlap each other on the runner.
