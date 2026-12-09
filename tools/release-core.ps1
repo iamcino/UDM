@@ -214,8 +214,8 @@ function Invoke-UdmReleaseBuild {
         . (Join-Path $PSScriptRoot 'sign-sums.ps1')
         $sumsSigned = [bool](Sign-Sha256Sums -SumsPath (Join-Path $out 'SHA256SUMS.txt') | Select-Object -Last 1)
 
-        $notes += "`n`n---`n`nRun ``$setup`` to install for the current user (no administrator rights needed), " +
-            "or unzip ``$zip`` and run ``UDM.exe`` (portable: data stays next to the program). Windows 11 x64. " +
+        $notes += "`n`n---`n`nRun ``$setup`` to install for all users on this machine (the default; Windows asks for administrator approval once). " +
+            "To install for your own account only, run it with ``/PERUSER`` instead. Or unzip ``$zip`` and run ``UDM.exe`` (portable: data stays next to the program). Windows 11 x64. " +
             "The browser extension is inside both packages (the extension folder) and also attached below on its own (``$extChrome``, ``$extFirefox``).`n`n" +
             $(if ($thumb) {
                 "Signed with the self-signed UDM code signing certificate, thumbprint ``$thumb`` (``UDM-codesign.cer`` in this release). " +

@@ -25,7 +25,7 @@ Phát hành: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https
 
 ## Dùng ngay trong một phút
 
-1. **Tải** `UDM-<phiên bản>-setup.exe` [từ GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) và chạy. Bộ cài chỉ cài cho tài khoản Windows của bạn nên không hỏi quyền quản trị. Bộ cài 0.5.0 là `UDM-0.5.0-setup.exe`.
+1. **Tải** `UDM-<phiên bản>-setup.exe` [từ GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [từ GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) và chạy. Mặc định bộ cài cài cho mọi người dùng trên máy nên Windows sẽ hỏi duyệt quyền quản trị một lần; chạy với `/PERUSER` nếu chỉ muốn cài cho tài khoản của bạn, khi đó không hỏi quyền quản trị. Bộ cài 0.5.0 là `UDM-0.5.0-setup.exe`.
 2. **Dán liên kết.** Sao chép liên kết HTTP hoặc HTTPS trực tiếp đến tệp, dán vào thanh công cụ rồi nhấn Enter.
 3. **Theo dõi.** Danh sách hiển thị tiến độ, tốc độ, trạng thái và giao thức đang dùng. Tạm dừng, tiếp tục hoặc mở tệp đã tải xong ngay trên từng dòng.
 
@@ -186,8 +186,11 @@ khay trước khi dùng CLI trên dữ liệu đó.
 ## Yêu cầu hệ thống
 
 - **Windows 11 x64.**
-- **Không cần quyền quản trị.** Bộ cài theo từng người dùng, vào
-  `%LOCALAPPDATA%\Programs\UDM`.
+- **Cần duyệt quản trị một lần, chỉ cho kiểu cài mặc định.** Mặc định bộ
+  cài cài cho mọi người dùng, vào `%PROGRAMFILES%\UDM`. Chạy với
+  `/PERUSER` để cài theo từng người dùng vào `%LOCALAPPDATA%\Programs\UDM`
+  mà không cần quyền quản trị; bản thân ứng dụng chạy không cần quyền
+  quản trị trong mọi trường hợp.
 
 ## Cập nhật
 

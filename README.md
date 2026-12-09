@@ -25,7 +25,7 @@ Releases: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https://
 
 ## Up and running in a minute
 
-1. **Download** `UDM-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) and run it. It installs for your Windows user only, so there is no administrator prompt. The 0.5.0 installer is `UDM-0.5.0-setup.exe`.
+1. **Download** `UDM-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) and run it. By default it installs for all users on the machine, so Windows asks for administrator approval once; run it with `/PERUSER` to install for your own account only, with no administrator prompt. The 0.5.0 installer is `UDM-0.5.0-setup.exe`.
 2. **Paste a link.** Copy a direct HTTP or HTTPS file link, paste it into the toolbar and press Enter.
 3. **Watch it go.** The list shows progress, speed, state and the protocol in use. Pause, resume, or open the finished file from its row.
 
@@ -189,8 +189,11 @@ the tray before using the CLI on its data.
 ## System requirements
 
 - **Windows 11 x64.**
-- **No administrator rights.** The installer is per-user, under
-  `%LOCALAPPDATA%\Programs\UDM`.
+- **One administrator approval, for the default install only.** By default
+  the installer installs for all users, under `%PROGRAMFILES%\UDM`. Run it
+  with `/PERUSER` to install per-user under `%LOCALAPPDATA%\Programs\UDM`
+  with no administrator rights; the app itself never needs administrator
+  rights to run.
 
 ## Updates
 
