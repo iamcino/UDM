@@ -40,7 +40,7 @@ cargo build --release --locked --no-default-features -p udm-gui -p udm-cli -p ud
 To build and package the desktop app, CLI and browser host:
 
 ```powershell
-.\packaging\windows\build.ps1 -NoSlintCompile
+python .\packaging\windows\build.py -NoSlintCompile
 ```
 
 Omit `-NoSlintCompile` for a normal source-compiled UI build. Use
@@ -63,7 +63,7 @@ both `udm.portable` and `UDM.portable`. The standalone extension zips keep
 their lowercase names (`udm-extension-chrome-<version>.zip`,
 `udm-extension-firefox-<version>.zip`).
 
-`build.ps1` and `installer.nsi` include `UDM-host.exe` beside the app,
+`build.py` and `installer.nsi` include `UDM-host.exe` beside the app,
 signed with the same certificate when `-Sign` is used; the cross-build
 script keeps the lowercase `udm-host.exe` name. The extension itself is
 not packaged: load it manually and follow
@@ -103,7 +103,7 @@ rustup target add x86_64-pc-windows-gnu
 
 The script builds the GUI, CLI and host, and
 creates the portable ZIP in `dist/` (it now contains `udm-host.exe`);
-unlike the Windows `build.ps1` package, the cross-build keeps lowercase
+unlike the Windows `build.py` package, the cross-build keeps lowercase
 file and zip names. It does not create an NSIS installer. It uses
 `set -euo pipefail`: a failed Cargo build stops the script before copying
 new binaries. Existing files in `dist/` can still be stale,
@@ -178,15 +178,15 @@ commits and tags.
   primary release path: dispatched by hand from main for a `v*` tag, it builds,
   signs (pinned certificate `docs/signing/UDM-codesign.cer`, key held in the
   GitHub `release` Environment, which needs the owner's approval) and packages
-  on a GitHub-hosted runner through `tools/release-github-build.ps1` (core
-  shared in `tools/release-core.ps1`), signs `SHA256SUMS.txt` with Sigstore
+  on a GitHub-hosted runner through `tools/release-github-build.py` (core
+  shared in `tools/release-core.py`), signs `SHA256SUMS.txt` with Sigstore
   keyless signing under the workflow identity, and publishes the GitHub
   release. `UDM-<version>-portable.zip.sha256` is hashed from the final zip.
   `dry_run` builds and packages without publishing (an untagged main commit is
   also accepted) and keeps `dist/` as the run artifact.
 - [`.gitlab-ci.yml`](../.gitlab-ci.yml) runs the tests and a packaged build on
   every push. Its manual `release` job on the `v*` tag pipeline is the mirror
-  leg: `tools/release-gitlab-mirror.ps1` downloads the published GitHub
+  leg: `tools/release-gitlab-mirror.py` downloads the published GitHub
   release, checks the hashes, the Sigstore bundle, the sidecar and the
   signatures, adds the lowercase `udm-<version>-portable.zip` twin (GitHub
   asset names are case-insensitive), signs the GitLab listing under the GitLab

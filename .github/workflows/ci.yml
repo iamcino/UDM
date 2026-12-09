@@ -16,7 +16,7 @@ jobs:
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07): every commit entering main is
   # Cino <duongtheson@proton.me>. The land path asserts the exact push range before the push
-  # (tools/push-both.ps1); this job re-checks the pushed range on GitHub. Mainline pushes only,
+  # (tools/push-both.py); this job re-checks the pushed range on GitHub. Mainline pushes only,
   # never allowed to fail. Twin of the GitLab author-guard job.
   author-guard:
     name: Author guard (main pushes)
@@ -124,18 +124,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/udm-nsis-cache
-          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.ps1') }}
+          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.py') }}
       - name: Ensure NSIS (for the per-user installer)
         id: nsis
         shell: pwsh
-        run: ./tools/ensure-nsis.ps1 -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+        run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
       - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
         if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
         shell: pwsh
-        run: ./tools/test-ensure-nsis.ps1 -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
+        run: python ./tools/test-ensure-nsis.py -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
       - name: Build + package
         shell: pwsh
-        run: ./packaging/windows/build.ps1 -NoSlintCompile
+        run: python ./packaging/windows/build.py -NoSlintCompile
       - uses: actions/upload-artifact@v4
         with:
           name: udm-windows-x64-msvc

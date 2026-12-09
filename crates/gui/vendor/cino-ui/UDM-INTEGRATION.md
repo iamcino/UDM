@@ -113,7 +113,7 @@ KIT-VERSION is the sha256 of the manifest bytes. cargo check stays green.
 Unit 1 frameless.slint, WindowChrome wiring, and Theme tokens are unchanged
 by this repin.
 
-Drift gate (cino-ui 0.2.0 unit 2): packaging/cino-ui-drift-check.ps1 runs
+Drift gate (cino-ui 0.2.0 unit 2): packaging/cino-ui-drift-check.py runs
 tools/drift_check.py from the cino-ui checkout (CINO_UI_ROOT, default
 C:\projects\slint-ui) in UDM blocking mode against this vendor tree and
 upstream-files.sha256. Exit 1 blocks. packaging/hooks/pre-push calls that

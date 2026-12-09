@@ -10,11 +10,11 @@
 # release  MIRROR LEG (SUP1843 mirror flip, Cino 2026-12-07). The GitHub hosted build
 #          (.github/workflows/release.yml) is the primary release path: it builds, signs and
 #          publishes. This job only mirrors that published GitHub release onto GitLab through
-#          tools/release-gitlab-mirror.ps1 (download, verify SHA256SUMS + Sigstore + sidecar +
+#          tools/release-gitlab-mirror.py (download, verify SHA256SUMS + Sigstore + sidecar +
 #          pinned signatures, add the lowercase zip twin, republish the same binaries). It never
 #          builds or signs a binary, so there is no second publish path. Run by hand on the
 #          v* tag pipeline after the GitHub release is published.
-#          tools/release-gitlab.ps1 (self-hosted build + publish) is no longer run by CI.
+#          tools/release-gitlab.py (self-hosted build + publish) is no longer run by CI.
 #
 # Protected CI/CD variables used by the release job (Settings > CI/CD > Variables):
 #   GITLAB_TOKEN           optional; only if the job token may not create releases (masked, protected)
@@ -245,7 +245,7 @@ quick:
 # ------------------------------------------------------------ author guard
 # Backstop for the author-guard ruling (Cino 2026-12-07): every commit entering main is
 # Cino <duongtheson@proton.me>. The land path asserts the exact push range before the push
-# (tools/push-both.ps1); this job re-checks the pushed range on GitLab. Twin of the GitHub
+# (tools/push-both.py); this job re-checks the pushed range on GitLab. Twin of the GitHub
 # author-guard job - this GitLab leg was missing (author_guard fix round, 2026-12-09).
 # Mainline pushes only, never allowed to fail: running it on agent branches makes every
 # pre-land pipeline permanently red and blocks the test stage (Lux gate P1, 2026-12-07).
@@ -303,10 +303,14 @@ check:
     - Mark-Class COMPILE
     - cargo check -p udm-gui --locked
     - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -NoSlintCompile
     - |
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      if (-not $python) { throw 'Python 3 was not found on PATH.' }
+      & $python.Source packaging\windows\build.py -NoSlintCompile
+      if ($LASTEXITCODE -ne 0) { exit 1 }
       $need = Get-ChildItem dist -Filter '*-setup.exe'; $zip = Get-ChildItem dist -Filter '*-portable.zip'
-      if (-not $need -or -not $zip) { throw 'build.ps1 finished but dist artifacts are missing' }
+      if (-not $need -or -not $zip) { throw 'build.py finished but dist artifacts are missing' }
     - if ($LASTEXITCODE -ne 0) { exit 1 }
   artifacts:
     name: udm-$CI_COMMIT_SHORT_SHA
@@ -371,7 +375,11 @@ release:
       & $cosign version
       if ($LASTEXITCODE -ne 0) { throw 'cosign is not usable' }
     - |
-      & .\tools\release-gitlab-mirror.ps1 -Tag $env:CI_COMMIT_TAG -WaitMinutes 30
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      if (-not $python) { throw 'Python 3 was not found on PATH.' }
+      & $python.Source .\tools\release-gitlab-mirror.py -Tag $env:CI_COMMIT_TAG -WaitMinutes 30
+      if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # Scans the published installer with VirusTotal and attaches virustotal-<tag>.json
 # to the GitLab release, the twin of the GitHub virustotal workflow. It needs the
@@ -387,7 +395,12 @@ virustotal:
   allow_failure: true
   timeout: 30m
   script:
-    - .\tools\virustotal\scan-gitlab.ps1
+    - |
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      if (-not $python) { throw 'Python 3 was not found on PATH.' }
+      & $python.Source .\tools\virustotal\scan-gitlab.py
+      if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # Deliberate-break probe (false-green guard, Darius gate 865bd1 P1):
 # under the NORMAL warm wiring (persistent target dir + sccache),

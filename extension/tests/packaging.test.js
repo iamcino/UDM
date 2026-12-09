@@ -2,7 +2,7 @@
 /*
  * Regression test: every file the extension needs at runtime must be in
  * the packaging list. 0.5.0 shipped without menus.js because
- * packaging/windows/build.ps1 $extFiles omitted it while the Firefox
+ * packaging/windows/build.py ext_files omitted it while the Firefox
  * manifest lists it as a background script and Chrome's background.js
  * importScripts it (inside a guard, so Chrome silently lost its context
  * menus and the Firefox package referenced a missing file).
@@ -10,7 +10,7 @@
  * This test derives the required file set from the sources of truth -
  * both manifests, the importScripts calls in background.js, and the
  * script/style references in the HTML pages - and asserts each one is
- * copied by build.ps1 (the $extFiles list, the icons copy, or the
+ * copied by build.py (the ext_files list, the icons copy, or the
  * manifest copy). A future runtime file added without a packaging entry
  * fails here instead of shipping broken.
  * Run:  node extension/tests/packaging.test.js
@@ -60,15 +60,15 @@ function htmlRefs(html) {
   return refs;
 }
 
-const buildPs1 = read(path.join(root, "packaging", "windows", "build.ps1"));
-const extFilesMatch = buildPs1.match(/\$extFiles\s*=\s*@\(([^)]*)\)/);
-assert.ok(extFilesMatch, "build.ps1 must define $extFiles");
+const buildPy = read(path.join(root, "packaging", "windows", "build.py"));
+const extFilesMatch = buildPy.match(/ext_files\s*=\s*\[([^\]]*)\]/);
+assert.ok(extFilesMatch, "build.py must define ext_files");
 const extFiles = new Set(
   [...extFilesMatch[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]),
 );
-assert.ok(extFiles.size > 0, "$extFiles must not be empty");
-const copiesIcons = /icons\\\*\.png/.test(buildPs1);
-const copiesManifest = /manifest\.firefox\.json/.test(buildPs1) && /manifest\.json/.test(buildPs1);
+assert.ok(extFiles.size > 0, "ext_files must not be empty");
+const copiesIcons = /glob\("\*\.png"\)/.test(buildPy);
+const copiesManifest = /manifest\.firefox\.json/.test(buildPy) && /manifest\.json/.test(buildPy);
 
 const required = new Set();
 const requiredIcons = new Set();
@@ -92,16 +92,16 @@ for (const page of ["popup.html", "options.html"]) {
 }
 
 test("packaging copies the icons directory and both manifests", () => {
-  assert.ok(copiesIcons, "build.ps1 must copy extension/icons/*.png");
-  assert.ok(copiesManifest, "build.ps1 must copy the per-browser manifest");
+  assert.ok(copiesIcons, "build.py must copy extension/icons/*.png");
+  assert.ok(copiesManifest, "build.py must copy the per-browser manifest");
 });
 
-test("every runtime file the extension references is in $extFiles", () => {
+test("every runtime file the extension references is in ext_files", () => {
   const missing = [...required].filter((f) => !extFiles.has(f)).sort();
   assert.deepStrictEqual(
     missing,
     [],
-    `build.ps1 $extFiles is missing runtime files: ${missing.join(", ")}`,
+    `build.py ext_files is missing runtime files: ${missing.join(", ")}`,
   );
 });
 
@@ -114,11 +114,11 @@ test("every referenced icon exists in extension/icons", () => {
   }
 });
 
-test("every file in $extFiles exists in the extension tree", () => {
+test("every file in ext_files exists in the extension tree", () => {
   for (const f of extFiles) {
     assert.ok(
       fs.existsSync(path.join(extDir, f)),
-      `$extFiles names a file that does not exist: ${f}`,
+      `ext_files names a file that does not exist: ${f}`,
     );
   }
 });

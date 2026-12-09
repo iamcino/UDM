@@ -4,6 +4,8 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 
 ## 0.6.1
 
+- Build and release tooling now runs on Python instead of PowerShell;
+  installed apps and downloads are unchanged.
 - Fixed the main window not responding to drags on its title strip
   and its minimize, maximize, and close buttons not working. The
   window frame now installs correctly on every launch, including
