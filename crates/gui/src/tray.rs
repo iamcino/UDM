@@ -110,6 +110,57 @@ pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
     )
 }
 
+/// Current physical cursor position, or `None` when the platform cannot
+/// report it (non-Windows builds and the headless test platform).
+pub fn cursor_point() -> Option<(i32, i32)> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        unsafe {
+            let mut pt = POINT { x: 0, y: 0 };
+            if GetCursorPos(&mut pt) != 0 {
+                return Some((pt.x, pt.y));
+            }
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// True when `point` is inside `rect` grown by `margin` on every side.
+/// A non-positive rect (no icon geometry from the tray event) never
+/// matches; callers fall back to the click point.
+pub fn point_in_rect_expanded(point: (i32, i32), rect: (i32, i32, i32, i32), margin: i32) -> bool {
+    let (left, top, right, bottom) = rect;
+    if right <= left || bottom <= top {
+        return false;
+    }
+    point.0 >= left - margin
+        && point.0 <= right + margin
+        && point.1 >= top - margin
+        && point.1 <= bottom + margin
+}
+
+/// Unit 2: was the focus loss caused by a tray-icon activation? The popup
+/// stores the click that opened it; a click on the same icon (or within a
+/// few pixels of the recorded point when the tray event carried no rect)
+/// is the toggle, not a click-away.
+pub fn click_is_tray_activation(anchor: &ClickAnchor, cursor: Option<(i32, i32)>) -> bool {
+    let Some(point) = cursor else {
+        return false;
+    };
+    if point_in_rect_expanded(point, anchor.icon, 8) {
+        return true;
+    }
+    // Overflow/keyboard activation can report a zero rect; the recorded
+    // click point is still the icon.
+    (point.0 - anchor.point.0).abs() <= 12 && (point.1 - anchor.point.1).abs() <= 12
+}
+
 /// Shipped per-size tray PNG frames.
 pub const TRAY_SIZES: [u32; 7] = [16, 20, 24, 32, 40, 48, 64];
 
@@ -431,6 +482,17 @@ mod imp {
     const ID_POPUP: &str = "udm.tray.popup";
     const ID_CHECK_UPDATES: &str = "udm.tray.check_updates";
 
+    /// Debug-only rig marker so a UIAutomation rig can tell this build's
+    /// tray icon apart from another UDM instance sharing the overflow.
+    /// Release builds never read the variable.
+    fn rig_tooltip(text: String) -> String {
+        #[cfg(debug_assertions)]
+        if std::env::var_os("UDM_POPUP_RIG_TIP").is_some() {
+            return format!("{text} RIG");
+        }
+        text
+    }
+
     impl Tray {
         pub fn new(vi: bool) -> Option<Tray> {
             let (icon, frame_size) = load_icon_for_current_dpi(false)?;
@@ -496,7 +558,9 @@ mod imp {
                 // would steal focus before its click event is drained.
                 // Existing commands remain available in the main window.
                 .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
-                .with_tooltip("UDM - Universal Download Manager")
+                .with_tooltip(&rig_tooltip(
+                    "UDM - Universal Download Manager".to_string(),
+                ))
                 .with_icon(icon)
                 .build()
                 .ok()?;
@@ -575,9 +639,8 @@ mod imp {
             for (i, item) in self.summary_files.iter().enumerate() {
                 item.set_text(files.get(i).map(String::as_str).unwrap_or(""));
             }
-            let _ = self
-                ._icon
-                .set_tooltip(Some(tooltip.unwrap_or(DEFAULT_TOOLTIP)));
+            let tip = rig_tooltip(tooltip.unwrap_or(DEFAULT_TOOLTIP).to_string());
+            let _ = self._icon.set_tooltip(Some(&tip));
         }
 
         /// Swap the tray icon between the plain art and the green up-arrow
@@ -842,9 +905,39 @@ pub fn cursor_work_area() -> (i32, i32, i32, i32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        after_show, physical_size, popup_height, popup_position, ClickAnchor, ShownWindow,
-        TrayAction,
+        after_show, click_is_tray_activation, physical_size, point_in_rect_expanded,
+        popup_height, popup_position, ClickAnchor, ShownWindow, TrayAction,
     };
+
+    #[test]
+    fn tray_activation_matches_the_icon_rect_and_the_recorded_point() {
+        let anchor = ClickAnchor {
+            point: (100, 100),
+            icon: (80, 80, 120, 120),
+        };
+        // Cursor on the icon (even on its edge plus margin).
+        assert!(click_is_tray_activation(&anchor, Some((82, 118))));
+        assert!(click_is_tray_activation(&anchor, Some((127, 127))));
+        // A click on a neighbouring window is not a tray activation.
+        assert!(!click_is_tray_activation(&anchor, Some((300, 300))));
+        // Zero rect (overflow/keyboard): fall back to the recorded point.
+        let point_only = ClickAnchor {
+            point: (100, 100),
+            icon: (0, 0, 0, 0),
+        };
+        assert!(click_is_tray_activation(&point_only, Some((106, 94))));
+        assert!(!click_is_tray_activation(&point_only, Some((160, 160))));
+        // No cursor reading means the caller must treat it as a click-away.
+        assert!(!click_is_tray_activation(&anchor, None));
+    }
+
+    #[test]
+    fn expanded_rect_rejects_empty_geometry() {
+        assert!(point_in_rect_expanded((100, 100), (90, 90, 110, 110), 0));
+        assert!(!point_in_rect_expanded((112, 100), (90, 90, 110, 110), 0));
+        assert!(point_in_rect_expanded((115, 100), (90, 90, 110, 110), 8));
+        assert!(!point_in_rect_expanded((100, 100), (0, 0, 0, 0), 8));
+    }
 
     #[test]
     fn popup_height_shows_three_rows_at_800px() {

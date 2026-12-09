@@ -1,4 +1,4 @@
-import { Icon, Icons, FramelessSurface } from "@cino-ui";
+import { Icon, Icons, FramelessSurface, PillButton, Badge, Theme as CinoTheme } from "@cino-ui";
 import { TaskRow } from "model.slint";
 
 // Local vector controls keep their silhouettes sharp at fractional DPI.
@@ -71,6 +71,49 @@ component PopupIconButton inherits Rectangle {
     hit := TouchArea { clicked => { root.clicked(); } }
 }
 
+// Unit 1: compact Update control. It reuses the kit pill button and the
+// kit badge (no hand-rolled near-equivalent), keeps the same 34px weight
+// as the row actions, and stays neutral unless an update is offered - then
+// the pill takes the accent and the version badge appears. Viktor's
+// full cino-ui popup integration can drop this component into the unified
+// action row unchanged; this tree places it in the popup action footer.
+component UpdateControl inherits Rectangle {
+    in property <string> label;
+    in property <string> version;
+    in property <bool> available;
+    in property <bool> checking;
+    in property <bool> enabled: true;
+    in property <string> description: root.available && root.version != "" ? root.label + " " + root.version : root.label;
+    in property <bool> focus-ring;
+    callback clicked;
+    height: 34px;
+    horizontal-stretch: 0;
+    background: transparent;
+    HorizontalLayout {
+        spacing: 6px;
+        update-pill := PillButton {
+            text: root.label;
+            primary: root.available;
+            enabled: root.enabled;
+            loading: root.checking;
+            accessible-role: button;
+            accessible-label: root.description;
+            clicked => { root.clicked(); }
+        }
+        if root.available && root.version != "": Badge {
+            text: root.version;
+            color: CinoTheme.accent;
+            height: 20px;
+        }
+    }
+    if root.focus-ring: Rectangle {
+        x: -1px; y: -1px;
+        width: parent.width + 2px; height: parent.height + 2px;
+        border-radius: 9px; border-width: 1px; border-color: #3B82F6;
+        background: transparent;
+    }
+}
+
 export component PopupWindow inherits Window {
     title: "UDM";
     no-frame: true;
@@ -101,7 +144,14 @@ export component PopupWindow inherits Window {
     in property <string> retry-label;
     in property <string> folder-label;
     in property <string> update-label;
+    // Unit 1: the compact Update control. `update-available` is the lit
+    // state (accent pill + version badge); `update-version` feeds the kit
+    // Badge; `update-checking` drives the kit pill's loading dot.
+    in property <string> update-version;
+    in property <bool> update-available;
+    in property <bool> update-checking;
     in property <bool> update-enabled;
+    in property <string> hide-label;
     in property <string> cancel-label;
     in property <string> file-label;
     // U3: the action bar binds the selected row. Selection is popup-
@@ -131,6 +181,20 @@ export component PopupWindow inherits Window {
     callback open-file-row(float);
     callback copy-url(float);
     callback copy-destination(float);
+    callback hide-clicked;
+    // Unit 1 rig surface: the rendered Update control geometry and its
+    // sibling width, so the acceptance size assertion reads the real
+    // layout instead of a constant. Old builds have no such surface.
+    out property <length> update-button-x: update-btn.absolute-position.x;
+    out property <length> update-button-y: update-btn.absolute-position.y;
+    out property <length> update-button-width: update-btn.width;
+    out property <length> update-button-height: update-btn.height;
+    out property <length> hide-button-x: hide-btn.absolute-position.x;
+    out property <length> hide-button-y: hide-btn.absolute-position.y;
+    out property <length> hide-button-width: hide-btn.width;
+    out property <length> hide-button-height: hide-btn.height;
+    out property <length> quit-button-width: quit-btn.width;
+    out property <length> resume-button-width: resume-btn.width;
     in property <string> copy-url-label;
     in property <string> copy-dest-label;
     // U4 keyboard/copy state: which copy action just fired (check
@@ -145,13 +209,13 @@ export component PopupWindow inherits Window {
         if (i == 3) { return root.sel-can-open-file; }
         if (i == 4) { return root.sel-can-open-folder; }
         if (i == 5 || i == 6) { return root.rows.length > 0; }
-        if (i == 7 || i == 9 || i == 10) { return true; }
+        if (i == 7 || i == 9 || i == 10 || i == 11) { return true; }
         if (i == 8) { return root.update-enabled; }
         return false;
     }
     function step1(i: int, dir: int) -> int {
-        if (i + dir >= 11) { return 0; }
-        if (i + dir < 0) { return 10; }
+        if (i + dir >= 12) { return 0; }
+        if (i + dir < 0) { return 11; }
         return i + dir;
     }
     function cycle-focus(dir: int) {
@@ -190,6 +254,7 @@ export component PopupWindow inherits Window {
         else if (root.tab-index == 8) { root.update-clicked(); }
         else if (root.tab-index == 9) { root.quit(); }
         else if (root.tab-index == 10) { root.open-settings(); }
+        else if (root.tab-index == 11) { root.hide-clicked(); }
     }
     public function grab-focus() { fs.focus(); }
     copy-timer := Timer {
@@ -311,17 +376,35 @@ export component PopupWindow inherits Window {
                 // UDM takes primary when no row action applies.
                 HorizontalLayout {
                     spacing: 8px;
-                    TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; focus-ring: root.tab-index == 0; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
+                    resume-btn := TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; focus-ring: root.tab-index == 0; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
                     TrayButton { icon: "pause"; label: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; focus-ring: root.tab-index == 1; clicked => { root.pause-row(root.sel-id); } }
                     TrayButton { label: root.cancel-label; danger: true; enabled: root.sel-can-cancel; focus-ring: root.tab-index == 2; clicked => { root.cancel-row(root.sel-id); } }
                     TrayButton { icon: "file"; label: root.bar-narrow ? "" : root.file-label; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; focus-ring: root.tab-index == 3; clicked => { root.open-file-row(root.sel-id); } }
                     TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; focus-ring: root.tab-index == 4; clicked => { root.open-row(root.sel-id); } }
                     TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; focus-ring: root.tab-index == 7; clicked => { root.open-main(); } }
                 }
+                // Unit 1 + Unit 2 action footer: Update is a compact kit
+                // pill (quiet until an offer lights it), then Hide (hides
+                // the popup immediately; not a second Close control), with
+                // Quit kept at the far edge.
                 HorizontalLayout {
                     spacing: 8px;
-                    TrayButton { horizontal-stretch: 1; label: root.update-label; enabled: root.update-enabled; focus-ring: root.tab-index == 8; clicked => { root.update-clicked(); } }
-                    TrayButton { label: root.quit-label; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
+                    update-btn := UpdateControl {
+                        label: root.update-label;
+                        version: root.update-version;
+                        available: root.update-available;
+                        checking: root.update-checking;
+                        enabled: root.update-enabled;
+                        focus-ring: root.tab-index == 8;
+                        clicked => { root.update-clicked(); }
+                    }
+                    hide-btn := TrayButton {
+                        label: root.hide-label;
+                        focus-ring: root.tab-index == 11;
+                        clicked => { root.hide-clicked(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    quit-btn := TrayButton { label: root.quit-label; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
                 }
             }
         }

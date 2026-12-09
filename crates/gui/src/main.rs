@@ -109,6 +109,18 @@ fn heal_notice_text(heal: &usagi::paths::HealNotice, vietnamese: bool) -> String
 }
 
 fn main() {
+    // Debug-only evidence hook: force this thread to unaware DPI so a
+    // PrintWindow rig at a scaled desktop still renders the popup at its
+    // 1x logical geometry. Release builds never read this variable.
+    #[cfg(all(windows, debug_assertions))]
+    if std::env::var_os("UDM_POPUP_RIG_DPI100").is_some() {
+        use windows_sys::Win32::UI::HiDpi::{
+            SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_UNAWARE,
+        };
+        unsafe {
+            SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
+        }
+    }
     let paths = match Paths::discover() {
         Ok(p) => p,
         Err(e) => {

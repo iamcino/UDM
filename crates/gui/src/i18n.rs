@@ -128,6 +128,7 @@ pub fn vi(key: &str) -> &str {
         "Open File" => "Mở tệp",
         "Open Folder" => "Open Folder",
         "Quit" => "Quit",
+        "Hide" => "Ẩn",
         "Open log file" => "Mở nhật ký",
         "Parallel tasks" => "Tác vụ song song",
         "Paste a URL and press Enter to download" => "Paste URL và nhấn Enter để Download",
