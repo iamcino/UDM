@@ -64,10 +64,12 @@ $api = "$GitLab/api/v4/projects/$([Uri]::EscapeDataString($Project))"
 $env:CODESIGN_PROJECT_NAME = 'UDM'
 $verify = Join-Path $repo 'tools\signing\verify.ps1'
 $thumb = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 (Join-Path $repo 'docs\signing\UDM-codesign.cer')).Thumbprint.ToUpperInvariant()
-# the identity tools\release-github-build.ps1 signs under (GitHub Actions OIDC, release workflow)
-# on main (a real release is dispatched from main only). The SAN carries the canonical repo case
-# (iamcino/UDM), so owner/repo match case-insensitively (RE2 (?i:...)); the rest stays exact.
-$ghIdentity = "^https://github\.com/(?i:$([regex]::Escape($GitHubRepo)))/\.github/workflows/release\.yml@refs/heads/main$"
+# The identity tools\release-github-build.ps1 signs under (GitHub Actions OIDC,
+# release workflow): a real release is dispatched from its tag ref, so the SAN
+# ends @refs/tags/<this tag>. The shared constructor (release-sidecar.ps1)
+# anchors the expectation to exactly that; the SAN carries the canonical repo
+# case (iamcino/UDM), matched case-insensitively (RE2 (?i:...)).
+$ghIdentity = Get-GitHubReleaseIdentityRegexp -GitHubRepo $GitHubRepo -Tag $Tag
 
 # ---------------------------------------------------------------- GitLab token
 $token = $env:GITLAB_TOKEN

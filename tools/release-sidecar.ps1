@@ -23,6 +23,22 @@ function Get-PortableZipNames {
     }
 }
 
+function Get-GitHubReleaseIdentityRegexp {
+    # The exact Sigstore certificate identity a real GitHub release signs
+    # under: the release workflow's OIDC SAN, anchored to THIS release's
+    # tag ref. Real releases are dispatched from refs/tags/<tag> (the
+    # workflow guard accepts nothing else), never from a branch - an
+    # expectation pinned to refs/heads/main verifies nothing that can
+    # still be produced and rejects every real release (mirror job
+    # 18789963637). Exact-tag anchoring: a bundle signed for another tag
+    # or another workflow does not verify.
+    param(
+        [Parameter(Mandatory)][string]$GitHubRepo,
+        [Parameter(Mandatory)][string]$Tag
+    )
+    "^https://github\.com/(?i:$([regex]::Escape($GitHubRepo)))/\.github/workflows/release\.yml@refs/tags/$([regex]::Escape($Tag))$"
+}
+
 function Resolve-DistFile {
     param(
         [Parameter(Mandatory)][string]$Dir,

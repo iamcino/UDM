@@ -65,6 +65,17 @@ try {
     if ($null -ne (Resolve-DistFile -Dir $tree -Name 'udm-9.9.9-portable.zip.sha256')) { throw "Resolve-DistFile returned the caps twin for a lowercase query" }
     if ($null -ne (Resolve-DistFile -Dir $treeAlias -Name 'UDM-9.9.9-portable.zip.sha256')) { throw "Resolve-DistFile returned the alias twin for a caps query" }
 
+    # The GitHub release identity the mirror verifies: exact tag ref only.
+    $idRe = Get-GitHubReleaseIdentityRegexp -GitHubRepo 'iamcino/udm' -Tag 'v9.9.9'
+    $san = 'https://github.com/iamcino/UDM/.github/workflows/release.yml@refs/tags/v9.9.9'
+    if ($san -notmatch $idRe) { throw "the mirror identity rejects the real signer SAN for its own tag" }
+    if ('https://github.com/iamcino/UDM/.github/workflows/release.yml@refs/heads/main' -match $idRe) { throw "the mirror identity accepts a branch-dispatched signer (the 18789963637 defect, inverted)" }
+    if ('https://github.com/iamcino/UDM/.github/workflows/release.yml@refs/tags/v9.9.10' -match $idRe) { throw "the mirror identity accepts a bundle signed for a different tag" }
+    if ('https://github.com/iamcino/UDM/.github/workflows/ci.yml@refs/tags/v9.9.9' -match $idRe) { throw "the mirror identity accepts a different workflow's signer" }
+    $mirror = Get-Content (Join-Path $PSScriptRoot 'release-gitlab-mirror.ps1') -Raw
+    if ($mirror -notmatch 'Get-GitHubReleaseIdentityRegexp') { throw "the mirror does not take its signer identity from the shared constructor" }
+    if ($mirror -match 'refs/heads/main') { throw "the mirror still pins a branch dispatch ref" }
+
     $name = 'UDM-9.9.9-portable.zip.sha256'
     Test-VersionedSidecarLink -Link @{ direct_asset_path = "/$name" } -SidecarName $name
     Test-VersionedSidecarLink -Link @{
