@@ -24,3 +24,13 @@ actual toggle and host child after the fix, Chromium and Gecko handshake,
 both hive views, portable/per-user isolation with an unrelated HKLM install,
 direct unelevated helper refusal before writes, cancelled elevation, and
 install/upgrade/uninstall. Independent host-registration gate remains required.
+
+First-registration draft class: the two-second status poll overwrote the
+Chromium ID field from saved settings. Preserve the editable draft during
+status polling; reload it only on explicit settings/toggle transitions.
+Regression: browser_status_poll_preserves_the_extension_id_draft.
+
+Installer coupling: uninstall must use --unregister-local for user metadata;
+its existing elevated sweep owns HKLM removal after the ARP key is deleted.
+Remove superseded HKCU registration after machine registration succeeds,
+since browser discovery prefers the user key over the machine key.

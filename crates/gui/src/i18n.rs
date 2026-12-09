@@ -341,7 +341,7 @@ pub fn vi(key: &str) -> &str {
         "Percent" => "Phần trăm",
         "Chromium guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). In Chrome, Edge, Brave, Vivaldi or Opera, open the extensions page, turn on Developer mode, click Load unpacked and select that folder. The unpacked folder has the same extension ID in every Chromium browser. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list." => "Chromium guide: Extension đi kèm UDM, trong folder extension\\chrome cạnh UDM.exe (cũng có trên trang release dưới dạng file zip udm-extension-chrome). Trong Chrome, Edge, Brave, Vivaldi hoặc Opera, mở trang extensions, bật Developer mode, bấm Load unpacked và chọn folder đó. Folder đã giải nén có cùng Extension ID trong mọi browser Chromium. Sau đó mở trang options của Extension, sao chép ID của nó (chrome.runtime.id) vào field phía trên, rồi bật công tắc. UDM không theo dõi danh sách extension của browser.",
         "Gecko guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). In Firefox, Zen, LibreWolf, Floorp or Waterfox, open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-integration@cino.pw); there is no field to fill. UDM does not watch the browser's extension list." => "Gecko guide: Extension đi kèm UDM dưới dạng file zip, trong folder extension cạnh UDM.exe (filename udm-extension-firefox-<version>.zip; cùng file zip có trên trang release). Trong Firefox, Zen, LibreWolf, Floorp hoặc Waterfox, mở about:debugging, chọn This Firefox, click Load Temporary Add-on và chọn zip đó. Temporary add-on không tồn tại sau khi browser restart. Extension ID cố định (udm-integration@cino.pw); không có field để điền. UDM không theo dõi browser extension list.",
-        "Connect a Chromium or Gecko browser so it can hand downloads to UDM. Registration writes per-user browser keys and nothing else; a connection starts only when a download is handed over." => "Connect browser Chromium hoặc Gecko để browser hand off lượt tải cho UDM. Registration chỉ ghi per-user browser keys; connection chỉ bắt đầu khi có lượt tải được hand off.",
+        "Connect a Chromium or Gecko browser to UDM. Per-user and portable registration writes HKCU. All-users registration requests administrator approval and writes HKLM." => "Kết nối trình duyệt Chromium hoặc Gecko với UDM để chuyển lượt tải. Bản cài cho tài khoản và bản portable ghi HKCU. Bản cài cho mọi tài khoản yêu cầu quyền quản trị để ghi HKLM.",
         _ => key,
     }
 }
@@ -380,7 +380,7 @@ mod tests {
             "Mở file khi lượt tải hoàn tất"
         );
         assert!(vi("Sort downloads into category subfolders").contains("lượt tải"));
-        assert!(vi("Connect a Chromium or Gecko browser so it can hand downloads to UDM. Registration writes per-user browser keys and nothing else; a connection starts only when a download is handed over.").contains("lượt tải"));
+        assert!(vi("Connect a Chromium or Gecko browser to UDM. Per-user and portable registration writes HKCU. All-users registration requests administrator approval and writes HKLM.").contains("lượt tải"));
     }
 
     #[test]

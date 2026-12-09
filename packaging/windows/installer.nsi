@@ -640,10 +640,10 @@ Section "Uninstall"
     ; like the rest of %LOCALAPPDATA%\UDM.
     IfFileExists "$INSTDIR\${HOSTEXE}" host_exists host_missing
     host_exists:
-    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister chromium'
-    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister gecko'
-    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister chrome'
-    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister firefox'
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister-local chromium'
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister-local gecko'
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister-local chrome'
+    ExecWait '"$INSTDIR\${HOSTEXE}" --unregister-local firefox'
     host_missing:
     SetRegView 64
     !insertmacro UdmSweepHostKeys HKCU

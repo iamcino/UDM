@@ -229,22 +229,6 @@ pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Unin
 /// `machine` or `user`.
 pub const SCOPE_VALUE_NAME: &str = "InstallScope";
 
-/// Resolve the install scope from the two hives' marker values. The
-/// first RECOGNIZED marker wins, HKLM before HKCU (a machine-scope
-/// install's marker is authoritative for every user on the box); an
-/// unrecognized value falls through to the other hive; no recognized
-/// marker anywhere means a 0.5.x per-user install.
-pub fn resolve_scope(hklm_marker: Option<&str>, hkcu_marker: Option<&str>) -> InstallScope {
-    for marker in [hklm_marker, hkcu_marker].into_iter().flatten() {
-        match marker.trim().to_ascii_lowercase().as_str() {
-            "machine" => return InstallScope::Machine,
-            "user" => return InstallScope::User,
-            _ => {}
-        }
-    }
-    InstallScope::User
-}
-
 /// The legacy `handoff.*` key set for one family: the same vendor
 /// roots with the pre-rename host name. Unregistration sweeps these
 /// alongside the current family keys.
@@ -426,7 +410,8 @@ pub fn registration_present(paths: &Paths, browser: &str) -> bool {
 pub fn run(args: &[String]) -> i32 {
     match args.first().map(String::as_str) {
         Some("--register") if args.len() == 3 => register(&args[1], &args[2]),
-        Some("--unregister") if args.len() == 2 => unregister(&args[1]),
+        Some("--unregister") if args.len() == 2 => unregister(&args[1], false),
+        Some("--unregister-local") if args.len() == 2 => unregister(&args[1], true),
         Some("--register-all") if args.len() == 1 => register_all(),
         Some("--machine-register") if args.len() == 3 => {
             machine_operation(&args[1], Some(&args[2]))
@@ -528,6 +513,15 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         eprintln!("UDM-host: registration failed: {e}");
         return 1;
     }
+    if scope == InstallScope::Machine {
+        // HKCU wins browser discovery over HKLM. Remove this account's stale
+        // registration only after the approved machine registration succeeds.
+        if let Err(e) = platform::delete_host_keys(&spec, Hive::CurrentUser) {
+            eprintln!("UDM-host: cannot remove the superseded user registration: {e}");
+            return 1;
+        }
+        let _ = platform::delete_legacy_host_keys(&spec, Hive::CurrentUser);
+    }
     // M2: the same pass removes the legacy (pre-rename) host keys,
     // so a browser never sees two UDM hosts. Best-effort: the write
     // above already succeeded, and the legacy keys are inert without
@@ -569,7 +563,7 @@ fn register(browser: &str, ext_id: &str) -> i32 {
     0
 }
 
-fn unregister(browser: &str) -> i32 {
+fn unregister(browser: &str, local_only: bool) -> i32 {
     // The extension id is not needed to undo: describe with a placeholder
     // to recover the key list, then strip any caller of this family -
     // canonical or legacy brand token - from the list.
@@ -592,7 +586,13 @@ fn unregister(browser: &str) -> i32 {
             return 1;
         }
     };
-    let scope = crate::scope::discover(&paths);
+    // The uninstaller owns its elevated HKLM sweep. This entry cleans only
+    // the invoking account's metadata/keys, even after ARP was removed.
+    let scope = if local_only {
+        InstallScope::User
+    } else {
+        crate::scope::discover(&paths)
+    };
     let result = if scope == InstallScope::Machine {
         if crate::elevation::is_elevated() {
             machine_operation_result(browser, None)
@@ -1111,39 +1111,6 @@ mod tests {
         assert!(read_key_default_value(&key, v32, Hive::CurrentUser).is_err());
         // Deleting an absent key is success.
         delete_key_tree(&key, v32, Hive::CurrentUser).unwrap();
-    }
-
-    #[test]
-    fn scope_resolution_hklm_marker_wins() {
-        assert_eq!(
-            resolve_scope(Some("machine"), Some("user")),
-            InstallScope::Machine
-        );
-        assert_eq!(
-            resolve_scope(Some("user"), Some("machine")),
-            InstallScope::User
-        );
-    }
-
-    #[test]
-    fn scope_resolution_falls_back_to_hkcu_then_user_default() {
-        assert_eq!(resolve_scope(None, Some("machine")), InstallScope::Machine);
-        assert_eq!(resolve_scope(None, Some("user")), InstallScope::User);
-        assert_eq!(resolve_scope(None, None), InstallScope::User);
-        assert_eq!(resolve_scope(Some(""), None), InstallScope::User);
-    }
-
-    #[test]
-    fn scope_resolution_skips_unrecognized_values() {
-        assert_eq!(
-            resolve_scope(Some("bogus"), Some("machine")),
-            InstallScope::Machine
-        );
-        assert_eq!(
-            resolve_scope(Some(" Machine "), None),
-            InstallScope::Machine
-        );
-        assert_eq!(resolve_scope(Some("USER"), None), InstallScope::User);
     }
 
     #[test]

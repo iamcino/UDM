@@ -3675,7 +3675,11 @@ fn poll_browser_rows(g: &Rc<Gui>) {
     }
     *at = Instant::now();
     drop(at);
+    // Status polling must not erase the extension ID being entered before
+    // the user can enable integration (the first-registration path).
+    let draft = ui.get_set_chrome_extension_id();
     refresh_browser_rows(g);
+    ui.set_set_chrome_extension_id(draft);
 }
 
 /// The one-click guided Gecko extension update: open the detected
@@ -6026,6 +6030,16 @@ mod a1_render_tests {
         );
         assert!(!g.update_check_running.load(Ordering::SeqCst));
         assert!(!g.update_apply_running.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn browser_status_poll_preserves_the_extension_id_draft() {
+        let f = fixture();
+        f.ui.set_view(2);
+        f.ui.set_set_chrome_extension_id("hemfeeakmjofmpkbjfpdimmabgjohncm".into());
+        *f.g.browser_refresh_at.borrow_mut() = Instant::now() - Duration::from_secs(3);
+        poll_browser_rows(&f.g);
+        assert_eq!(f.ui.get_set_chrome_extension_id(), "hemfeeakmjofmpkbjfpdimmabgjohncm");
     }
 
     #[test]
