@@ -21,9 +21,16 @@ Exit codes:
   2 - usage or git error. An empty explicit range still prints the
       range and the count; it never passes silently.
 Only the author is checked, name and email both: they must equal
-Cino <duongtheson@proton.me> exactly. The committer is not checked:
-merges and rebases churn committer identity normally, author is the
-invariant.
+Cino <duongtheson@proton.me> exactly. The committer is not checked in
+the default mode: merges and rebases churn committer identity
+normally, author is the invariant.
+
+With --strict-identity (v4, author_guard_discipline v4), the committer
+is checked too, name and email both. Strict mode is used where a
+foreign committer is itself the defect shape: the PR-range CI check
+(every commit a PR introduces must be owner-authored AND
+owner-committed before merge) and the land automation assert. The
+main-push backstop keeps the default author invariant.
 """
 
 import os
@@ -79,9 +86,12 @@ def zero_before_range(target):
 FIELD_SEP = "\x1f"
 
 
-def git_log(range_spec):
+def git_log(range_spec, strict=False):
     """Return the decoded log text for range_spec, or None on git error."""
-    fmt = FIELD_SEP.join(["%H", "%an", "%ae", "%s"])
+    fields = ["%H", "%an", "%ae", "%s"]
+    if strict:
+        fields = ["%H", "%an", "%ae", "%cn", "%ce", "%s"]
+    fmt = FIELD_SEP.join(fields)
     proc = subprocess.run(
         ["git", "log", "--format=" + fmt, range_spec],
         capture_output=True,
@@ -92,23 +102,32 @@ def git_log(range_spec):
     return proc.stdout.decode("utf-8", errors="replace")
 
 
-def offenders(range_spec):
+def offenders(range_spec, strict=False):
     """Return (count, [offending lines]) or None on git error."""
-    text = git_log(range_spec)
+    text = git_log(range_spec, strict)
     if text is None:
         return None
     rows = [line for line in text.splitlines() if line]
     bad = []
     for line in rows:
-        sha, name, email, subject = line.split(FIELD_SEP, 3)
-        if name != ALLOWED_AUTHOR_NAME or email != ALLOWED_AUTHOR_EMAIL:
-            bad.append((sha, name, email, subject))
+        if strict:
+            sha, name, email, cname, cemail, subject = line.split(FIELD_SEP, 5)
+            if (name != ALLOWED_AUTHOR_NAME or email != ALLOWED_AUTHOR_EMAIL
+                    or cname != ALLOWED_AUTHOR_NAME or cemail != ALLOWED_AUTHOR_EMAIL):
+                bad.append((sha, name, email, subject,
+                            f"committer {cname} <{cemail}>"))
+        else:
+            sha, name, email, subject = line.split(FIELD_SEP, 3)
+            if name != ALLOWED_AUTHOR_NAME or email != ALLOWED_AUTHOR_EMAIL:
+                bad.append((sha, name, email, subject, None))
     return len(rows), bad
 
 
 def main(argv):
+    strict = "--strict-identity" in argv
+    argv = [a for a in argv if a != "--strict-identity"]
     if len(argv) > 2:
-        print("usage: assert_main_authors.py [range]", file=sys.stderr)
+        print("usage: assert_main_authors.py [--strict-identity] [range]", file=sys.stderr)
         return 2
     if len(argv) == 2 and ".." in argv[1]:
         range_spec = argv[1]
@@ -125,14 +144,17 @@ def main(argv):
         if range_spec is None:
             print("author guard: anchor resolution failed", file=sys.stderr)
             return 2
-    result = offenders(range_spec)
+    result = offenders(range_spec, strict)
     if result is None:
         return 2
     count, bad = result
     print(f"range {range_spec}: {count} commit(s) checked")
     if bad:
-        for sha, name, email, subject in bad:
-            print(f"OFFENDING {sha} {name} <{email}> {subject}")
+        for sha, name, email, subject, extra in bad:
+            line = f"OFFENDING {sha} {name} <{email}> {subject}"
+            if extra:
+                line += f" ({extra})"
+            print(line)
         return 1
     return 0
 

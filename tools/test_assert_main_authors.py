@@ -33,12 +33,11 @@ SCRIPT = os.path.join(HERE, "assert_main_authors.py")
 REPO_ROOT = os.path.dirname(HERE)
 
 
-def run_guard(range_spec, cwd):
-    proc = subprocess.run(
-        [sys.executable, SCRIPT, range_spec],
-        cwd=cwd,
-        capture_output=True,
-    )
+def run_guard(range_spec, cwd, strict=False):
+    cmd = [sys.executable, SCRIPT, range_spec]
+    if strict:
+        cmd = [sys.executable, SCRIPT, "--strict-identity", range_spec]
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True)
     return proc.returncode, proc.stdout.decode("utf-8", errors="replace")
 
 
@@ -230,6 +229,60 @@ class AuthorGuardTests(unittest.TestCase):
     def test_bogus_range_exits_2_never_0(self):
         code, _ = run_guard("no-such-ref..HEAD", REPO_ROOT)
         self.assertEqual(code, 2)
+
+
+
+
+    def test_strict_wrong_committer_exits_1(self):
+        # v4: correct author, foreign committer -> strict mode exits 1
+        # and names the sha; default mode exits 0 (author invariant).
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            env = {"GIT_COMMITTER_NAME": "AgentX",
+                   "GIT_COMMITTER_EMAIL": "agent@example.com"}
+            git(td, "config", "user.name", "Cino")
+            git(td, "config", "user.email", "duongtheson@proton.me")
+            with open(os.path.join(td, "b.txt"), "w") as fh:
+                fh.write("b\n")
+            git(td, "add", "b.txt")
+            git(td, "commit", "-q", "-m", "foreign committer", env_extra=env)
+            head = git(td, "rev-parse", "HEAD")
+            rc, out = run_guard(f"{base}..{head}", td, strict=True)
+            self.assertEqual(rc, 1, out)
+            self.assertIn(head, out)
+            rc2, out2 = run_guard(f"{base}..{head}", td)
+            self.assertEqual(rc2, 0, out2)
+
+    def test_strict_clean_range_exits_0(self):
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            head = commit_file(td, "b.txt", "b\n", "Cino",
+                               "duongtheson@proton.me", "clean")
+            rc, out = run_guard(f"{base}..{head}", td, strict=True)
+            self.assertEqual(rc, 0, out)
+
+    def test_strict_web_identity_author_exits_1(self):
+        # The bca3067 shape: web-flow author AND committer.
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            env = {"GIT_COMMITTER_NAME": "GitHub",
+                   "GIT_COMMITTER_EMAIL": "noreply@github.com"}
+            git(td, "config", "user.name", "iamcino")
+            git(td, "config", "user.email", "iamcino@yahoo.com")
+            with open(os.path.join(td, "b.txt"), "w") as fh:
+                fh.write("b\n")
+            git(td, "add", "b.txt")
+            git(td, "commit", "-q", "-m", "web squash", env_extra=env)
+            head = git(td, "rev-parse", "HEAD")
+            rc, out = run_guard(f"{base}..{head}", td, strict=True)
+            self.assertEqual(rc, 1, out)
+            self.assertIn(head, out)
 
 
 if __name__ == "__main__":
