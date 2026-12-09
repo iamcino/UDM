@@ -1,5 +1,6 @@
-import { Icon, Icons, FramelessSurface, PillButton, Badge, Theme as CinoTheme } from "@cino-ui";
+import { Icon, Icons, FramelessSurface, PillButton, Badge, Theme, Theme as CinoTheme } from "@cino-ui";
 import { TaskRow } from "model.slint";
+import { UdmState } from "state.slint";
 
 // Local vector controls keep their silhouettes sharp at fractional DPI.
 component TrayButton inherits Rectangle {
@@ -17,8 +18,8 @@ component TrayButton inherits Rectangle {
     min-width: 32px;
     border-radius: 8px;
     border-width: 1px;
-    border-color: root.focus-ring ? #3B82F6 : #ffffff14;
-    background: !root.enabled ? #131822 : (hit.has-hover ? #24344d : (primary ? #1c3964 : #131822));
+    border-color: root.focus-ring ? Theme.focus-ring : Theme.separator;
+    background: !root.enabled ? Theme.control-off : (hit.has-hover ? Theme.group-alt : (primary ? Theme.accent : Theme.group));
     animate background { duration: 120ms; }
     HorizontalLayout {
         padding-left: 10px; padding-right: 10px; spacing: 7px;
@@ -27,7 +28,7 @@ component TrayButton inherits Rectangle {
         if root.icon != "": Rectangle {
             width: 16px; height: root.height;
             Icon {
-                width: 20px; height: 20px; color: #cbd5e1;
+                width: 20px; height: 20px; color: Theme.label;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 icon: root.icon == "pause" ? Icons.pause
@@ -42,7 +43,7 @@ component TrayButton inherits Rectangle {
                     : Icons.close;
             }
         }
-        if root.label != "": Text { text: root.label; color: !root.enabled ? #6b7688 : (root.danger ? #f87171 : #e7edf8); font-size: 12px; vertical-alignment: center; }
+        if root.label != "": Text { text: root.label; color: !root.enabled ? Theme.label2 : (root.danger ? Theme.danger : (primary ? Theme.on-accent : Theme.label)); font-size: 12px; vertical-alignment: center; }
     }
     hit := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
@@ -58,12 +59,12 @@ component PopupIconButton inherits Rectangle {
     height: 26px;
     border-radius: 6px;
     border-width: 1px;
-    border-color: root.focus-ring ? #3B82F6 : #ffffff14;
-    background: hit.has-hover ? #24344d : #131822;
+    border-color: root.focus-ring ? Theme.focus-ring : Theme.separator;
+    background: hit.has-hover ? Theme.group-alt : Theme.group;
     accessible-role: button;
     accessible-label: description;
     Icon {
-        width: 16px; height: 16px; color: #cbd5e1;
+        width: 16px; height: 16px; color: Theme.label;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         icon: root.icon == "check" ? Icons.check : Icons.documents;
@@ -158,6 +159,12 @@ export component PopupWindow inherits Window {
     // local UI state (never the main window selection); row clicks set
     // it, refresh clamps it. sel-* derive from the clamped index so an
     // empty or shrunk model disables the bar instead of misfiring.
+    // Unit 1 kit appearance: the popup surface follows the resolved
+    // dark/light theme like the main window (refresh_popup drives it
+    // from theme-index). Default true preserves the pre-adoption look
+    // until the first refresh.
+    in-out property <bool> theme-dark: true;
+    public function apply-theme() { Theme.dark = root.theme-dark; }
     in-out property <int> selected-index: 0;
     property <int> sel-index: root.rows.length == 0 ? 0 : min(root.selected-index, root.rows.length - 1);
     property <float> sel-id: root.rows.length == 0 ? -1 : root.rows[root.sel-index].id;
@@ -262,26 +269,35 @@ export component PopupWindow inherits Window {
         running: root.copied-which != "";
         triggered => { root.copied-which = ""; }
     }
+    // Unit 1 opaque kit surface: FramelessSurface paints the opaque
+    // Theme fill; the border ring and the clipped content layer sit
+    // over it as siblings (frameless.slint layering contract). The
+    // root stays transparent only at the four corner triangles.
+    // Explicit size: percentage children of an unsized component
+    // resolve to zero, which is what left the body unpainted (the
+    // field transparency defect).
     FramelessSurface {
-        radius: 14px;
+        width: 100%;
+        height: 100%;
+        radius: Theme.r-popup;
         shadow: false;
-        surface: #0B0E14;
+        surface: Theme.window-bg;
     }
     // Border ring, layered over the surface (see the layering
     // contract in frameless.slint).
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: 14px;
+        border-radius: Theme.r-popup;
         border-width: 1px;
-        border-color: #ffffff14;
+        border-color: Theme.separator;
         background: transparent;
     }
     // Content layer, clipped to the rounded rect.
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: 14px;
+        border-radius: Theme.r-popup;
         background: transparent;
         clip: true;
         fs := FocusScope {
@@ -303,11 +319,11 @@ export component PopupWindow inherits Window {
                 padding: 16px; spacing: 12px;
                 HorizontalLayout {
                     spacing: 10px;
-                    Rectangle { width: 4px; height: 28px; border-radius: 2px; background: #3B82F6; }
+                    Rectangle { width: 4px; height: 28px; border-radius: 2px; background: Theme.accent; }
                     VerticalLayout {
                         horizontal-stretch: 1; spacing: 3px;
-                        Text { text: "UDM"; color: #f1f5ff; font-size: 15px; font-weight: 700; }
-                        Text { text: root.total-text; color: #91a2bc; font-size: 11px; overflow: elide; }
+                        Text { text: "UDM"; color: Theme.label; font-size: 15px; font-weight: 700; }
+                        Text { text: root.total-text; color: Theme.label2; font-size: 11px; overflow: elide; }
                     }
                     TrayButton { icon: "gear"; description: root.settings-label; focus-ring: root.tab-index == 10; clicked => { root.open-settings(); } }
                 }
@@ -321,8 +337,8 @@ export component PopupWindow inherits Window {
                         for row[idx] in root.rows: Rectangle {
                             height: 82px;
                             border-radius: 10px; border-width: 1px;
-                            border-color: idx == root.sel-index ? #3B82F6 : #ffffff14;
-                            background: idx == root.sel-index ? #1a2740 : (row-hit.has-hover ? #192232 : #131822);
+                            border-color: idx == root.sel-index ? Theme.accent : Theme.separator;
+                            background: idx == root.sel-index ? UdmState.row-selected : (row-hit.has-hover ? Theme.group-alt : Theme.group);
                             animate background { duration: 120ms; }
                             row-hit := TouchArea { clicked => { root.selected-index = idx; } }
                             VerticalLayout {
@@ -331,12 +347,12 @@ export component PopupWindow inherits Window {
                                     spacing: 8px;
                                     VerticalLayout {
                                         horizontal-stretch: 1; spacing: 5px;
-                                        Text { text: row.name; color: #e7edf8; font-size: 12px; font-weight: 600; overflow: elide; }
+                                        Text { text: row.name; color: Theme.label; font-size: 12px; font-weight: 600; overflow: elide; }
                                         HorizontalLayout {
                                             spacing: 8px;
-                                            Rectangle { width: 118px; Text { text: row.speed-text; color: #60a5fa; font-family: "Consolas"; font-size: 10px; } }
+                                            Rectangle { width: 118px; Text { text: row.speed-text; color: Theme.accent; font-family: UdmState.numeric-family; font-size: 10px; } }
                                             Rectangle { horizontal-stretch: 1; }
-                                            Rectangle { width: 92px; Text { text: row.eta-text; width: 100%; color: #91a2bc; font-family: "Consolas"; font-size: 10px; horizontal-alignment: right; } }
+                                            Rectangle { width: 92px; Text { text: row.eta-text; width: 100%; color: Theme.label2; font-family: UdmState.numeric-family; font-size: 10px; horizontal-alignment: right; } }
                                         }
                                     }
                                     if idx == root.sel-index: PopupIconButton {
@@ -353,23 +369,23 @@ export component PopupWindow inherits Window {
                                     }
                                 }
                                 Rectangle {
-                                    height: 4px; border-radius: 2px; background: #ffffff0d;
+                                    height: 4px; border-radius: 2px; background: Theme.separator;
                                     Rectangle {
                                         x: 0px; y: 0px;
                                         width: parent.width * max(0, min(1, row.percent)); height: 100%; border-radius: 2px;
-                                        background: @linear-gradient(90deg, #2563eb, #60a5fa);
+                                        background: @linear-gradient(90deg, Theme.accent, UdmState.flow-end);
                                         animate width { duration: 150ms; }
                                     }
                                 }
                             }
                         }
                         if root.rows.length == 0: Rectangle {
-                            height: 82px; border-radius: 10px; background: #131822;
-                            Text { text: root.empty-text; color: #91a2bc; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                            height: 82px; border-radius: 10px; background: Theme.group;
+                            Text { text: root.empty-text; color: Theme.label2; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                         }
                     }
                 }
-                if root.more-text != "": Text { text: root.more-text; color: #91a2bc; font-size: 11px; }
+                if root.more-text != "": Text { text: root.more-text; color: Theme.label2; font-size: 11px; }
                 // U3 action bar: one row bound to the selected row.
                 // Primary promotion: Resume when it can resume, Pause
                 // while it downloads, Open File when it is done; Open

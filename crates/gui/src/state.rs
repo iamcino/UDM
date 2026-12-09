@@ -234,6 +234,11 @@ pub struct Gui {
     pub drop_target: RefCell<crate::drop_target::DropTargetSession>,
     /// A6 batch builder: explicit open from the Add view, whole-plan review.
     pub batch: RefCell<crate::batch::BatchSession>,
+    /// Unit 1 main-window chrome: the installed retained-style subclass
+    /// (window_chrome.rs). `None` until the first successful install after
+    /// the native window exists (post-show). Holding it keeps the layout
+    /// live; dropping it does not uninstall the subclass.
+    pub chrome: RefCell<Option<crate::window_chrome::WindowChrome>>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -316,7 +321,7 @@ pub fn setup(
     startup_notice: Option<String>,
     update_layout: Option<InstallLayout>,
     relaunch_after_apply: Arc<AtomicBool>,
-) {
+) -> Rc<Gui> {
     ui.global::<crate::I18n>().on_translate(|key, language| {
         if language == 1 {
             crate::i18n::vi(key.as_str()).into()
@@ -399,6 +404,7 @@ pub fn setup(
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
+        chrome: RefCell::new(None),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -792,24 +798,155 @@ pub fn setup(
         );
         std::mem::forget(rig_show);
     }
+    // Unit 1 caption callbacks: the painted strip (app.slint WindowChrome)
+    // exists exactly when the native subclass backs it (chrome-active).
+    // The strip stays client-area on non-Windows, so these paths serve
+    // that fallback too.
+    wire_chrome_callbacks(ui, &gui);
 
     // ------------------------------------------------------------- poll timer
     let timer = slint::Timer::default();
+    let poll_gui = gui.clone();
     timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(REFRESH_MS),
         move || {
-            tray_poll(&gui);
-            repaint_guard(&gui);
-            poll_update_checks(&gui);
-            poll_browser_rows(&gui);
-            poll_browser_toggle(&gui);
-            refresh(&gui);
-            refresh_focus(&gui);
+            tray_poll(&poll_gui);
+            // Unit 1: OS-driven maximize changes (Win+arrows, snap,
+            // caption double-click) arrive outside our callbacks.
+            sync_maximized(&poll_gui);
+            repaint_guard(&poll_gui);
+            poll_update_checks(&poll_gui);
+            poll_browser_rows(&poll_gui);
+            poll_browser_toggle(&poll_gui);
+            refresh(&poll_gui);
+            refresh_focus(&poll_gui);
         },
     );
     // The timer must outlive `main`; it stops when the event loop ends.
     std::mem::forget(timer);
+    gui
+}
+
+/// Unit 1 main-window chrome (window_chrome.rs retained-style subclass).
+/// Install on every main-window show: the HWND exists only after show,
+/// so a pre-show install is a no-op and the first post-show poll/show
+/// performs it. Idempotent: a live install only refreshes the layout.
+pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let hwnd = crate::win32_theme::hwnd_of(ui.window());
+    if hwnd == 0 {
+        return;
+    }
+    let scale = crate::win32_theme::dpi_scale(hwnd);
+    let strip = (26.0 * scale).round() as i32;
+    let button = (46.0 * scale).round() as i32;
+    // Menu exclusion (physical px): the AppMenuBar entries (Tasks,
+    // Downloads, View, Help) start at the 220px sidebar edge plus the
+    // 16px bar padding; the cluster ends near 540px logical even with
+    // long translations, so the strip right of it stays a drag zone.
+    // Only the entry cluster is excluded, never the whole bar.
+    let menu_left = (236.0 * scale).round() as i32;
+    let menu_right = (540.0 * scale).round() as i32;
+    let mut menu_rects = Vec::new();
+    if menu_right > menu_left && strip > 0 {
+        menu_rects.push(crate::window_chrome::ChromeRect::new(
+            menu_left, 0, menu_right, strip,
+        ));
+    }
+    let config = crate::window_chrome::ChromeConfig {
+        strip_height: strip.max(1),
+        button_width: button.max(1),
+        has_maximize: true,
+        resizable: true,
+        menu_rects,
+    };
+    if g.chrome.borrow().is_some() {
+        if let Some(chrome) = g.chrome.borrow().as_ref() {
+            chrome.update_layout(config);
+        }
+        ui.set_chrome_active(true);
+        sync_maximized(g);
+        return;
+    }
+    // No SC_CLOSE override: the default subclass proc destroys to the
+    // winit close path, where the existing on_close_requested handler
+    // owns close-to-tray vs quit (setup). A capturing closure would
+    // need Send for the Box, but Gui is UI-thread Rc.
+    let installed = crate::window_chrome::WindowChrome::install(hwnd, config, None);
+    if installed.is_some() {
+        *g.chrome.borrow_mut() = installed;
+        ui.set_chrome_active(true);
+    } else {
+        ui.set_chrome_active(false);
+    }
+    sync_maximized(g);
+}
+
+/// Keep the Slint `window-maximized` flag in step with the OS (Win+Up,
+/// snap, caption double-click). Cheap: one IsZoomed query per poll tick.
+pub(crate) fn sync_maximized(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let hwnd = crate::win32_theme::hwnd_of(ui.window());
+    if hwnd == 0 {
+        return;
+    }
+    ui.set_window_maximized(crate::win32_theme::is_zoomed(hwnd));
+}
+
+/// Shared close path for the Slint X, the caption Close button, Alt+F4
+/// and the system menu (via the subclass SC_CLOSE route): hide to the
+/// tray when that setting is on, otherwise quit the event loop.
+fn close_main_window(g: &Rc<Gui>) {
+    let settings = g.engine.settings();
+    if settings.close_to_tray && g.tray.borrow().is_some() {
+        if let Some(ui) = g.ui.upgrade() {
+            let _ = ui.window().hide();
+        }
+        if let Some(tray) = g.tray.borrow_mut().as_mut() {
+            tray.set_visible(false);
+        }
+    } else {
+        let _ = slint::quit_event_loop();
+    }
+}
+
+fn wire_chrome_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
+    let g = gui.clone();
+    ui.on_chrome_close(move || close_main_window(&g));
+    let g = gui.clone();
+    ui.on_chrome_minimize(move || {
+        if let Some(ui) = g.ui.upgrade() {
+            ui.window().set_minimized(true);
+        }
+    });
+    let g = gui.clone();
+    ui.on_chrome_toggle_maximize(move || toggle_maximized(&g));
+    let g = gui.clone();
+    ui.on_chrome_drag(move || {
+        if let Some(ui) = g.ui.upgrade() {
+            use slint::winit_030::WinitWindowAccessor;
+            let _ = ui.window().with_winit_window(|w| {
+                let _ = w.drag_window();
+            });
+        }
+    });
+}
+
+fn toggle_maximized(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let hwnd = crate::win32_theme::hwnd_of(ui.window());
+    let maximized = if hwnd != 0 {
+        crate::win32_theme::is_zoomed(hwnd)
+    } else {
+        ui.get_window_maximized()
+    };
+    use slint::winit_030::WinitWindowAccessor;
+    let _ = ui.window().with_winit_window(|w| {
+        w.set_maximized(!maximized);
+    });
+    ui.set_window_maximized(!maximized);
+    ensure_main_chrome(g);
 }
 
 // ------------------------------------------------------------------ helpers
@@ -1144,6 +1281,10 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
         // after_show never hides and never asks for a second window.
         if next.visible {
             let _ = ui.window().show();
+            // Unit 1: the retained-style subclass needs the HWND, which
+            // exists only after show. Install (or refresh) here so the
+            // caption drag zone is live on every show path.
+            ensure_main_chrome(g);
             ui.window().set_minimized(next.minimized);
             focus_native_window(ui.window());
             resolve_auto_theme(&ui, &g.engine.settings());
@@ -1351,6 +1492,11 @@ fn open_popup(g: &Rc<Gui>) {
         // Show first: an unrealised window reports a zero size, which
         // would anchor the popup almost entirely off-screen.
         let _ = pop.show();
+        // Unit 1 popup surface: the same DWM frameless treatment the
+        // drop target uses (backdrop none + no-round corners). The
+        // Slint FramelessSurface paints the opaque kit fill; DWM owns
+        // corners/shadow so the body never shows the desktop through.
+        crate::win32_theme::apply_to_window(pop.window());
         place_popup(pop, g);
         focus_native_window(pop.window());
         pop.invoke_grab_focus();
@@ -1477,6 +1623,13 @@ fn popup_label(vi: bool, key: &str) -> String {
 fn refresh_popup(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let vi = ui.get_language_index() == 1;
+    // Unit 1: the popup kit surface follows the resolved theme.
+    let borrowed_popup = g.popup.borrow();
+    if let Some(pop) = borrowed_popup.as_ref() {
+        pop.set_theme_dark(ui.get_theme_index() == 0);
+        pop.invoke_apply_theme();
+    }
+    drop(borrowed_popup);
     let totals = g.engine.totals();
     let rows = active_task_rows(g);
     let extra = rows.len().saturating_sub(5);
@@ -4877,6 +5030,7 @@ pub(crate) fn gui_for_test_with_ui(
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
+        chrome: RefCell::new(None),
     })
 }
 

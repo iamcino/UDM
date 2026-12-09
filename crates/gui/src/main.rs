@@ -61,6 +61,8 @@ mod popup_tests;
 mod popup_u3_tests;
 #[cfg(test)]
 mod popup_u4_tests;
+#[cfg(test)]
+mod unit1_rigs;
 mod quick_add;
 mod selection;
 mod startup;
@@ -238,7 +240,7 @@ fn main() {
     // the first UI says so (state::setup raises it as a toast).
     let notice = usagi::paths::take_heal_notice()
         .map(|heal| heal_notice_text(&heal, engine.settings().language == "vi"));
-    state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
+    let gui = state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
 
     // The Run entry was just re-synced from current_exe(), which can
     // still report the pre-rename name. Repoint it at the caps path.
@@ -265,6 +267,9 @@ fn main() {
     // launch is shown here.
     if !hidden {
         let _ = ui.show();
+        // Unit 1: install the retained-style WindowChrome subclass on
+        // the main-window show site (HWND exists only after show).
+        state::ensure_main_chrome(&gui);
     }
     let result = slint::run_event_loop_until_quit();
     let _ = ui.hide();
