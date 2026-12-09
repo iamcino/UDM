@@ -292,14 +292,12 @@ check:
     - *rust
     - *measure_env
     - Mark-Class TEST
-    # Battery shape (owner ruling 2026-12-08): per-push runs the
-    # defect-covering SUBSET of the measurement battery - the cases
-    # that have caught real defects (composed_caps floor,
-    # tiny_real_limit, the real_segmented core). The remaining
-    # battery cases are skipped here and run in full by the
-    # battery-nightly job; the b3 measurement battery is also
-    # excluded per-push (SUP2303) and runs explicitly there.
+    # Battery shape (owner ruling 2026-12-08 + SUP2303 + L1 gate
+    # 2026-12-09): the whole b3 measurement battery is excluded
+    # per-push by the skip list below and runs in full in the
     # battery-nightly job and at dangerous-surface land gates.
+    # Everything else in the workspace suite runs here, including
+    # the transport_s2 H3 freeze test (L1 Q3: kept per-push).
     - cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
     - if ($LASTEXITCODE -ne 0) { exit 1 }
     - Mark-Class COMPILE
