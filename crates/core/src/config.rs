@@ -172,6 +172,12 @@ pub struct Settings {
     /// that persisted `None` are never silently enabled. Serving the
     /// pipe additionally requires the disclosed registration (a callers
     /// list), which remains the user opt-in gate.
+    ///
+    /// Renamed from `handoff_lease_secs` in 0.6.0. The alias keeps real
+    /// 0.5.3 settings blobs loadable (`deny_unknown_fields` would
+    /// otherwise reject them as corrupt and lose every stored setting);
+    /// the value is preserved and the next save writes the new name.
+    #[serde(alias = "handoff_lease_secs")]
     pub integration_lease_secs: Option<u64>,
     /// Directories the integration dialog has confirmed, newest first.
     /// Empty for pre-0.3.0 configs. Core does not consume the list;
@@ -638,6 +644,69 @@ mod tests {
         // And an explicit value round-trips.
         let set: Settings = serde_json::from_str(r#"{"integration_lease_secs": 120}"#).unwrap();
         assert_eq!(set.integration_lease_secs, Some(120));
+    }
+
+    #[test]
+    fn settings_053_fixture_with_handoff_lease_secs_loads() {
+        // Step 3 upgrade-journey regression (2026-12-09): 0.5.3 persisted
+        // the browser-integration lease as `handoff_lease_secs`; 0.6.0
+        // renamed the field to `integration_lease_secs` with no alias, and
+        // `deny_unknown_fields` then rejected every real 0.5.3 settings
+        // blob as corrupt, losing user settings (language, segments) on
+        // upgrade. Fixture is the verbatim 0.5.3 seed dump from the journey
+        // log (language=vi, segments_per_task=7, handoff_lease_secs=60).
+        let fixture = r#"{
+            "accent": "blue",
+            "alt_svc_max_age_secs": 86400,
+            "auto_categorize": false,
+            "browser_hint_dismissed": false,
+            "categories": null,
+            "chrome_extension_id": "",
+            "close_to_tray": true,
+            "conflict_policy": "unique-suffix",
+            "connect_timeout_secs": 20,
+            "default_download_dir": "",
+            "delete_part_on_remove": true,
+            "dual_stack_paths": false,
+            "handoff_lease_secs": 60,
+            "http3_enabled": true,
+            "keep_history_days": 0,
+            "language": "vi",
+            "learn_alt_svc": true,
+            "log_level": "info",
+            "max_concurrent_tasks": 3,
+            "max_redirects": 10,
+            "max_retries": 5,
+            "min_segment_bytes": 2097152,
+            "minimize_to_tray": false,
+            "open_file_on_complete": false,
+            "persist_interval_ms": 1000,
+            "recent_download_dirs": [],
+            "remember_dir_by_category": {},
+            "segments_per_task": 7,
+            "sidebar_categories_collapsed": false,
+            "sidebar_library_collapsed": false,
+            "stall_timeout_secs": 30,
+            "start_minimized": false,
+            "start_with_windows": false,
+            "theme": "dark",
+            "transport_pref": "auto",
+            "use_system_proxy": true,
+            "user_agent": "udm/0.5.3",
+            "verify_checksums": true,
+            "write_buffer_bytes": 262144
+        }"#;
+        let s: Settings = serde_json::from_str(fixture)
+            .expect("0.5.3 settings with handoff_lease_secs must load on 0.6.0");
+        // The renamed field keeps the value 0.5.3 stored.
+        assert_eq!(s.integration_lease_secs, Some(60));
+        // Seeded user settings survive the upgrade untouched.
+        assert_eq!(s.language, "vi");
+        assert_eq!(s.segments_per_task, 7);
+        // Saving migrates the key: the old name never comes back.
+        let saved = serde_json::to_string(&s).unwrap();
+        assert!(saved.contains("\"integration_lease_secs\""));
+        assert!(!saved.contains("handoff_lease_secs"));
     }
 
     #[test]

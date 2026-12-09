@@ -20,6 +20,9 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Đã sửa lỗi lượt tải âm thầm rơi về kết nối chậm hơn sau khi
   máy chủ quảng bá một điểm cuối HTTP/3 mới giữa phiên. Lượt tải
   nay giữ kết nối HTTP/3 đang hoạt động.
+- Đã sửa lỗi nâng cấp từ 0.5.3 làm mất cài đặt: một trường
+  cài đặt bị đổi tên khiến 0.6.0 từ chối bộ cài đặt do 0.5.3
+  lưu như dữ liệu hỏng. Cài đặt hiện có nay được giữ nguyên.
 
 ## 0.5.3
 
