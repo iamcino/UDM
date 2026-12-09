@@ -72,11 +72,19 @@ function Test-Item2 {
 
 # --- Item 3: mirror dry run (signer identity built from the tag) ------------
 function Test-Item3 {
-    # Filled in the implementation commit: construct the identity regexp
-    # from the tag via release-sidecar.ps1 and prove it accepts the tag
-    # ref shape and rejects the branch ref shape; assert the mirror
-    # script carries no branch-ref identity pin. Uploads nothing.
-    Complete-Item 3 'mirror dry run' $false 'not implemented yet (skeleton)'
+    $tag = [string]$idx.tag
+    $repo = [string]$idx.github_repo
+    if (-not $tag -or -not $repo) { Complete-Item 3 'mirror dry run' $false 'index lacks tag or github_repo'; return }
+    . (Join-Path $RepoRoot 'tools\release-sidecar.ps1')
+    $regexp = Get-GitHubReleaseIdentityRegexp -GitHubRepo $repo -Tag $tag
+    $tagSan = "https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
+    $branchSan = "https://github.com/$repo/.github/workflows/release.yml@refs/heads/main"
+    if ($tagSan -notmatch $regexp) { Complete-Item 3 'mirror dry run' $false 'constructed identity rejects the tag-ref SAN'; return }
+    if ($branchSan -match $regexp) { Complete-Item 3 'mirror dry run' $false 'constructed identity accepts the branch-ref SAN'; return }
+    $mirror = [IO.File]::ReadAllText((Join-Path $RepoRoot 'tools\release-gitlab-mirror.ps1'))
+    if ($mirror.Contains('refs/heads/main')) { Complete-Item 3 'mirror dry run' $false 'mirror script still pins a branch-ref identity'; return }
+    if (-not $mirror.Contains('Get-GitHubReleaseIdentityRegexp')) { Complete-Item 3 'mirror dry run' $false 'mirror does not consume the shared identity constructor'; return }
+    Complete-Item 3 'mirror dry run' $true "identity for $tag constructed from the tag ref; branch ref rejected; uploads nothing"
 }
 
 # --- Item 4: screenshot manifest pinned to the candidate --------------------
@@ -95,9 +103,13 @@ function Test-Item4 {
 
 # --- Item 5: malware-scan wiring in both pipelines --------------------------
 function Test-Item5 {
-    # Filled in the implementation commit: virustotal job present in the
-    # GitLab pipeline and the GitHub workflow set, not disabled for tags.
-    Complete-Item 5 'scan wiring' $false 'not implemented yet (skeleton)'
+    $gl = [IO.File]::ReadAllText((Join-Path $RepoRoot '.gitlab-ci.yml'))
+    if ($gl -notmatch '(?m)^virustotal:') { Complete-Item 5 'scan wiring' $false 'no virustotal job in .gitlab-ci.yml'; return }
+    $glJob = [regex]::Match($gl, '(?ms)^virustotal:.*?(?=^\S|\z)').Value
+    if ($glJob -match 'when:\s*never') { Complete-Item 5 'scan wiring' $false 'GitLab virustotal job is when:never'; return }
+    $ghFile = Join-Path $RepoRoot '.github\workflows\virustotal.yml'
+    if (-not (Test-Path $ghFile)) { Complete-Item 5 'scan wiring' $false 'no .github/workflows/virustotal.yml'; return }
+    Complete-Item 5 'scan wiring' $true 'virustotal job present in both pipelines, not disabled'
 }
 
 # --- Item 6: board draft carries the release --------------------------------
@@ -111,10 +123,26 @@ function Test-Item6 {
 
 # --- Item 7: tag == main both hosts, CI + gate on record --------------------
 function Test-Item7 {
-    # Filled in the implementation commit: ls-remote equality of the
-    # peeled tag and main on both remotes (skipped under -SkipNetwork),
-    # plus the recorded CI run / pipeline and gate verdict in the index.
-    Complete-Item 7 'tag/main + CI + gate record' $false 'not implemented yet (skeleton)'
+    foreach ($key in 'github_run', 'gitlab_pipeline') {
+        if (-not ([string]$idx.ci.$key)) { Complete-Item 7 'tag/main + CI + gate record' $false "index lacks ci.$key"; return }
+    }
+    if (-not ([string]$idx.gate_verdict)) { Complete-Item 7 'tag/main + CI + gate record' $false 'index lacks gate_verdict'; return }
+    if ($SkipNetwork) {
+        Complete-Item 7 'tag/main + CI + gate record' $true 'CI + gate recorded; remote equality SKIPPED (drill mode)'
+        return
+    }
+    $tag = [string]$idx.tag
+    foreach ($remote in 'gh', 'gl') {
+        $lines = git -C $RepoRoot ls-remote $remote "refs/tags/$tag^{}" 'refs/heads/main'
+        if ($LASTEXITCODE -ne 0) { Complete-Item 7 'tag/main + CI + gate record' $false "ls-remote $remote failed"; return }
+        $peeled = ($lines | Where-Object { $_ -match [regex]::Escape("refs/tags/$tag^{}") }) -replace '\s.*$', ''
+        $main = ($lines | Where-Object { $_ -match 'refs/heads/main$' }) -replace '\s.*$', ''
+        if (-not $peeled -or $peeled -ne $main) {
+            Complete-Item 7 'tag/main + CI + gate record' $false "${remote}: tag $tag peels to $peeled, main is $main"
+            return
+        }
+    }
+    Complete-Item 7 'tag/main + CI + gate record' $true "tag $tag == main on gh and gl; CI + gate on record"
 }
 
 # --- Item 8: closeout index legs complete ------------------------------------
