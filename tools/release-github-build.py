@@ -43,6 +43,20 @@ def run(command, cwd=None):
     return result
 
 
+def notes_match(stored, composed):
+    """Compare release notes ignoring line-ending form only.
+
+    The composed notes are written with LF endings, but a host may store
+    or return the body in CRLF form (the v0.6.1 publish hit exactly that:
+    GitHub stored the CRLF form of an otherwise identical body and the
+    raw comparison failed the run after the release was already live).
+    Any content difference still fails the check.
+    """
+    def normalize(value):
+        return value.replace("\r\n", "\n").rstrip()
+    return normalize(stored) == normalize(composed)
+
+
 def gh_release_exists(tag, repo):
     return subprocess.run(["gh", "release", "view", tag, "--repo", repo], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
@@ -250,7 +264,7 @@ def main(argv=None):
         )
         with urllib.request.urlopen(req) as response:
             gh_body = json.loads(response.read().decode("utf-8")).get("body", "")
-        if gh_body.rstrip() != text.rstrip():
+        if not notes_match(gh_body, text):
             raise RuntimeError("The stored GitHub release notes differ from the composed notes (encoding corruption in the publish chain).")
         print("Stored notes match the composed notes exactly.")
         print(f"Done: https://github.com/{args['GitHubRepo']}/releases/tag/{tag}")

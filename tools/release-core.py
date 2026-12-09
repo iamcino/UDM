@@ -267,7 +267,7 @@ def invoke_udm_release_build(repo, ref, commit, version, work_name, out_dir, sig
         if sums_signed:
             notes += f" `SHA256SUMS.txt` itself is signed with Sigstore (keyless): verify with `cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json {sigstore_identity} SHA256SUMS.txt`."
         notes += "\n"
-        (out / "release-notes.md").write_text(notes, encoding="utf-8")
+        (out / "release-notes.md").write_text(notes, encoding="utf-8", newline="\n")
 
         out_dir = Path(out_dir)
         shutil.rmtree(out_dir, ignore_errors=True)
