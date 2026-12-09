@@ -969,7 +969,7 @@ export component DownloadsView inherits Rectangle {
                     HorizontalLayout {
                         spacing: 2px;
                         StripButton {
-                            icon: root.can-strip-retry ? Icons.udm-refresh : Icons.play;
+                            icon: root.can-strip-retry ? Icons.sync : Icons.play;
                             tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
                             is-enabled: root.can-strip-resume;
                             clicked => {

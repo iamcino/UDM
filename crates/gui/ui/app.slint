@@ -60,7 +60,7 @@ component NavItem inherits Rectangle {
 
 // LIBRARY / CATEGORIES heading. The whole row is the button: keyboard
 // focusable, chevron shows expanded (colored chevron-down) or collapsed
-// (udm-chevron-right). The click only asks Rust to persist; the property
+// (chevron-right-filled). The click only asks Rust to persist; the property
 // flips after the acknowledged save.
 component SidebarSectionToggle inherits FocusScope {
     in property <string> label;
@@ -96,7 +96,7 @@ component SidebarSectionToggle inherits FocusScope {
                 width: 16px;
                 alignment: center;
                 Icon {
-                    icon: root.collapsed ? Icons.udm-chevron-right : Icons.chevron-down;
+                    icon: root.collapsed ? Icons.chevron-right-filled : Icons.chevron-down;
                     color: Theme.label2;
                     width: 16px;
                     height: 16px;
@@ -256,7 +256,7 @@ export component AppWindow inherits Window {
     // kind 1 = Finished, kind 2 = Unfinished, kind 0 = a category id.
     // Empty id is All categories. Anything else is a custom rule.
     public pure function category-icon(id: string, kind: int) -> IconData {
-        if (kind == 1) { return Icons.udm-check; }
+        if (kind == 1) { return Icons.check-circle; }
         if (kind == 2) { return Icons.unfinished; }
         if (id == "") { return Icons.all-categories; }
         if (id == "documents") { return Icons.documents; }
@@ -604,13 +604,13 @@ export component AppWindow inherits Window {
                             // screen when the category list is long.
                             SidebarCaption { label: I18n.tr("GENERAL"); }
                             NavItem {
-                                icon: Icons.udm-sliders;
+                                icon: Icons.settings;
                                 label: I18n.tr("Settings");
                                 active: root.view == 2;
                                 clicked => { root.view = 2; }
                             }
                             NavItem {
-                                icon: Icons.udm-info;
+                                icon: Icons.info-filled;
                                 label: I18n.tr("About & Privacy");
                                 active: root.view == 3;
                                 clicked => { root.view = 3; }
@@ -649,7 +649,7 @@ export component AppWindow inherits Window {
                                     clicked => { root.view = 0; root.library = 1; }
                                 }
                                 NavItem {
-                                    icon: Icons.udm-check;
+                                    icon: Icons.check-circle;
                                     label: I18n.tr("Completed");
                                     badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
                                     active: root.view == 0 && root.library == 2;

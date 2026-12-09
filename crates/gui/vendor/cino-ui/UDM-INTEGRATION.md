@@ -98,6 +98,21 @@ generate-ui2027-glyphs.py. This supersedes the earlier browser-pictogram note.
 No new Theme input, runtime dependency or runtime network access is introduced.
 The upstream-files.sha256 baseline inventory is unchanged.
 
+KIT REPIN 0.3.1 (2026-12-09, viktor/cino-ui-full): vendor tree refreshed
+from 0.2.0 (23e2cd8) to 0.3.1 (ae4032a), slint stays 1.19.1. All 17 base
+files and glyph PNGs are byte-identical to the 0.3.1 tag except
+ui/index.slint, which keeps its one local export line for frameless.slint
+(DOWNSTREAM_EDITED, same posture as at 0.2.0). The 0.3.0 rename is pulled
+forward: the six udm-* PNGs and udm-* Icons entries are gone upstream, so
+UDM call sites now use the canonical pack names (settings, info-filled,
+check-circle, sync, chevron-right-filled, add-circle); UDM-INTEGRATION
+history above that names udm-* entries describes the 0.2.0 tree only.
+ui/glyphs/sources (Fluent provenance, LICENSE-Fluent.txt) is mirrored and
+covered by upstream-files.sha256, now 67 entries. manifest-sha256 in
+KIT-VERSION is the sha256 of the manifest bytes. cargo check stays green.
+Unit 1 frameless.slint, WindowChrome wiring, and Theme tokens are unchanged
+by this repin.
+
 Drift gate (cino-ui 0.2.0 unit 2): packaging/cino-ui-drift-check.ps1 runs
 tools/drift_check.py from the cino-ui checkout (CINO_UI_ROOT, default
 C:\projects\slint-ui) in UDM blocking mode against this vendor tree and

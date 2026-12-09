@@ -1,7 +1,7 @@
 // Compile-level proof that @cino-ui re-exports Icon, Icons, IconData,
 // IconPart, and IconPalette. Gallery lives in the gui examples, not in
 // the library. The same Icon component draws a baseline legacy glyph, a
-// parts-based colored glyph, and a udm- variant. Accent is passed on the
+// parts-based colored glyph, and a pack entry. Accent is passed on the
 // colored icons so a selected tint cannot flatten their parts. The
 // shipping window only references this under `if false`.
 
@@ -30,7 +30,7 @@ export component IconExportProof inherits Rectangle {
             height: 18px;
         }
         Icon {
-            icon: Icons.udm-check;
+            icon: Icons.check-circle;
             color: KitTheme.accent;
             width: 18px;
             height: 18px;

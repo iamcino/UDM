@@ -3,7 +3,7 @@
 // resize edges.
 //
 // Rust side: cino_ui::window::{drag, resize, minimize} (feature "winit") and,
-// on Windows, cino_ui::windows::apply_chrome. The shell owns the 14px curve.
+// on Windows, cino_ui::windows::apply_chrome. The shell owns the 8px curve.
 // apply_chrome asks for no system backdrop (DWMSBT_NONE): Mica would paint
 // the corner triangles outside that arc (the crescent defect). backdrop-blur
 // is Skia only. The house feature set uses the femtovg renderer, which draws
@@ -113,8 +113,10 @@ export component TitleBar {
 // The rounded, bordered window body. Use as the first child of a frameless,
 // transparent Window and put everything inside. Bind `maximized` to the
 // Window's `maximized` so a maximized window drops the curve and the border.
-// clip follows the rounded rect: the close-button hover is cut to the 14px
-// arc, and the corner triangles outside the arc stay empty.
+// clip follows the rounded rect: the close-button hover is cut to the 8px
+// arc. Corners are cut by the native window region (see apply_chrome);
+// the shell background stays opaque Theme.window-bg so the cut shows
+// the desktop, not transparency artifacts.
 export component WindowShell inherits Rectangle {
     in property <bool> maximized: false;
     border-radius: root.maximized ? 0px : Theme.r-window;

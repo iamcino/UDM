@@ -1,18 +1,25 @@
-// cino-ui: vector icons on a 24-unit grid.
+// cino-ui: icons on a 24-unit grid, pack primary.
 //
-// Icons are Slint `Path`s, never colourised SVG `Image`s: the GPU renderer
-// now and then drew those with pieces missing. A legacy icon (empty `parts`)
-// is one stroked path plus an optional filled path, both tinted by Icon.color.
-// A colored icon leaves those strings empty and paints `parts` back to front,
-// each part in its own ink from IconPalette.
+// The icon pack is the primary language: colored asset entries extracted from
+// genuine Fluent geometry (see ui/glyphs/sources), each a 96px PNG painted
+// through IconPalette inks. Kit surfaces (sidebar, toolbar-class controls,
+// dialogs where pack fits) consume pack entries; `Icon.color` never tints
+// them, and a selected pack icon keeps its colors (selection reads from the
+// row background and bold label, never from recoloring pack art).
 //
-// Adding an icon: draw it on a 24x24 grid (stroke 1.4, round caps), put the
-// path data in `Icons` below, and add it to the gallery. Hex literals belong
-// in IconPalette only.
+// The stroke set below stays only as the inline utility set: small inline
+// marks (check, chevrons, plus/minus, close) tinted by Icon.color. No surface
+// mixes both languages for the same role.
+//
+// Adding a pack icon: pin the Fluent source (revision + sha256 in
+// ui/glyphs/sources/FLUENT-PROVENANCE.md), render the 96px PNG through the
+// pack pipeline, register the asset entry below, and add it to the gallery.
+// Adding a stroke glyph: draw it on a 24x24 grid (stroke 1.4, round caps).
+// Hex literals belong in IconPalette only.
 //
 // Promoted from UDM: IconPart, the `parts` field, IconPalette, the asset
-// fields, and the glyph set after `minus`. No new drawings in this pass.
-// Glyph images live in ui/glyphs next to this file.
+// fields, and the glyph set after `minus`. Glyph images live in ui/glyphs
+// next to this file.
 
 import { Theme } from "theme.slint";
 
@@ -97,10 +104,9 @@ export global Icons {
     out property <IconData> plus: { stroke: "M 12 5 v 14 M 5 12 h 14" };
     out property <IconData> minus: { stroke: "M 5 12 h 14" };
 
-    // --- Local UDM extension (not part of the upstream snapshot) ---
-    // Colored entries keep legacy stroke/fill empty and carry the stage-2A
-    // geometry in parts. Call sites pick a udm- variant explicitly; this
-    // component does not swap a baseline name for one.
+    // --- Pack entries (not part of the upstream snapshot) ---
+    // Colored asset entries keep stroke/fill empty; Icon paints the PNG as
+    // is. The stroke names above stay untouched for inline utility use.
     // Chevron down (collapse pair for chevron-right). Navigation.
     out property <IconData> chevron-down: { asset: @image-url("glyphs/chevron-down.png"), uses-asset: true };
     // Arrow into a tray (Add Download). Arrow blue, tray cyan.
@@ -127,7 +133,7 @@ export global Icons {
     out property <IconData> grid: { asset: @image-url("glyphs/grid.png"), uses-asset: true };
     // Three rows (All downloads). Marks blue, rules cyan.
     out property <IconData> all-downloads: { asset: @image-url("glyphs/all-downloads.png"), uses-asset: true };
-    // Open circle with a partial sector (Unfinished / pending). Distinct from udm-check.
+    // Open circle with a partial sector (Unfinished / pending). Distinct from check-circle.
     out property <IconData> unfinished: { asset: @image-url("glyphs/unfinished.png"), uses-asset: true };
     // Down arrow in a circle (Active downloads). Ring cyan, arrow blue.
     out property <IconData> active-downloads: { asset: @image-url("glyphs/active-downloads.png"), uses-asset: true };
@@ -162,16 +168,39 @@ export global Icons {
     // Fill-only parts, palette inks.
     out property <IconData> firefox: { asset: @image-url("glyphs/firefox.png"), uses-asset: true };
 
-    // Colored variants of baseline slots UDM borrows. Baseline entries above
-    // stay as they are. Finished and Completed share udm-check.
-    // close is not on an in-scope 0.3.1 surface (sidebar, toolbar, browser
-    // group, chevron), so there is no udm-close.
-    out property <IconData> udm-sliders: { asset: @image-url("glyphs/udm-sliders.png"), uses-asset: true };
-    out property <IconData> udm-info: { asset: @image-url("glyphs/udm-info.png"), uses-asset: true };
-    out property <IconData> udm-check: { asset: @image-url("glyphs/udm-check.png"), uses-asset: true };
-    out property <IconData> udm-refresh: { asset: @image-url("glyphs/udm-refresh.png"), uses-asset: true };
-    out property <IconData> udm-chevron-right: { asset: @image-url("glyphs/udm-chevron-right.png"), uses-asset: true };
-    out property <IconData> udm-plus: { asset: @image-url("glyphs/udm-plus.png"), uses-asset: true };
+    // Canonical pack names (the 0.3.0 rename, pulled forward; no udm-*
+    // aliases remain). Pack entries own the concept name; where a stroke
+    // utility glyph already owns it, the pack entry takes the qualified
+    // Fluent-style name. Consumers updated in their own lanes.
+    // Gear mark (Settings). Hue cyan.
+    out property <IconData> settings: { asset: @image-url("glyphs/settings.png"), uses-asset: true };
+    // Circle-i (About / notice). Hue cyan.
+    out property <IconData> info-filled: { asset: @image-url("glyphs/info-filled.png"), uses-asset: true };
+    // Checkmark in a circle (Finished / success). Hue green.
+    out property <IconData> check-circle: { asset: @image-url("glyphs/check-circle.png"), uses-asset: true };
+    // Circular arrows (Retry / sync). Hue green.
+    out property <IconData> sync: { asset: @image-url("glyphs/sync.png"), uses-asset: true };
+    // Chevron in accent (expand / collapse). Hue blue.
+    out property <IconData> chevron-right-filled: { asset: @image-url("glyphs/chevron-right-filled.png"), uses-asset: true };
+    // Circle with a plus (Add). Hue blue.
+    out property <IconData> add-circle: { asset: @image-url("glyphs/add-circle.png"), uses-asset: true };
+    // Three bars (Lists). Hue violet.
+    out property <IconData> lists: { asset: @image-url("glyphs/lists.png"), uses-asset: true };
+    // Speech bubble (Dialogs). Hue amber.
+    out property <IconData> dialogs: { asset: @image-url("glyphs/dialogs.png"), uses-asset: true };
+    // Circle sector and rounded square (Icons catalog). Hue orange.
+    out property <IconData> shapes: { asset: @image-url("glyphs/shapes.png"), uses-asset: true };
+    // Crescent moon (Appearance). Hue pink.
+    out property <IconData> theme: { asset: @image-url("glyphs/theme.png"), uses-asset: true };
+    // Shield (Engine / protection). Qualified name: the stroke `shield`
+    // above keeps the inline utility use. Hue green.
+    out property <IconData> pack-shield: { asset: @image-url("glyphs/pack-shield.png"), uses-asset: true };
+    // Lightning bolt (TCP / speed). Qualified name: the stroke `bolt` above
+    // keeps the inline utility use. Hue amber.
+    out property <IconData> pack-bolt: { asset: @image-url("glyphs/pack-bolt.png"), uses-asset: true };
+    // Globe (DNS / network). Qualified name: the stroke `globe` above keeps
+    // the inline utility use. Hue blue.
+    out property <IconData> pack-globe: { asset: @image-url("glyphs/pack-globe.png"), uses-asset: true };
 }
 
 // Legacy icons (parts empty) draw the stroke in `color`, then the optional

@@ -85,7 +85,9 @@ export component SidebarBrand {
 }
 
 // Sidebar entry. The icon sits in a fixed 18px box so every label starts at
-// the same x, whatever the glyph. Selected: accent icon, bold label.
+// the same x, whatever the glyph. Pack icons keep their colors when selected;
+// selection reads from the row background and the bold label, never from
+// recoloring the art. Selected: tinted utility glyph, bold label.
 export component SidebarItem {
     in property <string> text;
     in property <IconData> icon;

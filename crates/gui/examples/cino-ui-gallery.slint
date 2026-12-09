@@ -46,7 +46,7 @@ component SwatchIcons inherits HorizontalLayout {
     Icon { icon: Icons.download; width: 18px; height: 18px; color: Theme.label; }
     Icon { icon: Icons.pause; width: 18px; height: 18px; color: Theme.label; }
     Icon { icon: Icons.failed; width: 18px; height: 18px; color: Theme.label; }
-    Icon { icon: Icons.udm-check; width: 18px; height: 18px; color: Theme.label; }
+    Icon { icon: Icons.check-circle; width: 18px; height: 18px; color: Theme.label; }
     Icon { icon: Icons.chrome; width: 18px; height: 18px; color: Theme.label; }
 }
 
@@ -90,7 +90,7 @@ component SurfaceSwatch inherits Rectangle {
 
 export component Gallery inherits Rectangle {
     // 6×124 cells + gaps + padding. Height fits baseline, the 28 local
-    // glyphs, the udm- variants, a disabled row, and the surface swatches.
+    // glyphs, the canonical pack names, a disabled row, and the surface swatches.
     preferred-width: 820px;
     preferred-height: 940px;
     background: Theme.window-bg;
@@ -194,12 +194,12 @@ export component Gallery inherits Rectangle {
         GridLayout {
             spacing: 4px;
             Row {
-                GalleryCell { name: "udm-sliders"; glyph: Icons.udm-sliders; }
-                GalleryCell { name: "udm-info"; glyph: Icons.udm-info; }
-                GalleryCell { name: "udm-check"; glyph: Icons.udm-check; }
-                GalleryCell { name: "udm-refresh"; glyph: Icons.udm-refresh; }
-                GalleryCell { name: "udm-chevron-right"; glyph: Icons.udm-chevron-right; }
-                GalleryCell { name: "udm-plus"; glyph: Icons.udm-plus; }
+                GalleryCell { name: "settings"; glyph: Icons.settings; }
+                GalleryCell { name: "info-filled"; glyph: Icons.info-filled; }
+                GalleryCell { name: "check-circle"; glyph: Icons.check-circle; }
+                GalleryCell { name: "sync"; glyph: Icons.sync; }
+                GalleryCell { name: "chevron-right-filled"; glyph: Icons.chevron-right-filled; }
+                GalleryCell { name: "add-circle"; glyph: Icons.add-circle; }
             }
         }
         Text {
@@ -214,7 +214,7 @@ export component Gallery inherits Rectangle {
             Row {
                 GalleryCell { name: "download"; glyph: Icons.download; enabled: false; }
                 GalleryCell { name: "pause"; glyph: Icons.pause; enabled: false; }
-                GalleryCell { name: "udm-check"; glyph: Icons.udm-check; enabled: false; }
+                GalleryCell { name: "check-circle"; glyph: Icons.check-circle; enabled: false; }
                 GalleryCell { name: "chrome"; glyph: Icons.chrome; enabled: false; }
                 GalleryCell { name: "sliders"; glyph: Icons.sliders; enabled: false; }
                 GalleryCell { name: "failed"; glyph: Icons.failed; enabled: false; }
