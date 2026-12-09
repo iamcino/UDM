@@ -239,6 +239,11 @@ pub struct Gui {
     /// the native window exists (post-show). Holding it keeps the layout
     /// live; dropping it does not uninstall the subclass.
     pub chrome: RefCell<Option<crate::window_chrome::WindowChrome>>,
+    /// Run9 P0: the HWND the subclass was installed on plus the layout
+    /// inputs it was installed with. A new HWND (window recreated)
+    /// reinstalls; the same HWND with unchanged inputs skips the
+    /// layout refresh and only re-syncs the maximized state.
+    pub chrome_key: RefCell<Option<(isize, i32, i32, i32, i32)>>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -405,6 +410,7 @@ pub fn setup(
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
         chrome: RefCell::new(None),
+        chrome_key: RefCell::new(None),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -812,6 +818,13 @@ pub fn setup(
         Duration::from_millis(REFRESH_MS),
         move || {
             tray_poll(&poll_gui);
+            // Run9 P0: the HWND exists only after show, so the
+            // show-site install is a no-op on a live launch (hwnd
+            // is still 0 there). The first tick with a realized
+            // HWND performs the install. This also covers the
+            // hidden/minimized start: its tray-show path can race
+            // window realization, and the next tick repairs it.
+            ensure_main_chrome(&poll_gui);
             // Unit 1: OS-driven maximize changes (Win+arrows, snap,
             // caption double-click) arrive outside our callbacks.
             sync_maximized(&poll_gui);
@@ -829,9 +842,13 @@ pub fn setup(
 }
 
 /// Unit 1 main-window chrome (window_chrome.rs retained-style subclass).
-/// Install on every main-window show: the HWND exists only after show,
-/// so a pre-show install is a no-op and the first post-show poll/show
-/// performs it. Idempotent: a live install only refreshes the layout.
+/// Install on every main-window show and on every poll tick: the HWND
+/// exists only after show, so a pre-show install is a no-op and the
+/// first post-show poll performs it (run9 P0). Idempotent per HWND:
+/// the same HWND with unchanged layout inputs only refreshes the
+/// maximized state; changed inputs refresh the layout without
+/// reinstalling the subclass; a new HWND (window recreated) drops
+/// the stale install and installs fresh.
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let hwnd = crate::win32_theme::hwnd_of(ui.window());
@@ -848,6 +865,48 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     // Only the entry cluster is excluded, never the whole bar.
     let menu_left = (236.0 * scale).round() as i32;
     let menu_right = (540.0 * scale).round() as i32;
+    let key = (hwnd, strip, button, menu_left, menu_right);
+    // Settle the decision on short borrows: holding the chrome borrow
+    // across the install below would panic on the borrow_mut.
+    let same_window = g
+        .chrome
+        .borrow()
+        .as_ref()
+        .is_some_and(|chrome| chrome.hwnd() == hwnd);
+    if same_window {
+        if *g.chrome_key.borrow() == Some(key) {
+            // Same window, same layout: leave the subclass alone,
+            // only refresh what changed (maximized layout).
+            ui.set_chrome_active(true);
+            sync_maximized(g);
+            return;
+        }
+        let mut menu_rects = Vec::new();
+        if menu_right > menu_left && strip > 0 {
+            menu_rects.push(crate::window_chrome::ChromeRect::new(
+                menu_left, 0, menu_right, strip,
+            ));
+        }
+        let config = crate::window_chrome::ChromeConfig {
+            strip_height: strip.max(1),
+            button_width: button.max(1),
+            has_maximize: true,
+            resizable: true,
+            menu_rects,
+        };
+        if let Some(chrome) = g.chrome.borrow().as_ref() {
+            chrome.update_layout(config);
+        }
+        *g.chrome_key.borrow_mut() = Some(key);
+        ui.set_chrome_active(true);
+        sync_maximized(g);
+        return;
+    }
+    // New HWND (or no install yet): the old subclass, if any, died
+    // with the old HWND (its state is reclaimed on WM_NCDESTROY), so
+    // drop it and install fresh on the live window below.
+    *g.chrome.borrow_mut() = None;
+    *g.chrome_key.borrow_mut() = None;
     let mut menu_rects = Vec::new();
     if menu_right > menu_left && strip > 0 {
         menu_rects.push(crate::window_chrome::ChromeRect::new(
@@ -861,14 +920,6 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
         resizable: true,
         menu_rects,
     };
-    if g.chrome.borrow().is_some() {
-        if let Some(chrome) = g.chrome.borrow().as_ref() {
-            chrome.update_layout(config);
-        }
-        ui.set_chrome_active(true);
-        sync_maximized(g);
-        return;
-    }
     // No SC_CLOSE override: the default subclass proc destroys to the
     // winit close path, where the existing on_close_requested handler
     // owns close-to-tray vs quit (setup). A capturing closure would
@@ -876,6 +927,7 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     let installed = crate::window_chrome::WindowChrome::install(hwnd, config, None);
     if installed.is_some() {
         *g.chrome.borrow_mut() = installed;
+        *g.chrome_key.borrow_mut() = Some(key);
         ui.set_chrome_active(true);
     } else {
         ui.set_chrome_active(false);
@@ -5031,6 +5083,7 @@ pub(crate) fn gui_for_test_with_ui(
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
         chrome: RefCell::new(None),
+        chrome_key: RefCell::new(None),
     })
 }
 
