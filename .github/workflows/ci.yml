@@ -79,6 +79,9 @@ jobs:
       # Battery shape (owner ruling 2026-12-08): per-push runs the
       # defect-covering subset; the full battery runs nightly
       # (GitLab battery-nightly) and at land gates.
+      # f86f79 L1: transport_s1/s2/s3 bulk is #[ignore]d in source and runs in full at
+      # GitLab battery-nightly + the pre-release gate leg; only the s2 freeze regression
+      # test stays per-push. No GH nightly is recreated (removed at 6d985c1).
       - name: Tests (incl. the no-telemetry guard)
         run: cargo test --workspace --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
       - name: Compile checks, all targets

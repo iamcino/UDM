@@ -318,6 +318,10 @@ check:
       - dist/*-portable.zip
     expire_in: 3 days
 
+# f86f79 L1 (Darius gate PASS 2026-12-09): the full transport_s1/s2/s3 suites also run
+# on this nightly leg via --include-ignored; per-push runs keep only the s2 freeze
+# regression test, the rest are #[ignore]d in source. The same full suites are a
+# dangerous-surface / pre-release gate leg; cold-pipe weekly is the backstop.
 # Full measurement battery, nightly (owner ruling 2026-12-08). Runs
 # only on scheduled pipelines (the schedule itself is created in the
 # GitLab UI by the coordinator: target main, nightly). A red nightly
@@ -336,6 +340,9 @@ battery-nightly:
     - Mark-Class TEST
     - 'Write-Host "BATTERY-NIGHTLY LEG: b3 measurement battery (explicit, SUP2303)"'
     - cargo test -p usagi --test b3_measurement_battery --locked --no-default-features
+    - if ($LASTEXITCODE -ne 0) { exit 1 }
+    - 'Write-Host "BATTERY-NIGHTLY LEG: full transport suites s1/s2/s3 (--include-ignored, f86f79 L1)"'
+    - cargo test -p usagi --test transport_s1 --test transport_s2 --test transport_s3 --locked --no-default-features -- --include-ignored --skip s1_crash_actor --skip s3_crash_actor
     - if ($LASTEXITCODE -ne 0) { exit 1 }
     - |
       & $env:RUSTC_WRAPPER --show-stats

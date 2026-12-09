@@ -175,6 +175,7 @@ async fn completed(e: &Engine, id: u64, url: &str) {
     );
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a1_two_sessions_one_path_disjoint_durable_coverage() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -240,6 +241,7 @@ async fn s3_a1_two_sessions_one_path_disjoint_durable_coverage() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a2_a9_join_then_checkpoint_reclaim_both_sessions() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -328,6 +330,7 @@ async fn s3_a2_a9_join_then_checkpoint_reclaim_both_sessions() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a3_a4_a5_a6_reject_invalid_representation() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -400,6 +403,7 @@ async fn s3_a3_a4_a5_a6_reject_invalid_representation() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a10_pause_cancel_and_storage_failures() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -505,6 +509,7 @@ async fn s3_a10_pause_cancel_and_storage_failures() {
     }
 }
 #[tokio::test]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a11_proxy_and_policy_fail_closed() {
     let Some(f) = Fixture::start().await else {
         return;
@@ -542,6 +547,7 @@ async fn s3_a11_proxy_and_policy_fail_closed() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a9_checkpoint_boundaries_and_complete_unflushed() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -690,6 +696,7 @@ async fn s3_crash_actor() {
     std::process::exit(86);
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a10_process_exit_recovery() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -807,6 +814,7 @@ async fn s3_a10_process_exit_recovery() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_budget_serializes_experimental_transfers() {
     let Some(f) = Fixture::start().await else {
         return;
@@ -861,6 +869,7 @@ async fn s3_budget_serializes_experimental_transfers() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a9_goaway_one_session_leaves_sibling_usable() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
@@ -914,6 +923,7 @@ async fn s3_a9_goaway_one_session_leaves_sibling_usable() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_h1_alpn_is_separate_and_cannot_pass_h2_experiment() {
     use std::sync::{
         atomic::{AtomicUsize, Ordering},
@@ -994,6 +1004,7 @@ async fn s3_h1_alpn_is_separate_and_cannot_pass_h2_experiment() {
     server.abort();
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
 async fn s3_a11_unbound_and_wrong_family_ineligible() {
     for rep in 0..3 {
         for family in [Family::V4, Family::V6] {
