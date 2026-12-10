@@ -179,6 +179,32 @@ fn confirm_bar_hides_clear_finished_and_row_remove_is_icon_only() {
 }
 
 #[test]
+fn dark_error_token_meets_text_contrast_on_group_and_confirm_bar() {
+    fn luminance(rgb: (u8, u8, u8)) -> f64 {
+        let channel = |v: u8| {
+            let x = v as f64 / 255.0;
+            if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(rgb.0) + 0.7152 * channel(rgb.1) + 0.0722 * channel(rgb.2)
+    }
+    fn ratio(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
+        let (hi, lo) = (luminance(a).max(luminance(b)), luminance(a).min(luminance(b)));
+        (hi + 0.05) / (lo + 0.05)
+    }
+    let source = include_str!("../ui/state.slint");
+    assert!(source.contains("err: Theme.dark ? #ff8a80 : #ba2424;"));
+    let err = (255, 138, 128);
+    let group = (44, 44, 46);
+    let confirm_bar = (
+        (255.0 * 0.14 + 44.0 * 0.86) as u8,
+        (138.0 * 0.14 + 44.0 * 0.86) as u8,
+        (128.0 * 0.14 + 44.0 * 0.86) as u8,
+    );
+    assert!(ratio(err, group) >= 4.5, "dark error/group ratio {}", ratio(err, group));
+    assert!(ratio(err, confirm_bar) >= 4.5, "dark error/confirm-bar ratio {}", ratio(err, confirm_bar));
+}
+
+#[test]
 fn drop_target_title_follows_the_selected_language() {
     crate::state::test_platform::install();
     let ui = crate::DropTargetWindow::new().unwrap();
