@@ -153,6 +153,7 @@ jobs:
         run: python ./packaging/windows/build.py -NoSlintCompile
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: udm-windows-x64-msvc
           path: dist/
 

@@ -134,5 +134,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.dry_run }}
         with:
+          retention-days: 7
           name: udm-release-dry-run
           path: dist/
