@@ -38,3 +38,13 @@ Cargo.lock.bak
 # Slint UI is generated into OUT_DIR at build time (class C4 fix);
 # a checked-in copy must never return.
 /crates/gui/src/slint_generated.rs
+
+# Generated mass and scratch never tracked (CI junk-guard is the backstop).
+# /target and /dist are already above; these catch nested and sibling dirs.
+# *-artifacts/ is excluded by contents, not by directory, so
+# review-artifacts/*.md handoffs (above) stay trackable.
+**/target/
+**/dist/
+*-artifacts/*
+!review-artifacts/*.md
+*.log

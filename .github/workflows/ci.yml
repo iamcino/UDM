@@ -13,6 +13,21 @@ permissions:
   contents: read
 
 jobs:
+  # --------------------------------------------------------------- junk guard
+  # Generated mass and scratch files must never be tracked again
+  # (Cino 2026-12-10). tools/junk-guard.py scans `git ls-files` once against a
+  # generic pattern list (*.log anywhere, *-artifacts/ and dist/ paths,
+  # root-level *-spec.md outside docs/) and fails on any match. Cheap: no
+  # toolchain, just checkout + Python. Runs in the private repo too (seconds,
+  # no build minutes burned). Twin of the GitLab junk-guard job (.gitlab-ci.yml).
+  junk-guard:
+    name: Junk guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No tracked junk files
+        run: python3 tools/junk-guard.py
+
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07): every commit entering main is
   # Cino <duongtheson@proton.me>. The land path asserts the exact push range before the push
