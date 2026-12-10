@@ -275,7 +275,7 @@ on telemetry/fingerprinting and selected update/crypto dependencies.
 
 These checks are tripwires, not a proof that any imaginable telemetry could
 never be introduced. Source review and runtime inspection remain useful.
-Read `crates/core/src/net/` for HTTP/QUIC traffic and `handoff_pipe.rs` plus
+Read `crates/core/src/net/` for HTTP/QUIC traffic and `integration_pipe.rs` plus
 `crates/host/` for local IPC. When inspecting traffic, distinguish a bound
 local endpoint, an idle pooled connection and an actual outbound request.
 
