@@ -166,6 +166,11 @@ fn confirm_bar_hides_clear_finished_and_row_remove_is_icon_only() {
         source.contains("if !root.armed: LabeledIconButton {"),
         "Clear finished must be absent while the remove confirmation is armed"
     );
+    assert_eq!(
+        source.matches("cancel-armed => { root.bulk-remove-armed = false; }").count(),
+        2,
+        "both normal and wrapped utility clusters must wire Cancel"
+    );
     let remove = source.find("remove-b := ActionButton {").unwrap();
     let block = &source[remove..remove + 700];
     assert!(block.contains("icon: Icons.close;"), "row remove must use the kit close icon");

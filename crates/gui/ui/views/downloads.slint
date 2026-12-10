@@ -1127,6 +1127,7 @@ export component DownloadsView inherits Rectangle {
                             count: root.selected-count;
                             show-count: root.selected-count > 0 && !root.count-tight;
                             confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
+                            cancel-armed => { root.bulk-remove-armed = false; }
                             clear => { root.clear-finished(); }
                         }
                         Rectangle { horizontal-stretch: 1; }
