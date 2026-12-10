@@ -1,29 +1,20 @@
-# UDM on GitLab (cino-group/udm, the public snapshot of the private repository).
+# UDM on GitLab (cino-group/udm, the public mirror of the primary GitHub repository).
+#
+# MIRROR LEG ONLY (owner ruling 2026-12-10 16:41, CI one-host step 2a): GitHub is the
+# primary host and runs the full CI battery; this GitLab side runs integrity only -
+# the mirror main tip must equal GitHub main - plus the manual release mirror and the
+# runner preflight it depends on. The full test/battery legs moved to GitHub Actions
+# (.github/workflows/ci.yml per push, .github/workflows/battery-nightly.yml nightly).
 #
 # Runs on the self-hosted Windows runner tagged "udm-windows" (build PC, shell executor,
-# PowerShell, running as LocalSystem; it also builds Yeager and EasyKey). The runner needs the
-# Visual Studio C++ build tools, the Windows SDK (signtool) and NSIS 3. Rust is installed by the job into
-# <runner folder>\rust the first time (shared with Yeager), so it does not depend on any
-# user's profile.
-#
-# check    every push and merge request: tests and a packaged release build.
-# release  MIRROR LEG (SUP1843 mirror flip, Cino 2026-12-07). The GitHub hosted build
-#          (.github/workflows/release.yml) is the primary release path: it builds, signs and
-#          publishes. This job only mirrors that published GitHub release onto GitLab through
-#          tools/release-gitlab-mirror.py (download, verify SHA256SUMS + Sigstore + sidecar +
-#          pinned signatures, add the lowercase zip twin, republish the same binaries). It never
-#          builds or signs a binary, so there is no second publish path. Run by hand on the
-#          v* tag pipeline after the GitHub release is published.
-#          tools/release-gitlab.py (self-hosted build + publish) is no longer run by CI.
+# PowerShell, running as LocalSystem; it also builds Yeager and EasyKey).
 #
 # Protected CI/CD variables used by the release job (Settings > CI/CD > Variables):
 #   GITLAB_TOKEN           optional; only if the job token may not create releases (masked, protected)
 #   (UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD are no longer read by any GitLab job; the
 #   signing key lives in the GitHub `release` Environment.)
-#   VT_API_KEY             VirusTotal key for the scan job (masked, protected);
-#                          the same key the GitHub workflow uses
 
-stages: [preflight, quick, test, release, scan]
+stages: [preflight, release]
 
 default:
   tags: [udm-windows]
@@ -73,116 +64,34 @@ variables:
   GIT_DEPTH: "0"
   CARGO_TERM_COLOR: never
 
-# Windows PowerShell treats anything a native tool writes to stderr (cargo's progress) as an
-# error, so failures are judged by exit codes, not by $ErrorActionPreference.
-.measure_env: &measure_env |
-  # AC4 (pipeline-speed): measurement environment by construction. This
-  # job pins itself to the measurement cores (logical CPUs 6-7, mask
-  # 0xC0); child processes inherit the affinity mask, so every cargo /
-  # rustc / test process of this job stays on those cores. Sibling
-  # build jobs on this runner pin themselves to cores 0-5 (mask 0x3F)
-  # and cap CARGO_BUILD_JOBS, so a sibling can saturate its own cores
-  # without descheduling the witness/engine threads here. The
-  # resource_group is per-runner (SUP0012): jobs serialize only
-  # against legs on the SAME runner, so a measurement leg holds
-  # its machine's heavy cargo jobs behind it while other runners
-  # proceed in parallel. Witness rules are unchanged.
-  (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]192
-  $env:CARGO_BUILD_JOBS = '2'
-  Write-Host "measure-env: affinity 0xC0 (cores 6-7), CARGO_BUILD_JOBS=2"
-
-# AC4 sibling terms for non-measurement cargo jobs: pin to cores
-# 0-5 (mask 0x3F) and cap build jobs, so a sibling can saturate its
-# own cores without descheduling the measurement job's threads.
-.sibling_env: &sibling_env |
-  (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]63
-  $env:CARGO_BUILD_JOBS = '2'
-  Write-Host "sibling-env: affinity 0x3F (cores 0-5), CARGO_BUILD_JOBS=2"
-
-.rust: &rust |
-  $ErrorActionPreference = 'Continue'
-  $rust = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'rust'
-  $env:RUSTUP_HOME = Join-Path $rust 'rustup'
-  $env:CARGO_HOME = Join-Path $rust 'cargo'
-  $env:Path = "$env:CARGO_HOME\bin;${env:ProgramFiles(x86)}\NSIS;$env:Path"
-  # E4 (build_reliability v3): CI toolchains are immutable - installed once
-  # per runner, verified here, never mutated in-job. No rustup update or
-  # install runs in this anchor; a missing or drifted toolchain fails fast.
-  $pin = '1.99.1'
-  $env:RUSTUP_TOOLCHAIN = $pin
-  if (-not (Test-Path "$env:CARGO_HOME\bin\cargo.exe")) {
-    throw "pinned Rust $pin not installed on this runner (no cargo at $env:CARGO_HOME\bin) - install once per-runner; CI does not mutate RUSTUP_HOME (E4)"
-  }
-  $rustcVer = rustc --version
-  if ($LASTEXITCODE -ne 0) { throw 'Rust is not available' }
-  if ($rustcVer -notmatch [regex]::Escape($pin)) {
-    throw "toolchain pin mismatch: expected rustc $pin, found '$rustcVer' - reinstall the pinned toolchain per-runner (E4)"
-  }
-  rustc --version
-  cargo --version
-  if ($LASTEXITCODE -ne 0) { throw 'Cargo is not available' }
-  # AC1 (pipeline-speed): persistent per-SLOT target dir OUTSIDE the
-  # checkout, beside the builds dir, so the shell executor's checkout
-  # clean cannot remove it and compiles stay warm across pipes. Per-slot
-  # isolation (SUP2253): one dir shared by both runner slots reused the
-  # other slot's build-script output (SLINT_INCLUDE_GENERATED), so each
-  # concurrent slot gets its own dir via CI_CONCURRENT_ID (0 when empty).
-  $slot = $env:CI_CONCURRENT_ID
-  if ([string]::IsNullOrEmpty($slot)) { $slot = '0' }
-  $env:CARGO_TARGET_DIR = Join-Path (Split-Path $env:CI_BUILDS_DIR) "target-$env:CI_PROJECT_NAME-$slot"
-  # AC1: sccache as RUSTC_WRAPPER with a per-runner local cache (20 GB
-  # cap), installed once per runner at a machine-wide path beside the
-  # toolchain (the winget per-user install is not visible to the
-  # LocalSystem runner account). Missing sccache fails fast, E4-style:
-  # CI never installs or mutates it in-job.
-  $sccacheDir = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'sccache'
-  $sccache = Join-Path $sccacheDir 'sccache.exe'
-  if (-not (Test-Path $sccache)) {
-    throw "sccache not installed on this runner at $sccache - install once per-runner (machine-wide path); CI does not mutate it (E4)"
-  }
-  $env:SCCACHE_DIR = Join-Path $sccacheDir 'cache'
-  $env:SCCACHE_CACHE_SIZE = '20G'
-  $env:RUSTC_WRAPPER = $sccache
-  & $sccache --version
-  if ($LASTEXITCODE -ne 0) { throw 'sccache is not usable' }
-
-# Mirror integrity (ci-cut item 7, Cino 2026-12-09): GitHub is the
-# primary host and carries the full per-push CI; this GitLab side only
-# proves the mirror is faithful - the pushed tip must be identical to
-# GitHub main or an ancestor of it (fast-forward related). A diverged
-# or GitLab-only tip fails here. Runs on main pushes only.
+# Mirror integrity (owner ruling 2026-12-10 16:41, pure integrity): GitHub is the
+# primary host and carries the full CI; this GitLab side only proves the mirror main
+# tip equals GitHub main. git ls-remote reads both hosts anonymously - no API token,
+# no API rate limit. Strict equality: a diverged, GitLab-only, or behind tip fails
+# here. Runs on main pushes and on the nightly schedule.
 mirror-integrity:
   stage: preflight
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
   timeout: 10m
   script:
     - Mark-Class TOOL
     - |
-      $headers = @{ "User-Agent" = "udm-mirror-integrity" }
-      $ref = Invoke-RestMethod -Uri "https://api.github.com/repos/iamcino/udm/git/ref/heads/main" -Headers $headers
-      $tip = $ref.object.sha
-      if ($tip -eq $env:CI_COMMIT_SHA) {
-        Write-Host "MIRROR OK: GitLab tip identical to GitHub main ($tip)"
-        exit 0
-      }
-      $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/iamcino/udm/compare/$($env:CI_COMMIT_SHA)...$tip" -Headers $headers
-      if ($cmp.status -eq "ahead") {
-        Write-Host "MIRROR OK: GitLab tip is an ancestor of GitHub main (behind by $($cmp.ahead_by))"
-        exit 0
-      }
-      throw "MIRROR DIVERGED: GitLab tip $($env:CI_COMMIT_SHA) vs GitHub main $tip (compare status $($cmp.status))"
+      $primary = (git ls-remote https://github.com/iamcino/udm refs/heads/main) -split "`t" | Select-Object -First 1
+      $mirror  = (git ls-remote $CI_REPOSITORY_URL refs/heads/main) -split "`t" | Select-Object -First 1
+      Write-Host "primary GitHub main: $primary"
+      Write-Host "mirror  GitLab main: $mirror"
+      if (-not $primary -or -not $mirror) { throw "ls-remote failed (primary='$primary' mirror='$mirror')" }
+      if ($primary -ne $mirror) { throw "MIRROR DIVERGED: GitLab $mirror vs GitHub $primary" }
+      Write-Host "MIRROR OK: tips identical ($mirror)"
 
-# Runner preflight (f86f79 acceptance, Cino 2026-12-08 19:27): the
-# FIRST job of every pipeline, running in the runner service
-# context (LocalSystem). It verifies every tool the pipeline jobs
-# consume - git, python, the pinned cargo/rustc, sccache at the
-# CI-resolved path, NSIS - and fails fast NAMING the missing tool,
-# so an E1-class gap (a tool invisible to the service account)
-# stops the pipeline here instead of surfacing as a red herring
-# inside a long job. It is an environment check, not a quality
-# gate (Cino 2026-12-08 19:29): small (seconds), first stage only,
-# and the stage order stops the pipeline when it fails.
+# Runner preflight (f86f79 acceptance, Cino 2026-12-08 19:27): runs in the runner
+# service context (LocalSystem) and verifies the tools this pipeline still consumes -
+# git (mirror-integrity's ls-remote) and python (the release mirror tooling). The
+# cargo/sccache/NSIS probes were removed with the cargo jobs they served (2026-12-10
+# mirror reduction). It is an environment check, not a quality gate: small (seconds),
+# first stage only, and the stage order stops the pipeline when it fails.
 preflight:
   stage: preflight
   timeout: 10m
@@ -199,208 +108,18 @@ preflight:
       $python = Get-Command python -ErrorAction SilentlyContinue
       if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
       Probe 'python' ($null -ne $python) $(if ($python) { (& $python.Source --version 2>&1) } else { '' })
-      $rust = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'rust'
-      $env:RUSTUP_HOME = Join-Path $rust 'rustup'
-      $env:CARGO_HOME = Join-Path $rust 'cargo'
-      $env:RUSTUP_TOOLCHAIN = '1.99.1'
-      $cargoExe = Join-Path $env:CARGO_HOME 'bin\cargo.exe'
-      Probe 'cargo (pinned 1.99.1)' (Test-Path $cargoExe) $(if (Test-Path $cargoExe) { (& $cargoExe --version) } else { $cargoExe })
-      $rustcVer = if (Test-Path $cargoExe) { (& $cargoExe rustc --version 2>&1) } else { '' }
-      Probe 'rustc (pinned 1.99.1)' ($rustcVer -match '1\.99\.1') $rustcVer
-      $sccacheExe = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'sccache\sccache.exe'
-      Probe 'sccache' (Test-Path $sccacheExe) $(if (Test-Path $sccacheExe) { (& $sccacheExe --version) } else { $sccacheExe })
-      $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
-      Probe 'nsis (makensis)' (Test-Path $nsis) $nsis
-      $ciText = Get-Content .gitlab-ci.yml -Raw
-      $skipNames = [regex]::Matches($ciText, '--skip\s+(\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
-      Write-Host "PREFLIGHT SKIP LIST (per-push): $($skipNames -join ', ')"
-      foreach ($b3name in @('tiny_real_limit_progresses', 'composed_caps_charge_each_scope_once', 'real_segmented_measurement_battery')) {
-        if ($skipNames -notcontains $b3name) { Write-Host "PREFLIGHT MISSING: b3 skip $b3name"; $missing += "b3-skip:$b3name" }
-        else { Write-Host "PREFLIGHT OK: b3 skip $b3name" }
-      }
       if ($missing.Count -gt 0) {
         throw "PREFLIGHT FAILED - missing: $($missing -join ', ')"
       }
       Write-Host 'PREFLIGHT PASS: every pipeline tool visible in the runner service context'
 
-# Junk guard (Cino 2026-12-10): generated mass and scratch files must never
-# be tracked again. tools/junk-guard.py scans `git ls-files` once against a
-# generic pattern list (*.log anywhere, *-artifacts/ and dist/ paths,
-# root-level *-spec.md outside docs/) and fails on any match. Cheap (seconds,
-# the ls-files scan, no toolchain), so it runs on every pipeline in preflight
-# beside the other guards. Twin of the GitHub junk-guard job (ci.yml).
-junk-guard:
-  stage: preflight
-  timeout: 5m
-  script:
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      & $python.Source tools/junk-guard.py
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-# Fail-fast quick job: the lib unit subset (plus clippy when the
-# tree is clippy-clean) on the sibling cores, before the long
-# check job starts. A red here surfaces in minutes; the stage
-# order keeps check from starting at all.
-quick:
-  stage: quick
-  timeout: 20m
-  # ci-cut item 7: per-push test/build legs live on the primary host
-  # (GitHub); this leg runs at gate (web) cadence only.
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
-    - when: never
-  script:
-    - *sibling_env
-    - *rust
-    - Mark-Class TEST
-    - cargo test --workspace --lib --locked --no-default-features
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-
-# ------------------------------------------------------------ author guard
-# Backstop for the author-guard ruling (Cino 2026-12-07): every commit entering main is
-# Cino <duongtheson@proton.me>. The land path asserts the exact push range before the push
-# (tools/push-both.py); this job re-checks the pushed range on GitLab. Twin of the GitHub
-# author-guard job - this GitLab leg was missing (author_guard fix round, 2026-12-09).
-# Mainline pushes only, never allowed to fail: running it on agent branches makes every
-# pre-land pipeline permanently red and blocks the test stage (Lux gate P1, 2026-12-07).
-author-guard:
-  stage: quick
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  script:
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      if (-not (Test-Path 'tools/assert_main_authors.py')) { throw 'tools/assert_main_authors.py is missing' }
-      if (-not (Test-Path 'tools/author_guard_anchor.txt')) { throw 'tools/author_guard_anchor.txt is missing' }
-      $before = $env:CI_COMMIT_BEFORE_SHA
-      $after = $env:CI_COMMIT_SHA
-      if ($before -and $before -notmatch '^0+$') {
-        # Force-push handling (author_guard_discipline v4, case 6594ac4):
-        # fetch an orphaned BEFORE by sha; if still unresolvable, use the
-        # anchor-bounded bare-SHA form. The check is never skipped.
-        git cat-file -e "$before^{commit}" 2>$null
-        if ($LASTEXITCODE -ne 0) {
-          Write-Host "author guard: BEFORE $before not in checkout, fetching by sha"
-          git fetch origin "$before" 2>$null
-          git cat-file -e "$before^{commit}" 2>$null
-        }
-        if ($LASTEXITCODE -eq 0) {
-          Write-Host "author guard range: $before..$after"
-          & $python.Source tools/assert_main_authors.py "$before..$after"
-        } else {
-          Write-Host "author guard: BEFORE unresolvable (force-push), anchor-bounded range to $after"
-          & $python.Source tools/assert_main_authors.py "$after"
-        }
-      } else {
-        Write-Host "author guard: zero before-sha, anchor-bounded range to $after"
-        & $python.Source tools/assert_main_authors.py "$after"
-      }
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-# ------------------------------------------------- author guard (MR range)
-# v4 twin of the GitHub author-guard-pr job: every commit an MR would
-# introduce must carry the owner as author AND committer (--strict-identity),
-# failing red BEFORE merge. Scoped to merge requests targeting the default
-# branch only.
-author-guard-mr:
-  stage: quick
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
-  script:
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      if (-not (Test-Path 'tools/assert_main_authors.py')) { throw 'tools/assert_main_authors.py is missing' }
-      $base = $env:CI_MERGE_REQUEST_DIFF_BASE_SHA
-      $head = $env:CI_COMMIT_SHA
-      Write-Host "author guard MR range: $base..$head (strict identity)"
-      & $python.Source tools/assert_main_authors.py --strict-identity "$base..$head"
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-check:
-  stage: test
-  # AC4: measurement jobs never overlap each other on the runner.
-  resource_group: udm-measurement-$CI_RUNNER_ID
-  # ci-cut item 7: per-push test/build legs live on the primary host
-  # (GitHub); this leg runs at gate (web) cadence only. The nightly
-  # battery keeps its own schedule leg (battery-nightly).
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
-    - when: never
-  timeout: 90m
-  script:
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      & $python.Source tools/check-update-pin.py
-      if ($LASTEXITCODE -ne 0) { exit 1 }
-    - *rust
-    - *measure_env
-    - Mark-Class TEST
-    # Battery shape (owner ruling 2026-12-08 + SUP2303 + L1 gate
-    # 2026-12-09): the whole b3 measurement battery is excluded
-    # per-push by the skip list below and runs in full in the
-    # battery-nightly job and at dangerous-surface land gates.
-    # Everything else in the workspace suite runs here, including
-    # the transport_s2 H3 freeze test (L1 Q3: kept per-push).
-    - cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - Mark-Class COMPILE
-    - cargo check -p udm-gui --locked
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      & $python.Source packaging\windows\build.py -NoSlintCompile
-      if ($LASTEXITCODE -ne 0) { exit 1 }
-      $need = Get-ChildItem dist -Filter '*-setup.exe'; $zip = Get-ChildItem dist -Filter '*-portable.zip'
-      if (-not $need -or -not $zip) { throw 'build.py finished but dist artifacts are missing' }
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-  artifacts:
-    name: udm-$CI_COMMIT_SHORT_SHA
-    when: on_failure
-    paths:
-      - dist/*-setup.exe
-      - dist/*-portable.zip
-    expire_in: 3 days
-
-# f86f79 L1 (Darius gate PASS 2026-12-09): the full transport_s1/s2/s3 suites also run
-# on this nightly leg via --include-ignored; per-push runs keep only the s2 freeze
-# regression test, the rest are #[ignore]d in source. The same full suites are a
-# dangerous-surface / pre-release gate leg; cold-pipe weekly is the backstop.
-# Full measurement battery, nightly (owner ruling 2026-12-08). Runs
-# only on scheduled pipelines (the schedule itself is created in the
-# GitLab UI by the coordinator: target main, nightly). A red nightly
-# holds the next day's lands until the failure is classified - the
-# same law as a red per-push pipe. AC5's saturation proof runs on
-# this shape.
-battery-nightly:
-  stage: test
-  resource_group: udm-measurement-$CI_RUNNER_ID
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-  timeout: 90m
-  script:
-    - *rust
-    - *measure_env
-    - Mark-Class TEST
-    - 'Write-Host "BATTERY-NIGHTLY LEG: b3 measurement battery (explicit, SUP2303)"'
-    - cargo test -p usagi --test b3_measurement_battery --locked --no-default-features
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - 'Write-Host "BATTERY-NIGHTLY LEG: full transport suites s1/s2/s3 (--include-ignored, f86f79 L1)"'
-    - cargo test -p usagi --test transport_s1 --test transport_s2 --test transport_s3 --locked --no-default-features -- --include-ignored --skip s1_crash_actor --skip s3_crash_actor
-    - if ($LASTEXITCODE -ne 0) { exit 1 }
-    - |
-      & $env:RUSTC_WRAPPER --show-stats
-
+# Mirror release publication (SUP1843 mirror flip, Cino 2026-12-07): the GitHub hosted
+# build (.github/workflows/release.yml) is the primary release path: it builds, signs and
+# publishes. This job only mirrors that published GitHub release onto GitLab through
+# tools/release-gitlab-mirror.ps1 (download, verify SHA256SUMS + Sigstore + sidecar +
+# pinned signatures, add the lowercase zip twin, republish the same binaries). It never
+# builds or signs a binary, so there is no second publish path. Run by hand on the
+# v* tag pipeline after the GitHub release is published.
 release:
   stage: release
   id_tokens:
@@ -427,63 +146,4 @@ release:
       & $cosign version
       if ($LASTEXITCODE -ne 0) { throw 'cosign is not usable' }
     - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      & $python.Source .\tools\release-gitlab-mirror.py -Tag $env:CI_COMMIT_TAG -WaitMinutes 30
-      if ($LASTEXITCODE -ne 0) { exit 1 }
-
-# Scans the published installer with VirusTotal and attaches virustotal-<tag>.json
-# to the GitLab release, the twin of the GitHub virustotal workflow. It needs the
-# release job of the same pipeline: UDM releases are manual, so the scan only runs
-# when a release was actually made. allow_failure: the release is already
-# published by then, and a VirusTotal problem must never fail it - but the wrapper
-# itself exits non-zero on its own failures, so a missing report is visible.
-virustotal:
-  stage: scan
-  needs: [release]
-  rules:
-    - if: $CI_COMMIT_TAG
-  allow_failure: true
-  timeout: 30m
-  script:
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      & $python.Source .\tools\virustotal\scan-gitlab.py
-      if ($LASTEXITCODE -ne 0) { exit 1 }
-
-# Deliberate-break probe (false-green guard, Darius gate 865bd1 P1):
-# under the NORMAL warm wiring (persistent target dir + sccache),
-# tools/cache-break-probe.py verifies a baseline check, appends a
-# compile_error to a leaf source file, and asserts the same check
-# goes red. Green here means the break was caught; a cache that
-# swallows the error turns this job red. Runs automatically on the
-# pipeline-speed fix branch (the executed-probe evidence), on the
-# weekly cold schedule, or by hand (web pipeline, CACHE_PROBE=1).
-probe-break:
-  stage: test
-  # The probe is two full cargo checks on the shared runner: it
-  # serializes with the measurement jobs on this runner
-  # (per-runner resource_group) and pins
-  # itself to the sibling cores. Without this it starved the check
-  # job's b1_queue_live state-progress assertion on its first run
-  # (pipe 3169259637: expected Paused, still Probing at the cut).
-  resource_group: udm-measurement-$CI_RUNNER_ID
-  rules:
-    - if: $CI_COMMIT_BRANCH == "shen/pipeline-speed"
-    - if: $CI_PIPELINE_SOURCE == "schedule" && $COLD_PIPE == "1"
-    - if: $CI_PIPELINE_SOURCE == "web" && $CACHE_PROBE == "1"
-      when: manual
-  timeout: 30m
-  script:
-    - *sibling_env
-    - *rust
-    - Mark-Class PROBE
-    - |
-      $python = Get-Command python -ErrorAction SilentlyContinue
-      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-      if (-not $python) { throw 'Python 3 was not found on PATH.' }
-      & $python.Source tools/cache-break-probe.py
-      if ($LASTEXITCODE -ne 0) { exit 1 }
+      & .\tools\release-gitlab-mirror.ps1 -Tag $env:CI_COMMIT_TAG -WaitMinutes 30

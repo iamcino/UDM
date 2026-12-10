@@ -1,0 +1,39 @@
+name: Battery nightly
+
+# Full measurement battery, nightly (owner ruling 2026-12-08; moved here from the GitLab
+# mirror in the CI one-host step 2a, 2026-12-10): GitHub is the primary host, so the full
+# battery runs here. The per-push CI (ci.yml) runs only the defect-covering subset; this
+# nightly leg runs the whole b3 measurement battery and the full transport s1/s2/s3 suites
+# (--include-ignored) - the same test set the GitLab battery-nightly job ran before it was
+# removed. A red nightly holds the next day's lands until the failure is classified - the
+# same law as a red per-push pipe.
+
+on:
+  schedule:
+    # 18:00 UTC nightly = 01:00 Asia/Ho_Chi_Minh
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  battery:
+    name: b3 measurement battery + full transport suites
+    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install GUI system libraries
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - name: b3 measurement battery
+        run: cargo test -p usagi --test b3_measurement_battery --locked --no-default-features
+      - name: Full transport suites s1/s2/s3 (--include-ignored)
+        run: cargo test -p usagi --test transport_s1 --test transport_s2 --test transport_s3 --locked --no-default-features -- --include-ignored --skip s1_crash_actor --skip s3_crash_actor
