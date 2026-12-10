@@ -6,15 +6,16 @@
 // which is what winit reads as resizable. The body scrolls. The action row
 // stays outside the scroll view.
 
-import { Theme, Lang } from "@cino-ui";
+import { Theme, Lang, Icons } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, KeyValue, ProgressBar } from "widgets.slint";
+import { ActionButton, ChromeOverlay, KeyValue, ProgressBar } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 
 export component DetailWindow inherits Window {
     title: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
     icon: @image-url("../assets/icon.png");
+    no-frame: true;
     // Restore-repaint pulse: two visually identical root backgrounds. Flipping
     // the property dirties the whole surface so the software renderer repaints
     // everything after a minimize/restore (see detail_window::RestorePulse).
@@ -32,6 +33,7 @@ export component DetailWindow inherits Window {
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
+    in-out property <bool> window-maximized: false;
 
     in property <string> filename-text;
     in property <string> url-text;
@@ -66,6 +68,10 @@ export component DetailWindow inherits Window {
     callback open-file;
     callback open-udm;
     callback close-window;
+    callback chrome-minimize;
+    callback chrome-toggle-maximize;
+    callback chrome-drag;
+    callback chrome-resize(int);
 
     public function apply-appearance() {
         Theme.dark = root.theme-index == 0;
@@ -79,7 +85,8 @@ export component DetailWindow inherits Window {
 
     Rectangle {
         width: 100%;
-        height: 100%;
+        y: 32px;
+        height: root.height - 32px;
         background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
 
         Rectangle {
@@ -197,23 +204,27 @@ export component DetailWindow inherits Window {
                     alignment: end;
                     ActionButton {
                         label: root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
+                        icon: root.can-retry ? Icons.sync : Icons.play;
                         is-enabled: root.can-resume || root.can-retry;
                         primary: root.can-resume || root.can-retry;
                         clicked => { root.resume-or-retry(); }
                     }
                     ActionButton {
                         label: I18n.tr("Pause");
+                        icon: Icons.pause;
                         is-enabled: root.can-pause;
                         primary: root.can-pause;
                         clicked => { root.pause(); }
                     }
                     ActionButton {
                         label: I18n.tr("Cancel");
+                        icon: Icons.stop;
                         is-enabled: root.can-cancel;
                         clicked => { root.cancel(); }
                     }
                     ActionButton {
                         label: I18n.tr("Close");
+                        icon: Icons.close;
                         clicked => { root.close-window(); }
                     }
                 }
@@ -222,17 +233,20 @@ export component DetailWindow inherits Window {
                     alignment: end;
                     ActionButton {
                         label: I18n.tr("Open File");
+                        icon: Icons.file;
                         is-enabled: root.can-open-file;
                         primary: root.done && root.can-open-file;
                         clicked => { root.open-file(); }
                     }
                     ActionButton {
                         label: I18n.tr("Open Folder");
+                        icon: Icons.folder;
                         is-enabled: root.can-open-folder;
                         clicked => { root.open-folder(); }
                     }
                     ActionButton {
                         label: I18n.tr("Open UDM");
+                        icon: Icons.grid;
                         is-enabled: root.can-open-udm;
                         clicked => { root.open-udm(); }
                     }
@@ -240,4 +254,14 @@ export component DetailWindow inherits Window {
             }
         }
     }
+    ChromeOverlay {
+        title: root.title;
+        maximized: root.window-maximized;
+        close => { root.close-window(); }
+        minimize => { root.chrome-minimize(); }
+        toggle-maximize => { root.chrome-toggle-maximize(); }
+        drag => { root.chrome-drag(); }
+        resize(edge) => { root.chrome-resize(edge); }
+    }
+
 }

@@ -1,0 +1,76 @@
+//! Shared winit window operations for the frameless cino-ui chrome.
+//! Edge numbers are the cino-ui ResizeFrame contract:
+//! 0 top, 1 bottom, 2 left, 3 right, 4 top-left, 5 top-right,
+//! 6 bottom-left, 7 bottom-right.
+
+use slint::winit_030::winit::window::ResizeDirection;
+use slint::winit_030::WinitWindowAccessor;
+
+pub fn drag(window: &slint::Window) {
+    let _ = window.with_winit_window(|winit| {
+        let _ = winit.drag_window();
+    });
+}
+
+pub fn resize(window: &slint::Window, edge: i32) {
+    let direction = match edge {
+        0 => ResizeDirection::North,
+        1 => ResizeDirection::South,
+        2 => ResizeDirection::West,
+        3 => ResizeDirection::East,
+        4 => ResizeDirection::NorthWest,
+        5 => ResizeDirection::NorthEast,
+        6 => ResizeDirection::SouthWest,
+        _ => ResizeDirection::SouthEast,
+    };
+    let _ = window.with_winit_window(|winit| {
+        let _ = winit.drag_resize_window(direction);
+    });
+}
+
+pub fn minimize(window: &slint::Window) {
+    window.set_minimized(true);
+}
+
+pub fn toggle_maximize(window: &slint::Window) {
+    let hwnd = crate::win32_theme::hwnd_of(window);
+    let maximized = hwnd != 0 && crate::win32_theme::is_zoomed(hwnd);
+    window.set_maximized(!maximized);
+}
+
+/// Wire the four chrome callbacks every frameless dialog exposes. The
+/// close callback stays window-specific because each surface owns a
+/// different close/confirm path.
+#[macro_export]
+macro_rules! wire_frameless_chrome_ops {
+    ($window:expr) => {{
+        let weak = $window.as_weak();
+        $window.on_chrome_minimize(move || {
+            if let Some(window) = weak.upgrade() {
+                $crate::window_ops::minimize(window.window());
+            }
+        });
+        let weak = $window.as_weak();
+        $window.on_chrome_toggle_maximize(move || {
+            if let Some(window) = weak.upgrade() {
+                $crate::window_ops::toggle_maximize(window.window());
+                let hwnd = $crate::win32_theme::hwnd_of(window.window());
+                if hwnd != 0 {
+                    window.set_window_maximized($crate::win32_theme::is_zoomed(hwnd));
+                }
+            }
+        });
+        let weak = $window.as_weak();
+        $window.on_chrome_drag(move || {
+            if let Some(window) = weak.upgrade() {
+                $crate::window_ops::drag(window.window());
+            }
+        });
+        let weak = $window.as_weak();
+        $window.on_chrome_resize(move |edge| {
+            if let Some(window) = weak.upgrade() {
+                $crate::window_ops::resize(window.window(), edge);
+            }
+        });
+    }};
+}

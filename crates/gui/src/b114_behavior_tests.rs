@@ -220,7 +220,7 @@ fn folder_field_typing_fires_dir_edited() {
 fn remember_checkbox_toggle_fires_with_the_new_value() {
     let f = build(true);
     focus_body(&f.ui);
-    tab_to(&f.ui, 8);
+    tab_to(&f.ui, 7);
     space(&f.ui);
     assert_eq!(
         *f.remember.borrow(),
@@ -233,7 +233,7 @@ fn remember_checkbox_toggle_fires_with_the_new_value() {
 fn cancel_button_activation_dismisses() {
     let f = build(true);
     focus_body(&f.ui);
-    tab_to(&f.ui, 10);
+    tab_to(&f.ui, 9);
     space(&f.ui);
     assert_eq!(f.dismiss.get(), 1, "the Cancel button must fire dismiss");
     assert_eq!(f.download.get(), 0);

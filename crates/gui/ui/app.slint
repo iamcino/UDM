@@ -1,5 +1,5 @@
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Icons, IconData, WindowChrome } from "@cino-ui";
+import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowChrome } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -223,6 +223,7 @@ export component AppWindow inherits Window {
     callback chrome-minimize();
     callback chrome-toggle-maximize();
     callback chrome-drag();
+    callback chrome-resize(int);
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
     in-out property <bool> set-start-with-windows: false;
@@ -947,7 +948,7 @@ export component AppWindow inherits Window {
                     // Shown only in the downloads view while a task is focused.
                     // Closing it returns its full height to the table above.
                     Rectangle {
-                        height: root.view == 0 && root.detail-visible ? 196px : 0px;
+                        height: root.view == 0 && root.detail-visible ? 168px : 0px;
                         visible: root.view == 0 && root.detail-visible;
                         clip: true;
                         Rectangle {
@@ -1010,6 +1011,7 @@ export component AppWindow inherits Window {
                                     compact: true;
                                     label: "×";
                                     icon: Icons.close;
+                                    icon-only: true;
                                     description: I18n.tr("Close");
                                     tint: Theme.label2;
                                     clicked => { root.close-detail(); }
@@ -1143,6 +1145,13 @@ export component AppWindow inherits Window {
             }
         }
     }
+        ResizeFrame {
+            width: 100%;
+            height: 100%;
+            maximized: root.window-maximized;
+            resize(edge) => { root.chrome-resize(edge); }
+        }
+
         // Unit 4 fix round: caption strip + menu bar overlays. The
         // strip paints only when the native chrome installed
         // (chrome-active); the menu bar paints over the strip at its
@@ -1153,7 +1162,7 @@ export component AppWindow inherits Window {
             y: 0px;
             width: root.width - 220px;
             strip-height: 26px;
-            title: "";
+            title: "UDM";
             show-maximize: true;
             maximized: root.window-maximized;
             visible: root.chrome-active;

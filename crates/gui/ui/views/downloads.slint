@@ -181,6 +181,7 @@ component UtilityCluster inherits Rectangle {
     in property <int> count;
     in property <bool> show-count;
     callback confirmed();
+    callback cancel-armed();
     callback clear();
     height: 28px;
     horizontal-stretch: 0;
@@ -194,9 +195,38 @@ component UtilityCluster inherits Rectangle {
             font-size: 12px;
             font-weight: 600;
         }
-        if root.armed: ActionButton {
-            label: I18n.tr("Confirm remove") + " " + root.count + "?";
-            clicked => { root.confirmed(); }
+        if root.armed: Rectangle {
+            height: 28px;
+            width: confirm-row.preferred-width + 12px;
+            border-radius: Theme.r-control;
+            border-width: 1px;
+            border-color: UdmState.err;
+            background: UdmState.err.with-alpha(0.14);
+            confirm-row := HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                alignment: center;
+                Icon { width: 15px; height: 15px; icon: Icons.trash; color: UdmState.err; }
+                Text {
+                    text: I18n.tr("Confirm remove") + " " + root.count + "?";
+                    color: UdmState.err;
+                    font-size: 12px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                ActionButton {
+                    compact: true;
+                    label: I18n.tr("Confirm");
+                    primary: true;
+                    clicked => { root.confirmed(); }
+                }
+                ActionButton {
+                    compact: true;
+                    label: I18n.tr("Cancel");
+                    clicked => { root.cancel-armed(); }
+                }
+            }
         }
         LabeledIconButton {
             icon: Icons.clear;
@@ -522,13 +552,18 @@ component RowCard inherits Rectangle {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                if root.data.error-text != "": Text {
+                if root.data.error-text != "": Rectangle {
                     horizontal-stretch: 1;
-                    text: root.data.error-text;
-                    color: UdmState.err;
-                    font-size: 10px;
-                    vertical-alignment: center;
-                    overflow: elide;
+                    height: err-text.preferred-height;
+                    Tooltip { text: @markdown("\{root.data.error-text}"); }
+                    err-text := Text {
+                        width: 100%;
+                        text: root.data.error-text;
+                        color: UdmState.err;
+                        font-size: 10px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
                 }
             }
         }
@@ -958,6 +993,7 @@ export component DownloadsView inherits Rectangle {
                 padding: 12px;
                 spacing: 8px;
                 HorizontalLayout {
+                    z: 2;
                     spacing: 6px;
                     alignment: start;
                     LabeledIconButton {
@@ -1066,6 +1102,7 @@ export component DownloadsView inherits Rectangle {
                         count: root.selected-count;
                         show-count: root.selected-count > 0 && !root.count-tight;
                         confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
+                        cancel-armed => { root.bulk-remove-armed = false; }
                         clear => { root.clear-finished(); }
                     }
                     Rectangle { horizontal-stretch: 1; }

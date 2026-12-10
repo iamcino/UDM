@@ -1136,6 +1136,7 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_dismiss(move || {
         let _ = request_close(&gui);
     });
+    crate::wire_frameless_chrome_ops!(created);
     let gui = Rc::clone(g);
     created.on_quick_toggle(move || {
         let open = {
@@ -1234,6 +1235,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     let (source, target) = current_presentation_target();
     g.integration_ui.borrow_mut().presented_monitor = Some(target);
     let _ = window.show();
+    crate::win32_theme::apply_to_window(window.window());
     let caller = entry.caller.clone();
     let tx = entry.tx.clone();
     let settled = integration_native_settled(&window);
@@ -3407,7 +3409,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// U3: Add keeps its label and carries a "Starts paused in UDM" hint.
+    /// U7: Add keeps its paused semantics without a caption line.
     /// Renders the live dialog offscreen in English and Vietnamese;
     /// UDM_U3_RENDER_DIR saves both frames as PNG evidence.
     #[test]
@@ -3419,11 +3421,9 @@ mod tests {
         )
         .unwrap();
         assert!(slint_source.contains(r#"label: I18n.tr("Add");"#));
-        assert!(slint_source.contains(r#"text: I18n.tr("Starts paused in UDM");"#));
-        assert_ne!(
-            crate::i18n::vi("Starts paused in UDM"),
-            "Starts paused in UDM",
-            "the hint needs a Vietnamese entry"
+        assert!(
+            !slint_source.contains("Starts paused in UDM"),
+            "U7 removes the paused caption entirely"
         );
 
         crate::state::test_platform::install();

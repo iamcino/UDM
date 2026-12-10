@@ -165,7 +165,7 @@ fn d3_enter_inside_filename_field_does_not_download() {
     focus_body(&f.ui);
     // Stops: Copy, segmented, category ComboBox, "+", folder field,
     // Browse, recents ComboBox, remember CheckBox, filename field.
-    for _ in 0..9 {
+    for _ in 0..8 {
         tab(&f.ui);
     }
     type_text(&f.ui, "x");
@@ -247,15 +247,10 @@ fn tab_walk_zone_b_second_half_and_action_bar() {
     enter(&f.ui);
     assert_eq!(f.browse.get(), 1, "Browse is the sixth stop");
     assert_eq!(f.download.get(), 0);
-    // Stop 7: recents ComboBox. Space must not reach the root scope;
-    // Escape closes any popup it opened (and would dismiss via the
-    // root scope only if no popup was open - either way the walk
-    // continues; dismiss is asserted by its delta at the Cancel stop).
-    tab(&f.ui);
-    space(&f.ui);
-    assert_eq!(f.download.get(), 0);
-    key(&f.ui, Key::Escape.into());
-    // Stop 8: remember CheckBox.
+    // Stop 7: remember CheckBox. The U7 single PathPicker has no separate
+    // keyboard-focusable recents ComboBox stop; recents stay mouse/keyboard
+    // reachable inside the picker while the dialog chain moves directly
+    // from Browse to Remember.
     let before = f.ui.get_remember_dir();
     tab(&f.ui);
     space(&f.ui);
@@ -265,9 +260,9 @@ fn tab_walk_zone_b_second_half_and_action_bar() {
         "Space toggles the remember CheckBox"
     );
     assert_eq!(f.download.get(), 0);
-    // Stop 9: filename field (consumption proven in the D3 test).
+    // Stop 8: filename field (consumption proven in the D3 test).
     tab(&f.ui);
-    // Stop 10: Cancel (action bar, visual first).
+    // Stop 9: Cancel (action bar, visual first).
     tab(&f.ui);
     let dismissed_before = f.dismiss.get();
     enter(&f.ui);
@@ -284,7 +279,7 @@ fn tab_walk_action_bar_add_then_download() {
     // Add is the second action-bar stop (12th overall here).
     let f = build(true);
     focus_body(&f.ui);
-    for _ in 0..11 {
+    for _ in 0..10 {
         tab(&f.ui);
     }
     enter(&f.ui);
@@ -293,7 +288,7 @@ fn tab_walk_action_bar_add_then_download() {
     // Download is the last stop.
     let f = build(true);
     focus_body(&f.ui);
-    for _ in 0..12 {
+    for _ in 0..11 {
         tab(&f.ui);
     }
     enter(&f.ui);

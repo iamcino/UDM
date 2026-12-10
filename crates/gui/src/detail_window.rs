@@ -146,6 +146,7 @@ pub fn open_from_integration_download(
             close_detail(&g, &close_key, true);
         }
     });
+    crate::wire_frameless_chrome_ops!(created);
     wire_transport(&created, g, &key);
     let window = Rc::new(created);
     {
@@ -164,6 +165,7 @@ pub fn open_from_integration_download(
     let snapshots = g.engine.snapshot();
     paint_open(g, &snapshots);
     let _ = window.show();
+    crate::win32_theme::apply_to_window(window.window());
     present_once(g, &key);
     if !allow_focus {
         crate::integration_dialog::refocus_open_dialog(g);

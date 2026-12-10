@@ -849,88 +849,13 @@ pub fn setup(
 /// maximized state; changed inputs refresh the layout without
 /// reinstalling the subclass; a new HWND (window recreated) drops
 /// the stale install and installs fresh.
+/// The main window is frameless. Its caption strip is painted and hit-tested
+/// by cino-ui; Rust drives winit's drag/resize primitives through the chrome
+/// callbacks. The menu bar is a sibling above the strip, so it keeps its own
+/// input without a Win32 subclass or a non-client hit-test exclusion.
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
-    let Some(ui) = g.ui.upgrade() else { return };
-    let hwnd = crate::win32_theme::hwnd_of(ui.window());
-    if hwnd == 0 {
-        return;
-    }
-    let scale = crate::win32_theme::dpi_scale(hwnd);
-    let strip = (26.0 * scale).round() as i32;
-    let button = (46.0 * scale).round() as i32;
-    // Menu exclusion (physical px): the AppMenuBar entries (Tasks,
-    // Downloads, View, Help) start at the 220px sidebar edge plus the
-    // 16px bar padding; the cluster ends near 540px logical even with
-    // long translations, so the strip right of it stays a drag zone.
-    // Only the entry cluster is excluded, never the whole bar.
-    let menu_left = (236.0 * scale).round() as i32;
-    let menu_right = (540.0 * scale).round() as i32;
-    let key = (hwnd, strip, button, menu_left, menu_right);
-    // Settle the decision on short borrows: holding the chrome borrow
-    // across the install below would panic on the borrow_mut.
-    let same_window = g
-        .chrome
-        .borrow()
-        .as_ref()
-        .is_some_and(|chrome| chrome.hwnd() == hwnd);
-    if same_window {
-        if *g.chrome_key.borrow() == Some(key) {
-            // Same window, same layout: leave the subclass alone,
-            // only refresh what changed (maximized layout).
-            ui.set_chrome_active(true);
-            sync_maximized(g);
-            return;
-        }
-        let mut menu_rects = Vec::new();
-        if menu_right > menu_left && strip > 0 {
-            menu_rects.push(crate::window_chrome::ChromeRect::new(
-                menu_left, 0, menu_right, strip,
-            ));
-        }
-        let config = crate::window_chrome::ChromeConfig {
-            strip_height: strip.max(1),
-            button_width: button.max(1),
-            has_maximize: true,
-            resizable: true,
-            menu_rects,
-        };
-        if let Some(chrome) = g.chrome.borrow().as_ref() {
-            chrome.update_layout(config);
-        }
-        *g.chrome_key.borrow_mut() = Some(key);
+    if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
-        sync_maximized(g);
-        return;
-    }
-    // New HWND (or no install yet): the old subclass, if any, died
-    // with the old HWND (its state is reclaimed on WM_NCDESTROY), so
-    // drop it and install fresh on the live window below.
-    *g.chrome.borrow_mut() = None;
-    *g.chrome_key.borrow_mut() = None;
-    let mut menu_rects = Vec::new();
-    if menu_right > menu_left && strip > 0 {
-        menu_rects.push(crate::window_chrome::ChromeRect::new(
-            menu_left, 0, menu_right, strip,
-        ));
-    }
-    let config = crate::window_chrome::ChromeConfig {
-        strip_height: strip.max(1),
-        button_width: button.max(1),
-        has_maximize: true,
-        resizable: true,
-        menu_rects,
-    };
-    // No SC_CLOSE override: the default subclass proc destroys to the
-    // winit close path, where the existing on_close_requested handler
-    // owns close-to-tray vs quit (setup). A capturing closure would
-    // need Send for the Box, but Gui is UI-thread Rc.
-    let installed = crate::window_chrome::WindowChrome::install(hwnd, config, None);
-    if installed.is_some() {
-        *g.chrome.borrow_mut() = installed;
-        *g.chrome_key.borrow_mut() = Some(key);
-        ui.set_chrome_active(true);
-    } else {
-        ui.set_chrome_active(false);
     }
     sync_maximized(g);
 }
@@ -981,6 +906,12 @@ fn wire_chrome_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
             let _ = ui.window().with_winit_window(|w| {
                 let _ = w.drag_window();
             });
+        }
+    });
+    let g = gui.clone();
+    ui.on_chrome_resize(move |edge| {
+        if let Some(ui) = g.ui.upgrade() {
+            crate::window_ops::resize(ui.window(), edge);
         }
     });
 }

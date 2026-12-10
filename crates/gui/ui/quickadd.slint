@@ -15,7 +15,7 @@ import { Theme, Lang } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, SectionTitle } from "widgets.slint";
+import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 
 export struct DuplicateRow {
@@ -27,6 +27,7 @@ export struct DuplicateRow {
 export component QuickAddWindow inherits Window {
     title: I18n.tr("Add Download");
     icon: @image-url("../assets/icon.png");
+    no-frame: true;
     // Restore-repaint pulse, same trick as the detail windows.
     background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
     default-font-family: Theme.font;
@@ -42,6 +43,7 @@ export component QuickAddWindow inherits Window {
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
+    in-out property <bool> window-maximized: false;
 
     in-out property <string> url-text;
     in-out property <string> filename-text;
@@ -81,6 +83,10 @@ export component QuickAddWindow inherits Window {
     callback start;
     callback later;
     callback dismiss;
+    callback chrome-minimize;
+    callback chrome-toggle-maximize;
+    callback chrome-drag;
+    callback chrome-resize(int);
     callback open-advanced;
 
     public function apply-appearance() {
@@ -100,7 +106,8 @@ export component QuickAddWindow inherits Window {
 
     Rectangle {
         width: 100%;
-        height: 100%;
+        y: 32px;
+        height: root.height - 32px;
         background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
 
         fs := FocusScope {
@@ -417,4 +424,14 @@ export component QuickAddWindow inherits Window {
             }
         }
     }
+    ChromeOverlay {
+        title: root.title;
+        maximized: root.window-maximized;
+        close => { root.dismiss(); }
+        minimize => { root.chrome-minimize(); }
+        toggle-maximize => { root.chrome-toggle-maximize(); }
+        drag => { root.chrome-drag(); }
+        resize(edge) => { root.chrome-resize(edge); }
+    }
+
 }

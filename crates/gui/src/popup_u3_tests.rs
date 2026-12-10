@@ -129,12 +129,12 @@ fn click(ui: &PopupWindow, x: f32, y: f32) {
 // the U3 render (620px, EN labels): Resume 62, Pause 168, Cancel 262,
 // Open file 352, Open folder 434, Open UDM 512.
 const BAR_Y: f32 = 277.0;
-const X_RESUME: f32 = 62.0;
-const X_PAUSE: f32 = 168.0;
-const X_CANCEL: f32 = 262.0;
-const X_OPEN_FILE: f32 = 352.0;
-const X_OPEN_FOLDER: f32 = 434.0;
-const X_OPEN_UDM: f32 = 534.0;
+const X_RESUME: f32 = 34.0;
+const X_PAUSE: f32 = 78.0;
+const X_CANCEL: f32 = 122.0;
+const X_OPEN_FILE: f32 = 166.0;
+const X_OPEN_FOLDER: f32 = 210.0;
+const X_OPEN_UDM: f32 = 254.0;
 // Row cards: first card center y=118, second y=208 (82px card, 90px
 // pitch, list starts under the 34px header + spacings).
 const ROW1_Y: f32 = 126.0;

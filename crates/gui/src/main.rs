@@ -71,6 +71,7 @@ mod task_actions;
 mod tray;
 mod win32_theme;
 mod window_chrome;
+mod window_ops;
 #[cfg(all(test, windows))]
 mod ui2027_tests;
 
@@ -269,6 +270,7 @@ fn main() {
         let _ = ui.show();
         // Unit 1: install the retained-style WindowChrome subclass on
         // the main-window show site (HWND exists only after show).
+        crate::win32_theme::apply_to_window(ui.window());
         state::ensure_main_chrome(&gui);
     }
     let result = slint::run_event_loop_until_quit();

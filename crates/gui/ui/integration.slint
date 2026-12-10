@@ -19,16 +19,17 @@
 // never on the whole text block: the header band gives its countdown
 // pill a first-line slot, and Zone A's size row is a single line tall.
 
-import { Theme, Lang } from "@cino-ui";
+import { Theme, Lang, Icons, PathPicker } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, MeasuredText, Pill, SectionTitle } from "widgets.slint";
+import { ActionButton, ChromeOverlay, MeasuredText, Pill, SectionTitle } from "widgets.slint";
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 
 export component IntegrationWindow inherits Window {
     title: I18n.tr("Browser download");
     icon: @image-url("../assets/icon.png");
+    no-frame: true;
     background: Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
@@ -42,6 +43,7 @@ export component IntegrationWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
+    in-out property <bool> window-maximized: false;
 
     in property <string> url-text;
     in property <string> countdown-text;
@@ -83,6 +85,10 @@ export component IntegrationWindow inherits Window {
     callback download;
     callback add-paused;
     callback dismiss;
+    callback chrome-minimize;
+    callback chrome-toggle-maximize;
+    callback chrome-drag;
+    callback chrome-resize(int);
     callback quick-toggle;
     callback quick-save;
     callback quick-cancel;
@@ -121,7 +127,8 @@ export component IntegrationWindow inherits Window {
 
     Rectangle {
         width: 100%;
-        height: 100%;
+        y: 32px;
+        height: root.height - 32px;
         background: Theme.window-bg;
 
         fs := FocusScope {
@@ -241,6 +248,7 @@ export component IntegrationWindow inherits Window {
                                     }
                                     ActionButton {
                                         label: I18n.tr("Copy");
+                                        icon: Icons.link;
                                         clicked => { root.copy-url(); }
                                     }
                                 }
@@ -443,46 +451,14 @@ export component IntegrationWindow inherits Window {
                                     }
                                 }
 
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Rectangle {
-                                        horizontal-stretch: 1;
-                                        height: 30px;
-                                        background: UdmState.input-bg;
-                                        border-radius: Theme.r-control;
-                                        border-width: 1px;
-                                        border-color: Theme.separator;
-                                        TextField {
-                                            x: 0px;
-                                            y: 0px;
-                                            width: 100%;
-                                            height: 100%;
-                                            text <=> root.dir-text;
-                                        }
-                                    }
-                                    Rectangle {
-                                        width: root.trailing-w;
-                                        height: 32px;
-                                        ActionButton {
-                                            width: 100%;
-                                            height: 100%;
-                                            label: I18n.tr("Browse...");
-                                            is-enabled: !root.expired;
-                                            clicked => { root.browse(); }
-                                        }
-                                    }
-                                }
-                                if root.recent-labels.length > 0: Rectangle {
-                                    width: 100%;
-                                    height: 30px;
-                                    ComboBox {
-                                        width: 100%;
-                                        height: 100%;
-                                        enabled: !root.expired;
-                                        model: root.recent-labels;
-                                        current-index: root.recent-index;
-                                        selected(value) => { root.recent-picked(value); }
-                                    }
+                                PathPicker {
+                                    path <=> root.dir-text;
+                                    placeholder: I18n.tr("Download folder");
+                                    recents: root.recent-labels;
+                                    enabled: !root.expired;
+                                    browse => { root.browse(); }
+                                    recent-picked(value) => { root.recent-picked(value); }
+                                    path-edited(value) => { root.dir-text = value; root.dir-edited(); }
                                 }
 
                                 CheckBox {
@@ -534,8 +510,8 @@ export component IntegrationWindow inherits Window {
                 }
 
                 // Zone C: the 61px action bar, full-bleed under the body.
-                // Windows commit order: Cancel left, Add (with its paused
-                // caption) and the primary Download at the right. When
+                // Windows commit order: Cancel left, Add and the primary Download at
+                // the right. When
                 // the countdown runs low, its pill sits directly at the
                 // primary action so the state is visible on it.
                 Rectangle {
@@ -554,6 +530,7 @@ export component IntegrationWindow inherits Window {
                         alignment: center;
                         ActionButton {
                             label: I18n.tr("Cancel");
+                            icon: Icons.close;
                             clicked => { root.dismiss(); }
                         }
                         HorizontalLayout { horizontal-stretch: 1; }
@@ -567,18 +544,14 @@ export component IntegrationWindow inherits Window {
                             alignment: center;
                             ActionButton {
                                 label: I18n.tr("Add");
+                                icon: Icons.pause;
                                 is-enabled: !root.expired;
                                 clicked => { root.add-paused(); }
-                            }
-                            Text {
-                                text: I18n.tr("Starts paused in UDM");
-                                color: UdmState.text-faint;
-                                font-size: 11px;
-                                horizontal-alignment: center;
                             }
                         }
                         ActionButton {
                             label: I18n.tr("Download");
+                            icon: Icons.download;
                             primary: true;
                             is-enabled: !root.expired;
                             clicked => { root.download(); }
@@ -588,4 +561,14 @@ export component IntegrationWindow inherits Window {
             }
         }
     }
+    ChromeOverlay {
+        title: root.title;
+        maximized: root.window-maximized;
+        close => { root.dismiss(); }
+        minimize => { root.chrome-minimize(); }
+        toggle-maximize => { root.chrome-toggle-maximize(); }
+        drag => { root.chrome-drag(); }
+        resize(edge) => { root.chrome-resize(edge); }
+    }
+
 }
