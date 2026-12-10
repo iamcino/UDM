@@ -449,6 +449,89 @@ async fn execute(
     finish(ctx, cell, &plan, token).await
 }
 
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Occupancy {
+    Free,
+    Final,
+    ForeignPart { owner: Option<u64> },
+}
+
+fn candidate_occupied(state: &SharedState, id: u64, dir: &std::path::Path, name: &str) -> Occupancy {
+    if dir.join(name).exists() {
+        return Occupancy::Final;
+    }
+    let part = dir.join(util::part_filename(name));
+    if state.owns_partial(id, &part) {
+        return Occupancy::Free;
+    }
+    match state.partial_owner(&part) {
+        Some(Some(owner)) if owner == id => Occupancy::Free,
+        Some(owner) => Occupancy::ForeignPart { owner },
+        None if part.exists() => Occupancy::ForeignPart { owner: None },
+        None => Occupancy::Free,
+    }
+}
+
+enum CollisionResolution {
+    Available(String),
+    FinalConflict(PathBuf),
+    PartialInUse(PathBuf),
+}
+
+fn resolve_collision(
+    state: &SharedState,
+    id: u64,
+    dir: &std::path::Path,
+    filename: &str,
+    policy: ConflictPolicy,
+) -> CollisionResolution {
+    let occupancy = candidate_occupied(state, id, dir, filename);
+    let occupied = |candidate: &std::path::Path| {
+        let name = candidate
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        candidate_occupied(state, id, dir, &name) != Occupancy::Free
+    };
+    match occupancy {
+        Occupancy::Free => CollisionResolution::Available(filename.to_string()),
+        Occupancy::Final => match policy {
+            ConflictPolicy::UniqueSuffix => {
+                let unique = util::unique_path_with(dir, filename, occupied);
+                CollisionResolution::Available(
+                    unique
+                        .file_name()
+                        .map(|name| name.to_string_lossy().to_string())
+                        .unwrap_or_else(|| filename.to_string()),
+                )
+            }
+            ConflictPolicy::Overwrite => CollisionResolution::Available(filename.to_string()),
+            ConflictPolicy::Fail => CollisionResolution::FinalConflict(dir.join(filename)),
+        },
+        Occupancy::ForeignPart { .. } => {
+            let part = dir.join(util::part_filename(filename));
+            match policy {
+                ConflictPolicy::UniqueSuffix => {
+                    let unique = util::unique_path_with(dir, filename, occupied);
+                    CollisionResolution::Available(
+                        unique
+                            .file_name()
+                            .map(|name| name.to_string_lossy().to_string())
+                            .unwrap_or_else(|| filename.to_string()),
+                    )
+                }
+                ConflictPolicy::Overwrite if state.partial_owner(&part).is_none() => {
+                    CollisionResolution::Available(filename.to_string())
+                }
+                ConflictPolicy::Overwrite | ConflictPolicy::Fail => {
+                    CollisionResolution::PartialInUse(part)
+                }
+            }
+        }
+    }
+}
+
 /// Copy non-identity probe hints and pick a filename. `final_url`, `etag`,
 /// and `total_size` are written later, in the same critical section as the
 /// representation decision, so a flush cannot pair a new validator with the
@@ -478,8 +561,9 @@ fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo)
         record.error = None;
     }
 
-    // A brand new task must not clobber an existing file.
-    if filename_resolved || !cell.record.read().part_path().exists() {
+    // A brand new task must not clobber an existing final file or a partial
+    // owned by anything else. A task resuming its own partial keeps its name.
+    if filename_resolved || !ctx.state.owns_partial(id, &cell.record.read().part_path()) {
         let (dest_dir, filename) = {
             let record = cell.record.read();
             (record.dest_dir(), record.filename.clone())
@@ -488,20 +572,21 @@ fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo)
             let name = choose_filename(probe, &probe.final_url, id);
             cell.record.write().filename = name;
         }
-        let candidate = dest_dir.join(&cell.record.read().filename);
-        if candidate.exists() {
-            match ctx.settings.conflict_policy {
-                ConflictPolicy::UniqueSuffix => {
-                    let unique = util::unique_path(&dest_dir, &cell.record.read().filename);
-                    let new_name = unique
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_else(|| cell.record.read().filename.clone());
+        let filename = cell.record.read().filename.clone();
+        match resolve_collision(
+            &ctx.state,
+            id,
+            &dest_dir,
+            &filename,
+            ctx.settings.conflict_policy,
+        ) {
+            CollisionResolution::Available(new_name) => {
+                if new_name != filename {
                     cell.record.write().filename = new_name;
                 }
-                ConflictPolicy::Overwrite => {}
-                ConflictPolicy::Fail => return Err(Error::Conflict(candidate)),
             }
+            CollisionResolution::FinalConflict(candidate) => return Err(Error::Conflict(candidate)),
+            CollisionResolution::PartialInUse(part) => return Err(Error::PartialInUse(part)),
         }
     }
     cell.dirty.store(true, Ordering::Relaxed);
@@ -568,24 +653,21 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // inside the locked folder only. A name conflict is a terminal routing
     // outcome, not a retryable failure (G2 re-review, P2).
     let mut filename = original_filename.clone();
-    let candidate = dest.join(&filename);
-    if candidate.exists() {
-        match ctx.settings.conflict_policy {
-            ConflictPolicy::UniqueSuffix => {
-                let unique = util::unique_path(&dest, &filename);
-                filename = unique
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or(filename);
-            }
-            ConflictPolicy::Overwrite => {}
-            ConflictPolicy::Fail => {
-                return Err(Error::Route(format!(
-                    "destination already exists: {}",
-                    crate::paths::display(&candidate)
-                )))
-            }
+    match resolve_collision(
+        &ctx.state,
+        cell.id,
+        &dest,
+        &filename,
+        ctx.settings.conflict_policy,
+    ) {
+        CollisionResolution::Available(new_name) => filename = new_name,
+        CollisionResolution::FinalConflict(candidate) => {
+            return Err(Error::Route(format!(
+                "destination already exists: {}",
+                crate::paths::display(&candidate)
+            )))
         }
+        CollisionResolution::PartialInUse(part) => return Err(Error::PartialInUse(part)),
     }
 
     // Publish the lock ATOMICALLY (G2 re-review, P1): the candidate is
@@ -741,7 +823,12 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // claim progress, the partial file was deleted and progress must reset.
     let (file, initial_disk_len) = ctx
         .state
-        .open_partial(cell.id, ctx.generation, &part_path)?;
+        .open_partial(
+            cell.id,
+            ctx.generation,
+            &part_path,
+            ctx.settings.conflict_policy == ConflictPolicy::Overwrite,
+        )?;
     let file = tokio::fs::File::from_std(file);
 
     // If the partial file is missing or empty while we thought we had data,

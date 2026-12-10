@@ -120,7 +120,7 @@ fn http(status: &str, extra: &str, body: &str) -> Vec<u8> {
 fn arm_segment(engine: &Engine, id: u64, done: u64, end: u64, finished: bool) {
     let cell = engine.state.cell(id).unwrap();
     let part = cell.record.read().part_path();
-    let (file, _) = engine.state.open_partial(id, 0, &part).unwrap();
+    let (file, _) = engine.state.open_partial(id, 0, &part, false).unwrap();
     file.set_len(done.max(1)).unwrap();
     drop(file);
     let mut segment = SegmentState::new(0, 0, end);
@@ -364,7 +364,7 @@ async fn partial_is_deleted_only_after_the_clear_is_durable() {
     let (engine, id) = paused_engine(dir.path());
     let cell = engine.state.cell(id).unwrap();
     let part = cell.record.read().part_path();
-    let (file, _) = engine.state.open_partial(id, 0, &part).unwrap();
+    let (file, _) = engine.state.open_partial(id, 0, &part, false).unwrap();
     file.set_len(4).unwrap();
     drop(file);
     {
@@ -424,7 +424,7 @@ fn persist_epoch_retry_does_not_commit_the_pre_clear_pair() {
     let (engine, id) = paused_engine(dir.path());
     let cell = engine.state.cell(id).unwrap();
     let part = cell.record.read().part_path();
-    let (file, _) = engine.state.open_partial(id, 0, &part).unwrap();
+    let (file, _) = engine.state.open_partial(id, 0, &part, false).unwrap();
     file.set_len(4).unwrap();
     drop(file);
     {
