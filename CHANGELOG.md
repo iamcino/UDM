@@ -2,6 +2,32 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.6.2
+
+- Fixed some downloads failing at 0 B as soon as they started. A
+  partial file with the same name left over from an earlier attempt
+  no longer blocks a new download, and downloads handed over by the
+  browser extension now include the page address (Referer), so sites
+  that require it can be checked and downloaded normally.
+- Every UDM window now shares the same look: no Windows title bar,
+  rounded corners, and UDM's own minimize, maximize, and close
+  buttons, with dragging and resizing kept.
+- The buttons in the download details window now line up in one
+  row, and each one carries an icon.
+- The tray popup is more compact: its actions are icon buttons with
+  tooltips, Hide (a minimize icon) and Update sit at the top next to
+  Settings, and Quit uses a red power icon.
+- The browser integration guides in Settings now open from an
+  Instruction button, keeping the Settings page short.
+- Toolbar tooltips in the main window now show above the URL bar
+  instead of behind it, and the full reason a download failed is
+  readable.
+- The Browser download dialog is tidier: one folder field with
+  Browse, icons on its buttons, and every control works.
+- Removing downloads now asks for confirmation in a clearly marked
+  bar with a red delete icon, and the details panel at the bottom of
+  the main window is more compact, with labels and values aligned.
+
 ## 0.6.1
 
 - Build and release tooling now runs on Python instead of PowerShell;

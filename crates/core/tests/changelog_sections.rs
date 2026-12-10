@@ -4,7 +4,7 @@
 //! version bump must keep the previous release's section in both
 //! changelogs. Update PREVIOUS_RELEASE at each bump.
 
-const PREVIOUS_RELEASE: &str = "0.6.0";
+const PREVIOUS_RELEASE: &str = "0.6.1";
 
 fn headings(file: &str) -> Vec<String> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

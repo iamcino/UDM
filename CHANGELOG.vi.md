@@ -2,6 +2,34 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.6.2
+
+- Sửa lỗi một số lượt tải thất bại ở 0 B ngay khi bắt đầu. Tệp tải
+  dở cùng tên còn sót lại từ lần trước không còn chặn lượt tải mới,
+  và lượt tải do tiện ích trình duyệt chuyển sang nay gửi kèm địa
+  chỉ trang (Referer), nên các trang cần thông tin này kiểm tra và
+  tải được bình thường.
+- Mọi cửa sổ của UDM nay có chung một kiểu: không có thanh tiêu đề
+  của Windows, góc bo tròn, các nút thu nhỏ, phóng to, đóng do UDM
+  tự vẽ, vẫn kéo và đổi kích thước được.
+- Các nút trong cửa sổ chi tiết lượt tải nay thẳng hàng trên một
+  dòng, và nút nào cũng có biểu tượng.
+- Popup ở khay hệ thống gọn hơn: các thao tác là nút biểu tượng có
+  chú thích khi rê chuột, nút Ẩn (biểu tượng thu nhỏ) và nút Update
+  nằm ở hàng trên cạnh Settings, nút Quit dùng biểu tượng nguồn màu
+  đỏ.
+- Các hướng dẫn tích hợp trình duyệt trong Settings nay mở bằng nút
+  Hướng dẫn, giúp trang Settings ngắn gọn hơn.
+- Chú thích của thanh công cụ trong cửa sổ chính nay hiện phía trên
+  thanh URL thay vì bị che khuất, và lý do lượt tải lỗi nay đọc được
+  đầy đủ.
+- Hộp thoại Tải từ trình duyệt gọn gàng hơn: chỉ một ô thư mục với
+  nút Browse…, các nút đều có biểu tượng, và mọi điều khiển đều hoạt
+  động.
+- Khi xóa lượt tải, UDM nay hỏi xác nhận trong một thanh nổi bật có
+  biểu tượng xóa màu đỏ, và khung chi tiết ở cuối cửa sổ chính gọn
+  hơn, nhãn và giá trị thẳng hàng.
+
 ## 0.6.1
 
 - Công cụ build và phát hành nay chạy bằng Python thay vì PowerShell;
