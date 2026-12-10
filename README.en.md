@@ -80,7 +80,7 @@ Open **Settings** from the sidebar or the gear button in the tray popover:
 
 ## Screenshots
 
-The current screenshot set in `docs/screenshots/` is captured from 0.6.1 in Dark and Light themes (the refreshed 0.6.2 set lands with the release chain):
+The current screenshot set in `docs/screenshots/` is captured from 0.6.2 in Dark and Light themes:
 
 | Dark theme | Light theme |
 |---|---|

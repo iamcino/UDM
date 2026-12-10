@@ -80,7 +80,7 @@ Mở **Settings** (thanh bên trái hoặc biểu tượng bánh răng trong pop
 
 ## Ảnh chụp màn hình
 
-Bộ ảnh chụp giao diện hiện có trong `docs/screenshots/` (được chụp từ bản phát hành 0.6.1 ở cả hai giao diện Dark và Light; bộ ảnh làm mới cho 0.6.2 sẽ đi kèm chuỗi phát hành):
+Bộ ảnh chụp giao diện hiện có trong `docs/screenshots/` (được chụp từ bản 0.6.2 ở cả hai giao diện Dark và Light):
 
 | Giao diện Dark | Giao diện Light |
 |---|---|
