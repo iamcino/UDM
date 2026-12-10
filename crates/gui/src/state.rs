@@ -6528,6 +6528,188 @@ mod a1_render_tests {
         let max_dark = f.render("a1-max-en-dark", MAX);
         assert!(band(&en_dark, NORMAL.0, &max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
     }
+
+    fn scroll_settings_to_bottom(f: &Fixture) {
+        f.ui.set_view(2);
+        f.window.set_size(slint::PhysicalSize::new(1040, 640));
+        for _ in 0..20 {
+            f.window.dispatch_event(WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(500.0, 300.0),
+                delta_x: 0.0,
+                delta_y: -600.0,
+            });
+        }
+        slint::platform::update_timers_and_animations();
+    }
+
+    fn key_press(f: &Fixture, text: slint::SharedString) {
+        f.window.dispatch_event(WindowEvent::KeyPressed {
+            text: text.clone(),
+        });
+        f.window.dispatch_event(WindowEvent::KeyReleased { text });
+        slint::platform::update_timers_and_animations();
+    }
+
+    fn escape(f: &Fixture) {
+        key_press(f, Key::Escape.into());
+    }
+
+    fn space(f: &Fixture) {
+        key_press(f, " ".into());
+    }
+
+    #[test]
+    fn fb3_instruction_buttons_open_matching_dialogs() {
+        let f = fixture();
+        scroll_settings_to_bottom(&f);
+        let _ = f.render("fb3-settings-bottom", (1040, 640));
+        assert_eq!(f.ui.get_set_guide_open(), 0);
+
+        f.click(495.0, 397.0);
+        assert_eq!(f.ui.get_set_guide_open(), 1, "Chromium Instruction must open guide 1");
+        test_platform::settle_animations();
+        escape(&f);
+        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Chromium guide");
+
+        f.click(495.0, 523.0);
+        assert_eq!(f.ui.get_set_guide_open(), 2, "Gecko Instruction must open guide 2");
+        test_platform::settle_animations();
+        escape(&f);
+        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Gecko guide");
+
+        f.click(775.0, 354.0);
+        assert_eq!(f.ui.get_set_guide_open(), 3, "section Instruction must open notes");
+        test_platform::settle_animations();
+        escape(&f);
+        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the notes dialog");
+    }
+
+    #[test]
+    fn fb3_close_and_x_buttons_close_dialogs() {
+        let f = fixture();
+        f.ui.set_view(2);
+        f.ui.set_set_guide_open(1);
+        let _ = f.render("fb3-close-button-layout", (1040, 640));
+        f.click(835.0, 431.0);
+        assert_eq!(f.ui.get_set_guide_open(), 0, "primary Close must close the dialog");
+
+        f.ui.set_set_guide_open(2);
+        let _ = f.render("fb3-x-button-layout", (1040, 640));
+        f.click(850.0, 207.0);
+        assert_eq!(f.ui.get_set_guide_open(), 0, "header X must close the dialog");
+    }
+
+    #[test]
+    fn fb3_tab_stays_in_dialog_and_focus_returns_to_opener() {
+        let f = fixture();
+        f.ui.set_view(2);
+        f.ui.set_set_guide_open(1);
+        let _ = f.render("fb3-focus-layout", (1040, 640));
+        key_press(&f, Key::Tab.into());
+        space(&f);
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            0,
+            "Tab then Space must activate the dialog's X rather than escaping to Settings"
+        );
+
+        scroll_settings_to_bottom(&f);
+        f.click(495.0, 397.0);
+        assert_eq!(f.ui.get_set_guide_open(), 1);
+        test_platform::settle_animations();
+        escape(&f);
+        assert_eq!(f.ui.get_set_guide_open(), 0);
+        space(&f);
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            1,
+            "Space after Esc must reactivate the Chromium Instruction button, proving focus returned to the opener"
+        );
+    }
+
+    #[test]
+    fn fb3_dialog_bodies_are_distinct_when_open() {
+        let f = fixture();
+        f.ui.set_view(2);
+        let one = {
+            f.ui.set_set_guide_open(1);
+            f.render("fb3-dialog-chromium", (1040, 640))
+        };
+        let two = {
+            f.ui.set_set_guide_open(2);
+            f.render("fb3-dialog-gecko", (1040, 640))
+        };
+        let three = {
+            f.ui.set_set_guide_open(3);
+            f.render("fb3-dialog-notes", (1040, 640))
+        };
+        assert!(one != two, "Chromium and Gecko guide bodies must differ");
+        assert!(one != three, "Chromium guide and notes bodies must differ");
+        assert!(two != three, "Gecko guide and notes bodies must differ");
+    }
+
+    #[test]
+    fn fb3_settings_surface_source_keeps_guides_behind_dialogs() {
+        let source = include_str!("../ui/views/settings.slint");
+        assert!(!source.contains("chrome-guide-visible"));
+        assert!(!source.contains("firefox-guide-visible"));
+        let settings_start = source
+            .find("export component SettingsView")
+            .expect("SettingsView component");
+        let overlay = source
+            .find("guide-dialog := IntegrationGuideDialog")
+            .expect("guide dialog overlay");
+        let surface = &source[settings_start..overlay];
+        for inline in [
+            "Chromium guide: the extension ships",
+            "Gecko guide: the extension ships",
+            "After a successful register the connection starts",
+            "Save applies changes to Window, Queue, Destination",
+        ] {
+            assert!(
+                !surface.contains(inline),
+                "guide/notes text must not remain on the always-visible settings surface: {inline}"
+            );
+        }
+        for required in [
+            "I18n.tr(\"Chromium guide\")",
+            "I18n.tr(\"Gecko guide\")",
+            "I18n.tr(\"Browser integration notes\")",
+            "root.guide-open == 1 ? I18n.tr(\"Chromium guide: the extension ships",
+            "root.guide-open == 2 ? I18n.tr(\"Gecko guide: the extension ships",
+            "I18n.tr(\"After a successful register the connection starts",
+            "I18n.tr(\"Save applies changes to Window, Queue, Destination",
+            "key-pressed(event) =>",
+            "if (event.text == Key.Escape)",
+            "if (event.text == Key.Tab || event.text == Key.Backtab)",
+            "chromium-instruction.take-focus();",
+            "gecko-instruction.take-focus();",
+            "notes-instruction.take-focus();",
+            "wrap: word-wrap;",
+        ] {
+            assert!(source.contains(required), "missing dialog contract snippet: {required}");
+        }
+    }
+
+    #[test]
+    fn fb3_vietnamese_instruction_labels_translate_and_render() {
+        assert_eq!(crate::i18n::vi("Instruction"), "Hướng dẫn");
+        assert_eq!(crate::i18n::vi("Chromium guide"), "Hướng dẫn Chromium");
+        assert_eq!(crate::i18n::vi("Gecko guide"), "Hướng dẫn Gecko");
+        assert_eq!(
+            crate::i18n::vi("Browser integration notes"),
+            "Ghi chú tích hợp trình duyệt"
+        );
+
+        let f = fixture();
+        scroll_settings_to_bottom(&f);
+        let en = f.render("fb3-settings-bottom-en", (1040, 640));
+        f.ui.set_language_index(1);
+        f.ui.invoke_apply_native_theme();
+        let vi = f.render("fb3-settings-bottom-vi", (1040, 640));
+        assert!(en != vi, "Vietnamese Settings must re-render the Instruction labels");
+    }
+
 }
 
 /// The automatic-check due rule and window clock, as pure logic. These run

@@ -156,6 +156,8 @@ export component ActionButton inherits Rectangle {
         }
     }
 
+    public function take-focus() { fs.focus(); }
+
     touch := TouchArea {
         enabled: root.is-enabled;
         mouse-cursor: pointer;

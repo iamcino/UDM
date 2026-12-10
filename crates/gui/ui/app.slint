@@ -443,8 +443,7 @@ export component AppWindow inherits Window {
     in property <bool> set-chrome-broken: false;
     in property <bool> set-firefox-broken: false;
     in property <bool> set-firefox-outdated: false;
-    in-out property <bool> set-chrome-guide-visible: false;
-    in-out property <bool> set-firefox-guide-visible: false;
+    in-out property <int> set-guide-open: 0;
     in property <string> set-chromium-members;
     in property <string> set-gecko-members;
     in property <string> set-gecko-notice;
@@ -922,8 +921,7 @@ export component AppWindow inherits Window {
                             chrome-broken: root.set-chrome-broken;
                             firefox-broken: root.set-firefox-broken;
                             firefox-outdated: root.set-firefox-outdated;
-                            chrome-guide-visible <=> root.set-chrome-guide-visible;
-                            firefox-guide-visible <=> root.set-firefox-guide-visible;
+                            guide-open <=> root.set-guide-open;
                             browser-hint-visible: root.set-browser-hint-visible;
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }
