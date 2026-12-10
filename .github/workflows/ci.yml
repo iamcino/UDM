@@ -112,11 +112,68 @@ jobs:
           echo "author guard PR range: $BASE..$HEAD (strict identity)"
           python3 tools/assert_main_authors.py --strict-identity "$BASE..$HEAD"
 
+  # ------------------------------------------------------------- path filter
+  # Cost reduction ruling (Cino 2026-12-10 22:56 +07): docs-only diffs must not
+  # burn the Rust battery, and the Slint compile runs only for GUI-relevant
+  # paths. The filter is intentionally small and auditable: one git diff plus
+  # tools/ci-path-filter.py, with no third-party action. A filter failure is red;
+  # an unresolvable push range runs every leg rather than silently skipping it.
+  changes:
+    name: Changed-path filter
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    outputs:
+      non_docs: ${{ steps.filter.outputs.non_docs }}
+      gui: ${{ steps.filter.outputs.gui }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "manual dispatch: running all filtered legs"
+            printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
+            printf 'gui=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "diff range: PR base...head $BASE...$HEAD (merge-base form)"
+            git diff --name-only -z "$BASE...$HEAD" > changed-files.z
+          else
+            if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -Eq '^0+$'; then
+              echo "diff range unavailable on this push; running all filtered legs"
+              printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
+              printf 'gui=true\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo "push before-sha $BEFORE is not resolvable; running all filtered legs"
+              printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
+              printf 'gui=true\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "diff range: push before..after $BEFORE..$AFTER"
+            git diff --name-only -z "$BEFORE" "$AFTER" > changed-files.z
+          fi
+          python3 tools/ci-path-filter.py changed-files.z "$GITHUB_OUTPUT"
+
   # ------------------------------------------------------------------ tests
   test:
-    name: Tests + compile checks (Linux)
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
-    if: ${{ !github.event.repository.private }}
+    name: Tests (Linux)
+    needs: changes
+    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
+    # Docs-only diffs skip this leg; the defect-covering subset still runs for every non-docs diff.
+    if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -139,14 +196,19 @@ jobs:
       # test stays per-push.
       - name: Tests (incl. the no-telemetry guard)
         run: cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
-      - name: Compile checks, all targets
-        run: cargo check --workspace --all-targets --locked --no-default-features
+      # No separate cargo check leg: cargo test already compiles every lib/bin/test
+      # target in this workspace, and cargo metadata verifies there are no bench or
+      # example targets to cover (the crates/gui/examples directory contains only
+      # .slint assets, not Cargo example targets).
 
   # ------------------------------------------------- Slint source compile
   slint-compile:
     name: Slint source compile check (Linux)
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
-    if: ${{ !github.event.repository.private }}
+    needs: changes
+    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
+    # Runs only when the diff touches crates/gui/**, any *.slint file, Cargo.toml, or Cargo.lock.
+    # A filtered-out run is reported as skipped by Actions, never as a fake-green success.
+    if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' && needs.changes.outputs.gui == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -161,39 +223,21 @@ jobs:
       - name: Compile .slint sources
         run: cargo check -p udm-gui --locked
 
-  # ------------------------------------------------- native Windows build
+  # ------------------------------------------------- native Windows compile
   windows-msvc:
-    name: Windows build + installer (MSVC)
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
-    if: ${{ !github.event.repository.private }}
+    name: Windows compile check (MSVC)
+    needs: changes
+    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
+    # This is the unique per-push cfg(windows) compile evidence. NSIS, the outage drill,
+    # packaging, and artifact upload moved to battery-nightly.yml, land-gate dispatch,
+    # and release.yml under the 2026-12-10 CI reduction ruling.
+    if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # NSIS without a live package feed at job time (build_reliability E8): the runner image's
-      # makensis if present, else the pinned zip restored by actions/cache, else the pinned
-      # download; the zip is SHA256-verified on every use. Fails here, naming every source tried,
-      # never mid-build. Same cache key in ci.yml and release.yml.
-      - name: Restore pinned NSIS zip
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/udm-nsis-cache
-          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.py') }}
-      - name: Ensure NSIS (for the per-user installer)
-        id: nsis
+      - name: Compile the workspace for Windows
         shell: pwsh
-        run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
-      - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
-        if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
-        shell: pwsh
-        run: python ./tools/test-ensure-nsis.py -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
-      - name: Build + package
-        shell: pwsh
-        run: python ./packaging/windows/build.py -NoSlintCompile
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 7
-          name: udm-windows-x64-msvc
-          path: dist/
+        run: cargo check --workspace --locked
 

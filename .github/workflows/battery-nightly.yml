@@ -5,14 +5,30 @@ name: Battery nightly
 # battery runs here. The per-push CI (ci.yml) runs only the defect-covering subset; this
 # nightly leg runs the whole b3 measurement battery and the full transport s1/s2/s3 suites
 # (--include-ignored) - the same test set the GitLab battery-nightly job ran before it was
-# removed. A red nightly holds the next day's lands until the failure is classified - the
-# same law as a red per-push pipe.
+# removed. The 2026-12-10 CI reduction also moves Windows packaging here from per-push CI.
+# A red nightly holds the next day's lands until the failure is classified - the same law
+# as a red per-push pipe.
+#
+# Land-gate use: dispatch this workflow manually with full_suite=true and candidate_sha set
+# to the exact land-candidate commit. That dispatch runs the full workspace suite without
+# the 11 per-push measurement skips, the b3 battery, the full transport suites, and Windows
+# packaging at the named SHA. The run id is the clean-environment land-gate evidence.
 
 on:
   schedule:
     # 18:00 UTC nightly = 01:00 Asia/Ho_Chi_Minh
     - cron: "0 18 * * *"
   workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: "Exact commit SHA to test; blank uses the dispatched ref"
+        required: false
+        type: string
+      full_suite:
+        description: "Run the land-gate full workspace suite without the per-push measurement skips"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +45,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
+      - name: Record checked-out SHA
+        run: git rev-parse HEAD
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install GUI system libraries
@@ -37,3 +57,66 @@ jobs:
         run: cargo test -p usagi --test b3_measurement_battery --locked --no-default-features
       - name: Full transport suites s1/s2/s3 (--include-ignored)
         run: cargo test -p usagi --test transport_s1 --test transport_s2 --test transport_s3 --locked --no-default-features -- --include-ignored --skip s1_crash_actor --skip s3_crash_actor
+
+  full-suite:
+    name: Full workspace suite (land gate)
+    # Manual land-gate evidence only: the 11 measurement-cost tests skipped in per-push
+    # CI run here without --skip flags. Ignored transport bulk stays in the battery job.
+    if: ${{ !github.event.repository.private && github.event_name == 'workflow_dispatch' && inputs.full_suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
+      - name: Record checked-out SHA
+        run: git rev-parse HEAD
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install GUI system libraries
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - name: Full workspace tests without the per-push measurement skips
+        run: cargo test --workspace --locked --no-default-features
+
+  windows-packaging:
+    name: Windows build + installer packaging
+    # Packaging is nightly/gate/release cadence, not per-push. The NSIS ensure step and
+    # feed-outage drill stay attached to the packaging leg so a packaging break is red
+    # here at most a day after introduction and again before any land or release.
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
+      - name: Record checked-out SHA
+        shell: pwsh
+        run: git rev-parse HEAD
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # NSIS without a live package feed at job time (build_reliability E8): the runner image's
+      # makensis if present, else the pinned zip restored by actions/cache, else the pinned
+      # download; the zip is SHA256-verified on every use. Fails here, naming every source tried,
+      # never mid-build. Same cache key in battery-nightly.yml and release.yml.
+      - name: Restore pinned NSIS zip
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/udm-nsis-cache
+          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.py') }}
+      - name: Ensure NSIS (for the per-user installer)
+        id: nsis
+        shell: pwsh
+        run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+      - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
+        if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
+        shell: pwsh
+        run: python ./tools/test-ensure-nsis.py -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
+      - name: Build + package
+        shell: pwsh
+        run: python ./packaging/windows/build.py -NoSlintCompile
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: udm-windows-x64-msvc
+          path: dist/
