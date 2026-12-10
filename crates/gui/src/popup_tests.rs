@@ -163,6 +163,35 @@ fn popup_has_no_in_body_close_control() {
 }
 
 #[test]
+fn quit_icon_uses_danger_colour_in_both_themes() {
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    for dark in [true, false] {
+        pop.set_theme_dark(dark);
+        pop.invoke_apply_theme();
+        assert_eq!(
+            pop.get_quit_icon_color(),
+            pop.get_danger_color(),
+            " Quit power glyph must use Theme.danger in dark={dark}"
+        );
+    }
+}
+
+#[test]
+fn vietnamese_overflow_label_gets_full_width_and_wraps() {
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    pop.set_more_text("và 3 nữa".into());
+    assert_eq!(pop.get_more_text(), "và 3 nữa");
+    let src = include_str!("../ui/popup.slint");
+    let start = src.find("if root.more-text != \"\": Text {").unwrap();
+    let block = &src[start..start + 260];
+    assert!(block.contains("width: 100%;"), "overflow label must use the popup content width");
+    assert!(block.contains("wrap: word-wrap;"), "overflow label must wrap instead of clipping");
+    assert!(!block.contains("overflow: elide"), "overflow label must not elide the translation");
+}
+
+#[test]
 fn popup_escape_fires_close_popup() {
     // P-AC2 (popup U1): with the popup shown and focus grabbed, an
     // Escape key event fires the close-popup callback exactly once.
@@ -274,58 +303,33 @@ fn count_accent(pixels: &[slint::Rgb8Pixel], rect: (f32, f32, f32, f32)) -> usiz
 }
 
 #[test]
-fn update_control_is_compact_and_quiet_without_an_offer() {
+fn update_control_is_an_icon_only_header_button_without_an_offer() {
     let pop = unit1_fixture(false, "");
     let x = pop.get_update_button_x();
     let w = pop.get_update_button_width();
-    let resume = pop.get_resume_button_width();
-    assert!(w >= 40.0, "control must keep a usable hit area, got {w}");
-    assert!(w <= 160.0, "compact Update must not be a footer bar, got {w}");
+    assert!(w >= 32.0, "icon button must keep a usable hit area, got {w}");
+    assert!(w <= 40.0, "U4 Update must be icon-only, got width {w}");
+    assert_eq!(pop.get_update_button_height(), 34.0);
     assert!(
-        w <= resume + 16.0,
-        "Update {w} must stay within one control gap of the Resume sibling {resume}"
-    );
-    assert!(
-        x + w <= 620.0 - 15.0,
-        "Update must stay inside the 16px content inset, got right {}",
+        x + w <= 460.0 - 15.0,
+        "Update must stay inside the compact popup content inset, got right {}",
         x + w
     );
-    let rect = (x, pop.get_update_button_y(), w, pop.get_update_button_height());
-    let lit = count_accent(&render_popup(&pop), rect);
-    assert_eq!(lit, 0, "idle Update must not paint the accent fill");
 }
 
 #[test]
-fn update_control_lights_with_accent_and_version_badge() {
+fn update_control_stays_icon_only_when_offered() {
     let idle = unit1_fixture(false, "");
-    let idle_rect = (
-        idle.get_update_button_x(),
-        idle.get_update_button_y(),
-        idle.get_update_button_width(),
-        idle.get_update_button_height(),
-    );
-    let idle_lit = count_accent(&render_popup(&idle), idle_rect);
-
-    let lit = unit1_fixture(true, "0.6.0");
-    let lit_rect = (
-        lit.get_update_button_x(),
-        lit.get_update_button_y(),
-        lit.get_update_button_width(),
-        lit.get_update_button_height(),
-    );
-    let lit_pixels = count_accent(&render_popup(&lit), lit_rect);
-    assert!(
-        lit_pixels > 200,
-        "available Update must paint the accent pill, got {lit_pixels} accent px"
-    );
+    let offered = unit1_fixture(true, "0.6.2");
     assert_eq!(
-        idle_lit, 0,
-        "the same rectangle must be accent-free before the offer"
+        idle.get_update_button_width(),
+        offered.get_update_button_width(),
+        "an offer changes the tooltip/enabled state, never the icon-only footprint"
     );
     assert!(
-        lit.get_update_button_width() < 220.0,
-        "the version badge must keep the control compact, got {}",
-        lit.get_update_button_width()
+        offered.get_update_button_width() <= 40.0,
+        "U4 forbids the old wide version pill, got {}",
+        offered.get_update_button_width()
     );
 }
 

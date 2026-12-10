@@ -15,9 +15,9 @@
 // - No SetWindowRgn anywhere: corner shaping is DWM + alpha only
 //   (the Rust half is apply_frameless_surface_dwm in win32_theme.rs).
 
-import { Theme } from "theme.slint";
+import { Theme } from "@cino-ui";
 import { ScrollView } from "std-widgets.slint";
-import { CaptionButton } from "chrome.slint";
+import { CaptionButton } from "@cino-ui";
 
 // A rounded, clipped surface for a frameless window or popup root.
 // Place it as the root element under a Window whose background is

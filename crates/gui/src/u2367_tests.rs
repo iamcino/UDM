@@ -1,0 +1,379 @@
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, Rgb8Pixel};
+use std::cell::Cell;
+use std::rc::Rc;
+
+fn render(
+    window: &Rc<MinimalSoftwareWindow>,
+    width: u32,
+    height: u32,
+) -> Vec<Rgb8Pixel> {
+    window.set_size(slint::PhysicalSize::new(width, height));
+    let mut pixels = vec![Rgb8Pixel::default(); (width * height) as usize];
+    for pass in 0..4 {
+        window.request_redraw();
+        assert!(window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, width as usize);
+        }));
+        if pass == 1 {
+            crate::state::test_platform::settle_animations();
+        }
+    }
+    pixels
+}
+
+fn caption_pixels(pixels: &[Rgb8Pixel], width: u32) -> usize {
+    let background = pixels[0];
+    let left = width.saturating_sub(150);
+    pixels
+        .iter()
+        .enumerate()
+        .filter(|(index, pixel)| {
+            let x = *index as u32 % width;
+            let y = *index as u32 / width;
+            y < 32 && x >= left && **pixel != background
+        })
+        .count()
+}
+
+macro_rules! caption_case {
+    ($name:ident, $ty:ty, $width:expr, $height:expr) => {
+        #[test]
+        fn $name() {
+            crate::state::test_platform::install();
+            let ui = <$ty>::new().unwrap();
+            let window = crate::state::test_platform::latest_window();
+            ui.set_theme_index(0);
+            ui.invoke_apply_appearance();
+            ui.show().unwrap();
+            let pixels = render(&window, $width, $height);
+            assert!(
+                caption_pixels(&pixels, $width) > 8,
+                "caption glyphs must render inside the top 32px strip"
+            );
+            ui.hide().unwrap();
+        }
+    };
+}
+
+caption_case!(
+    integration_caption_renders_in_top_strip,
+    crate::IntegrationWindow,
+    560,
+    460
+);
+caption_case!(
+    detail_caption_renders_in_top_strip,
+    crate::DetailWindow,
+    600,
+    292
+);
+caption_case!(
+    batch_caption_renders_in_top_strip,
+    crate::BatchWindow,
+    640,
+    480
+);
+caption_case!(
+    quickadd_caption_renders_in_top_strip,
+    crate::QuickAddWindow,
+    560,
+    430
+);
+
+#[test]
+fn detail_error_is_visible_at_the_default_size() {
+    crate::state::test_platform::install();
+    let ui = crate::DetailWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    ui.set_theme_index(0);
+    ui.invoke_apply_appearance();
+    ui.set_filename_text("failed-download.bin".into());
+    ui.set_status_text("Failed".into());
+    ui.set_failed(true);
+    ui.set_size_text("12.5 GiB".into());
+    ui.set_downloaded_text("0 B".into());
+    ui.set_percent_text("0%".into());
+    ui.set_error_text(
+        format!(
+            "destination already exists: C:/Users/Viktor/Downloads/{}/failed-download.bin.udm.part",
+            "a-very-long-path-component/".repeat(4)
+        )
+        .into(),
+    );
+    ui.show().unwrap();
+    let pixels = render(&window, 600, 292);
+    let red_below_grid = pixels
+        .iter()
+        .enumerate()
+        .filter(|(index, pixel)| {
+            let y = *index as u32 / 600;
+            y >= 135 && y < 235 && pixel.r > 170 && pixel.g < 130 && pixel.b < 130
+        })
+        .count();
+    assert!(
+        red_below_grid > 10,
+        "the wrapped error text must be visible without scrolling"
+    );
+    ui.hide().unwrap();
+}
+
+#[test]
+fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
+    let detail = include_str!("../ui/detail.slint");
+    let error = detail.find("if root.error-text !=").unwrap();
+    let url = detail.find("KeyValue { key: I18n.tr(\"URL\")").unwrap();
+    assert!(error < url, "detail error must sit directly under the status grid");
+
+    let app = include_str!("../ui/app.slint");
+    let error = app.find("if root.detail.error-text != \"\": HorizontalLayout").unwrap();
+    let wrap = app[error..error + 1400].find("wrap: word-wrap");
+    assert!(wrap.is_some(), "bottom detail panel error must wrap instead of eliding");
+}
+
+#[test]
+fn drop_target_body_pointer_down_requests_drag() {
+    crate::state::test_platform::install();
+    let ui = crate::DropTargetWindow::new().unwrap();
+    ui.set_theme_index(0);
+    ui.invoke_apply_appearance();
+    let drags = Rc::new(Cell::new(0));
+    let d = drags.clone();
+    ui.on_drag(move || d.set(d.get() + 1));
+    ui.show().unwrap();
+    ui.window()
+        .set_size(slint::LogicalSize::new(420.0, 300.0));
+    slint::platform::update_timers_and_animations();
+    let pos = slint::LogicalPosition::new(210.0, 62.0);
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    slint::platform::update_timers_and_animations();
+    assert_eq!(drags.get(), 1, "body mouse-down must reach the drag callback");
+    ui.hide().unwrap();
+}
+
+#[test]
+fn confirm_bar_hides_clear_finished_and_row_remove_is_icon_only() {
+    let source = include_str!("../ui/views/downloads.slint");
+    assert!(
+        source.contains("if !root.armed: LabeledIconButton {"),
+        "Clear finished must be absent while the remove confirmation is armed"
+    );
+    assert_eq!(
+        source.matches("cancel-armed => { root.bulk-remove-armed = false; }").count(),
+        2,
+        "both normal and wrapped utility clusters must wire Cancel"
+    );
+    let remove = source.find("remove-b := ActionButton {").unwrap();
+    let block = &source[remove..remove + 700];
+    assert!(block.contains("icon: Icons.close;"), "row remove must use the kit close icon");
+    assert!(block.contains("icon-only: true;"), "row remove must use the 28x28 icon-only layout");
+    assert!(!block.contains("label: \"×\";"), "row remove must not paint a duplicate text glyph");
+}
+
+#[test]
+fn error_text_meets_contrast_on_every_surface_and_accent() {
+    type Rgb = (u8, u8, u8);
+    type Rgba = (u8, u8, u8, u8);
+
+    fn hex_color(text: &str) -> Rgba {
+        let raw = text.trim().trim_end_matches(';').trim_start_matches('#');
+        assert!(raw.len() == 6 || raw.len() == 8, "unexpected colour literal {text}");
+        let channel = |at: usize| u8::from_str_radix(&raw[at..at + 2], 16).unwrap();
+        (
+            channel(0),
+            channel(2),
+            channel(4),
+            if raw.len() == 8 { channel(6) } else { 255 },
+        )
+    }
+
+    fn first_colour(text: &str) -> Rgba {
+        let start = text.find('#').unwrap();
+        let end = text[start..]
+            .find(|c: char| !(c.is_ascii_hexdigit() || c == '#'))
+            .map(|n| start + n)
+            .unwrap_or(text.len());
+        hex_color(&text[start..end])
+    }
+
+    fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
+        let marker = format!("{name}: dark ? ");
+        let start = source.find(&marker).unwrap_or_else(|| panic!("missing Theme.{name}")) + marker.len();
+        let rest = &source[start..];
+        let (dark_part, light_part) = rest.split_once(':').unwrap();
+        (first_colour(dark_part), first_colour(light_part))
+    }
+
+    fn accents(source: &str) -> Vec<Rgba> {
+        let start = source.find("out property <[color]> accents:").unwrap();
+        let colon = source[start..].find(':').unwrap() + start;
+        let open = source[colon..].find('[').unwrap() + colon;
+        let close = source[open..].find(']').unwrap() + open;
+        source[open + 1..close]
+            .split(',')
+            .map(str::trim)
+            .filter(|part| part.starts_with('#'))
+            .map(hex_color)
+            .collect()
+    }
+
+    fn error_pair(source: &str) -> (Rgb, Rgb) {
+        let marker = "err: Theme.dark ? ";
+        let start = source.find(marker).unwrap() + marker.len();
+        let rest = &source[start..];
+        let (dark_part, light_part) = rest.split_once(':').unwrap();
+        let dark = first_colour(dark_part);
+        let light = first_colour(light_part);
+        ((dark.0, dark.1, dark.2), (light.0, light.1, light.2))
+    }
+
+    fn over(fg: Rgba, bg: Rgb, alpha: Option<f32>) -> Rgb {
+        let a = alpha.unwrap_or(fg.3 as f32 / 255.0);
+        (
+            (fg.0 as f32 * a + bg.0 as f32 * (1.0 - a)).round() as u8,
+            (fg.1 as f32 * a + bg.1 as f32 * (1.0 - a)).round() as u8,
+            (fg.2 as f32 * a + bg.2 as f32 * (1.0 - a)).round() as u8,
+        )
+    }
+
+    fn luminance(rgb: Rgb) -> f64 {
+        let channel = |v: u8| {
+            let x = v as f64 / 255.0;
+            if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(rgb.0) + 0.7152 * channel(rgb.1) + 0.0722 * channel(rgb.2)
+    }
+
+    fn ratio(a: Rgb, b: Rgb) -> f64 {
+        let (hi, lo) = (luminance(a).max(luminance(b)), luminance(a).min(luminance(b)));
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    let state = include_str!("../ui/state.slint");
+    let kit_theme = include_str!("../vendor/cino-ui/ui/theme.slint");
+    let udm_accents = accents(state);
+    let kit_accents = accents(kit_theme);
+    assert_eq!(udm_accents.len(), 5);
+    assert_eq!(kit_accents.len(), 5);
+    let (err_dark, err_light) = error_pair(state);
+    let window = theme_pair(kit_theme, "window-bg");
+    let group = theme_pair(kit_theme, "group");
+    let sidebar = theme_pair(kit_theme, "sidebar-sel");
+
+    struct Row {
+        theme: &'static str,
+        accent_source: &'static str,
+        accent: Rgb,
+        surface: &'static str,
+        bg: Rgb,
+        err: Rgb,
+        ratio: f64,
+    }
+
+    let mut rows = Vec::new();
+    for dark in [true, false] {
+        let theme_index = if dark { 0 } else { 1 };
+        let err = if dark { err_dark } else { err_light };
+        let err_rgba = (err.0, err.1, err.2, 255);
+        let win = [window.0, window.1][theme_index];
+        let win = (win.0, win.1, win.2);
+        let grp_raw = [group.0, group.1][theme_index];
+        let grp = (grp_raw.0, grp_raw.1, grp_raw.2);
+        let side = [sidebar.0, sidebar.1][theme_index];
+        let selected_alpha = if dark { 0.18 } else { 0.12 };
+        for (accent_source, list) in [("udm-settings", &udm_accents), ("kit-table", &kit_accents)] {
+            for accent in list {
+                let accent_rgb = (accent.0, accent.1, accent.2);
+                let selected = over(*accent, grp, Some(selected_alpha));
+                let hover = over(side, grp, None);
+                let selected_hover = over(side, selected, None);
+                let confirm_bg = over(err_rgba, grp, Some(0.14));
+                let toast_bg = over(err_rgba, win, Some(0.12));
+                let size_pill_bg = over(err_rgba, grp, Some(0.12));
+                let surfaces = [
+                    ("download/popup row unselected", grp),
+                    ("download/popup row hover", hover),
+                    ("download/popup row selected", selected),
+                    ("download/popup row selected+hover", selected_hover),
+                    ("bottom detail panel / DetailWindow / integration dialog error", grp),
+                    ("detail status pill", hover),
+                    ("bulk-remove confirm bar", confirm_bg),
+                    ("error toast", toast_bg),
+                    ("integration size-probe failure pill", size_pill_bg),
+                    ("QuickAdd/Batch/DropTarget window body", win),
+                ];
+                for (surface, bg) in surfaces {
+                    rows.push(Row {
+                        theme: if dark { "dark" } else { "light" },
+                        accent_source,
+                        accent: accent_rgb,
+                        surface,
+                        bg,
+                        err,
+                        ratio: ratio(err, bg),
+                    });
+                }
+            }
+        }
+    }
+
+    let failures = rows
+        .iter()
+        .filter(|row| row.ratio < 4.5)
+        .map(|row| {
+            format!(
+                "{} {} #{:02x}{:02x}{:02x} {} bg={:?} err={:?} ratio={:.3}",
+                row.theme, row.accent_source, row.accent.0, row.accent.1, row.accent.2,
+                row.surface, row.bg, row.err, row.ratio
+            )
+        })
+        .collect::<Vec<_>>();
+    let worst = rows.iter().map(|row| row.ratio).fold(f64::MAX, f64::min);
+    assert!(failures.is_empty(), "error contrast failures (worst {worst:.3}):\n{}", failures.join("\n"));
+
+    // Negative case: the previous #ff8a80 dark token fails the accent-dependent
+    // selected-row surface before this test can pass.
+    let old_dark = (255, 138, 128);
+    let mut worst_old = f64::MAX;
+    for accent in udm_accents.iter().chain(kit_accents.iter()) {
+        let grp_raw = group.0;
+        let grp = (grp_raw.0, grp_raw.1, grp_raw.2);
+        let selected = over(*accent, grp, Some(0.18));
+        let selected_hover = over(sidebar.0, selected, None);
+        worst_old = worst_old.min(ratio(old_dark, selected_hover));
+    }
+    assert!(worst_old < 4.5, "negative control #ff8a80 unexpectedly passes: {worst_old:.3}");
+}
+
+#[test]
+fn drop_target_title_follows_the_selected_language() {
+    crate::state::test_platform::install();
+    let ui = crate::DropTargetWindow::new().unwrap();
+    ui.global::<crate::I18n>().on_translate(|text, language| {
+        if language == 1 {
+            crate::i18n::vi(text.as_str()).into()
+        } else {
+            text
+        }
+    });
+    ui.set_language_index(0);
+    ui.set_theme_index(0);
+    ui.invoke_apply_appearance();
+    assert_eq!(ui.get_title_text(), "Drop Target");
+    ui.set_language_index(1);
+    ui.invoke_apply_appearance();
+    assert_eq!(ui.get_title_text(), "Cửa sổ thả");
+    let open = include_str!("drop_target.rs");
+    assert!(
+        open.contains("created.invoke_apply_appearance();"),
+        "the production open path must apply language before the title is first shown"
+    );
+}

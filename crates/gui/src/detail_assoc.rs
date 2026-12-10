@@ -521,7 +521,7 @@ fn live_model(
     let title = if !snapshot.filename.is_empty() {
         snapshot.filename.clone()
     } else {
-        title_or_waiting(identity.filename, vietnamese)
+        crate::state::display_name(snapshot)
     };
     let (percent, percent_text) = if snapshot.state == TaskState::Completed {
         (1.0, "100%".to_string())
@@ -1584,5 +1584,35 @@ mod tests {
             accept_ranges,
             ranges_observed,
         }
+    }
+
+    #[test]
+    fn empty_snapshot_filename_uses_the_shared_url_display_name() {
+        let mut snapshot = snap(7, TaskState::Failed, None, false, false);
+        snapshot.filename.clear();
+        snapshot.url = "https://example.test/downloads/__down_nonexistent".into();
+        let identity = DetailIdentity {
+            filename: "",
+            url: &snapshot.url,
+            action_error: "",
+        };
+        let manual = manual_view_model(7, &identity, Some(&snapshot), "", false);
+        assert_eq!(manual.title, "__down_nonexistent");
+        assert!(manual.failed);
+        let bound = live_model(&identity, &snapshot, "", false);
+        assert_eq!(bound.title, "__down_nonexistent");
+    }
+
+    #[test]
+    fn recovery_pending_without_a_filename_stays_waiting_for_recovery() {
+        let identity = DetailIdentity {
+            filename: "",
+            url: "https://example.test/file.bin",
+            action_error: "",
+        };
+        let model = waiting_model(&identity, "commitment durable", false);
+        assert_eq!(model.title, "Waiting for recovery");
+        assert_eq!(model.status, "Waiting for recovery");
+        assert!(model.waiting);
     }
 }

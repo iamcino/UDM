@@ -1,5 +1,6 @@
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Icons, IconData, WindowChrome } from "@cino-ui";
+import { Theme, Lang, Icon, Icons, IconData, ResizeFrame } from "@cino-ui";
+import { WindowChrome } from "frameless.slint";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -223,6 +224,7 @@ export component AppWindow inherits Window {
     callback chrome-minimize();
     callback chrome-toggle-maximize();
     callback chrome-drag();
+    callback chrome-resize(int);
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
     in-out property <bool> set-start-with-windows: false;
@@ -442,8 +444,7 @@ export component AppWindow inherits Window {
     in property <bool> set-chrome-broken: false;
     in property <bool> set-firefox-broken: false;
     in property <bool> set-firefox-outdated: false;
-    in-out property <bool> set-chrome-guide-visible: false;
-    in-out property <bool> set-firefox-guide-visible: false;
+    in-out property <int> set-guide-open: 0;
     in property <string> set-chromium-members;
     in property <string> set-gecko-members;
     in property <string> set-gecko-notice;
@@ -921,8 +922,7 @@ export component AppWindow inherits Window {
                             chrome-broken: root.set-chrome-broken;
                             firefox-broken: root.set-firefox-broken;
                             firefox-outdated: root.set-firefox-outdated;
-                            chrome-guide-visible <=> root.set-chrome-guide-visible;
-                            firefox-guide-visible <=> root.set-firefox-guide-visible;
+                            guide-open <=> root.set-guide-open;
                             browser-hint-visible: root.set-browser-hint-visible;
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }
@@ -947,7 +947,7 @@ export component AppWindow inherits Window {
                     // Shown only in the downloads view while a task is focused.
                     // Closing it returns its full height to the table above.
                     Rectangle {
-                        height: root.view == 0 && root.detail-visible ? 196px : 0px;
+                        height: root.view == 0 && root.detail-visible ? 168px : 0px;
                         visible: root.view == 0 && root.detail-visible;
                         clip: true;
                         Rectangle {
@@ -1010,6 +1010,7 @@ export component AppWindow inherits Window {
                                     compact: true;
                                     label: "×";
                                     icon: Icons.close;
+                                    icon-only: true;
                                     description: I18n.tr("Close");
                                     tint: Theme.label2;
                                     clicked => { root.close-detail(); }
@@ -1037,7 +1038,26 @@ export component AppWindow inherits Window {
                                     KeyValue { key: I18n.tr("URL"); value: root.detail.url; }
                                     KeyValue { key: I18n.tr("File"); value: root.detail.final-path; }
                                     KeyValue { key: I18n.tr("Destination"); value: root.detail.dest-dir; }
-                                    if root.detail.error-text != "": KeyValue { key: I18n.tr("Error"); value: root.detail.error-text; value-color: UdmState.err; }
+                                    if root.detail.error-text != "": HorizontalLayout {
+                                        spacing: 12px;
+                                        Text {
+                                            width: 150px;
+                                            text: I18n.tr("Error");
+                                            color: UdmState.text-faint;
+                                            font-size: 12px;
+                                            vertical-alignment: top;
+                                        }
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            preferred-width: 0px;
+                                            text: root.detail.error-text;
+                                            color: UdmState.err;
+                                            font-size: 13px;
+                                            font-weight: 600;
+                                            wrap: word-wrap;
+                                        }
+                                    }
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
@@ -1143,6 +1163,13 @@ export component AppWindow inherits Window {
             }
         }
     }
+        ResizeFrame {
+            width: 100%;
+            height: 100%;
+            maximized: root.window-maximized;
+            resize(edge) => { root.chrome-resize(edge); }
+        }
+
         // Unit 4 fix round: caption strip + menu bar overlays. The
         // strip paints only when the native chrome installed
         // (chrome-active); the menu bar paints over the strip at its
@@ -1153,7 +1180,7 @@ export component AppWindow inherits Window {
             y: 0px;
             width: root.width - 220px;
             strip-height: 26px;
-            title: "";
+            title: "UDM";
             show-maximize: true;
             maximized: root.window-maximized;
             visible: root.chrome-active;

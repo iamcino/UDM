@@ -1,4 +1,4 @@
-import { AppearanceGroup, TextField, Icon, Icons, IconData } from "@cino-ui";
+import { AppearanceGroup, TextField, Icon, Icons, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
@@ -8,6 +8,120 @@ import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { ActionButton, SectionTitle, CinoScrollView } from "../widgets.slint";
 import { LineEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
+
+
+// On-demand browser-integration guidance. The overlay is part of the
+// Settings surface, but keyboard focus is deliberately trapped in the card
+// until Esc, X, or Close dismisses it.
+component IntegrationGuideDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <bool> open;
+    property <int> focus-index: 0;
+    callback close();
+
+    width: 100%;
+    height: 100%;
+    visible: root.open;
+    background: Theme.scrim;
+
+    TouchArea { }
+
+    dialog-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            if (event.text == Key.Tab || event.text == Key.Backtab) {
+                root.focus-index = root.focus-index == 0 ? 1 : 0;
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                root.close();
+                return accept;
+            }
+            reject
+        }
+
+        DialogFrame {
+            x: max(24px, (root.width - self.width) / 2);
+            y: max(24px, (root.height - self.height) / 2);
+            content-width: min(520px, root.width - 48px);
+
+            HorizontalLayout {
+                spacing: 8px;
+                DialogHeader {
+                    horizontal-stretch: 1;
+                    title: root.title;
+                }
+                Rectangle {
+                    width: UdmState.compact-height + 8px;
+                    height: UdmState.compact-height + 8px;
+                    border-radius: Theme.r-control + 2px;
+                    border-width: root.focus-index == 1 ? 1px : 0px;
+                    border-color: Theme.accent;
+                    x-button := ActionButton {
+                        x: 4px;
+                        y: 4px;
+                        width: UdmState.compact-height;
+                        height: UdmState.compact-height;
+                        compact: true;
+                        label: "×";
+                        icon: Icons.close;
+                        icon-only: true;
+                        description: I18n.tr("Close");
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+            DialogBody {
+                limit-height: max(120px, root.height * 0.6);
+                Text {
+                    text: root.body;
+                    color: Theme.label2;
+                    font-size: Theme.fs-body;
+                    line-height-factor: Theme.lh-body;
+                    wrap: word-wrap;
+                }
+            }
+            DialogFooter {
+                Rectangle {
+                    width: close-button.width + 8px;
+                    height: close-button.height + 8px;
+                    border-radius: Theme.r-control + 2px;
+                    border-width: root.focus-index == 0 ? 1px : 0px;
+                    border-color: Theme.accent;
+                    close-button := PillButton {
+                        x: 4px;
+                        y: 4px;
+                        text: I18n.tr("Close");
+                        primary: true;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+    }
+
+    focus-grab-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.open) {
+                dialog-scope.focus();
+            }
+        }
+    }
+
+    public function grab-focus() {
+        root.focus-index = 0;
+        focus-grab-timer.running = true;
+    }
+}
 
 export component SettingsView inherits Rectangle {
     in-out property <string> download-dir;
@@ -50,7 +164,7 @@ export component SettingsView inherits Rectangle {
     callback clipboard-monitor-toggled(bool);
     callback drop-target-clicked;
     // Browser integration (items 1-2): two rows, each a toggle, a
-    // status light and an Install extension button. Toggles are
+    // status light and an Instruction button. Toggles are
     // immediate callbacks, never Save-gated. Status tiers: 1 = no
     // host key, 2 = key present, no journal row, 3 = journal row
     // (last-connected holds the local time of the newest row).
@@ -67,8 +181,8 @@ export component SettingsView inherits Rectangle {
     // paired without reporting a version): the row offers the one-click
     // guided update. Chrome refreshes from disk and has no such state.
     in property <bool> firefox-outdated;
-    in-out property <bool> chrome-guide-visible;
-    in-out property <bool> firefox-guide-visible;
+    // 0 none, 1 Chromium, 2 Gecko, 3 browser-integration notes.
+    in-out property <int> guide-open: 0;
     // Family rows: the detected members each row covers, and the
     // Gecko notice line (Zen regression / LibreWolf note), if any.
     in property <string> chromium-members;
@@ -536,7 +650,15 @@ export component SettingsView inherits Rectangle {
                         wrap: word-wrap;
                     }
 
-                    SectionTitle { label: I18n.tr("BROWSER INTEGRATION"); }
+                    HorizontalLayout {
+                        SectionTitle { label: I18n.tr("BROWSER INTEGRATION"); }
+                        Rectangle { horizontal-stretch: 1; }
+                        notes-instruction := ActionButton {
+                            label: I18n.tr("Instruction");
+                            compact: true;
+                            clicked => { root.guide-open = 3; }
+                        }
+                    }
                     if root.browser-hint-visible: HorizontalLayout {
                         spacing: 10px;
                         Text {
@@ -587,7 +709,7 @@ export component SettingsView inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            ActionButton { label: I18n.tr("Install extension"); compact: true; clicked => { root.chrome-guide-visible = !root.chrome-guide-visible; } }
+                            chromium-instruction := ActionButton { label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
                         }
                         if root.chromium-members != "": Text {
                             text: root.chromium-members;
@@ -641,12 +763,6 @@ export component SettingsView inherits Rectangle {
                                 }
                             }
                         }
-                        if root.chrome-guide-visible: Text {
-                            text: I18n.tr("Chromium guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). In Chrome, Edge, Brave, Vivaldi or Opera, open the extensions page, turn on Developer mode, click Load unpacked and select that folder. The unpacked folder has the same extension ID in every Chromium browser. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
                     }
                     Rectangle { height: 1px; background: Theme.separator; }
                     VerticalLayout {
@@ -685,7 +801,7 @@ export component SettingsView inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            ActionButton { label: I18n.tr("Install extension"); compact: true; clicked => { root.firefox-guide-visible = !root.firefox-guide-visible; } }
+                            gecko-instruction := ActionButton { label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
                             if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; clicked => { root.firefox-update-clicked(); } }
                         }
                         if root.gecko-members != "": Text {
@@ -700,30 +816,11 @@ export component SettingsView inherits Rectangle {
                             font-size: 11px;
                             wrap: word-wrap;
                         }
-                        if root.firefox-guide-visible: Text {
-                            text: I18n.tr("Gecko guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). In Firefox, Zen, LibreWolf, Floorp or Waterfox, open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-integration@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                    }
-                    Text {
-                        text: I18n.tr("After a successful register the connection starts when the lease allows and no coordinator is running yet; turning a toggle off refuses the next connection at pairing, all without a restart. Moving the portable folder is repaired on the next start.");
-                        color: UdmState.text-faint;
-                        font-size: 11px;
-                        wrap: word-wrap;
                     }
                 }
             }
         }
 
-        Text {
-            width: min(root.width - 48px, 580px);
-            text: I18n.tr("Save applies changes to Window, Queue, Destination, Transport, Integrity, and Identity & Logging. Appearance, Updates, Clipboard, and Browser toggles apply immediately.");
-            color: UdmState.text-faint;
-            font-size: 11px;
-            wrap: word-wrap;
-        }
         HorizontalLayout {
             spacing: 10px;
             Text {
@@ -739,4 +836,30 @@ export component SettingsView inherits Rectangle {
             ActionButton { label: I18n.tr("Save"); primary: true; clicked => { root.saved(); } }
         }
     }
+    changed guide-open => {
+        if (root.guide-open != 0) {
+            guide-dialog.grab-focus();
+        }
+    }
+
+    guide-dialog := IntegrationGuideDialog {
+        open: root.guide-open != 0;
+        title: root.guide-open == 1 ? I18n.tr("Chromium guide")
+            : root.guide-open == 2 ? I18n.tr("Gecko guide")
+            : I18n.tr("Browser integration notes");
+        body: root.guide-open == 1 ? I18n.tr("Chromium guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). In Chrome, Edge, Brave, Vivaldi or Opera, open the extensions page, turn on Developer mode, click Load unpacked and select that folder. The unpacked folder has the same extension ID in every Chromium browser. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list.")
+            : root.guide-open == 2 ? I18n.tr("Gecko guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). In Firefox, Zen, LibreWolf, Floorp or Waterfox, open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-integration@cino.pw); there is no field to fill. UDM does not watch the browser's extension list.")
+            : I18n.tr("After a successful register the connection starts when the lease allows and no coordinator is running yet; turning a toggle off refuses the next connection at pairing, all without a restart. Moving the portable folder is repaired on the next start.") + "\n\n" + I18n.tr("Save applies changes to Window, Queue, Destination, Transport, Integrity, and Identity & Logging. Appearance, Updates, Clipboard, and Browser toggles apply immediately.");
+        close => {
+            if (root.guide-open == 1) {
+                chromium-instruction.take-focus();
+            } else if (root.guide-open == 2) {
+                gecko-instruction.take-focus();
+            } else if (root.guide-open == 3) {
+                notes-instruction.take-focus();
+            }
+            root.guide-open = 0;
+        }
+    }
+
 }

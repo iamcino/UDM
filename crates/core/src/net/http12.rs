@@ -193,7 +193,7 @@ impl Http12Client {
         let mut builder = Client::builder()
             .default_headers(headers)
             .connect_timeout(settings.connect_timeout)
-            .redirect(Policy::limited(settings.max_redirects as usize))
+            .redirect(Policy::none())
             .tcp_nodelay(true)
             .pool_max_idle_per_host(8)
             .use_rustls_tls();
@@ -244,20 +244,27 @@ impl Http12Client {
         self.read_timeout
     }
 
-    /// Issue a request. Redirects are followed by reqwest; `Response::url()`
-    /// gives the final URL.
+    /// Issue a request. Redirects are followed here rather than inside
+    /// reqwest so caller-supplied headers can be dropped on an origin change.
+    /// `Response::url()` gives the final URL.
     pub async fn send(&self, spec: &RequestSpec) -> Result<Response> {
-        let Some(family) = self.family else {
-            return self.send_once(spec).await;
-        };
-        let _headers = self.headers_gate.lock().await;
+        if self.family.is_some() {
+            let _headers = self.headers_gate.lock().await;
+            return self.send_redirecting(spec).await;
+        }
+        self.send_redirecting(spec).await
+    }
+
+    async fn send_redirecting(&self, spec: &RequestSpec) -> Result<Response> {
         let mut current = spec.clone();
         for hop in 0..=self.redirect_limit {
             let response = self.send_once(&current).await?;
-            if !family.accepts(response.remote_addr()) {
-                return Err(Error::InvalidResponse(
-                    "missing or wrong actual peer family".into(),
-                ));
+            if let Some(family) = self.family {
+                if !family.accepts(response.remote_addr()) {
+                    return Err(Error::InvalidResponse(
+                        "missing or wrong actual peer family".into(),
+                    ));
+                }
             }
             if !matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
                 return Ok(response);

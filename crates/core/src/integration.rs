@@ -62,6 +62,10 @@ pub struct IntegrationIntent {
     /// Destination intent as an absolute path, when the browser
     /// supplies one. Engine routing rules (G2) stay authoritative.
     pub dest_dir: Option<String>,
+    /// The browser page that initiated the download. Carried as the HTTP
+    /// Referer on probes and byte-range requests; absent on older wire peers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub referrer: Option<String>,
 }
 
 impl IntegrationIntent {
@@ -87,6 +91,13 @@ impl IntegrationIntent {
                 "integration: empty browser download identity".into(),
             ));
         }
+        // A malformed or non-http referrer is a bad display hint, not a
+        // reason to reject the browser handoff.
+        self.referrer = self.referrer.take().and_then(|referrer| {
+            crate::net::stack::validate(&referrer)
+                .ok()
+                .map(|_| referrer)
+        });
         Ok(())
     }
 
@@ -105,12 +116,18 @@ impl IntegrationIntent {
                 None => "null".to_string(),
             }
         }
+        let referrer = self
+            .referrer
+            .as_ref()
+            .map(|referrer| format!(",\"referrer\":{}", js(referrer)))
+            .unwrap_or_default();
         let canonical = format!(
-            "{{\"browser_download_id\":{},\"dest_dir\":{},\"filename_hint\":{},\"method\":{},\"size_hint\":{},\"url\":{}}}",
+            "{{\"browser_download_id\":{},\"dest_dir\":{},\"filename_hint\":{},\"method\":{}{},\"size_hint\":{},\"url\":{}}}",
             js(&self.browser_download_id),
             jo(&self.dest_dir),
             jo(&self.filename_hint),
             js(&self.method),
+            referrer,
             self.size_hint
                 .map(|n| n.to_string())
                 .unwrap_or_else(|| "null".to_string()),
@@ -477,6 +494,9 @@ impl EnginePort for EngineAdapter {
             if let Some(dir) = &intent.dest_dir {
                 request = request.dest_dir(dir.clone());
             }
+        }
+        if let Some(referrer) = &intent.referrer {
+            request = request.referer(referrer.clone());
         }
         request = request.integration_tx(tx.to_string());
         self.engine.add(request)

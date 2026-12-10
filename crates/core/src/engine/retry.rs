@@ -65,6 +65,7 @@ impl FailureClass {
             | E::Io(_)
             | E::IoPath { .. }
             | E::Conflict(_)
+            | E::PartialInUse(_)
             | E::Finalize(_) => Self::Storage,
             E::HttpStatus { status, .. } => match status {
                 401 | 403 | 407 => Self::Auth,

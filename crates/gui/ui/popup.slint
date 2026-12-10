@@ -1,4 +1,5 @@
-import { Icon, Icons, FramelessSurface, PillButton, Badge, Theme, Theme as CinoTheme } from "@cino-ui";
+import { Icon, Icons, PillButton, Badge, Theme, Theme as CinoTheme } from "@cino-ui";
+import { FramelessSurface } from "frameless.slint";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
 
@@ -20,6 +21,7 @@ component TrayButton inherits Rectangle {
     border-width: 1px;
     border-color: root.focus-ring ? Theme.focus-ring : Theme.separator;
     background: !root.enabled ? Theme.control-off : (hit.has-hover ? Theme.group-alt : (primary ? Theme.accent : Theme.group));
+    out property <color> foreground: !root.enabled ? Theme.label2 : (root.danger ? Theme.danger : (primary ? Theme.on-accent : Theme.label));
     animate background { duration: 120ms; }
     HorizontalLayout {
         padding-left: 10px; padding-right: 10px; spacing: 7px;
@@ -28,7 +30,7 @@ component TrayButton inherits Rectangle {
         if root.icon != "": Rectangle {
             width: 16px; height: root.height;
             Icon {
-                width: 20px; height: 20px; color: Theme.label;
+                width: 20px; height: 20px; color: root.foreground;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 icon: root.icon == "pause" ? Icons.pause
@@ -40,12 +42,17 @@ component TrayButton inherits Rectangle {
                     : root.icon == "grid" ? Icons.grid
                     : root.icon == "copy" ? Icons.documents
                     : root.icon == "check" ? Icons.check
+                    : root.icon == "power" ? Icons.power
+                    : root.icon == "minus" ? Icons.minus
+                    : root.icon == "update" ? Icons.refresh
+                    : root.icon == "stop" ? Icons.stop
                     : Icons.close;
             }
         }
-        if root.label != "": Text { text: root.label; color: !root.enabled ? Theme.label2 : (root.danger ? Theme.danger : (primary ? Theme.on-accent : Theme.label)); font-size: 12px; vertical-alignment: center; }
+        if root.label != "": Text { text: root.label; color: root.foreground; font-size: 12px; vertical-alignment: center; }
     }
     hit := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{root.description}"); }
 }
 
 // U4: compact icon-only button used on the selected row's card
@@ -119,7 +126,7 @@ export component PopupWindow inherits Window {
     title: "UDM";
     no-frame: true;
     always-on-top: true;
-    width: min(620px, root.available-width);
+    width: min(460px, root.available-width);
     // U3 size: the fixed part is derived from the layout below -
     // vertical padding 16+16, header 34 (TrayButton height), action bar
     // 34, footer 34, and 12px spacing between the five blocks = 162px,
@@ -127,7 +134,7 @@ export component PopupWindow inherits Window {
     // over-counts. The more-line adds 12px spacing + 20px text height.
     height: min(root.available-height, 162px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
     in property <length> available-height: 800px;
-    in property <length> available-width: 620px;
+    in property <length> available-width: 460px;
     // Unit 3 (BUG-1): transparent root per the Unit 0 spike rule -
     // the FramelessSurface below paints the fill, the four corner
     // triangles show the desktop. An opaque root here is what
@@ -201,6 +208,8 @@ export component PopupWindow inherits Window {
     out property <length> hide-button-width: hide-btn.width;
     out property <length> hide-button-height: hide-btn.height;
     out property <length> quit-button-width: quit-btn.width;
+    out property <color> quit-icon-color: quit-btn.foreground;
+    out property <color> danger-color: Theme.danger;
     out property <length> resume-button-width: resume-btn.width;
     in property <string> copy-url-label;
     in property <string> copy-dest-label;
@@ -325,6 +334,14 @@ export component PopupWindow inherits Window {
                         Text { text: "UDM"; color: Theme.label; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: Theme.label2; font-size: 11px; overflow: elide; }
                     }
+                    update-btn := TrayButton {
+                        icon: "update";
+                        description: root.update-available && root.update-version != "" ? root.update-label + " " + root.update-version : root.update-label;
+                        enabled: root.update-enabled;
+                        focus-ring: root.tab-index == 8;
+                        clicked => { root.update-clicked(); }
+                    }
+                    hide-btn := TrayButton { icon: "minus"; description: root.hide-label; focus-ring: root.tab-index == 11; clicked => { root.hide-clicked(); } }
                     TrayButton { icon: "gear"; description: root.settings-label; focus-ring: root.tab-index == 10; clicked => { root.open-settings(); } }
                 }
                 Flickable {
@@ -385,19 +402,25 @@ export component PopupWindow inherits Window {
                         }
                     }
                 }
-                if root.more-text != "": Text { text: root.more-text; color: Theme.label2; font-size: 11px; }
+                if root.more-text != "": Text {
+                    width: 100%;
+                    text: root.more-text;
+                    color: Theme.label2;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
                 // U3 action bar: one row bound to the selected row.
                 // Primary promotion: Resume when it can resume, Pause
                 // while it downloads, Open File when it is done; Open
                 // UDM takes primary when no row action applies.
                 HorizontalLayout {
                     spacing: 8px;
-                    resume-btn := TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; label: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; focus-ring: root.tab-index == 0; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
-                    TrayButton { icon: "pause"; label: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; focus-ring: root.tab-index == 1; clicked => { root.pause-row(root.sel-id); } }
-                    TrayButton { label: root.cancel-label; danger: true; enabled: root.sel-can-cancel; focus-ring: root.tab-index == 2; clicked => { root.cancel-row(root.sel-id); } }
-                    TrayButton { icon: "file"; label: root.bar-narrow ? "" : root.file-label; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; focus-ring: root.tab-index == 3; clicked => { root.open-file-row(root.sel-id); } }
+                    resume-btn := TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; description: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; focus-ring: root.tab-index == 0; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
+                    TrayButton { icon: "pause"; description: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; focus-ring: root.tab-index == 1; clicked => { root.pause-row(root.sel-id); } }
+                    TrayButton { icon: "stop"; description: root.cancel-label; danger: true; enabled: root.sel-can-cancel; focus-ring: root.tab-index == 2; clicked => { root.cancel-row(root.sel-id); } }
+                    TrayButton { icon: "file"; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; focus-ring: root.tab-index == 3; clicked => { root.open-file-row(root.sel-id); } }
                     TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; focus-ring: root.tab-index == 4; clicked => { root.open-row(root.sel-id); } }
-                    TrayButton { icon: "grid"; label: root.bar-narrow ? "" : root.open-label; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; focus-ring: root.tab-index == 7; clicked => { root.open-main(); } }
+                    TrayButton { icon: "grid"; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; focus-ring: root.tab-index == 7; clicked => { root.open-main(); } }
                 }
                 // Unit 1 + Unit 2 action footer: Update is a compact kit
                 // pill (quiet until an offer lights it), then Hide (hides
@@ -405,22 +428,8 @@ export component PopupWindow inherits Window {
                 // Quit kept at the far edge.
                 HorizontalLayout {
                     spacing: 8px;
-                    update-btn := UpdateControl {
-                        label: root.update-label;
-                        version: root.update-version;
-                        available: root.update-available;
-                        checking: root.update-checking;
-                        enabled: root.update-enabled;
-                        focus-ring: root.tab-index == 8;
-                        clicked => { root.update-clicked(); }
-                    }
-                    hide-btn := TrayButton {
-                        label: root.hide-label;
-                        focus-ring: root.tab-index == 11;
-                        clicked => { root.hide-clicked(); }
-                    }
                     Rectangle { horizontal-stretch: 1; }
-                    quit-btn := TrayButton { label: root.quit-label; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
+                    quit-btn := TrayButton { icon: "power"; description: root.quit-label; danger: true; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
                 }
             }
         }

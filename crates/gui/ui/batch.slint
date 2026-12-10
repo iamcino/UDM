@@ -8,7 +8,7 @@
 import { Theme, Lang } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, SectionTitle } from "widgets.slint";
+import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
 import { LineEdit, CheckBox, ListView } from "std-widgets.slint";
 
 export struct BatchRow {
@@ -19,8 +19,11 @@ export struct BatchRow {
 }
 
 export component BatchWindow inherits Window {
-    title: I18n.tr("Batch Download");
+    out property <string> title-text: I18n.tr("Batch Download");
+    out property <string> start-label-text: I18n.tr("Start Download");
+    title: root.title-text;
     icon: @image-url("../assets/icon.png");
+    no-frame: true;
     background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
@@ -35,6 +38,7 @@ export component BatchWindow inherits Window {
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
+    in-out property <bool> window-maximized: false;
 
     in-out property <string> pattern-text;
     in-out property <string> range-text;
@@ -57,6 +61,10 @@ export component BatchWindow inherits Window {
     callback later;
     callback retry;
     callback dismiss;
+    callback chrome-minimize;
+    callback chrome-toggle-maximize;
+    callback chrome-drag;
+    callback chrome-resize(int);
 
     public function apply-appearance() {
         Theme.dark = root.theme-index == 0;
@@ -77,7 +85,8 @@ export component BatchWindow inherits Window {
 
     Rectangle {
         width: 100%;
-        height: 100%;
+        y: 32px;
+        height: root.height - 32px;
         background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
 
         fs := FocusScope {
@@ -99,16 +108,11 @@ export component BatchWindow inherits Window {
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
-                        text: I18n.tr("Batch Download");
+                        text: root.title-text;
                         color: Theme.label;
                         font-size: 15px;
                         font-weight: 600;
                         vertical-alignment: center;
-                    }
-                    ActionButton {
-                        label: "\u{00d7}";
-                        compact: true;
-                        clicked => { root.dismiss(); }
                     }
                 }
 
@@ -224,7 +228,7 @@ export component BatchWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     ActionButton {
-                        label: I18n.tr("Start Download");
+                        label: root.start-label-text;
                         primary: true;
                         is-enabled: root.can-submit;
                         clicked => { root.start(); }
@@ -248,4 +252,14 @@ export component BatchWindow inherits Window {
             }
         }
     }
+    ChromeOverlay {
+        title: root.title;
+        maximized: root.window-maximized;
+        close => { root.dismiss(); }
+        minimize => { root.chrome-minimize(); }
+        toggle-maximize => { root.chrome-toggle-maximize(); }
+        drag => { root.chrome-drag(); }
+        resize(edge) => { root.chrome-resize(edge); }
+    }
+
 }

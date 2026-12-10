@@ -70,8 +70,8 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
     let Some(snapshot) = snapshots.iter().find(|snapshot| snapshot.id == task_id) else {
         return;
     };
-    let filename = snapshot.filename.clone();
     let url = snapshot.url.clone();
+    let filename = crate::state::display_name(snapshot);
     let already_open = {
         let mut session = g.manual_detail.borrow_mut();
         !session.book.open(task_id, &filename, &url)
@@ -112,6 +112,7 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
             close(&g, task_id, true);
         }
     });
+    crate::wire_frameless_chrome_ops!(created);
     wire_transport(&created, g, task_id);
     let window = Rc::new(created);
     let cascade_index = {
@@ -131,6 +132,7 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
     };
     paint_open(g, &snapshots);
     let _ = window.show();
+    crate::win32_theme::apply_to_window(window.window());
     present(g, task_id);
     tracing::info!(
         task_id,

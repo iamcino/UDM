@@ -115,8 +115,8 @@ fn key(ui: &PopupWindow, text: slint::SharedString) {
 // Copy buttons on the selected (first) row's card, top-right:
 // card inner right edge at x=592; dest button center 579, URL
 // button center 545; name-row center y=87.
-const COPY_URL_POS: (f32, f32) = (545.0, 87.0);
-const COPY_DEST_POS: (f32, f32) = (579.0, 87.0);
+const COPY_URL_POS: (f32, f32) = (385.0, 87.0);
+const COPY_DEST_POS: (f32, f32) = (419.0, 87.0);
 
 #[test]
 fn copy_url_button_fires_for_the_selected_row_and_shows_check() {

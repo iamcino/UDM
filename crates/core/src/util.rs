@@ -402,8 +402,18 @@ pub fn part_filename(filename: &str) -> String {
 
 /// Pick a path in `dir` that does not exist yet: `name (1).ext`, `name (2).ext`...
 pub fn unique_path(dir: &Path, filename: &str) -> PathBuf {
+    unique_path_with(dir, filename, |candidate| candidate.exists())
+}
+
+/// Pick a path using the same suffix shape as [`unique_path`], with the
+/// caller deciding whether each candidate is occupied.
+pub fn unique_path_with(
+    dir: &Path,
+    filename: &str,
+    mut occupied: impl FnMut(&Path) -> bool,
+) -> PathBuf {
     let candidate = dir.join(filename);
-    if !candidate.exists() {
+    if !occupied(&candidate) {
         return candidate;
     }
     let (stem, ext) = split_stem_ext(filename);
@@ -413,7 +423,7 @@ pub fn unique_path(dir: &Path, filename: &str) -> PathBuf {
             None => format!("{stem} ({n})"),
         };
         let candidate = dir.join(name);
-        if !candidate.exists() {
+        if !occupied(&candidate) {
             return candidate;
         }
     }

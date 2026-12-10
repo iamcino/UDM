@@ -121,6 +121,9 @@ pub enum Error {
     #[error("destination already exists: {0}")]
     Conflict(PathBuf),
 
+    #[error("partial file in use: {0}")]
+    PartialInUse(PathBuf),
+
     #[error("category routing failed: {0}")]
     Route(String),
 
@@ -174,6 +177,7 @@ impl Error {
                 | Error::InvalidResponse(_)
                 | Error::ChecksumMismatch { .. }
                 | Error::Conflict(_)
+                | Error::PartialInUse(_)
                 | Error::Route(_)
                 | Error::Finalize(_)
                 | Error::Unsupported(_)

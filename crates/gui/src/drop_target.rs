@@ -62,6 +62,7 @@ pub fn open(g: &Rc<Gui>) {
                 }
             });
         wire(&created, g);
+        created.invoke_apply_appearance();
         g.drop_target.borrow_mut().window = Some(Rc::new(created));
     }
     g.drop_target.borrow_mut().area = Some(crate::tray::cursor_work_area());
@@ -122,6 +123,12 @@ fn wire(created: &crate::DropTargetWindow, g: &Rc<Gui>) {
     created.on_review_requested(move || {
         if let Some(g) = weak.upgrade() {
             review(&g);
+        }
+    });
+    let weak_window = created.as_weak();
+    created.on_drag(move || {
+        if let Some(window) = weak_window.upgrade() {
+            crate::window_ops::drag(window.window());
         }
     });
     let weak = Rc::downgrade(g);

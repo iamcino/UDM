@@ -180,6 +180,8 @@ pub struct AddRequest {
     /// Add to the list without starting.
     pub start_paused: bool,
     pub note: String,
+    /// HTTP Referer carried by probes and byte-range requests.
+    pub referer: Option<String>,
     /// Browser-integration transaction creating this task (G5); written
     /// into the durable record in the same store write as the task.
     pub integration_tx: Option<String>,
@@ -196,6 +198,7 @@ impl AddRequest {
             transport_pref: None,
             start_paused: false,
             note: String::new(),
+            referer: None,
             integration_tx: None,
         }
     }
@@ -232,6 +235,11 @@ impl AddRequest {
 
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = note.into();
+        self
+    }
+
+    pub fn referer(mut self, referer: impl Into<String>) -> Self {
+        self.referer = Some(referer.into());
         self
     }
 
@@ -689,7 +697,7 @@ impl std::fmt::Debug for SharedState {
 }
 
 impl SharedState {
-    fn open_partial(&self, id: u64, generation: u64, path: &Path) -> Result<(fs::File, u64)> {
+    fn open_partial(&self, id: u64, generation: u64, path: &Path, overwrite_unowned: bool) -> Result<(fs::File, u64)> {
         let key = partial_key(path);
         let mut owners = self.partial_owners.lock();
         // A superseded run must not swap the checkpoint handle of the
@@ -712,20 +720,25 @@ impl SharedState {
                     Err(e) => return Err(Error::io(path, e)),
                 }
             }
-            Some(_) => return Err(Error::Conflict(path.to_path_buf())),
+            Some(_) => return Err(Error::PartialInUse(path.to_path_buf())),
             None => {
                 // A stray file is not ours simply because its name matches.
-                fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(path)
-                    .map_err(|e| {
-                        if e.kind() == std::io::ErrorKind::AlreadyExists {
-                            Error::Conflict(path.to_path_buf())
-                        } else {
-                            Error::io(path, e)
-                        }
-                    })?
+                // Overwrite is the one policy allowed to reuse that unowned
+                // file; every other policy leaves it untouched.
+                match fs::OpenOptions::new().write(true).create_new(true).open(path) {
+                    Ok(file) => file,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && overwrite_unowned => {
+                        fs::OpenOptions::new()
+                            .write(true)
+                            .truncate(true)
+                            .open(path)
+                            .map_err(|e| Error::io(path, e))?
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        return Err(Error::PartialInUse(path.to_path_buf()));
+                    }
+                    Err(e) => return Err(Error::io(path, e)),
+                }
             }
         };
         let len = file.metadata().map_err(|e| Error::io(path, e))?.len();
@@ -747,6 +760,10 @@ impl SharedState {
 
     fn owns_partial(&self, id: u64, path: &Path) -> bool {
         self.partial_owners.lock().get(&partial_key(path)) == Some(&Some(id))
+    }
+
+    fn partial_owner(&self, path: &Path) -> Option<Option<u64>> {
+        self.partial_owners.lock().get(&partial_key(path)).copied()
     }
 
     fn release_partial(&self, id: u64, path: &Path) {
@@ -1877,6 +1894,7 @@ impl Engine {
         record.expected_hash = request.expected_hash.clone();
         record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
+        record.referer = request.referer.clone();
         record.integration_tx = request.integration_tx.clone();
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {
@@ -3112,10 +3130,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let engine = make_engine(dir.path());
         let path = dir.path().join("downloads/shared.udm.part");
-        let (file, _) = engine.state.open_partial(1, 0, &path).unwrap();
+        let (file, _) = engine.state.open_partial(1, 0, &path, false).unwrap();
         assert!(matches!(
-            engine.state.open_partial(2, 0, &path),
-            Err(Error::Conflict(_))
+            engine.state.open_partial(2, 0, &path, false),
+            Err(Error::PartialInUse(_))
         ));
         drop(file);
         engine.shutdown();
@@ -3170,7 +3188,7 @@ mod tests {
 
         // Current generation is 0; a run granted generation 1 supersedes it.
         cell.generation.store(1, Ordering::Release);
-        let stale = engine.state.open_partial(id, 0, &part);
+        let stale = engine.state.open_partial(id, 0, &part, false);
         assert!(matches!(
             stale,
             Err(Error::StaleGeneration {
@@ -3188,7 +3206,7 @@ mod tests {
         );
         assert!(!part.exists(), "stale claim created the backing");
 
-        let (mut held, _) = engine.state.open_partial(id, 1, &part).unwrap();
+        let (mut held, _) = engine.state.open_partial(id, 1, &part, false).unwrap();
         std::io::Write::write_all(&mut held, b"current").unwrap();
         held.sync_all().unwrap();
         cell.generation.store(2, Ordering::Release);

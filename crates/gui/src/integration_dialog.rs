@@ -880,6 +880,7 @@ struct ProbeDone {
     landed: bool,
     filename: Option<String>,
     size: Option<u64>,
+    error: Option<String>,
 }
 
 /// Dialog state for one GUI session. The window is created on the first
@@ -899,6 +900,7 @@ pub struct DialogSession {
     probe_generation: u64,
     probe_rx: Option<mpsc::Receiver<ProbeDone>>,
     probed: ProbeState,
+    probe_error: Option<String>,
     suppress_dir: bool,
     suppress_name: bool,
     suppress_category: bool,
@@ -939,6 +941,7 @@ impl Default for DialogSession {
             probe_generation: 0,
             probe_rx: None,
             probed: ProbeState::Pending,
+            probe_error: None,
             suppress_dir: false,
             suppress_name: false,
             suppress_category: false,
@@ -1136,6 +1139,7 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_dismiss(move || {
         let _ = request_close(&gui);
     });
+    crate::wire_frameless_chrome_ops!(created);
     let gui = Rc::clone(g);
     created.on_quick_toggle(move || {
         let open = {
@@ -1211,6 +1215,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
             ui.draft.note_dir_edit(dir);
         }
         ui.probed = ProbeState::Pending;
+        ui.probe_error = None;
         ui.error.clear();
         ui.status.clear();
         ui.status_until = None;
@@ -1234,6 +1239,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     let (source, target) = current_presentation_target();
     g.integration_ui.borrow_mut().presented_monitor = Some(target);
     let _ = window.show();
+    crate::win32_theme::apply_to_window(window.window());
     let caller = entry.caller.clone();
     let tx = entry.tx.clone();
     let settled = integration_native_settled(&window);
@@ -1273,7 +1279,11 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         }
         FirstShow::NotNow => {}
     }
-    start_probe(g, &url, &entry.caller, &entry.tx);
+    let referrer = entry
+        .intent
+        .as_ref()
+        .and_then(|intent| intent.referrer.as_deref());
+    start_probe(g, &url, referrer, &entry.caller, &entry.tx);
 }
 
 fn integration_native_settled(window: &crate::IntegrationWindow) -> bool {
@@ -1719,7 +1729,11 @@ fn paint(g: &Gui) {
         let category_index = category_index(&ui.rules, ui.draft.category_id.as_deref())
             .map(|index| index as i32)
             .unwrap_or(-1);
-        let size = size_line(g, size_view(browser_size, ui.probed));
+        let size = size_line_with_error(
+            g,
+            size_view(browser_size, ui.probed),
+            ui.probe_error.as_deref(),
+        );
         let size_state_now = size_state(browser_size, ui.probed);
         let sanitized = if preview.filename_differs {
             format!("{} {}", tr(g, "Will save as"), preview.filename)
@@ -1873,6 +1887,19 @@ fn size_line(g: &Gui, view: SizeView) -> String {
         Some(bytes) => format!("{} - {provenance}", util::human_bytes(bytes as f64)),
         None => provenance,
     }
+}
+
+fn append_probe_error(line: String, view: SizeView, error: Option<&str>) -> String {
+    if view.provenance == SizeProvenance::ProbeFailed {
+        if let Some(error) = error.filter(|error| !error.trim().is_empty()) {
+            return format!("{line}: {error}");
+        }
+    }
+    line
+}
+
+fn size_line_with_error(g: &Gui, view: SizeView, error: Option<&str>) -> String {
+    append_probe_error(size_line(g, view), view, error)
 }
 
 fn copy_url(g: &Gui) {
@@ -2181,6 +2208,7 @@ fn abandon(g: &Rc<Gui>) {
         ui.quick_open = false;
         ui.error.clear();
         ui.probed = ProbeState::Pending;
+        ui.probe_error = None;
     }
     if let Some(window) = window(g) {
         let _ = window.hide();
@@ -2250,7 +2278,7 @@ fn set_error(g: &Gui, message: &str) {
     }
 }
 
-fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
+fn start_probe(g: &Gui, url: &str, referrer: Option<&str>, caller: &str, tx: &str) {
     let generation = {
         let mut ui = g.integration_ui.borrow_mut();
         ui.probe_generation = ui.probe_generation.wrapping_add(1);
@@ -2263,20 +2291,21 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
     let (sender, receiver) = mpsc::channel();
     g.integration_ui.borrow_mut().probe_rx = Some(receiver);
     let url = url.to_string();
+    let referrer = referrer.map(str::to_string);
     let caller = caller.to_string();
     let tx = tx.to_string();
     if std::thread::Builder::new()
         .name("udm-integration-probe".into())
         .spawn(move || {
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                probe_blocking(net, &url, pref, timeout)
+                probe_blocking(net, &url, referrer.as_deref(), pref, timeout)
             }));
-            let (landed, filename, size) = match result {
-                Ok(Some((filename, size))) => (true, filename, size),
-                Ok(None) => (false, None, None),
+            let (landed, filename, size, error) = match result {
+                Ok(Ok((filename, size))) => (true, filename, size, None),
+                Ok(Err(error)) => (false, None, None, Some(error)),
                 Err(_) => {
                     tracing::warn!("integration: probe thread panicked");
-                    (false, None, None)
+                    (false, None, None, Some("probe thread panicked".to_string()))
                 }
             };
             let _ = sender.send(ProbeDone {
@@ -2286,6 +2315,7 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
                 landed,
                 filename,
                 size,
+                error,
             });
         })
         .is_err()
@@ -2297,24 +2327,29 @@ fn start_probe(g: &Gui, url: &str, caller: &str, tx: &str) {
 fn probe_blocking(
     net: usagi::net::NetStack,
     url: &str,
+    referrer: Option<&str>,
     pref: usagi::config::TransportPref,
     timeout: Duration,
-) -> Option<(Option<String>, Option<u64>)> {
+) -> std::result::Result<(Option<String>, Option<u64>), String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .ok()?;
+        .map_err(|error| format!("probe runtime failed: {error}"))?;
     runtime.block_on(async {
-        match tokio::time::timeout(timeout, net.probe(url, pref)).await {
+        let headers = referrer
+            .map(|referrer| vec![("Referer".to_string(), referrer.to_string())])
+            .unwrap_or_default();
+        match tokio::time::timeout(timeout, net.probe_with_headers(url, pref, &headers)).await {
             Ok(Ok(info)) => {
                 let suggestion = util::probe_filename_suggestion(
                     &info.url,
                     &info.final_url,
                     info.filename_hint.as_deref(),
                 );
-                Some((suggestion, info.size))
+                Ok((suggestion, info.size))
             }
-            _ => None,
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Err(format!("probe timed out after {}s", timeout.as_secs())),
         }
     })
 }
@@ -2346,9 +2381,11 @@ fn drain_probe(g: &Gui) {
         }
         if !item.landed {
             ui.probed = ProbeState::Failed;
+            ui.probe_error = item.error;
             dirty = true;
             continue;
         }
+        ui.probe_error = None;
         ui.probed = ProbeState::Done(item.size);
         if let Some(hint) = item.filename.filter(|hint| !hint.trim().is_empty()) {
             let rules = ui.rules.clone();
@@ -2378,6 +2415,7 @@ mod tests {
             size_hint: size,
             browser_download_id: "dl-1".into(),
             dest_dir: None,
+            referrer: None,
         }
     }
 
@@ -2864,6 +2902,19 @@ mod tests {
         assert_eq!(
             size_view(Some(10), ProbeState::Done(None)).provenance,
             SizeProvenance::FromBrowser
+        );
+    }
+
+    #[test]
+    fn probe_failure_reason_reaches_the_dialog_size_line() {
+        let view = size_view(Some(10), ProbeState::Failed);
+        assert_eq!(
+            append_probe_error("Probe failed".to_string(), view, Some("server returned HTTP 403")),
+            "Probe failed: server returned HTTP 403"
+        );
+        assert_eq!(
+            append_probe_error("Probe failed".to_string(), view, None),
+            "Probe failed"
         );
     }
 
@@ -3407,7 +3458,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// U3: Add keeps its label and carries a "Starts paused in UDM" hint.
+    /// U7: Add keeps its paused semantics without a caption line.
     /// Renders the live dialog offscreen in English and Vietnamese;
     /// UDM_U3_RENDER_DIR saves both frames as PNG evidence.
     #[test]
@@ -3419,11 +3470,9 @@ mod tests {
         )
         .unwrap();
         assert!(slint_source.contains(r#"label: I18n.tr("Add");"#));
-        assert!(slint_source.contains(r#"text: I18n.tr("Starts paused in UDM");"#));
-        assert_ne!(
-            crate::i18n::vi("Starts paused in UDM"),
-            "Starts paused in UDM",
-            "the hint needs a Vietnamese entry"
+        assert!(
+            !slint_source.contains("Starts paused in UDM"),
+            "U7 removes the paused caption entirely"
         );
 
         crate::state::test_platform::install();

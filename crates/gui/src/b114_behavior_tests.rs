@@ -220,7 +220,7 @@ fn folder_field_typing_fires_dir_edited() {
 fn remember_checkbox_toggle_fires_with_the_new_value() {
     let f = build(true);
     focus_body(&f.ui);
-    tab_to(&f.ui, 8);
+    tab_to(&f.ui, 7);
     space(&f.ui);
     assert_eq!(
         *f.remember.borrow(),
@@ -233,7 +233,7 @@ fn remember_checkbox_toggle_fires_with_the_new_value() {
 fn cancel_button_activation_dismisses() {
     let f = build(true);
     focus_body(&f.ui);
-    tab_to(&f.ui, 10);
+    tab_to(&f.ui, 9);
     space(&f.ui);
     assert_eq!(f.dismiss.get(), 1, "the Cancel button must fire dismiss");
     assert_eq!(f.download.get(), 0);
@@ -278,4 +278,98 @@ fn quick_add_save_button_fires() {
         1,
         "the quick-add Add category button must fire quick-save"
     );
+}
+
+
+fn click_pos(ui: &IntegrationWindow, pos: slint::LogicalPosition) {
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: pos });
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    slint::platform::update_timers_and_animations();
+}
+
+fn category_centre(ui: &IntegrationWindow) -> slint::LogicalPosition {
+    slint::LogicalPosition::new(
+        ui.get_category_segment_x() + ui.get_category_segment_width() / 2.0,
+        ui.get_category_segment_y() + ui.get_category_segment_height() / 2.0,
+    )
+}
+
+fn folder_centre(ui: &IntegrationWindow) -> slint::LogicalPosition {
+    slint::LogicalPosition::new(
+        ui.get_folder_segment_x() + ui.get_folder_segment_width() / 2.0,
+        ui.get_folder_segment_y() + ui.get_folder_segment_height() / 2.0,
+    )
+}
+
+#[test]
+fn category_segment_mouse_click_toggles_on() {
+    let f = build(false);
+    f.use_category.borrow_mut().clear();
+    let bounds = (
+        f.ui.get_category_segment_x(),
+        f.ui.get_category_segment_y(),
+        f.ui.get_category_segment_width(),
+        f.ui.get_category_segment_height(),
+    );
+    assert!(bounds.2 > 0.0 && bounds.3 > 0.0, "category segment must have layout geometry");
+    let x = bounds.0 + bounds.2 / 2.0;
+    let y = bounds.1 + bounds.3 / 2.0;
+    let pos = slint::LogicalPosition::new(x, y);
+    f.ui.window().dispatch_event(WindowEvent::PointerMoved { position: pos });
+    f.ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    f.ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    slint::platform::update_timers_and_animations();
+    println!(
+        "category-segment-bounds x={} y={} width={} height={} clicked=({},{}) toggled={} seg_fs_focus={}",
+        bounds.0, bounds.1, bounds.2, bounds.3, x, y, f.ui.get_use_category(), f.ui.get_category_segment_focused()
+    );
+    assert!(f.ui.get_use_category(), "one mouse click at the Category segment centre must toggle it");
+    assert_eq!(*f.use_category.borrow(), vec![true]);
+}
+
+
+#[test]
+fn folder_segment_mouse_click_toggles_off() {
+    let f = build(true);
+    f.use_category.borrow_mut().clear();
+    click_pos(&f.ui, folder_centre(&f.ui));
+    assert!(!f.ui.get_use_category(), "one mouse click at the Folder segment centre must toggle it off");
+    assert_eq!(*f.use_category.borrow(), vec![false]);
+    assert!(f.ui.get_category_segment_focused(), "the mouse click must leave the segment focused");
+}
+
+#[test]
+fn mouse_click_focuses_segment_for_arrow_and_space() {
+    let f = build(false);
+    f.use_category.borrow_mut().clear();
+    click_pos(&f.ui, category_centre(&f.ui));
+    assert!(f.ui.get_use_category());
+    key(&f.ui, Key::LeftArrow.into());
+    assert!(!f.ui.get_use_category(), "Arrow after the mouse click must toggle back to Folder");
+    key(&f.ui, " ".into());
+    assert!(f.ui.get_use_category(), "Space after the mouse click must toggle back to Category");
+    assert_eq!(*f.use_category.borrow(), vec![true, false, true]);
+}
+
+#[test]
+fn expired_segment_mouse_click_does_nothing() {
+    let f = build(false);
+    f.ui.set_expired(true);
+    f.use_category.borrow_mut().clear();
+    click_pos(&f.ui, category_centre(&f.ui));
+    assert!(!f.ui.get_use_category(), "expired Category click must not toggle");
+    assert!(f.use_category.borrow().is_empty(), "expired Category click must not report a toggle");
 }

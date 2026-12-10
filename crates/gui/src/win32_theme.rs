@@ -4,7 +4,7 @@
 //!
 //! - [`apply_frameless_surface_dwm`] - the DWM half of binding change
 //!   D2: on a frameless surface's HWND, set the system backdrop type
-//!   to DWMSBT_NONE and the corner preference to DWMWCP_DONOTROUND.
+//!   to DWMSBT_NONE and the corner preference to DWMWCP_ROUND.
 //!   DWMSBT_NONE alone does not govern corners (finding F-1.2), so
 //!   both attributes are always set together. No SetWindowRgn: corner
 //!   shaping is DWM + per-pixel alpha only (Unit 0 spike verdict).
@@ -103,7 +103,7 @@ mod imp {
     const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
     const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
     const DWMSBT_NONE: u32 = 1;
-    const DWMWCP_DONOTROUND: u32 = 1;
+    const DWMWCP_ROUND: u32 = 2;
 
     const PERSONALIZE_KEY: &str =
         "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -126,7 +126,7 @@ mod imp {
                 &backdrop as *const u32 as *const c_void,
                 std::mem::size_of::<u32>() as u32,
             );
-            let corner = DWMWCP_DONOTROUND;
+            let corner = DWMWCP_ROUND;
             let _ = DwmSetWindowAttribute(
                 hwnd,
                 DWMWA_WINDOW_CORNER_PREFERENCE,

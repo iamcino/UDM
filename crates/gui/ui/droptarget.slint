@@ -9,14 +9,16 @@
 // not-verified at the headless seat; the text intake path (paste + classify)
 // is what ships and is tested.
 
-import { Theme, Lang, FramelessSurface } from "@cino-ui";
+import { Theme, Lang, Icons } from "@cino-ui";
+import { FramelessSurface } from "frameless.slint";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
 import { ActionButton } from "widgets.slint";
 import { TextEdit } from "std-widgets.slint";
 
 export component DropTargetWindow inherits Window {
-    title: I18n.tr("Drop Target");
+    out property <string> title-text: I18n.tr("Drop Target");
+    title: root.title-text;
     icon: @image-url("../assets/icon.png");
     no-frame: true;
     always-on-top: true;
@@ -39,6 +41,7 @@ export component DropTargetWindow inherits Window {
     callback paste-requested;
     callback review-requested;
     callback dismiss;
+    callback drag;
 
     public function apply-appearance() {
         Theme.dark = root.theme-index == 0;
@@ -80,6 +83,16 @@ export component DropTargetWindow inherits Window {
                 return reject;
             }
 
+            TouchArea {
+                width: 100%;
+                height: 100%;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        root.drag();
+                    }
+                }
+            }
+
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
@@ -96,8 +109,10 @@ export component DropTargetWindow inherits Window {
                         overflow: elide;
                     }
                     ActionButton {
-                        label: "\u{00d7}";
-                        compact: true;
+                        label: I18n.tr("Close");
+                        description: I18n.tr("Close");
+                        icon: Icons.close;
+                        icon-only: true;
                         clicked => { root.dismiss(); }
                     }
                 }
