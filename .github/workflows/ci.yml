@@ -66,12 +66,51 @@ jobs:
           test -f tools/assert_main_authors.py || { echo "tools/assert_main_authors.py is missing"; exit 2; }
           test -f tools/author_guard_anchor.txt || { echo "tools/author_guard_anchor.txt is missing"; exit 2; }
           if [ -n "$BEFORE" ] && ! printf '%s' "$BEFORE" | grep -Eq '^0+$'; then
-            echo "author guard range: $BEFORE..$AFTER"
-            python3 tools/assert_main_authors.py "$BEFORE..$AFTER"
+            # Force-push handling (author_guard_discipline v4, case 6594ac4):
+            # after a history rewrite BEFORE can name an orphaned commit the
+            # checkout cannot resolve. Fetch it by sha; if it still cannot be
+            # resolved, fall back to the anchor-bounded bare-SHA form. The
+            # check itself is never skipped.
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo "author guard: BEFORE $BEFORE not in checkout, fetching by sha"
+              git fetch origin "$BEFORE" || true
+            fi
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo "author guard range: $BEFORE..$AFTER"
+              python3 tools/assert_main_authors.py "$BEFORE..$AFTER"
+            else
+              echo "author guard: BEFORE unresolvable (force-push), anchor-bounded range to $AFTER"
+              python3 tools/assert_main_authors.py "$AFTER"
+            fi
           else
             echo "author guard: zero before-sha, anchor-bounded range to $AFTER"
             python3 tools/assert_main_authors.py "$AFTER"
           fi
+
+  # ------------------------------------------------- author guard (PR range)
+  # v4: every commit a PR would introduce must already carry the owner as
+  # author AND committer, so a wrong identity fails red BEFORE merge instead
+  # of after the land. Scoped to pull requests only - a bare branch push is
+  # not a land candidate (gate P1, 2026-12-07). The ruleset requires this
+  # check on PRs to main. Twin of the GitLab author-guard-mr job.
+  author-guard-pr:
+    name: Author guard (PR range)
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Assert the PR range is Cino-authored and Cino-committed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f tools/assert_main_authors.py || { echo "tools/assert_main_authors.py is missing"; exit 2; }
+          echo "author guard PR range: $BASE..$HEAD (strict identity)"
+          python3 tools/assert_main_authors.py --strict-identity "$BASE..$HEAD"
 
   # ------------------------------------------------------------------ tests
   test:

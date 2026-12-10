@@ -280,12 +280,47 @@ author-guard:
       $before = $env:CI_COMMIT_BEFORE_SHA
       $after = $env:CI_COMMIT_SHA
       if ($before -and $before -notmatch '^0+$') {
-        Write-Host "author guard range: $before..$after"
-        & $python.Source tools/assert_main_authors.py "$before..$after"
+        # Force-push handling (author_guard_discipline v4, case 6594ac4):
+        # fetch an orphaned BEFORE by sha; if still unresolvable, use the
+        # anchor-bounded bare-SHA form. The check is never skipped.
+        git cat-file -e "$before^{commit}" 2>$null
+        if ($LASTEXITCODE -ne 0) {
+          Write-Host "author guard: BEFORE $before not in checkout, fetching by sha"
+          git fetch origin "$before" 2>$null
+          git cat-file -e "$before^{commit}" 2>$null
+        }
+        if ($LASTEXITCODE -eq 0) {
+          Write-Host "author guard range: $before..$after"
+          & $python.Source tools/assert_main_authors.py "$before..$after"
+        } else {
+          Write-Host "author guard: BEFORE unresolvable (force-push), anchor-bounded range to $after"
+          & $python.Source tools/assert_main_authors.py "$after"
+        }
       } else {
         Write-Host "author guard: zero before-sha, anchor-bounded range to $after"
         & $python.Source tools/assert_main_authors.py "$after"
       }
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# ------------------------------------------------- author guard (MR range)
+# v4 twin of the GitHub author-guard-pr job: every commit an MR would
+# introduce must carry the owner as author AND committer (--strict-identity),
+# failing red BEFORE merge. Scoped to merge requests targeting the default
+# branch only.
+author-guard-mr:
+  stage: quick
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+  script:
+    - |
+      $python = Get-Command python -ErrorAction SilentlyContinue
+      if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+      if (-not $python) { throw 'Python 3 was not found on PATH.' }
+      if (-not (Test-Path 'tools/assert_main_authors.py')) { throw 'tools/assert_main_authors.py is missing' }
+      $base = $env:CI_MERGE_REQUEST_DIFF_BASE_SHA
+      $head = $env:CI_COMMIT_SHA
+      Write-Host "author guard MR range: $base..$head (strict identity)"
+      & $python.Source tools/assert_main_authors.py --strict-identity "$base..$head"
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 check:
