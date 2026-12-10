@@ -192,9 +192,12 @@ commits and tags.
   asset names are case-insensitive), signs the GitLab listing under the GitLab
   job identity and publishes the same binaries on GitLab with the
   `UDM-setup.exe` permalink. Nothing is built or signed twice.
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs Linux tests, a
-  Slint source check, Windows MSVC packaging and a GNU cross-build, and on main
-  pushes the author guard (`tools/assert_main_authors.py` over the pushed range).
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the reduced
+  per-push set: Linux tests, a path-filtered Slint source check, a Windows MSVC
+  compile check, and on main pushes the author guard
+  (`tools/assert_main_authors.py` over the pushed range). Windows packaging and
+  the full measurement battery live in `.github/workflows/battery-nightly.yml`
+  for nightly and manual land-gate runs.
 
 A version bump updates these ten files together, and is a separate commit from
 the release job: `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `CHANGELOG.vi.md`,
