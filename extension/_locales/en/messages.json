@@ -1,0 +1,10 @@
+{
+  "appDesc": {
+    "description": "Extension short description",
+    "message": "Send browser downloads to the local UDM app."
+  },
+  "appName": {
+    "description": "Extension name",
+    "message": "Universal Download Manager"
+  }
+}

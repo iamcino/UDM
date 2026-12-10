@@ -6,8 +6,9 @@
 //! Unit 2). For one family, registration writes:
 //!
 //! * the manifest JSON into `<data>/integration/host-manifest-<family>.json`
-//!   with exactly one allowed origin/extension - exactly one extension
-//!   can ever launch the host;
+//!   with the registered id's origin plus the published store origins
+//!   (Gecko: the one registered extension) - only the registered id and
+//!   the published store ids can ever launch the host;
 //! * the HKCU Native Messaging host keys whose default value is that
 //!   manifest path: Chromium writes the SAME host name under the Chrome,
 //!   Edge, Vivaldi and Opera vendor keys, Gecko under the single Mozilla
@@ -81,9 +82,10 @@ pub fn describe(browser: &str, ext_id: &str) -> Option<BrowserSpec> {
     }
 }
 
-/// The Native Messaging manifest for one browser. Chrome pins the single
-/// allowed extension via `allowed_origins`; Firefox via
-/// `allowed_extensions`. Exactly one extension can ever launch the host.
+/// The Native Messaging manifest for one browser. Chrome pins the
+/// allowed extensions via `allowed_origins` (the registered id plus the
+/// published store ids); Firefox via `allowed_extensions`. Only the
+/// registered id and the published store ids can ever launch the host.
 pub fn manifest_json(spec: &BrowserSpec, ext_id: &str, exe_path: &str) -> Value {
     let mut manifest = json!({
         "name": spec.host_name,
@@ -92,7 +94,7 @@ pub fn manifest_json(spec: &BrowserSpec, ext_id: &str, exe_path: &str) -> Value 
         "type": "stdio",
     });
     if spec.browser == "chrome" {
-        manifest["allowed_origins"] = json!([format!("chrome-extension://{ext_id}/")]);
+        manifest["allowed_origins"] = json!(usagi::integration::chromium_allowed_origins(ext_id));
     } else {
         manifest["allowed_extensions"] = json!([ext_id]);
     }
@@ -179,8 +181,9 @@ pub fn legacy_family_describe(token: &str, ext_id: &str) -> Option<FamilySpec> {
 }
 
 /// The Native Messaging manifest for one family. Chromium pins the
-/// single allowed extension via `allowed_origins`; Gecko via
-/// `allowed_extensions`. Exactly one extension can ever launch the host.
+/// allowed extensions via `allowed_origins` (the registered id plus the
+/// published store ids); Gecko via `allowed_extensions`. Only the
+/// registered id and the published store ids can ever launch the host.
 pub fn manifest_json_family(spec: &FamilySpec, ext_id: &str, exe_path: &str) -> Value {
     let mut manifest = json!({
         "name": spec.host_name,
@@ -189,7 +192,7 @@ pub fn manifest_json_family(spec: &FamilySpec, ext_id: &str, exe_path: &str) -> 
         "type": "stdio",
     });
     if spec.family == "chromium" {
-        manifest["allowed_origins"] = json!([format!("chrome-extension://{ext_id}/")]);
+        manifest["allowed_origins"] = json!(usagi::integration::chromium_allowed_origins(ext_id));
     } else {
         manifest["allowed_extensions"] = json!([ext_id]);
     }
@@ -904,11 +907,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chrome_manifest_pins_the_single_extension() {
+    fn chrome_manifest_pins_the_registered_and_store_extensions() {
         let spec = describe("chrome", "abc123").unwrap();
         assert_eq!(spec.caller, "chrome:abc123");
         let m = manifest_json(&spec, "abc123", r"C:\udm\udm-host.exe");
-        assert_eq!(m["allowed_origins"][0], "chrome-extension://abc123/");
+        let origins = m["allowed_origins"].as_array().unwrap();
+        assert_eq!(origins[0], "chrome-extension://abc123/");
+        assert_eq!(
+            origins.len(),
+            1 + usagi::integration::CHROMIUM_STORE_EXTENSION_IDS.len()
+        );
+        for store_id in usagi::integration::CHROMIUM_STORE_EXTENSION_IDS {
+            assert!(origins.contains(&json!(format!("chrome-extension://{store_id}/"))));
+        }
         assert_eq!(m["type"], "stdio");
     }
 
@@ -1018,12 +1029,51 @@ mod tests {
     }
 
     #[test]
-    fn family_manifests_pin_exactly_one_extension() {
-        let spec = family_describe("chromium", "abc123").unwrap();
-        let m = manifest_json_family(&spec, "abc123", r"C:\udm\udm-host.exe");
+    fn family_manifests_pin_the_registered_and_store_extensions() {
+        let spec = family_describe("chromium", "abcdefghijklmnopabcdefghijklmnop").unwrap();
+        let m = manifest_json_family(
+            &spec,
+            "abcdefghijklmnopabcdefghijklmnop",
+            r"C:\udm\udm-host.exe",
+        );
         let origins = m["allowed_origins"].as_array().unwrap();
-        assert_eq!(origins.len(), 1);
-        assert_eq!(origins[0], "chrome-extension://abc123/");
+        // The registered (sideload) id first, then every published
+        // store id: Chrome Web Store, then Edge Add-ons.
+        assert_eq!(
+            origins[0],
+            "chrome-extension://abcdefghijklmnopabcdefghijklmnop/"
+        );
+        assert_eq!(
+            origins.len(),
+            1 + usagi::integration::CHROMIUM_STORE_EXTENSION_IDS.len()
+        );
+        assert!(origins.contains(&json!(
+            "chrome-extension://alcngbbggbcbjkbhlmampinlcioihcmm/"
+        )));
+        assert!(origins.contains(&json!(
+            "chrome-extension://icddgiofbkoggmmpbjobhhlgkklhdneh/"
+        )));
+        // Registering a store id itself yields no duplicate entry.
+        let spec = family_describe("chromium", "alcngbbggbcbjkbhlmampinlcioihcmm").unwrap();
+        let m = manifest_json_family(
+            &spec,
+            "alcngbbggbcbjkbhlmampinlcioihcmm",
+            r"C:\udm\udm-host.exe",
+        );
+        let dup = m["allowed_origins"].as_array().unwrap();
+        assert_eq!(
+            dup.len(),
+            usagi::integration::CHROMIUM_STORE_EXTENSION_IDS.len()
+        );
+        assert_eq!(
+            dup.iter()
+                .filter(
+                    |o| o.as_str() == Some("chrome-extension://alcngbbggbcbjkbhlmampinlcioihcmm/")
+                )
+                .count(),
+            1
+        );
+        // Gecko still pins exactly the one registered extension.
         let spec = family_describe("gecko", "ext@example.com").unwrap();
         let m = manifest_json_family(&spec, "ext@example.com", r"C:\udm\udm-host.exe");
         let exts = m["allowed_extensions"].as_array().unwrap();

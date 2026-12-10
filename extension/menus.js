@@ -80,8 +80,10 @@
       api.contextMenus.onClicked &&
       typeof api.contextMenus.onClicked.addListener === "function"
     ) {
-      api.contextMenus.onClicked.addListener((info) => {
+      api.contextMenus.onClicked.addListener((info, tab) => {
         if (!info || !MENU_IDS.has(info.menuItemId)) return;
+        // A click from a private (incognito) tab is never sent to UDM.
+        if (tab && tab.incognito === true) return;
         const url = resolveUrl(info);
         if (!url) return;
         try {

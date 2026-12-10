@@ -1,7 +1,5 @@
 # Chính sách quyền riêng tư của tiện ích Universal Download Manager
 
-Bản dự thảo cho 0.6.2, soạn ngày 10-12-2026. Chỉ công bố sau khi kiểm tra các trường dữ liệu của bản hotfix cuối cùng, gồm Referer.
-
 [English](PRIVACY.en.md) | [Quyền riêng tư của ứng dụng máy tính](../PRIVACY.md)
 
 Chính sách này áp dụng cho tiện ích trình duyệt và việc chuyển giao sang UDM trên cùng máy Windows. Tiện ích không có đo lường từ xa, quảng cáo hay báo cáo sự cố từ xa. Nhà phát triển không nhận lịch sử tải xuống hoặc dữ liệu sử dụng tiện ích của bạn.

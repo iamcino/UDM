@@ -794,5 +794,16 @@ fn write_host_manifest_then_repoint_keeps_the_caller_list() {
     assert!(firefox_text.contains("udm-integration@cino.pw"));
     assert!(chrome_text.contains("allowed_origins"));
     assert!(chrome_text.contains("chrome-extension://abcdefghijklmnopabcdefghijklmnop/"));
+    // write_host_manifest writes the full chromium list: the registered
+    // id plus every published store id, deduplicated.
+    let chrome_json: serde_json::Value = serde_json::from_str(&chrome_text).unwrap();
+    let origins = chrome_json["allowed_origins"].as_array().unwrap();
+    assert_eq!(
+        *origins,
+        usagi::integration::chromium_allowed_origins("abcdefghijklmnopabcdefghijklmnop")
+            .iter()
+            .map(|o| serde_json::Value::String(o.clone()))
+            .collect::<Vec<_>>()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

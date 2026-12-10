@@ -179,6 +179,10 @@ def main(argv=None):
                 shutil.copyfile(ext_src / filename, dest / filename)
             for icon in (ext_src / "icons").glob("*.png"):
                 shutil.copyfile(icon, dest / "icons" / icon.name)
+            for locale_dir in (ext_src / "_locales").glob("*"):
+                if (locale_dir / "messages.json").is_file():
+                    (dest / "_locales" / locale_dir.name).mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(locale_dir / "messages.json", dest / "_locales" / locale_dir.name / "messages.json")
             manifest = "manifest.firefox.json" if browser == "firefox" else "manifest.json"
             shutil.copyfile(ext_src / manifest, dest / "manifest.json")
             write_zip(dest, dist / f"udm-extension-{browser}-{version}.zip")
