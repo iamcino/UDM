@@ -29,6 +29,13 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Khi xóa lượt tải, UDM nay hỏi xác nhận trong một thanh nổi bật có
   biểu tượng xóa màu đỏ, và khung chi tiết ở cuối cửa sổ chính gọn
   hơn, nhãn và giá trị thẳng hàng.
+- Tiện ích trình duyệt không còn chuyển sang UDM các lượt tải từ cửa
+  sổ riêng tư (ẩn danh); các lượt tải này vẫn do trình duyệt xử lý.
+- Tiện ích trình duyệt hiển thị tên và mô tả bằng tiếng Việt khi
+  trình duyệt dùng tiếng Việt, và nay có sẵn biểu tượng ở các kích
+  thước nhỏ mà trình duyệt dùng cho thanh công cụ.
+- Tiện ích cho Firefox nay cần Firefox 140 trở lên; khi cài, Firefox
+  liệt kê các loại dữ liệu mà tiện ích gửi đến UDM trên máy của bạn.
 
 ## 0.6.1
 

@@ -27,6 +27,14 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - Removing downloads now asks for confirmation in a clearly marked
   bar with a red delete icon, and the details panel at the bottom of
   the main window is more compact, with labels and values aligned.
+- The browser extension no longer sends downloads from private
+  (incognito) windows to UDM; those downloads stay in the browser.
+- The browser extension shows its name and description in Vietnamese
+  when the browser uses Vietnamese, and it now ships icons in the
+  small sizes browsers use for the toolbar.
+- The Firefox extension now needs Firefox 140 or later; when you
+  install it, Firefox lists the kinds of data the extension sends to
+  UDM on your computer.
 
 ## 0.6.1
 

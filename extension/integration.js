@@ -80,6 +80,8 @@ function newTransactionId() {
 function isEligible(item, settings) {
   if (!settings || settings.enabled === false) return false;
   if (!item || typeof item.url !== "string") return false;
+  // Private (incognito) downloads are never captured or handed off.
+  if (item.incognito === true) return false;
   let url;
   try {
     url = new URL(item.url);

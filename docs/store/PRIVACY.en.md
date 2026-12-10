@@ -1,7 +1,5 @@
 # Universal Download Manager extension privacy policy
 
-Submission draft for 0.6.2, prepared 2026-12-10. Publish after final hotfix fields, including Referer, have been verified.
-
 [Tiếng Việt](PRIVACY.vi.md) | [Desktop application privacy](../PRIVACY.md)
 
 This policy covers the browser extension and its handoff to UDM on the same Windows computer. The extension has no telemetry, advertising or remote crash reporting. The developer does not receive your download history or extension usage data.

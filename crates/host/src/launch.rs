@@ -441,6 +441,32 @@ mod tests {
     }
 
     #[test]
+    fn store_ids_launch_beside_the_registered_sideload_id() {
+        // A family manifest written for the sideload id lists the
+        // published store origins too: launches claiming the sideload
+        // id OR either store id validate, an unrelated id does not.
+        let dir = tempfile::tempdir().unwrap();
+        write_family_manifest(dir.path(), "chromium", "abcdefghijklmnopabcdefghijklmnop");
+        assert_eq!(
+            registered_caller(
+                dir.path(),
+                &inv("chrome", "abcdefghijklmnopabcdefghijklmnop")
+            ),
+            Some("chromium:abcdefghijklmnopabcdefghijklmnop".to_string())
+        );
+        for store_id in usagi::integration::CHROMIUM_STORE_EXTENSION_IDS {
+            assert_eq!(
+                registered_caller(dir.path(), &inv("chrome", store_id)),
+                Some(format!("chromium:{store_id}"))
+            );
+        }
+        assert_eq!(
+            registered_caller(dir.path(), &inv("chrome", "zzz999")),
+            None
+        );
+    }
+
+    #[test]
     fn gecko_family_manifest_wins_over_legacy_brand_file() {
         // Both files present: the family file is authoritative, and a
         // legacy-only resolution keeps the brand caller token.

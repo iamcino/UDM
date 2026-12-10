@@ -1,0 +1,10 @@
+{
+  "appDesc": {
+    "description": "Extension short description",
+    "message": "Chuyển tải xuống từ trình duyệt sang UDM trên máy."
+  },
+  "appName": {
+    "description": "Extension name",
+    "message": "Universal Download Manager"
+  }
+}

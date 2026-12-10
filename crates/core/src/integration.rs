@@ -1326,6 +1326,29 @@ pub fn generate_pairing_secret() -> String {
 pub const DATA_DIR_NAME: &str = "integration";
 pub const LEGACY_DATA_DIR_NAME: &str = "handoff";
 
+/// Published Chromium store extension IDs entitled to launch the host
+/// beside the registered (sideload/dev) id: the Chrome Web Store item
+/// first, then the Edge Add-ons item.
+pub const CHROMIUM_STORE_EXTENSION_IDS: &[&str] = &[
+    "alcngbbggbcbjkbhlmampinlcioihcmm", // Chrome Web Store
+    "icddgiofbkoggmmpbjobhhlgkklhdneh", // Edge Add-ons
+];
+
+/// The Chromium `allowed_origins` list for one registration: the
+/// registered (sideload/dev) id first, then every store id, deduplicated,
+/// each formatted `chrome-extension://<id>/`. Registering a store id
+/// itself therefore yields no duplicate entry.
+pub fn chromium_allowed_origins(ext_id: &str) -> Vec<String> {
+    let mut origins = vec![format!("chrome-extension://{ext_id}/")];
+    for store_id in CHROMIUM_STORE_EXTENSION_IDS {
+        let origin = format!("chrome-extension://{store_id}/");
+        if !origins.contains(&origin) {
+            origins.push(origin);
+        }
+    }
+    origins
+}
+
 /// Resolve the data directory: the renamed directory when it exists,
 /// else the legacy directory when only it exists (the read fallback
 /// for the run in which the rename could not happen), else the new
@@ -1474,7 +1497,7 @@ pub fn write_host_manifest(
         "type": "stdio",
     });
     if browser == "chrome" {
-        value["allowed_origins"] = serde_json::json!([format!("chrome-extension://{ext_id}/")]);
+        value["allowed_origins"] = serde_json::json!(chromium_allowed_origins(ext_id));
     } else {
         value["allowed_extensions"] = serde_json::json!([ext_id]);
     }
