@@ -54,8 +54,8 @@ alone does not prove that file content was synchronized first.
 
 UDM's prepare/commit/abort/query semantics are its own local protocol on top
 of these transports. Read [the extension guide](../extension/README.md),
-[`handoff.rs`](../crates/core/src/handoff.rs),
-[`handoff_pipe.rs`](../crates/core/src/handoff_pipe.rs) and
+[`integration.rs`](../crates/core/src/integration.rs),
+[`integration_pipe.rs`](../crates/core/src/integration_pipe.rs) and
 [`crates/host/src/`](../crates/host/src/). Browser Native Messaging does not
 itself provide durable download ownership transfer.
 
@@ -118,7 +118,7 @@ behaviour. See [Privacy](PRIVACY.md) for precise claims and runtime inspection.
 
 ## Documentation path
 
-Start with the [README](../README.md) or its [Vietnamese companion](../README.vi.md).
+Start with the [Vietnamese README](../README.md), the [English README](../README.en.md), or the [docs index](README.md).
 Use [Operations](OPERATIONS.md) for day-to-day work and
 [the extension guide](../extension/README.md) for browser setup. For changes,
 read [Architecture](ARCHITECTURE.md), [Engine](ENGINE.md), [Design](DESIGN.md)

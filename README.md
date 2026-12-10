@@ -2,347 +2,177 @@
 
 <img src="crates/gui/assets/icon-256.png" width="96" alt="UDM">
 
-# Universal Download Manager
+# Universal Download Manager (UDM)
 
-**Keep your downloads moving, with a native Windows 11 app that puts you in control.**<br>
-UDM splits large files into concurrent transfers, keeps recoverable progress on disk, and brings your downloads together in one quiet interface. No account, no telemetry, no administrator rights.
+**Trình quản lý tải xuống gọn nhẹ cho Windows 11, đưa quyền kiểm soát về tay bạn.**<br>
+Chia nhỏ tệp thành nhiều luồng tải song song, lưu tiến trình bền vững trên đĩa, không tài khoản, không đo lường từ xa.
 
-**English** · [Tiếng Việt](README.vi.md)
+**Tiếng Việt** · [English](README.en.md)
 
 [![GitHub release](https://img.shields.io/github/v/release/iamcino/udm?label=GitHub&logo=github&color=0a7aff)](https://github.com/iamcino/udm/releases)
 [![GitLab release](https://img.shields.io/gitlab/v/release/cino-group/udm?label=GitLab&logo=gitlab&color=fc6d26)](https://gitlab.com/cino-group/udm/-/releases)
+[![CI](https://github.com/iamcino/udm/actions/workflows/ci.yml/badge.svg)](https://github.com/iamcino/udm/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0a7aff)
-![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](LICENSE)
 
-### ⬇ Download the installer: [from GitHub](https://github.com/iamcino/udm/releases/latest) · [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe)
-
-Releases: [GitHub](https://github.com/iamcino/udm/releases) · [GitLab](https://gitlab.com/cino-group/udm/-/releases) · [What's new](CHANGELOG.md) · [Report a bug](https://github.com/iamcino/udm/issues)
+[Tải bản phát hành (GitHub)](https://github.com/iamcino/udm/releases/latest) · [Tải bản phát hành (GitLab)](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) · [Nhật ký thay đổi](CHANGELOG.vi.md) · [Mục lục tài liệu](docs/README.md) · [Báo lỗi](https://github.com/iamcino/udm/issues)
 
 </div>
 
+## UDM là gì?
+
+Universal Download Manager (UDM) là trình quản lý tải xuống mã nguồn mở viết bằng Rust và giao diện [Slint](https://slint.dev), dành riêng cho **Windows 11 x64**.
+
+- **Tải nhiều luồng song song** qua HTTP/1.1, HTTP/2 và HTTP/3 (QUIC).
+- **Tạm dừng và tiếp tục an toàn**: lưu tiến trình thành tệp `<tên-tệp>.udm.part` và chỉ dùng lại dữ liệu cũ khi máy chủ xác nhận đúng cùng tệp.
+- **Kiểm tra toàn vẹn**: hỗ trợ xác minh mã băm SHA-256, SHA-512, SHA-1, MD5 và BLAKE3 trước khi hoàn tất.
+- **Tiếp nhận từ trình duyệt**: tích hợp với nhóm trình duyệt Chromium và Gecko thông qua `UDM-host.exe` trên máy.
+- **Riêng tư, xử lý cục bộ**: không có tài khoản, không quảng cáo, không gửi dữ liệu đo lường hay lịch sử tải xuống ra ngoài.
+
+## Cài đặt
+
+### 1. Ứng dụng máy tính (Windows 11 x64)
+
+- **Bản cài đặt (`UDM-<phiên-bản>-setup.exe`)**: tải từ [GitHub Releases](https://github.com/iamcino/udm/releases/latest) hoặc [GitLab Releases](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe). Mặc định cài cho mọi người dùng vào `%PROGRAMFILES%\UDM` (hỏi quyền quản trị một lần khi cài/gỡ); chạy kèm `/PERUSER` để cài riêng cho tài khoản hiện tại vào `%LOCALAPPDATA%\Programs\UDM` mà không cần quyền quản trị.
+- **Bản portable (`UDM-<phiên-bản>-portable.zip`)**: giải nén vào thư mục có quyền ghi và chạy `UDM.exe`. Dữ liệu ứng dụng nằm trong thư mục `data\` cạnh tệp thực thi.
+
+> **Lưu ý SmartScreen:** Bản phát hành được ký bằng chứng chỉ tự phát hành của dự án, nên Windows có thể hiện cảnh báo "Windows protected your PC" ở lần chạy đầu. Chọn **More info > Run anyway** và đối chiếu chữ ký/SHA-256 theo mục [Xác minh bản phát hành](#xác-minh-bản-phát-hành-tự-ký).
+
+### 2. Tiện ích trình duyệt
+
+Các gói phát hành trên cửa hàng tiện ích đang trong quá trình xét duyệt cùng bản 0.6.2. Khi cửa hàng đã duyệt, bạn cài trực tiếp từ trang cửa hàng tương ứng; trong thời gian chờ duyệt, bạn có thể cài thủ công từ gói đính kèm:
+
+- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): cài từ Chrome Web Store (khi đã mở công khai), hoặc giải nén `udm-extension-chrome-<phiên-bản>.zip` (hoặc dùng thư mục `extension\chrome`), mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked** và chọn thư mục tiện ích.
+- **Edge Add-ons** (Microsoft Edge): cài từ Edge Add-ons (khi đã mở công khai), hoặc dùng quy trình **Load unpacked** tương tự trên `edge://extensions`.
+- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): cài từ Firefox Add-ons (khi đã mở công khai), hoặc mở `about:debugging` > **This Firefox** > **Load Temporary Add-on** và chọn tệp `udm-extension-firefox-<phiên-bản>.zip` trong thư mục `extension` (bản nạp tạm sẽ mất khi khởi động lại trình duyệt).
+
+## Tải thử lần đầu
+
+1. Mở **UDM**, dán một liên kết HTTP hoặc HTTPS trực tiếp vào ô nhập ở thanh công cụ rồi nhấn **Enter** (hoặc bấm **Add**). Muốn nhập nhiều liên kết, chọn thư mục đích hoặc nhập mã checksum, bấm **Add Download**.
+2. Theo dõi tiến độ, tốc độ, trạng thái và giao thức trong danh sách. Bấm chọn một dòng để xem chi tiết của lượt tải đó; nhấp đúp vào lượt tải đã xong để mở tệp. Dùng các nút trên dòng hoặc thanh công cụ để tạm dừng, tiếp tục, hủy hoặc mở tệp/thư mục.
+3. Khi đóng cửa sổ chính (mặc định **Close window to the tray** đang bật), UDM thu nhỏ xuống khay hệ thống để tải tiếp:
+   - **Bấm chuột trái** vào biểu tượng khay: mở và đưa cửa sổ chính lên trước.
+   - **Bấm chuột phải** vào biểu tượng khay: bật hoặc tắt popup khay (bấm chuột phải lần nữa sẽ ẩn popup). Trong popup có các nút trên dòng (**Resume**/**Retry**, **Pause**, **Cancel**, **Open File**, **Open Folder**, **Copy URL**, **Copy Destination**), nút **Open UDM** (**Mở UDM**), **Hide** (**Ẩn**), **Update**, **Settings** và **Quit**.
+
+## Tích hợp trình duyệt
+
+1. Cài tiện ích trình duyệt ở bước trên.
+2. Trong UDM, mở **Settings > BROWSER INTEGRATION**:
+   - **Nhóm Chromium** (Chrome, Edge, Vivaldi, Opera, Brave): mở trang Options của tiện ích, sao chép Extension ID, dán vào dòng Chromium rồi bật công tắc.
+   - **Nhóm Gecko** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): dùng sẵn ID cố định `udm-integration@cino.pw`, chỉ cần bật công tắc (không cần nhập ID).
+3. Công tắc đăng ký `UDM-host.exe` ngay lập tức ở cả phạm vi **per-user / portable** (ghi khóa HKCU) và **all-users** (hỏi quyền quản trị để ghi khóa HKLM). Khi dời thư mục portable, lần khởi động sau UDM tự sửa lại đường dẫn host.
+
+## Tham quan Settings
+
+Mở **Settings** (thanh bên trái hoặc biểu tượng bánh răng trong popup khay) để điều chỉnh:
+
+- **Appearance**: chọn chế độ **Dark** / Light, bật **Follow Windows** để tự theo giao diện Windows, chọn màu nhấn và ngôn ngữ (tiếng Việt / English). Áp dụng ngay lập tức.
+- **WINDOW**: **Close window to the tray**, **Minimize window to the tray**, **Start minimized in the tray**, **Start with Windows** (chỉ ghi một khóa trong `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), và **Open file when a download completes**.
+- **QUEUE**: **Parallel tasks** (số lượt tải chạy đồng thời) và **Connections per task** (số luồng mỗi lượt tải).
+- **DESTINATION** & **CATEGORIES**: thư mục tải mặc định và tùy chọn **Sort downloads into category subfolders** cùng trình chỉnh sửa quy tắc đuôi tệp.
+- **TRANSPORT**: chính sách **Auto - use Alt-Svc advertisements**, **Prefer HTTP/3**, **HTTP/3 only**, **Never HTTP/3**, bật/tắt **Enable QUIC / HTTP3** và **Use the system proxy for HTTP/1.1-2**.
+- **INTEGRITY**: **Verify checksums before renaming .part files** và cách xử lý khi trùng tệp (**Rename to a unique name**, **Overwrite**, **Refuse to start**).
+- **IDENTITY & LOGGING**: tùy chỉnh **User-Agent header** và **Local log level**.
+- **UPDATES**: **Enable update checks** (kiểm tra lúc khởi động và mỗi 6 giờ), nút **Check for Updates** và **Apply Update**.
+- **CLIPBOARD & DROP**: **Watch the clipboard for download URLs** (mặc định tắt; chỉ đọc văn bản để tìm URL HTTP/HTTPS) và nút **Open Drop Target**.
+- **BROWSER INTEGRATION**: công tắc kết nối nhóm Chromium và Gecko.
+- **Lưu thay đổi**: các mục **WINDOW**, **QUEUE**, **DESTINATION**, **TRANSPORT**, **INTEGRITY** và **IDENTITY & LOGGING** chỉ áp dụng khi bấm **Save**; **Appearance**, **UPDATES**, **CLIPBOARD & DROP** và các công tắc **BROWSER INTEGRATION** áp dụng ngay.
+
+## Ảnh chụp màn hình
+
+Bộ ảnh chụp giao diện hiện có trong `docs/screenshots/` (được chụp từ bản phát hành 0.6.1 ở cả hai giao diện Dark và Light; bộ ảnh làm mới cho 0.6.2 sẽ đi kèm chuỗi phát hành):
+
+| Giao diện Dark | Giao diện Light |
+|---|---|
+| ![Cửa sổ chính, giao diện Dark](docs/screenshots/main-dark.png) | ![Cửa sổ chính, giao diện Light](docs/screenshots/main-light.png) |
+| ![Tiến độ tải, giao diện Dark](docs/screenshots/progress-dark.png) | ![Tiến độ tải, giao diện Light](docs/screenshots/progress-light.png) |
+| ![Hộp thoại tải xuống, giao diện Dark](docs/screenshots/dialog-dark.png) | ![Hộp thoại tải xuống, giao diện Light](docs/screenshots/dialog-light.png) |
+| ![Popup khay hệ thống, giao diện Dark](docs/screenshots/tray-dark.png) | ![Popup khay hệ thống, giao diện Light](docs/screenshots/tray-light.png) |
+
+## Cập nhật và xác minh bản phát hành
+
+### Cơ chế tự kiểm tra cập nhật
+
+UDM kiểm tra tệp `version.json` trên cả **GitHub** và **GitLab** lúc khởi động và mỗi 6 giờ (khi **Enable update checks** đang bật), rồi lấy phiên bản mới nhất đạt chuẩn trong hai nguồn. Người dùng luôn chủ động bấm **Apply Update** (hoặc nút **Update** sáng lên trong popup khay khi có bản mới):
+
+- Tải gói portable `.zip` và tệp `.sha256` đi kèm.
+- Đối chiếu mã SHA-256 trước khi giải nén.
+- Xác minh chữ ký **Authenticode** (`WinVerifyTrust`), mã khóa công khai (SPKI pin) và dấu thời gian RFC 3161 trên mọi tệp thực thi trước khi thay thế.
+
+### Xác minh bản phát hành tự ký
+
+- **Chứng chỉ ký mã**: đối chiếu PowerShell `(Get-AuthenticodeSignature .\UDM.exe).SignerCertificate.Thumbprint` phải khớp `9FEE47A048EB37ABD97751E89DD750F75A38C5D4` (chứng chỉ tại [docs/signing/UDM-codesign.cer](docs/signing/UDM-codesign.cer)).
+- **Danh sách mã băm có chữ ký Sigstore**: kiểm tra `SHA256SUMS.txt` bằng `cosign verify-blob` với tệp `SHA256SUMS.txt.sigstore.json` đính kèm mỗi bản phát hành.
+- **Báo cáo quét VirusTotal**: mỗi bản phát hành đính kèm tệp `virustotal-<tag>.json` (ví dụ `virustotal-v0.6.1.json`) chứa kết quả và liên kết quét VirusTotal của bộ cài.
+
+## Quyền riêng tư
+
+Mọi hoạt động quản lý hàng đợi, lưu lịch sử (`udm.redb`), nhật ký (`logs\udm.log`) và chuyển giao từ trình duyệt qua Native Messaging (`UDM-host.exe`) diễn ra hoàn toàn cục bộ trên máy Windows của bạn. UDM không thu thập dữ liệu phân tích, không quảng cáo và không gửi báo cáo sự cố từ xa.
+
+- Chính sách quyền riêng tư của ứng dụng máy tính: [docs/PRIVACY.md](docs/PRIVACY.md).
+- Chính sách quyền riêng tư của tiện ích trình duyệt (phù hợp chuẩn nộp cửa hàng): [docs/store/PRIVACY.vi.md](docs/store/PRIVACY.vi.md) · [English](docs/store/PRIVACY.en.md).
+
+## Hỏi đáp và khắc phục sự cố
+
+- **Một số trang web báo lỗi tải xuống dù trình duyệt tải bình thường?**
+  Phiên bản 0.6.2 khắc phục hai nguyên nhân hay gặp: (1) khi đã có tệp tạm `.udm.part` của lượt tải khác cùng tên trong thư mục đích, UDM nhận diện đường dẫn đang bị chiếm để không ghi đè chéo dữ liệu tạm; (2) khi trình duyệt chuyển giao lượt tải, tiện ích chuyển tiếp địa chỉ trang giới thiệu (`Referer`) nếu trình duyệt cung cấp để máy chủ không từ chối yêu cầu thăm dò và tải phân đoạn. Lưu ý bản hiện tại chưa chuyển cookie hay tiêu đề `Authorization`, nên liên kết cần phiên đăng nhập riêng vẫn cần tải trực tiếp trong trình duyệt.
+- **Mạng công ty bắt buộc dùng HTTP proxy và lượt tải không chạy?**
+  Vào **Settings > TRANSPORT**, bật **Use the system proxy for HTTP/1.1-2** và đặt chính sách thành **Never HTTP/3** (vì QUIC chạy qua UDP nên không đi qua HTTP proxy hệ thống).
+- **Zen Browser không kết nối được tiện ích?**
+  Zen Browser 1.21.15b trở lên có lỗi hồi quy Native Messaging ở phía Zen (Zen issue #15432) khiến bước ghép nối có thể thất bại dù UDM đã đăng ký đúng; đây là lỗi của Zen, không phải lỗi đăng ký của UDM. Khi phát hiện trường hợp này, UDM hiển thị thông báo ngay trong **Settings > BROWSER INTEGRATION**.
+- **Chạy `UDM-cli` báo không mở được cơ sở dữ liệu?**
+  Ứng dụng giao diện và `UDM-cli` không mở cùng lúc một tệp `udm.redb`. Hãy thoát UDM bằng nút **Quit** trong popup khay rồi mới chạy CLI.
+- **Xem thêm**: [Hướng dẫn vận hành và xử lý sự cố](docs/OPERATIONS.md) · [Tài liệu tiện ích trình duyệt](extension/README.md).
+
+Lộ trình: phiên bản 0.7.0 dự kiến bổ sung khả năng bắt luồng media từ trình duyệt (chưa có trong 0.6.x).
+
 ---
 
-## Up and running in a minute
+## Dành cho nhà phát triển
 
-1. **Download** `UDM-<version>-setup.exe` [from GitHub](https://github.com/iamcino/udm/releases/latest) or [from GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) and run it. By default it installs for all users on the machine, so Windows asks for administrator approval once; run it with `/PERUSER` to install for your own account only, with no administrator prompt. The 0.5.0 installer is `UDM-0.5.0-setup.exe`.
-2. **Paste a link.** Copy a direct HTTP or HTTPS file link, paste it into the toolbar and press Enter.
-3. **Watch it go.** The list shows progress, speed, state and the protocol in use. Pause, resume, or open the finished file from its row.
+### Biên dịch và kiểm thử
 
-That's it. Closing the window keeps UDM running in the notification area
-(bottom right of the taskbar) so downloads carry on. Either click on the
-tray icon opens a small popover; use **Quit** there to exit. If Windows
-shows a warning, see [Windows warnings](#windows-and-antivirus-warnings).
-
-> Prefer not to install? Unzip `UDM-<version>-portable.zip` (0.5.0:
-> `UDM-0.5.0-portable.zip`) into any folder you can write to and run
-> `UDM.exe`. This release's zip still stores the programs under lowercase
-> names (`udm.exe` and the matching CLI and host); the app renames them to
-> caps on first start. Its data stays next to the program. An existing 0.4.0
-> install is renamed the same way, and its downloads and settings carry over.
-
-## Why UDM
-
-| | |
-|---|---|
-| 🚀 **Concurrent transfers** | Large files are fetched as several byte ranges at once, over HTTP/1.1, HTTP/2 or HTTP/3 (QUIC). A separate limit sets how many downloads run together. |
-| ↩️ **Careful resume** | Checkpoints are synced to disk and every resume checks it is still the same file, so partial data is reused only when it is safe and versions are never mixed. |
-| ✅ **Checksums** | Give the publisher's SHA-256, SHA-512, SHA-1, MD5 or BLAKE3 and UDM checks the file before calling it complete. |
-| 🗂️ **Files kept in order** | Optional category routing puts downloads into subfolders by file type. Off by default. |
-| 🌐 **Browser handoff** | A Chrome or Firefox extension hands downloads to the running app through a local native messaging host. You opt in. |
-| 🔒 **Private and per-user** | No analytics, ads or crash reporting. Update checks are on by default and run at startup and every 6 hours; applying an update is always your explicit Apply. No services and no administrator rights; settings and history stay in your user folder. |
-| 🪶 **Light and native** | One Rust app with a [Slint](https://slint.dev) interface, plus a command-line tool on the same engine. |
-
-## Screenshots
-
-The main window in dark and light themes:
-
-![Main window, dark theme](docs/screenshots/main-dark.png)
-
-![Main window, light theme](docs/screenshots/main-light.png)
-
-The full set - the Add Download dialog, the tray popup with an active
-download and the tray popup with a paused download, each in both
-themes - lives in [docs/screenshots](docs/screenshots/).
-
-## Features
-
-### Usagi: the download engine
-
-- **Segmented downloads** over HTTP/1.1, HTTP/2 and HTTP/3. UDM uses HTTP/3 when
-  the server offers it and falls back when your transport policy allows.
-- **Durable progress.** Checkpoints are synced before they count, and partial
-  files sit next to the destination as `<filename>.udm.part`.
-- **Representation checks.** Strong validators decide whether saved bytes may be
-  reused; if the server cannot prove the file is unchanged, the download starts
-  over instead of producing a corrupt file.
-- **Checksums** are verified before a download is marked complete.
-
-### App
-
-- English or Vietnamese, Dark, Light or Auto (follows Windows) themes, and a
-  choice of accent colours.
-- **Tray popover.** Either mouse button on the tray icon opens a summary of
-  the active downloads, with pause, resume and open-folder on each row, plus
-  **Open UDM** and **Quit**. There is no separate native tray menu.
-- **Add Download** for several links at once, a destination, a checksum,
-  duplicate review before anything starts, and a batch builder for numbered
-  file patterns. **Later** adds the download paused.
-- **Menu bar** (Downloads, Tasks, View, Help) with shortcuts, including
-  Ctrl+F to find. Column layout is remembered. A detail window opens for any
-  download in the list.
-- **Categories.** Optional routing into folders by file type, an editor for
-  names, folders and types, and a remembered folder per category.
-- **Clipboard watching**, off by default. When it is on, copying one link
-  opens the review draft and copying several opens the batch preview.
-  Nothing starts until you press Start.
-- **Start with Windows**, start minimized and minimize to tray are separate
-  settings, all off by default. Start with Windows writes only UDM's entry in
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and removes it when you
-  turn it off.
-- **Update checks** at startup and every 6 hours while UDM runs (on by
-  default), with an upward-arrow badge on the tray icon when an update is
-  offered. Applying an update is always your explicit Apply; turn checks off
-  in Settings.
-
-### Browser handoff
-
-The installer and the portable zip include `UDM-host.exe` beside the app,
-and the extension itself in the `extension` folder (one subfolder per
-browser, plus the Firefox build as an installable zip file); each
-release also attaches the extension on its own as
-`udm-extension-chrome-<version>.zip` and `udm-extension-firefox-<version>.zip`.
-Turn a browser on in **Settings → Browser**:
-
-- **Firefox**: open `about:debugging`, choose **This Firefox**, click
-  **Load Temporary Add-on** and select the bundled zip file
-  `udm-extension-firefox-<version>.zip` in the `extension` folder,
-  then flip the Firefox toggle. (Firefox installs the file, not the
-  `extension\firefox` folder.) No ID to copy - Firefox uses a fixed
-  extension ID. A temporary add-on does not survive a browser restart.
-- **Chrome**: open `chrome://extensions`, turn on **Developer mode**,
-  click **Load unpacked** and select the `extension\chrome` folder. Then
-  open the extension's options page and copy the extension ID it shows,
-  paste it into the Chrome row in Settings, then flip the toggle.
-
-The toggle registers the native messaging host immediately; there is no
-Save step, and moving the app folder is repaired automatically the next
-time UDM starts. Each row shows **last connected** once that browser has
-handed off a download. Turn the toggle off and the browser keeps its own
-downloads again. Handoff uses durable prepare/commit records, and anything
-that could not be matched to a task shows as a read-only **Needs recovery**
-row in the **All** view.
-
-While capture is on, the extension can hide the browser's own download
-shelf, offer right-click capture for a link, the page, or an image, and
-show a toolbar badge when something needs attention. The popup's **Clear**
-drops stale attention entries. It does not grab media streams. Media
-grabbing is not part of 0.5.0 (planned for 0.6.0).
-
-## Quick tips
-
-| To… | Do this |
-|---|---|
-| Add many links at once | **Add Download**, one link per line |
-| Check a file against the publisher's hash | **Add Download** › checksum, or `UDM-cli get <url> --hash sha256:<digest>` |
-| Sort downloads into folders | Turn on category routing in settings |
-| Use a network that forces an HTTP proxy | Set the transport to **Never HTTP/3** (QUIC uses UDP and skips system proxies) |
-| Reopen the window | Click the tray icon, then **Open UDM** |
-| Quit for real | Tray popover › **Quit** |
-
-## Where your files go
-
-| Mode | Application data |
-|---|---|
-| Installed, or a bare executable | `%LOCALAPPDATA%\UDM` |
-| Portable (`UDM.portable` beside the executable, or `UDM_PORTABLE=1`) | `data\` beside the executable |
-| Explicit override | The directory set by `UDM_DATA_DIR` |
-
-Downloads go to the configured download folder, normally your Windows Downloads
-folder. Portable mode moves the application data, **not** your downloads.
-Both `UDM.portable` and the older lowercase `udm.portable` marker are accepted.
-The database is `udm.redb` at schema 5; the log is `logs\udm.log`; browser
-handoff keeps extra files under `handoff\`. The first start of 0.5.0 moves
-an older `udm` or `quget` data folder to `UDM` and opens the store at schema
-5. Downloads and settings carry over. UDM 0.4.0 cannot open a schema 5
-store, so keep a copy of that folder if you might go back. Older environment
-names still work. See [operations and backups](docs/OPERATIONS.md) before
-moving data.
-
-## Command line
-
-`UDM-cli` runs the same Usagi engine without the interface:
+Công cụ yêu cầu: Rust **1.99.1** (được ghim trong `rust-toolchain.toml`, MSRV 1.92), bộ build MSVC trên Windows (hoặc MinGW-w64 khi cross-compile từ Linux), NSIS 3 nếu đóng gói bộ cài, và Node.js cho kiểm thử tiện ích.
 
 ```powershell
-UDM-cli get https://example.com/file.iso --segments 8
-UDM-cli probe https://example.com/file.iso
-UDM-cli import urls.txt
-UDM-cli list
-UDM-cli settings --list
-UDM-cli settings segments_per_task=12
-UDM-cli doctor
-UDM-cli queue create Work --cap 2
-UDM-cli queue list
-UDM-cli queue start Work
-UDM-cli queue stop Work
+# Biên dịch ứng dụng, CLI và native host
+cargo build --release --locked -p udm-gui -p udm-cli -p udm-host
+
+# Đóng gói bản Windows (dùng mã Slint đã sinh sẵn nếu không compile Slint)
+python .\packaging\windows\build.py -NoSlintCompile
+
+# Bộ kiểm thử chuẩn của repo
+cargo test -p usagi --locked
+cargo test --workspace --locked --no-default-features
+cargo check --workspace --all-targets --locked --no-default-features
+cargo check -p udm-gui --locked --features slint-compile
+node extension/tests/handoff.test.js
 ```
 
-Run `UDM-cli --help` for commands and `UDM-cli <command> --help` for options.
-`queue` also has `add` (a paused URL) and `reorder`. The first `queue create`
-turns managed queues on and creates a queue named Main; tasks already in the
-list stay where they are. These commands change the queue only. They do not
-transfer files and they do not steer a running UDM window. `UDM-cli watch`
-performs the transfers. The window has no queue, schedule or speed-limit
-screen in 0.5.0 (those menu items stay disabled).
+Xem chi tiết tại [Hướng dẫn biên dịch](docs/BUILD.md).
 
-The app and the CLI cannot open the same database at once, so exit UDM from
-the tray before using the CLI on its data.
+### Kiến trúc và tài liệu kỹ thuật
 
-## System requirements
-
-- **Windows 11 x64.**
-- **One administrator approval, for the default install only.** By default
-  the installer installs for all users, under `%PROGRAMFILES%\UDM`. Run it
-  with `/PERUSER` to install per-user under `%LOCALAPPDATA%\Programs\UDM`
-  with no administrator rights; the app itself never needs administrator
-  rights to run.
-
-## Updates
-
-UDM checks for updates automatically: once at startup and every 6 hours while
-it runs, as well as when you press **Check for Updates**. Checks are on by
-default. A check reads `version.json` from
-[GitHub](https://github.com/iamcino/udm/releases) and
-[GitLab](https://gitlab.com/cino-group/udm/-/releases) at the same time and
-takes the newest acceptable `latestWinVersion`. The request's User-Agent is
-`UDM/<version>` and it carries nothing else. If a newer build is published,
-Apply downloads the portable zip and its `.sha256` file, checks the hash,
-and accepts the programs only when their signatures match the compiled pin.
-**Applying an update is always your explicit Apply** - nothing is installed
-until you press it, and your settings, history and downloads are kept.
-
-Turn checks off with **Settings › Enable update checks**, or
-`UDM-cli update checks off`. Turning checks off stops new checks from starting;
-a check already running finishes. No new check opens an update socket while
-checks are off. You can still install a new version over the old one yourself
-from the release pages. `UDM-cli update pin` only prints the compiled
-code-signing pin and uses no network. Every release also carries a
-`virustotal-<tag>.json` report (for example `virustotal-v0.1.0.json`) linking to
-the VirusTotal scan of the published installer.
-
-## FAQ
-
-**Does UDM collect any data?**
-No. There are no analytics, ads or remote crash reports. UDM contacts the
-servers of the downloads you create and, for update checks, the two release
-hosts (`version.json` only - see [Updates](#updates)). Logs and download
-URLs stay on your machine but can contain sensitive information, so review them
-before sharing. See the [privacy policy](docs/PRIVACY.md).
-
-**Is it a torrent client or a video grabber?**
-No. UDM downloads files from HTTP and HTTPS links. Browser handoff passes a
-download URL to UDM; it does not copy your signed-in browser session.
-
-**Why does a download sometimes restart from zero?**
-UDM only reuses saved bytes when the server proves the file has not changed.
-Weak ETags or a Last-Modified date alone are not enough.
-
-**How do I uninstall it?**
-Turn off **Start with Windows** and unregister any browser host you enabled,
-exit UDM from the tray, then use **Settings › Apps › UDM › Uninstall**. The
-uninstaller keeps your application data and downloads. A portable copy can simply
-be deleted after the same steps. See [removal](docs/OPERATIONS.md#removing-udm).
-
-## Troubleshooting
-
-### Windows and antivirus warnings
-
-UDM releases are digitally signed, but with the project's own certificate rather
-than a commercial one, so Windows may show "Windows protected your PC" or
-"Unknown publisher" the first time. Click **More info › Run anyway**. To be sure
-your download is genuine:
-
-- **Download only** from the official release pages on [GitHub](https://github.com/iamcino/udm/releases) or [GitLab](https://gitlab.com/cino-group/udm/-/releases).
-- **Check the signature:** open PowerShell in the file's folder and run
-  `(Get-AuthenticodeSignature .\UDM.exe).SignerCertificate.Thumbprint`.
-  It must print `9FEE47A048EB37ABD97751E89DD750F75A38C5D4`
-  (the certificate is [docs/signing/UDM-codesign.cer](docs/signing/UDM-codesign.cer)).
-- **Check the hash** against `SHA256SUMS.txt` from the same release.
-- **Check the checksum list itself:** `SHA256SUMS.txt` is signed with Sigstore
-  (keyless - the signing identity is the release job, and the signature is in the
-  public Rekor transparency log). With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
-  installed, run in the download folder:
-
-  ```powershell
-  # GitLab download
-  cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json --certificate-oidc-issuer https://gitlab.com --certificate-identity-regexp '^https://gitlab.com/cino-group/udm//' SHA256SUMS.txt
-  # GitHub download
-  cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/iamcino/udm/.github/workflows/release.yml@' SHA256SUMS.txt
-  ```
-
-  `Verified OK` means the checksum list came from the project's release job and
-  was not altered after signing. The in-app updater additionally pins the code
-  signing certificate, so updates are checked even without this manual step.
-
-### More help
-
-[Operations](docs/OPERATIONS.md) covers backups, recovery after a crash or an
-interrupted download, browser recovery and common problems.
-
-## Known limits
-
-- The window does not manage queues, schedules or speed limits in 0.5.0.
-  Those menu items stay disabled. Named queues are a command-line feature
-  (see above). The engine can enforce a stored byte budget for the whole
-  app, a queue, or one download; with no budget stored, transfers run as
-  they did without a limiter. There is no command or setting that writes
-  that budget yet. Queue start/stop schedules and automatic retry of a
-  failed queue member exist as engine modules only: nothing in 0.5.0 saves
-  a schedule or asks the running download loop to fire one.
-- No torrents. Media grabbing is not part of 0.5.0 (planned for 0.6.0).
-- Segments are concurrent requests, not physical connections: HTTP/2 and HTTP/3
-  can carry several on one connection.
-- Update checks run at startup and every 6 hours, but applying an update is
-  always manual; there is no silent install. No simultaneous IPv4 and IPv6,
-  and no splitting one download across address families in this version.
-
-## For developers
-
-UDM is written in Rust with a [Slint](https://slint.dev) interface, split into
-crates: `usagi` (`crates/core`, the engine), `udm-gui` (`crates/gui`, the app),
-`udm-cli` (`crates/cli`) and `udm-host` (`crates/host`, the browser native
-messaging host).
-
-```
- Browser extension ── Native Messaging ──► UDM-host
-                                              │ per-user named pipe
-                                              ▼
- UDM.exe (Slint UI, tray) ───────────► Usagi engine ◄─── UDM-cli.exe (when the database is free)
-                                              │
-                         ┌────────────────────┼────────────────────┐
-                         ▼                    ▼                    ▼
-                    HTTP/3 · HTTP/2      udm.redb            .udm.part → final file
+```text
+Browser extension -- Native Messaging --> UDM-host.exe
+                                               | per-user named pipe
+                                               v
+UDM.exe (Slint UI, tray) --------------> Usagi engine <--- UDM-cli.exe
+                                               |
+                           +-------------------+-------------------+
+                           v                   v                   v
+                    HTTP/3 · HTTP/2        udm.redb         .udm.part -> final
                     · HTTP/1.1
 ```
 
-| If you want to… | Read |
-|---|---|
-| Build the app, the installer and a release | [Build guide](docs/BUILD.md) |
-| Understand crates, storage and IPC | [Architecture](docs/ARCHITECTURE.md) |
-| Follow a download from URL to final file | [Usagi engine](docs/ENGINE.md) |
-| Understand the interface | [Design](docs/DESIGN.md) |
-| Run, back up or troubleshoot UDM | [Operations](docs/OPERATIONS.md) |
-| Find standards and upstream projects | [References](docs/REFERENCES.md) |
+- `crates/core` (usagi): lõi tải xuống đa luồng, giao thức HTTP/1.1-2-3, bộ nhớ bền vững redb, bộ cập nhật và điều phối tích hợp trình duyệt.
+- `crates/gui` (udm-gui / UDM.exe): giao diện Slint, khay hệ thống, hộp thoại thêm tải và cài đặt.
+- `crates/host` (udm-host / UDM-host.exe): chương trình Native Messaging chuyển tiếp yêu cầu giữa trình duyệt và UDM.exe, kèm đăng ký HKCU/HKLM.
+- `crates/cli` (udm-cli / UDM-cli.exe): giao diện dòng lệnh dùng chung lõi usagi.
+- `extension/`: tiện ích trình duyệt cho Chromium và Gecko.
 
-## License and credits
+Tài liệu chi tiết: [Mục lục tài liệu](docs/README.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Thiết kế giao diện](docs/DESIGN.md) · [Lõi Usagi](docs/ENGINE.md) · [Tham chiếu](docs/REFERENCES.md).
 
-Copyright (c) 2026 UDM contributors
+### Đóng góp
 
-UDM is free, open-source software, dual-licensed under [MIT OR Apache-2.0](LICENSE).
-The interface uses [Slint](https://slint.dev) under the Slint Royalty-free
-License 2.0, the vendored [cino-ui library](crates/gui/vendor/cino-ui/LICENSE)
-and the [Be Vietnam Pro](crates/gui/vendor/cino-ui/ui/fonts/OFL.txt) font (SIL
-OFL 1.1). Rust dependencies keep their own licenses.
-
-UDM is provided "as is", without warranty. Only download files you have the
-right to download.
+Repo phát hành theo giấy phép kép MIT OR Apache-2.0 ([LICENSE](LICENSE)). Trước khi gửi thay đổi, hãy chạy `cargo test` và `python tools/junk-guard.py` để bảo đảm không lọt tệp nháp vào lịch sử git.

@@ -83,8 +83,9 @@ They are not an additional `TaskState` variant.
 
 Appearance tokens bridge UDM's `ui/theme.slint` to the vendored cino-ui theme.
 Dark and Light are explicit choices; Auto resolves Windows' app colour
-preference. Generated Rust is checked in for builds without `slint-compile`;
-both paths must stay synchronized. See [Build](BUILD.md#keep-both-ui-build-modes-in-step).
+preference. Generated Rust is derived at build time from the .slint sources into
+`OUT_DIR`; there is no checked-in generated file to keep in sync. See
+[Build](BUILD.md#slint-ui-generation).
 
 ## Storage and schema
 
@@ -133,7 +134,7 @@ active tasks as **Paused**. See [Engine](ENGINE.md) for the full sequence.
 
 ## Browser handoff
 
-`handoff.rs` implements a serialized coordinator; `handoff_pipe.rs` supplies
+`integration.rs` implements a serialized coordinator; `integration_pipe.rs` supplies
 versioned JSON framing and the Windows per-user named-pipe boundary. The
 host uses a pairing secret and the registered caller identity, then forwards
 requests. Its stdout is reserved for Native Messaging frames.
