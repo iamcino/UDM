@@ -228,7 +228,7 @@ component UtilityCluster inherits Rectangle {
                 }
             }
         }
-        LabeledIconButton {
+        if !root.armed: LabeledIconButton {
             icon: Icons.clear;
             label: I18n.tr("Clear finished");
             clicked => { root.clear(); }
@@ -790,9 +790,9 @@ component RowCard inherits Rectangle {
                 remove-b := ActionButton {
                     width: 100%;
                     compact: true;
-                    label: "×";
-                icon: Icons.close;
-                description: I18n.tr("Remove from List");
+                    icon-only: true;
+                    icon: Icons.close;
+                    description: I18n.tr("Remove from List");
                     shown: root.data.can-remove;
                     tint: UdmState.err;
                     clicked => { root.remove(root.data.id); }

@@ -70,8 +70,8 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
     let Some(snapshot) = snapshots.iter().find(|snapshot| snapshot.id == task_id) else {
         return;
     };
-    let filename = snapshot.filename.clone();
     let url = snapshot.url.clone();
+    let filename = crate::state::display_name(snapshot);
     let already_open = {
         let mut session = g.manual_detail.borrow_mut();
         !session.book.open(task_id, &filename, &url)

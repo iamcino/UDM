@@ -2581,7 +2581,7 @@ fn refresh(g: &Rc<Gui>) {
 /// URL (last path segment, percent-decoded) so queued/paused/failed rows that
 /// have not seen response headers yet are never blank. Final fallbacks: host,
 /// then the raw URL.
-fn display_name(s: &TaskSnapshot) -> String {
+pub(crate) fn display_name(s: &TaskSnapshot) -> String {
     if !s.filename.is_empty() {
         return s.filename.clone();
     }

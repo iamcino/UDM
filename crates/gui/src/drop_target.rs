@@ -62,6 +62,7 @@ pub fn open(g: &Rc<Gui>) {
                 }
             });
         wire(&created, g);
+        created.invoke_apply_appearance();
         g.drop_target.borrow_mut().window = Some(Rc::new(created));
     }
     g.drop_target.borrow_mut().area = Some(crate::tray::cursor_work_area());

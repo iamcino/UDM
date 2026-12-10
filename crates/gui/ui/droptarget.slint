@@ -17,7 +17,8 @@ import { ActionButton } from "widgets.slint";
 import { TextEdit } from "std-widgets.slint";
 
 export component DropTargetWindow inherits Window {
-    title: I18n.tr("Drop Target");
+    out property <string> title-text: I18n.tr("Drop Target");
+    title: root.title-text;
     icon: @image-url("../assets/icon.png");
     no-frame: true;
     always-on-top: true;

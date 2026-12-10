@@ -158,3 +158,42 @@ fn drop_target_body_pointer_down_requests_drag() {
     assert_eq!(drags.get(), 1, "body mouse-down must reach the drag callback");
     ui.hide().unwrap();
 }
+
+#[test]
+fn confirm_bar_hides_clear_finished_and_row_remove_is_icon_only() {
+    let source = include_str!("../ui/views/downloads.slint");
+    assert!(
+        source.contains("if !root.armed: LabeledIconButton {"),
+        "Clear finished must be absent while the remove confirmation is armed"
+    );
+    let remove = source.find("remove-b := ActionButton {").unwrap();
+    let block = &source[remove..remove + 700];
+    assert!(block.contains("icon: Icons.close;"), "row remove must use the kit close icon");
+    assert!(block.contains("icon-only: true;"), "row remove must use the 28x28 icon-only layout");
+    assert!(!block.contains("label: \"×\";"), "row remove must not paint a duplicate text glyph");
+}
+
+#[test]
+fn drop_target_title_follows_the_selected_language() {
+    crate::state::test_platform::install();
+    let ui = crate::DropTargetWindow::new().unwrap();
+    ui.global::<crate::I18n>().on_translate(|text, language| {
+        if language == 1 {
+            crate::i18n::vi(text.as_str()).into()
+        } else {
+            text
+        }
+    });
+    ui.set_language_index(0);
+    ui.set_theme_index(0);
+    ui.invoke_apply_appearance();
+    assert_eq!(ui.get_title_text(), "Drop Target");
+    ui.set_language_index(1);
+    ui.invoke_apply_appearance();
+    assert_eq!(ui.get_title_text(), "Cửa sổ thả");
+    let open = include_str!("drop_target.rs");
+    assert!(
+        open.contains("created.invoke_apply_appearance();"),
+        "the production open path must apply language before the title is first shown"
+    );
+}
