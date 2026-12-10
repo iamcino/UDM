@@ -163,6 +163,35 @@ fn popup_has_no_in_body_close_control() {
 }
 
 #[test]
+fn quit_icon_uses_danger_colour_in_both_themes() {
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    for dark in [true, false] {
+        pop.set_theme_dark(dark);
+        pop.invoke_apply_theme();
+        assert_eq!(
+            pop.get_quit_icon_color(),
+            pop.get_danger_color(),
+            " Quit power glyph must use Theme.danger in dark={dark}"
+        );
+    }
+}
+
+#[test]
+fn vietnamese_overflow_label_gets_full_width_and_wraps() {
+    crate::state::test_platform::install();
+    let pop = PopupWindow::new().unwrap();
+    pop.set_more_text("và 3 nữa".into());
+    assert_eq!(pop.get_more_text(), "và 3 nữa");
+    let src = include_str!("../ui/popup.slint");
+    let start = src.find("if root.more-text != \"\": Text {").unwrap();
+    let block = &src[start..start + 260];
+    assert!(block.contains("width: 100%;"), "overflow label must use the popup content width");
+    assert!(block.contains("wrap: word-wrap;"), "overflow label must wrap instead of clipping");
+    assert!(!block.contains("overflow: elide"), "overflow label must not elide the translation");
+}
+
+#[test]
 fn popup_escape_fires_close_popup() {
     // P-AC2 (popup U1): with the popup shown and focus grabbed, an
     // Escape key event fires the close-popup callback exactly once.

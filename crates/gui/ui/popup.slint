@@ -21,6 +21,7 @@ component TrayButton inherits Rectangle {
     border-width: 1px;
     border-color: root.focus-ring ? Theme.focus-ring : Theme.separator;
     background: !root.enabled ? Theme.control-off : (hit.has-hover ? Theme.group-alt : (primary ? Theme.accent : Theme.group));
+    out property <color> foreground: !root.enabled ? Theme.label2 : (root.danger ? Theme.danger : (primary ? Theme.on-accent : Theme.label));
     animate background { duration: 120ms; }
     HorizontalLayout {
         padding-left: 10px; padding-right: 10px; spacing: 7px;
@@ -29,7 +30,7 @@ component TrayButton inherits Rectangle {
         if root.icon != "": Rectangle {
             width: 16px; height: root.height;
             Icon {
-                width: 20px; height: 20px; color: Theme.label;
+                width: 20px; height: 20px; color: root.foreground;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 icon: root.icon == "pause" ? Icons.pause
@@ -48,7 +49,7 @@ component TrayButton inherits Rectangle {
                     : Icons.close;
             }
         }
-        if root.label != "": Text { text: root.label; color: !root.enabled ? Theme.label2 : (root.danger ? Theme.danger : (primary ? Theme.on-accent : Theme.label)); font-size: 12px; vertical-alignment: center; }
+        if root.label != "": Text { text: root.label; color: root.foreground; font-size: 12px; vertical-alignment: center; }
     }
     hit := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     Tooltip { text: @markdown("\{root.description}"); }
@@ -207,6 +208,8 @@ export component PopupWindow inherits Window {
     out property <length> hide-button-width: hide-btn.width;
     out property <length> hide-button-height: hide-btn.height;
     out property <length> quit-button-width: quit-btn.width;
+    out property <color> quit-icon-color: quit-btn.foreground;
+    out property <color> danger-color: Theme.danger;
     out property <length> resume-button-width: resume-btn.width;
     in property <string> copy-url-label;
     in property <string> copy-dest-label;
@@ -399,7 +402,13 @@ export component PopupWindow inherits Window {
                         }
                     }
                 }
-                if root.more-text != "": Text { text: root.more-text; color: Theme.label2; font-size: 11px; }
+                if root.more-text != "": Text {
+                    width: 100%;
+                    text: root.more-text;
+                    color: Theme.label2;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
                 // U3 action bar: one row bound to the selected row.
                 // Primary promotion: Resume when it can resume, Pause
                 // while it downloads, Open File when it is done; Open

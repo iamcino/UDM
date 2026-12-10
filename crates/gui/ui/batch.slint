@@ -19,7 +19,9 @@ export struct BatchRow {
 }
 
 export component BatchWindow inherits Window {
-    title: I18n.tr("Batch Download");
+    out property <string> title-text: I18n.tr("Batch Download");
+    out property <string> start-label-text: I18n.tr("Start Download");
+    title: root.title-text;
     icon: @image-url("../assets/icon.png");
     no-frame: true;
     background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
@@ -106,16 +108,11 @@ export component BatchWindow inherits Window {
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
-                        text: I18n.tr("Batch Download");
+                        text: root.title-text;
                         color: Theme.label;
                         font-size: 15px;
                         font-weight: 600;
                         vertical-alignment: center;
-                    }
-                    ActionButton {
-                        label: "\u{00d7}";
-                        compact: true;
-                        clicked => { root.dismiss(); }
                     }
                 }
 
@@ -231,7 +228,7 @@ export component BatchWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     ActionButton {
-                        label: I18n.tr("Start Download");
+                        label: root.start-label-text;
                         primary: true;
                         is-enabled: root.can-submit;
                         clicked => { root.start(); }

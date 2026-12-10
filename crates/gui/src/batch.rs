@@ -445,15 +445,10 @@ fn paint(g: &Rc<Gui>) {
     let lang = ui.get_language_index();
     let theme = ui.get_theme_index();
     let accent = ui.get_accent_index();
-    if window.get_language_index() != lang
-        || window.get_theme_index() != theme
-        || window.get_accent_index() != accent
-    {
-        window.set_language_index(lang);
-        window.set_theme_index(theme);
-        window.set_accent_index(accent);
-        window.invoke_apply_appearance();
-    }
+    window.set_language_index(lang);
+    window.set_theme_index(theme);
+    window.set_accent_index(accent);
+    window.invoke_apply_appearance();
 }
 #[cfg(test)]
 mod tests {
@@ -725,5 +720,40 @@ mod tests {
         assert!(w.get_pattern_text().is_empty());
         assert!(w.get_range_text().is_empty());
         assert!(!w.get_can_submit());
+    }
+
+    #[test]
+    fn title_and_labels_follow_language_on_create_paint_and_reopen() {
+        let f = fixture();
+        open(&f.g);
+        let w = win(&f.g);
+        assert_eq!(w.get_title_text(), "Batch Download");
+        assert_eq!(w.get_start_label_text(), "Start Download");
+
+        f.ui.set_language_index(1);
+        refresh(&f.g);
+        assert_eq!(w.get_title_text(), "Tải hàng loạt");
+        assert_eq!(w.get_start_label_text(), "Bắt đầu tải");
+
+        close(&f.g);
+        f.ui.set_language_index(0);
+        open(&f.g);
+        let w = win(&f.g);
+        assert_eq!(w.get_title_text(), "Batch Download");
+        assert_eq!(w.get_start_label_text(), "Start Download");
+    }
+
+    #[test]
+    fn batch_has_exactly_one_caption_close_control() {
+        let source = include_str!("../ui/batch.slint");
+        assert_eq!(
+            source.matches("close => { root.dismiss(); }").count(),
+            1,
+            "the ChromeOverlay caption close must be the only close control"
+        );
+        assert!(
+            !source.contains("label: \"\\u{00d7}\""),
+            "the in-body duplicate X must stay removed; footer Cancel is a separate action"
+        );
     }
 }
