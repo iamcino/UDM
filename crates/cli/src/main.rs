@@ -219,6 +219,10 @@ struct GetArgs {
     #[arg(long, value_enum)]
     transport: Option<TransportArg>,
 
+    /// HTTP Referer sent on the probe and byte-range requests.
+    #[arg(long, value_name = "URL")]
+    referer: Option<String>,
+
     /// Add to the list without starting the transfer.
     #[arg(long)]
     paused: bool,
@@ -247,6 +251,10 @@ struct ProbeArgs {
     /// Print every response header.
     #[arg(long)]
     headers: bool,
+
+    /// HTTP Referer sent on the probe.
+    #[arg(long, value_name = "URL")]
+    referer: Option<String>,
 }
 
 #[derive(Args, Clone)]
@@ -427,6 +435,9 @@ async fn cmd_get(cli: &Cli, args: GetArgs) -> Result<ExitCode> {
         if let Some(transport) = args.transport {
             request = request.transport_pref(transport.into());
         }
+        if let Some(referer) = &args.referer {
+            request = request.referer(referer.clone());
+        }
         request = request.start_paused(args.paused);
         let id = engine.add(request)?;
         ids.push(id);
@@ -468,7 +479,12 @@ async fn cmd_probe(cli: &Cli, args: ProbeArgs) -> Result<ExitCode> {
     );
 
     let started = Instant::now();
-    match stack.probe(&args.url, pref).await {
+    let probe_headers = args
+        .referer
+        .as_ref()
+        .map(|referer| vec![("Referer".to_string(), referer.clone())])
+        .unwrap_or_default();
+    match stack.probe_with_headers(&args.url, pref, &probe_headers).await {
         Ok(info) => {
             let elapsed = started.elapsed();
             println!("  status:            HTTP {}", info.status);
@@ -545,6 +561,7 @@ async fn cmd_import(cli: &Cli, args: ImportArgs) -> Result<ExitCode> {
         segments: args.segments,
         hash: None,
         transport: args.transport,
+        referer: None,
         paused: args.paused,
         quiet: args.quiet,
         no_wait: false,

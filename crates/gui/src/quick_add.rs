@@ -90,6 +90,7 @@ struct ProbeDone {
     landed: bool,
     filename: Option<String>,
     size: Option<u64>,
+    error: Option<String>,
 }
 
 pub(crate) fn window(g: &Gui) -> Option<Rc<crate::QuickAddWindow>> {
@@ -437,12 +438,12 @@ fn start_preview(g: &Rc<Gui>) {
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
                 probe_blocking(net, &url, pref, timeout)
             }));
-            let (landed, filename, size) = match result {
-                Ok(Some((filename, size))) => (true, filename, size),
-                Ok(None) => (false, None, None),
+            let (landed, filename, size, error) = match result {
+                Ok(Ok((filename, size))) => (true, filename, size, None),
+                Ok(Err(error)) => (false, None, None, Some(error)),
                 Err(_) => {
                     tracing::warn!("quick-add: probe thread panicked");
-                    (false, None, None)
+                    (false, None, None, Some("probe thread panicked".to_string()))
                 }
             };
             let _ = sender.send(ProbeDone {
@@ -450,6 +451,7 @@ fn start_preview(g: &Rc<Gui>) {
                 landed,
                 filename,
                 size,
+                error,
             });
         })
         .is_err()
@@ -465,15 +467,16 @@ fn probe_blocking(
     url: &str,
     pref: usagi::config::TransportPref,
     timeout: Duration,
-) -> Option<(Option<String>, Option<u64>)> {
+) -> std::result::Result<(Option<String>, Option<u64>), String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .ok()?;
+        .map_err(|error| format!("probe runtime failed: {error}"))?;
     runtime.block_on(async {
         match tokio::time::timeout(timeout, net.probe(url, pref)).await {
-            Ok(Ok(info)) => Some((info.filename_hint, info.size)),
-            _ => None,
+            Ok(Ok(info)) => Ok((info.filename_hint, info.size)),
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Err(format!("probe timed out after {}s", timeout.as_secs())),
         }
     })
 }
@@ -518,10 +521,15 @@ fn drain_probe(g: &Rc<Gui>) {
                 }
             }
         } else {
-            session.preview_text = tr(
-                g,
-                "Metadata unavailable - the server did not answer. The download may still work.",
-            );
+            session.preview_text = match item.error.as_deref() {
+                Some(error) if !error.trim().is_empty() => {
+                    format!("{}: {error}", tr(g, "Probe failed"))
+                }
+                _ => tr(
+                    g,
+                    "Metadata unavailable - the server did not answer. The download may still work.",
+                ),
+            };
         }
     }
     if dirty {

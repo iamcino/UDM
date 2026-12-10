@@ -24,6 +24,7 @@ function item(overrides) {
       filename: "C:\\Users\\x\\Downloads\\report.pdf",
       fileSize: 12345,
       state: "in_progress",
+      referrer: "https://files.example.com/start",
     },
     overrides,
   );
@@ -63,6 +64,10 @@ function item(overrides) {
     assert.strictEqual(i.size_hint, 12345);
     assert.strictEqual(i.browser_download_id, "42");
     assert.strictEqual(i.dest_dir, null);
+    assert.strictEqual(i.referrer, "https://files.example.com/start");
+    assert.strictEqual(H.buildIntent(item({ referrer: "javascript:alert(1)" })).referrer, null);
+    assert.strictEqual(H.buildIntent(item({ referrer: "not a url" })).referrer, null);
+    assert.strictEqual(H.buildIntent(item({ referrer: undefined })).referrer, null);
     const j = H.buildIntent(item({ finalUrl: "https://cdn.example.com/final.pdf", fileSize: -1 }));
     assert.strictEqual(j.url, "https://cdn.example.com/final.pdf");
     assert.strictEqual(j.size_hint, null);

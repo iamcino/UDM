@@ -27,6 +27,7 @@ fn intent() -> IntegrationIntent {
         size_hint: Some(65_536),
         browser_download_id: "browser-dl-1".to_string(),
         dest_dir: Some("C:/from-browser".to_string()),
+        referrer: None,
     }
 }
 

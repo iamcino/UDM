@@ -30,6 +30,7 @@ fn intent() -> IntegrationIntent {
         size_hint: Some(65_536),
         browser_download_id: "browser-dl-1".to_string(),
         dest_dir: None,
+        referrer: None,
     }
 }
 
@@ -483,6 +484,9 @@ fn fingerprint_is_stable_and_sensitive_to_every_field() {
     variants.push(v);
     let mut v = intent();
     v.dest_dir = Some("D:\\elsewhere".into());
+    variants.push(v);
+    let mut v = intent();
+    v.referrer = Some("https://example.com/start".into());
     variants.push(v);
     for variant in variants {
         assert_ne!(variant.fingerprint(), base);

@@ -112,6 +112,16 @@ function isEligible(item, settings) {
  * material: the URL as the browser reports it (no normalization), the
  * browser's own download id as a decimal string, and display hints.
  */
+function httpReferrer(value) {
+  if (typeof value !== "string" || value === "") return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function buildIntent(item) {
   const filename = item.filename || "";
   const base = filename.split(/[\\/]/).pop();
@@ -122,6 +132,7 @@ function buildIntent(item) {
     size_hint: typeof item.fileSize === "number" && item.fileSize >= 0 ? item.fileSize : null,
     browser_download_id: String(item.id),
     dest_dir: null,
+    referrer: httpReferrer(item.referrer),
   };
 }
 
@@ -251,6 +262,7 @@ function intentSnapshot(intent) {
     size_hint: intent.size_hint ?? null,
     browser_download_id: String(intent.browser_download_id),
     dest_dir: intent.dest_dir ?? null,
+    referrer: intent.referrer ?? null,
   };
 }
 

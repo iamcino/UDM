@@ -180,6 +180,8 @@ pub struct AddRequest {
     /// Add to the list without starting.
     pub start_paused: bool,
     pub note: String,
+    /// HTTP Referer carried by probes and byte-range requests.
+    pub referer: Option<String>,
     /// Browser-integration transaction creating this task (G5); written
     /// into the durable record in the same store write as the task.
     pub integration_tx: Option<String>,
@@ -196,6 +198,7 @@ impl AddRequest {
             transport_pref: None,
             start_paused: false,
             note: String::new(),
+            referer: None,
             integration_tx: None,
         }
     }
@@ -232,6 +235,11 @@ impl AddRequest {
 
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = note.into();
+        self
+    }
+
+    pub fn referer(mut self, referer: impl Into<String>) -> Self {
+        self.referer = Some(referer.into());
         self
     }
 
@@ -1886,6 +1894,7 @@ impl Engine {
         record.expected_hash = request.expected_hash.clone();
         record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
+        record.referer = request.referer.clone();
         record.integration_tx = request.integration_tx.clone();
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {

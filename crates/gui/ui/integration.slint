@@ -254,7 +254,6 @@ export component IntegrationWindow inherits Window {
                                 }
 
                                 HorizontalLayout {
-                                    height: 18px;
                                     spacing: 8px;
                                     Pill {
                                         text: root.size-state == 0 ? I18n.tr("Probing")
@@ -278,7 +277,7 @@ export component IntegrationWindow inherits Window {
                                         color: Theme.label2;
                                         font-size: 12px;
                                         vertical-alignment: center;
-                                        overflow: elide;
+                                        wrap: word-wrap;
                                     }
                                 }
                             }

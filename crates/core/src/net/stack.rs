@@ -333,7 +333,10 @@ struct Inner {
     /// handoff request-economy reuse (rate-limit package unit 2). Only
     /// `probe_cached` reads it; `probe` itself always goes to the wire.
     probe_cache: RwLock<
-        std::collections::HashMap<(String, TransportPref), (ProbeInfo, std::time::Instant)>,
+        std::collections::HashMap<
+            (String, TransportPref, Option<String>),
+            (ProbeInfo, std::time::Instant),
+        >,
     >,
     /// Per-host rate-limit cooldowns (rate-limit package unit 3): when a
     /// host answers 429, the engine records the instant the computed
@@ -406,6 +409,20 @@ impl Clone for NetStack {
             inner: self.inner.clone(),
         }
     }
+}
+
+fn referer_header(headers: &[(String, String)]) -> Option<String> {
+    headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("referer"))
+        .map(|(_, value)| value.clone())
+}
+
+fn spec_with_headers(mut spec: RequestSpec, headers: &[(String, String)]) -> RequestSpec {
+    for (name, value) in headers {
+        spec = spec.with_header(name, value);
+    }
+    spec
 }
 
 impl NetStack {
@@ -647,9 +664,21 @@ impl NetStack {
     /// [`NetStack::probe_cached`]. Every call issues its requests; the
     /// cache never shortens a `probe` call itself.
     pub async fn probe(&self, url: &str, pref: TransportPref) -> Result<ProbeInfo> {
-        let info = self.probe_uncached(url, pref).await?;
+        self.probe_with_headers(url, pref, &[]).await
+    }
+
+    /// Probe with additional request headers. Successful results are cached
+    /// under the Referer they carried so refererless and referer-carrying
+    /// probes can never reuse each other.
+    pub async fn probe_with_headers(
+        &self,
+        url: &str,
+        pref: TransportPref,
+        headers: &[(String, String)],
+    ) -> Result<ProbeInfo> {
+        let info = self.probe_uncached(url, pref, headers).await?;
         if (200..300).contains(&info.status) {
-            self.cache_probe(url, pref, &info);
+            self.cache_probe(url, pref, referer_header(headers), &info);
         }
         Ok(info)
     }
@@ -665,7 +694,18 @@ impl NetStack {
         pref: TransportPref,
         max_age: Duration,
     ) -> Option<ProbeInfo> {
-        let key = (url.to_string(), pref);
+        self.probe_cached_with_referer(url, pref, max_age, None)
+    }
+
+    /// Referer-aware form of [`NetStack::probe_cached`].
+    pub fn probe_cached_with_referer(
+        &self,
+        url: &str,
+        pref: TransportPref,
+        max_age: Duration,
+        referer: Option<&str>,
+    ) -> Option<ProbeInfo> {
+        let key = (url.to_string(), pref, referer.map(str::to_string));
         let mut cache = self.inner.probe_cache.write();
         let (info, at) = cache.get(&key)?;
         if at.elapsed() <= max_age {
@@ -676,7 +716,13 @@ impl NetStack {
         }
     }
 
-    fn cache_probe(&self, url: &str, pref: TransportPref, info: &ProbeInfo) {
+    fn cache_probe(
+        &self,
+        url: &str,
+        pref: TransportPref,
+        referer: Option<String>,
+        info: &ProbeInfo,
+    ) {
         const PROBE_CACHE_CAP: usize = 64;
         let mut cache = self.inner.probe_cache.write();
         if cache.len() >= PROBE_CACHE_CAP {
@@ -694,7 +740,10 @@ impl NetStack {
                 }
             }
         }
-        cache.insert((url.to_string(), pref), (info.clone(), std::time::Instant::now()));
+        cache.insert(
+            (url.to_string(), pref, referer),
+            (info.clone(), std::time::Instant::now()),
+        );
     }
 
     // ------------------------------------------------------- host cooldown
@@ -767,7 +816,12 @@ impl NetStack {
         self.inner.host_cooldowns.write().remove(&key);
     }
 
-    async fn probe_uncached(&self, url: &str, pref: TransportPref) -> Result<ProbeInfo> {
+    async fn probe_uncached(
+        &self,
+        url: &str,
+        pref: TransportPref,
+        headers: &[(String, String)],
+    ) -> Result<ProbeInfo> {
         let parsed = validate(url)?;
         let effective = self.effective_pref(pref);
 
@@ -785,12 +839,12 @@ impl NetStack {
             // Metadata uses the first of the SAME two pools: no third client,
             // Happy Eyeballs family change or H1 observation inside the proof.
             return self
-                .probe_http12_client(&parsed, paths.0[0].client.clone())
+                .probe_http12_client(&parsed, paths.0[0].client.clone(), headers)
                 .await;
         }
 
         if let Some(entry) = self.h3_target(&parsed, effective) {
-            match self.probe_h3(&parsed, &entry).await {
+            match self.probe_h3(&parsed, &entry, headers).await {
                 Ok(info) => {
                     self.record_h3_success(&entry.origin);
                     return Ok(info);
@@ -815,15 +869,20 @@ impl NetStack {
                 "HTTP/3-only task has no eligible QUIC endpoint".into(),
             ));
         }
-        self.probe_http12(&parsed).await
+        self.probe_http12(&parsed, headers).await
     }
 
-    async fn probe_http12(&self, url: &Url) -> Result<ProbeInfo> {
+    async fn probe_http12(&self, url: &Url, headers: &[(String, String)]) -> Result<ProbeInfo> {
         let client = self.inner.http.read().clone();
-        self.probe_http12_client(url, client).await
+        self.probe_http12_client(url, client, headers).await
     }
 
-    async fn probe_http12_client(&self, url: &Url, client: Http12Client) -> Result<ProbeInfo> {
+    async fn probe_http12_client(
+        &self,
+        url: &Url,
+        client: Http12Client,
+        headers: &[(String, String)],
+    ) -> Result<ProbeInfo> {
         let settings = self.settings();
         let cap = settings
             .connect_timeout
@@ -833,7 +892,7 @@ impl NetStack {
 
         // 1) HEAD is cheapest.
         match client
-            .send_capped(&RequestSpec::head(url.as_str()), cap)
+            .send_capped(&spec_with_headers(RequestSpec::head(url.as_str()), headers), cap)
             .await
         {
             Ok(response) => {
@@ -866,7 +925,8 @@ impl NetStack {
             Some(i) => i.size.is_none() || !i.accept_ranges,
         };
         if needs_range_probe {
-            let spec = RequestSpec::get(url.as_str()).with_range(0, Some(0));
+            let spec = spec_with_headers(RequestSpec::get(url.as_str()), headers)
+                .with_range(0, Some(0));
             let response = client.send_capped(&spec, cap).await?;
             let status = response.status().as_u16();
             let headers = response.headers().clone();
@@ -895,12 +955,21 @@ impl NetStack {
         info.ok_or_else(|| Error::Connect(format!("no usable response from {url}")))
     }
 
-    async fn probe_h3(&self, url: &Url, entry: &AltSvcEntry) -> Result<ProbeInfo> {
+    async fn probe_h3(
+        &self,
+        url: &Url,
+        entry: &AltSvcEntry,
+        request_headers: &[(String, String)],
+    ) -> Result<ProbeInfo> {
         let pool = self.h3_pool()?;
 
         // HEAD first, then a one-byte GET when HEAD is uninformative.
         let (response, final_url) = self
-            .h3_exchange(&pool, RequestSpec::head(url.as_str()), entry)
+            .h3_exchange(
+                &pool,
+                spec_with_headers(RequestSpec::head(url.as_str()), request_headers),
+                entry,
+            )
             .await?;
         let status = response.status.as_u16();
         let headers = response.headers.clone();
@@ -919,7 +988,8 @@ impl NetStack {
             let (response, final_url) = self
                 .h3_exchange(
                     &pool,
-                    RequestSpec::get(url.as_str()).with_range(0, Some(0)),
+                    spec_with_headers(RequestSpec::get(url.as_str()), request_headers)
+                        .with_range(0, Some(0)),
                     entry,
                 )
                 .await?;
@@ -951,7 +1021,7 @@ impl NetStack {
             let (response, final_url) = self
                 .h3_exchange(
                     &pool,
-                    RequestSpec::get(url.as_str()).with_range(0, Some(0)),
+                    spec_with_headers(RequestSpec::get(url.as_str()), request_headers).with_range(0, Some(0)),
                     entry,
                 )
                 .await?;

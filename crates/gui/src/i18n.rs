@@ -60,7 +60,7 @@ pub fn vi(key: &str) -> &str {
         "Browser reported" => "Trình duyệt báo",
         "Verified" => "Đã xác minh",
         "Size differs" => "Lệch kích thước",
-        "Probe failed" => "Kiểm tra thất bại",
+        "Probe failed" => "Thăm dò thất bại",
         "Suggested from the file type" => "Gợi ý theo loại tệp",
         "The browser download has been handed to UDM. Cancel discards this file." => "Lượt tải phía trình duyệt đã được bàn giao cho UDM. Hủy sẽ bỏ hẳn tệp này.",
         "UDM restored your tasks and settings from before the update." => "UDM đã khôi phục các tác vụ và Settings của bạn từ trước bản Update.",

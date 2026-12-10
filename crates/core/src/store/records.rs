@@ -397,6 +397,11 @@ pub struct TaskRecord {
     #[serde(default)]
     pub logical_url_identity: bool,
 
+    /// HTTP Referer carried by probes and byte-range requests. Missing on
+    /// every row written before referer carriage.
+    #[serde(default)]
+    pub referer: Option<String>,
+
     /// Browser-integration transaction that created this task (G5). Missing
     /// on every row written before G5, which deserializes as none. The
     /// marker is written in the same durable `put_task` that creates
@@ -472,6 +477,7 @@ impl TaskRecord {
             representation_restarts: 0,
             representation_bound: None,
             logical_url_identity: true,
+            referer: None,
             integration_tx: None,
             transport: None,
             transport_summary: TransportSummary::Unknown,

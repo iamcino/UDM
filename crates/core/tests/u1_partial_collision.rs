@@ -1,5 +1,6 @@
 //! U1 stage b: destination claims treat foreign `.udm.part` files as occupied.
 
+#[allow(dead_code)]
 #[path = "common/b3_origin.rs"]
 mod origin;
 #[path = "common/mod.rs"]

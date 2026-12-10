@@ -288,6 +288,22 @@ async fn wait_out_cooldown(
     }
 }
 
+fn task_headers(cell: &TaskCell) -> Vec<(String, String)> {
+    cell.record
+        .read()
+        .referer
+        .as_ref()
+        .map(|referer| vec![("Referer".to_string(), referer.clone())])
+        .unwrap_or_default()
+}
+
+fn spec_with_task_headers(mut spec: RequestSpec, cell: &TaskCell) -> RequestSpec {
+    for (name, value) in task_headers(cell) {
+        spec = spec.with_header(&name, &value);
+    }
+    spec
+}
+
 /// Probe acquisition for one attempt (rate-limit package unit 2).
 ///
 /// Non-handoff tasks probe on the wire exactly as before. A handoff
@@ -298,6 +314,7 @@ async fn wait_out_cooldown(
 /// reuses the probe recorded on the cell, so retries never re-probe.
 /// Only 2xx probes are recorded: a rate-limited (429) probe must be
 /// re-run on the next attempt, inside the unit 1 ladder budget.
+
 async fn acquire_probe(
     ctx: &Arc<RunCtx>,
     cell: &Arc<TaskCell>,
@@ -310,12 +327,21 @@ async fn acquire_probe(
             return Ok(probe);
         }
         let max_age = Duration::from_secs(ctx.settings.integration_lease_secs.unwrap_or(600).max(600));
-        if let Some(probe) = ctx.state.net.probe_cached(request_url, pref, max_age) {
+        let referer = cell.record.read().referer.clone();
+        if let Some(probe) = ctx
+            .state
+            .net
+            .probe_cached_with_referer(request_url, pref, max_age, referer.as_deref())
+        {
             *cell.recorded_probe.write() = Some(probe.clone());
             return Ok(probe);
         }
     }
-    let probe = ctx.state.net.probe(request_url, pref).await?;
+    let probe = ctx
+        .state
+        .net
+        .probe_with_headers(request_url, pref, &task_headers(cell))
+        .await?;
     if is_integration && (200..300).contains(&probe.status) {
         *cell.recorded_probe.write() = Some(probe.clone());
     }
@@ -944,7 +970,7 @@ async fn transfer(
             // bound and actual peers are checked before any writer is granted.
             let mut admitted = true;
             for route in &paths.0 {
-                let spec = RequestSpec::get(&plan.request_url)
+                let spec = spec_with_task_headers(RequestSpec::get(&plan.request_url), cell)
                     .with_range(0, Some(0))
                     .with_if_range(plan.if_range.clone())
                     .with_family_route(Some(route.clone()));
@@ -1610,7 +1636,7 @@ async fn run_segment(
             .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
         let initial_budget = applicable_budget(&ctx, &cell);
-        let spec = RequestSpec::get(&plan.request_url)
+        let spec = spec_with_task_headers(RequestSpec::get(&plan.request_url), &cell)
             .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
             .with_if_range(plan.if_range.clone())
             .with_family_route(plan.route.clone());
