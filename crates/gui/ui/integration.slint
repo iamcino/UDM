@@ -74,6 +74,16 @@ export component IntegrationWindow inherits Window {
     in-out property <string> quick-extensions;
     in property <string> quick-error;
 
+    out property <length> category-segment-x: category-segment.absolute-position.x;
+    out property <length> category-segment-y: category-segment.absolute-position.y;
+    out property <length> category-segment-width: category-segment.width;
+    out property <length> category-segment-height: category-segment.height;
+    out property <bool> category-segment-focused: seg-fs.has-focus;
+    out property <length> folder-segment-x: folder-segment.absolute-position.x;
+    out property <length> folder-segment-y: folder-segment.absolute-position.y;
+    out property <length> folder-segment-width: folder-segment.width;
+    out property <length> folder-segment-height: folder-segment.height;
+
     callback copy-url;
     callback use-category-toggled(bool);
     callback category-picked(int);
@@ -301,50 +311,6 @@ export component IntegrationWindow inherits Window {
                                     border-radius: Theme.r-control;
                                     border-width: seg-fs.has-focus ? 1px : 0px;
                                     border-color: Theme.accent;
-                                    HorizontalLayout {
-                                        padding: 2px;
-                                        spacing: 2px;
-                                        Rectangle {
-                                            horizontal-stretch: 1;
-                                            background: !root.use-category ? Theme.group-alt : transparent;
-                                            border-radius: max(0px, Theme.r-control - 2px);
-                                            Text {
-                                                width: 100%;
-                                                height: 100%;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                                text: I18n.tr("Folder");
-                                                color: !root.use-category ? Theme.label : Theme.label2;
-                                                font-size: 12px;
-                                                font-weight: !root.use-category ? 600 : 400;
-                                            }
-                                            TouchArea {
-                                                enabled: !root.expired;
-                                                mouse-cursor: pointer;
-                                                clicked => { root.use-category = false; }
-                                            }
-                                        }
-                                        Rectangle {
-                                            horizontal-stretch: 1;
-                                            background: root.use-category ? Theme.group-alt : transparent;
-                                            border-radius: max(0px, Theme.r-control - 2px);
-                                            Text {
-                                                width: 100%;
-                                                height: 100%;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                                text: I18n.tr("Category");
-                                                color: root.use-category ? Theme.label : Theme.label2;
-                                                font-size: 12px;
-                                                font-weight: root.use-category ? 600 : 400;
-                                            }
-                                            TouchArea {
-                                                enabled: !root.expired;
-                                                mouse-cursor: pointer;
-                                                clicked => { root.use-category = true; }
-                                            }
-                                        }
-                                    }
                                     // B11.3: the segmented destination
                                     // control is one tab stop. Arrows,
                                     // Space and Return toggle Folder /
@@ -363,6 +329,54 @@ export component IntegrationWindow inherits Window {
                                                 return accept;
                                             }
                                             return reject;
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        padding: 2px;
+                                        spacing: 2px;
+                                        folder-segment := Rectangle {
+                                            horizontal-stretch: 1;
+                                            background: !root.use-category ? Theme.group-alt : transparent;
+                                            border-radius: max(0px, Theme.r-control - 2px);
+                                            Text {
+                                                width: 100%;
+                                                height: 100%;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                                text: I18n.tr("Folder");
+                                                color: !root.use-category ? Theme.label : Theme.label2;
+                                                font-size: 12px;
+                                                font-weight: !root.use-category ? 600 : 400;
+                                            }
+                                            TouchArea {
+                                                width: 100%;
+                                                height: 100%;
+                                                enabled: !root.expired;
+                                                mouse-cursor: pointer;
+                                                clicked => { seg-fs.focus(); root.use-category = false; }
+                                            }
+                                        }
+                                        category-segment := Rectangle {
+                                            horizontal-stretch: 1;
+                                            background: root.use-category ? Theme.group-alt : transparent;
+                                            border-radius: max(0px, Theme.r-control - 2px);
+                                            Text {
+                                                width: 100%;
+                                                height: 100%;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                                text: I18n.tr("Category");
+                                                color: root.use-category ? Theme.label : Theme.label2;
+                                                font-size: 12px;
+                                                font-weight: root.use-category ? 600 : 400;
+                                            }
+                                            TouchArea {
+                                                width: 100%;
+                                                height: 100%;
+                                                enabled: !root.expired;
+                                                mouse-cursor: pointer;
+                                                clicked => { seg-fs.focus(); root.use-category = true; }
+                                            }
                                         }
                                     }
                                 }
