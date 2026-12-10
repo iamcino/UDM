@@ -192,16 +192,18 @@ fn dark_error_token_meets_text_contrast_on_group_and_confirm_bar() {
         (hi + 0.05) / (lo + 0.05)
     }
     let source = include_str!("../ui/state.slint");
-    assert!(source.contains("err: Theme.dark ? #ff8a80 : #ba2424;"));
-    let err = (255, 138, 128);
+    assert!(source.contains("err: Theme.dark ? #ffa096 : #ba2424;"));
+    let err = (255, 160, 150);
     let group = (44, 44, 46);
     let confirm_bar = (
         (255.0 * 0.14 + 44.0 * 0.86) as u8,
-        (138.0 * 0.14 + 44.0 * 0.86) as u8,
-        (128.0 * 0.14 + 44.0 * 0.86) as u8,
+        (160.0 * 0.14 + 44.0 * 0.86) as u8,
+        (150.0 * 0.14 + 44.0 * 0.86) as u8,
     );
+    let selected_row = (59, 74, 94);
     assert!(ratio(err, group) >= 4.5, "dark error/group ratio {}", ratio(err, group));
     assert!(ratio(err, confirm_bar) >= 4.5, "dark error/confirm-bar ratio {}", ratio(err, confirm_bar));
+    assert!(ratio(err, selected_row) >= 4.5, "dark error/selected-row ratio {}", ratio(err, selected_row));
 }
 
 #[test]
