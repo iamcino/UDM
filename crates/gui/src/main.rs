@@ -63,6 +63,8 @@ mod popup_u3_tests;
 mod popup_u4_tests;
 #[cfg(test)]
 mod unit1_rigs;
+#[cfg(test)]
+mod u2367_tests;
 mod quick_add;
 mod selection;
 mod startup;

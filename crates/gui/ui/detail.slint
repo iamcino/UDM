@@ -167,14 +167,6 @@ export component DetailWindow inherits Window {
                                 KeyValue { key: I18n.tr("Category"); value: root.category-text; }
                             }
                         }
-                        KeyValue { key: I18n.tr("URL"); value: root.url-text; }
-                        KeyValue { key: I18n.tr("Destination"); value: root.destination-text; }
-                        Text {
-                            text: root.resume-help;
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
                         if root.notice-text != "": Text {
                             text: root.notice-text;
                             color: UdmState.err;
@@ -185,6 +177,15 @@ export component DetailWindow inherits Window {
                             text: root.error-text;
                             color: UdmState.err;
                             font-size: 12px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        KeyValue { key: I18n.tr("URL"); value: root.url-text; }
+                        KeyValue { key: I18n.tr("Destination"); value: root.destination-text; }
+                        Text {
+                            text: root.resume-help;
+                            color: UdmState.text-faint;
+                            font-size: 11px;
                             wrap: word-wrap;
                         }
                         if root.percent-value >= 0: ProgressBar {

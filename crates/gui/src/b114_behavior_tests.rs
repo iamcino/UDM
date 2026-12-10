@@ -279,3 +279,24 @@ fn quick_add_save_button_fires() {
         "the quick-add Add category button must fire quick-save"
     );
 }
+
+#[test]
+fn category_segment_mouse_click_toggles_on() {
+    let f = build(false);
+    f.use_category.borrow_mut().clear();
+    for x in [150.0, 400.0] {
+        let pos = slint::LogicalPosition::new(x, 220.0);
+        f.ui.window().dispatch_event(WindowEvent::PointerMoved { position: pos });
+        f.ui.window().dispatch_event(WindowEvent::PointerPressed {
+            position: pos,
+            button: PointerEventButton::Left,
+        });
+        f.ui.window().dispatch_event(WindowEvent::PointerReleased {
+            position: pos,
+            button: PointerEventButton::Left,
+        });
+        slint::platform::update_timers_and_animations();
+    }
+    assert!(f.ui.get_use_category(), "mouse click on Category must toggle the segment");
+    assert_eq!(*f.use_category.borrow(), vec![true]);
+}

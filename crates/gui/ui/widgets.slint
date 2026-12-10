@@ -15,7 +15,10 @@ import { Icon, IconData, ResizeFrame, WindowChrome } from "@cino-ui";
 // native winit drag/resize callbacks supplied by Rust, and no Win32 caption.
 // Place as the final sibling in a `no-frame` window so it stays above the
 // content. The content itself is shifted below the 32px strip by the host.
-export component ChromeOverlay {
+export component ChromeOverlay inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: transparent;
     in property <string> title;
     in property <bool> maximized: false;
     in property <bool> show-maximize: true;

@@ -1037,7 +1037,26 @@ export component AppWindow inherits Window {
                                     KeyValue { key: I18n.tr("URL"); value: root.detail.url; }
                                     KeyValue { key: I18n.tr("File"); value: root.detail.final-path; }
                                     KeyValue { key: I18n.tr("Destination"); value: root.detail.dest-dir; }
-                                    if root.detail.error-text != "": KeyValue { key: I18n.tr("Error"); value: root.detail.error-text; value-color: UdmState.err; }
+                                    if root.detail.error-text != "": HorizontalLayout {
+                                        spacing: 12px;
+                                        Text {
+                                            width: 150px;
+                                            text: I18n.tr("Error");
+                                            color: UdmState.text-faint;
+                                            font-size: 12px;
+                                            vertical-alignment: top;
+                                        }
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            preferred-width: 0px;
+                                            text: root.detail.error-text;
+                                            color: UdmState.err;
+                                            font-size: 13px;
+                                            font-weight: 600;
+                                            wrap: word-wrap;
+                                        }
+                                    }
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;

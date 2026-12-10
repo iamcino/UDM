@@ -124,6 +124,12 @@ fn wire(created: &crate::DropTargetWindow, g: &Rc<Gui>) {
             review(&g);
         }
     });
+    let weak_window = created.as_weak();
+    created.on_drag(move || {
+        if let Some(window) = weak_window.upgrade() {
+            crate::window_ops::drag(window.window());
+        }
+    });
     let weak = Rc::downgrade(g);
     created.window().on_close_requested(move || {
         if let Some(g) = weak.upgrade() {

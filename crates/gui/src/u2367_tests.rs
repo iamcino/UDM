@@ -1,0 +1,160 @@
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, Rgb8Pixel};
+use std::cell::Cell;
+use std::rc::Rc;
+
+fn render(
+    window: &Rc<MinimalSoftwareWindow>,
+    width: u32,
+    height: u32,
+) -> Vec<Rgb8Pixel> {
+    window.set_size(slint::PhysicalSize::new(width, height));
+    let mut pixels = vec![Rgb8Pixel::default(); (width * height) as usize];
+    for pass in 0..4 {
+        window.request_redraw();
+        assert!(window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, width as usize);
+        }));
+        if pass == 1 {
+            crate::state::test_platform::settle_animations();
+        }
+    }
+    pixels
+}
+
+fn caption_pixels(pixels: &[Rgb8Pixel], width: u32) -> usize {
+    let background = pixels[0];
+    let left = width.saturating_sub(150);
+    pixels
+        .iter()
+        .enumerate()
+        .filter(|(index, pixel)| {
+            let x = *index as u32 % width;
+            let y = *index as u32 / width;
+            y < 32 && x >= left && **pixel != background
+        })
+        .count()
+}
+
+macro_rules! caption_case {
+    ($name:ident, $ty:ty, $width:expr, $height:expr) => {
+        #[test]
+        fn $name() {
+            crate::state::test_platform::install();
+            let ui = <$ty>::new().unwrap();
+            let window = crate::state::test_platform::latest_window();
+            ui.set_theme_index(0);
+            ui.invoke_apply_appearance();
+            ui.show().unwrap();
+            let pixels = render(&window, $width, $height);
+            assert!(
+                caption_pixels(&pixels, $width) > 8,
+                "caption glyphs must render inside the top 32px strip"
+            );
+            ui.hide().unwrap();
+        }
+    };
+}
+
+caption_case!(
+    integration_caption_renders_in_top_strip,
+    crate::IntegrationWindow,
+    560,
+    460
+);
+caption_case!(
+    detail_caption_renders_in_top_strip,
+    crate::DetailWindow,
+    600,
+    292
+);
+caption_case!(
+    batch_caption_renders_in_top_strip,
+    crate::BatchWindow,
+    640,
+    480
+);
+caption_case!(
+    quickadd_caption_renders_in_top_strip,
+    crate::QuickAddWindow,
+    560,
+    430
+);
+
+#[test]
+fn detail_error_is_visible_at_the_default_size() {
+    crate::state::test_platform::install();
+    let ui = crate::DetailWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    ui.set_theme_index(0);
+    ui.invoke_apply_appearance();
+    ui.set_filename_text("failed-download.bin".into());
+    ui.set_status_text("Failed".into());
+    ui.set_failed(true);
+    ui.set_size_text("12.5 GiB".into());
+    ui.set_downloaded_text("0 B".into());
+    ui.set_percent_text("0%".into());
+    ui.set_error_text(
+        format!(
+            "destination already exists: C:/Users/Viktor/Downloads/{}/failed-download.bin.udm.part",
+            "a-very-long-path-component/".repeat(4)
+        )
+        .into(),
+    );
+    ui.show().unwrap();
+    let pixels = render(&window, 600, 292);
+    let red_below_grid = pixels
+        .iter()
+        .enumerate()
+        .filter(|(index, pixel)| {
+            let y = *index as u32 / 600;
+            y >= 135 && y < 235 && pixel.r > 170 && pixel.g < 130 && pixel.b < 130
+        })
+        .count();
+    assert!(
+        red_below_grid > 10,
+        "the wrapped error text must be visible without scrolling"
+    );
+    ui.hide().unwrap();
+}
+
+#[test]
+fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
+    let detail = include_str!("../ui/detail.slint");
+    let error = detail.find("if root.error-text !=").unwrap();
+    let url = detail.find("KeyValue { key: I18n.tr(\"URL\")").unwrap();
+    assert!(error < url, "detail error must sit directly under the status grid");
+
+    let app = include_str!("../ui/app.slint");
+    let error = app.find("if root.detail.error-text != \"\": HorizontalLayout").unwrap();
+    let wrap = app[error..error + 1400].find("wrap: word-wrap");
+    assert!(wrap.is_some(), "bottom detail panel error must wrap instead of eliding");
+}
+
+#[test]
+fn drop_target_body_pointer_down_requests_drag() {
+    crate::state::test_platform::install();
+    let ui = crate::DropTargetWindow::new().unwrap();
+    ui.set_theme_index(0);
+    ui.invoke_apply_appearance();
+    let drags = Rc::new(Cell::new(0));
+    let d = drags.clone();
+    ui.on_drag(move || d.set(d.get() + 1));
+    ui.show().unwrap();
+    ui.window()
+        .set_size(slint::LogicalSize::new(420.0, 300.0));
+    slint::platform::update_timers_and_animations();
+    let pos = slint::LogicalPosition::new(210.0, 62.0);
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    slint::platform::update_timers_and_animations();
+    assert_eq!(drags.get(), 1, "body mouse-down must reach the drag callback");
+    ui.hide().unwrap();
+}
