@@ -58,15 +58,21 @@ component IntegrationGuideDialog inherits Rectangle {
                     title: root.title;
                 }
                 Rectangle {
-                    width: x-button.width + 8px;
-                    height: x-button.height + 8px;
+                    width: UdmState.compact-height + 8px;
+                    height: UdmState.compact-height + 8px;
                     border-radius: Theme.r-control + 2px;
                     border-width: root.focus-index == 1 ? 1px : 0px;
                     border-color: Theme.accent;
-                    x-button := PillButton {
+                    x-button := ActionButton {
                         x: 4px;
                         y: 4px;
-                        text: "×";
+                        width: UdmState.compact-height;
+                        height: UdmState.compact-height;
+                        compact: true;
+                        label: "×";
+                        icon: Icons.close;
+                        icon-only: true;
+                        description: I18n.tr("Close");
                         clicked => { root.close(); }
                     }
                 }
