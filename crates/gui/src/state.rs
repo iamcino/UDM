@@ -8693,6 +8693,195 @@ mod completion_open_tests {
         assert!(error.contains("file no longer exists"));
     }
 
+    struct HoldServer {
+        port: u16,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for HoldServer {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    /// Serve a valid small transfer very slowly so a task stays active while
+    /// the GUI refresh path is exercised. Connection threads are detached but
+    /// share `stop`; each stream closes when the test drops the server.
+    fn hold_server() -> HoldServer {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop_rx = stop.clone();
+        let handle = std::thread::spawn(move || {
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                let (stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(2));
+                        continue;
+                    }
+                    Err(_) => continue,
+                };
+                let conn_stop = stop_rx.clone();
+                std::thread::spawn(move || {
+                    let mut stream = stream;
+                    let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+                    let mut req = Vec::new();
+                    let mut byte = [0u8; 1];
+                    while !req.ends_with(b"\r\n\r\n") && req.len() < 16 * 1024 {
+                        match stream.read(&mut byte) {
+                            Ok(0) => return,
+                            Ok(_) => req.push(byte[0]),
+                            Err(_) => return,
+                        }
+                    }
+                    let head = String::from_utf8_lossy(&req);
+                    if head.starts_with("HEAD ") {
+                        let _ = write!(
+                            stream,
+                            "HTTP/1.1 200 OK\r\nContent-Length: 131072\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n"
+                        );
+                        return;
+                    }
+                    if write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: 131072\r\nConnection: close\r\n\r\n"
+                    )
+                    .is_err()
+                    {
+                        return;
+                    }
+                    while !conn_stop.load(std::sync::atomic::Ordering::Relaxed) {
+                        if stream.write_all(&[0x55u8; 64]).is_err() {
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
+                    }
+                });
+            }
+        });
+        HoldServer {
+            port,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    #[test]
+    fn item20_deselect_hides_detail_and_active_refresh_does_not_resurrect_it() {
+        let f = a1_render_tests::fixture();
+        wire_selection_callbacks(&f.ui, &f.g);
+
+        let order: Vec<u64> = f
+            .g
+            .tasks
+            .iter()
+            .filter_map(|r| parse_key(r.key.as_str()))
+            .collect();
+        assert_eq!(order.len(), 3);
+
+        // Select row -> detail populates; deselecting that last selected row hides it.
+        f.ui.invoke_list_key_action("down".into(), false);
+        assert_eq!(f.ui.get_selected_count(), 1);
+        assert!(f.ui.get_detail_visible());
+        f.ui.invoke_toggle_selection(order[0].to_string().into());
+        assert_eq!(f.ui.get_selected_count(), 0);
+        assert!(!f.ui.get_detail_visible());
+        assert_eq!(f.g.selection.borrow().focused, None);
+
+        // Selecting another row repopulates detail; the explicit clear path hides it.
+        f.ui.invoke_toggle_selection(order[1].to_string().into());
+        assert!(f.ui.get_detail_visible());
+        assert_eq!(f.g.selection.borrow().focused, Some(order[1]));
+        f.ui.invoke_clear_selection();
+        assert_eq!(f.ui.get_selected_count(), 0);
+        assert!(!f.ui.get_detail_visible());
+        assert_eq!(f.g.selection.borrow().focused, None);
+
+        // Negative case: while a selected task is actively transferring, deselecting
+        // it must remain authoritative across subsequent refresh/progress ticks.
+        let srv = hold_server();
+        let active_id = f
+            .g
+            .engine
+            .add(
+                AddRequest::new(&format!("http://127.0.0.1:{}/active.bin", srv.port))
+                    .start_paused(true),
+            )
+            .unwrap();
+        refresh_ui(&f.g);
+        f.ui.invoke_toggle_selection(active_id.to_string().into());
+        assert!(f.ui.get_detail_visible());
+        f.g.engine.resume(active_id).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let state = f.g.engine.task(active_id).unwrap().state;
+            if matches!(state, TaskState::Probing | TaskState::Downloading) {
+                break;
+            }
+            assert!(Instant::now() < deadline, "active task never started: {state:?}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        f.ui.invoke_toggle_selection(active_id.to_string().into());
+        assert_eq!(f.g.selection.borrow().focused, None);
+        assert!(!f.ui.get_detail_visible());
+        for _ in 0..3 {
+            f.g.engine.save_settings(f.g.engine.settings()).unwrap();
+            refresh_ui(&f.g);
+            assert_eq!(f.g.selection.borrow().focused, None);
+            assert!(!f.ui.get_detail_visible());
+        }
+    }
+
+    #[test]
+    fn item20_detail_selected_deselected_render_pair() {
+        let f = a1_render_tests::fixture();
+        wire_selection_callbacks(&f.ui, &f.g);
+        let window = test_platform::latest_window();
+        window.set_size(slint::PhysicalSize::new(1040, 640));
+        f.ui.set_view(0);
+
+        let order: Vec<u64> = f
+            .g
+            .tasks
+            .iter()
+            .filter_map(|r| parse_key(r.key.as_str()))
+            .collect();
+        f.ui.invoke_toggle_selection(order[0].to_string().into());
+        assert!(f.ui.get_detail_visible());
+        let selected = settled_pixels(&window);
+
+        f.ui.invoke_toggle_selection(order[0].to_string().into());
+        assert!(!f.ui.get_detail_visible());
+        let deselected = settled_pixels(&window);
+        assert_ne!(
+            selected, deselected,
+            "deselecting the final row must repaint the detail pane closed"
+        );
+
+        if let Some(root) = std::env::var_os("UDM_ITEM20_RENDER_DIR") {
+            let root = std::path::PathBuf::from(root);
+            std::fs::create_dir_all(&root).unwrap();
+            for (tag, pixels) in [("item20-selected", &selected), ("item20-deselected", &deselected)] {
+                let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    root.join(format!("{tag}.png")),
+                    &bytes,
+                    1040,
+                    640,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+        }
+    }
+
     #[test]
     fn u7a_keyboard_actions_prune_and_bulk_detail_on_last_checked() {
         let f = a1_render_tests::fixture();

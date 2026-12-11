@@ -88,8 +88,14 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
     );
     std::thread::spawn(move || {
         let stop = Arc::new(AtomicBool::new(false));
-        if let Err(e) = usagi::integration_pipe::serve(stop, coordinator, secret) {
-            tracing::error!(error = %e, "integration: pipe server stopped");
+        match usagi::integration_pipe::pipe_name() {
+            Ok(pipe_name) => {
+                if let Err(e) = usagi::integration_pipe::serve(stop, coordinator, secret, pipe_name)
+                {
+                    tracing::error!(error = %e, "integration: pipe server stopped");
+                }
+            }
+            Err(e) => tracing::error!(error = %e, "integration: pipe name unavailable"),
         }
     });
     Some(gui_coordinator)

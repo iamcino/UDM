@@ -72,9 +72,7 @@ impl SelectionState {
                 self.last_checked = self.selected.iter().next_back().copied();
             }
             if self.focused == Some(id) {
-                if let Some(next) = self.last_checked {
-                    self.focused = Some(next);
-                }
+                self.focused = self.last_checked;
             }
         } else {
             self.selected.insert(id);
@@ -148,6 +146,7 @@ impl SelectionState {
         self.anchor = None;
         self.cursor = None;
         self.last_checked = None;
+        self.focused = None;
     }
 
     /// Prune selection, anchor, cursor, and `last_checked` to `visible_order`
@@ -447,6 +446,25 @@ mod tests {
         assert_eq!(s.selected, all_ids(&[1]));
         assert_eq!(s.focused, Some(1));
         assert_eq!(s.last_checked, Some(1));
+    }
+
+    #[test]
+    fn deselecting_last_row_and_direct_clear_drop_detail_focus() {
+        let order = [1, 2];
+        let mut s = SelectionState::default();
+
+        s.toggle(1);
+        assert_eq!(s.focused, Some(1));
+        s.toggle(1);
+        assert!(s.selected.is_empty());
+        assert_eq!(s.last_checked, None);
+        assert_eq!(s.focused, None);
+
+        s.click(2, false, false, &order);
+        assert_eq!(s.focused, Some(2));
+        s.clear();
+        assert!(s.selected.is_empty());
+        assert_eq!(s.focused, None);
     }
 
     #[test]
