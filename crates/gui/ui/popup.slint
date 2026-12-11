@@ -74,9 +74,37 @@ component PopupIconButton inherits Rectangle {
         width: 16px; height: 16px; color: Theme.label;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        icon: root.icon == "check" ? Icons.check : Icons.documents;
+        icon: root.icon == "check" ? Icons.check
+            : root.icon == "link" ? Icons.link
+            : Icons.documents;
     }
     hit := TouchArea { clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{root.description}"); }
+}
+
+// DLG1 Unit 2: header Open UDM button - UDM logo image, same tokens
+// and 34px weight as TrayButton, Tooltip carries the open label.
+component OpenUdmButton inherits Rectangle {
+    in property <string> description;
+    in property <bool> focus-ring;
+    callback clicked;
+    width: 36px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: root.focus-ring ? Theme.focus-ring : Theme.separator;
+    background: hit.has-hover ? Theme.group-alt : Theme.group;
+    accessible-role: button;
+    accessible-label: description;
+    Image {
+        width: 20px; height: 20px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: @image-url("../assets/icon.png");
+        image-fit: contain;
+    }
+    hit := TouchArea { clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{root.description}"); }
 }
 
 // Unit 1: compact Update control. It reuses the kit pill button and the
@@ -126,6 +154,10 @@ export component PopupWindow inherits Window {
     title: "UDM";
     no-frame: true;
     always-on-top: true;
+    // DLG1 Unit 2 width: capped at 460px, never wider than the
+    // available width; at any available width >= 360px the popup
+    // is >= 360px. Slint rejects width + min-width together, and
+    // the fixed width binding already guarantees the floor.
     width: min(460px, root.available-width);
     // U3 size: the fixed part is derived from the layout below -
     // vertical padding 16+16, header 34 (TrayButton height), action bar
@@ -211,6 +243,10 @@ export component PopupWindow inherits Window {
     out property <color> quit-icon-color: quit-btn.foreground;
     out property <color> danger-color: Theme.danger;
     out property <length> resume-button-width: resume-btn.width;
+    out property <length> open-udm-button-x: open-udm-btn.absolute-position.x;
+    out property <length> open-udm-button-y: open-udm-btn.absolute-position.y;
+    out property <length> open-udm-button-width: open-udm-btn.width;
+    out property <length> row-open-button-x: row-open-btn.absolute-position.x;
     in property <string> copy-url-label;
     in property <string> copy-dest-label;
     // U4 keyboard/copy state: which copy action just fired (check
@@ -222,8 +258,7 @@ export component PopupWindow inherits Window {
         if (i == 0) { return root.sel-can-resume || root.sel-can-retry; }
         if (i == 1) { return root.sel-can-pause; }
         if (i == 2) { return root.sel-can-cancel; }
-        if (i == 3) { return root.sel-can-open-file; }
-        if (i == 4) { return root.sel-can-open-folder; }
+        if (i == 3) { return root.sel-can-open-file || root.sel-can-open-folder; }
         if (i == 5 || i == 6) { return root.rows.length > 0; }
         if (i == 7 || i == 9 || i == 10 || i == 11) { return true; }
         if (i == 8) { return root.update-enabled; }
@@ -262,8 +297,9 @@ export component PopupWindow inherits Window {
         }
         else if (root.tab-index == 1) { root.pause-row(root.sel-id); }
         else if (root.tab-index == 2) { root.cancel-row(root.sel-id); }
-        else if (root.tab-index == 3) { root.open-file-row(root.sel-id); }
-        else if (root.tab-index == 4) { root.open-row(root.sel-id); }
+        else if (root.tab-index == 3) {
+            if (root.sel-can-open-file) { root.open-file-row(root.sel-id); } else { root.open-row(root.sel-id); }
+        }
         else if (root.tab-index == 5) { root.do-copy-url(); }
         else if (root.tab-index == 6) { root.do-copy-dest(); }
         else if (root.tab-index == 7) { root.open-main(); }
@@ -334,6 +370,11 @@ export component PopupWindow inherits Window {
                         Text { text: "UDM"; color: Theme.label; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: Theme.label2; font-size: 11px; overflow: elide; }
                     }
+                    open-udm-btn := OpenUdmButton {
+                        description: root.open-label;
+                        focus-ring: root.tab-index == 7;
+                        clicked => { root.open-main(); }
+                    }
                     update-btn := TrayButton {
                         icon: "update";
                         description: root.update-available && root.update-version != "" ? root.update-label + " " + root.update-version : root.update-label;
@@ -373,7 +414,7 @@ export component PopupWindow inherits Window {
                                         }
                                     }
                                     if idx == root.sel-index: PopupIconButton {
-                                        icon: root.copied-which == "url" ? "check" : "copy";
+                                        icon: root.copied-which == "url" ? "check" : "link";
                                         description: root.copy-url-label;
                                         focus-ring: root.tab-index == 5;
                                         clicked => { root.do-copy-url(); }
@@ -410,17 +451,16 @@ export component PopupWindow inherits Window {
                     wrap: word-wrap;
                 }
                 // U3 action bar: one row bound to the selected row.
-                // Primary promotion: Resume when it can resume, Pause
-                // while it downloads, Open File when it is done; Open
-                // UDM takes primary when no row action applies.
+                // DLG1 Unit 2: exactly 4 actions - Resume/Retry,
+                // Pause, Cancel, contextual Open (Open File when the
+                // download is complete, Open Folder otherwise). Open
+                // UDM lives once in the header.
                 HorizontalLayout {
                     spacing: 8px;
                     resume-btn := TrayButton { icon: root.sel-can-retry ? "refresh" : "play"; description: root.sel-can-retry ? root.retry-label : root.resume-label; primary: root.sel-can-resume || root.sel-can-retry; enabled: root.sel-can-resume || root.sel-can-retry; focus-ring: root.tab-index == 0; clicked => { if (root.sel-can-retry) { root.retry-row(root.sel-id); } else { root.resume-row(root.sel-id); } } }
                     TrayButton { icon: "pause"; description: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; focus-ring: root.tab-index == 1; clicked => { root.pause-row(root.sel-id); } }
                     TrayButton { icon: "stop"; description: root.cancel-label; danger: true; enabled: root.sel-can-cancel; focus-ring: root.tab-index == 2; clicked => { root.cancel-row(root.sel-id); } }
-                    TrayButton { icon: "file"; description: root.file-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file; focus-ring: root.tab-index == 3; clicked => { root.open-file-row(root.sel-id); } }
-                    TrayButton { icon: "open"; description: root.folder-label; enabled: root.sel-can-open-folder; focus-ring: root.tab-index == 4; clicked => { root.open-row(root.sel-id); } }
-                    TrayButton { icon: "grid"; description: root.open-label; primary: !root.sel-can-resume && !root.sel-can-retry && !root.sel-can-pause && !root.sel-can-open-file; focus-ring: root.tab-index == 7; clicked => { root.open-main(); } }
+                    row-open-btn := TrayButton { icon: root.sel-can-open-file ? "file" : "open"; description: root.sel-can-open-file ? root.file-label : root.folder-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file || root.sel-can-open-folder; focus-ring: root.tab-index == 3; clicked => { if (root.sel-can-open-file) { root.open-file-row(root.sel-id); } else { root.open-row(root.sel-id); } } }
                 }
                 // Unit 1 + Unit 2 action footer: Update is a compact kit
                 // pill (quiet until an offer lights it), then Hide (hides
