@@ -25,6 +25,17 @@ fn body() -> Vec<u8> {
 
 #[test]
 fn segment_completes_at_declared_length_without_eof() {
+    run_case(false);
+}
+
+#[test]
+fn chunked_segment_completes_after_stall_at_declared_length() {
+    // No terminator and no extra chunk: stall after exact length completes.
+    // (Extra chunk before the stall is the integrity_boundaries failure.)
+    run_case(true);
+}
+
+fn run_case(chunked: bool) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}/file.bin", listener.local_addr().unwrap());
@@ -58,12 +69,22 @@ fn segment_completes_at_declared_length_without_eof() {
                         }
                         // Full declared body, then hold the connection open
                         // well past the client stall timeout: no EOF.
-                        let _ = write!(
-                            stream,
-                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nETag: \"eof-v1\"\r\n\r\n",
-                            payload.len()
-                        );
-                        let _ = stream.write_all(&payload);
+                        if chunked {
+                            let _ = write!(
+                                stream,
+                                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nAccept-Ranges: bytes\r\nETag: \"eof-v1\"\r\n\r\n{:x}\r\n",
+                                payload.len()
+                            );
+                            let _ = stream.write_all(&payload);
+                            let _ = stream.write_all(b"\r\n");
+                        } else {
+                            let _ = write!(
+                                stream,
+                                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nETag: \"eof-v1\"\r\n\r\n",
+                                payload.len()
+                            );
+                            let _ = stream.write_all(&payload);
+                        }
                         let _ = stream.flush();
                         thread::sleep(Duration::from_secs(30));
                     });
