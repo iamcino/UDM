@@ -2169,7 +2169,9 @@ fn poll_expired_notices(g: &Gui) {
         g.notice_cache.borrow_mut().clear();
         return;
     };
-    let callers = usagi::integration::read_callers(&g.paths);
+    // REGHEAL-DISCOVERY: iterate the admitted set the pipe serves
+    // (durable + derived store callers), not callers.json alone.
+    let callers = coordinator.admitted_callers();
     let dismissed = g.notice_dismissed.borrow().clone();
     let mut found = Vec::new();
     let mut all = Vec::new();

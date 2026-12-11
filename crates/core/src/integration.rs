@@ -1217,12 +1217,25 @@ impl Coordinator {
         inner.allowed_callers.iter().any(|c| c == caller)
     }
 
+    /// The one admitted-caller source of truth: durable callers.json
+    /// entries plus boot-derived store callers for registered
+    /// families, exactly the set pipe admission serves. GUI discovery
+    /// iterates THIS list, never read_callers alone - a derived store
+    /// caller prepares over the pipe, so discovery over only the
+    /// durable list never surfaces its transaction (REGHEAL-DISCOVERY,
+    /// 0.6.3 journey d795af).
+    pub fn admitted_callers(&self) -> Vec<String> {
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        inner.allowed_callers.clone()
+    }
+
     /// Replace the allow-list on a live coordinator (browser
     /// integration item 1): after a register/unregister while the
-    /// pipe is serving, the GUI hands the freshly read callers.json
-    /// list here; pairing on the next connection refuses any caller
-    /// no longer listed. The list is the durable callers.json
-    /// content, so a coordinator restart restores the same set.
+    /// pipe is serving, the GUI hands the freshly derived admitted
+    /// list here (durable callers.json plus derived store callers,
+    /// derive_allowed_callers); pairing on the next connection
+    /// refuses any caller no longer listed. A coordinator restart
+    /// re-derives the same set from the durable file.
     pub fn set_allowed_callers(&self, callers: Vec<String>) {
         let mut inner = self.inner.lock().expect("integration lock poisoned");
         inner.allowed_callers = callers;
@@ -1860,6 +1873,57 @@ mod tests {
         fn find_integration_task(&self, _tx: &str) -> Result<Option<u64>> {
             Ok(None)
         }
+    }
+
+
+    #[test]
+    fn regheal_discovery_derived_store_caller_discovered_by_gui_path() {
+        // GUI discovery path: iterate the caller source the GUI uses and
+        // collect coordinator.discovery per caller. A derived-admitted
+        // Edge store caller (not in callers.json) prepared a record;
+        // the GUI path must return it. Unknown caller stays refused.
+        let recorded = vec![SIDELOAD.to_string(), GECKO.to_string()];
+        let (admitted, _) = derive_allowed_callers(&recorded);
+        let coordinator = Coordinator::open(
+            Box::new(MemoryStore::new()),
+            std::sync::Arc::new(ReghealPort),
+            std::sync::Arc::new(SystemClock),
+            CoordinatorConfig {
+                lease: std::time::Duration::from_secs(600),
+                allowed_callers: admitted,
+                require_decision: true,
+            },
+        )
+        .unwrap();
+        let intent = IntegrationIntent {
+            url: "https://example.com/f.zip".to_string(),
+            method: "GET".to_string(),
+            filename_hint: Some("f.zip".to_string()),
+            size_hint: None,
+            browser_download_id: "1".to_string(),
+            dest_dir: None,
+            referrer: None,
+        };
+        coordinator
+            .prepare(EDGE_STORE_CALLER, "tx-discovery", intent.clone(), false)
+            .unwrap();
+        coordinator
+            .prepare(SIDELOAD, "tx-durable", intent.clone(), false)
+            .unwrap();
+        assert!(coordinator
+            .prepare("chromium:zzzzunrelatedzzzz", "tx-unknown", intent, false)
+            .is_err());
+        let mut found = Vec::new();
+        for caller in &coordinator.admitted_callers() {
+            found.extend(coordinator.discovery(caller).unwrap());
+        }
+        let txs: Vec<&str> = found.iter().map(|e| e.tx.as_str()).collect();
+        assert!(txs.contains(&"tx-durable"), "durable caller discovered: {txs:?}");
+        assert!(
+            txs.contains(&"tx-discovery"),
+            "derived store caller discovered by GUI path: {txs:?}"
+        );
+        assert!(!txs.contains(&"tx-unknown"));
     }
 
     #[test]
