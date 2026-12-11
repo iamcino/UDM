@@ -21,8 +21,7 @@ Exit codes:
   2 - usage or git error. An empty explicit range still prints the
       range and the count; it never passes silently.
 Only the author is checked, name and email both: the pair must be
-one of the owner's identities (Cino ruling 2026-12-11: both
-duongtheson@proton.me and iamcino@yahoo.com are Cino; GitHub
+one of the owner's identities (Cino ruling 2026-12-11: all six of Cino's emails (see OWNER_EMAILS below) are Cino; GitHub
 squash-merge authors as "iamcino" <iamcino@yahoo.com>). The committer
 is not checked in the default mode: merges and rebases churn
 committer identity normally, author is the invariant.
@@ -40,13 +39,23 @@ import os
 import subprocess
 import sys
 
-# Owner identity set (Cino ruling 2026-12-11): both of Cino's emails are
-# the owner - duongtheson@proton.me (primary contact; local lands) and
-# iamcino@yahoo.com (GitHub account email; GitHub squash-merge authors
-# as "iamcino" <iamcino@yahoo.com>). Bot/agent authors stay banned.
-OWNER_IDENTITIES = {
-    ("Cino", "duongtheson@proton.me"),
-    ("Cino", "iamcino@yahoo.com"),
+# Owner identity set (Cino rulings 2026-12-11): all six of Cino's
+# emails are the owner - duongtheson@proton.me (primary contact; local
+# lands, Agent commits), iamcino@yahoo.com (GitHub account email;
+# GitHub squash-merge authors as "iamcino" <iamcino@yahoo.com>),
+# dtson.us@gmail.com, bmt.cino@gmail.com, techlab.cino@gmail.com,
+# iamcino@live.com. Name "Cino" is accepted for every email, plus
+# "iamcino" for the yahoo pair. Bot/agent authors stay banned. Agents
+# still commit only as Cino <duongtheson@proton.me> (Layer 0).
+OWNER_EMAILS = (
+    "duongtheson@proton.me",
+    "iamcino@yahoo.com",
+    "dtson.us@gmail.com",
+    "bmt.cino@gmail.com",
+    "techlab.cino@gmail.com",
+    "iamcino@live.com",
+)
+OWNER_IDENTITIES = {("Cino", email) for email in OWNER_EMAILS} | {
     ("iamcino", "iamcino@yahoo.com"),
 }
 # Committer of a GitHub web squash-merge; acceptable only because the
