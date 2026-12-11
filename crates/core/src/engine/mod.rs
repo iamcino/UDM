@@ -185,6 +185,8 @@ pub struct AddRequest {
     /// Browser-integration transaction creating this task (G5); written
     /// into the durable record in the same store write as the task.
     pub integration_tx: Option<String>,
+    /// Captured browser request context (0.7.0); sealed into the record.
+    pub context: Option<crate::request_context::RequestContext>,
 }
 
 impl AddRequest {
@@ -200,6 +202,7 @@ impl AddRequest {
             note: String::new(),
             referer: None,
             integration_tx: None,
+            context: None,
         }
     }
 
@@ -245,6 +248,11 @@ impl AddRequest {
 
     pub fn integration_tx(mut self, tx: impl Into<String>) -> Self {
         self.integration_tx = Some(tx.into());
+        self
+    }
+
+    pub fn context(mut self, context: crate::request_context::RequestContext) -> Self {
+        self.context = Some(context);
         self
     }
 }
@@ -1895,6 +1903,11 @@ impl Engine {
         record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
         record.referer = request.referer.clone();
+        record.context_sealed = request
+            .context
+            .as_ref()
+            .filter(|c| !c.is_empty())
+            .and_then(|c| c.seal());
         record.integration_tx = request.integration_tx.clone();
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {

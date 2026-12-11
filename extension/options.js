@@ -20,6 +20,9 @@ document.getElementById("exclusionsLabel").textContent = T.exclusions;
 document.getElementById("exclusionsHint").textContent = T.exclusionsHint;
 document.getElementById("save").textContent = T.save;
 document.getElementById("saved").textContent = T.saved;
+document.getElementById("hostPermissionLabel").textContent = T.hostPermission;
+document.getElementById("hostPermissionHint").textContent = T.hostPermissionHint;
+document.getElementById("grantHostPermission").textContent = T.grantHostPermission;
 document.getElementById("registrationLabel").textContent = T.registration;
 document.getElementById("registrationHint").textContent =
   isFirefox ? T.registrationHintFirefox : T.registrationHintChrome;
@@ -59,4 +62,31 @@ document.getElementById("save").addEventListener("click", async () => {
   setTimeout(() => (saved.style.opacity = "0"), 1500);
 });
 
+const HOST_PERMISSION = { origins: ["<all_urls>"] };
+const grantHostButton = document.getElementById("grantHostPermission");
+const hostPermissionStatus = document.getElementById("hostPermissionStatus");
+
+async function refreshHostPermission() {
+  if (isFirefox) {
+    grantHostButton.hidden = true;
+    hostPermissionStatus.textContent = T.hostPermissionFirefox;
+    return;
+  }
+  if (!api.permissions || typeof api.permissions.contains !== "function") {
+    grantHostButton.hidden = true;
+    hostPermissionStatus.textContent = T.hostPermissionDenied;
+    return;
+  }
+  const granted = await api.permissions.contains(HOST_PERMISSION).catch(() => false);
+  grantHostButton.hidden = !!granted;
+  hostPermissionStatus.textContent = granted ? T.hostPermissionGranted : T.hostPermissionDenied;
+}
+
+grantHostButton.addEventListener("click", async () => {
+  if (!api.permissions || typeof api.permissions.request !== "function") return;
+  await api.permissions.request(HOST_PERMISSION).catch(() => false);
+  await refreshHostPermission();
+});
+
+refreshHostPermission();
 load();

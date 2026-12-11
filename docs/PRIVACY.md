@@ -140,6 +140,7 @@ is what removes these files.
 | Download files | Completed files and `<filename>.udm.part` partials in your selected download destination. |
 | Desktop log | `logs\udm.log`: local tracing output, errors and GUI panic diagnostics/backtraces. |
 | Browser handoff files | `handoff\records.json`, `callers.json`, `pairing.key`, host manifests and `host.log` under the application data root. |
+| Browser capture (0.7.0) | `integration\endpoint.json` (WebSocket port, no token), `integration\capture-host.json` (app path and auto-start switch for the native host). Captured request context lives in the task database, DPAPI-sealed, until the task completes. |
 | Host identity sidecar | `udm-host.caller` beside the registered host executable. It is the bare-launch identity only; browser launches are checked against each browser's own host manifest, so Chrome and Firefox beside one executable are independent. |
 | Extension storage | Browser-local capture settings/exclusions and the 20 most recent handoff log entries. |
 
@@ -169,11 +170,16 @@ environment names remain fallbacks for upgrades.
 
 ## Browser handoff
 
-The extension uses the browser's `downloads`, `nativeMessaging` and `storage`
-permissions. It reads download metadata to decide eligibility, pauses and
-cancels eligible browser downloads during handoff, and keeps local settings
-and recent outcomes. It has no page content script and does not copy cookies,
-authentication headers or page contents to UDM.
+The extension uses the browser's `downloads`, `nativeMessaging`, `storage`
+and `tabs` permissions. It reads download metadata to decide eligibility,
+pauses and cancels eligible browser downloads during handoff, and keeps local
+settings and recent outcomes. It reads the source tab's current/pending
+address only to decide whether that tab is a browser blank/new-tab surface
+that may be replaced by the handoff-status page; it does not track browsing
+history. It has no page content script. With 0.7.0 capture context enabled,
+cookies and request headers may be held locally for replay as described in
+the capture-context section below; they are not sent anywhere except UDM on
+the same computer.
 
 The extension sends a GET intent containing URL, filename/size hints and the
 browser download ID to the local `UDM-host` process. The host uses a paired
@@ -190,6 +196,77 @@ settings carry a 60-second prepare lease, but no coordinator starts without
 registered callers; an explicitly stored `null` lease remains disabled.
 The journal preserves intents and ownership transitions locally for recovery.
 See [the extension guide](../extension/README.md) for setup and current limits.
+
+## Browser capture with request context (0.7.0)
+
+This section describes the 0.7.0 capture upgrade. It changes one statement in the section above. From 0.7.0 the
+extension **does** pass the browser's request context to UDM, so a
+download that needs your login session works in UDM as it does in the
+browser. Context sending is **on by default** and has its own switch
+in UDM's capture settings. The 0.6.x flow described above stays in
+place when the app does not support the new capability.
+
+**What is collected.** For each download the extension offers to UDM,
+it collects:
+
+- the URL and redirect chain;
+- the Referer;
+- the browser's User-Agent;
+- the request headers the browser sent, and the `Cookie` header;
+- a replayable POST body up to 256 KiB;
+- the response's type, length and file name.
+
+Hop-by-hop and engine-owned headers (`Host`, `Range`, `Connection`,
+`Proxy-*` and similar) are dropped in the extension and again in UDM.
+With the switch **off**, the extension removes cookies and
+`Authorization` before anything is sent, and UDM drops them again if
+they arrive.
+
+**Permissions.** Reading request headers needs the browser's
+`webRequest` permission and host access. Chromium browsers list host
+access as an optional permission. Firefox grants that access when the
+add-on is installed. Without host access the extension
+sees no headers. Firefox then keeps the 0.6.x behaviour, and Chromium
+offers only what the browser's download entry shows.
+
+**Where it is kept.**
+
+- **In the extension:** a memory-only cache of the last 30 seconds (at
+  most 256 requests). It is never written to browser storage.
+- **In UDM before you accept the download:** in memory only, keyed by
+  browser and transaction. It is not written to the handoff journal.
+  If UDM exits before you accept, the context is gone and the download
+  starts without it.
+- **With the task:** in the task database, sealed with Windows DPAPI
+  for your Windows account, never in plain text. The sealed context is
+  removed when the download completes and is deleted with the task.
+  Another Windows account cannot unseal it.
+- **Never in a log.**
+
+**Where it goes.** Only to the servers the download contacts, on
+UDM's own requests for that file.
+
+**Local connection.** The extension reaches UDM over the existing
+native-messaging host or, when available, a WebSocket on `127.0.0.1`
+(default port 39713, or one of the next four if that one is busy).
+The socket accepts only registered extension origins, and each
+connection must present a token. UDM issues a new token each time it
+starts and hands it to the extension over native messaging.
+`integration\endpoint.json` records the port, not the token. The
+extension keeps the token in session storage (Chromium) or memory
+(Firefox), never in local storage.
+
+**Starting UDM.** When the browser offers a download and UDM is not
+running, the native host may start UDM minimized to the tray, at most
+once every 30 seconds. A UDM setting controls whether the browser may
+start it, and `integration\capture-host.json` passes that switch to
+the native host.
+
+**POST replay.** A decodable POST body of up to 256 KiB is sent
+once, on a single request with no probe, resume or automatic retry. It is
+kept with the same protections as the headers. Larger, truncated,
+multipart or undecodable bodies are not replayable and stay in the
+browser.
 
 ## Clipboard and drop intake
 

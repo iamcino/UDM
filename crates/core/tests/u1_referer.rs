@@ -544,6 +544,7 @@ fn integration_intent(url: &str, referrer: Option<&str>) -> IntegrationIntent {
         browser_download_id: "browser-1".to_string(),
         dest_dir: None,
         referrer: referrer.map(str::to_string),
+        body_sha256: None,
     }
 }
 

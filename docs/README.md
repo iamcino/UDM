@@ -22,3 +22,5 @@
 - [Thiết kế giao diện (Design)](DESIGN.md) - Bố cục Slint, khay hệ thống, popup và quy ước UI.
 - [Lõi Usagi (Engine)](ENGINE.md) - Phân đoạn tải xuống, kiểm tra validator, giao thức HTTP/1.1-2-3 và độ bền checkpoint.
 - [Tham chiếu kỹ thuật](REFERENCES.md) - Chuẩn giao thức, thư viện nguồn mở và điểm vào tài liệu.
+
+- [Download capture (0.7.0)](DOWNLOAD-CAPTURE.md) / [Tiếng Việt](DOWNLOAD-CAPTURE.vi.md)

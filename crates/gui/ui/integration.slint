@@ -148,6 +148,8 @@ export component IntegrationWindow inherits Window {
     in property <string> error-text;
     in property <string> status-text;
     in property <bool> expired: false;
+    // A28: a prepared v2 handoff whose memory-only context is gone after restart.
+    in property <bool> context-lost: false;
 
     in property <[string]> category-labels;
     in property <bool> category-inferred: false;
@@ -178,6 +180,7 @@ export component IntegrationWindow inherits Window {
     callback filename-edited;
     callback download;
     callback dismiss;
+    callback browser-return;
     callback chrome-minimize;
     callback chrome-toggle-maximize;
     callback chrome-drag;
@@ -271,6 +274,12 @@ export component IntegrationWindow inherits Window {
 
                     if root.expired: Text {
                         text: I18n.tr("This integration has expired. Closing this window does not save or discard it.");
+                        color: UdmState.warn;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    if root.context-lost: Text {
+                        text: I18n.tr("Browser request context was lost when UDM restarted. You can still download here; if the site requires sign-in, choose Cancel and download it in the browser again.");
                         color: UdmState.warn;
                         font-size: 12px;
                         wrap: word-wrap;
@@ -463,6 +472,17 @@ export component IntegrationWindow inherits Window {
                                     text: I18n.tr("Remember folder for this category");
                                     checked <=> root.remember-dir;
                                     enabled: !root.expired;
+                                }
+
+                                if !root.expired: HorizontalLayout {
+                                    alignment: end;
+                                    ActionButton {
+                                        // A26: return is a distinct secondary body action,
+                                        // never conflated with Cancel/Discard.
+                                        label: I18n.tr("Let the browser download it");
+                                        height: UdmState.control-height;
+                                        clicked => { root.browser-return(); }
+                                    }
                                 }
 
                                 if root.error-text != "": Text {

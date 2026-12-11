@@ -97,6 +97,7 @@ pub fn vi(key: &str) -> &str {
         "Will save as" => "Sẽ lưu với tên",
         "URL copied" => "Đã sao chép URL",
         "Browse..." => "Browse…",
+        "Let the browser download it" => "Để trình duyệt tải",
         "Cancel" => "Cancel",
         "Clear finished" => "Clear finished",
         "Completed" => "Hoàn tất",
@@ -350,6 +351,12 @@ pub fn vi(key: &str) -> &str {
         "Chromium guide: the extension ships with UDM, in the extension\\chrome folder next to UDM.exe (also on the release page as the udm-extension-chrome zip). In Chrome, Edge, Brave, Vivaldi or Opera, open the extensions page, turn on Developer mode, click Load unpacked and select that folder. The unpacked folder has the same extension ID in every Chromium browser. Then open the extension's options page, copy its ID (chrome.runtime.id) into the field above, and turn the toggle on. UDM does not watch the browser's extension list." => "Chromium guide: Extension đi kèm UDM, trong folder extension\\chrome cạnh UDM.exe (cũng có trên trang release dưới dạng file zip udm-extension-chrome). Trong Chrome, Edge, Brave, Vivaldi hoặc Opera, mở trang extensions, bật Developer mode, bấm Load unpacked và chọn folder đó. Folder đã giải nén có cùng Extension ID trong mọi browser Chromium. Sau đó mở trang options của Extension, sao chép ID của nó (chrome.runtime.id) vào field phía trên, rồi bật công tắc. UDM không theo dõi danh sách extension của browser.",
         "Gecko guide: the extension ships with UDM as a zip file, in the extension folder next to UDM.exe (file name udm-extension-firefox-<version>.zip; the same zip is on the release page). In Firefox, Zen, LibreWolf, Floorp or Waterfox, open about:debugging, choose This Firefox, click Load Temporary Add-on and select that zip file. A temporary add-on does not survive a browser restart. The extension ID is fixed (udm-integration@cino.pw); there is no field to fill. UDM does not watch the browser's extension list." => "Gecko guide: Extension đi kèm UDM dưới dạng file zip, trong folder extension cạnh UDM.exe (filename udm-extension-firefox-<version>.zip; cùng file zip có trên trang release). Trong Firefox, Zen, LibreWolf, Floorp hoặc Waterfox, mở about:debugging, chọn This Firefox, click Load Temporary Add-on và chọn zip đó. Temporary add-on không tồn tại sau khi browser restart. Extension ID cố định (udm-integration@cino.pw); không có field để điền. UDM không theo dõi browser extension list.",
         "Connect a Chromium or Gecko browser to UDM. Per-user and portable registration writes HKCU. All-users registration requests administrator approval and writes HKLM." => "Kết nối trình duyệt Chromium hoặc Gecko với UDM để chuyển lượt tải. Bản cài cho tài khoản và bản portable ghi HKCU. Bản cài cho mọi tài khoản yêu cầu quyền quản trị để ghi HKLM.",
+        "Capture downloads in the browser" => "Bắt lượt tải trong trình duyệt",
+        "Send cookies and sign-in headers to UDM" => "Gửi cookie và header đăng nhập cho UDM",
+        "Let the browser start UDM minimized" => "Cho phép trình duyệt khởi động UDM thu nhỏ",
+        "Capture applies immediately. Context sending lets UDM replay the browser request on sites that require sign-in; cookies are kept only in memory before handoff and encrypted at rest after it. Browser start is limited to one minimized start every 30 seconds." => "Capture áp dụng ngay. Gửi context cho phép UDM replay request của trình duyệt trên các trang yêu cầu đăng nhập; cookie chỉ nằm trong bộ nhớ trước khi bàn giao và được mã hóa khi lưu sau đó. Khởi động từ trình duyệt bị giới hạn một lần thu nhỏ mỗi 30 giây.",
+        "capture setting saved" => "Đã lưu setting capture",
+        "Browser request context was lost when UDM restarted. You can still download here; if the site requires sign-in, choose Cancel and download it in the browser again." => "Context request của trình duyệt đã mất khi UDM khởi động lại. Bạn vẫn có thể tải ở đây; nếu trang yêu cầu đăng nhập, chọn Cancel và tải lại trong trình duyệt.",
         _ => key,
     }
 }

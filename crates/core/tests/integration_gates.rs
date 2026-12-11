@@ -31,6 +31,7 @@ fn intent() -> IntegrationIntent {
         browser_download_id: "browser-dl-1".to_string(),
         dest_dir: None,
         referrer: None,
+        body_sha256: None,
     }
 }
 
@@ -152,6 +153,7 @@ fn pending_commit_record(tx: &str) -> IntegrationRecord {
         outcome: Some("commitment recorded".to_string()),
         decision: None,
         materialize_error: None,
+        context_expected: false,
     }
 }
 
