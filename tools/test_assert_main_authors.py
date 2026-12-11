@@ -314,5 +314,23 @@ class AuthorGuardTests(unittest.TestCase):
             self.assertEqual(rc, 1, out)
             self.assertIn(head, out)
 
+    def test_each_owner_email_exits_0(self):
+        # Six-email ruling 2026-12-11: Cino under each of his six
+        # emails (author and committer) passes, strict mode included.
+        # Third-party and bot legs already exist above
+        # (test_third_email_exits_1, test_bot_author_exits_1).
+        for email in ["duongtheson@proton.me", "iamcino@yahoo.com",
+                      "dtson.us@gmail.com", "bmt.cino@gmail.com",
+                      "techlab.cino@gmail.com", "iamcino@live.com"]:
+            with self.subTest(email=email):
+                with tempfile.TemporaryDirectory() as tmp:
+                    git(tmp, "init", "-q")
+                    base = commit_file(tmp, "base.txt", "base", "Cino",
+                                       "duongtheson@proton.me", "base")
+                    commit_file(tmp, "f.txt", "x", "Cino", email,
+                                "owner email leg")
+                    code, out = run_guard(f"{base}..HEAD", tmp, strict=True)
+                    self.assertEqual(code, 0, out)
+
 if __name__ == "__main__":
     unittest.main()
