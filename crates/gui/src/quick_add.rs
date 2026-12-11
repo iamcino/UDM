@@ -98,6 +98,13 @@ impl QuickAddSession {
 }
 
 /// The pending admission held while the duplicate review is on screen.
+/// Default client size, logical pixels - mirrors quickadd.slint
+/// preferred/min size so every control is visible at open (DLG1).
+pub const QUICKADD_DEFAULT_LOGICAL_W: f64 = 560.0;
+pub const QUICKADD_DEFAULT_LOGICAL_H: f64 = 584.0;
+pub const QUICKADD_MIN_LOGICAL_W: f64 = 480.0;
+pub const QUICKADD_MIN_LOGICAL_H: f64 = 420.0;
+
 struct Review {
     /// Ids captured when the review opened; labels refresh from the
     /// snapshot, a vanished task renders "Task no longer in list".
@@ -1075,7 +1082,15 @@ fn place_window(g: &Gui) {
                 outer_height: 0,
             }
         };
-        let placed = crate::detail_assoc::detail_placement(&monitor, native, 0);
+        let placed = crate::detail_assoc::window_placement(
+            &monitor,
+            native,
+            0,
+            QUICKADD_DEFAULT_LOGICAL_W,
+            QUICKADD_DEFAULT_LOGICAL_H,
+            QUICKADD_MIN_LOGICAL_W,
+            QUICKADD_MIN_LOGICAL_H,
+        );
         apply_placement(winit_window, placed);
         winit_window.focus_window();
         placed
@@ -1097,6 +1112,17 @@ mod tests {
     use std::time::Instant;
     use usagi::engine::AddRequest;
     use usagi::TaskState;
+
+    #[test]
+    fn quickadd_default_size_shows_all_controls() {
+        // DLG1 rig finding: QuickAdd inherited the detail 600x292
+        // placement and clipped Save-to/category/remember. Its own
+        // constants mirror quickadd.slint preferred/min size.
+        assert_eq!(QUICKADD_DEFAULT_LOGICAL_W, 560.0);
+        assert_eq!(QUICKADD_DEFAULT_LOGICAL_H, 584.0);
+        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_W, 620.0);
+        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_H, 416.0);
+    }
 
     #[test]
     fn session_starts_closed() {
