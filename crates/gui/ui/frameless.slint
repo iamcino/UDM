@@ -17,7 +17,7 @@
 
 import { Theme } from "@cino-ui";
 import { ScrollView } from "std-widgets.slint";
-import { CaptionButton } from "@cino-ui";
+import { CaptionButton, WindowFrame } from "@cino-ui";
 
 // A rounded, clipped surface for a frameless window or popup root.
 // Place it as the root element under a Window whose background is
@@ -98,6 +98,10 @@ export component CinoScrollView {
 // button rects derive from the live window width in the fixed order
 // close, maximize (optional slot), minimize.
 export component WindowChrome {
+    // W4 kit frame state: when native, hover/pressed/maximized come
+    // from the HWND hit-test and the OS owns drag + caption commands;
+    // the painted strip only paints. Non-native keeps the callbacks.
+    in property <WindowFrame> frame;
     in property <string> title;
     in property <bool> show-maximize: true;
     in property <bool> maximized: false;
@@ -114,6 +118,7 @@ export component WindowChrome {
     // strip by the adopter sit above this and keep their own input -
     // the Rust side excludes their rects from HTCAPTION to match.
     TouchArea {
+        enabled: !root.frame.native;
         width: 100%;
         height: 100%;
         pointer-event(e) => {
@@ -126,29 +131,35 @@ export component WindowChrome {
         text: root.title;
         font-size: Theme.fs-body;
         font-weight: 600;
-        color: Theme.label2;
+        color: root.frame.native && !root.frame.active ? Theme.label2 : Theme.label;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
     HorizontalLayout {
         alignment: end;
         CaptionButton {
+            frame: root.frame;
+            hit-code: 8;
             accessible-role: AccessibleRole.button;
             accessible-label: "Minimize";
-            commands: "M2 5 L8 5";
+            commands: "M 0 5 L 10 5";
             clicked => { root.minimize(); }
         }
         if root.show-maximize: CaptionButton {
+            frame: root.frame;
+            hit-code: 9;
             accessible-role: AccessibleRole.button;
             accessible-label: root.maximized ? "Restore" : "Maximize";
-            commands: root.maximized ? "M2 2 H8 V8 H2 Z M4 4 V2 H9 V7 H8" : "M2 2 H8 V8 H2 Z";
+            commands: root.maximized ? "M 2 0 L 10 0 L 10 8 M 0 2 L 8 2 L 8 10 L 0 10 Z" : "M 0 0 L 10 0 L 10 10 L 0 10 Z";
             clicked => { root.toggle-maximize(); }
         }
         CaptionButton {
+            frame: root.frame;
+            hit-code: 20;
             danger: true;
             accessible-role: AccessibleRole.button;
             accessible-label: "Close";
-            commands: "M2 2 L8 8 M8 2 L2 8";
+            commands: "M 0 0 L 10 10 M 10 0 L 0 10";
             clicked => { root.close(); }
         }
     }

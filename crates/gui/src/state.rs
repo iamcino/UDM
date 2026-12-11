@@ -244,6 +244,10 @@ pub struct Gui {
     /// reinstalls; the same HWND with unchanged inputs skips the
     /// layout refresh and only re-syncs the maximized state.
     pub chrome_key: RefCell<Option<(isize, i32, i32, i32, i32)>>,
+    /// W4 kit frame binding timers, one per bound window. Kept for the
+    /// session: windows are session-lived or retired-kept, and dropping
+    /// a timer would unbind its frame state feed.
+    pub frame_timers: RefCell<Vec<slint::Timer>>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -411,6 +415,7 @@ pub fn setup(
         batch: RefCell::new(crate::batch::BatchSession::default()),
         chrome: RefCell::new(None),
         chrome_key: RefCell::new(None),
+        frame_timers: RefCell::new(Vec::new()),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -811,6 +816,18 @@ pub fn setup(
     // The strip stays client-area on non-Windows, so these paths serve
     // that fallback too.
     wire_chrome_callbacks(ui, &gui);
+    // W4: bind the main window to the kit native frame. The binding
+    // timer retries until the HWND exists (hidden/minimized starts
+    // included) and feeds WindowFrame state to the painted strip.
+    let frame_timer = crate::kit_frame::bind(
+        ui,
+        crate::kit_frame::FrameSpec::main_window(),
+        |ui, frame| {
+            ui.set_window_maximized(frame.maximized);
+            ui.set_frame(frame);
+        },
+    );
+    gui.frame_timers.borrow_mut().push(frame_timer);
 
     // ------------------------------------------------------------- poll timer
     let timer = slint::Timer::default();
@@ -5062,6 +5079,7 @@ pub(crate) fn gui_for_test_with_ui(
         batch: RefCell::new(crate::batch::BatchSession::default()),
         chrome: RefCell::new(None),
         chrome_key: RefCell::new(None),
+        frame_timers: RefCell::new(Vec::new()),
     })
 }
 

@@ -43,6 +43,7 @@ mod drop_target;
 mod integration_boot;
 mod integration_dialog;
 mod i18n;
+mod kit_frame;
 mod list_state;
 mod parity;
 #[cfg(test)]
@@ -198,6 +199,8 @@ fn main() {
     tracing::info!("engine ready");
     let integration = integration_boot::start(&integration_paths, engine.clone());
 
+    // W4: kit corner preference from the first HWND frame.
+    kit_frame::select_backend();
     let ui = match AppWindow::new() {
         Ok(ui) => ui,
         Err(e) => {
@@ -270,9 +273,8 @@ fn main() {
     // launch is shown here.
     if !hidden {
         let _ = ui.show();
-        // Unit 1: install the retained-style WindowChrome subclass on
-        // the main-window show site (HWND exists only after show).
-        crate::win32_theme::apply_to_window(ui.window());
+        // W4: the kit frame was bound in state::setup; its timer
+        // installs the native frame once the HWND exists.
         state::ensure_main_chrome(&gui);
     }
     let result = slint::run_event_loop_until_quit();

@@ -1,5 +1,6 @@
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Icons, IconData, ResizeFrame } from "@cino-ui";
+import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowFrame } from "@cino-ui";
+export { WindowFrame } from "@cino-ui";
 import { WindowChrome } from "frameless.slint";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
@@ -178,12 +179,13 @@ import { Palette } from "std-widgets.slint";
 export component AppWindow inherits Window {
     title: "Universal Download Manager";
     icon: @image-url("../assets/icon.png");
-    // Unit 4 chrome adoption (fix round): the window is frameless,
-    // but the scene keeps its pre-adoption geometry and opaque
-    // surface - DWM owns the main window's corners and shadow, and
-    // the render tests pin this layout. The restore-repaint pulse
-    // (see state::repaint_guard) flips the content surface fill by
-    // an invisible 3% instead of the Window background.
+    // W4: the window is frameless and bound to the kit native frame
+    // (cino_ui::windows::bind_frame via state::setup): the kit region
+    // rounds the corners, native HT hit-tests own caption/resize/Snap,
+    // and there is no DWM shadow (O-1). The scene keeps its geometry
+    // and opaque surface; the restore-repaint pulse (see
+    // state::repaint_guard) flips the content surface fill by an
+    // invisible 3% instead of the Window background.
     no-frame: true;
     background: Theme.window-bg;
     default-font-family: Theme.font;
@@ -221,6 +223,8 @@ export component AppWindow inherits Window {
     // native chrome backs it. Render tests and non-Windows builds
     // never set it, so their scene is the pre-adoption one.
     in-out property <bool> chrome-active: false;
+    // W4 kit frame state, written by bind_frame's changed callback.
+    in-out property <WindowFrame> frame;
     callback chrome-close();
     callback chrome-minimize();
     callback chrome-toggle-maximize();
@@ -1167,6 +1171,7 @@ export component AppWindow inherits Window {
         }
     }
         ResizeFrame {
+            frame: root.frame;
             width: 100%;
             height: 100%;
             maximized: root.window-maximized;
@@ -1179,6 +1184,7 @@ export component AppWindow inherits Window {
         // original rect, so its entries keep their input, and the
         // subclass excludes the same rect from HTCAPTION.
         WindowChrome {
+            frame: root.frame;
             x: 220px;
             y: 0px;
             width: root.width - 220px;
