@@ -234,16 +234,10 @@ pub struct Gui {
     pub drop_target: RefCell<crate::drop_target::DropTargetSession>,
     /// A6 batch builder: explicit open from the Add view, whole-plan review.
     pub batch: RefCell<crate::batch::BatchSession>,
-    /// Unit 1 main-window chrome: the installed retained-style subclass
-    /// (window_chrome.rs). `None` until the first successful install after
-    /// the native window exists (post-show). Holding it keeps the layout
-    /// live; dropping it does not uninstall the subclass.
-    pub chrome: RefCell<Option<crate::window_chrome::WindowChrome>>,
-    /// Run9 P0: the HWND the subclass was installed on plus the layout
-    /// inputs it was installed with. A new HWND (window recreated)
-    /// reinstalls; the same HWND with unchanged inputs skips the
-    /// layout refresh and only re-syncs the maximized state.
-    pub chrome_key: RefCell<Option<(isize, i32, i32, i32, i32)>>,
+    /// W4 kit frame binding timers, one per bound window. Kept for the
+    /// session: windows are session-lived or retired-kept, and dropping
+    /// a timer would unbind its frame state feed.
+    pub frame_timers: RefCell<Vec<slint::Timer>>,
 }
 
 /// The automatic-check window. There is one clock instant (`clock_base`,
@@ -409,8 +403,7 @@ pub fn setup(
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
-        chrome: RefCell::new(None),
-        chrome_key: RefCell::new(None),
+        frame_timers: RefCell::new(Vec::new()),
     });
 
     // Wiring W1: a rollback at startup reconciliation surfaces its
@@ -811,6 +804,18 @@ pub fn setup(
     // The strip stays client-area on non-Windows, so these paths serve
     // that fallback too.
     wire_chrome_callbacks(ui, &gui);
+    // W4: bind the main window to the kit native frame. The binding
+    // timer retries until the HWND exists (hidden/minimized starts
+    // included) and feeds WindowFrame state to the painted strip.
+    let frame_timer = crate::kit_frame::bind(
+        ui,
+        crate::kit_frame::FrameSpec::main_window(),
+        |ui, frame| {
+            ui.set_window_maximized(frame.maximized);
+            ui.set_frame(frame);
+        },
+    );
+    gui.frame_timers.borrow_mut().push(frame_timer);
 
     // ------------------------------------------------------------- poll timer
     let timer = slint::Timer::default();
@@ -843,21 +848,53 @@ pub fn setup(
     gui
 }
 
-/// Unit 1 main-window chrome (window_chrome.rs retained-style subclass).
-/// Install on every main-window show and on every poll tick: the HWND
-/// exists only after show, so a pre-show install is a no-op and the
-/// first post-show poll performs it (run9 P0). Idempotent per HWND:
-/// the same HWND with unchanged layout inputs only refreshes the
-/// maximized state; changed inputs refresh the layout without
-/// reinstalling the subclass; a new HWND (window recreated) drops
-/// the stale install and installs fresh.
-/// The main window is frameless. Its caption strip is painted and hit-tested
-/// by cino-ui; Rust drives winit's drag/resize primitives through the chrome
-/// callbacks. The menu bar is a sibling above the strip, so it keeps its own
-/// input without a Win32 subclass or a non-client hit-test exclusion.
+/// W4 main-window chrome: the kit native frame is bound once in
+/// setup (kit_frame::bind); this per-show/per-tick hook only keeps the
+/// painted strip visible and the maximized flag in step with the OS.
+/// The menu bar rect is registered as a caption exclusion in
+/// FrameSpec::main_window, so its entries keep their input.
+/// Pure decision for the W4 show guard: re-show only when the app
+/// intends the main window visible (tray flag / Slint visibility),
+/// the HWND exists, it is not minimized, and WS_VISIBLE was lost.
+pub(crate) fn show_guard_needed(
+    intended_visible: bool,
+    hwnd: isize,
+    iconic: bool,
+    native_visible: bool,
+) -> bool {
+    intended_visible && hwnd != 0 && !iconic && !native_visible
+}
+
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
+        // W4 CP1 defect (Jayce, bbb36ec): main window creation
+        // unreliable - process Responding, tray present, HWND exists,
+        // but no visible top-level window and tray-restore never
+        // surfaces it. The kit frame installs from a 16 ms timer
+        // bound before show(); its style rewrite can race winit
+        // show and leave WS_VISIBLE off while Slint believes the
+        // window is shown, so later Slint show() calls are no-ops.
+        // This hook runs every poll tick and at every show site:
+        // when intended visible but native invisible, force
+        // WS_VISIBLE at the Win32 layer and clear minimized.
+        let intended = g
+            .tray
+            .borrow()
+            .as_ref()
+            .map(|tray| tray.is_visible())
+            .unwrap_or_else(|| ui.window().is_visible());
+        let hwnd = crate::win32_theme::hwnd_of(ui.window());
+        if show_guard_needed(
+            intended,
+            hwnd,
+            crate::win32_theme::is_iconic(hwnd),
+            crate::win32_theme::is_window_visible(hwnd),
+        ) {
+            tracing::warn!(hwnd, "main window intended visible but WS_VISIBLE lost; re-showing");
+            crate::win32_theme::show_window_no_activate(hwnd);
+            ui.window().set_minimized(false);
+        }
     }
     sync_maximized(g);
 }
@@ -1479,11 +1516,9 @@ fn open_popup(g: &Rc<Gui>) {
         // Show first: an unrealised window reports a zero size, which
         // would anchor the popup almost entirely off-screen.
         let _ = pop.show();
-        // Unit 1 popup surface: the same DWM frameless treatment the
-        // drop target uses (backdrop none + no-round corners). The
-        // Slint FramelessSurface paints the opaque kit fill; DWM owns
-        // corners/shadow so the body never shows the desktop through.
-        crate::win32_theme::apply_to_window(pop.window());
+        // W4 popup surface: kit region/backdrop/border chrome, no
+        // DWM shadow (O-1). FramelessSurface paints the opaque fill.
+        crate::kit_frame::apply_surface_chrome(pop);
         place_popup(pop, g);
         focus_native_window(pop.window());
         pop.invoke_grab_focus();
@@ -5060,9 +5095,28 @@ pub(crate) fn gui_for_test_with_ui(
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
-        chrome: RefCell::new(None),
-        chrome_key: RefCell::new(None),
+        frame_timers: RefCell::new(Vec::new()),
     })
+}
+
+#[cfg(test)]
+mod show_guard_tests {
+    use super::show_guard_needed;
+
+    #[test]
+    fn w4_show_guard_reshows_only_intended_visible_lost_ws_visible() {
+        // Jayce CP1 shape: intended visible, HWND exists, not
+        // minimized, WS_VISIBLE lost.
+        assert!(show_guard_needed(true, 1706048, false, false));
+        // Healthy visible window: no-op.
+        assert!(!show_guard_needed(true, 1706048, false, true));
+        // Tray-hidden start / close-to-tray: never resurrect.
+        assert!(!show_guard_needed(false, 1706048, false, false));
+        // Minimized is a legitimate invisible state.
+        assert!(!show_guard_needed(true, 1706048, true, false));
+        // No HWND yet: bind/show paths own creation.
+        assert!(!show_guard_needed(true, 0, false, false));
+    }
 }
 
 #[cfg(all(test, windows))]

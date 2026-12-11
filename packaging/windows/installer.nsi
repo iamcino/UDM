@@ -405,8 +405,8 @@ Section "UDM" SecMain
     ${EndIf}
     File /oname=LICENSE.txt   "..\..\LICENSE"
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
-    File /oname=CINO-UI-LICENSE.txt "..\..\crates\gui\vendor\cino-ui\LICENSE"
-    File /oname=BE-VIETNAM-PRO-OFL.txt "..\..\crates\gui\vendor\cino-ui\ui\fonts\OFL.txt"
+    File /oname=CINO-UI-LICENSE.txt "..\..\packaging\licenses\CINO-UI-LICENSE.txt"
+    File /oname=BE-VIETNAM-PRO-OFL.txt "..\..\packaging\licenses\BE-VIETNAM-PRO-OFL.txt"
 
     File /oname=FLUENT-ICONS-LICENSE.txt "..\..\crates\gui\assets\glyphs\sources\LICENSE-Fluent.txt"
     File /oname=BROWSER-MARKS-NOTICE.txt "..\..\crates\gui\assets\glyphs\sources\BROWSER-MARKS-NOTICE.txt"

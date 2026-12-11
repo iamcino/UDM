@@ -176,7 +176,6 @@ pub fn open(g: &Rc<Gui>) {
     }
     paint(g);
     let _ = window.show();
-    crate::win32_theme::apply_to_window(window.window());
     present(g);
     tracing::info!("quick-add draft opened");
 }
@@ -208,7 +207,7 @@ pub fn open_batch(g: &Rc<Gui>, urls: &[String]) {
 }
 
 fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
-    crate::wire_frameless_chrome_ops!(created);
+    crate::wire_frameless_chrome_ops!(*created, g);
     let weak = Rc::downgrade(g);
     created.window().on_close_requested(move || {
         if let Some(g) = weak.upgrade() {

@@ -112,7 +112,7 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
             close(&g, task_id, true);
         }
     });
-    crate::wire_frameless_chrome_ops!(created);
+    crate::wire_frameless_chrome_ops!(created, g);
     wire_transport(&created, g, task_id);
     let window = Rc::new(created);
     let cascade_index = {
@@ -132,7 +132,6 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
     };
     paint_open(g, &snapshots);
     let _ = window.show();
-    crate::win32_theme::apply_to_window(window.window());
     present(g, task_id);
     tracing::info!(
         task_id,

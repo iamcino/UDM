@@ -81,7 +81,8 @@ show a record without making it actionable: coordinator recovery rows use
 appear only in **All**, respect the text filter and expose no engine actions.
 They are not an additional `TaskState` variant.
 
-Appearance tokens bridge UDM's `ui/theme.slint` to the vendored cino-ui theme.
+Appearance tokens bridge UDM's `ui/theme.slint` to the cino-ui theme
+(crates.io pin =0.4.3, W4; every window runs on the kit native frame).
 Dark and Light are explicit choices; Auto resolves Windows' app colour
 preference. Generated Rust is derived at build time from the .slint sources into
 `OUT_DIR`; there is no checked-in generated file to keep in sync. See

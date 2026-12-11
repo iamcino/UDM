@@ -90,16 +90,16 @@ versions through `Cargo.lock` and inspect features in the crate manifests.
 ## Interface and design sources
 
 [Design](DESIGN.md) explains the implemented product language. The
-vendored cino-ui snapshot supplies shared theme/components and Be Vietnam
+cino-ui package (crates.io pin =0.4.3) supplies shared theme/components and Be Vietnam
 Pro; UDM's theme adapter and task views remain local. Read the source tokens
 for current colours and fonts rather than treating earlier mockup values
 as an API.
 
 The design draws on Apple HIG-style surfaces and source lists, adapted for
 Windows. This influence does not imply Apple or Microsoft endorsement or
-that every control is a native system widget. The vendored
-[cino-ui licence](../crates/gui/vendor/cino-ui/LICENSE) and
-[font licence](../crates/gui/vendor/cino-ui/ui/fonts/OFL.txt) travel with
+that every control is a native system widget. The
+[cino-ui licence](../packaging/licenses/CINO-UI-LICENSE.txt) and
+[font licence](../packaging/licenses/BE-VIETNAM-PRO-OFL.txt) travel with
 the packaged app.
 
 ## Tooling and verification
