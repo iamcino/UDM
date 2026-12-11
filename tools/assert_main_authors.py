@@ -20,13 +20,16 @@ Exit codes:
       subject).
   2 - usage or git error. An empty explicit range still prints the
       range and the count; it never passes silently.
-Only the author is checked, name and email both: they must equal
-Cino <duongtheson@proton.me> exactly. The committer is not checked in
-the default mode: merges and rebases churn committer identity
-normally, author is the invariant.
+Only the author is checked, name and email both: the pair must be
+one of the owner's identities (Cino ruling 2026-12-11: both
+duongtheson@proton.me and iamcino@yahoo.com are Cino; GitHub
+squash-merge authors as "iamcino" <iamcino@yahoo.com>). The committer
+is not checked in the default mode: merges and rebases churn
+committer identity normally, author is the invariant.
 
 With --strict-identity (v4, author_guard_discipline v4), the committer
-is checked too, name and email both. Strict mode is used where a
+is checked too, name and email both: an owner identity, or the GitHub
+web-flow committer of a squash-merge whose author already passed. Strict mode is used where a
 foreign committer is itself the defect shape: the PR-range CI check
 (every commit a PR introduces must be owner-authored AND
 owner-committed before merge) and the land automation assert. The
@@ -37,8 +40,26 @@ import os
 import subprocess
 import sys
 
-ALLOWED_AUTHOR_EMAIL = "duongtheson@proton.me"
-ALLOWED_AUTHOR_NAME = "Cino"
+# Owner identity set (Cino ruling 2026-12-11): both of Cino's emails are
+# the owner - duongtheson@proton.me (primary contact; local lands) and
+# iamcino@yahoo.com (GitHub account email; GitHub squash-merge authors
+# as "iamcino" <iamcino@yahoo.com>). Bot/agent authors stay banned.
+OWNER_IDENTITIES = {
+    ("Cino", "duongtheson@proton.me"),
+    ("Cino", "iamcino@yahoo.com"),
+    ("iamcino", "iamcino@yahoo.com"),
+}
+# Committer of a GitHub web squash-merge; acceptable only because the
+# author check binds the commit to the owner first.
+WEB_FLOW_COMMITTER = ("GitHub", "noreply@github.com")
+
+
+def author_ok(name, email):
+    return (name, email) in OWNER_IDENTITIES
+
+
+def committer_ok(name, email):
+    return (name, email) in OWNER_IDENTITIES or (name, email) == WEB_FLOW_COMMITTER
 ANCHOR_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "author_guard_anchor.txt"
 )
@@ -112,13 +133,12 @@ def offenders(range_spec, strict=False):
     for line in rows:
         if strict:
             sha, name, email, cname, cemail, subject = line.split(FIELD_SEP, 5)
-            if (name != ALLOWED_AUTHOR_NAME or email != ALLOWED_AUTHOR_EMAIL
-                    or cname != ALLOWED_AUTHOR_NAME or cemail != ALLOWED_AUTHOR_EMAIL):
+            if not author_ok(name, email) or not committer_ok(cname, cemail):
                 bad.append((sha, name, email, subject,
                             f"committer {cname} <{cemail}>"))
         else:
             sha, name, email, subject = line.split(FIELD_SEP, 3)
-            if name != ALLOWED_AUTHOR_NAME or email != ALLOWED_AUTHOR_EMAIL:
+            if not author_ok(name, email):
                 bad.append((sha, name, email, subject, None))
     return len(rows), bad
 
