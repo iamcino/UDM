@@ -1,5 +1,5 @@
 //! W4: every UDM window runs on the kit-defined window frame
-//! (cino-ui 0.4.1 from crates.io, O-2).
+//! (cino-ui 0.4.2 from crates.io, O-2).
 //!
 //! Caption windows (main + dialogs) bind through
 //! `cino_ui::windows::bind_frame`: WS_OVERLAPPEDWINDOW is retained, a

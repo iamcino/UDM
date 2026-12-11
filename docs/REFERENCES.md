@@ -90,7 +90,7 @@ versions through `Cargo.lock` and inspect features in the crate manifests.
 ## Interface and design sources
 
 [Design](DESIGN.md) explains the implemented product language. The
-cino-ui package (crates.io pin =0.4.1) supplies shared theme/components and Be Vietnam
+cino-ui package (crates.io pin =0.4.2) supplies shared theme/components and Be Vietnam
 Pro; UDM's theme adapter and task views remain local. Read the source tokens
 for current colours and fonts rather than treating earlier mockup values
 as an API.

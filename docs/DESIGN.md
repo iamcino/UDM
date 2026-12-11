@@ -26,7 +26,7 @@ This guide describes the implemented desktop design in 0.5.0.
 ## Visual language
 
 The interface uses Slint with the cino-ui components and theme
-(crates.io pin =0.4.1). Every window runs on the kit native frame:
+(crates.io pin =0.4.2). Every window runs on the kit native frame:
 rounded region corners, native caption/resize/Snap hit-tests, no DWM shadow.
 Its quiet surfaces, source-list navigation and grouped settings draw from
 the Apple HIG style shared by the project's companion apps, adapted to
