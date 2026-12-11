@@ -1778,6 +1778,7 @@ async fn run_segment(
                 budgeted = None;
             }
             let Some(chunk) = chunk else {
+                cell.received.fetch_add(to_write.len() as u64, Ordering::Relaxed);
                 network_eof = true;
                 break;
             };
@@ -1818,6 +1819,13 @@ async fn run_segment(
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
             buffered_bytes += to_write.len();
+            // A complete declared response is terminal even if the origin
+            // holds the connection open without a chunked terminator/EOF
+            // (L7: .part reached full length, then stall timeout).
+            if response_length.is_some_and(|len| flushed - done + buffered_bytes as u64 >= len) {
+                network_eof = true;
+                break;
+            }
             // Update live UI counter immediately so user sees real-time reception speed.
             cell.received
                 .fetch_add(to_write.len() as u64, Ordering::Relaxed);
