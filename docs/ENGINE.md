@@ -233,7 +233,9 @@ Browser transactions are handled by the separate coordinator and associated
 using `handoff_tx`; **Needs recovery** is coordinator presentation, not an
 engine task state. See [Architecture](ARCHITECTURE.md#browser-handoff).
 
-There is no torrent engine or media resolver. N2 dual-stack (IPv4/IPv6
+There is no torrent engine. The `media` module is the native HLS/DASH
+manifest parser and original-object transfer planner; browser capture,
+product selection UI and muxing are not built. N2 dual-stack (IPv4/IPv6
 selection) and N3 multi-family transfers (splitting one download across
 address families) are not built. The byte budget above is in the transport
 path; queue schedules and automatic retry of a failed queue member are

@@ -1,0 +1,11 @@
+#EXTM3U
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:7
+#EXT-X-MAP:URI="init.mp4?expires=4102444800"
+#EXTINF:4.0,
+seg-7.m4s?expires=4102444800&token=fixture
+#EXTINF:4.0,
+seg-8.m4s?expires=4102444800&token=fixture
+#EXTINF:2.0,
+seg-9.m4s?expires=4102444800&token=fixture
+#EXT-X-ENDLIST

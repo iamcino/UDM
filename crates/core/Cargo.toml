@@ -25,6 +25,7 @@ quinn = { workspace = true }
 redb = { workspace = true }
 reqwest = { workspace = true }
 ring = { workspace = true }
+roxmltree = { workspace = true }
 rustls = { workspace = true }
 rustls-native-certs = { workspace = true }
 serde = { workspace = true }
