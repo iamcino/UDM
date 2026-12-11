@@ -19,12 +19,104 @@
 // never on the whole text block: the header band gives its countdown
 // pill a first-line slot, and Zone A's size row is a single line tall.
 
-import { Theme, Lang, Icons, PathPicker } from "@cino-ui";
+import { Theme, Lang, Icons } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, MeasuredText, Pill, SectionTitle } from "widgets.slint";
+import { ActionButton, ChromeOverlay, Pill, SectionTitle } from "widgets.slint";
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+
+
+// DLG1 composed Save-to picker. The kit PathPicker cannot be used here:
+// it exposes no accepted callback (Enter in the path field must fire
+// Download, AC-DLG-KEYS) and its inner field min-width is fixed below
+// the composed-row 240px floor, and vendored kit edits are out of
+// scope. Same API and recents behaviour as the kit picker: field
+// stretches (min-width 240px), recents chevron and Browse pinned at
+// the row end.
+component DialogPathPicker inherits VerticalLayout {
+    in-out property <string> path;
+    in property <string> placeholder;
+    in property <[string]> recents;
+    in property <bool> enabled: true;
+    in property <string> browse-label;
+    in property <string> recents-label;
+    callback browse;
+    callback recent-picked(string);
+    callback path-edited(string);
+    callback accepted;
+    property <bool> recents-open: false;
+    spacing: 4px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        height: UdmState.control-height;
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 240px;
+            height: 100%;
+            background: UdmState.input-bg;
+            border-radius: Theme.r-control;
+            border-width: 1px;
+            border-color: Theme.separator;
+            field := TextField {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 100%;
+                text <=> root.path;
+                placeholder: root.placeholder;
+                enabled: root.enabled;
+                edited(value) => { root.path-edited(value); }
+                accepted(value) => { root.accepted(); }
+            }
+        }
+        if root.recents.length > 0: ActionButton {
+            icon-only: true;
+            icon: Icons.chevron-down;
+            label: root.recents-label;
+            description: root.recents-label;
+            height: UdmState.control-height;
+            is-enabled: root.enabled;
+            clicked => { root.recents-open = !root.recents-open; }
+            Tooltip { text: @markdown("\{root.recents-label}"); }
+        }
+        ActionButton {
+            label: root.browse-label;
+            height: UdmState.control-height;
+            is-enabled: root.enabled;
+            clicked => { root.browse(); }
+        }
+    }
+    if root.recents-open: VerticalLayout {
+        spacing: 2px;
+        for item in root.recents: Rectangle {
+            height: 32px;
+            border-radius: Theme.r-control;
+            background: item-hit.has-hover ? Theme.sidebar-sel : transparent;
+            Text {
+                x: 10px;
+                width: parent.width - 20px;
+                height: 100%;
+                text: item;
+                color: Theme.label;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+                Tooltip { text: @markdown("\{item}"); }
+            }
+            item-hit := TouchArea {
+                enabled: root.enabled;
+                clicked => {
+                    root.path = item;
+                    root.recent-picked(item);
+                    root.recents-open = false;
+                    field.focus-input();
+                }
+            }
+        }
+    }
+}
 
 export component IntegrationWindow inherits Window {
     title: I18n.tr("Browser download");
@@ -34,7 +126,7 @@ export component IntegrationWindow inherits Window {
     default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 560px;
-    preferred-height: 460px;
+    preferred-height: 504px;
     min-width: 460px;
     min-height: 360px;
     max-width: 100000px;
@@ -56,7 +148,6 @@ export component IntegrationWindow inherits Window {
     in property <string> status-text;
     in property <bool> expired: false;
 
-    in-out property <bool> use-category: false;
     in property <[string]> category-labels;
     in property <bool> category-inferred: false;
     in-out property <int> category-index: 0;
@@ -69,23 +160,15 @@ export component IntegrationWindow inherits Window {
 
     in-out property <string> filename-text;
 
-    in-out property <bool> quick-open: false;
-    in-out property <string> quick-folder;
-    in-out property <string> quick-extensions;
-    in property <string> quick-error;
+    // DLG1 AC-DLG-EMPTY-CAT: selected category folder is empty/unset, so
+    // dir-text carries the default download dir and the hint shows.
+    in property <bool> empty-category-folder: false;
 
-    out property <length> category-segment-x: category-segment.absolute-position.x;
-    out property <length> category-segment-y: category-segment.absolute-position.y;
-    out property <length> category-segment-width: category-segment.width;
-    out property <length> category-segment-height: category-segment.height;
-    out property <bool> category-segment-focused: seg-fs.has-focus;
-    out property <length> folder-segment-x: folder-segment.absolute-position.x;
-    out property <length> folder-segment-y: folder-segment.absolute-position.y;
-    out property <length> folder-segment-width: folder-segment.width;
-    out property <length> folder-segment-height: folder-segment.height;
+    property <string> copy-url-label: I18n.tr("Copy URL");
+    property <string> new-category-label: I18n.tr("New category");
 
     callback copy-url;
-    callback use-category-toggled(bool);
+    callback new-category;
     callback category-picked(int);
     callback dir-edited;
     callback browse;
@@ -93,21 +176,11 @@ export component IntegrationWindow inherits Window {
     callback remember-dir-toggled(bool);
     callback filename-edited;
     callback download;
-    callback add-paused;
     callback dismiss;
     callback chrome-minimize;
     callback chrome-toggle-maximize;
     callback chrome-drag;
     callback chrome-resize(int);
-    callback quick-toggle;
-    callback quick-save;
-    callback quick-cancel;
-
-    // Zone B shared trailing width W: the category "+" button and the
-    // folder "Browse..." button form one trailing column, so both take
-    // the widest label's measure (language-aware, via MeasuredText) plus
-    // the ActionButton label padding.
-    property <length> trailing-w: max(browse-measure.preferred-width, plus-measure.preferred-width) + 22px;
 
     public function apply-appearance() {
         Theme.dark = root.theme-index == 0;
@@ -115,13 +188,11 @@ export component IntegrationWindow inherits Window {
         Lang.english = root.language-index == 0;
     }
 
+    // DLG1 AC-DLG-KEYS: initial focus lands in the file name field.
     public function grab-focus() {
-        fs.focus();
+        filename-field.focus-input();
     }
 
-    changed use-category => {
-        root.use-category-toggled(root.use-category);
-    }
     changed category-index => {
         root.category-picked(root.category-index);
     }
@@ -151,10 +222,10 @@ export component IntegrationWindow inherits Window {
                 }
                 // D3 (design section 4): Return is the default action
                 // (Download) when the event reaches this root scope
-                // unconsumed - focus on the body. Text fields and open
-                // pickers consume Return themselves, and a focused
-                // button or the segmented scope consumes it for its
-                // own activation, so those never reach here. Expired
+                // unconsumed - focus on the body. Single-line fields fire Download through their
+                // accepted callback; a focused button consumes Return
+                // for its own activation, so that never reaches here.
+                // Expired
                 // locks the action like the button's is-enabled.
                 if (event.text == Key.Return && !root.expired) {
                     root.download();
@@ -162,9 +233,6 @@ export component IntegrationWindow inherits Window {
                 }
                 return reject;
             }
-
-            browse-measure := MeasuredText { text: I18n.tr("Browse..."); }
-            plus-measure := MeasuredText { text: "+"; }
 
             VerticalLayout {
                 width: 100%;
@@ -236,30 +304,31 @@ export component IntegrationWindow inherits Window {
                                 padding: 12px;
                                 spacing: 8px;
 
+                                // DLG1 Zone A composed URL row: elided text
+                                // (min-width 240px, full URL in Tooltip) plus
+                                // icon-only copy action (Icons.link).
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Rectangle {
+                                    height: UdmState.control-height;
+                                    Text {
                                         horizontal-stretch: 1;
-                                        height: 30px;
-                                        background: UdmState.input-bg;
-                                        border-radius: Theme.r-control;
-                                        border-width: 1px;
-                                        border-color: Theme.separator;
-                                        Text {
-                                            x: 8px;
-                                            width: parent.width - 16px;
-                                            height: 100%;
-                                            text: root.url-text;
-                                            color: Theme.label;
-                                            font-size: 12px;
-                                            vertical-alignment: center;
-                                            overflow: elide;
-                                        }
+                                        min-width: 240px;
+                                        height: 100%;
+                                        text: root.url-text;
+                                        color: Theme.label;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        Tooltip { text: @markdown("\{root.url-text}"); }
                                     }
                                     ActionButton {
-                                        label: I18n.tr("Copy");
+                                        icon-only: true;
                                         icon: Icons.link;
+                                        label: root.copy-url-label;
+                                        description: root.copy-url-label;
+                                        height: UdmState.control-height;
                                         clicked => { root.copy-url(); }
+                                        Tooltip { text: @markdown("\{root.copy-url-label}"); }
                                     }
                                 }
 
@@ -293,191 +362,18 @@ export component IntegrationWindow inherits Window {
                             }
                         }
 
-                        // Zone B: the save card. A segmented destination
-                        // control (Folder / Category) replaces the old
-                        // checkbox; both trailing buttons share width W.
+                        // Zone B: the save card (DLG1). File name first
+                        // (initial focus), then Save to (composed picker
+                        // row), then the category row on its own line under
+                        // the path, then the remember checkbox. No Folder /
+                        // Category segmented control, no inline category editor:
+                        // "+" opens the settings category-add editor.
                         Rectangle {
                             background: Theme.group;
                             border-radius: Theme.r-group;
                             VerticalLayout {
                                 padding: 12px;
                                 spacing: 8px;
-
-                                SectionTitle { label: I18n.tr("Save to"); }
-
-                                Rectangle {
-                                    height: 30px;
-                                    background: UdmState.input-bg;
-                                    border-radius: Theme.r-control;
-                                    border-width: seg-fs.has-focus ? 1px : 0px;
-                                    border-color: Theme.accent;
-                                    // B11.3: the segmented destination
-                                    // control is one tab stop. Arrows,
-                                    // Space and Return toggle Folder /
-                                    // Category, mirroring the segments'
-                                    // TouchAreas; consumed here so the
-                                    // root scope's Return default action
-                                    // never fires from this control.
-                                    seg-fs := FocusScope {
-                                        enabled: !root.expired;
-                                        key-pressed(event) => {
-                                            if (event.text == Key.LeftArrow || event.text == Key.RightArrow
-                                                || event.text == " " || event.text == Key.Return) {
-                                                if (!root.expired) {
-                                                    root.use-category = !root.use-category;
-                                                }
-                                                return accept;
-                                            }
-                                            return reject;
-                                        }
-                                    }
-                                    HorizontalLayout {
-                                        padding: 2px;
-                                        spacing: 2px;
-                                        folder-segment := Rectangle {
-                                            horizontal-stretch: 1;
-                                            background: !root.use-category ? Theme.group-alt : transparent;
-                                            border-radius: max(0px, Theme.r-control - 2px);
-                                            Text {
-                                                width: 100%;
-                                                height: 100%;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                                text: I18n.tr("Folder");
-                                                color: !root.use-category ? Theme.label : Theme.label2;
-                                                font-size: 12px;
-                                                font-weight: !root.use-category ? 600 : 400;
-                                            }
-                                            TouchArea {
-                                                width: 100%;
-                                                height: 100%;
-                                                enabled: !root.expired;
-                                                mouse-cursor: pointer;
-                                                clicked => { seg-fs.focus(); root.use-category = false; }
-                                            }
-                                        }
-                                        category-segment := Rectangle {
-                                            horizontal-stretch: 1;
-                                            background: root.use-category ? Theme.group-alt : transparent;
-                                            border-radius: max(0px, Theme.r-control - 2px);
-                                            Text {
-                                                width: 100%;
-                                                height: 100%;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                                text: I18n.tr("Category");
-                                                color: root.use-category ? Theme.label : Theme.label2;
-                                                font-size: 12px;
-                                                font-weight: root.use-category ? 600 : 400;
-                                            }
-                                            TouchArea {
-                                                width: 100%;
-                                                height: 100%;
-                                                enabled: !root.expired;
-                                                mouse-cursor: pointer;
-                                                clicked => { seg-fs.focus(); root.use-category = true; }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if root.use-category: HorizontalLayout {
-                                    spacing: 8px;
-                                    ComboBox {
-                                        horizontal-stretch: 1;
-                                        height: 30px;
-                                        enabled: !root.expired;
-                                        model: root.category-labels;
-                                        current-index <=> root.category-index;
-                                    }
-                                    Rectangle {
-                                        width: root.trailing-w;
-                                        height: 30px;
-                                        ActionButton {
-                                            width: 100%;
-                                            height: 100%;
-                                            label: "+";
-                                            is-enabled: !root.expired;
-                                            clicked => { root.quick-toggle(); }
-                                        }
-                                    }
-                                }
-
-                                if root.use-category && root.category-inferred: Text {
-                                    text: I18n.tr("Suggested from the file type");
-                                    color: UdmState.text-faint;
-                                    font-size: 11px;
-                                }
-
-                                if root.quick-open: VerticalLayout {
-                                    width: 100%;
-                                    spacing: 6px;
-                                    SectionTitle { label: I18n.tr("New category"); }
-                                    Rectangle {
-                                        height: 30px;
-                                        background: UdmState.input-bg;
-                                        border-radius: Theme.r-control;
-                                        border-width: 1px;
-                                        border-color: Theme.separator;
-                                        TextField {
-                                            x: 0px;
-                                            y: 0px;
-                                            width: 100%;
-                                            height: 100%;
-                                            text <=> root.quick-folder;
-                                            placeholder: I18n.tr("Folder name");
-                                        }
-                                    }
-                                    Rectangle {
-                                        height: 30px;
-                                        background: UdmState.input-bg;
-                                        border-radius: Theme.r-control;
-                                        border-width: 1px;
-                                        border-color: Theme.separator;
-                                        TextField {
-                                            x: 0px;
-                                            y: 0px;
-                                            width: 100%;
-                                            height: 100%;
-                                            text <=> root.quick-extensions;
-                                            placeholder: I18n.tr("Extensions, comma-separated");
-                                        }
-                                    }
-                                    if root.quick-error != "": Text {
-                                        text: root.quick-error;
-                                        color: UdmState.err;
-                                        font-size: 12px;
-                                        wrap: word-wrap;
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        ActionButton {
-                                            label: I18n.tr("Cancel");
-                                            clicked => { root.quick-cancel(); }
-                                        }
-                                        HorizontalLayout { horizontal-stretch: 1; }
-                                        ActionButton {
-                                            label: I18n.tr("Add category");
-                                            primary: true;
-                                            clicked => { root.quick-save(); }
-                                        }
-                                    }
-                                }
-
-                                PathPicker {
-                                    path <=> root.dir-text;
-                                    placeholder: I18n.tr("Download folder");
-                                    recents: root.recent-labels;
-                                    enabled: !root.expired;
-                                    browse => { root.browse(); }
-                                    recent-picked(value) => { root.recent-picked(value); }
-                                    path-edited(value) => { root.dir-text = value; root.dir-edited(); }
-                                }
-
-                                CheckBox {
-                                    text: I18n.tr("Remember folder for this category");
-                                    checked <=> root.remember-dir;
-                                }
 
                                 SectionTitle { label: I18n.tr("File name"); }
                                 Rectangle {
@@ -486,12 +382,16 @@ export component IntegrationWindow inherits Window {
                                     border-radius: Theme.r-control;
                                     border-width: 1px;
                                     border-color: Theme.separator;
-                                    TextField {
+                                    filename-field := TextField {
                                         x: 0px;
                                         y: 0px;
                                         width: 100%;
                                         height: 100%;
                                         text <=> root.filename-text;
+                                        enabled: !root.expired;
+                                        accepted(value) => {
+                                            if (!root.expired) { root.download(); }
+                                        }
                                     }
                                 }
                                 if root.sanitized-text != "": Text {
@@ -506,6 +406,64 @@ export component IntegrationWindow inherits Window {
                                     font-size: 11px;
                                     overflow: elide;
                                 }
+
+                                SectionTitle { label: I18n.tr("Save to"); }
+                                DialogPathPicker {
+                                    horizontal-stretch: 1;
+                                    path <=> root.dir-text;
+                                    placeholder: I18n.tr("Download folder");
+                                    recents: root.recent-labels;
+                                    enabled: !root.expired;
+                                    browse-label: I18n.tr("Browse...");
+                                    recents-label: I18n.tr("Recent folders");
+                                    browse => { root.browse(); }
+                                    recent-picked(value) => { root.recent-picked(value); }
+                                    path-edited(value) => { root.dir-text = value; root.dir-edited(); }
+                                    accepted => {
+                                        if (!root.expired) { root.download(); }
+                                    }
+                                }
+
+                                // Category row (Q2=A): full-width dropdown
+                                // directly under Save to, "+" pinned at end.
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    height: UdmState.control-height;
+                                    ComboBox {
+                                        horizontal-stretch: 1;
+                                        min-width: 240px;
+                                        height: UdmState.control-height;
+                                        enabled: !root.expired;
+                                        model: root.category-labels;
+                                        current-index <=> root.category-index;
+                                    }
+                                    ActionButton {
+                                        label: "+";
+                                        description: root.new-category-label;
+                                        height: UdmState.control-height;
+                                        is-enabled: !root.expired;
+                                        clicked => { root.new-category(); }
+                                        Tooltip { text: @markdown("\{root.new-category-label}"); }
+                                    }
+                                }
+                                if root.category-inferred: Text {
+                                    text: I18n.tr("Suggested from the file type");
+                                    color: UdmState.text-faint;
+                                    font-size: 11px;
+                                }
+                                if root.empty-category-folder: Text {
+                                    text: I18n.tr("Using default download folder");
+                                    color: UdmState.text-faint;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+
+                                CheckBox {
+                                    text: I18n.tr("Remember folder for this category");
+                                    checked <=> root.remember-dir;
+                                    enabled: !root.expired;
+                                }
+
                                 if root.error-text != "": Text {
                                     text: root.error-text;
                                     color: UdmState.err;
@@ -522,11 +480,9 @@ export component IntegrationWindow inherits Window {
                     }
                 }
 
-                // Zone C: the 61px action bar, full-bleed under the body.
-                // Windows commit order: Cancel left, Add and the primary Download at
-                // the right. When
-                // the countdown runs low, its pill sits directly at the
-                // primary action so the state is visible on it.
+                // Zone C: the 61px action bar (DLG1 Q1=B): Cancel left,
+                // spacer, optional low-countdown pill, Download primary
+                // right. Both buttons share UdmState.control-height.
                 Rectangle {
                     height: 61px;
                     background: Theme.group;
@@ -544,6 +500,7 @@ export component IntegrationWindow inherits Window {
                         ActionButton {
                             label: I18n.tr("Cancel");
                             icon: Icons.close;
+                            height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                         }
                         HorizontalLayout { horizontal-stretch: 1; }
@@ -552,20 +509,11 @@ export component IntegrationWindow inherits Window {
                             fg: UdmState.warn;
                             bg: UdmState.warn.with-alpha(0.12);
                         }
-                        VerticalLayout {
-                            spacing: 2px;
-                            alignment: center;
-                            ActionButton {
-                                label: I18n.tr("Add");
-                                icon: Icons.pause;
-                                is-enabled: !root.expired;
-                                clicked => { root.add-paused(); }
-                            }
-                        }
                         ActionButton {
                             label: I18n.tr("Download");
                             icon: Icons.download;
                             primary: true;
+                            height: UdmState.control-height;
                             is-enabled: !root.expired;
                             clicked => { root.download(); }
                         }

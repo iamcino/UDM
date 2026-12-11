@@ -3,19 +3,27 @@
 // at a time; a second open focuses this window instead of stacking.
 // Rust places it once; the poll repaints but never moves or focuses it.
 //
-// The duplicate review is part of this window: Start/Later with an
+// The duplicate review is part of this window: Download with an
 // existing task for the same URL switches the action row into review
 // (Show existing / Add another / Start fresh / Cancel). Nothing is
 // admitted until the user answers. Ids travel as decimal strings.
 //
+// DLG1 Unit 1: mirrors IntegrationWindow Zone B + Zone C - file name,
+// URL + Paste, Save to + Browse, category row with "+" (settings
+// category-add), remember checkbox (Q3: opens unchecked, non-sticky,
+// persists only on checked + Download), Cancel | Download footer.
+// Size/type chips stay hidden until Preview (HEAD) resolves; the file
+// name is prefilled from the last non-empty URL segment and Preview
+// only overwrites it while the user has not edited it.
+//
 // GA4: the Preview button reads metadata only (NetStack::probe); the
 // caption says so and no payload is ever fetched here.
 
-import { Theme, Lang } from "@cino-ui";
+import { Theme, Lang, Icons } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
+import { ActionButton, ChromeOverlay, Pill, SectionTitle } from "widgets.slint";
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 
 export struct DuplicateRow {
@@ -33,7 +41,7 @@ export component QuickAddWindow inherits Window {
     default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 560px;
-    preferred-height: 540px;
+    preferred-height: 584px;
     min-width: 480px;
     min-height: 420px;
     max-width: 100000px;
@@ -61,6 +69,13 @@ export component QuickAddWindow inherits Window {
 
     in property <string> preview-text;
     in property <bool> preview-busy: false;
+    // DLG1 AC-QUICKADD-PRERES: chips render only after Preview resolves.
+    in property <bool> preview-resolved: false;
+    in property <string> preview-size-text;
+    in property <string> preview-type-text;
+
+    in-out property <bool> remember-dir: false;
+    in property <bool> empty-category-folder: false;
 
     in property <bool> review-open: false;
     in property <string> review-text;
@@ -81,7 +96,8 @@ export component QuickAddWindow inherits Window {
     callback fresh-restart;
     callback review-cancel;
     callback start;
-    callback later;
+    callback new-category;
+    callback remember-dir-toggled(bool);
     callback dismiss;
     callback chrome-minimize;
     callback chrome-toggle-maximize;
@@ -96,13 +112,16 @@ export component QuickAddWindow inherits Window {
     }
 
     public function grab-focus() {
-        fs.focus();
+        filename-field.focus-input();
     }
+
+    property <string> new-category-label: I18n.tr("New category");
 
     changed url-text => { root.url-edited(); }
     changed filename-text => { root.filename-edited(); }
     changed dir-text => { root.dir-edited(); }
     changed category-index => { root.category-picked(root.category-index); }
+    changed remember-dir => { root.remember-dir-toggled(root.remember-dir); }
 
     Rectangle {
         width: 100%;
@@ -116,6 +135,12 @@ export component QuickAddWindow inherits Window {
             key-pressed(event) => {
                 if (event.text == Key.Escape) {
                     root.dismiss();
+                    return accept;
+                }
+                // Enter on the body is Download; single-line fields fire
+                // it through accepted, focused buttons consume it first.
+                if (event.text == Key.Return && !root.review-open) {
+                    root.start();
                     return accept;
                 }
                 return reject;
@@ -136,31 +161,6 @@ export component QuickAddWindow inherits Window {
                         spacing: 8px;
                         padding-right: 8px;
 
-                        SectionTitle { label: I18n.tr("URL"); }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                height: 30px;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                TextField {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
-                                    text <=> root.url-text;
-                                    placeholder: "https://";
-                                }
-                            }
-                            ActionButton {
-                                label: I18n.tr("Paste");
-                                clicked => { root.paste-url(); }
-                            }
-                        }
-
                         SectionTitle { label: I18n.tr("File name"); }
                         Rectangle {
                             height: 30px;
@@ -168,12 +168,15 @@ export component QuickAddWindow inherits Window {
                             border-radius: Theme.r-control;
                             border-width: 1px;
                             border-color: Theme.separator;
-                            TextField {
+                            filename-field := TextField {
                                 x: 0px;
                                 y: 0px;
                                 width: 100%;
                                 height: 100%;
                                 text <=> root.filename-text;
+                                accepted(value) => {
+                                    if (!root.review-open) { root.start(); }
+                                }
                             }
                         }
                         Text {
@@ -183,43 +186,97 @@ export component QuickAddWindow inherits Window {
                             wrap: word-wrap;
                         }
 
-                        SectionTitle { label: I18n.tr("Save to"); }
+                        SectionTitle { label: I18n.tr("URL"); }
                         HorizontalLayout {
                             spacing: 8px;
+                            height: UdmState.control-height;
                             Rectangle {
                                 horizontal-stretch: 1;
-                                height: 30px;
+                                min-width: 240px;
+                                height: 100%;
                                 background: UdmState.input-bg;
                                 border-radius: Theme.r-control;
                                 border-width: 1px;
                                 border-color: Theme.separator;
-                                TextField {
+                                url-field := TextField {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.url-text;
+                                    placeholder: "https://";
+                                    accepted(value) => {
+                                        if (!root.review-open) { root.start(); }
+                                    }
+                                }
+                            }
+                            ActionButton {
+                                label: I18n.tr("Paste");
+                                height: UdmState.control-height;
+                                clicked => { root.paste-url(); }
+                            }
+                        }
+
+                        SectionTitle { label: I18n.tr("Save to"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            height: UdmState.control-height;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 240px;
+                                height: 100%;
+                                background: UdmState.input-bg;
+                                border-radius: Theme.r-control;
+                                border-width: 1px;
+                                border-color: Theme.separator;
+                                dir-field := TextField {
                                     x: 0px;
                                     y: 0px;
                                     width: 100%;
                                     height: 100%;
                                     text <=> root.dir-text;
+                                    accepted(value) => {
+                                        if (!root.review-open) { root.start(); }
+                                    }
                                 }
                             }
                             ActionButton {
                                 label: I18n.tr("Browse...");
+                                height: UdmState.control-height;
                                 clicked => { root.browse(); }
                             }
                         }
+
+                        // Category row (Q2=A): dropdown on its own row
+                        // under Save to, "+" pinned at the end.
                         HorizontalLayout {
                             spacing: 8px;
-                            Text {
-                                text: I18n.tr("Category");
-                                color: Theme.label2;
-                                font-size: 12px;
-                                vertical-alignment: center;
-                            }
+                            height: UdmState.control-height;
                             ComboBox {
                                 horizontal-stretch: 1;
-                                height: 30px;
+                                min-width: 240px;
+                                height: UdmState.control-height;
                                 model: root.category-labels;
                                 current-index <=> root.category-index;
                             }
+                            ActionButton {
+                                label: "+";
+                                description: root.new-category-label;
+                                height: UdmState.control-height;
+                                clicked => { root.new-category(); }
+                                Tooltip { text: @markdown("\{root.new-category-label}"); }
+                            }
+                        }
+                        if root.empty-category-folder: Text {
+                            text: I18n.tr("Using default download folder");
+                            color: UdmState.text-faint;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+
+                        CheckBox {
+                            text: I18n.tr("Remember folder for this category");
+                            checked <=> root.remember-dir;
                         }
 
                         Rectangle {
@@ -242,17 +299,32 @@ export component QuickAddWindow inherits Window {
                             spacing: 8px;
                             ActionButton {
                                 label: I18n.tr("Preview");
+                                height: UdmState.control-height;
                                 is-enabled: !root.preview-busy;
                                 clicked => { root.preview(); }
                             }
                             Text {
-                                text: root.preview-busy ? I18n.tr("Reading metadata...") : I18n.tr("Reads name and size only — never file data.");
+                                text: root.preview-busy ? I18n.tr("Reading metadata...") : I18n.tr("Reads name and size only - never file data.");
                                 color: UdmState.text-faint;
                                 font-size: 11px;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
                                 wrap: word-wrap;
                             }
+                        }
+                        // Size/type chips: hidden before Preview (HEAD)
+                        // resolves, filled by it afterwards.
+                        if root.preview-resolved: HorizontalLayout {
+                            spacing: 8px;
+                            Pill {
+                                text: root.preview-size-text;
+                                fg: Theme.label2;
+                            }
+                            Pill {
+                                text: root.preview-type-text;
+                                fg: Theme.label2;
+                            }
+                            HorizontalLayout { horizontal-stretch: 1; }
                         }
                         if root.preview-text != "": Text {
                             text: root.preview-text;
@@ -343,7 +415,7 @@ export component QuickAddWindow inherits Window {
                 }
 
                 // The duplicate review lives outside the scroll body: when it
-                // opens, Later/Start below dim, so the review must be visible
+                // opens, Download below dims, so the review must be visible
                 // without scrolling or the dialog looks dead (brief 5).
                 if root.review-open: VerticalLayout {
                     width: 100%;
@@ -358,7 +430,7 @@ export component QuickAddWindow inherits Window {
                     for row in root.duplicates: HorizontalLayout {
                         spacing: 8px;
                         Text {
-                            text: row.filename + " — " + row.state-label;
+                            text: row.filename + " - " + row.state-label;
                             color: Theme.label;
                             font-size: 12px;
                             horizontal-stretch: 1;
@@ -389,36 +461,35 @@ export component QuickAddWindow inherits Window {
                     }
                 }
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    ActionButton {
-                        label: I18n.tr("Cancel");
-                        clicked => { root.dismiss(); }
-                    }
-                    ActionButton {
-                        label: I18n.tr("Advanced...");
-                        clicked => { root.open-advanced(); }
-                    }
-                    HorizontalLayout { horizontal-stretch: 1; }
-                    VerticalLayout {
-                        spacing: 2px;
+                // Zone C footer (DLG1 Q1=B): Cancel left, spacer,
+                // Download primary right, equal control-height. The
+                // 61px band matches IntegrationWindow; Advanced stays
+                // next to Cancel as the escape to the full Add form.
+                Rectangle {
+                    height: 61px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
                         ActionButton {
-                            label: I18n.tr("Later");
+                            label: I18n.tr("Cancel");
+                            icon: Icons.close;
+                            height: UdmState.control-height;
+                            clicked => { root.dismiss(); }
+                        }
+                        ActionButton {
+                            label: I18n.tr("Advanced...");
+                            height: UdmState.control-height;
+                            clicked => { root.open-advanced(); }
+                        }
+                        HorizontalLayout { horizontal-stretch: 1; }
+                        ActionButton {
+                            label: I18n.tr("Download");
+                            icon: Icons.download;
+                            primary: true;
+                            height: UdmState.control-height;
                             is-enabled: !root.review-open;
-                            clicked => { root.later(); }
+                            clicked => { root.start(); }
                         }
-                        Text {
-                            text: I18n.tr("Adds paused");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            horizontal-alignment: center;
-                        }
-                    }
-                    ActionButton {
-                        label: I18n.tr("Start Download");
-                        primary: true;
-                        is-enabled: !root.review-open;
-                        clicked => { root.start(); }
                     }
                 }
             }

@@ -68,7 +68,6 @@ fn build_window(language: i32, theme: i32, expired: bool) -> IntegrationWindow {
     ui.set_countdown_low(true);
     ui.set_size_text("24.6 MB".into());
     ui.set_size_state(2);
-    ui.set_use_category(true);
     ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
     ui.set_category_index(0);
     ui.set_category_inferred(true);
@@ -93,7 +92,7 @@ fn b114_dialog_renders() {
             let th = if theme == 0 { "dark" } else { "light" };
             let ui = build_window(language, theme, false);
             let window = crate::state::test_platform::latest_window();
-            for (width, height) in [(560u32, 460u32), (460u32, 460u32)] {
+            for (width, height) in [(560u32, 504u32), (460u32, 504u32)] {
                 slint::platform::update_timers_and_animations();
                 let pixels = render_frame(&window, width, height);
                 assert!(
@@ -119,7 +118,7 @@ fn b114_dialog_renders() {
         let th = if theme == 0 { "dark" } else { "light" };
         let ui = build_window(1, theme, true);
         let window = crate::state::test_platform::latest_window();
-        for (width, height) in [(560u32, 460u32), (460u32, 460u32)] {
+        for (width, height) in [(560u32, 504u32), (460u32, 504u32)] {
             slint::platform::update_timers_and_animations();
             let pixels = render_frame(&window, width, height);
             assert!(

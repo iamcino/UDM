@@ -151,7 +151,7 @@ pub fn appearance_pending(applied: bool, differs: bool) -> bool {
 /// window declares the same numbers. One logical-to-physical conversion
 /// uses the target monitor's scale; refresh never converts again.
 pub const INTEGRATION_DEFAULT_LOGICAL_W: f64 = 560.0;
-pub const INTEGRATION_DEFAULT_LOGICAL_H: f64 = 460.0;
+pub const INTEGRATION_DEFAULT_LOGICAL_H: f64 = 504.0;
 pub const INTEGRATION_MIN_LOGICAL_W: f64 = 460.0;
 pub const INTEGRATION_MIN_LOGICAL_H: f64 = 360.0;
 
@@ -531,11 +531,15 @@ pub fn initial_filename(intent: &IntegrationIntent) -> String {
 
 /// Unaccepted destination choices for the dialog that is on screen.
 ///
-/// `category_explicit` and `dir_override` survive later filename and
-/// probe updates. Until either is set, a filename change classifies
-/// again and the destination preview follows. Turning Use Category off
-/// stores the download root itself unless a manual directory is set,
-/// so a global auto-categorize setting cannot route the file elsewhere.
+/// DLG1: one category dropdown, no Folder/Category mode. `use_category`
+/// only records whether the global auto-categorize setting may infer
+/// the initial category; with it off the draft opens with no category
+/// selected (default download dir) and only an explicit
+/// pick routes elsewhere. `category_explicit` and `dir_override`
+/// survive later filename and probe updates. Until either is set, a
+/// filename change classifies again and the preview follows. Picking a
+/// category clears a manual directory so the shown folder follows the
+/// picked category (AC-DLG-REMEMBER: the checkbox is untouched).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogDraft {
     pub use_category: bool,
@@ -566,14 +570,18 @@ impl DialogDraft {
             filename_raw: filename_raw.to_string(),
             filename_edited: false,
         };
-        draft.recompute_inference(rules);
+        if use_category {
+            draft.recompute_inference(rules);
+        }
+        // Auto-categorize off: no category selected, destination is
+        // the default download dir until the user picks one.
         draft
     }
 
     /// Classify the current filename when the user has not picked a
     /// category and has not typed a directory. Either of those sticks.
     pub fn recompute_inference(&mut self, rules: &[CategoryRule]) {
-        if self.category_explicit || self.dir_override {
+        if !self.use_category || self.category_explicit || self.dir_override {
             return;
         }
         let filename = util::sanitize_filename(&self.filename_raw);
@@ -600,6 +608,30 @@ impl DialogDraft {
     pub fn note_category_pick(&mut self, id: Option<String>) {
         self.category_id = id.clone();
         self.category_explicit = id.is_some();
+        self.use_category = true;
+        // DLG1: switching category updates the shown folder to the
+        // newly picked category, dropping any manual/remembered
+        // override. The remember checkbox lives outside the draft and
+        // is deliberately not cleared here (Q3).
+        self.dir_override = false;
+        self.manual_dir.clear();
+    }
+
+    /// AC-DLG-EMPTY-CAT: the selected category has no folder (or none
+    /// is selected), so the destination is the default download dir
+    /// and the inline hint shows. A manual directory hides the hint.
+    pub fn empty_category_folder(&self, rules: &[CategoryRule]) -> bool {
+        if self.dir_override {
+            return false;
+        }
+        match self
+            .category_id
+            .as_deref()
+            .and_then(|id| rules.iter().find(|rule| rule.id == id))
+        {
+            Some(rule) => rule.folder.trim().is_empty(),
+            None => true,
+        }
     }
 
     /// The shown category came from classification, not from a pick
@@ -630,19 +662,21 @@ impl DialogDraft {
     pub fn preview(&self, root: &Path, rules: &[CategoryRule]) -> DecisionPreview {
         let filename = util::sanitize_filename(&self.filename_raw);
         let filename_differs = filename != self.filename_raw;
+        // Empty category folder joins to the root itself: the default
+        // download dir, never a blocked Download (AC-DLG-EMPTY-CAT).
         let dest_dir = if self.dir_override {
             self.manual_dir.clone()
-        } else if self.use_category {
+        } else {
             match self
                 .category_id
                 .as_deref()
                 .and_then(|id| rules.iter().find(|rule| rule.id == id))
             {
-                Some(rule) => display_path(&root.join(&rule.folder)),
-                None => display_path(root),
+                Some(rule) if !rule.folder.trim().is_empty() => {
+                    display_path(&root.join(&rule.folder))
+                }
+                _ => display_path(root),
             }
-        } else {
-            display_path(root)
         };
         DecisionPreview {
             dest_dir,
@@ -652,17 +686,13 @@ impl DialogDraft {
         }
     }
 
-    pub fn decision(
-        &self,
-        root: &Path,
-        rules: &[CategoryRule],
-        start_paused: bool,
-    ) -> UserDecision {
+    pub fn decision(&self, root: &Path, rules: &[CategoryRule]) -> UserDecision {
         let preview = self.preview(root, rules);
         UserDecision {
             dest_dir: preview.dest_dir,
             filename: preview.filename,
-            start_paused,
+            // DLG1 Q1=B: no Add (paused) path from this dialog.
+            start_paused: false,
         }
     }
 }
@@ -736,45 +766,6 @@ pub fn quick_add_rules(
         rules.push(rule);
     }
     validate_categories(&rules).map_err(|error| error.to_string())
-}
-
-/// What one quick-add did after validation and the settings write.
-///
-/// A conflict is [`QuickAddApplied::Rejected`] and the write is not
-/// attempted. A failed write is also rejected, and the previous rules
-/// stay. Only a write that succeeded is [`QuickAddApplied::Stored`].
-pub enum QuickAddApplied {
-    Rejected {
-        error: String,
-    },
-    Stored {
-        rules: Vec<CategoryRule>,
-        added_id: String,
-    },
-}
-
-/// Validate, then accept the rule only when `write` succeeds.
-///
-/// `write` receives the normalized set and performs the settings save.
-/// Queuing that save is not success: the closure has to return the
-/// disk-write result. On `Err` the rule is not added.
-pub fn commit_quick_add(
-    existing: &[CategoryRule],
-    folder: &str,
-    extensions: &str,
-    write: impl FnOnce(&[CategoryRule]) -> Result<(), String>,
-) -> QuickAddApplied {
-    let normalized = match quick_add_rules(existing, folder, extensions) {
-        Ok(rules) => rules,
-        Err(error) => return QuickAddApplied::Rejected { error },
-    };
-    if let Err(error) = write(&normalized) {
-        return QuickAddApplied::Rejected { error };
-    }
-    QuickAddApplied::Stored {
-        added_id: category_id_from_folder(folder.trim()),
-        rules: normalized,
-    }
 }
 
 /// One category-editor action, applied to a copy of the effective rules.
@@ -895,8 +886,6 @@ pub struct DialogSession {
     draft: DialogDraft,
     rules: Vec<CategoryRule>,
     rules_sig: String,
-    /// Category id saved by quick-add before the engine has applied it.
-    held_category: Option<String>,
     probe_generation: u64,
     probe_rx: Option<mpsc::Receiver<ProbeDone>>,
     probed: ProbeState,
@@ -904,13 +893,11 @@ pub struct DialogSession {
     suppress_dir: bool,
     suppress_name: bool,
     suppress_category: bool,
-    suppress_use: bool,
     /// U4: "Remember folder for this category" is checked for this integration.
     remember_dir: bool,
     suppress_remember: bool,
     closing: bool,
     close_quietly: bool,
-    quick_open: bool,
     error: String,
     status: String,
     status_until: Option<Instant>,
@@ -937,7 +924,6 @@ impl Default for DialogSession {
             draft: DialogDraft::initial(false, "", &[]),
             rules: Vec::new(),
             rules_sig: String::new(),
-            held_category: None,
             probe_generation: 0,
             probe_rx: None,
             probed: ProbeState::Pending,
@@ -945,12 +931,10 @@ impl Default for DialogSession {
             suppress_dir: false,
             suppress_name: false,
             suppress_category: false,
-            suppress_use: false,
             remember_dir: false,
             suppress_remember: false,
             closing: false,
             close_quietly: false,
-            quick_open: false,
             error: String::new(),
             status: String::new(),
             status_until: None,
@@ -1066,13 +1050,6 @@ fn ensure_window(g: &Rc<Gui>) {
     let gui = Rc::clone(g);
     created.on_copy_url(move || copy_url(&gui));
     let gui = Rc::clone(g);
-    created.on_use_category_toggled(move |checked| {
-        if gui.integration_ui.borrow().suppress_use {
-            return;
-        }
-        gui.integration_ui.borrow_mut().draft.use_category = checked;
-    });
-    let gui = Rc::clone(g);
     created.on_remember_dir_toggled(move |checked| {
         if gui.integration_ui.borrow().suppress_remember {
             return;
@@ -1132,41 +1109,14 @@ fn ensure_window(g: &Rc<Gui>) {
         ui.draft.note_filename_edit(&text, &rules);
     });
     let gui = Rc::clone(g);
-    created.on_download(move || submit(&gui, false));
+    created.on_download(move || submit(&gui));
     let gui = Rc::clone(g);
-    created.on_add_paused(move || submit(&gui, true));
+    created.on_new_category(move || open_new_category(&gui));
     let gui = Rc::clone(g);
     created.on_dismiss(move || {
         let _ = request_close(&gui);
     });
     crate::wire_frameless_chrome_ops!(created);
-    let gui = Rc::clone(g);
-    created.on_quick_toggle(move || {
-        let open = {
-            let mut ui = gui.integration_ui.borrow_mut();
-            if ui.open.as_ref().is_some_and(|row| row.locked) {
-                return;
-            }
-            ui.quick_open = !ui.quick_open;
-            ui.error.clear();
-            ui.quick_open
-        };
-        if let Some(window) = window(&gui) {
-            window.set_quick_open(open);
-        }
-    });
-    let gui = Rc::clone(g);
-    created.on_quick_save(move || save_quick_add(&gui));
-    let gui = Rc::clone(g);
-    created.on_quick_cancel(move || {
-        let mut ui = gui.integration_ui.borrow_mut();
-        ui.quick_open = false;
-        if let Some(window) = ui.window.as_ref().map(Rc::clone) {
-            drop(ui);
-            window.set_quick_error(SharedString::default());
-            window.set_quick_open(false);
-        }
-    });
     g.integration_ui.borrow_mut().window = Some(Rc::new(created));
 }
 
@@ -1219,7 +1169,6 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         ui.error.clear();
         ui.status.clear();
         ui.status_until = None;
-        ui.quick_open = false;
         ui.category_sig.clear();
         ui.recent_sig.clear();
         ui.open = Some(OpenRow {
@@ -1657,15 +1606,7 @@ fn sync_rules(g: &Gui) {
 }
 
 fn adopt_rules(settings: &usagi::config::Settings, ui: &mut DialogSession) {
-    let live = settings.category_rules();
-    if let Some(id) = ui.held_category.clone() {
-        if live.iter().any(|rule| rule.id == id) {
-            ui.held_category = None;
-            ui.rules = live;
-        }
-    } else {
-        ui.rules = live;
-    }
+    ui.rules = settings.category_rules();
     ui.rules_sig = ui
         .rules
         .iter()
@@ -1757,14 +1698,13 @@ fn paint(g: &Gui) {
             size_state: size_state_now,
             countdown_low: countdown_low(now, expires_at_ms),
             category_inferred: ui.draft.category_inferred(),
-            use_category: ui.draft.use_category,
+            empty_category_folder: ui.draft.empty_category_folder(&ui.rules),
             remember: ui.remember_dir,
             category_model,
             category_index,
             dir,
             recent_model,
             filename: ui.draft.filename_raw.clone(),
-            quick_open: ui.quick_open,
             lang: g
                 .ui
                 .upgrade()
@@ -1803,10 +1743,9 @@ fn paint(g: &Gui) {
     window.set_error_text(SharedString::from(snap.error.as_str()));
     window.set_status_text(SharedString::from(snap.status.as_str()));
     window.set_expired(snap.expired);
-    window.set_quick_open(snap.quick_open);
+    window.set_empty_category_folder(snap.empty_category_folder);
     {
         let mut ui = g.integration_ui.borrow_mut();
-        ui.suppress_use = true;
         ui.suppress_category = true;
         ui.suppress_dir = true;
         ui.suppress_name = true;
@@ -1818,7 +1757,6 @@ fn paint(g: &Gui) {
     if let Some(labels) = snap.recent_model {
         window.set_recent_labels(string_model(&labels));
     }
-    window.set_use_category(snap.use_category);
     window.set_remember_dir(snap.remember);
     if window.get_category_index() != snap.category_index {
         window.set_category_index(snap.category_index);
@@ -1831,7 +1769,6 @@ fn paint(g: &Gui) {
     }
     {
         let mut ui = g.integration_ui.borrow_mut();
-        ui.suppress_use = false;
         ui.suppress_category = false;
         ui.suppress_dir = false;
         ui.suppress_name = false;
@@ -1851,14 +1788,13 @@ struct Paint {
     size_state: i32,
     countdown_low: bool,
     category_inferred: bool,
-    use_category: bool,
+    empty_category_folder: bool,
     remember: bool,
     category_model: Option<Vec<String>>,
     category_index: i32,
     dir: String,
     recent_model: Option<Vec<String>>,
     filename: String,
-    quick_open: bool,
     lang: i32,
     theme: i32,
     accent: i32,
@@ -1937,43 +1873,18 @@ fn browse_dir(g: &Rc<Gui>) {
     paint(g);
 }
 
-fn save_quick_add(g: &Rc<Gui>) {
-    let Some(window) = window(g) else { return };
-    let folder = window.get_quick_folder().to_string();
-    let extensions = window.get_quick_extensions().to_string();
-    let existing = g.integration_ui.borrow().rules.clone();
-    let applied = commit_quick_add(&existing, &folder, &extensions, |normalized| {
-        let mut settings = g.engine.settings();
-        settings.categories = Some(normalized.to_vec());
-        g.engine
-            .save_settings(settings)
-            .map_err(|error| error.to_string())
-    });
-    let (rules, id) = match applied {
-        QuickAddApplied::Rejected { error } => {
-            window.set_quick_error(SharedString::from(error));
-            return;
-        }
-        QuickAddApplied::Stored { rules, added_id } => (rules, added_id),
-    };
-    {
-        let mut ui = g.integration_ui.borrow_mut();
-        ui.rules = rules;
-        ui.rules_sig.clear();
-        ui.held_category = Some(id.clone());
-        ui.category_sig.clear();
-        ui.draft.use_category = true;
-        ui.draft.note_category_pick(Some(id));
-        ui.quick_open = false;
-        ui.error.clear();
+/// DLG1 "+": open the existing settings category-add editor on the
+/// main window. The dialog stays open; sync_rules picks the new rule
+/// up on the next tick once it is saved.
+fn open_new_category(g: &Rc<Gui>) {
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_view(2);
+        ui.invoke_set_category_new();
     }
-    window.set_quick_error(SharedString::default());
-    window.set_quick_folder(SharedString::default());
-    window.set_quick_extensions(SharedString::default());
-    paint(g);
+    crate::state::show_main_window(g);
 }
 
-fn submit(g: &Rc<Gui>, start_paused: bool) {
+fn submit(g: &Rc<Gui>) {
     let (caller, tx, locked, expires) = {
         let ui = g.integration_ui.borrow();
         let Some(open) = ui.open.as_ref() else { return };
@@ -2019,7 +1930,7 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
     let (decision, remember_category) = {
         let ui = g.integration_ui.borrow();
         let root = g.engine.settings().download_dir();
-        let decision = ui.draft.decision(&root, &ui.rules, start_paused);
+        let decision = ui.draft.decision(&root, &ui.rules);
         // U4: capture the category before abandon() clears the draft, so a
         // checked commit can remember the confirmed folder for it.
         let remember_category = if ui.remember_dir {
@@ -2037,13 +1948,9 @@ fn submit(g: &Rc<Gui>, start_paused: bool) {
         }
     };
     if commit_accepted(reply.status, reply.state == Some(IntegrationState::Committed)) {
-        // Only Download opens a detail window. Add (start paused) commits
-        // and returns to the list, the same as a manual Add Download.
-        let open_detail = crate::detail_assoc::opens_detail_window(if start_paused {
-            crate::detail_assoc::DetailSource::IntegrationAddPaused
-        } else {
-            crate::detail_assoc::DetailSource::IntegrationDownload
-        });
+        let open_detail = crate::detail_assoc::opens_detail_window(
+            crate::detail_assoc::DetailSource::IntegrationDownload,
+        );
         let (filename, url, monitor, successor, materialize_error) = if open_detail {
             let ui = g.integration_ui.borrow();
             let url = ui
@@ -2205,14 +2112,12 @@ fn abandon(g: &Rc<Gui>) {
         }
         ui.probe_generation = ui.probe_generation.wrapping_add(1);
         ui.probe_rx = None;
-        ui.quick_open = false;
         ui.error.clear();
         ui.probed = ProbeState::Pending;
         ui.probe_error = None;
     }
     if let Some(window) = window(g) {
         let _ = window.hide();
-        window.set_quick_open(false);
     }
     reload_discovery(g);
     g.integration_ui.borrow_mut().closing = false;
@@ -2617,24 +2522,84 @@ mod tests {
         let rules = default_categories();
         let root = Path::new(r"C:\Downloads");
         let mut on = DialogDraft::initial(true, "song.mp3", &rules);
-        let download = on.decision(root, &rules, false);
+        let download = on.decision(root, &rules);
         assert_eq!(download.dest_dir, display_path(&root.join("Music")));
         assert_eq!(download.filename, "song.mp3");
         assert!(!download.start_paused);
 
         on.note_dir_edit(r"D:\Manual");
-        let overridden = on.decision(root, &rules, false);
+        let overridden = on.decision(root, &rules);
         assert_eq!(overridden.dest_dir, r"D:\Manual");
 
+        // Auto-categorize off: opens on the fallthrough category, so
+        // the destination is the default download dir (DLG1).
         let mut off = DialogDraft::initial(false, "song.mp3", &rules);
-        let root_only = off.decision(root, &rules, true);
+        assert_eq!(off.category_id, None);
+        let root_only = off.decision(root, &rules);
         assert_eq!(root_only.dest_dir, display_path(root));
-        assert!(root_only.start_paused);
+        assert!(!root_only.start_paused);
         assert_ne!(root_only.dest_dir, display_path(&root.join("Music")));
 
         off.note_dir_edit(r"D:\Manual");
-        let off_override = off.decision(root, &rules, true);
+        let off_override = off.decision(root, &rules);
         assert_eq!(off_override.dest_dir, r"D:\Manual");
+    }
+
+    /// AC-DLG-EMPTY-CAT: an empty category folder falls back to the
+    /// default download dir with the hint on; a manual dir hides it.
+    #[test]
+    fn dlg1_empty_category_folder_uses_default_dir() {
+        let rules = vec![
+            CategoryRule {
+                id: "docs".into(),
+                folder: "Documents".into(),
+                suffixes: vec![".pdf".into()],
+            },
+            CategoryRule {
+                id: "other".into(),
+                folder: String::new(),
+                suffixes: Vec::new(),
+            },
+        ];
+        let root = Path::new(r"C:\Downloads");
+        let mut draft = DialogDraft::initial(true, "notes.xyz", &rules);
+        assert_eq!(draft.category_id.as_deref(), Some("other"));
+        assert!(draft.empty_category_folder(&rules));
+        assert_eq!(draft.preview(root, &rules).dest_dir, display_path(root));
+        assert!(!draft.decision(root, &rules).start_paused);
+
+        draft.note_category_pick(Some("docs".into()));
+        assert!(!draft.empty_category_folder(&rules));
+        assert_eq!(
+            draft.preview(root, &rules).dest_dir,
+            display_path(&root.join("Documents"))
+        );
+
+        draft.note_category_pick(Some("other".into()));
+        assert!(draft.empty_category_folder(&rules));
+        draft.note_dir_edit(r"D:\Manual");
+        assert!(!draft.empty_category_folder(&rules));
+        assert_eq!(draft.preview(root, &rules).dest_dir, r"D:\Manual");
+    }
+
+    /// AC-DLG-REMEMBER (draft leg): switching category updates the
+    /// shown folder even over a manual/remembered override, so the
+    /// commit-time category and folder always agree. The checkbox
+    /// itself is session state the pick never touches; the checked /
+    /// unchecked persistence legs are the U4 rigs below.
+    #[test]
+    fn dlg1_category_switch_updates_dir_over_override() {
+        let rules = default_categories();
+        let root = Path::new(r"C:\Downloads");
+        let mut draft = DialogDraft::initial(true, "song.mp3", &rules);
+        draft.note_dir_edit(r"D:\Remembered");
+        assert_eq!(draft.preview(root, &rules).dest_dir, r"D:\Remembered");
+        draft.note_category_pick(Some("videos".into()));
+        assert!(!draft.dir_override);
+        assert_eq!(
+            draft.preview(root, &rules).dest_dir,
+            display_path(&root.join("Videos"))
+        );
     }
 
     #[test]
@@ -2723,145 +2688,6 @@ mod tests {
             Some(added.len() - 2)
         );
         assert_eq!(added.last().unwrap().id, "other");
-    }
-
-    /// Dialog fields quick-add mutates. A rejected save leaves the rules
-    /// and the open editor alone and shows `error`.
-    struct QuickAddSession {
-        rules: Vec<CategoryRule>,
-        error: String,
-        open: bool,
-        use_category: bool,
-        category_id: Option<String>,
-    }
-
-    impl QuickAddSession {
-        fn apply(&mut self, applied: QuickAddApplied) {
-            match applied {
-                QuickAddApplied::Rejected { error } => {
-                    self.error = error;
-                }
-                QuickAddApplied::Stored { rules, added_id } => {
-                    self.category_id = Some(added_id);
-                    self.rules = rules;
-                    self.error.clear();
-                    self.use_category = true;
-                    self.open = false;
-                }
-            }
-        }
-    }
-
-    struct EngineDir {
-        root: std::path::PathBuf,
-    }
-
-    impl Drop for EngineDir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
-    }
-
-    fn idle_engine() -> (EngineDir, usagi::Engine) {
-        let root = std::env::temp_dir().join(format!(
-            "udm-quick-add-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or(0)
-        ));
-        std::fs::create_dir_all(root.join("downloads")).unwrap();
-        let engine = usagi::EngineBuilder::new()
-            .paths(usagi::Paths {
-                root: root.clone(),
-                db_file: root.join("test.redb"),
-                log_file: root.join("logs").join("test.log"),
-                temp_dir: root.join("tmp"),
-                default_download_dir: root.join("downloads"),
-                portable: true,
-                exe_dir: Some(root.clone()),
-            })
-            .idle(true)
-            .worker_threads(2)
-            .build()
-            .expect("idle engine");
-        (EngineDir { root }, engine)
-    }
-
-    #[test]
-    fn quick_add_shows_a_save_failure_and_adds_no_rule() {
-        let (_dir, engine) = idle_engine();
-        let existing = engine.settings().category_rules();
-        let mut session = QuickAddSession {
-            rules: existing.clone(),
-            error: String::new(),
-            open: true,
-            use_category: false,
-            category_id: None,
-        };
-
-        engine.store().fail_next_settings_saves(1);
-        session.apply(commit_quick_add(
-            &session.rules,
-            "Ebooks",
-            "cbz",
-            |normalized| {
-                let mut settings = engine.settings();
-                settings.categories = Some(normalized.to_vec());
-                engine
-                    .save_settings(settings)
-                    .map_err(|error| error.to_string())
-            },
-        ));
-        assert!(
-            session.error.contains("injected settings save failure"),
-            "{}",
-            session.error
-        );
-        assert!(session.open);
-        assert!(session.category_id.is_none());
-        assert!(session.rules.iter().all(|rule| rule.id != "ebooks"));
-        assert_eq!(session.rules, existing);
-        assert!(
-            engine
-                .settings()
-                .category_rules()
-                .iter()
-                .all(|rule| rule.id != "ebooks"),
-            "failed write published the rule"
-        );
-
-        let expected = quick_add_rules(&existing, "Ebooks", "cbz, .azw3").unwrap();
-        session.apply(commit_quick_add(
-            &session.rules,
-            "Ebooks",
-            "cbz, .azw3",
-            |normalized| {
-                let mut settings = engine.settings();
-                settings.categories = Some(normalized.to_vec());
-                engine
-                    .save_settings(settings)
-                    .map_err(|error| error.to_string())
-            },
-        ));
-        assert!(session.error.is_empty());
-        assert!(!session.open);
-        assert!(session.use_category);
-        assert_eq!(session.category_id.as_deref(), Some("ebooks"));
-        assert_eq!(session.rules, expected);
-        assert_eq!(engine.settings().category_rules(), expected);
-
-        session.open = true;
-        let persisted = session.rules.clone();
-        session.apply(commit_quick_add(&session.rules, "Extra", "pdf", |_| {
-            panic!("a validation conflict persisted a write");
-        }));
-        assert!(session.error.contains(".pdf"), "{}", session.error);
-        assert_eq!(session.rules, persisted);
-        assert!(session.open);
-        assert_eq!(session.category_id.as_deref(), Some("ebooks"));
-        assert_eq!(engine.settings().category_rules(), expected);
     }
 
     #[test]
@@ -2981,7 +2807,7 @@ mod tests {
         let source = include_str!("../ui/integration.slint");
         for line in [
             "preferred-width: 560px;",
-            "preferred-height: 460px;",
+            "preferred-height: 504px;",
             "min-width: 460px;",
             "min-height: 360px;",
             "max-width: 100000px;",
@@ -3005,7 +2831,7 @@ mod tests {
             "the empty stretch that pinned the buttons to the bottom is back"
         );
         assert_eq!(INTEGRATION_DEFAULT_LOGICAL_W, 560.0);
-        assert_eq!(INTEGRATION_DEFAULT_LOGICAL_H, 460.0);
+        assert_eq!(INTEGRATION_DEFAULT_LOGICAL_H, 504.0);
         assert_eq!(INTEGRATION_MIN_LOGICAL_W, 460.0);
         assert_eq!(INTEGRATION_MIN_LOGICAL_H, 360.0);
     }
@@ -3127,9 +2953,9 @@ mod tests {
             },
         );
         assert_eq!(placed.inner_width, 560);
-        assert_eq!(placed.inner_height, 460);
+        assert_eq!(placed.inner_height, 504);
         assert_eq!(placed.x, (1920 - 576) / 2);
-        assert_eq!(placed.y, (1080 - 499) / 2);
+        assert_eq!(placed.y, (1080 - 543) / 2);
 
         let hidpi = snap(0, 0, 2560, 1440, 2.0);
         let placed = placement_for(
@@ -3142,9 +2968,9 @@ mod tests {
             },
         );
         assert_eq!(placed.inner_width, 1120);
-        assert_eq!(placed.inner_height, 920);
+        assert_eq!(placed.inner_height, 1008);
         let outer_w = 1120 + 16;
-        let outer_h = 920 + 39;
+        let outer_h = 1008 + 39;
         assert_eq!(placed.x, (2560 - outer_w) / 2);
         assert_eq!(placed.y, (1440 - outer_h) / 2);
     }
@@ -3417,7 +3243,7 @@ mod tests {
             "a refresh does not present the head again"
         );
         assert_eq!(open_tx(&g).as_deref(), Some("song-live"));
-        submit(&g, true);
+        submit(&g);
         assert_eq!(
             coordinator.query(CALLER, "song-live").unwrap().status,
             IntegrationStatus::Committed
@@ -3458,22 +3284,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// U7: Add keeps its paused semantics without a caption line.
-    /// Renders the live dialog offscreen in English and Vietnamese;
-    /// UDM_U3_RENDER_DIR saves both frames as PNG evidence.
+    /// DLG1 AC-DLG-LAYOUT: no segmented control, no inline quick-open,
+    /// no Add button; category row under Save to, Cancel | Download
+    /// footer. Renders the live dialog offscreen in English and
+    /// Vietnamese; UDM_U3_RENDER_DIR saves both frames as PNG evidence.
     #[test]
-    fn add_hint_renders_in_english_and_vietnamese() {
+    fn dlg1_layout_renders_in_english_and_vietnamese() {
         let slint_source = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("ui")
                 .join("integration.slint"),
         )
         .unwrap();
-        assert!(slint_source.contains(r#"label: I18n.tr("Add");"#));
-        assert!(
-            !slint_source.contains("Starts paused in UDM"),
-            "U7 removes the paused caption entirely"
-        );
+        for gone in [
+            "use-category",
+            "quick-open",
+            "add-paused",
+            r#"label: I18n.tr("Add");"#,
+            "Starts paused in UDM",
+        ] {
+            assert!(!slint_source.contains(gone), "DLG1 removes {gone}");
+        }
+        for present in [
+            "preferred-height: 504px;",
+            "min-width: 240px;",
+            "Icons.link",
+            "empty-category-folder",
+            "filename-field.focus-input()",
+            r#"label: I18n.tr("Download");"#,
+            r#"label: I18n.tr("Cancel");"#,
+        ] {
+            assert!(slint_source.contains(present), "DLG1 needs {present}");
+        }
+        // File name first, then Save to, then the category row.
+        let filename = slint_source.find("filename-field :=").unwrap();
+        let save_to = slint_source.find("DialogPathPicker {").unwrap();
+        let category = slint_source
+            .find("current-index <=> root.category-index;")
+            .unwrap();
+        assert!(filename < save_to && save_to < category);
 
         crate::state::test_platform::install();
         crate::state::test_platform::set_event_loop_proxy(true);
@@ -3488,7 +3337,7 @@ mod tests {
         assert_eq!(open_tx(&g).as_deref(), Some("tx-u3"));
         let ui = g.integration_ui.borrow().window.clone().unwrap();
         let window = crate::state::test_platform::latest_window();
-        let (width, height) = (560u32, 460u32);
+        let (width, height) = (560u32, 504u32);
         window.set_size(slint::PhysicalSize::new(width, height));
         let mut frames = Vec::new();
         for language in [0, 1] {
@@ -3571,7 +3420,7 @@ mod tests {
             assert!(ui.draft.dir_override);
             assert_eq!(ui.draft.manual_dir, expected);
         }
-        submit(&g, true);
+        submit(&g);
         assert_eq!(
             coordinator.query(CALLER, "tx-char").unwrap().status,
             IntegrationStatus::Committed
@@ -3592,8 +3441,7 @@ mod tests {
 
     /// U4 rig: a checked commit stores the confirmed folder for the category,
     /// and the next integration of that category preselects it with the checkbox
-    /// reset to off. Download and Add share this path (one remember write
-    /// before the detail-window branch); Add is used to stay headless.
+    /// reset to off.
     #[test]
     fn checked_commit_remembers_folder_and_next_zip_preselects_it() {
         crate::state::test_platform::install();
@@ -3624,7 +3472,7 @@ mod tests {
         // Check it through the real callback handler.
         window(&g).unwrap().invoke_remember_dir_toggled(true);
         assert!(g.integration_ui.borrow().remember_dir);
-        submit(&g, true);
+        submit(&g);
         assert_eq!(
             coordinator.query(CALLER, "tx-rem1").unwrap().status,
             IntegrationStatus::Committed
@@ -3689,7 +3537,7 @@ mod tests {
         let download_root = engine.settings().download_dir();
         let expected = display_path(&download_root.join("Compressed"));
         assert!(!g.integration_ui.borrow().remember_dir);
-        submit(&g, true);
+        submit(&g);
         assert_eq!(
             coordinator.query(CALLER, "tx-off").unwrap().status,
             IntegrationStatus::Committed
@@ -3742,7 +3590,7 @@ mod tests {
         // The user picks a different folder and leaves the box unchecked.
         g.integration_ui.borrow_mut().draft.note_dir_edit(&other);
         assert!(!g.integration_ui.borrow().remember_dir);
-        submit(&g, true);
+        submit(&g);
         assert_eq!(
             coordinator.query(CALLER, "tx-keep").unwrap().status,
             IntegrationStatus::Committed
@@ -3798,7 +3646,7 @@ mod tests {
         let custom = display_path(&download_root.join("MyBundles"));
         g.integration_ui.borrow_mut().draft.note_dir_edit(&custom);
         window(&g).unwrap().invoke_remember_dir_toggled(true);
-        submit(&g, true);
+        submit(&g);
         assert_eq!(
             coordinator.query(CALLER, "tx-manual").unwrap().status,
             IntegrationStatus::Committed
