@@ -68,6 +68,18 @@ fn intent() -> Value {
     })
 }
 
+fn unique_test_pipe_name() -> String {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    format!(
+        r"\\.\pipe\udm.integration.test.{}.{}",
+        std::process::id(),
+        unique
+    )
+}
+
 /// Connect once the server thread has created the first pipe instance.
 /// (The production client deliberately fails fast on a missing pipe -
 /// that is how the host produces `unavailable` - so the wait lives here.)
@@ -104,12 +116,14 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
         .unwrap(),
     );
     let stop = Arc::new(AtomicBool::new(false));
+    let name = unique_test_pipe_name();
+    assert_ne!(name, pipe_name().unwrap());
     let server = {
         let stop = stop.clone();
         let coordinator = coordinator.clone();
-        std::thread::spawn(move || serve(stop, coordinator, SECRET.to_string()))
+        let server_name = name.clone();
+        std::thread::spawn(move || serve(stop, coordinator, SECRET.to_string(), server_name))
     };
-    let name = pipe_name().unwrap();
 
     // A caller with the wrong secret is refused at pairing.
     let mut bad = connect_when_ready(&name);

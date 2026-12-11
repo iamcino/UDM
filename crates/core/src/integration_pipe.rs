@@ -343,6 +343,7 @@ mod stub_impl {
         _stop: Arc<AtomicBool>,
         _coordinator: Arc<Coordinator>,
         _pairing_secret: String,
+        _pipe_name: String,
     ) -> io::Result<()> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -480,11 +481,11 @@ mod windows_impl {
         stop: Arc<AtomicBool>,
         coordinator: Arc<Coordinator>,
         pairing_secret: String,
+        pipe_name: String,
     ) -> io::Result<()> {
         let sid = current_user_sid()?;
-        let name = format!(r"\\.\pipe\udm.integration.{sid}");
         while !stop.load(Ordering::Relaxed) {
-            let handle = create_instance(&name, &sid)?;
+            let handle = create_instance(&pipe_name, &sid)?;
             let connected = unsafe { ConnectNamedPipe(handle, std::ptr::null_mut()) };
             if connected == 0 {
                 let err = unsafe { GetLastError() };
