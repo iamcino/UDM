@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -50,6 +50,7 @@ struct RefererOrigin {
     url: String,
     unauthorized: Arc<AtomicUsize>,
     accepted: Arc<AtomicUsize>,
+    requests: Arc<Mutex<Vec<(String, Option<String>)>>>,
     stop: Arc<AtomicBool>,
     thread: Option<thread::JoinHandle<()>>,
 }
@@ -57,6 +58,10 @@ struct RefererOrigin {
 impl RefererOrigin {
     fn start(size: usize, expected_referer: Option<&str>) -> Self {
         Self::spawn(size, expected_referer, None)
+    }
+
+    fn redirect_url(&self) -> String {
+        self.url.replace("/file.bin", "/redirect.bin")
     }
 
     fn start_held(size: usize, expected_referer: Option<&str>, hold: Hold) -> Self {
@@ -69,8 +74,14 @@ impl RefererOrigin {
         let url = format!("http://{}/file.bin", listener.local_addr().unwrap());
         let unauthorized = Arc::new(AtomicUsize::new(0));
         let accepted = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
-        let (un, ac, st) = (unauthorized.clone(), accepted.clone(), stop.clone());
+        let (un, ac, rq, st) = (
+            unauthorized.clone(),
+            accepted.clone(),
+            requests.clone(),
+            stop.clone(),
+        );
         let expected = expected_referer.map(str::to_string);
         let thread = thread::spawn(move || {
             let body = Arc::new(payload(size));
@@ -78,10 +89,25 @@ impl RefererOrigin {
             while !st.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((stream, _)) => {
-                        let (body, un, ac, st2) = (body.clone(), un.clone(), ac.clone(), st.clone());
+                        let (body, un, ac, rq, st2) = (
+                            body.clone(),
+                            un.clone(),
+                            ac.clone(),
+                            rq.clone(),
+                            st.clone(),
+                        );
                         let (expected, hold) = (expected.clone(), hold.clone());
                         workers.push(thread::spawn(move || {
-                            let _ = serve_referer(stream, &body, expected.as_deref(), &un, &ac, hold, &st2);
+                            let _ = serve_referer(
+                                stream,
+                                &body,
+                                expected.as_deref(),
+                                &un,
+                                &ac,
+                                &rq,
+                                hold,
+                                &st2,
+                            );
                         }));
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -98,6 +124,7 @@ impl RefererOrigin {
             url,
             unauthorized,
             accepted,
+            requests,
             stop,
             thread: Some(thread),
         }
@@ -206,6 +233,7 @@ fn serve_referer(
     expected_referer: Option<&str>,
     unauthorized: &AtomicUsize,
     accepted: &AtomicUsize,
+    requests: &Mutex<Vec<(String, Option<String>)>>,
     hold: Option<Hold>,
     stop: &AtomicBool,
 ) -> std::io::Result<()> {
@@ -221,18 +249,26 @@ fn serve_referer(
     }
     let request = String::from_utf8_lossy(&request).to_string();
     let referer = header_value(&request, "referer");
+    if let Some(first_line) = request.lines().next() {
+        requests
+            .lock()
+            .unwrap()
+            .push((first_line.to_string(), referer.clone()));
+    }
     if referer.as_deref() != expected_referer {
         unauthorized.fetch_add(1, Ordering::SeqCst);
         stream.write_all(b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")?;
         return Ok(());
     }
     accepted.fetch_add(1, Ordering::SeqCst);
-    if request.starts_with("HEAD ") {
-        write!(
-            stream,
-            "HTTP/1.1 200 OK\r\ncontent-length: {}\r\naccept-ranges: bytes\r\nconnection: close\r\n\r\n",
-            body.len()
+    if request.starts_with("HEAD /redirect.bin ") || request.starts_with("GET /redirect.bin ") {
+        stream.write_all(
+            b"HTTP/1.1 307 Temporary Redirect\r\nlocation: /file.bin\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
         )?;
+        return Ok(());
+    }
+    if request.starts_with("HEAD ") {
+        stream.write_all(b"HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n")?;
         return Ok(());
     }
 
@@ -249,21 +285,24 @@ fn serve_referer(
         headers += &format!("content-range: bytes {start}-{end}/{}\r\n", body.len());
     }
     headers += "\r\n";
-    stream.write_all(headers.as_bytes())?;
 
     let hold_now = hold.as_ref().is_some_and(|hold| {
         start == 0 && part.len() > hold.prefix && hold.hits.fetch_add(1, Ordering::SeqCst) == 0
     });
     if hold_now {
         let hold = hold.as_ref().unwrap();
-        stream.write_all(&part[..hold.prefix])?;
+        let mut response = headers.into_bytes();
+        response.extend_from_slice(&part[..hold.prefix]);
+        stream.write_all(&response)?;
         stream.flush()?;
         while !hold.released.load(Ordering::SeqCst) && !stop.load(Ordering::Relaxed) {
             thread::sleep(Duration::from_millis(5));
         }
         stream.write_all(&part[hold.prefix..])?;
     } else {
-        stream.write_all(part)?;
+        let mut response = headers.into_bytes();
+        response.extend_from_slice(part);
+        stream.write_all(&response)?;
     }
     Ok(())
 }
@@ -282,6 +321,8 @@ fn make_engine(root: &Path) -> Engine {
         http3_enabled: false,
         use_system_proxy: false,
         segments_per_task: 1,
+        min_segment_bytes: 64 * 1024,
+        write_buffer_bytes: 16 * 1024,
         auto_categorize: false,
         verify_checksums: false,
         default_download_dir: root.join("downloads").to_string_lossy().into(),
@@ -308,6 +349,18 @@ fn add(engine: &Engine, url: &str, downloads: &Path, referer: Option<&str>) -> u
         request = request.referer(referer);
     }
     engine.add(request).unwrap()
+}
+
+fn add_referer_segments(engine: &Engine, url: &str, downloads: &Path, segments: u32) -> u64 {
+    engine
+        .add(
+            AddRequest::new(url)
+                .dest_dir(downloads)
+                .filename("file.bin")
+                .referer(REFERER)
+                .segments(segments),
+        )
+        .unwrap()
 }
 
 fn wait_terminal(engine: &Engine, id: u64) -> usagi::TaskSnapshot {
@@ -375,6 +428,59 @@ fn referer_reaches_probe_and_segments_and_completes_byte_exact() {
     engine.shutdown();
 }
 
+#[test]
+fn cross_origin_redirect_drops_referer_on_every_segment_request() {
+    let size = 256 * 1024;
+    let target = RefererOrigin::start(size, None);
+    let redirect = Redirector::start(&target.url);
+    let (_tmp, downloads, engine) = fixture();
+    let id = add_referer_segments(&engine, &redirect.url, &downloads, 4);
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Completed, "unexpected error: {:?}", task.error);
+    assert!(task.segments_total >= 2, "test did not exercise multiple segments: {}", task.segments_total);
+    assert_eq!(std::fs::read(downloads.join("file.bin")).unwrap(), payload(size));
+    assert_eq!(
+        target.unauthorized.load(Ordering::SeqCst),
+        0,
+        "a cross-origin segment request carried the original Referer"
+    );
+    let requests = target.requests.lock().unwrap();
+    assert!(
+        requests.iter().any(|(line, _)| line.starts_with("GET /file.bin ")),
+        "target saw no segment request: {requests:?}"
+    );
+    assert!(
+        requests.iter().all(|(_, referer)| referer.is_none()),
+        "cross-origin target captured a Referer header: {requests:?}"
+    );
+    drop(requests);
+    assert!(target.accepted.load(Ordering::SeqCst) >= 3);
+    engine.shutdown();
+}
+
+#[test]
+fn same_origin_redirect_keeps_referer_on_segment_requests() {
+    let origin = RefererOrigin::start(SIZE, Some(REFERER));
+    let (_tmp, downloads, engine) = fixture();
+    let id = add(&engine, &origin.redirect_url(), &downloads, Some(REFERER));
+    let task = wait_terminal(&engine, id);
+    assert_eq!(task.state, TaskState::Completed, "unexpected error: {:?}", task.error);
+    assert_eq!(std::fs::read(downloads.join("file.bin")).unwrap(), payload(SIZE));
+    assert_eq!(
+        origin.unauthorized.load(Ordering::SeqCst),
+        0,
+        "a same-origin redirected request lost or changed Referer"
+    );
+    let requests = origin.requests.lock().unwrap();
+    assert!(
+        requests.iter().all(|(_, referer)| referer.as_deref() == Some(REFERER)),
+        "same-origin target did not keep the full Referer on every request: {requests:?}"
+    );
+    drop(requests);
+    assert!(origin.accepted.load(Ordering::SeqCst) >= 3);
+    engine.shutdown();
+}
+
 
 #[test]
 fn probe_cache_keys_include_the_referer() {
@@ -382,7 +488,7 @@ fn probe_cache_keys_include_the_referer() {
     let stack = net();
     let headers = vec![("Referer".to_string(), REFERER.to_string())];
     let info = block_on(stack.probe_with_headers(&origin.url, usagi::config::TransportPref::Auto, &headers)).unwrap();
-    assert_eq!(info.status, 200);
+    assert_eq!(info.status, 206);
     assert!(
         stack
             .probe_cached(&origin.url, usagi::config::TransportPref::Auto, Duration::from_secs(60))
@@ -404,7 +510,7 @@ fn probe_cache_keys_include_the_referer() {
 
 #[test]
 fn referer_survives_pause_engine_reopen_and_resume() {
-    let hold = Hold::new(4096);
+    let hold = Hold::new(32 * 1024);
     let origin = RefererOrigin::start_held(SIZE, Some(REFERER), hold.clone());
     let (tmp, downloads, engine) = fixture();
     let id = add(&engine, &origin.url, &downloads, Some(REFERER));
@@ -519,7 +625,12 @@ fn cross_origin_redirect_drops_the_referer_header() {
     let headers = vec![("Referer".to_string(), REFERER.to_string())];
     let info = block_on(stack.probe_with_headers(&redirect.url, usagi::config::TransportPref::Auto, &headers))
         .unwrap_or_else(|error| panic!("cross-origin probe failed: {error}"));
-    assert_eq!(info.status, 200);
+    assert_eq!(
+        info.status,
+        206,
+        "unexpected probe status; target requests: {:?}",
+        target.requests.lock().unwrap()
+    );
     assert_eq!(info.final_url, target.url);
     assert_eq!(
         target.unauthorized.load(Ordering::SeqCst),

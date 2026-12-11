@@ -298,7 +298,17 @@ fn task_headers(cell: &TaskCell) -> Vec<(String, String)> {
 }
 
 fn spec_with_task_headers(mut spec: RequestSpec, cell: &TaskCell) -> RequestSpec {
+    let same_origin = {
+        let record = cell.record.read();
+        match (Url::parse(&record.url), Url::parse(&spec.url)) {
+            (Ok(initial), Ok(spec_url)) => initial.origin() == spec_url.origin(),
+            _ => false,
+        }
+    };
     for (name, value) in task_headers(cell) {
+        if name.eq_ignore_ascii_case("referer") && !same_origin {
+            continue;
+        }
         spec = spec.with_header(&name, &value);
     }
     spec
