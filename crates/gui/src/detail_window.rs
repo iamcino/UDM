@@ -281,6 +281,20 @@ fn wire_transport(window: &crate::DetailWindow, g: &Rc<Gui>, key: &AssocKey) {
             show_main_window(&g);
         }
     });
+    // DLG1 Unit 4: composed-row copy buttons copy the exact text the
+    // window currently paints (elided in the row, full in the Tooltip).
+    let weak_window = window.as_weak();
+    window.on_copy_url(move || {
+        if let Some(w) = weak_window.upgrade() {
+            crate::state::copy_to_clipboard(w.get_url_text().as_str());
+        }
+    });
+    let weak_window = window.as_weak();
+    window.on_copy_destination(move || {
+        if let Some(w) = weak_window.upgrade() {
+            crate::state::copy_to_clipboard(w.get_destination_text().as_str());
+        }
+    });
 }
 
 /// Run one detail-window action through the toolbar's handler.

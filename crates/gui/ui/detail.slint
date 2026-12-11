@@ -2,30 +2,98 @@
 // popup and not the bottom panel. Rust places it once. Refresh only
 // replaces the text. The task id stays in Rust; this file has no id property.
 //
-// Default 600x292, min 480x280, max 100000. Min is below max on both axes,
-// which is what winit reads as resizable. The body scrolls. The action row
-// stays outside the scroll view.
+// DLG1 Unit 4 (AC-DET-FIT): default 620x416, min 520x406. Every field row
+// fits at default size / 100% DPI with no scrollbar and no clipping; the
+// body is a plain layout, not a scroll view. URL and Destination are
+// composed rows (label + elided value + Tooltip + copy button). One
+// consolidated action row.
 
-import { Theme, Lang, Icons } from "@cino-ui";
+import { Theme, Lang, Icons, IconData } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
 import { ActionButton, ChromeOverlay, KeyValue, ProgressBar } from "widgets.slint";
-import { ScrollView } from "std-widgets.slint";
+
+// DLG1 Unit 4: Open UDM logo button, same pattern as the popup header
+// button (Unit 2) sized to the detail action row height.
+component OpenUdmButton inherits Rectangle {
+    in property <string> description;
+    in property <bool> is-enabled: true;
+    callback clicked;
+    width: UdmState.control-height;
+    height: UdmState.control-height;
+    border-radius: Theme.r-control;
+    background: !root.is-enabled ? transparent
+        : hit.has-hover ? Theme.group-alt : transparent;
+    opacity: root.is-enabled ? 1 : 0.35;
+    accessible-role: button;
+    accessible-label: root.description;
+    accessible-enabled: root.is-enabled;
+    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+    Image {
+        width: 20px; height: 20px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: @image-url("../assets/icon.png");
+        image-fit: contain;
+    }
+    hit := TouchArea {
+        enabled: root.is-enabled;
+        clicked => { root.clicked(); }
+    }
+    Tooltip { text: @markdown("\{root.description}"); }
+}
+
+// DLG1 Unit 4 composed row: 110px label + elided value (min-width 240px,
+// full text in Tooltip) + icon-only copy button with its own Tooltip.
+component ComposedRow inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> value;
+    in property <IconData> copy-icon;
+    in property <string> copy-description;
+    callback copy;
+    spacing: 8px;
+    height: UdmState.control-height;
+    Text {
+        width: 110px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.key;
+        color: UdmState.text-faint;
+        font-size: 12px;
+        overflow: elide;
+    }
+    Text {
+        horizontal-stretch: 1;
+        min-width: 240px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.value;
+        color: Theme.label;
+        font-size: 12px;
+        overflow: elide;
+        Tooltip { text: @markdown("\{root.value}"); }
+    }
+    ActionButton {
+        icon-only: true;
+        icon: root.copy-icon;
+        label: root.copy-description;
+        description: root.copy-description;
+        clicked => { root.copy(); }
+        Tooltip { text: @markdown("\{root.copy-description}"); }
+    }
+}
 
 export component DetailWindow inherits Window {
     title: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
     icon: @image-url("../assets/icon.png");
     no-frame: true;
-    // Restore-repaint pulse: two visually identical root backgrounds. Flipping
-    // the property dirties the whole surface so the software renderer repaints
-    // everything after a minimize/restore (see detail_window::RestorePulse).
     background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
-    preferred-width: 600px;
-    preferred-height: 292px;
-    min-width: 480px;
-    min-height: 280px;
+    preferred-width: 620px;
+    preferred-height: 416px;
+    min-width: 520px;
+    min-height: 406px;
     max-width: 100000px;
     max-height: 100000px;
 
@@ -67,6 +135,8 @@ export component DetailWindow inherits Window {
     callback open-folder;
     callback open-file;
     callback open-udm;
+    callback copy-url;
+    callback copy-destination;
     callback close-window;
     callback chrome-minimize;
     callback chrome-toggle-maximize;
@@ -127,79 +197,84 @@ export component DetailWindow inherits Window {
                     wrap: word-wrap;
                 }
 
-                body := ScrollView {
+                VerticalLayout {
                     vertical-stretch: 1;
-                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: 6px;
 
-                    VerticalLayout {
-                        width: root.width - 48px;
-                        alignment: start;
-                        spacing: 6px;
-                        padding-right: 8px;
-
-                        if root.width < 600px: VerticalLayout {
+                    if root.width < 600px: VerticalLayout {
+                        spacing: 2px;
+                        KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
+                        KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
+                        KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
+                        KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
+                        KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
+                        KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
+                        KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
+                        KeyValue { key: I18n.tr("Category"); value: root.category-text; }
+                    }
+                    if root.width >= 600px: HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
                             spacing: 2px;
                             KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
                             KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
+                            KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
+                            KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
                             KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
                             KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
-                            KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
                             KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
-                            KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
                             KeyValue { key: I18n.tr("Category"); value: root.category-text; }
                         }
-                        if root.width >= 600px: HorizontalLayout {
-                            spacing: 16px;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: 2px;
-                                KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
-                                KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
-                                KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
-                                KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
-                            }
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: 2px;
-                                KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
-                                KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
-                                KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
-                                KeyValue { key: I18n.tr("Category"); value: root.category-text; }
-                            }
-                        }
-                        if root.notice-text != "": Text {
-                            text: root.notice-text;
-                            color: UdmState.err;
-                            font-size: 12px;
-                            wrap: word-wrap;
-                        }
-                        if root.error-text != "": Text {
-                            text: root.error-text;
-                            color: UdmState.err;
-                            font-size: 12px;
-                            font-weight: 600;
-                            wrap: word-wrap;
-                        }
-                        KeyValue { key: I18n.tr("URL"); value: root.url-text; }
-                        KeyValue { key: I18n.tr("Destination"); value: root.destination-text; }
-                        Text {
-                            text: root.resume-help;
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        if root.percent-value >= 0: ProgressBar {
-                            fraction: root.percent-value;
-                            failed: root.failed;
-                            done: root.done;
-                            bar-height: 6px;
-                        }
+                    }
+                    if root.notice-text != "": Text {
+                        text: root.notice-text;
+                        color: UdmState.err;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    if root.error-text != "": Text {
+                        text: root.error-text;
+                        color: UdmState.err;
+                        font-size: 12px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    ComposedRow {
+                        key: I18n.tr("URL");
+                        value: root.url-text;
+                        copy-icon: Icons.link;
+                        copy-description: I18n.tr("Copy URL");
+                        copy => { root.copy-url(); }
+                    }
+                    ComposedRow {
+                        key: I18n.tr("Destination");
+                        value: root.destination-text;
+                        copy-icon: Icons.documents;
+                        copy-description: I18n.tr("Copy Destination");
+                        copy => { root.copy-destination(); }
+                    }
+                    Text {
+                        text: root.resume-help;
+                        color: UdmState.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    if root.percent-value >= 0: ProgressBar {
+                        fraction: root.percent-value;
+                        failed: root.failed;
+                        done: root.done;
+                        bar-height: 6px;
                     }
                 }
 
-                // Two action rows: primary controls in the top row,
-                // file/target actions in the bottom row. Seven buttons
-                // exceed the 600px compact shape in a single row.
+                // DLG1 Unit 4: single consolidated action row - transport,
+                // one contextual Open, Open UDM logo, Close.
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
@@ -224,32 +299,23 @@ export component DetailWindow inherits Window {
                         clicked => { root.cancel(); }
                     }
                     ActionButton {
+                        label: root.done ? I18n.tr("Open File") : I18n.tr("Open Folder");
+                        icon: root.done ? Icons.file : Icons.folder;
+                        is-enabled: root.done ? root.can-open-file : root.can-open-folder;
+                        primary: root.done && root.can-open-file;
+                        clicked => {
+                            if (root.done) { root.open-file(); } else { root.open-folder(); }
+                        }
+                    }
+                    OpenUdmButton {
+                        description: I18n.tr("Open UDM");
+                        is-enabled: root.can-open-udm;
+                        clicked => { root.open-udm(); }
+                    }
+                    ActionButton {
                         label: I18n.tr("Close");
                         icon: Icons.close;
                         clicked => { root.close-window(); }
-                    }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: end;
-                    ActionButton {
-                        label: I18n.tr("Open File");
-                        icon: Icons.file;
-                        is-enabled: root.can-open-file;
-                        primary: root.done && root.can-open-file;
-                        clicked => { root.open-file(); }
-                    }
-                    ActionButton {
-                        label: I18n.tr("Open Folder");
-                        icon: Icons.folder;
-                        is-enabled: root.can-open-folder;
-                        clicked => { root.open-folder(); }
-                    }
-                    ActionButton {
-                        label: I18n.tr("Open UDM");
-                        icon: Icons.grid;
-                        is-enabled: root.can-open-udm;
-                        clicked => { root.open-udm(); }
                     }
                 }
             }
