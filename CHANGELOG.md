@@ -2,6 +2,18 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.6.3
+
+- Downloads no longer send the referring page address (Referer) to a
+  different origin when a download moves to another server, so redirect
+  targets and segment servers do not receive a private page URL from
+  another site.
+- The download details panel now hides when nothing is selected, instead
+  of keeping the details of a download that has just been deselected or
+  removed.
+- Browser-integration pipe tests now use isolated pipe names, so parallel
+  test runs cannot connect to the wrong UDM pipe on Windows.
+
 ## 0.6.2
 
 - Fixed some downloads failing at 0 B as soon as they started. A

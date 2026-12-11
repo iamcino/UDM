@@ -2,6 +2,19 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.6.3
+
+- Lượt tải không còn gửi địa chỉ trang giới thiệu (Referer) sang một
+  origin khác khi việc tải chuyển sang máy chủ khác, nên đích chuyển
+  hướng và máy chủ tải từng segment không nhận được URL trang riêng
+  tư của trang khác.
+- Khung chi tiết lượt tải nay ẩn đi khi không còn lượt tải nào được
+  chọn, thay vì tiếp tục hiển thị chi tiết của lượt vừa bị bỏ chọn
+  hoặc bị xóa.
+- Các bài kiểm tra pipe tích hợp trình duyệt nay dùng tên pipe riêng,
+  nên các lần chạy kiểm tra song song không thể kết nối nhầm vào pipe
+  UDM trên Windows.
+
 ## 0.6.2
 
 - Sửa lỗi một số lượt tải thất bại ở 0 B ngay khi bắt đầu. Tệp tải
