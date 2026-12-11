@@ -4104,8 +4104,17 @@ fn apply_browser_session_effect(g: &Rc<Gui>) {
             *g.integration.borrow_mut() = Some(coordinator);
         }
     } else if let Some(coordinator) = g.integration.borrow().as_ref() {
-        let callers = usagi::integration::read_callers(&g.paths);
-        coordinator.set_allowed_callers(callers);
+        // REGHEAL Fix 3: same runtime derivation as boot - recorded
+        // callers plus published store ids of registered families.
+        let recorded = usagi::integration::read_callers(&g.paths);
+        let (admitted, added) = usagi::integration::derive_allowed_callers(&recorded);
+        if !added.is_empty() {
+            tracing::info!(
+                added = %added.join(","),
+                "integration: derived store callers admitted for registered family"
+            );
+        }
+        coordinator.set_allowed_callers(admitted);
     }
 }
 

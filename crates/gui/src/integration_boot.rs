@@ -16,8 +16,9 @@ use std::time::Duration;
 
 use usagi::engine::Engine;
 use usagi::integration::{
-    generate_pairing_secret, read_callers, Coordinator, CoordinatorConfig, EngineAdapter,
-    FileStore, SystemClock,
+    derive_allowed_callers, expected_host_manifest, generate_pairing_secret, read_callers,
+    reassert_manifest_at, scope_manifest_path, Coordinator, CoordinatorConfig, EngineAdapter,
+    FileStore, ManifestReassert, SystemClock,
 };
 use usagi::paths::Paths;
 
@@ -45,6 +46,14 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
         }
     };
     let callers = read_callers(paths);
+    // REGHEAL Fix 2: boot re-assert. For every registered family,
+    // recompute the expected manifest and rewrite the file at the
+    // active scope's registry-pointed path on any mismatch, so an
+    // upgrade self-heals existing registrations (stale origins from
+    // an older build never survive a start). One log line per
+    // rewrite; a failed rewrite (e.g. protected install dir) is a
+    // warning, never a boot failure.
+    reassert_registered_manifests(paths);
     if callers.is_empty() {
         tracing::debug!("integration: no registered browser callers; coordinator not started");
         return None;
@@ -61,13 +70,24 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
         tracing::warn!(error = %e, "integration: cannot write the pairing key");
         return None;
     }
+    // REGHEAL Fix 3 / A3+A4: admission is derived at runtime from
+    // the recorded callers plus the published store ids of each
+    // registered family; callers.json stays byte-identical. Log one
+    // line naming derived callers not in callers.json.
+    let (admitted, added) = derive_allowed_callers(&callers);
+    if !added.is_empty() {
+        tracing::info!(
+            added = %added.join(","),
+            "integration: derived store callers admitted for registered family"
+        );
+    }
     let coordinator = match Coordinator::open(
         Box::new(FileStore::new(FileStore::journal_path(paths))),
         Arc::new(EngineAdapter::new(engine)),
         Arc::new(SystemClock),
         CoordinatorConfig {
             lease: Duration::from_secs(lease_secs),
-            allowed_callers: callers.clone(),
+            allowed_callers: admitted,
             // The integration dialog is the only commit path in this build.
             // A pipe commit without a user decision stays Prepared and
             // returns a conflict, so an older host cannot skip the dialog.
@@ -99,6 +119,68 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
         }
     });
     Some(gui_coordinator)
+}
+
+
+/// REGHEAL Fix 2 boot re-assert, one pass per registered family.
+/// The target path is derived from the same scope discovery the
+/// registry write uses (machine: install dir, user/portable: data
+/// dir), so the file corrected is the file the registry points to.
+fn reassert_registered_manifests(paths: &Paths) {
+    let machine = udm_host::scope::discover(paths) == udm_host::reg::InstallScope::Machine;
+    let Some(host_exe) = crate::browser::host_exe_path() else {
+        return;
+    };
+    let Some(install_dir) = host_exe.parent().map(std::path::Path::to_path_buf) else {
+        return;
+    };
+    for family in crate::browser::FAMILIES {
+        let Some(ext_id) = crate::browser::registered_caller_ext_id(paths, family) else {
+            continue;
+        };
+        let Some(host_name) = crate::browser::host_name(family) else {
+            continue;
+        };
+        let target = scope_manifest_path(machine, &install_dir, paths, family);
+        let expected = expected_host_manifest(family, host_name, &host_exe, &ext_id);
+        match reassert_manifest_at(&target, &expected) {
+            Ok(ManifestReassert::Rewritten) => {
+                tracing::info!(
+                    family,
+                    manifest = %target.display(),
+                    "integration: host manifest rewritten at boot (stale registration healed)"
+                );
+            }
+            Ok(ManifestReassert::Unchanged) => {}
+            Err(e) => {
+                tracing::warn!(
+                    family,
+                    manifest = %target.display(),
+                    error = %e,
+                    "integration: host manifest re-assert failed"
+                );
+            }
+        }
+        // Legacy identity copy: a pre-REGHEAL machine registration
+        // also left a per-user manifest the host launch validation
+        // reads. Keep an existing copy in sync so it can never be
+        // the stale one; never create a second copy.
+        if machine {
+            let identity = usagi::integration::data_dir(paths)
+                .join(format!("host-manifest-{family}.json"));
+            if identity.exists() && identity != target {
+                if let Ok(ManifestReassert::Rewritten) =
+                    reassert_manifest_at(&identity, &expected)
+                {
+                    tracing::info!(
+                        family,
+                        manifest = %identity.display(),
+                        "integration: legacy per-user host manifest synced at boot"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
