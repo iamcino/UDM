@@ -478,6 +478,7 @@ export component AppWindow inherits Window {
     callback set-category-remove(string);
     callback set-category-save;
     callback set-category-cancel;
+    callback set-category-browse;
     callback set-checks-toggled(bool);
     callback set-clipboard-monitor-toggled(bool);
     callback drop-target-requested;
@@ -895,6 +896,7 @@ export component AppWindow inherits Window {
                             category-remove(id) => { root.set-category-remove(id); }
                             category-save => { root.set-category-save(); }
                             category-cancel => { root.set-category-cancel(); }
+                            category-browse => { root.set-category-browse(); }
                             user-agent <=> root.set-user-agent;
                             log-index <=> root.set-log-index;
                             pick-dir => { root.settings-pick-dir(); }

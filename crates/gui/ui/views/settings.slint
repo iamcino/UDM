@@ -123,6 +123,122 @@ component IntegrationGuideDialog inherits Rectangle {
     }
 }
 
+// DLG1 Unit 3 (AC-CAT-DIALOG): category create/edit is a modal overlay,
+// never an inline block pushing the settings page around. Same scrim +
+// DialogFrame pattern as IntegrationGuideDialog; Esc cancels, Enter in a
+// field (or on the scope) saves. Folder is one child-folder name under
+// the download root; Browse fills it from the picked folder leaf name.
+component CategoryEditDialog inherits Rectangle {
+    in property <bool> open;
+    in property <bool> is-new;
+    in property <bool> fallthrough;
+    in property <string> edit-id;
+    in-out property <string> folder;
+    in-out property <string> suffixes;
+    in property <string> error;
+    callback save();
+    callback cancel();
+    callback browse();
+
+    width: 100%;
+    height: 100%;
+    visible: root.open;
+    background: Theme.scrim;
+
+    TouchArea { }
+
+    dialog-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.save();
+                return accept;
+            }
+            reject
+        }
+
+        DialogFrame {
+            x: max(24px, (root.width - self.width) / 2);
+            y: max(24px, (root.height - self.height) / 2);
+            content-width: min(520px, root.width - 48px);
+
+            DialogHeader {
+                title: root.is-new ? I18n.tr("New category") : I18n.tr("Edit category");
+            }
+            DialogBody {
+                VerticalLayout {
+                    spacing: 12px;
+                    if !root.is-new: HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: I18n.tr("Id"); color: Theme.label2; font-size: 12px; vertical-alignment: center; }
+                        Text { text: root.edit-id; color: UdmState.text-faint; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Text { text: I18n.tr("Folder name"); color: Theme.label2; font-size: 12px; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            folder-field := TextField {
+                                horizontal-stretch: 1;
+                                min-width: 240px;
+                                text <=> root.folder;
+                                placeholder: I18n.tr("e.g. Documents");
+                                accepted(value) => { root.save(); }
+                            }
+                            ActionButton { label: I18n.tr("Browse..."); clicked => { root.browse(); } }
+                        }
+                    }
+                    if !root.fallthrough: VerticalLayout {
+                        spacing: 6px;
+                        Text { text: I18n.tr("Extensions, comma-separated"); color: Theme.label2; font-size: 12px; }
+                        TextField {
+                            text <=> root.suffixes;
+                            placeholder: ".pdf, .docx";
+                            accepted(value) => { root.save(); }
+                        }
+                    }
+                    if root.fallthrough: Text {
+                        text: I18n.tr("Other is the fallthrough for files that match no category. It has no suffixes and cannot be removed.");
+                        color: UdmState.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    if root.error != "": Text {
+                        text: root.error;
+                        color: UdmState.warn;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            DialogFooter {
+                ActionButton { label: I18n.tr("Cancel"); clicked => { root.cancel(); } }
+                ActionButton { label: I18n.tr("Save"); primary: true; clicked => { root.save(); } }
+            }
+        }
+    }
+
+    focus-grab-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.open) {
+                folder-field.focus-input();
+            }
+        }
+    }
+
+    public function grab-focus() {
+        focus-grab-timer.running = true;
+    }
+}
+
 export component SettingsView inherits Rectangle {
     in-out property <string> download-dir;
     in-out property <int> max-tasks;
@@ -209,6 +325,7 @@ export component SettingsView inherits Rectangle {
     callback category-remove(string);
     callback category-save;
     callback category-cancel;
+    callback category-browse;
 
     // The accent bar is the color that follows the category. Icon
     // parts paint their own ink, so there is no color binding on Icon.
@@ -416,11 +533,13 @@ export component SettingsView inherits Rectangle {
                                     border-radius: 2px;
                                     background: root.category-color(rule.id);
                                 }
-                                Icon {
-                                    icon: root.category-icon(rule.id);
-                                    width: 22px;
-                                    height: 22px;
-                                    y: 2px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        icon: root.category-icon(rule.id);
+                                        width: 22px;
+                                        height: 22px;
+                                    }
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
@@ -432,8 +551,16 @@ export component SettingsView inherits Rectangle {
                                         Text { text: rule.id; color: UdmState.text-faint; font-size: 11px; font-family: "Consolas"; vertical-alignment: center; }
                                         if rule.fallthrough: Text { text: I18n.tr("fallthrough"); color: Theme.label2; font-size: 10px; vertical-alignment: center; }
                                     }
-                                    Text { text: rule.folder; color: Theme.label2; font-size: 11px; }
-                                    Text { text: rule.suffixes; color: UdmState.text-faint; font-size: 11px; wrap: word-wrap; min-width: 0px; }
+                                    Rectangle {
+                                        height: folder-text.preferred-height;
+                                        Tooltip { text: @markdown("\{rule.folder}"); }
+                                        folder-text := Text { width: 100%; text: rule.folder; color: Theme.label2; font-size: 11px; overflow: elide; }
+                                    }
+                                    Rectangle {
+                                        height: suffix-text.preferred-height;
+                                        Tooltip { text: @markdown("\{rule.suffixes}"); }
+                                        suffix-text := Text { width: 100%; text: rule.suffixes; color: UdmState.text-faint; font-size: 11px; overflow: elide; }
+                                    }
                                 }
                                 VerticalLayout {
                                     alignment: center;
@@ -448,79 +575,6 @@ export component SettingsView inherits Rectangle {
                         alignment: start;
                         ActionButton { label: I18n.tr("New category"); clicked => { root.category-new(); } }
                     }
-                    if root.category-editor-open: VerticalLayout {
-                        spacing: 8px;
-                        Rectangle { height: 1px; background: Theme.separator; }
-                        Text {
-                            text: root.category-edit-is-new ? I18n.tr("New category") : I18n.tr("Edit category");
-                            color: Theme.label;
-                            font-size: 13px;
-                            font-weight: 600;
-                        }
-                        if !root.category-edit-is-new: HorizontalLayout {
-                            spacing: 6px;
-                            Text { text: I18n.tr("Id"); color: Theme.label2; font-size: 12px; vertical-alignment: center; }
-                            Text { text: root.category-edit-id; color: UdmState.text-faint; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; }
-                        }
-                        VerticalLayout {
-                            spacing: 6px;
-                            Text { text: I18n.tr("Folder name"); color: Theme.label2; font-size: 12px; }
-                            Rectangle {
-                                height: 30px;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                TextField {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
-                                    text <=> root.category-edit-folder;
-                                    placeholder: I18n.tr("e.g. Documents");
-                                }
-                            }
-                        }
-                        if !root.category-edit-fallthrough: VerticalLayout {
-                            spacing: 6px;
-                            Text { text: I18n.tr("Extensions, comma-separated"); color: Theme.label2; font-size: 12px; }
-                            Rectangle {
-                                height: 30px;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                TextField {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
-                                    text <=> root.category-edit-suffixes;
-                                    placeholder: ".pdf, .docx";
-                                }
-                            }
-                        }
-                        if root.category-edit-fallthrough: Text {
-                            width: min(root.width - 48px, 580px);
-                            text: I18n.tr("Other is the fallthrough for files that match no category. It has no suffixes and cannot be removed.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        if root.category-edit-error != "": Text {
-                            width: min(root.width - 48px, 580px);
-                            text: root.category-edit-error;
-                            color: UdmState.warn;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            ActionButton { label: I18n.tr("Save category"); primary: true; clicked => { root.category-save(); } }
-                            ActionButton { label: I18n.tr("Cancel"); clicked => { root.category-cancel(); } }
-                        }
-                    }
-
                     SectionTitle { label: I18n.tr("TRANSPORT"); }
                     VerticalLayout {
                         spacing: 14px;
@@ -841,6 +895,11 @@ export component SettingsView inherits Rectangle {
             guide-dialog.grab-focus();
         }
     }
+    changed category-editor-open => {
+        if (root.category-editor-open) {
+            category-dialog.grab-focus();
+        }
+    }
 
     guide-dialog := IntegrationGuideDialog {
         open: root.guide-open != 0;
@@ -862,4 +921,16 @@ export component SettingsView inherits Rectangle {
         }
     }
 
+    category-dialog := CategoryEditDialog {
+        open: root.category-editor-open;
+        is-new: root.category-edit-is-new;
+        fallthrough: root.category-edit-fallthrough;
+        edit-id: root.category-edit-id;
+        folder <=> root.category-edit-folder;
+        suffixes <=> root.category-edit-suffixes;
+        error: root.category-edit-error;
+        save => { root.category-save(); }
+        cancel => { root.category-cancel(); }
+        browse => { root.category-browse(); }
+    }
 }

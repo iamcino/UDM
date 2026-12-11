@@ -401,3 +401,52 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
         "single consolidated action row"
     );
 }
+
+#[test]
+fn category_dialog_source_contract() {
+    // DLG1 Unit 3 AC-CAT-DIALOG source contract.
+    let settings = include_str!("../ui/views/settings.slint");
+    for needle in [
+        "component CategoryEditDialog",
+        "category-dialog := CategoryEditDialog",
+        "callback category-browse;",
+        "root.category-browse();",
+        "alignment: center;",
+    ] {
+        assert!(settings.contains(needle), "settings.slint missing {needle}");
+    }
+    assert!(
+        !settings.contains("if root.category-editor-open: VerticalLayout"),
+        "no inline category editor"
+    );
+    assert!(!settings.contains("y: 2px;"), "row icon offset removed");
+    let app = include_str!("../ui/app.slint");
+    assert!(app.contains("callback set-category-browse;"));
+    assert!(app.contains("category-browse => { root.set-category-browse(); }"));
+}
+
+#[test]
+fn category_browse_leaf_and_validation_error_path() {
+    // Browse populates the leaf child name, never an absolute path.
+    assert_eq!(
+        crate::state::category_folder_leaf(std::path::Path::new("/home/u/Downloads/Documents")),
+        Some("Documents".to_string())
+    );
+    assert_eq!(
+        crate::state::category_folder_leaf(std::path::Path::new("/")),
+        None
+    );
+    // Validation error path: an escaping folder name is refused and the
+    // form stays open with the reason (save_category_edit contract).
+    let rules = usagi::category::default_categories();
+    let err = crate::integration_dialog::apply_category_edit(
+        &rules,
+        crate::integration_dialog::CategoryEdit::Edit {
+            id: "documents",
+            folder: "../escape",
+            suffixes: ".pdf",
+        },
+    )
+    .unwrap_err();
+    assert!(err.contains("invalid folder"), "unexpected error: {err}");
+}
