@@ -853,9 +853,48 @@ pub fn setup(
 /// painted strip visible and the maximized flag in step with the OS.
 /// The menu bar rect is registered as a caption exclusion in
 /// FrameSpec::main_window, so its entries keep their input.
+/// Pure decision for the W4 show guard: re-show only when the app
+/// intends the main window visible (tray flag / Slint visibility),
+/// the HWND exists, it is not minimized, and WS_VISIBLE was lost.
+pub(crate) fn show_guard_needed(
+    intended_visible: bool,
+    hwnd: isize,
+    iconic: bool,
+    native_visible: bool,
+) -> bool {
+    intended_visible && hwnd != 0 && !iconic && !native_visible
+}
+
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
+        // W4 CP1 defect (Jayce, bbb36ec): main window creation
+        // unreliable - process Responding, tray present, HWND exists,
+        // but no visible top-level window and tray-restore never
+        // surfaces it. The kit frame installs from a 16 ms timer
+        // bound before show(); its style rewrite can race winit
+        // show and leave WS_VISIBLE off while Slint believes the
+        // window is shown, so later Slint show() calls are no-ops.
+        // This hook runs every poll tick and at every show site:
+        // when intended visible but native invisible, force
+        // WS_VISIBLE at the Win32 layer and clear minimized.
+        let intended = g
+            .tray
+            .borrow()
+            .as_ref()
+            .map(|tray| tray.is_visible())
+            .unwrap_or_else(|| ui.window().is_visible());
+        let hwnd = crate::win32_theme::hwnd_of(ui.window());
+        if show_guard_needed(
+            intended,
+            hwnd,
+            crate::win32_theme::is_iconic(hwnd),
+            crate::win32_theme::is_window_visible(hwnd),
+        ) {
+            tracing::warn!(hwnd, "main window intended visible but WS_VISIBLE lost; re-showing");
+            crate::win32_theme::show_window_no_activate(hwnd);
+            ui.window().set_minimized(false);
+        }
     }
     sync_maximized(g);
 }
@@ -5058,6 +5097,26 @@ pub(crate) fn gui_for_test_with_ui(
         batch: RefCell::new(crate::batch::BatchSession::default()),
         frame_timers: RefCell::new(Vec::new()),
     })
+}
+
+#[cfg(test)]
+mod show_guard_tests {
+    use super::show_guard_needed;
+
+    #[test]
+    fn w4_show_guard_reshows_only_intended_visible_lost_ws_visible() {
+        // Jayce CP1 shape: intended visible, HWND exists, not
+        // minimized, WS_VISIBLE lost.
+        assert!(show_guard_needed(true, 1706048, false, false));
+        // Healthy visible window: no-op.
+        assert!(!show_guard_needed(true, 1706048, false, true));
+        // Tray-hidden start / close-to-tray: never resurrect.
+        assert!(!show_guard_needed(false, 1706048, false, false));
+        // Minimized is a legitimate invisible state.
+        assert!(!show_guard_needed(true, 1706048, true, false));
+        // No HWND yet: bind/show paths own creation.
+        assert!(!show_guard_needed(true, 0, false, false));
+    }
 }
 
 #[cfg(all(test, windows))]

@@ -148,6 +148,52 @@ pub fn dpi_scale(hwnd: isize) -> f32 {
 /// Whether the window is currently maximized (IsZoomed). False off
 /// Windows. Used to keep the Slint surface radius in sync with
 /// OS-driven maximize changes (Win+Up, caption double-click, snap).
+/// Whether the native window carries WS_VISIBLE. A kit-frame style
+/// rewrite (SetWindowLongPtrW + SWP_FRAMECHANGED) racing winit show
+/// can leave the HWND created but not visible while Slint believes
+/// the window is shown (Jayce W4 CP1, bbb36ec).
+pub fn is_window_visible(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        hwnd != 0
+            && unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd as _)
+            } != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        true
+    }
+}
+
+/// Whether the native window is minimized (iconic).
+pub fn is_iconic(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        hwnd != 0
+            && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsIconic(hwnd as _) } != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
+/// Force WS_VISIBLE on an existing HWND without activating it.
+pub fn show_window_no_activate(hwnd: isize) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNA};
+        if hwnd != 0 {
+            let _ = ShowWindow(hwnd as _, SW_SHOWNA);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = hwnd;
+}
+
 pub fn is_zoomed(hwnd: isize) -> bool {
     #[cfg(windows)]
     {
