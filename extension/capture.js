@@ -172,7 +172,8 @@ function createContextCache(now) {
           e.bodyTruncated = size > BODY_CAP_BYTES || body.raw.some((part) => part.file);
           e.body = e.bodyTruncated ? null : { encoding: "raw-base64", size, data: rawBase64(body.raw) };
         } else if (method === "POST") {
-          e.bodyTruncated = !!(body && body.error);
+          const emptyFormError = !!(body && body.error && (details.type === "main_frame" || details.type === "sub_frame"));
+          e.bodyTruncated = !!(body && body.error && !emptyFormError);
           e.body = e.bodyTruncated ? null : { encoding: "raw-base64", size: 0, data: "" };
         }
       }
@@ -350,7 +351,7 @@ function offerView(offer) {
  * ownership).
  */
 function awaitVerdict(sendOffer, offer, budgetMs, timers) {
-  const t = timers || { setTimeout, clearTimeout };
+  const t = normalizeTimers(timers);
   const budget = typeof budgetMs === "number" ? budgetMs : VERDICT_BUDGET_MS;
   return new Promise((resolve) => {
     let done = false;
@@ -466,6 +467,20 @@ const WS_RETRY_MS = 30000;
 const NM_POLL_MS = 1000;
 const TERMINAL_STATUSES = new Set(["committed", "discarded", "returned", "recovery-required", "failed", "expired", "unavailable"]);
 
+function bindTimerFn(fn) {
+  return typeof fn === "function" ? (...args) => Reflect.apply(fn, globalThis, args) : undefined;
+}
+
+function normalizeTimers(timers) {
+  const source = timers || {};
+  return {
+    setTimeout: bindTimerFn(source.setTimeout) || ((fn, ms, ...args) => setTimeout(fn, ms, ...args)),
+    clearTimeout: bindTimerFn(source.clearTimeout) || ((id) => clearTimeout(id)),
+    setInterval: bindTimerFn(source.setInterval),
+    clearInterval: bindTimerFn(source.clearInterval),
+  };
+}
+
 /**
  * Build the browser re-issue for a returned offer (A26). Cookies are not
  * copied: the browser jar supplies them. Filtered offer headers are passed
@@ -505,7 +520,7 @@ function reissueDownloadOptions(offer) {
  *   caller, extVersion, engine, extOrigin, onEvent(event), timers
  */
 function createV2Transport(deps) {
-  const timers = deps.timers || { setTimeout, clearTimeout };
+  const timers = normalizeTimers(deps.timers);
   let ws = null;
   let nextId = 1;
   const waiting = new Map(); // id -> resolve

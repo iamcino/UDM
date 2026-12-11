@@ -254,6 +254,47 @@ function recorder() {
     assert.strictEqual(ctx.method, "POST");
   });
 
+  await test("browser-native timer functions stay bound inside the chromium hold", async () => {
+    const browserSetTimeout = function (fn, ms) {
+      if (this !== globalThis) throw new TypeError("Illegal invocation");
+      return setTimeout(fn, ms);
+    };
+    const browserClearTimeout = function (id) {
+      if (this !== globalThis) throw new TypeError("Illegal invocation");
+      return clearTimeout(id);
+    };
+    const sent = [];
+    const r = await C.chromiumHold({
+      item: { id: 1 },
+      offer: { tx: "timer-bind", request: { method: "POST" }, response: {}, source: {}, hints: {} },
+      suggest: () => {},
+      deps: {
+        sendOffer: (offer) => {
+          sent.push(offer.tx);
+          return Promise.resolve({ status: "verdict", verdict: "leave" });
+        },
+        timers: { setTimeout: browserSetTimeout, clearTimeout: browserClearTimeout },
+      },
+    });
+    assert.strictEqual(r.path, "leave");
+    assert.deepStrictEqual(sent, ["timer-bind"]);
+  });
+
+  await test("rig regression: Chromium empty-form POST error must not fall back to v1", () => {
+    const cache = C.createContextCache(() => 3100);
+    const url = "https://e.test/post";
+    cache.onBeforeRequest({ requestId: "21", url, method: "POST", type: "main_frame", requestBody: { error: "Unknown error." } });
+    cache.onSendHeaders({ requestId: "21", url, method: "POST", type: "main_frame", requestHeaders: [{ name: "Content-Type", value: "application/x-www-form-urlencoded" }, { name: "Content-Length", value: "0" }] });
+    cache.onHeadersReceived({ requestId: "21", url, method: "POST", statusCode: 200, responseHeaders: [{ name: "Content-Disposition", value: "attachment; filename=post.bin" }, { name: "Content-Type", value: "application/octet-stream" }, { name: "Content-Length", value: "2058" }] });
+    const ctx = cache.match([url], 3100);
+    assert.strictEqual(ctx.method, "POST");
+    assert.deepStrictEqual(ctx.body, { encoding: "raw-base64", size: 0, data: "" });
+    const offer = C.buildOffer({ tx: "rig-empty-post", id: 1, engine: "chromium", trigger: "download", hold: "determining-filename", item: null, ctx, sendContext: true });
+    assert.strictEqual(offer.request.method, "POST");
+    const decision = R.decide(C.offerView(offer), { enabled: true, types: ["bin"], mimes: [], all_browser_downloads: true });
+    assert.strictEqual(decision.take, true, "v2 must own an empty form POST instead of leaving it to the v1 GET fallback");
+  });
+
   await test("an empty POST body is replayable as zero bytes", () => {
     const cache = C.createContextCache(() => 3000);
     cache.onBeforeRequest({ requestId: "empty", url: "https://e.test/post.bin", method: "POST", type: "main_frame" });
