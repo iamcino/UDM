@@ -104,6 +104,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Author guard fixture tests
+        run: python3 tools/test_assert_main_authors.py
       - name: Assert the PR range is Cino-authored and Cino-committed
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
