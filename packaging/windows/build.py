@@ -163,10 +163,10 @@ def main(argv=None):
         for src, dst in (
             (root / "LICENSE", dist / "LICENSE.txt"),
             (root / "docs" / "PRIVACY.md", dist / "PRIVACY.md"),
-            (root / "crates" / "gui" / "vendor" / "cino-ui" / "LICENSE", dist / "CINO-UI-LICENSE.txt"),
+            (root / "packaging" / "licenses" / "CINO-UI-LICENSE.txt", dist / "CINO-UI-LICENSE.txt"),
             (root / "crates" / "gui" / "assets" / "glyphs" / "sources" / "LICENSE-Fluent.txt", dist / "FLUENT-ICONS-LICENSE.txt"),
             (root / "crates" / "gui" / "assets" / "glyphs" / "sources" / "BROWSER-MARKS-NOTICE.txt", dist / "BROWSER-MARKS-NOTICE.txt"),
-            (root / "crates" / "gui" / "vendor" / "cino-ui" / "ui" / "fonts" / "OFL.txt", dist / "BE-VIETNAM-PRO-OFL.txt"),
+            (root / "packaging" / "licenses" / "BE-VIETNAM-PRO-OFL.txt", dist / "BE-VIETNAM-PRO-OFL.txt"),
         ):
             shutil.copyfile(src, dst)
 

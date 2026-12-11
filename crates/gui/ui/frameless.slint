@@ -29,18 +29,9 @@ export component FramelessSurface {
     // Inset of the inner clipper from the shell edge (e.g. a 1px
     // border ring drawn by the shell shows through this gap).
     in property <length> inset: 0px;
-    in property <bool> shadow: true;
-
-    // Shadow sibling: behind the shell, outside its clip.
-    if root.shadow: Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: root.radius;
-        background: transparent;
-        drop-shadow-color: Theme.shadow;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-y: 4px;
-    }
+    // W4 (O-1): no shadow, painted or DWM. The kit region cuts the
+    // corners; a shadow recreates the corner light streak.
+    in property <bool> shadow: false;
 
     // Shell: paints the surface fill with the outer radius.
     Rectangle {

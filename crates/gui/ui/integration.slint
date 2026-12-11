@@ -19,7 +19,7 @@
 // never on the whole text block: the header band gives its countdown
 // pill a first-line slot, and Zone A's size row is a single line tall.
 
-import { Theme, Lang, Icons } from "@cino-ui";
+import { Theme, Lang, Icons, WindowFrame } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
@@ -137,6 +137,8 @@ export component IntegrationWindow inherits Window {
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
     in-out property <bool> window-maximized: false;
+    // W4 kit frame state, written by bind_frame's changed callback.
+    in-out property <WindowFrame> frame;
 
     in property <string> url-text;
     in property <string> countdown-text;
@@ -524,6 +526,7 @@ export component IntegrationWindow inherits Window {
         }
     }
     ChromeOverlay {
+        frame: root.frame;
         title: root.title;
         maximized: root.window-maximized;
         close => { root.dismiss(); }

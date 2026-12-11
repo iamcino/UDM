@@ -234,16 +234,6 @@ pub struct Gui {
     pub drop_target: RefCell<crate::drop_target::DropTargetSession>,
     /// A6 batch builder: explicit open from the Add view, whole-plan review.
     pub batch: RefCell<crate::batch::BatchSession>,
-    /// Unit 1 main-window chrome: the installed retained-style subclass
-    /// (window_chrome.rs). `None` until the first successful install after
-    /// the native window exists (post-show). Holding it keeps the layout
-    /// live; dropping it does not uninstall the subclass.
-    pub chrome: RefCell<Option<crate::window_chrome::WindowChrome>>,
-    /// Run9 P0: the HWND the subclass was installed on plus the layout
-    /// inputs it was installed with. A new HWND (window recreated)
-    /// reinstalls; the same HWND with unchanged inputs skips the
-    /// layout refresh and only re-syncs the maximized state.
-    pub chrome_key: RefCell<Option<(isize, i32, i32, i32, i32)>>,
     /// W4 kit frame binding timers, one per bound window. Kept for the
     /// session: windows are session-lived or retired-kept, and dropping
     /// a timer would unbind its frame state feed.
@@ -413,8 +403,6 @@ pub fn setup(
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
-        chrome: RefCell::new(None),
-        chrome_key: RefCell::new(None),
         frame_timers: RefCell::new(Vec::new()),
     });
 
@@ -860,18 +848,11 @@ pub fn setup(
     gui
 }
 
-/// Unit 1 main-window chrome (window_chrome.rs retained-style subclass).
-/// Install on every main-window show and on every poll tick: the HWND
-/// exists only after show, so a pre-show install is a no-op and the
-/// first post-show poll performs it (run9 P0). Idempotent per HWND:
-/// the same HWND with unchanged layout inputs only refreshes the
-/// maximized state; changed inputs refresh the layout without
-/// reinstalling the subclass; a new HWND (window recreated) drops
-/// the stale install and installs fresh.
-/// The main window is frameless. Its caption strip is painted and hit-tested
-/// by cino-ui; Rust drives winit's drag/resize primitives through the chrome
-/// callbacks. The menu bar is a sibling above the strip, so it keeps its own
-/// input without a Win32 subclass or a non-client hit-test exclusion.
+/// W4 main-window chrome: the kit native frame is bound once in
+/// setup (kit_frame::bind); this per-show/per-tick hook only keeps the
+/// painted strip visible and the maximized flag in step with the OS.
+/// The menu bar rect is registered as a caption exclusion in
+/// FrameSpec::main_window, so its entries keep their input.
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
@@ -1496,11 +1477,9 @@ fn open_popup(g: &Rc<Gui>) {
         // Show first: an unrealised window reports a zero size, which
         // would anchor the popup almost entirely off-screen.
         let _ = pop.show();
-        // Unit 1 popup surface: the same DWM frameless treatment the
-        // drop target uses (backdrop none + no-round corners). The
-        // Slint FramelessSurface paints the opaque kit fill; DWM owns
-        // corners/shadow so the body never shows the desktop through.
-        crate::win32_theme::apply_to_window(pop.window());
+        // W4 popup surface: kit region/backdrop/border chrome, no
+        // DWM shadow (O-1). FramelessSurface paints the opaque fill.
+        crate::kit_frame::apply_surface_chrome(pop);
         place_popup(pop, g);
         focus_native_window(pop.window());
         pop.invoke_grab_focus();
@@ -5077,8 +5056,6 @@ pub(crate) fn gui_for_test_with_ui(
         clipboard_rx: RefCell::new(None),
         drop_target: RefCell::new(crate::drop_target::DropTargetSession::default()),
         batch: RefCell::new(crate::batch::BatchSession::default()),
-        chrome: RefCell::new(None),
-        chrome_key: RefCell::new(None),
         frame_timers: RefCell::new(Vec::new()),
     })
 }

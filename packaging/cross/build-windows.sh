@@ -35,10 +35,10 @@ cp "target/$TARGET/release/UDM-cli.exe"  dist/
 cp "target/$TARGET/release/UDM-host.exe" dist/
 cp LICENSE dist/LICENSE.txt
 cp docs/PRIVACY.md dist/
-cp crates/gui/vendor/cino-ui/LICENSE dist/CINO-UI-LICENSE.txt
+cp packaging/licenses/CINO-UI-LICENSE.txt dist/CINO-UI-LICENSE.txt
 cp crates/gui/assets/glyphs/sources/LICENSE-Fluent.txt dist/FLUENT-ICONS-LICENSE.txt
 cp crates/gui/assets/glyphs/sources/BROWSER-MARKS-NOTICE.txt dist/BROWSER-MARKS-NOTICE.txt
-cp crates/gui/vendor/cino-ui/ui/fonts/OFL.txt dist/BE-VIETNAM-PRO-OFL.txt
+cp packaging/licenses/BE-VIETNAM-PRO-OFL.txt dist/BE-VIETNAM-PRO-OFL.txt
 
 echo "==> portable zip"
 # Zip members stay lowercase (udm.exe etc.): the shipped updater's

@@ -61,8 +61,8 @@ def main(argv=None):
             metadata.append(f"{binary} SHA256 {hashes[binary]}")
         shutil.copy2(repo / "LICENSE", folder / "LICENSE.txt")
         shutil.copy2(repo / "docs" / "PRIVACY.md", folder / "PRIVACY.md")
-        shutil.copy2(repo / "crates" / "gui" / "vendor" / "cino-ui" / "LICENSE", folder / "CINO-UI-LICENSE.txt")
-        shutil.copy2(repo / "crates" / "gui" / "vendor" / "cino-ui" / "ui" / "fonts" / "OFL.txt", folder / "BE-VIETNAM-PRO-OFL.txt")
+        shutil.copy2(repo / "packaging" / "licenses" / "CINO-UI-LICENSE.txt", folder / "CINO-UI-LICENSE.txt")
+        shutil.copy2(repo / "packaging" / "licenses" / "BE-VIETNAM-PRO-OFL.txt", folder / "BE-VIETNAM-PRO-OFL.txt")
         (folder / "UDM.portable").touch()
         (folder / "BUILD.txt").write_text("\n".join(metadata) + "\n", encoding="utf-8")
         if zip_path.exists():

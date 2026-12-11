@@ -73,7 +73,6 @@ mod state;
 mod task_actions;
 mod tray;
 mod win32_theme;
-mod window_chrome;
 mod window_ops;
 #[cfg(all(test, windows))]
 mod ui2027_tests;

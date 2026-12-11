@@ -1,11 +1,11 @@
 #!/bin/sh
-# Blocking cino-ui drift gate. From the repo root, point Git at this
+# Blocking cino-ui pin gate (W4: crates.io exact pin, no vendoring). From the repo root, point Git at this
 # directory with a local hooks path if you want pushes to run it.
 # This branch does not change git config.
 root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 if command -v python >/dev/null 2>&1; then
-  python "$root/packaging/cino-ui-drift-check.py"
+  python "$root/packaging/cino-ui-pin-check.py"
 else
-  py -3 "$root/packaging/cino-ui-drift-check.py"
+  py -3 "$root/packaging/cino-ui-pin-check.py"
 fi
 exit $?

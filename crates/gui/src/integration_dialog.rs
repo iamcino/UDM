@@ -1116,7 +1116,7 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_dismiss(move || {
         let _ = request_close(&gui);
     });
-    crate::wire_frameless_chrome_ops!(created);
+    crate::wire_frameless_chrome_ops!(created, g);
     g.integration_ui.borrow_mut().window = Some(Rc::new(created));
 }
 
@@ -1188,7 +1188,6 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     let (source, target) = current_presentation_target();
     g.integration_ui.borrow_mut().presented_monitor = Some(target);
     let _ = window.show();
-    crate::win32_theme::apply_to_window(window.window());
     let caller = entry.caller.clone();
     let tx = entry.tx.clone();
     let settled = integration_native_settled(&window);
