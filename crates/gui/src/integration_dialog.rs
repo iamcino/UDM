@@ -2129,7 +2129,8 @@ fn reload_discovery(g: &Gui) {
         note_discovery(g, &[], &BTreeSet::new());
         return;
     };
-    let callers = usagi::integration::read_callers(&g.paths);
+    // REGHEAL-DISCOVERY: admitted set (durable + derived), one source.
+    let callers = coordinator.admitted_callers();
     let mut all = Vec::new();
     let mut failed = BTreeSet::new();
     for caller in callers {
