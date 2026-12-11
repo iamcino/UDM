@@ -2,13 +2,18 @@
 //! Tasks > Add URL command or the toolbar Add Download button.
 //!
 //! Contracts: one draft at a time (a second open focuses, never stacks);
-//! the poll repaints but never moves or focuses; Start/Later with an
+//! the poll repaints but never moves or focuses; Download with an
 //! existing task for the same URL opens the in-window duplicate review
-//! and nothing is admitted until the user answers; Later commits paused
-//! only (GA3 — no queue association in 0.4.0, `integration_tx` never set);
+//! and nothing is admitted until the user answers (DLG1 Q1=B: no Later
+//! paused path; GA3 - no queue association, `integration_tx` never set);
 //! Preview reads metadata through `NetStack::probe` and never payload
-//! (GA4); an admission failure keeps the window, the draft and the real
-//! error. Ids stay u64 in Rust and travel to Slint as decimal strings.
+//! (GA4); size/type chips stay hidden until Preview resolves and the
+//! prefilled file name (last non-empty URL segment) is only overwritten
+//! by Preview while the user has not edited it; the remember checkbox
+//! (Q3) opens unchecked, is non-sticky, and persists only on checked +
+//! Download to the category selected at commit; an admission failure
+//! keeps the window, the draft and the real error. Ids stay u64 in
+//! Rust and travel to Slint as decimal strings.
 
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
@@ -32,9 +37,15 @@ pub struct QuickAddSession {
     /// does not drop the component it is running on. Never shown again.
     retired: Vec<Rc<crate::QuickAddWindow>>,
     draft: Draft,
-    /// The user edited the name field; URL edits and probe hints stop
-    /// overwriting it.
-    filename_touched: bool,
+    /// The user edited the name field (filename_dirty); URL edits and
+    /// Preview hints stop overwriting it.
+    filename_dirty: bool,
+    /// Q3 remember checkbox for this draft only; opens unchecked.
+    remember_dir: bool,
+    /// Category picked in the dropdown (None = Auto), captured for the
+    /// remember write at Download commit time.
+    selected_category_id: Option<String>,
+    empty_category_folder: bool,
     monitor: Option<MonitorSnap>,
     placed: bool,
     appearance_applied: bool,
@@ -44,6 +55,9 @@ pub struct QuickAddSession {
     probe_rx: Option<mpsc::Receiver<ProbeDone>>,
     probe_busy: bool,
     preview_text: String,
+    preview_resolved: bool,
+    preview_size_text: String,
+    preview_type_text: String,
     error: String,
     /// Guards the `changed` callbacks while Rust writes fields.
     suppress: bool,
@@ -55,7 +69,10 @@ impl Default for QuickAddSession {
             window: None,
             retired: Vec::new(),
             draft: Draft::default(),
-            filename_touched: false,
+            filename_dirty: false,
+            remember_dir: false,
+            selected_category_id: None,
+            empty_category_folder: false,
             monitor: None,
             placed: false,
             appearance_applied: false,
@@ -65,6 +82,9 @@ impl Default for QuickAddSession {
             probe_rx: None,
             probe_busy: false,
             preview_text: String::new(),
+            preview_resolved: false,
+            preview_size_text: String::new(),
+            preview_type_text: String::new(),
             error: String::new(),
             suppress: false,
         }
@@ -78,8 +98,14 @@ impl QuickAddSession {
 }
 
 /// The pending admission held while the duplicate review is on screen.
+/// Default client size, logical pixels - mirrors quickadd.slint
+/// preferred/min size so every control is visible at open (DLG1).
+pub const QUICKADD_DEFAULT_LOGICAL_W: f64 = 560.0;
+pub const QUICKADD_DEFAULT_LOGICAL_H: f64 = 584.0;
+pub const QUICKADD_MIN_LOGICAL_W: f64 = 480.0;
+pub const QUICKADD_MIN_LOGICAL_H: f64 = 420.0;
+
 struct Review {
-    start_paused: bool,
     /// Ids captured when the review opened; labels refresh from the
     /// snapshot, a vanished task renders "Task no longer in list".
     rows: Vec<(u64, String)>,
@@ -133,12 +159,18 @@ pub fn open(g: &Rc<Gui>) {
         let mut session = g.quick_add.borrow_mut();
         session.draft = Draft::default();
         session.draft.dest_dir = util::display_path(&g.engine.settings().download_dir());
-        session.filename_touched = false;
+        session.filename_dirty = false;
+        session.remember_dir = false;
+        session.selected_category_id = None;
+        session.empty_category_folder = false;
         session.monitor = Some(monitor);
         session.placed = false;
         session.appearance_applied = false;
         session.review = None;
         session.preview_text = String::new();
+        session.preview_resolved = false;
+        session.preview_size_text = String::new();
+        session.preview_type_text = String::new();
         session.error = String::new();
         session.window = Some(Rc::clone(&window));
     }
@@ -150,8 +182,8 @@ pub fn open(g: &Rc<Gui>) {
 }
 
 /// A4 clipboard/drop intake: open the reviewed draft prefilled with one
-/// eligible URL. Same reviewed path as a manual open + paste — nothing is
-/// admitted and no request is made until the user presses Start/Later (GA4).
+/// eligible URL. Same reviewed path as a manual open + paste - nothing is
+/// admitted and no request is made until the user presses Download (GA4).
 pub fn open_with_url(g: &Rc<Gui>, url: &str) {
     open(g);
     if !g.quick_add.borrow().is_open() {
@@ -210,7 +242,7 @@ fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
             if text == session.draft.filename {
                 return;
             }
-            session.filename_touched = true;
+            session.filename_dirty = true;
             session.draft.filename = text;
         }
     });
@@ -259,20 +291,28 @@ fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
     let weak = Rc::downgrade(g);
     created.on_start(move || {
         if let Some(g) = weak.upgrade() {
-            attempt_admit(&g, false);
+            attempt_admit(&g);
         }
     });
     let weak = Rc::downgrade(g);
-    created.on_later(move || {
+    created.on_new_category(move || {
         if let Some(g) = weak.upgrade() {
-            attempt_admit(&g, true);
+            open_new_category(&g);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_remember_dir_toggled(move |checked| {
+        if let Some(g) = weak.upgrade() {
+            if !g.quick_add.borrow().suppress {
+                g.quick_add.borrow_mut().remember_dir = checked;
+            }
         }
     });
     let weak = Rc::downgrade(g);
     created.on_show_existing(move |id| {
         if let Some(g) = weak.upgrade() {
             // The id arrives as a decimal string and parses back to the
-            // exact u64 — no float ever carries it.
+            // exact u64 - no float ever carries it.
             if let Ok(task_id) = id.as_str().parse::<u64>() {
                 answer_review(&g, DuplicateDecision::ShowExisting(task_id));
             }
@@ -317,10 +357,10 @@ fn url_edited(g: &Rc<Gui>) {
     if url == g.quick_add.borrow().draft.url {
         return;
     }
-    let suggestion = if g.quick_add.borrow().filename_touched {
+    let suggestion = if g.quick_add.borrow().filename_dirty {
         None
     } else {
-        draft::suggest_filename(&url)
+        prefill_filename(&url)
     };
     {
         let mut session = g.quick_add.borrow_mut();
@@ -329,9 +369,12 @@ fn url_edited(g: &Rc<Gui>) {
         // A changed URL invalidates an open review and a stale preview.
         session.review = None;
         session.preview_text.clear();
+        session.preview_resolved = false;
+        session.preview_size_text.clear();
+        session.preview_type_text.clear();
         if let Some(name) = suggestion {
             session.draft.filename = name;
-        } else if !session.filename_touched {
+        } else if !session.filename_dirty {
             session.draft.filename = String::new();
         }
     }
@@ -358,36 +401,107 @@ fn browse_dir(g: &Rc<Gui>) {
 
 /// DEC3: the category combo is an explicit per-intake destination choice.
 /// Index 0 (Auto) hands routing back to the engine; a picked category
-/// pins its folder (the remembered override when one exists, U4).
+/// pins its folder (the remembered override when one exists, U4). An
+/// empty category folder falls back to the default download dir with
+/// the inline hint (AC-DLG-EMPTY-CAT). Switching category never
+/// clears the remember checkbox (Q3).
 fn category_picked(g: &Rc<Gui>, index: i32) {
     if g.quick_add.borrow().suppress || index < 0 {
         return;
     }
     let settings = g.engine.settings();
     let dir = if index == 0 {
+        let text = util::display_path(&settings.download_dir());
         let mut session = g.quick_add.borrow_mut();
+        session.draft.dest_dir = text.clone();
         session.draft.dest_explicit = false;
-        util::display_path(&settings.download_dir())
+        session.selected_category_id = None;
+        session.empty_category_folder = false;
+        text
     } else {
         let rules = settings.category_rules();
         let Some(rule) = rules.get(index as usize - 1) else {
             return;
         };
-        let dir = settings
-            .remember_dir_by_category
-            .get(&rule.id)
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| settings.download_dir().join(&rule.folder));
+        let remembered = settings.remember_dir_by_category.get(&rule.id);
+        let dir = match remembered {
+            Some(dir) => std::path::PathBuf::from(dir),
+            None if rule.folder.trim().is_empty() => settings.download_dir(),
+            None => settings.download_dir().join(&rule.folder),
+        };
         let text = util::display_path(&dir);
         let mut session = g.quick_add.borrow_mut();
         session.draft.dest_dir = text.clone();
         session.draft.dest_explicit = true;
+        session.selected_category_id = Some(rule.id.clone());
+        session.empty_category_folder = remembered.is_none() && rule.folder.trim().is_empty();
         text
     };
     if let Some(window) = window(g) {
         set_suppressed(g, true);
         window.set_dir_text(SharedString::from(dir));
+        window.set_empty_category_folder(g.quick_add.borrow().empty_category_folder);
         set_suppressed(g, false);
+    }
+}
+
+/// DLG1 "+": open the existing settings category-add editor on the
+/// main window; the draft stays open behind it.
+fn open_new_category(g: &Rc<Gui>) {
+    if let Some(ui) = g.ui.upgrade() {
+        ui.set_view(2);
+        ui.invoke_set_category_new();
+    }
+    crate::state::show_main_window(g);
+}
+
+/// DLG1 pre-resolution file name: the last non-empty URL path segment,
+/// percent-decoded and sanitised, editable in the field. Unlike the
+/// engine suggestion this keeps a trailing-slash URL's last real
+/// segment and a bare "download" segment.
+fn prefill_filename(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url.trim()).ok()?;
+    let segment = parsed
+        .path_segments()?
+        .rev()
+        .find(|segment| !segment.is_empty())?;
+    let decoded = percent_decode(segment);
+    let clean = util::sanitize_filename(&decoded);
+    if clean.is_empty() {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+fn percent_decode(segment: &str) -> String {
+    let bytes = segment.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Type chip text from a resolved file name: upper-case extension, or
+/// the translated Unknown when the name carries none.
+fn preview_type_text(g: &Gui, name: Option<&str>) -> String {
+    match name
+        .and_then(|name| name.rsplit_once('.'))
+        .filter(|(stem, suffix)| !stem.is_empty() && !suffix.is_empty())
+    {
+        Some((_, suffix)) => suffix.to_ascii_uppercase(),
+        None => tr(g, "Unknown"),
     }
 }
 
@@ -424,6 +538,9 @@ fn start_preview(g: &Rc<Gui>) {
         session.probe_generation = session.probe_generation.wrapping_add(1);
         session.probe_busy = true;
         session.preview_text.clear();
+        session.preview_resolved = false;
+        session.preview_size_text.clear();
+        session.preview_type_text.clear();
         session.error.clear();
         session.probe_generation
     };
@@ -509,13 +626,16 @@ fn drain_probe(g: &Rc<Gui>) {
             let name = hint
                 .clone()
                 .or_else(|| draft::suggest_filename(&session.draft.url));
+            session.preview_resolved = true;
+            session.preview_size_text = util::human_bytes_opt(item.size);
+            session.preview_type_text = preview_type_text(g, name.as_deref());
             session.preview_text = format!(
-                "{}: {} — {}",
+                "{}: {} - {}",
                 tr(g, "Metadata"),
                 name.unwrap_or_else(|| tr(g, "(unknown)")),
                 util::human_bytes_opt(item.size)
             );
-            if !session.filename_touched {
+            if !session.filename_dirty {
                 if let Some(hint) = hint {
                     session.draft.filename = hint;
                 }
@@ -537,9 +657,9 @@ fn drain_probe(g: &Rc<Gui>) {
     }
 }
 
-/// Start/Later pressed. Validates, rechecks duplicates at admission time
+/// Download pressed. Validates, rechecks duplicates at admission time
 /// (two drafts can race), and either opens the review or admits.
-fn attempt_admit(g: &Rc<Gui>, start_paused: bool) {
+fn attempt_admit(g: &Rc<Gui>) {
     let Some(window) = window(g) else { return };
     {
         let mut session = g.quick_add.borrow_mut();
@@ -565,7 +685,7 @@ fn attempt_admit(g: &Rc<Gui>, start_paused: bool) {
     }
     let request = {
         let session = g.quick_add.borrow();
-        match draft::admission_request(&session.draft, start_paused, session.filename_touched) {
+        match draft::admission_request(&session.draft, false, session.filename_dirty) {
             Ok(request) => request,
             Err(error) => {
                 drop(session);
@@ -581,11 +701,11 @@ fn attempt_admit(g: &Rc<Gui>, start_paused: bool) {
             .iter()
             .map(|snapshot| (snapshot.id, snapshot.filename.clone()))
             .collect();
-        g.quick_add.borrow_mut().review = Some(Review { start_paused, rows });
+        g.quick_add.borrow_mut().review = Some(Review { rows });
         paint(g);
         return;
     }
-    admit(g, request, start_paused);
+    admit(g, request);
 }
 
 /// Add another / Start fresh: the user answered the review. Both admit
@@ -607,16 +727,15 @@ fn answer_review(g: &Rc<Gui>, decision: DuplicateDecision) {
     if !decision.admits_new_task() {
         return;
     }
-    let paused = {
+    {
         let mut session = g.quick_add.borrow_mut();
-        let Some(review) = session.review.take() else {
+        if session.review.take().is_none() {
             return;
-        };
-        review.start_paused
-    };
+        }
+    }
     let request = {
         let session = g.quick_add.borrow();
-        match draft::admission_request(&session.draft, paused, session.filename_touched) {
+        match draft::admission_request(&session.draft, false, session.filename_dirty) {
             Ok(request) => request,
             Err(error) => {
                 drop(session);
@@ -625,27 +744,41 @@ fn answer_review(g: &Rc<Gui>, decision: DuplicateDecision) {
             }
         }
     };
-    admit(g, request, paused);
+    admit(g, request);
 }
 
-fn admit(g: &Rc<Gui>, request: usagi::engine::AddRequest, start_paused: bool) {
-    let show_details = g.quick_add.borrow().draft.show_details;
+fn admit(g: &Rc<Gui>, request: usagi::engine::AddRequest) {
+    let (show_details, remember) = {
+        let session = g.quick_add.borrow();
+        // Q3: capture before close() resets the draft. Persist only
+        // when checked, to the category selected at commit time; an
+        // unchecked Download writes nothing.
+        let remember = if session.remember_dir {
+            session
+                .selected_category_id
+                .clone()
+                .map(|id| (id, session.draft.dest_dir.clone()))
+        } else {
+            None
+        };
+        (session.draft.show_details, remember)
+    };
     match g.engine.add(request) {
         Ok(id) => {
+            if let Some((category, dir)) = remember {
+                let mut settings = g.engine.settings();
+                if settings.remember_dir_by_category.get(&category) != Some(&dir) {
+                    settings.remember_dir_by_category.insert(category, dir);
+                    if let Err(error) = g.engine.update_settings(settings) {
+                        tracing::warn!(%error, "quick-add: remembered folder was not saved");
+                    }
+                }
+            }
             close(g, true);
-            show_toast(
-                g,
-                if start_paused {
-                    tr(g, "Added paused")
-                } else {
-                    tr(g, "download added")
-                },
-                false,
-            );
+            show_toast(g, tr(g, "download added"), false);
             refresh_ui(g);
-            // DEC2: manual progress opens only on the opt-in checkbox,
-            // and never for a Later (paused) admission.
-            if show_details && !start_paused {
+            // DEC2: manual progress opens only on the opt-in checkbox.
+            if show_details {
                 crate::detail_manual::open(g, id);
             }
         }
@@ -736,7 +869,20 @@ fn paint(g: &Rc<Gui>) {
     .map(|key| SharedString::from(tr(g, key)))
     .collect();
 
-    let (draft, review_rows, review_open, preview_text, preview_busy, error, apply_appearance) = {
+    let (
+        draft,
+        review_rows,
+        review_open,
+        preview_text,
+        preview_busy,
+        preview_resolved,
+        preview_size_text,
+        preview_type_text,
+        remember_dir,
+        empty_category_folder,
+        error,
+        apply_appearance,
+    ) = {
         let session = g.quick_add.borrow();
         let review_rows: Vec<crate::DuplicateRow> = session
             .review
@@ -776,6 +922,11 @@ fn paint(g: &Rc<Gui>) {
             session.review.is_some(),
             session.preview_text.clone(),
             session.probe_busy,
+            session.preview_resolved,
+            session.preview_size_text.clone(),
+            session.preview_type_text.clone(),
+            session.remember_dir,
+            session.empty_category_folder,
             session.error.clone(),
             appearance_pending(session.appearance_applied, differs),
         )
@@ -796,6 +947,11 @@ fn paint(g: &Rc<Gui>) {
     window.set_transport_index(draft.transport_index);
     window.set_preview_text(SharedString::from(preview_text));
     window.set_preview_busy(preview_busy);
+    window.set_preview_resolved(preview_resolved);
+    window.set_preview_size_text(SharedString::from(preview_size_text));
+    window.set_preview_type_text(SharedString::from(preview_type_text));
+    window.set_remember_dir(remember_dir);
+    window.set_empty_category_folder(empty_category_folder);
     window.set_review_open(review_open);
     window.set_review_text(SharedString::from(tr(
         g,
@@ -821,8 +977,14 @@ pub(crate) fn close(g: &Rc<Gui>, hide: bool) {
         session.probe_busy = false;
         session.review = None;
         session.draft = Draft::default();
-        session.filename_touched = false;
+        session.filename_dirty = false;
+        session.remember_dir = false;
+        session.selected_category_id = None;
+        session.empty_category_folder = false;
         session.preview_text.clear();
+        session.preview_resolved = false;
+        session.preview_size_text.clear();
+        session.preview_type_text.clear();
         session.error.clear();
         window
     };
@@ -920,7 +1082,15 @@ fn place_window(g: &Gui) {
                 outer_height: 0,
             }
         };
-        let placed = crate::detail_assoc::detail_placement(&monitor, native, 0);
+        let placed = crate::detail_assoc::window_placement(
+            &monitor,
+            native,
+            0,
+            QUICKADD_DEFAULT_LOGICAL_W,
+            QUICKADD_DEFAULT_LOGICAL_H,
+            QUICKADD_MIN_LOGICAL_W,
+            QUICKADD_MIN_LOGICAL_H,
+        );
         apply_placement(winit_window, placed);
         winit_window.focus_window();
         placed
@@ -942,6 +1112,17 @@ mod tests {
     use std::time::Instant;
     use usagi::engine::AddRequest;
     use usagi::TaskState;
+
+    #[test]
+    fn quickadd_default_size_shows_all_controls() {
+        // DLG1 rig finding: QuickAdd inherited the detail 600x292
+        // placement and clipped Save-to/category/remember. Its own
+        // constants mirror quickadd.slint preferred/min size.
+        assert_eq!(QUICKADD_DEFAULT_LOGICAL_W, 560.0);
+        assert_eq!(QUICKADD_DEFAULT_LOGICAL_H, 584.0);
+        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_W, 620.0);
+        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_H, 416.0);
+    }
 
     #[test]
     fn session_starts_closed() {
@@ -1080,7 +1261,7 @@ mod tests {
     }
 
     #[test]
-    fn cancel_and_title_close_create_nothing_later_commits_paused() {
+    fn cancel_and_title_close_create_nothing_download_commits_active() {
         let f = fixture();
         let g = &f.g;
         let base = task_count(&f);
@@ -1102,23 +1283,7 @@ mod tests {
         assert!(!g.quick_add.borrow().is_open());
         assert_eq!(task_count(&f), base);
 
-        // Later: exactly one new task, paused, no browser association.
-        open(g);
-        let w = quick(g);
-        edit_url(&w, "http://127.0.0.1:9/later.bin");
-        w.invoke_later();
-        settle(&f);
-        assert!(!g.quick_add.borrow().is_open());
-        assert_eq!(task_count(&f), base + 1);
-        let snaps = f.engine.snapshot();
-        let later = snaps
-            .iter()
-            .find(|s| s.url.ends_with("later.bin"))
-            .expect("later task");
-        assert_eq!(later.state, TaskState::Paused);
-        assert!(g.detail.borrow().book.open_slots().is_empty());
-
-        // Start: exactly one new task, admitted active (not paused). The
+        // Download: exactly one new task, admitted active (not paused). The
         // supervisor may already have moved it Queued -> Probing by the
         // settle barrier, so the contract is "not paused", not a fixed state.
         open(g);
@@ -1127,7 +1292,7 @@ mod tests {
         w.invoke_start();
         settle(&f);
         assert!(!g.quick_add.borrow().is_open());
-        assert_eq!(task_count(&f), base + 2);
+        assert_eq!(task_count(&f), base + 1);
         let snaps = f.engine.snapshot();
         let started = snaps
             .iter()
@@ -1183,11 +1348,11 @@ mod tests {
         assert_eq!(task_count(&f), base + 1);
         assert_eq!(f.engine.task(f.ids[0]).unwrap().state, TaskState::Paused);
 
-        // Start fresh through Later keeps the paused intent.
+        // Start fresh admits a new active task (no paused path, Q1=B).
         open(g);
         let w = quick(g);
         edit_url(&w, &alpha);
-        w.invoke_later();
+        w.invoke_start();
         assert!(w.get_review_open());
         w.invoke_fresh_restart();
         settle(&f);
@@ -1198,7 +1363,7 @@ mod tests {
             .filter(|s| s.url == alpha)
             .max_by_key(|s| s.id)
             .unwrap();
-        assert_eq!(newest.state, TaskState::Paused);
+        assert_ne!(newest.state, TaskState::Paused);
 
         // Show existing closes the draft and opens the A1 manual detail.
         open(g);
@@ -1216,8 +1381,8 @@ mod tests {
     /// deferred Slint `changed` callbacks the real event loop runs. This
     /// drives the same path the GUI uses: open the duplicate review, then
     /// pump the event loop (change handlers + the 150 ms poll) exactly as
-    /// winit does. The review must reach a stable fixed point — still open,
-    /// draft intact, nothing admitted — not churn or tear itself down.
+    /// winit does. The review must reach a stable fixed point - still open,
+    /// draft intact, nothing admitted - not churn or tear itself down.
     #[test]
     fn duplicate_review_survives_the_live_event_loop() {
         let f = fixture();
@@ -1225,9 +1390,9 @@ mod tests {
         let base = task_count(&f);
         let alpha = "http://127.0.0.1:9/alpha.bin".to_string();
 
-        // All three live legs from brief 5: Later, Start, clipboard draft.
-        for leg in 0..3 {
-            let w = if leg == 2 {
+        // Both live legs: Download and the clipboard draft.
+        for leg in 0..2 {
+            let w = if leg == 1 {
                 open_with_url(g, &alpha);
                 let w = quick(g);
                 w.invoke_start();
@@ -1236,11 +1401,7 @@ mod tests {
                 open(g);
                 let w = quick(g);
                 edit_url(&w, &alpha);
-                if leg == 0 {
-                    w.invoke_later();
-                } else {
-                    w.invoke_start();
-                }
+                w.invoke_start();
                 w
             };
             assert!(w.get_review_open(), "leg {leg}: review must open");
@@ -1263,13 +1424,147 @@ mod tests {
             let session = g.quick_add.borrow();
             assert_eq!(session.draft.url, alpha);
             assert!(
-                !session.filename_touched,
+                !session.filename_dirty,
                 "leg {leg}: repaint echo must not mark the name touched"
             );
             drop(session);
             assert_eq!(task_count(&f), base, "leg {leg}: nothing admitted");
             close(g, true);
         }
+    }
+
+    /// AC-QUICKADD-PRERES: prefill from the last non-empty URL segment
+    /// (trailing slash, percent-encoding), chips hidden pre-HEAD, and
+    /// Preview fills chips + filename only while not user-edited.
+    #[test]
+    fn dlg1_preres_prefill_and_preview_dirty_guard() {
+        assert_eq!(
+            prefill_filename("https://example.test/a/my%20app.bin/").as_deref(),
+            Some("my app.bin")
+        );
+        assert_eq!(
+            prefill_filename("https://example.test/download").as_deref(),
+            Some("download")
+        );
+        assert!(prefill_filename("https://example.test/").is_none());
+
+        let f = fixture();
+        let g = &f.g;
+        open(g);
+        let w = quick(g);
+        edit_url(&w, "http://127.0.0.1:9/files/report.pdf/");
+        assert_eq!(g.quick_add.borrow().draft.filename, "report.pdf");
+        assert!(!w.get_preview_resolved());
+        assert!(w.get_preview_size_text().is_empty());
+
+        // User edits the name: Preview must not overwrite it.
+        w.set_filename_text("mine.pdf".into());
+        w.invoke_filename_edited();
+        assert!(g.quick_add.borrow().filename_dirty);
+        let (sender, receiver) = mpsc::channel();
+        {
+            let mut session = g.quick_add.borrow_mut();
+            session.probe_generation = 7;
+            session.probe_rx = Some(receiver);
+        }
+        sender
+            .send(ProbeDone {
+                generation: 7,
+                landed: true,
+                filename: Some("served.pdf".into()),
+                size: Some(2048),
+                error: None,
+            })
+            .unwrap();
+        drain_probe(g);
+        assert_eq!(g.quick_add.borrow().draft.filename, "mine.pdf");
+        assert!(w.get_preview_resolved());
+        assert_eq!(w.get_preview_type_text().as_str(), "PDF");
+        assert!(!w.get_preview_size_text().is_empty());
+        close(g, true);
+
+        // Untouched name: Preview hint fills it.
+        open(g);
+        let w = quick(g);
+        edit_url(&w, "http://127.0.0.1:9/files/report.pdf");
+        let (sender, receiver) = mpsc::channel();
+        {
+            let mut session = g.quick_add.borrow_mut();
+            session.probe_generation = 3;
+            session.probe_rx = Some(receiver);
+        }
+        sender
+            .send(ProbeDone {
+                generation: 3,
+                landed: true,
+                filename: Some("served.pdf".into()),
+                size: Some(10),
+                error: None,
+            })
+            .unwrap();
+        drain_probe(g);
+        assert_eq!(g.quick_add.borrow().draft.filename, "served.pdf");
+        close(g, true);
+    }
+
+    /// AC-DLG-REMEMBER (quick-add leg): unchecked Download persists
+    /// nothing; checked persists to the category selected at commit;
+    /// switching category keeps the box checked. The empty-folder
+    /// fallback in category_picked is defensive: settings sanitize
+    /// rejects an empty category folder today, so that leg is proven
+    /// at draft/control level (integration_dialog, b114), not here.
+    #[test]
+    fn dlg1_remember_q3_persists_only_when_checked() {
+        let f = fixture();
+        let g = &f.g;
+        let rules = f.engine.settings().category_rules();
+        let first = rules[0].clone();
+        assert!(!first.folder.trim().is_empty());
+
+        // Unchecked: pick a category, Download, nothing remembered.
+        open(g);
+        let w = quick(g);
+        assert!(!w.get_remember_dir(), "checkbox opens unchecked");
+        edit_url(&w, "http://127.0.0.1:9/unchecked.bin");
+        w.invoke_category_picked(1);
+        assert_eq!(
+            g.quick_add.borrow().selected_category_id.as_deref(),
+            Some(first.id.as_str())
+        );
+        w.invoke_start();
+        settle(&f);
+        assert!(
+            f.engine.settings().remember_dir_by_category.is_empty(),
+            "unchecked Download persists nothing"
+        );
+
+        // Checked + category switch keeps it checked; commit persists
+        // to the category selected at Download time.
+        open(g);
+        let w = quick(g);
+        assert!(!w.get_remember_dir(), "next draft opens unchecked again");
+        edit_url(&w, "http://127.0.0.1:9/checked.bin");
+        w.invoke_category_picked(1);
+        w.invoke_remember_dir_toggled(true);
+        assert!(g.quick_add.borrow().remember_dir);
+        w.invoke_category_picked(2);
+        assert!(
+            g.quick_add.borrow().remember_dir,
+            "category switch does not clear the checkbox"
+        );
+        let second = rules[1].clone();
+        let expected_dir = g.quick_add.borrow().draft.dest_dir.clone();
+        w.invoke_start();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let map = loop {
+            let map = f.engine.settings().remember_dir_by_category;
+            if map.contains_key(&second.id) || Instant::now() >= deadline {
+                break map;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        assert_eq!(map.get(&second.id), Some(&expected_dir));
+        assert!(!map.contains_key(&first.id));
     }
 
     #[test]
@@ -1319,7 +1614,6 @@ mod tests {
         // 2^53 + 1: the first integer a JS/Slint float cannot carry.
         let big: u64 = 9_007_199_254_740_993;
         g.quick_add.borrow_mut().review = Some(Review {
-            start_paused: false,
             rows: vec![(big, "big.bin".into())],
         });
         paint(g);
@@ -1471,6 +1765,9 @@ mod tests {
         let w = quick(&g);
         edit_url(&w, &url);
         assert_eq!(engine.snapshot().len(), 0);
+        // Pre-resolution: filename prefilled, chips hidden.
+        assert_eq!(g.quick_add.borrow().draft.filename, "served.bin");
+        assert!(!w.get_preview_resolved());
 
         // GA4: Preview probes metadata. The server must see HEAD only and
         // no task may exist before the user commits.
@@ -1491,8 +1788,12 @@ mod tests {
             "preview: {}",
             w.get_preview_text()
         );
-        // The probe hint fills the untouched name field.
+        // The probe hint fills the untouched name field, and the
+        // size/type chips resolve only now (AC-QUICKADD-PRERES).
         assert_eq!(g.quick_add.borrow().draft.filename, "served.bin");
+        assert!(w.get_preview_resolved());
+        assert!(!w.get_preview_size_text().is_empty());
+        assert_eq!(w.get_preview_type_text().as_str(), "BIN");
         assert!(
             srv.seen.lock().unwrap().iter().all(|m| m == "HEAD"),
             "payload fetched before commit: {:?}",
@@ -1546,7 +1847,7 @@ mod a5_render_tests {
     use usagi::engine::AddRequest;
 
     const MIN: (u32, u32) = (480, 420);
-    const NORMAL: (u32, u32) = (560, 540);
+    const NORMAL: (u32, u32) = (560, 584);
     const WIDE: (u32, u32) = (900, 700);
 
     struct Fixture {

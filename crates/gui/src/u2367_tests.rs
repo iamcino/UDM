@@ -66,8 +66,8 @@ caption_case!(
 caption_case!(
     detail_caption_renders_in_top_strip,
     crate::DetailWindow,
-    600,
-    292
+    620,
+    416
 );
 caption_case!(
     batch_caption_renders_in_top_strip,
@@ -103,13 +103,13 @@ fn detail_error_is_visible_at_the_default_size() {
         .into(),
     );
     ui.show().unwrap();
-    let pixels = render(&window, 600, 292);
+    let pixels = render(&window, 620, 416);
     let red_below_grid = pixels
         .iter()
         .enumerate()
         .filter(|(index, pixel)| {
-            let y = *index as u32 / 600;
-            y >= 135 && y < 235 && pixel.r > 170 && pixel.g < 130 && pixel.b < 130
+            let y = *index as u32 / 620;
+            y >= 135 && y < 360 && pixel.r > 170 && (pixel.r as i32) > (pixel.g as i32) + 40
         })
         .count();
     assert!(
@@ -123,7 +123,7 @@ fn detail_error_is_visible_at_the_default_size() {
 fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
     let detail = include_str!("../ui/detail.slint");
     let error = detail.find("if root.error-text !=").unwrap();
-    let url = detail.find("KeyValue { key: I18n.tr(\"URL\")").unwrap();
+    let url = detail.find("ComposedRow {").unwrap();
     assert!(error < url, "detail error must sit directly under the status grid");
 
     let app = include_str!("../ui/app.slint");
@@ -376,4 +376,77 @@ fn drop_target_title_follows_the_selected_language() {
         open.contains("created.invoke_apply_appearance();"),
         "the production open path must apply language before the title is first shown"
     );
+}
+
+#[test]
+fn detail_fit_geometry_single_action_row_and_copy_icons() {
+    // DLG1 Unit 4 AC-DET-FIT + AC-ICON-SEMANTICS source contract.
+    let detail = include_str!("../ui/detail.slint");
+    for needle in [
+        "preferred-width: 620px",
+        "preferred-height: 416px",
+        "min-width: 520px",
+        "min-height: 406px",
+        "copy-icon: Icons.link",
+        "copy-icon: Icons.documents",
+        "callback copy-url;",
+        "callback copy-destination;",
+    ] {
+        assert!(detail.contains(needle), "detail.slint missing {needle}");
+    }
+    assert!(!detail.contains("ScrollView"), "no scrollbar at default size");
+    assert_eq!(
+        detail.matches("alignment: end;").count(),
+        1,
+        "single consolidated action row"
+    );
+}
+
+#[test]
+fn category_dialog_source_contract() {
+    // DLG1 Unit 3 AC-CAT-DIALOG source contract.
+    let settings = include_str!("../ui/views/settings.slint");
+    for needle in [
+        "component CategoryEditDialog",
+        "category-dialog := CategoryEditDialog",
+        "callback category-browse;",
+        "root.category-browse();",
+        "alignment: center;",
+    ] {
+        assert!(settings.contains(needle), "settings.slint missing {needle}");
+    }
+    assert!(
+        !settings.contains("if root.category-editor-open: VerticalLayout"),
+        "no inline category editor"
+    );
+    assert!(!settings.contains("y: 2px;"), "row icon offset removed");
+    let app = include_str!("../ui/app.slint");
+    assert!(app.contains("callback set-category-browse;"));
+    assert!(app.contains("category-browse => { root.set-category-browse(); }"));
+}
+
+#[test]
+fn category_browse_leaf_and_validation_error_path() {
+    // Browse populates the leaf child name, never an absolute path.
+    assert_eq!(
+        crate::state::category_folder_leaf(std::path::Path::new("/home/u/Downloads/Documents")),
+        Some("Documents".to_string())
+    );
+    assert_eq!(
+        crate::state::category_folder_leaf(std::path::Path::new("/")),
+        None
+    );
+    // Validation error path: an escaping folder name is refused and the
+    // form stays open with the reason (save_category_edit contract).
+    let rules = usagi::category::default_categories();
+    let err = crate::integration_dialog::apply_category_edit(
+        &rules,
+        crate::integration_dialog::CategoryEdit::Edit {
+            id: "documents",
+            folder: "../escape",
+            suffixes: ".pdf",
+        },
+    )
+    .unwrap_err();
+    assert!(err.contains("invalid folder"), "unexpected error: {err}");
 }

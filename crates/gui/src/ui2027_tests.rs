@@ -336,7 +336,7 @@ fn detail_footer_and_escape_survive_small_windows_and_long_metadata() {
                 } else {
                     "".into()
                 });
-                for size in [(480, 280), (600, 292), (720, 480)] {
+                for size in [(520, 406), (620, 416), (720, 480)] {
                     render(
                         &window,
                         &format!("detail-{state}-l{language}-t{theme}-{}x{}", size.0, size.1),

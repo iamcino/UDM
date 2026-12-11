@@ -715,6 +715,8 @@ pub fn setup(
     ui.on_set_category_save(move || save_category_edit(&g));
     let g = gui.clone();
     ui.on_set_category_cancel(move || cancel_category_edit(&g));
+    let g = gui.clone();
+    ui.on_set_category_browse(move || browse_category_folder(&g));
 
     // Wiring W2 (design section 2.2): the updater surface. The checkbox
     // writes the install-base flag file directly - never through
@@ -3574,6 +3576,38 @@ fn open_category_editor(g: &Rc<Gui>, id: Option<&str>) {
     }
     ui.set_set_category_edit_error(SharedString::default());
     ui.set_set_category_editor_open(true);
+}
+
+/// The category folder is exactly one child-folder name under the
+/// download root (validate_folder_name), so Browse fills the field with
+/// the picked folder's leaf name - never the absolute path, which
+/// validation would refuse. A root pick has no leaf name.
+pub(crate) fn category_folder_leaf(path: &std::path::Path) -> Option<String> {
+    path.file_name().map(|name| name.to_string_lossy().to_string())
+}
+
+/// DLG1 Unit 3: Browse... in CategoryEditDialog. Reuses the rfd folder
+/// picker of pick_into; only the leaf name lands in the form.
+fn browse_category_folder(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let dialog = rfd::FileDialog::new().set_title(
+        ui.invoke_translate("Choose a download folder".into())
+            .as_str(),
+    );
+    let Some(dir) = dialog.pick_folder() else {
+        return;
+    };
+    match category_folder_leaf(&dir) {
+        Some(leaf) => {
+            ui.set_set_category_edit_folder(SharedString::from(leaf));
+            ui.set_set_category_edit_error(SharedString::default());
+        }
+        None => {
+            ui.set_set_category_edit_error(SharedString::from(
+                "pick a folder below the drive root; the category folder is one child name",
+            ));
+        }
+    }
 }
 
 fn cancel_category_edit(g: &Rc<Gui>) {

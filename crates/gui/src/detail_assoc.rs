@@ -23,10 +23,10 @@ pub const ACTION_UNAVAILABLE: &str = "This action is no longer available.";
 
 /// Default client size, logical pixels. Min is strictly below max so the
 /// native window stays resizable.
-pub const DETAIL_DEFAULT_LOGICAL_W: f64 = 600.0;
-pub const DETAIL_DEFAULT_LOGICAL_H: f64 = 292.0;
-pub const DETAIL_MIN_LOGICAL_W: f64 = 480.0;
-pub const DETAIL_MIN_LOGICAL_H: f64 = 280.0;
+pub const DETAIL_DEFAULT_LOGICAL_W: f64 = 620.0;
+pub const DETAIL_DEFAULT_LOGICAL_H: f64 = 416.0;
+pub const DETAIL_MIN_LOGICAL_W: f64 = 520.0;
+pub const DETAIL_MIN_LOGICAL_H: f64 = 406.0;
 /// Each window after the first is shifted by this many logical pixels
 /// down and to the right of the centered origin.
 pub const DETAIL_CASCADE_LOGICAL: f64 = 24.0;
@@ -759,10 +759,34 @@ pub fn detail_placement(
     native: NativeSize,
     cascade_index: u32,
 ) -> AppliedPlacement {
-    let want_w = logical_to_physical(DETAIL_DEFAULT_LOGICAL_W, target.scale);
-    let want_h = logical_to_physical(DETAIL_DEFAULT_LOGICAL_H, target.scale);
-    let min_w = logical_to_physical(DETAIL_MIN_LOGICAL_W, target.scale);
-    let min_h = logical_to_physical(DETAIL_MIN_LOGICAL_H, target.scale);
+    window_placement(
+        target,
+        native,
+        cascade_index,
+        DETAIL_DEFAULT_LOGICAL_W,
+        DETAIL_DEFAULT_LOGICAL_H,
+        DETAIL_MIN_LOGICAL_W,
+        DETAIL_MIN_LOGICAL_H,
+    )
+}
+
+/// Center a window of the given logical default/min size in the target
+/// work area, cascading later windows down-right. QuickAdd shares this
+/// placement math with its own size constants - it must never inherit
+/// the detail window size (DLG1 rig finding: 600x292 clipped both).
+pub fn window_placement(
+    target: &MonitorSnap,
+    native: NativeSize,
+    cascade_index: u32,
+    default_w: f64,
+    default_h: f64,
+    min_logical_w: f64,
+    min_logical_h: f64,
+) -> AppliedPlacement {
+    let want_w = logical_to_physical(default_w, target.scale);
+    let want_h = logical_to_physical(default_h, target.scale);
+    let min_w = logical_to_physical(min_logical_w, target.scale);
+    let min_h = logical_to_physical(min_logical_h, target.scale);
     let frame_w = (native.outer_width as i32)
         .saturating_sub(native.inner_width as i32)
         .max(0);
@@ -1484,8 +1508,8 @@ mod tests {
         let third = detail_placement(&monitor, native, 2);
         assert_eq!((second.x - first.x, second.y - first.y), (24, 24));
         assert_eq!((third.x - first.x, third.y - first.y), (48, 48));
-        assert_eq!(first.inner_width, 600);
-        assert_eq!(first.inner_height, 292);
+        assert_eq!(first.inner_width, 620);
+        assert_eq!(first.inner_height, 416);
 
         let tight = MonitorSnap {
             work: crate::integration_dialog::PxRect {
@@ -1500,10 +1524,10 @@ mod tests {
         let far = detail_placement(&tight, native, 30);
         assert!(far.x >= tight.work.left);
         assert!(far.y >= tight.work.top);
-        assert!(far.x + 600 <= tight.work.right);
-        assert!(far.y + 292 <= tight.work.bottom);
-        assert!(far.x > origin.x || far.x + 600 == tight.work.right);
-        assert!(far.y > origin.y || far.y + 292 == tight.work.bottom);
+        assert!(far.x + 620 <= tight.work.right);
+        assert!(far.y + 416 <= tight.work.bottom);
+        assert!(far.x > origin.x || far.x + 620 == tight.work.right);
+        assert!(far.y > origin.y || far.y + 416 == tight.work.bottom);
 
         let mut book = Book::default();
         assert_eq!(open_download(&mut book, "chrome", "one"), 0);

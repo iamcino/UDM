@@ -68,7 +68,6 @@ fn build_window(language: i32, size_state: i32) -> IntegrationWindow {
     ui.set_countdown_low(true);
     ui.set_size_text("24.6 MB".into());
     ui.set_size_state(size_state);
-    ui.set_use_category(true);
     ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
     ui.set_category_index(0);
     ui.set_category_inferred(true);
@@ -92,7 +91,7 @@ fn b112_zoned_dialog_renders() {
         let lang = if language == 1 { "vi" } else { "en" };
         let ui = build_window(language, 2);
         let window = crate::state::test_platform::latest_window();
-        for (width, height) in [(560u32, 460u32), (460u32, 460u32)] {
+        for (width, height) in [(560u32, 504u32), (460u32, 504u32)] {
             slint::platform::update_timers_and_animations();
             let pixels = render_frame(&window, width, height);
             assert!(
@@ -121,7 +120,7 @@ fn b112_zoned_dialog_renders() {
         let ui = build_window(language, 5);
         let window = crate::state::test_platform::latest_window();
         slint::platform::update_timers_and_animations();
-        let pixels = render_frame(&window, 560, 460);
+        let pixels = render_frame(&window, 560, 504);
         assert!(
             pixels.iter().filter(|p| p.b > 60).count() > 1000,
             "probe-failed frame ({lang}) looks blank"
@@ -132,7 +131,7 @@ fn b112_zoned_dialog_renders() {
                 &format!("b112-probefailed-{lang}-560.png"),
                 &pixels,
                 560,
-                460,
+                504,
             );
         }
         drop(ui);

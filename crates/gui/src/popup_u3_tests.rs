@@ -124,17 +124,20 @@ fn click(ui: &PopupWindow, x: f32, y: f32) {
     slint::platform::update_timers_and_animations();
 }
 
-// Bar geometry at 620x356 (logical): the action bar is the row above
-// the footer; its vertical center sits at y=277. Button centers from
-// the U3 render (620px, EN labels): Resume 62, Pause 168, Cancel 262,
-// Open file 352, Open folder 434, Open UDM 512.
+// Bar geometry (logical): the action bar is the row above the
+// footer; its vertical center sits at y=277. DLG1 Unit 2: exactly
+// 4 row actions - Resume/Retry, Pause, Cancel, contextual Open
+// (Open File when complete, Open Folder otherwise). Open UDM lives
+// once in the header. Icon-only buttons are 36px wide on a 44px
+// pitch from the 16px content padding.
 const BAR_Y: f32 = 277.0;
 const X_RESUME: f32 = 34.0;
 const X_PAUSE: f32 = 78.0;
 const X_CANCEL: f32 = 122.0;
-const X_OPEN_FILE: f32 = 166.0;
-const X_OPEN_FOLDER: f32 = 210.0;
-const X_OPEN_UDM: f32 = 254.0;
+const X_ROW_OPEN: f32 = 166.0;
+// Old 5th/6th bar slots (Open Folder, Open UDM grid): must be inert.
+const X_OLD_FOLDER_SLOT: f32 = 210.0;
+const X_OLD_OPEN_UDM_SLOT: f32 = 254.0;
 // Row cards: first card center y=118, second y=208 (82px card, 90px
 // pitch, list starts under the 34px header + spacings).
 const ROW1_Y: f32 = 126.0;
@@ -176,10 +179,13 @@ fn bar_cancel_fires_for_the_selected_row() {
 
 #[test]
 fn bar_open_folder_fires_for_the_selected_row() {
+    // Row 2 is not complete, so the contextual Open slot is the
+    // Open Folder action.
     let f = build();
     click(&f.ui, 120.0, ROW2_Y);
-    click(&f.ui, X_OPEN_FOLDER, BAR_Y);
+    click(&f.ui, X_ROW_OPEN, BAR_Y);
     assert_eq!(*f.open_row.borrow(), vec![2.0]);
+    assert!(f.open_file.borrow().is_empty());
 }
 
 #[test]
@@ -189,15 +195,51 @@ fn bar_open_file_fires_for_the_completed_row() {
     // bar binds the selection model, so select it directly here -
     // the click path for selection is covered by the row-2 test.
     f.ui.set_selected_index(2);
-    click(&f.ui, X_OPEN_FILE, BAR_Y);
+    click(&f.ui, X_ROW_OPEN, BAR_Y);
     assert_eq!(*f.open_file.borrow(), vec![3.0]);
+    assert!(f.open_row.borrow().is_empty());
 }
 
 #[test]
-fn bar_open_udm_fires() {
+fn header_open_udm_fires() {
+    // DLG1 Unit 2 (AC-POP-LAYOUT): Open UDM appears once, in the
+    // header; click its rendered center via the rig geometry.
     let f = build();
-    click(&f.ui, X_OPEN_UDM, BAR_Y);
+    let x = f.ui.get_open_udm_button_x() + f.ui.get_open_udm_button_width() / 2.0;
+    let y = f.ui.get_open_udm_button_y() + 17.0;
+    assert!(y < 60.0, "Open UDM must sit in the header, got y={y}");
+    click(&f.ui, x, y);
     assert_eq!(f.open_main.get(), 1);
+}
+
+#[test]
+fn row_bar_has_exactly_four_actions() {
+    // The old Open Folder and Open UDM bar slots are inert now.
+    let f = build();
+    click(&f.ui, X_OLD_FOLDER_SLOT, BAR_Y);
+    click(&f.ui, X_OLD_OPEN_UDM_SLOT, BAR_Y);
+    assert!(f.open_row.borrow().is_empty());
+    assert!(f.open_file.borrow().is_empty());
+    assert_eq!(f.open_main.get(), 0);
+    // Contextual Open slot geometry matches the 4th pitch position.
+    assert_eq!(f.ui.get_row_open_button_x(), 148.0);
+}
+
+#[test]
+fn popup_width_floor_and_cap() {
+    // AC-POP-LAYOUT: width caps at 460px, floors at 360px when the
+    // available width allows, never exceeds available width.
+    let f = build();
+    // Headless platform does not drive window size from the width
+    // binding; assert through rendered geometry instead: the
+    // header cluster right edge sits inside the 460px cap inset.
+    let right = f.ui.get_update_button_x() + f.ui.get_update_button_width();
+    assert!(right <= 445.0, "header must fit the 460px cap, right={right}");
+    assert!(f.ui.get_open_udm_button_x() > 200.0);
+    f.ui.set_available_width(300.0);
+    slint::platform::update_timers_and_animations();
+    let right_narrow = f.ui.get_update_button_x() + f.ui.get_update_button_width();
+    assert!(right_narrow <= 300.0, "never exceeds available width, right={right_narrow}");
 }
 
 #[test]
