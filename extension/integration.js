@@ -253,6 +253,9 @@ function createIntegrationClient(portFactory, hooks) {
     query(tx) {
       return request({ v: WIRE_VERSION, op: "query", tx });
     },
+    // Raw send for the 0.7.0 v2 transport's native-messaging leg (the
+    // message carries its own `v`); same serialization and failure shape.
+    request,
   };
 }
 

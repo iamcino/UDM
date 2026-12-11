@@ -12,7 +12,9 @@
 //!
 //! Wire format: u32 little-endian length-prefixed JSON objects, the same
 //! framing browsers use for Native Messaging stdio, capped at 1 MiB. The
-//! request/reply shapes are the design integration §2 contract (wire v1);
+//! request/reply shapes are the design integration §2 contract (wire v1),
+//! extended additively by wire v2 (0.7.0); every request is parsed by the
+//! single [`crate::integration_wire::dispatch`];
 //! `status` strings are the kebab-case serde forms of
 //! [`crate::integration::IntegrationStatus`] plus the transport-produced
 //! `unavailable`, which only the host bridge emits (never this server).
@@ -40,7 +42,8 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::integration::{Coordinator, IntegrationIntent, UserDecision};
+use crate::integration::Coordinator;
+use crate::integration_wire::dispatch;
 
 /// Maximum framed message size, both directions (design integration §2).
 pub const MAX_FRAME_BYTES: usize = 1_048_576;
@@ -83,133 +86,9 @@ pub fn read_frame<R: Read>(r: &mut R) -> io::Result<Option<Value>> {
     Ok(Some(value))
 }
 
-/// Turn one wire request into one wire reply against the coordinator.
-/// Validation failures never mutate: they answer `conflict` with a coarse
-/// detail (freeze §3 knows no generic error status; a rejected request is
-/// a conflict without mutation).
-fn dispatch(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
-    let op = req.get("op").and_then(Value::as_str).unwrap_or("");
-    let tx = req
-        .get("tx")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    let conflict = |detail: &str| -> Value {
-        json!({"v": 1, "op": op, "tx": tx, "status": "conflict", "detail": detail})
-    };
-    if req.get("v").and_then(Value::as_u64) != Some(1) {
-        return conflict("unsupported wire version");
-    }
-    // The reporting extension stamps its manifest version on every request
-    // (0.5.2+). Recording it is presentation state for the Settings browser
-    // row; the shipped 0.5.1 extension sends no such field and stays silent.
-    if let Some(version) = req.get("ext_version").and_then(Value::as_str) {
-        if !version.is_empty() && version.len() <= 64 {
-            coordinator.note_ext_version(caller, version);
-        }
-    }
-    if op == "hello" {
-        return json!({"v": 1, "op": "hello", "status": "ok"});
-    }
-    let bool_field = |name: &str| -> bool {
-        req.get("confirm")
-            .and_then(|c| c.get(name))
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-    };
-    // Prepare's attestation is a top-level boolean, with the confirm
-    // object accepted as the same default-false fallback commit uses.
-    let attested = |name: &str| -> bool {
-        if let Some(value) = req.get(name).and_then(Value::as_bool) {
-            return value;
-        }
-        bool_field(name)
-    };
-    if op == "discovery" {
-        return match coordinator.discovery(caller) {
-            Ok(entries) => {
-                let entries: Vec<Value> = entries
-                    .into_iter()
-                    .map(|entry| {
-                        json!({
-                            "caller": entry.caller,
-                            "tx": entry.tx,
-                            "intent": entry.intent,
-                            "created_at_ms": entry.created_at_ms,
-                            "expires_at_ms": entry.expires_at_ms,
-                            "expired": entry.expired,
-                        })
-                    })
-                    .collect();
-                json!({
-                    "v": 1,
-                    "op": "discovery",
-                    "status": "ok",
-                    "entries": entries,
-                })
-            }
-            Err(_) => conflict("request rejected"),
-        };
-    }
-    let result = match op {
-        "prepare" => {
-            let intent = req
-                .get("intent")
-                .cloned()
-                .and_then(|v| serde_json::from_value::<IntegrationIntent>(v).ok());
-            match intent {
-                Some(intent) => {
-                    coordinator.prepare(caller, &tx, intent, attested("browser_cancelled"))
-                }
-                None => return conflict("invalid intent"),
-            }
-        }
-        "commit" => {
-            let decision = match req.get("decision") {
-                None | Some(Value::Null) => None,
-                Some(value) => match serde_json::from_value::<UserDecision>(value.clone()) {
-                    Ok(decision) => Some(decision),
-                    Err(_) => return conflict("invalid decision"),
-                },
-            };
-            coordinator.commit(caller, &tx, bool_field("browser_cancelled"), decision)
-        }
-        "abort" => coordinator.abort(caller, &tx, bool_field("browser_retains")),
-        "query" => coordinator.query(caller, &tx),
-        "discard" => coordinator.discard(caller, &tx),
-        "retry_materialize" => coordinator.retry_materialize(caller, &tx),
-        _ => return conflict("unknown op"),
-    };
-    match result {
-        Ok(reply) => {
-            let mut out = json!({
-                "v": 1,
-                "op": op,
-                "tx": tx,
-                "status": serde_json::to_value(&reply.status).unwrap_or(Value::Null),
-            });
-            if let Some(state) = &reply.state {
-                out["state"] = serde_json::to_value(state).unwrap_or(Value::Null);
-            }
-            if let Some(task_ref) = &reply.task_ref {
-                out["task_ref"] = json!(task_ref);
-            }
-            if let Some(expires_at) = reply.expires_at_ms {
-                out["expires_at"] = json!(expires_at);
-            }
-            if let Some(detail) = &reply.detail {
-                out["detail"] = json!(detail);
-            }
-            out
-        }
-        // Invalid transaction id or a caller race: reject without mutation
-        // and without leaking internals.
-        Err(_) => conflict("request rejected"),
-    }
-}
-
-/// Constant-time equality for the pairing secret.
-fn secret_eq(a: &str, b: &str) -> bool {
+/// Constant-time equality for the pairing secret. Shared with the
+/// loopback WebSocket transport's token check.
+pub fn secret_eq(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     if a.len() != b.len() {
         return false;

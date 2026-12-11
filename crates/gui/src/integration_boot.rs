@@ -81,9 +81,10 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
             "integration: derived store callers admitted for registered family"
         );
     }
+    let engine_for_rules = engine.clone();
     let coordinator = match Coordinator::open(
         Box::new(FileStore::new(FileStore::journal_path(paths))),
-        Arc::new(EngineAdapter::new(engine)),
+        Arc::new(EngineAdapter::new(engine.clone())),
         Arc::new(SystemClock),
         CoordinatorConfig {
             lease: Duration::from_secs(lease_secs),
@@ -100,12 +101,32 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
             return None;
         }
     };
+    // Capture rules (0.7.0, D5) live in Settings; the coordinator reads
+    // them per offer, and a one-time legacy-exclusion migration writes
+    // back through the engine's settings store.
+    {
+        let source_engine = engine_for_rules.clone();
+        coordinator.set_rules_source(Box::new(move || source_engine.settings().capture));
+        let sink_engine = engine_for_rules;
+        coordinator.set_rules_sink(Box::new(move |rules| {
+            let mut settings = sink_engine.settings();
+            settings.capture = rules.clone();
+            if let Err(e) = sink_engine.update_settings(settings) {
+                tracing::warn!(error = %e, "integration: cannot persist migrated capture rules");
+            }
+        }));
+    }
     let gui_coordinator = coordinator.clone();
     tracing::info!(
         callers = callers.len(),
         lease_secs,
         "integration: coordinator serving the pipe"
     );
+    let rules = gui_coordinator.capture_rules();
+    if let Err(e) = usagi::capture_rules::write_host_settings(&dir, &rules) {
+        tracing::warn!(error = %e, "integration: cannot write capture-host.json");
+    }
+    start_capture_ws(&dir, &rules, &gui_coordinator);
     std::thread::spawn(move || {
         let stop = Arc::new(AtomicBool::new(false));
         match usagi::integration_pipe::pipe_name() {
@@ -121,6 +142,44 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
     Some(gui_coordinator)
 }
 
+/// Serve the loopback WebSocket capture endpoint (0.7.0, D1) next to the
+/// pipe, under the same opt-in conditions plus `capture.ws_enabled`. A
+/// fresh token per start; the bound port goes to `endpoint.json` and to
+/// the v2 `hello` bootstrap. Failure leaves the pipe path working (the
+/// extension runs v2 over native messaging, A9).
+fn start_capture_ws(
+    dir: &std::path::Path,
+    rules: &usagi::capture_rules::CaptureRules,
+    coordinator: &Arc<Coordinator>,
+) {
+    if !rules.ws_enabled {
+        tracing::debug!("integration: capture WebSocket disabled in settings");
+        return;
+    }
+    let token = generate_pairing_secret();
+    let server = match usagi::capture_ws::WsServer::bind(
+        coordinator.clone(),
+        usagi::capture_ws::DEFAULT_PORT,
+        token.clone(),
+    ) {
+        Ok(server) => server,
+        Err(e) => {
+            tracing::warn!(error = %e, "integration: capture WebSocket could not bind");
+            return;
+        }
+    };
+    let port = server.port();
+    if let Err(e) = usagi::capture_ws::write_endpoint(dir, port, 1) {
+        tracing::warn!(error = %e, "integration: cannot write endpoint.json");
+    }
+    coordinator.set_ws_bootstrap(port, token);
+    tracing::info!(port, "integration: capture WebSocket serving on 127.0.0.1");
+    std::thread::spawn(move || {
+        if let Err(e) = server.serve(Arc::new(AtomicBool::new(false))) {
+            tracing::error!(error = %e, "integration: capture WebSocket stopped");
+        }
+    });
+}
 
 /// REGHEAL Fix 2 boot re-assert, one pass per registered family.
 /// The target path is derived from the same scope discovery the

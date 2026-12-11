@@ -14,10 +14,11 @@ attaches the extension as standalone zips
 `udm-extension-firefox-<version>.zip`). There is no store listing yet, so
 the extension is still loaded manually, as described below: Chrome loads
 its folder (Load unpacked); Firefox loads the bundled zip file, because
-Firefox installs a file, not a folder. The extension passes a GET URL and
-hints, not cookies or a browser login session. Some signed-in or
-session-dependent downloads therefore cannot work in UDM. It does not grab
-media. Media grabbing is not part of 0.5.0 (planned for 0.6.0).
+Firefox installs a file, not a folder. The extension passes the request context needed to reissue the download:
+URL, redirect chain, Referer, User-Agent, permitted request headers and
+cookies when context sending is on. POST bodies up to 256 KiB are replayed
+once with no automatic retry; larger or undecodable bodies stay in the
+browser. It does not grab media.
 
 ## Before you start
 
@@ -64,7 +65,7 @@ manual equivalent, using the host from the installed or portable folder.
    Or, for the Firefox manifest's fixed ID:
 
    ```powershell
-   .\UDM-host.exe --register firefox udm-handoff@cino.pw
+   .\UDM-host.exe --register firefox udm-integration@cino.pw
    ```
 
    Replace `<extension-id>` with the Options value. Registering both
@@ -218,7 +219,7 @@ the data root. These records can be sensitive. See [Privacy](../docs/PRIVACY.md)
 
 | File | Responsibility |
 |---|---|
-| `manifest.json`, `manifest.firefox.json` | Browser manifests; Firefox ID `udm-handoff@cino.pw`. |
+| `manifest.json`, `manifest.firefox.json` | Browser manifests; Firefox ID `udm-integration@cino.pw`. |
 | `integration.js` | Eligibility, intent, wire client and ownership flow without browser APIs. |
 | `background.js` | Download interception, Native Messaging and browser-local state. |
 | `popup.*`, `options.*`, `strings.js` | Capture controls, recent outcomes, exclusions, registration command and EN/VI strings. |

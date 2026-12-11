@@ -200,6 +200,9 @@ pub struct Settings {
     /// The one-time first-run browser hint in Settings was dismissed.
     /// False shows the hint; dismissing it persists true here.
     pub browser_hint_dismissed: bool,
+    /// Browser capture rules and switches (0.7.0, design D5). Absent from
+    /// 0.6.x settings JSON, which loads the defaults.
+    pub capture: crate::capture_rules::CaptureRules,
 
     // --- window lifecycle (G3) ---------------------------------------------
     /// Closing the window hides it to the tray instead of exiting
@@ -260,6 +263,7 @@ impl Default for Settings {
             remember_dir_by_category: BTreeMap::new(),
             chrome_extension_id: String::new(),
             browser_hint_dismissed: false,
+            capture: crate::capture_rules::CaptureRules::default(),
             close_to_tray: true,
             minimize_to_tray: false,
             start_minimized: false,

@@ -2,6 +2,39 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.7.0 (đang phát triển)
+
+- Lượt tải cần đăng nhập nay tải được trong UDM: tiện ích trình
+  duyệt chuyển cookie, header và User-Agent của yêu cầu sang UDM
+  (bật sẵn, có công tắc để tắt). UDM giữ chúng trong bộ nhớ cho đến
+  khi bạn nhận lượt tải, sau đó niêm phong bằng Windows DPAPI theo
+  tài khoản của bạn cho đến khi tải xong. Xem
+  [PRIVACY](docs/PRIVACY.md).
+- Tiện ích nay hỏi UDM trước khi đụng vào lượt tải của trình duyệt.
+  Chỉ khi UDM nhận tệp thì bản tải của trình duyệt mới bị hủy; nếu
+  không, trình duyệt giữ nguyên lượt tải.
+- UDM chọn lượt tải cần nhận theo một bộ quy tắc bắt tải duy nhất
+  (loại tệp, kiểu MIME, dung lượng tối thiểu, trang loại trừ và
+  trang được nhận). Danh sách loại trừ lưu ở tiện ích cũ được gộp
+  vào một lần.
+- Kết nối cục bộ nhanh hơn: tiện ích nói chuyện với UDM qua
+  WebSocket trên 127.0.0.1 khi có thể, và quay về native host khi
+  không được.
+- Khi trình duyệt chuyển lượt tải mà UDM chưa chạy, native host có
+  thể mở UDM thu nhỏ xuống khay hệ thống.
+- Settings nay có các công tắc áp dụng ngay để bắt lượt tải trong
+  trình duyệt, gửi cookie/header đăng nhập, và cho phép trình duyệt khởi
+  động UDM. Trang Options của Chromium có thể xin quyền truy cập website
+  dùng cho context của request.
+- Lượt tải bằng form hoặc request POST nhỏ (tối đa 256 KiB) có thể được
+  replay một lần trong UDM mà không thăm dò hay tự động thử lại. Body POST
+  lớn hơn hoặc không giải mã được vẫn ở trong trình duyệt.
+- Tiện ích cũ và bản UDM cũ vẫn làm việc được với nhau theo luồng
+  của 0.6.
+- Lượt tải bằng form POST nay được chuyển sang UDM đúng method POST ngay
+  cả khi tiện ích phải khởi động UDM trước; nếu UDM không trả lời, trình
+  duyệt giữ nguyên lượt tải thay vì làm mất tệp.
+
 ## 0.6.3
 
 - Lượt tải không còn gửi địa chỉ trang giới thiệu (Referer) sang một

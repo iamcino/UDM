@@ -123,4 +123,19 @@ test("every file in ext_files exists in the extension tree", () => {
   }
 });
 
+test("Chromium options expose the optional host-permission request flow", () => {
+  const chromium = JSON.parse(read(path.join(extDir, "manifest.json")));
+  assert.deepStrictEqual(chromium.optional_host_permissions, ["<all_urls>"]);
+  assert.ok(!Object.prototype.hasOwnProperty.call(chromium, "host_permissions"));
+  const html = read(path.join(extDir, "options.html"));
+  const js = read(path.join(extDir, "options.js"));
+  const strings = read(path.join(extDir, "strings.js"));
+  assert.ok(html.includes('id="grantHostPermission"'));
+  assert.ok(js.includes('api.permissions.request(HOST_PERMISSION)'));
+  assert.ok(js.includes('api.permissions.contains(HOST_PERMISSION)'));
+  for (const key of ["hostPermission", "hostPermissionHint", "grantHostPermission", "hostPermissionGranted", "hostPermissionDenied"]) {
+    assert.ok(strings.includes(`${key}:`), `missing EN/VI string ${key}`);
+  }
+});
+
 console.log(`\n${passed} tests passed`);

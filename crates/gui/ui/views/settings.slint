@@ -305,6 +305,11 @@ export component SettingsView inherits Rectangle {
     in property <string> gecko-members;
     in property <string> gecko-notice;
     in property <bool> browser-hint-visible;
+    // 0.7.0 capture switches (D7.3): immediate like the browser toggles.
+    in-out property <bool> capture-enabled;
+    in-out property <bool> capture-send-context;
+    in-out property <bool> capture-auto-start;
+    callback capture-toggled(string, bool);
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
     callback firefox-update-clicked;
@@ -712,6 +717,28 @@ export component SettingsView inherits Rectangle {
                             compact: true;
                             clicked => { root.guide-open = 3; }
                         }
+                    }
+                    CheckBox {
+                        text: I18n.tr("Capture downloads in the browser");
+                        checked <=> root.capture-enabled;
+                        toggled => { root.capture-toggled("capture", root.capture-enabled); }
+                    }
+                    CheckBox {
+                        text: I18n.tr("Send cookies and sign-in headers to UDM");
+                        checked <=> root.capture-send-context;
+                        toggled => { root.capture-toggled("send-context", root.capture-send-context); }
+                    }
+                    CheckBox {
+                        text: I18n.tr("Let the browser start UDM minimized");
+                        checked <=> root.capture-auto-start;
+                        toggled => { root.capture-toggled("auto-start", root.capture-auto-start); }
+                    }
+                    Text {
+                        width: min(root.width - 48px, 580px);
+                        text: I18n.tr("Capture applies immediately. Context sending lets UDM replay the browser request on sites that require sign-in; cookies are kept only in memory before handoff and encrypted at rest after it. Browser start is limited to one minimized start every 30 seconds.");
+                        color: UdmState.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
                     }
                     if root.browser-hint-visible: HorizontalLayout {
                         spacing: 10px;

@@ -108,7 +108,11 @@ pub fn transition_gate(status: IntegrationStatus) -> TransitionGate {
         | IntegrationStatus::Aborted
         | IntegrationStatus::RecoveryRequired
         | IntegrationStatus::NotFound
-        | IntegrationStatus::Conflict => TransitionGate::AlreadyHandled,
+        | IntegrationStatus::Conflict
+        // Wire v2 reply-only statuses: a returned record was handed back
+        // to the browser; an offer is never shown in the dialog.
+        | IntegrationStatus::Returned
+        | IntegrationStatus::Offered => TransitionGate::AlreadyHandled,
     }
 }
 
@@ -862,6 +866,7 @@ struct OpenRow {
     browser_size: Option<u64>,
     expires_at_ms: Option<i64>,
     locked: bool,
+    context_lost: bool,
 }
 
 struct ProbeDone {
@@ -971,6 +976,14 @@ pub fn note_discovery(g: &Gui, entries: &[DiscoveryEntry], failed: &BTreeSet<Str
 pub fn tick(g: &Rc<Gui>) {
     if g.integration.borrow().is_none() {
         return;
+    }
+    // `sent.html` can ask UDM to present itself once the handoff is
+    // committed. The coordinator carries only the transaction key; the GUI
+    // owns the actual native presentation.
+    if let Some(coordinator) = g.integration.borrow().clone() {
+        if !coordinator.take_show_requests().is_empty() {
+            crate::state::show_main_window(g);
+        }
     }
     if g.integration_ui.borrow().close_quietly {
         g.integration_ui.borrow_mut().close_quietly = false;
@@ -1116,6 +1129,10 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_dismiss(move || {
         let _ = request_close(&gui);
     });
+    let gui = Rc::clone(g);
+    created.on_browser_return(move || {
+        return_to_browser(&gui);
+    });
     crate::wire_frameless_chrome_ops!(created);
     g.integration_ui.borrow_mut().window = Some(Rc::new(created));
 }
@@ -1147,6 +1164,11 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         .map(|intent| intent.url.clone())
         .unwrap_or_default();
     let browser_size = entry.intent.as_ref().and_then(|intent| intent.size_hint);
+    let context_lost = entry.context_expected
+        && g.integration
+            .borrow()
+            .as_ref()
+            .is_some_and(|coordinator| !coordinator.context_held(&entry.caller, &entry.tx));
     {
         let mut ui = g.integration_ui.borrow_mut();
         adopt_rules(&settings, &mut ui);
@@ -1178,6 +1200,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
             browser_size,
             expires_at_ms: entry.expires_at_ms,
             locked: false,
+            context_lost,
         });
     }
     paint(g);
@@ -1228,11 +1251,23 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         }
         FirstShow::NotNow => {}
     }
+    if !dialog_may_probe(entry.intent.as_ref()) {
+        // A21: a POST download's body is replayed once, by the engine.
+        // Probing it with a GET would hit a POST-only endpoint (404) and
+        // re-run a non-idempotent request; the browser hints stand.
+        g.integration_ui.borrow_mut().probed = ProbeState::Done(None);
+        return;
+    }
     let referrer = entry
         .intent
         .as_ref()
         .and_then(|intent| intent.referrer.as_deref());
     start_probe(g, &url, referrer, &entry.caller, &entry.tx);
+}
+
+/// The handoff dialog probes with a GET, so only a GET intent is probed.
+pub fn dialog_may_probe(intent: Option<&IntegrationIntent>) -> bool {
+    intent.is_none_or(|intent| intent.method.eq_ignore_ascii_case("GET"))
 }
 
 fn integration_native_settled(window: &crate::IntegrationWindow) -> bool {
@@ -1622,12 +1657,13 @@ fn paint(g: &Gui) {
     let now = util::now_millis();
     let snap = {
         let mut ui = g.integration_ui.borrow_mut();
-        let Some((url, browser_size, expires_at_ms, locked_row)) = ui.open.as_ref().map(|open| {
+        let Some((url, browser_size, expires_at_ms, locked_row, context_lost)) = ui.open.as_ref().map(|open| {
             (
                 open.url.clone(),
                 open.browser_size,
                 open.expires_at_ms,
                 open.locked,
+                open.context_lost,
             )
         }) else {
             return;
@@ -1695,6 +1731,7 @@ fn paint(g: &Gui) {
             error: ui.error.clone(),
             status: ui.status.clone(),
             expired: locked,
+            context_lost,
             size_state: size_state_now,
             countdown_low: countdown_low(now, expires_at_ms),
             category_inferred: ui.draft.category_inferred(),
@@ -1743,6 +1780,7 @@ fn paint(g: &Gui) {
     window.set_error_text(SharedString::from(snap.error.as_str()));
     window.set_status_text(SharedString::from(snap.status.as_str()));
     window.set_expired(snap.expired);
+    window.set_context_lost(snap.context_lost);
     window.set_empty_category_folder(snap.empty_category_folder);
     {
         let mut ui = g.integration_ui.borrow_mut();
@@ -1785,6 +1823,7 @@ struct Paint {
     error: String,
     status: String,
     expired: bool,
+    context_lost: bool,
     size_state: i32,
     countdown_low: bool,
     category_inferred: bool,
@@ -2027,6 +2066,72 @@ fn submit(g: &Rc<Gui>) {
             .as_deref()
             .unwrap_or("the integration was not saved"),
     );
+}
+
+/// A26: hand the prepared transaction back to the browser. This path uses
+/// the wire's reply-only `returned` outcome and never calls `discard`; a
+/// user Discard must never re-issue a browser download (A27).
+fn return_to_browser(g: &Rc<Gui>) {
+    if g.integration_ui.borrow().closing {
+        return;
+    }
+    let Some((caller, tx, locked, expires)) = ({
+        let ui = g.integration_ui.borrow();
+        ui.open.as_ref().map(|open| {
+            (
+                open.caller.clone(),
+                open.tx.clone(),
+                open.locked,
+                open.expires_at_ms,
+            )
+        })
+    }) else {
+        return;
+    };
+    if locked || submit_locked(util::now_millis(), expires) {
+        abandon(g);
+        return;
+    }
+    let Some(coordinator) = g.integration.borrow().clone() else {
+        set_error(g, "integration is not running");
+        return;
+    };
+    let reply = match coordinator.query(&caller, &tx) {
+        Ok(reply) => reply,
+        Err(error) => {
+            set_error(g, &error.to_string());
+            return;
+        }
+    };
+    match transition_gate(reply.status) {
+        TransitionGate::Proceed => {}
+        TransitionGate::LockExpired | TransitionGate::AlreadyHandled => {
+            abandon(g);
+            return;
+        }
+    }
+    match coordinator.return_to_browser(&caller, &tx) {
+        Ok(reply)
+            if reply.status == IntegrationStatus::Returned
+                || reply.status == IntegrationStatus::Expired =>
+        {
+            abandon(g);
+        }
+        Ok(reply)
+            if transition_gate(reply.status) == TransitionGate::AlreadyHandled
+                || transition_gate(reply.status) == TransitionGate::LockExpired =>
+        {
+            abandon(g);
+        }
+        Ok(reply) => set_error(
+            g,
+            reply
+                .detail
+                .as_deref()
+                .unwrap_or("the integration was not returned to the browser"),
+        ),
+        Err(error) => set_error(g, &error.to_string()),
+    }
 }
 
 fn request_close(g: &Rc<Gui>) -> bool {
@@ -2322,6 +2427,7 @@ mod tests {
             browser_download_id: "dl-1".into(),
             dest_dir: None,
             referrer: None,
+            body_sha256: None,
         }
     }
 
@@ -2333,6 +2439,7 @@ mod tests {
             created_at_ms: at,
             expires_at_ms: Some(at + 600_000),
             expired,
+            context_expected: false,
         }
     }
 
@@ -2363,6 +2470,18 @@ mod tests {
                 self.visible = false;
             }
         }
+    }
+
+    #[test]
+    fn post_intent_is_never_probed_with_get() {
+        let get = intent("https://example.com/file.bin", None, None);
+        assert!(dialog_may_probe(Some(&get)));
+        assert!(dialog_may_probe(None));
+        let mut post = intent("https://example.com/post", Some("post.bin"), Some(2058));
+        post.method = "POST".into();
+        assert!(!dialog_may_probe(Some(&post)));
+        // The skipped probe settles as Done(None): the browser size stands.
+        assert_eq!(size_state(Some(2058), ProbeState::Done(None)), 1);
     }
 
     #[test]
@@ -3112,6 +3231,7 @@ mod tests {
             },
             decision: None,
             materialize_error: None,
+            context_expected: false,
         }
     }
 
@@ -3201,6 +3321,14 @@ mod tests {
                 "http://127.0.0.1:1/movie.mp4",
                 4_000_011,
             ),
+            stored_record(
+                "movie-discard",
+                IntegrationState::Prepared,
+                now - 9_000,
+                now + 600_000,
+                "http://127.0.0.1:1/movie-2.mp4",
+                4_000_012,
+            ),
         ];
         assert_eq!(
             records[0].fingerprint, records[2].fingerprint,
@@ -3250,10 +3378,22 @@ mod tests {
             IntegrationStatus::Committed
         );
         assert_eq!(open_tx(&g).as_deref(), Some("movie-live"));
-        assert!(request_close(&g));
+        return_to_browser(&g);
         assert_eq!(
             coordinator.query(CALLER, "movie-live").unwrap().status,
-            IntegrationStatus::Discarded
+            IntegrationStatus::Returned,
+            "the browser-return action uses the reply-only returned outcome"
+        );
+        assert_eq!(
+            open_tx(&g).as_deref(),
+            Some("movie-discard"),
+            "return closes only its own row and presents the next decision"
+        );
+        assert!(request_close(&g));
+        assert_eq!(
+            coordinator.query(CALLER, "movie-discard").unwrap().status,
+            IntegrationStatus::Discarded,
+            "Cancel/Discard remains distinct and never becomes returned"
         );
         let _ = std::fs::remove_dir_all(root);
     }

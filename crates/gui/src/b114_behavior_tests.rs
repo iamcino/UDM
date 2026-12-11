@@ -22,6 +22,7 @@ struct Fixture {
     copy: Rc<Cell<u32>>,
     download: Rc<Cell<u32>>,
     dismiss: Rc<Cell<u32>>,
+    browser_return: Rc<Cell<u32>>,
     browse: Rc<Cell<u32>>,
     new_category: Rc<Cell<u32>>,
     dir_edited: Rc<Cell<u32>>,
@@ -54,6 +55,7 @@ fn build() -> Fixture {
         copy: Rc::new(Cell::new(0)),
         download: Rc::new(Cell::new(0)),
         dismiss: Rc::new(Cell::new(0)),
+        browser_return: Rc::new(Cell::new(0)),
         browse: Rc::new(Cell::new(0)),
         new_category: Rc::new(Cell::new(0)),
         dir_edited: Rc::new(Cell::new(0)),
@@ -69,6 +71,8 @@ fn build() -> Fixture {
     f.ui.on_download(move || c.set(c.get() + 1));
     let c = f.dismiss.clone();
     f.ui.on_dismiss(move || c.set(c.get() + 1));
+    let c = f.browser_return.clone();
+    f.ui.on_browser_return(move || c.set(c.get() + 1));
     let c = f.browse.clone();
     f.ui.on_browse(move || c.set(c.get() + 1));
     let c = f.new_category.clone();
@@ -137,7 +141,7 @@ fn focus_body(ui: &IntegrationWindow) {
 /// Tab from the body to the stop numbered `n` (b113's DLG1 walk):
 /// 1 Copy URL, 2 file name, 3 path field, 4 recents chevron,
 /// 5 Browse, 6 category ComboBox, 7 "+", 8 remember CheckBox,
-/// 9 Cancel, 10 Download.
+/// 9 browser-return, 10 Cancel, 11 Download.
 fn tab_to(ui: &IntegrationWindow, n: usize) {
     for _ in 0..n {
         tab(ui);
@@ -239,10 +243,21 @@ fn remember_opens_unchecked_and_survives_category_switch() {
 }
 
 #[test]
-fn cancel_button_activation_dismisses() {
+fn browser_return_activation_is_distinct_from_dismiss_and_download() {
     let f = build();
     focus_body(&f.ui);
     tab_to(&f.ui, 9);
+    space(&f.ui);
+    assert_eq!(f.browser_return.get(), 1, "the browser-return button must fire browser-return");
+    assert_eq!(f.dismiss.get(), 0, "browser-return is not Discard");
+    assert_eq!(f.download.get(), 0, "browser-return is not the primary download action");
+}
+
+#[test]
+fn cancel_button_activation_dismisses() {
+    let f = build();
+    focus_body(&f.ui);
+    tab_to(&f.ui, 10);
     space(&f.ui);
     assert_eq!(f.dismiss.get(), 1, "the Cancel button must fire dismiss");
     assert_eq!(f.download.get(), 0);
@@ -256,7 +271,7 @@ fn empty_category_folder_keeps_download_enabled() {
     f.ui.set_empty_category_folder(true);
     slint::platform::update_timers_and_animations();
     focus_body(&f.ui);
-    tab_to(&f.ui, 10);
+    tab_to(&f.ui, 11);
     space(&f.ui);
     assert_eq!(f.download.get(), 1, "Download must stay enabled");
 }

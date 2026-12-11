@@ -436,7 +436,17 @@ impl Store {
         {
             let mut tasks = txn.open_table(TASKS).map_err(map_table)?;
             for record in records {
-                let json = serde_json::to_vec(record)?;
+                // A completed task no longer needs its captured browser
+                // context: the sealed blob is not written (D4.5, A29).
+                let json = if record.state == crate::TaskState::Completed
+                    && record.context_sealed.is_some()
+                {
+                    let mut wiped = record.clone();
+                    wiped.context_sealed = None;
+                    serde_json::to_vec(&wiped)?
+                } else {
+                    serde_json::to_vec(record)?
+                };
                 tasks.insert(record.id, &json[..]).map_err(map_table)?;
             }
         }

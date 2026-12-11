@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sent to UDM</title>
+  <link rel="stylesheet" href="sent.css">
+</head>
+<body>
+  <main class="card" aria-labelledby="title">
+    <p class="eyebrow">Universal Download Manager</p>
+    <h1 id="title" tabindex="-1">Sent to UDM</h1>
+    <div id="status" class="status waiting" role="status" aria-live="polite">Waiting for your choice in UDM</div>
+    <dl class="facts">
+      <div><dt id="fileLabel">File</dt><dd id="filename">Unnamed download</dd></div>
+      <div><dt id="sourceLabel">Source</dt><dd id="host">—</dd></div>
+    </dl>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button id="show" class="primary" type="button" hidden>Show in UDM</button>
+      <button id="returnBrowser" type="button">Download in browser instead</button>
+    </div>
+  </main>
+  <script src="strings.js"></script>
+  <script src="sent.js"></script>
+</body>
+</html>
