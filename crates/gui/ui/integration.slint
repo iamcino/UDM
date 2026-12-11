@@ -70,6 +70,7 @@ component DialogPathPicker inherits VerticalLayout {
                 edited(value) => { root.path-edited(value); }
                 accepted(value) => { root.accepted(); }
             }
+            Tooltip { text: @markdown("\{root.path}"); }
         }
         if root.recents.length > 0: ActionButton {
             icon-only: true;
