@@ -1511,6 +1511,128 @@ pub fn write_host_manifest(
 }
 
 
+
+/// REGHEAL (0.6.3): canonicalize one recorded caller to its family
+/// token (`chrome:` -> `chromium:`, `firefox:` -> `gecko:`); anything
+/// else passes through unchanged. Mirrors the host write side.
+pub fn canonical_caller(caller: &str) -> String {
+    if let Some(id) = caller.strip_prefix("chrome:") {
+        format!("chromium:{id}")
+    } else if let Some(id) = caller.strip_prefix("firefox:") {
+        format!("gecko:{id}")
+    } else {
+        caller.to_string()
+    }
+}
+
+/// REGHEAL Fix 3 / amendment A1+A3: derive coordinator admission from
+/// the recorded callers PLUS the published store ids of every family
+/// with a recorded caller. Runtime derivation only: `callers.json`
+/// stays byte-identical on disk (A3 pick at CP0). Returns
+/// `(admitted, added)` where `added` names the derived store callers
+/// not present in the recorded list (amendment A4 log line). A family
+/// with no recorded caller admits nothing; an unrelated extension id
+/// is never derived.
+pub fn derive_allowed_callers(recorded: &[String]) -> (Vec<String>, Vec<String>) {
+    let mut admitted: Vec<String> = Vec::new();
+    for caller in recorded {
+        let caller = canonical_caller(caller);
+        if !admitted.contains(&caller) {
+            admitted.push(caller);
+        }
+    }
+    let mut added: Vec<String> = Vec::new();
+    if admitted.iter().any(|c| c.starts_with("chromium:")) {
+        for store_id in CHROMIUM_STORE_EXTENSION_IDS {
+            let caller = format!("chromium:{store_id}");
+            if !admitted.contains(&caller) {
+                admitted.push(caller.clone());
+                added.push(caller);
+            }
+        }
+    }
+    (admitted, added)
+}
+
+/// REGHEAL Fix 1: the one manifest path a registration scope points
+/// its registry entries at. Machine scope: the install directory
+/// (`<install>/integration/host-manifest-<family>.json`, written by
+/// the elevated machine operation). User/portable scope: the per-user
+/// data directory. One scope, one manifest path, derived from the
+/// same scope discovery the registry write uses.
+pub fn scope_manifest_path(
+    machine_scope: bool,
+    install_dir: &std::path::Path,
+    paths: &crate::Paths,
+    family: &str,
+) -> PathBuf {
+    if machine_scope {
+        install_dir
+            .join(DATA_DIR_NAME)
+            .join(format!("host-manifest-{family}.json"))
+    } else {
+        data_dir(paths).join(format!("host-manifest-{family}.json"))
+    }
+}
+
+/// The expected host manifest for one family: the JSON registration
+/// writes, recomputed from the running install (REGHEAL Fix 2).
+/// Chromium pins `allowed_origins` (registered id plus published
+/// store ids); Gecko pins `allowed_extensions`.
+pub fn expected_host_manifest(
+    family: &str,
+    host_name: &str,
+    exe_path: &std::path::Path,
+    ext_id: &str,
+) -> serde_json::Value {
+    let mut value = serde_json::json!({
+        "name": host_name,
+        "description": "UDM browser integration host",
+        "path": exe_path.to_string_lossy(),
+        "type": "stdio",
+    });
+    if family == "chromium" {
+        value["allowed_origins"] = serde_json::json!(chromium_allowed_origins(ext_id));
+    } else {
+        value["allowed_extensions"] = serde_json::json!([ext_id]);
+    }
+    value
+}
+
+/// Outcome of one boot re-assert (REGHEAL Fix 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ManifestReassert {
+    /// File already carried the expected manifest; not rewritten
+    /// (mtime unchanged).
+    Unchanged,
+    /// File was missing, unreadable, or stale; rewritten.
+    Rewritten,
+}
+
+/// REGHEAL Fix 2: compare the manifest at `path` (the registry-pointed
+/// path for the active scope) with `expected`; rewrite it on any
+/// mismatch so an upgrade self-heals existing registrations. The
+/// caller logs one line when this returns `Rewritten`.
+pub fn reassert_manifest_at(
+    path: &std::path::Path,
+    expected: &serde_json::Value,
+) -> Result<ManifestReassert> {
+    if let Ok(text) = std::fs::read_to_string(path) {
+        if let Ok(current) = serde_json::from_str::<serde_json::Value>(&text) {
+            if current == *expected {
+                return Ok(ManifestReassert::Unchanged);
+            }
+        }
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
+    }
+    let out = serde_json::to_string_pretty(expected)
+        .map_err(|e| Error::Other(format!("integration: manifest encode failed: {e}")))?;
+    std::fs::write(path, out).map_err(|e| Error::io(path.to_path_buf(), e))?;
+    Ok(ManifestReassert::Rewritten)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1592,6 +1714,211 @@ mod tests {
         let (paths, root) = temp_paths("fresh");
         std::fs::create_dir_all(&root).unwrap();
         assert_eq!(data_dir(&paths), root.join(DATA_DIR_NAME));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // REGHEAL (0.6.3) acceptance tests. Amendment A1 admission cases,
+    // Fix 4 manifest negative cases, A2 two-gate behavior in one test.
+
+    const EDGE_STORE_CALLER: &str = "chromium:icddgiofbkoggmmpbjobhhlgkklhdneh";
+    const CHROME_STORE_CALLER: &str = "chromium:alcngbbggbcbjkbhlmampinlcioihcmm";
+    const SIDELOAD: &str = "chromium:sideloadid";
+    const GECKO: &str = "gecko:udm-integration@cino.pw";
+
+    #[test]
+    fn regheal_a1_store_callers_admitted_from_recorded_family() {
+        let recorded = vec![SIDELOAD.to_string(), GECKO.to_string()];
+        let (admitted, added) = derive_allowed_callers(&recorded);
+        assert!(admitted.iter().any(|c| c == EDGE_STORE_CALLER));
+        assert!(admitted.iter().any(|c| c == CHROME_STORE_CALLER));
+        assert!(admitted.iter().any(|c| c == SIDELOAD));
+        assert_eq!(added, vec![CHROME_STORE_CALLER, EDGE_STORE_CALLER]);
+    }
+
+    #[test]
+    fn regheal_a1_unrelated_chromium_id_refused() {
+        let recorded = vec![SIDELOAD.to_string(), GECKO.to_string()];
+        let (admitted, _) = derive_allowed_callers(&recorded);
+        assert!(!admitted.iter().any(|c| c == "chromium:zzzzunrelatedzzzz"));
+    }
+
+    #[test]
+    fn regheal_a1_gecko_only_admits_no_chromium_store_id() {
+        let (admitted, added) = derive_allowed_callers(&[GECKO.to_string()]);
+        assert_eq!(admitted, vec![GECKO]);
+        assert!(added.is_empty());
+    }
+
+    #[test]
+    fn regheal_a1_empty_recorded_admits_nothing() {
+        let (admitted, added) = derive_allowed_callers(&[]);
+        assert!(admitted.is_empty());
+        assert!(added.is_empty());
+    }
+
+    fn regheal_expected(ext_id: &str) -> serde_json::Value {
+        expected_host_manifest(
+            "chromium",
+            "pw.cino.udm.integration.chrome",
+            std::path::Path::new(r"C:\Soft\UDM\UDM-host.exe"),
+            ext_id,
+        )
+    }
+
+    fn write_stale_manifest(path: &std::path::Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            path,
+            serde_json::json!({
+                "name": "pw.cino.udm.integration.chrome",
+                "description": "UDM browser integration host",
+                "path": r"C:\Soft\UDM\UDM-host.exe",
+                "type": "stdio",
+                "allowed_origins": ["chrome-extension://sideloadid/"]
+            })
+            .to_string(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn regheal_fix4_stale_install_dir_manifest_rewritten_full_origins() {
+        let (paths, root) = temp_paths("regheal-stale");
+        let install = root.join("install");
+        let manifest = scope_manifest_path(true, &install, &paths, "chromium");
+        assert_eq!(
+            manifest,
+            install.join("integration").join("host-manifest-chromium.json")
+        );
+        write_stale_manifest(&manifest);
+        let outcome = reassert_manifest_at(&manifest, &regheal_expected("sideloadid")).unwrap();
+        assert_eq!(outcome, ManifestReassert::Rewritten);
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        assert!(text.contains("chrome-extension://icddgiofbkoggmmpbjobhhlgkklhdneh/"));
+        assert!(text.contains("chrome-extension://alcngbbggbcbjkbhlmampinlcioihcmm/"));
+        assert!(text.contains("chrome-extension://sideloadid/"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn regheal_fix4_registry_pointed_install_dir_is_the_corrected_file() {
+        // Per-user manifest already correct, registry (machine scope)
+        // pointing at the install dir: the install-dir file is the one
+        // corrected, the per-user file is left alone.
+        let (paths, root) = temp_paths("regheal-scope");
+        let install = root.join("install");
+        let pointed = scope_manifest_path(true, &install, &paths, "chromium");
+        let per_user = scope_manifest_path(false, &install, &paths, "chromium");
+        write_stale_manifest(&pointed);
+        std::fs::create_dir_all(per_user.parent().unwrap()).unwrap();
+        std::fs::write(
+            &per_user,
+            serde_json::to_string_pretty(&regheal_expected("sideloadid")).unwrap(),
+        )
+        .unwrap();
+        let per_user_before = std::fs::read(&per_user).unwrap();
+        let outcome = reassert_manifest_at(&pointed, &regheal_expected("sideloadid")).unwrap();
+        assert_eq!(outcome, ManifestReassert::Rewritten);
+        assert!(std::fs::read_to_string(&pointed)
+            .unwrap()
+            .contains("icddgiofbkoggmmpbjobhhlgkklhdneh"));
+        assert_eq!(std::fs::read(&per_user).unwrap(), per_user_before);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn regheal_fix4_correct_manifest_not_rewritten_mtime_unchanged() {
+        let (paths, root) = temp_paths("regheal-current");
+        let install = root.join("install");
+        let manifest = scope_manifest_path(true, &install, &paths, "chromium");
+        std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+        std::fs::write(
+            &manifest,
+            serde_json::to_string_pretty(&regheal_expected("sideloadid")).unwrap(),
+        )
+        .unwrap();
+        let mtime_before = std::fs::metadata(&manifest).unwrap().modified().unwrap();
+        let outcome = reassert_manifest_at(&manifest, &regheal_expected("sideloadid")).unwrap();
+        assert_eq!(outcome, ManifestReassert::Unchanged);
+        assert_eq!(
+            std::fs::metadata(&manifest).unwrap().modified().unwrap(),
+            mtime_before
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    struct ReghealPort;
+    impl EnginePort for ReghealPort {
+        fn add_integration_task(
+            &self,
+            _intent: &IntegrationIntent,
+            _marker: &str,
+            _decision: Option<&UserDecision>,
+        ) -> Result<u64> {
+            Ok(1)
+        }
+        fn find_integration_task(&self, _tx: &str) -> Result<Option<u64>> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn regheal_a2_two_gate_boot_heals_manifest_and_admits_edge_store() {
+        // Cino's exact field state: machine-scope registry pointing at
+        // a stale install-dir manifest AND stale callers.json
+        // (sideload + gecko only). After integration boot both legs
+        // must hold in this one test (amendment A2).
+        let (paths, root) = temp_paths("regheal-two-gate");
+        let install = root.join("install");
+        let pointed = scope_manifest_path(true, &install, &paths, "chromium");
+        write_stale_manifest(&pointed);
+        let callers_file = data_dir(&paths).join("callers.json");
+        std::fs::create_dir_all(callers_file.parent().unwrap()).unwrap();
+        let callers_bytes = br#"{"schema_version":2,"callers":["chromium:sideloadid","gecko:udm-integration@cino.pw"]}"#;
+        std::fs::write(&callers_file, callers_bytes).unwrap();
+
+        // Boot: manifest re-assert at the registry-pointed path.
+        let recorded = read_callers(&paths);
+        let outcome = reassert_manifest_at(&pointed, &regheal_expected("sideloadid")).unwrap();
+        assert_eq!(outcome, ManifestReassert::Rewritten);
+        // (a) registry-pointed manifest carries the full origin set.
+        let text = std::fs::read_to_string(&pointed).unwrap();
+        assert!(text.contains("chrome-extension://icddgiofbkoggmmpbjobhhlgkklhdneh/"));
+
+        // Boot: runtime-derived admission (A3: file byte-identical).
+        let (admitted, added) = derive_allowed_callers(&recorded);
+        assert_eq!(added, vec![CHROME_STORE_CALLER, EDGE_STORE_CALLER]);
+        assert_eq!(std::fs::read(&callers_file).unwrap(), callers_bytes);
+
+        // (b) simulated pipe admission for the Edge store caller.
+        let coordinator = Coordinator::open(
+            Box::new(MemoryStore::new()),
+            std::sync::Arc::new(ReghealPort),
+            std::sync::Arc::new(SystemClock),
+            CoordinatorConfig {
+                lease: std::time::Duration::from_secs(600),
+                allowed_callers: admitted,
+                require_decision: true,
+            },
+        )
+        .unwrap();
+        let intent = IntegrationIntent {
+            url: "https://example.com/f.zip".to_string(),
+            method: "GET".to_string(),
+            filename_hint: Some("f.zip".to_string()),
+            size_hint: None,
+            browser_download_id: "1".to_string(),
+            dest_dir: None,
+            referrer: None,
+        };
+        let reply = coordinator
+            .prepare(EDGE_STORE_CALLER, "tx-regheal", intent.clone(), false)
+            .expect("Edge store caller admitted after boot derivation");
+        assert_eq!(reply.status, IntegrationStatus::Prepared);
+        // Negative leg: an unrelated id is still refused.
+        assert!(coordinator
+            .prepare("chromium:zzzzunrelatedzzzz", "tx-regheal-2", intent, false)
+            .is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

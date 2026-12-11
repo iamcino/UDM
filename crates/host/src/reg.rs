@@ -487,19 +487,37 @@ fn register(browser: &str, ext_id: &str) -> i32 {
         }
     };
     let exe_str = exe.to_string_lossy().to_string();
-    let dir = usagi::integration::data_dir(&paths);
-    if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("UDM-host: cannot create {}: {e}", dir.display());
-        return 1;
-    }
-    let manifest_path = dir.join(format!("host-manifest-{}.json", spec.family));
-    let manifest = manifest_json_family(&spec, ext_id, &exe_str);
-    let text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
-    if let Err(e) = std::fs::write(&manifest_path, text) {
-        eprintln!("UDM-host: cannot write the manifest: {e}");
-        return 1;
-    }
     let scope = crate::scope::discover(&paths);
+    // REGHEAL Fix 1: one scope, one manifest path. Machine scope
+    // writes only the install-dir manifest the HKLM keys point to
+    // (inside the elevated machine operation); writing a second
+    // per-user copy here is what let the two diverge in the field.
+    // User/portable scope writes the data-dir manifest its HKCU keys
+    // point to.
+    let install_dir = exe.parent().map(std::path::Path::to_path_buf);
+    let manifest_path = match &install_dir {
+        Some(dir) => usagi::integration::scope_manifest_path(
+            scope == InstallScope::Machine,
+            dir,
+            &paths,
+            spec.family,
+        ),
+        None => usagi::integration::data_dir(&paths)
+            .join(format!("host-manifest-{}.json", spec.family)),
+    };
+    if scope != InstallScope::Machine {
+        let dir = usagi::integration::data_dir(&paths);
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            eprintln!("UDM-host: cannot create {}: {e}", dir.display());
+            return 1;
+        }
+        let manifest = manifest_json_family(&spec, ext_id, &exe_str);
+        let text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
+        if let Err(e) = std::fs::write(&manifest_path, text) {
+            eprintln!("UDM-host: cannot write the manifest: {e}");
+            return 1;
+        }
+    }
     let result = if scope == InstallScope::Machine {
         if crate::elevation::is_elevated() {
             machine_operation_result(browser, Some(ext_id))

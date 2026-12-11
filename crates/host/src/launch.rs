@@ -168,28 +168,48 @@ pub fn registered_caller(data_root: &std::path::Path, inv: &BrowserInvocation) -
         _ => &[(inv.browser, inv.browser)],
     };
     let dir = usagi::integration::data_dir_for_root(data_root);
-    let (manifest_path, caller_token) = candidates
-        .iter()
-        .map(|(file, caller)| (dir.join(format!("host-manifest-{file}.json")), *caller))
-        .find(|(p, _)| p.exists())?;
-    let text = std::fs::read_to_string(manifest_path).ok()?;
-    let manifest: Value = serde_json::from_str(&text).ok()?;
     let key = if inv.browser == "chrome" {
         "allowed_origins"
     } else {
         "allowed_extensions"
     };
-    let allowed = manifest[key].as_array()?;
     let claimed = if inv.browser == "chrome" {
         format!("chrome-extension://{}/", inv.extension_id)
     } else {
         inv.extension_id.clone()
     };
-    if allowed.iter().any(|a| a.as_str() == Some(claimed.as_str())) {
-        Some(format!("{}:{}", caller_token, inv.extension_id))
-    } else {
-        None
+    let check = |manifest_path: &std::path::Path, caller_token: &str| -> Option<String> {
+        let text = std::fs::read_to_string(manifest_path).ok()?;
+        let manifest: Value = serde_json::from_str(&text).ok()?;
+        let allowed = manifest[key].as_array()?;
+        if allowed.iter().any(|a| a.as_str() == Some(claimed.as_str())) {
+            Some(format!("{}:{}", caller_token, inv.extension_id))
+        } else {
+            None
+        }
+    };
+    // Per-user data-dir manifests first (user/portable scope, and the
+    // legacy identity copy a pre-REGHEAL machine registration left,
+    // which boot re-assert keeps in sync).
+    if let Some((manifest_path, caller_token)) = candidates
+        .iter()
+        .map(|(file, caller)| (dir.join(format!("host-manifest-{file}.json")), *caller))
+        .find(|(p, _)| p.exists())
+    {
+        if let Some(caller) = check(&manifest_path, caller_token) {
+            return Some(caller);
+        }
     }
+    // REGHEAL Fix 1: machine scope keeps its one manifest in the
+    // install directory, beside this executable - the file the HKLM
+    // keys point to. A store caller the stale per-user copy refused
+    // still validates against the scope-correct file.
+    let exe = std::env::current_exe().ok()?;
+    let install_manifest = exe
+        .parent()?
+        .join(usagi::integration::DATA_DIR_NAME)
+        .join(format!("host-manifest-{}.json", candidates[0].0));
+    check(&install_manifest, candidates[0].1)
 }
 
 #[cfg(test)]
