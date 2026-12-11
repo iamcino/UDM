@@ -265,8 +265,11 @@ class AuthorGuardTests(unittest.TestCase):
             rc, out = run_guard(f"{base}..{head}", td, strict=True)
             self.assertEqual(rc, 0, out)
 
-    def test_strict_web_identity_author_exits_1(self):
-        # The bca3067 shape: web-flow author AND committer.
+    def test_strict_web_squash_identity_exits_0(self):
+        # Cino ruling 2026-12-11: iamcino@yahoo.com is Cino's GitHub
+        # account email; a GitHub squash-merge (author iamcino
+        # <iamcino@yahoo.com>, committer GitHub <noreply@github.com>)
+        # is a legitimate land and passes strict mode.
         with tempfile.TemporaryDirectory() as td:
             git(td, "init", "-q")
             base = commit_file(td, "a.txt", "a\n", "Cino",
@@ -281,9 +284,35 @@ class AuthorGuardTests(unittest.TestCase):
             git(td, "commit", "-q", "-m", "web squash", env_extra=env)
             head = git(td, "rev-parse", "HEAD")
             rc, out = run_guard(f"{base}..{head}", td, strict=True)
+            self.assertEqual(rc, 0, out)
+            rc2, out2 = run_guard(f"{base}..{head}", td)
+            self.assertEqual(rc2, 0, out2)
+
+    def test_bot_author_exits_1(self):
+        # Bot authors stay banned under the two-email ruling.
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            head = commit_file(
+                td, "b.txt", "b\n", "github-actions[bot]",
+                "41898282+github-actions[bot]@users.noreply.github.com",
+                "bot commit")
+            rc, out = run_guard(f"{base}..{head}", td)
             self.assertEqual(rc, 1, out)
             self.assertIn(head, out)
 
+    def test_third_email_exits_1(self):
+        # Cino's name with a third email is not an owner identity.
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            head = commit_file(td, "b.txt", "b\n", "Cino",
+                               "agent@example.com", "third email")
+            rc, out = run_guard(f"{base}..{head}", td)
+            self.assertEqual(rc, 1, out)
+            self.assertIn(head, out)
 
 if __name__ == "__main__":
     unittest.main()
