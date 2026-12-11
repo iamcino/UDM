@@ -84,7 +84,7 @@ in [Operations](OPERATIONS.md#removing-udm).
 `udm-gui` pins `slint` and `slint-build` to **1.19.1**. `crates/gui/build.rs`
 always compiles `crates/gui/ui/app.slint` with the Fluent style, embedded
 resources and the cino-ui import mapping (`cino_ui::library_paths()` from
-the pinned crates.io package, =0.4.4), and writes the generated
+the pinned crates.io package, =0.4.5), and writes the generated
 Rust into the build's `OUT_DIR`; `slint::include_modules!` reads it from
 there. There is no checked-in generated file and no regeneration step:
 editing any .slint source is enough, the next build derives fresh output

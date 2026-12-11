@@ -14,7 +14,7 @@ path = "src/main.rs"
 # W4 (O-2): the kit is consumed from crates.io at an exact pin, never
 # vendored. `windows` carries the native frame (bind_frame); the renderer
 # stays the software renderer declared on `slint` below.
-cino-ui = { version = "=0.4.4", features = ["windows"] }
+cino-ui = { version = "=0.4.5", features = ["windows"] }
 # HWND extraction for the Unit 1/3 DWM helpers (win32_theme::hwnd_of);
 # already in Cargo.lock at 0.6 via winit.
 raw-window-handle = "0.6"
@@ -68,7 +68,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # separate feature on the `slint` crate itself).
 slint-build = { version = "=1.19.1" }
 # Build scripts only need cino_ui::library_paths() (@cino-ui mapping).
-cino-ui = { version = "=0.4.4", default-features = false }
+cino-ui = { version = "=0.4.5", default-features = false }
 embed-resource = "3.0.12"
 
 [features]

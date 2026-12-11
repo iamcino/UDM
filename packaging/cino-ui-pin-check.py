@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 repo = Path(__file__).resolve().parent.parent
-EXPECTED_VERSION = "0.4.4"
-EXPECTED_CHECKSUM = "b5414470b2af794cb5c74020d9e7c4b94cfb05f159a1a77f1c0b206d4768d5cc"
+EXPECTED_VERSION = "0.4.5"
+EXPECTED_CHECKSUM = "05c06e5f854892b6e76272b657a85912d798efe20729e207408ae0e74b4dbec9"
 
 failures = []
 
