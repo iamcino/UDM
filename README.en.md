@@ -40,7 +40,7 @@ Universal Download Manager (UDM) is an open-source download manager built with R
 
 ### 2. Browser extension
 
-Store submissions are in flight alongside 0.6.2. Once live, install directly from your browser's store; until listings are published, use the sideload fallback from the release assets:
+Store listings are not published yet, and store submission is a separate manual step rather than part of an app release. Once live, install directly from your browser's store; until listings are published, use the sideload fallback from the release assets:
 
 - **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): install from the Chrome Web Store once listed, or extract `udm-extension-chrome-<version>.zip` (or use `extension\chrome`), open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
 - **Edge Add-ons** (Microsoft Edge): install from Edge Add-ons once listed, or use the same **Load unpacked** flow on `edge://extensions`.
