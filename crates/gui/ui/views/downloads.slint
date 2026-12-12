@@ -38,6 +38,8 @@ component ToolbarField inherits Rectangle {
         text <=> root.text;
         color: Theme.label;
         font-size: 12px;
+        accessible-role: text-input;
+        accessible-label: root.placeholder;
         accepted => { root.submit(); }
     }
     // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
@@ -1078,7 +1080,7 @@ export component DownloadsView inherits Rectangle {
                         field-width: root.url-w;
                         text <=> root.add-urls;
                         placeholder: I18n.tr("Paste a URL and press Enter to download");
-                        submit => { root.add-submitted(); }
+                                        submit => { root.add-submitted(); }
                     }
                     ActionButton {
                         label: I18n.tr("Add");
@@ -1096,7 +1098,7 @@ export component DownloadsView inherits Rectangle {
                         text <=> root.filter;
                         focus-token: root.filter-focus-token;
                         placeholder: I18n.tr("Filter downloads");
-                    }
+                                    }
                     UtilityCluster {
                         armed: root.bulk-remove-armed;
                         count: root.selected-count;
@@ -1117,7 +1119,7 @@ export component DownloadsView inherits Rectangle {
                             text <=> root.filter;
                             focus-token: root.filter-focus-token;
                             placeholder: I18n.tr("Filter downloads");
-                        }
+                                        }
                         Rectangle { horizontal-stretch: 1; }
                     }
                     HorizontalLayout {

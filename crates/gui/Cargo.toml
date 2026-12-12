@@ -28,6 +28,7 @@ slint = { version = "=1.19.1", default-features = false, features = [
     # U1: WinitWindowAccessor::with_winit_window and winit focus_window.
     # The pin stays 1.19.1. This does not add a second focus hack.
     "unstable-winit-030",
+    "accessibility",
 ] }
 rfd = { version = "0.16.1", default-features = false, features = [
     "xdg-portal",
