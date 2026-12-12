@@ -6832,6 +6832,17 @@ mod a1_render_tests {
     }
 
     #[test]
+    fn settings_070_buttons_wired_to_pack_icons() {
+        let source = include_str!("../ui/views/settings.slint");
+        assert!(source.contains("icon: Icons.check-updates;"), "Check for Updates must carry the 0.4.8 pack icon");
+        assert!(source.contains("icon: Icons.drop-target;"), "Open Drop Target must carry the 0.4.8 pack icon");
+        assert_eq!(source.matches("icon: Icons.instruction;").count(), 3, "all three Instruction buttons carry the 0.4.8 pack icon");
+        for label in ["Check for Updates", "Open Drop Target", "Instruction"] {
+            assert!(source.contains(&format!("I18n.tr(\"{label}\")")), "buttons keep their labels: {label}");
+        }
+    }
+
+    #[test]
     fn capture_settings_toggles_persist_immediately_and_rewrite_host_settings() {
         let f = fixture();
         let gc = f.g.clone();
