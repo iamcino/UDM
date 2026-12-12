@@ -3,6 +3,7 @@
  "base_rules": {
   "rev": 1,
   "enabled": true,
+  "ask": true,
   "exclude_hosts": [],
   "exclude_urls": [],
   "exclude_types": [],
@@ -487,6 +488,74 @@
     "trigger": "navigation"
    },
    "expect": "leave:not-a-download"
+  },
+  {
+   "name": "ask-default-presents-dialog",
+   "rules": {},
+   "offer": {
+    "url": "https://files.example.com/pub/setup.exe",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "take:type",
+   "action": "ask"
+  },
+  {
+   "name": "ask-off-take-auto-commits",
+   "rules": {
+    "ask": false
+   },
+   "offer": {
+    "url": "https://files.example.com/pub/setup.exe",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "take:type",
+   "action": "auto-commit"
+  },
+  {
+   "name": "ask-off-type-take-auto-commits",
+   "rules": {
+    "ask": false
+   },
+   "offer": {
+    "url": "https://x.example/get?id=1",
+    "method": "GET",
+    "trigger": "navigation",
+    "content_type": "application/x-7z-compressed"
+   },
+   "expect": "take:type",
+   "action": "auto-commit"
+  },
+  {
+   "name": "ask-never-resurrects-a-leave",
+   "rules": {
+    "ask": false,
+    "exclude_hosts": [
+     "*.blocked.example"
+    ]
+   },
+   "offer": {
+    "url": "https://dl.blocked.example/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-host",
+   "action": "ignore"
+  },
+  {
+   "name": "capture-off-wins-over-ask-and-auto",
+   "rules": {
+    "enabled": false,
+    "ask": false
+   },
+   "offer": {
+    "url": "https://files.example.com/pub/setup.exe",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:off",
+   "action": "ignore"
   }
  ]
 }
