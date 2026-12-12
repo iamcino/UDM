@@ -404,6 +404,10 @@ export component AppWindow inherits Window {
     in-out property <bool> set-proxy: true;
     in-out property <bool> set-verify: true;
     in-out property <bool> set-auto-categorize: false;
+    // 0.7.0 capture rules: Save-gated, mirroring Settings.capture_enabled
+    // and Settings.ask_before_capture.
+    in-out property <bool> set-capture-enabled: true;
+    in-out property <bool> set-ask-before-capture: true;
     in-out property <string> set-user-agent;
     in-out property <int> set-log-index: 3;
 
@@ -880,6 +884,8 @@ export component AppWindow inherits Window {
                             proxy <=> root.set-proxy;
                             verify <=> root.set-verify;
                             auto-categorize <=> root.set-auto-categorize;
+                            capture-enabled <=> root.set-capture-enabled;
+                            ask-before-capture <=> root.set-ask-before-capture;
                             category-rules: root.set-category-rules;
                             category-editor-open <=> root.set-category-editor-open;
                             category-edit-id <=> root.set-category-edit-id;

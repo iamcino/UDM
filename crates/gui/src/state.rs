@@ -3154,12 +3154,12 @@ fn apply_sidebar_toggle(g: &Rc<Gui>, section: SidebarSection) {
     ui.set_sidebar_categories_collapsed(shown.categories);
 }
 
-fn save_settings(g: &Rc<Gui>) {
-    let Some(ui) = g.ui.upgrade() else { return };
-    let mut s = g.engine.settings();
+/// Copy the settings form controls onto a settings snapshot. Everything
+/// Save-gated lives here: no engine queue, no registry side effect.
+fn settings_from_controls(g: &Rc<Gui>, ui: &AppWindow, s: &mut Settings) {
     // A preceding immediate preference command may still be queued. Read the
     // current controls so Save cannot enqueue older appearance values after it.
-    read_appearance(&ui, &mut s);
+    read_appearance(ui, s);
     s.max_concurrent_tasks = ui.get_set_max_tasks().max(1) as u32;
     s.segments_per_task = ui.get_set_segments().max(1) as u32;
     s.default_download_dir = ui.get_set_download_dir().to_string();
@@ -3173,6 +3173,8 @@ fn save_settings(g: &Rc<Gui>) {
     s.use_system_proxy = ui.get_set_proxy();
     s.verify_checksums = ui.get_set_verify();
     s.auto_categorize = ui.get_set_auto_categorize();
+    s.capture_enabled = ui.get_set_capture_enabled();
+    s.ask_before_capture = ui.get_set_ask_before_capture();
     s.close_to_tray = ui.get_set_close_to_tray();
     s.minimize_to_tray = ui.get_set_minimize_to_tray();
     s.start_minimized = ui.get_set_start_minimized();
@@ -3200,7 +3202,13 @@ fn save_settings(g: &Rc<Gui>) {
     };
     // The form has no collapse controls. Re-read the live flags so a Save
     // cannot write an older snapshot over a toggle that already landed.
-    copy_sidebar_flags(&g.engine.settings(), &mut s);
+    copy_sidebar_flags(&g.engine.settings(), s);
+}
+
+fn save_settings(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let mut s = g.engine.settings();
+    settings_from_controls(g, &ui, &mut s);
     s.sanitize();
     match g.engine.update_settings(s.clone()) {
         Ok(()) => {
@@ -4229,6 +4237,8 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_proxy(s.use_system_proxy);
     ui.set_set_verify(s.verify_checksums);
     ui.set_set_auto_categorize(s.auto_categorize);
+    ui.set_set_capture_enabled(s.capture_enabled);
+    ui.set_set_ask_before_capture(s.ask_before_capture);
     ui.set_set_close_to_tray(s.close_to_tray);
     ui.set_set_minimize_to_tray(s.minimize_to_tray);
     ui.set_set_start_minimized(s.start_minimized);
@@ -5994,6 +6004,32 @@ mod a1_render_tests {
         coordinator.note_ext_version(&caller, "0.6.0");
         refresh_browser_rows(g);
         assert!(!f.ui.get_set_firefox_outdated());
+    }
+
+    #[test]
+    fn capture_toggles_round_trip_through_the_settings_controls() {
+        // U3 wiring proof: the Save form reads the capture controls and
+        // the settings push repopulates them. The startup registry and
+        // the engine queue stay out of this seam (settings_from_controls
+        // is what Save runs before the durable write).
+        let f = fixture();
+        f.ui.set_set_capture_enabled(false);
+        f.ui.set_set_ask_before_capture(false);
+        let mut s = f.engine.settings();
+        settings_from_controls(&f.g, &f.ui, &mut s);
+        assert!(!s.capture_enabled);
+        assert!(!s.ask_before_capture);
+
+        let mut s2 = f.engine.settings();
+        s2.capture_enabled = true;
+        s2.ask_before_capture = false;
+        push_settings_to_ui(&f.ui, &s2, f.g.update_layout.as_ref());
+        assert!(f.ui.get_set_capture_enabled());
+        assert!(!f.ui.get_set_ask_before_capture());
+
+        f.engine.save_settings(s2.clone()).unwrap();
+        assert!(f.engine.settings().capture_enabled);
+        assert!(!f.engine.settings().ask_before_capture);
     }
 
     #[test]

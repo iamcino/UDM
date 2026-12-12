@@ -19,6 +19,8 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> proxy;
     in-out property <bool> verify;
     in-out property <bool> auto-categorize;
+    in-out property <bool> capture-enabled;
+    in-out property <bool> ask-before-capture;
     in-out property <string> user-agent;
     in-out property <int> log-index;
     callback pick-dir;
@@ -713,13 +715,30 @@ export component SettingsView inherits Rectangle {
                         font-size: 11px;
                         wrap: word-wrap;
                     }
+
+                    SectionTitle { label: I18n.tr("CAPTURE"); }
+                    CheckBox {
+                        text: I18n.tr("Capture downloads from browsers");
+                        checked <=> root.capture-enabled;
+                    }
+                    CheckBox {
+                        text: I18n.tr("Ask before capturing");
+                        checked <=> root.ask-before-capture;
+                    }
+                    Text {
+                        width: min(root.width - 48px, 580px);
+                        text: I18n.tr("With Capture off, UDM discards every browser handover. With Ask off, a download no rule matched is captured into its default folder without a dialog.");
+                        color: UdmState.text-faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
                 }
             }
         }
 
         Text {
             width: min(root.width - 48px, 580px);
-            text: I18n.tr("Save applies changes to Window, Queue, Destination, Transport, Integrity, and Identity & Logging. Appearance, Updates, Clipboard, and Browser toggles apply immediately.");
+            text: I18n.tr("Save applies changes to Window, Capture, Queue, Destination, Transport, Integrity, and Identity & Logging. Appearance, Updates, Clipboard, and Browser toggles apply immediately.");
             color: UdmState.text-faint;
             font-size: 11px;
             wrap: word-wrap;
