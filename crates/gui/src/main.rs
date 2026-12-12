@@ -59,6 +59,8 @@ mod b114_render_tests;
 #[cfg(test)]
 mod grow_render_tests;
 #[cfg(test)]
+mod footer_tests;
+#[cfg(test)]
 mod popup_tests;
 #[cfg(test)]
 mod popup_u3_tests;

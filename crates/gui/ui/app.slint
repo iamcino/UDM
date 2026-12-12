@@ -780,7 +780,7 @@ export component AppWindow inherits Window {
                     // caption strip can sit under it without moving any
                     // content; this spacer holds its exact 26px here.
                     Rectangle {
-                        height: 26px;
+                        height: 52px;
                     }
                     Rectangle {
                         vertical-stretch: 1;
@@ -1178,6 +1178,12 @@ export component AppWindow inherits Window {
                     font-size: 11px;
                 }
                 HorizontalLayout { horizontal-stretch: 1; }
+                Text {
+                    vertical-alignment: center;
+                    text: "v" + root.version-text + " · Copyright © Cino";
+                    color: Theme.label2;
+                    font-size: 11px;
+                }
             }
         }
     }
@@ -1212,7 +1218,7 @@ export component AppWindow inherits Window {
 
         AppMenuBar {
             x: 220px;
-            y: 0px;
+            y: 26px;
             width: root.width - 220px;
             state: root.menu-state;
             command(id) => { root.menu-command(id); }
