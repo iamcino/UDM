@@ -40,11 +40,11 @@ Universal Download Manager (UDM) là trình quản lý tải xuống mã nguồn
 
 ### 2. Tiện ích trình duyệt
 
-Các gói phát hành trên cửa hàng tiện ích đang trong quá trình xét duyệt cùng bản 0.6.2. Khi cửa hàng đã duyệt, bạn cài trực tiếp từ trang cửa hàng tương ứng; trong thời gian chờ duyệt, bạn có thể cài thủ công từ gói đính kèm:
+Cài tiện ích đã ký từ cửa hàng chính thức khi đã có, hoặc dùng phương án cài thủ công từ gói đính kèm:
 
-- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): cài từ Chrome Web Store (khi đã mở công khai), hoặc giải nén `udm-extension-chrome-<phiên-bản>.zip` (hoặc dùng thư mục `extension\chrome`), mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked** và chọn thư mục tiện ích.
-- **Edge Add-ons** (Microsoft Edge): cài từ Edge Add-ons (khi đã mở công khai), hoặc dùng quy trình **Load unpacked** tương tự trên `edge://extensions`.
-- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): cài từ Firefox Add-ons (khi đã mở công khai), hoặc mở `about:debugging` > **This Firefox** > **Load Temporary Add-on** và chọn tệp `udm-extension-firefox-<phiên-bản>.zip` trong thư mục `extension` (bản nạp tạm sẽ mất khi khởi động lại trình duyệt).
+- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): [cài từ trang chính thức](https://chromewebstore.google.com/detail/udm-universal-download-ma/alcngbbggbcbjkbhlmampinlcioihcmm), hoặc giải nén `udm-extension-chrome-<phiên-bản>.zip` (hoặc dùng thư mục `extension\chrome`), mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked** và chọn thư mục tiện ích.
+- **Edge Add-ons** (Microsoft Edge): [cài từ trang chính thức](https://microsoftedge.microsoft.com/addons/detail/udm-universal-download-ma/icddgiofbkoggmmpbjobhhlgkklhdneh), hoặc dùng quy trình **Load unpacked** tương tự trên `edge://extensions`.
+- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): chưa có liên kết AMO công khai chính thức tại đây; mở `about:debugging` > **This Firefox** > **Load Temporary Add-on** và chọn tệp `udm-extension-firefox-<phiên-bản>.zip` trong thư mục `extension` (bản nạp tạm sẽ mất khi khởi động lại trình duyệt).
 
 ## Tải thử lần đầu
 

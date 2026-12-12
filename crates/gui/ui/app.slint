@@ -497,6 +497,8 @@ export component AppWindow inherits Window {
     callback set-capture-toggled(string, bool);
     callback set-browser-hint-dismissed;
     callback set-firefox-update-clicked;
+    callback chrome-store-clicked;
+    callback edge-store-clicked;
     callback update-check-clicked;
     callback update-apply-clicked;
     callback open-data-dir;
@@ -945,6 +947,8 @@ export component AppWindow inherits Window {
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }
                             firefox-update-clicked => { root.set-firefox-update-clicked(); }
+                            chrome-store-clicked => { root.chrome-store-clicked(); }
+                            edge-store-clicked => { root.edge-store-clicked(); }
                         }
                         AboutView {
                             width: 100%;

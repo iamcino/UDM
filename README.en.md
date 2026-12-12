@@ -40,11 +40,11 @@ Universal Download Manager (UDM) is an open-source download manager built with R
 
 ### 2. Browser extension
 
-Store submissions are in flight alongside 0.6.2. Once live, install directly from your browser's store; until listings are published, use the sideload fallback from the release assets:
+Install the signed extension from the official browser store where available, or use the sideload fallback from the release assets:
 
-- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): install from the Chrome Web Store once listed, or extract `udm-extension-chrome-<version>.zip` (or use `extension\chrome`), open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
-- **Edge Add-ons** (Microsoft Edge): install from Edge Add-ons once listed, or use the same **Load unpacked** flow on `edge://extensions`.
-- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): install from Firefox Add-ons once listed, or open `about:debugging` > **This Firefox** > **Load Temporary Add-on** and select `udm-extension-firefox-<version>.zip` inside `extension` (temporary add-ons clear on browser restart).
+- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): [install the official listing](https://chromewebstore.google.com/detail/udm-universal-download-ma/alcngbbggbcbjkbhlmampinlcioihcmm), or extract `udm-extension-chrome-<version>.zip` (or use `extension\chrome`), open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
+- **Edge Add-ons** (Microsoft Edge): [install the official listing](https://microsoftedge.microsoft.com/addons/detail/udm-universal-download-ma/icddgiofbkoggmmpbjobhhlgkklhdneh), or use the same **Load unpacked** flow on `edge://extensions`.
+- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): no official public AMO listing is linked here yet; open `about:debugging` > **This Firefox** > **Load Temporary Add-on** and select `udm-extension-firefox-<version>.zip` inside `extension` (temporary add-ons clear on browser restart).
 
 ## First download walkthrough
 

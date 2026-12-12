@@ -18,7 +18,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from pscli import parse_ps_args
 
-USAGE = "Usage: build.py [-Profile <release|debug>] [-SkipInstaller] [-NoSlintCompile] [-Sign] [-PfxPath <file>]"
+USAGE = "Usage: build.py [-Profile <release|debug>] [-SkipInstaller] [-SkipMsix] [-NoSlintCompile] [-Sign] [-PfxPath <file>]"
 STEP = "startup"
 
 
@@ -121,7 +121,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
         args = parse_ps_args(argv, {
-            "Profile": "release", "SkipInstaller": False, "NoSlintCompile": False,
+            "Profile": "release", "SkipInstaller": False, "SkipMsix": False, "NoSlintCompile": False,
             "Sign": False, "PfxPath": "",
         }, usage=USAGE)
         if args["Profile"] not in ("release", "debug"):
@@ -196,11 +196,27 @@ def main(argv=None):
             if result.returncode != 0:
                 raise RuntimeError(f"sign.py failed with exit code {result.returncode}")
 
+        msix_path = None
+        if not args["SkipMsix"]:
+            step("sparse MSIX identity package")
+            result = subprocess.run([
+                sys.executable,
+                str(root / "packaging" / "windows" / "msix_identity.py"),
+                "--root", str(root),
+                "--dist", str(dist),
+                "--version", version,
+            ], cwd=root)
+            if result.returncode != 0:
+                raise RuntimeError("msix_identity.py failed")
+            msix_path = dist / f"UDM-{version}-identity.msix"
+
         if args["Sign"]:
             step("signing executables")
             sign_file(dist / "UDM.exe")
             sign_file(dist / "UDM-cli.exe")
             sign_file(dist / "UDM-host.exe")
+            if msix_path is not None:
+                sign_file(msix_path)
 
         if not args["SkipInstaller"]:
             if not shutil.which("makensis"):
@@ -241,6 +257,8 @@ def main(argv=None):
         ]
         if not args["SkipInstaller"]:
             expected.append(f"UDM-{version}-setup.exe")
+        if not args["SkipMsix"]:
+            expected.append(f"UDM-{version}-identity.msix")
         missing = [name for name in expected if not (dist / name).is_file() or (dist / name).stat().st_size == 0]
         if missing:
             raise RuntimeError("dist is missing or empty: " + ", ".join(missing))

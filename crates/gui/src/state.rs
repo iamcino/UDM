@@ -50,6 +50,11 @@ const OTHER_CATEGORY: &str = "other";
 const EXPIRED_INTEGRATION_TEXT: &str =
     "A browser integration expired before it was confirmed. The file was not downloaded.";
 
+pub(crate) const CHROME_STORE_URL: &str =
+    "https://chromewebstore.google.com/detail/udm-universal-download-ma/alcngbbggbcbjkbhlmampinlcioihcmm";
+pub(crate) const EDGE_STORE_URL: &str =
+    "https://microsoftedge.microsoft.com/addons/detail/udm-universal-download-ma/icddgiofbkoggmmpbjobhhlgkklhdneh";
+
 /// Row-key separator. Transaction ids cannot contain control characters.
 const NOTICE_SEP: char = '\u{1e}';
 
@@ -781,6 +786,8 @@ pub fn setup(
     ui.on_open_log(move || shell_open(&g.engine.paths().log_file, false));
     ui.on_open_github(move || shell_open_url("https://github.com/iamcino/udm"));
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
+    ui.on_chrome_store_clicked(move || shell_open_url(CHROME_STORE_URL));
+    ui.on_edge_store_clicked(move || shell_open_url(EDGE_STORE_URL));
 
     // Debug-only evidence hook: auto-show the popover so a PrintWindow rig
     // can capture the real window without racing the shared tray icon. A
@@ -6829,6 +6836,28 @@ mod a1_render_tests {
         ] {
             assert!(source.contains(required), "missing dialog contract snippet: {required}");
         }
+    }
+
+    #[test]
+    fn chromium_store_link_surface_uses_short_labelled_actions() {
+        let settings = include_str!("../ui/views/settings.slint");
+        let app = include_str!("../ui/app.slint");
+        for required in [
+            "callback chrome-store-clicked;",
+            "callback edge-store-clicked;",
+            "I18n.tr(\"Chrome Web Store\")",
+            "I18n.tr(\"Edge Add-ons\")",
+            "root.chrome-store-clicked();",
+            "root.edge-store-clicked();",
+        ] {
+            assert!(settings.contains(required), "settings surface missing {required}");
+        }
+        assert!(app.contains("chrome-store-clicked => { root.chrome-store-clicked(); }"));
+        assert!(app.contains("edge-store-clicked => { root.edge-store-clicked(); }"));
+        assert!(CHROME_STORE_URL.ends_with("/alcngbbggbcbjkbhlmampinlcioihcmm"));
+        assert!(EDGE_STORE_URL.ends_with("/icddgiofbkoggmmpbjobhhlgkklhdneh"));
+        assert!(!settings.contains(CHROME_STORE_URL), "the settings surface must use labelled actions, not a raw long URL");
+        assert!(!settings.contains(EDGE_STORE_URL), "the settings surface must use labelled actions, not a raw long URL");
     }
 
     #[test]

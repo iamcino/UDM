@@ -19,6 +19,15 @@
 -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="udm" version="0.2.0.0" processorArchitecture="amd64"/>
+  <!-- Sparse MSIX identity (Windows 10 2004+): these three values must match
+       packaging/windows/appxmanifest.xml exactly. The identity package itself
+       carries only the package manifest and assets; UDM.exe stays installed by
+       the ordinary installer and receives package identity through this fusion
+       manifest element when the sparse package is registered. -->
+  <msix xmlns="urn:schemas-microsoft-com:msix.v1"
+        publisher="CN=UDM, O=Garen, C=VN"
+        packageName="Cino.UDM"
+        applicationId="UDM"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

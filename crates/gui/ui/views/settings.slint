@@ -313,6 +313,8 @@ export component SettingsView inherits Rectangle {
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
     callback firefox-update-clicked;
+    callback chrome-store-clicked;
+    callback edge-store-clicked;
 
     // Category editor (A2). The list mirrors the effective rules; the form
     // is session state. New/Edit/Remove validate the whole set and persist
@@ -843,6 +845,21 @@ export component SettingsView inherits Rectangle {
                                     single-line: true;
                                 }
                             }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                wrap: word-wrap;
+                                text: I18n.tr("Install the signed Chromium extension from the official store, then copy its ID here.");
+                                color: UdmState.text-faint;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            ActionButton { label: I18n.tr("Chrome Web Store"); compact: true; clicked => { root.chrome-store-clicked(); } }
+                            ActionButton { label: I18n.tr("Edge Add-ons"); compact: true; clicked => { root.edge-store-clicked(); } }
                         }
                     }
                     Rectangle { height: 1px; background: Theme.separator; }
