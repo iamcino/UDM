@@ -568,7 +568,18 @@ pub fn setup(
     let g = gui.clone();
     ui.on_remove(move |id| act(&g, || g.engine.remove(id as u64, false)));
     let g = gui.clone();
-    ui.on_delete_file(move |id| act(&g, || g.engine.remove(id as u64, true)));
+    ui.on_delete_file(move |id| {
+        let id = id as u64;
+        act(&g, || {
+            let task = g.engine.task(id).ok_or(usagi::Error::NotFound(id))?;
+            if task.state != TaskState::Completed {
+                return Err(usagi::Error::Other("Only completed files can be recycled".into()));
+            }
+            crate::recycle::file(std::path::Path::new(&task.final_path))
+                .map_err(|err| usagi::Error::Other(format!("Recycle Bin: {err}. Check the file and retry.")))?;
+            g.engine.remove(id, false)
+        });
+    });
     let g = gui.clone();
     ui.on_copy_url(move |id| copy_task_url(&g, id as u64));
     let g = gui.clone();
@@ -2451,6 +2462,10 @@ fn refresh(g: &Rc<Gui>) {
         .prune(&visible_order, &all_snapshot_ids);
     let selected = g.selection.borrow().selected.clone();
     ui.set_selected_count(selected.len() as i32);
+    let (bytes, unknown) = selection_size(visible.iter()
+        .filter(|task| selected.contains(&task.id)).map(|task| task.total_size));
+    ui.set_selected_size(util::human_bytes(bytes as f64).into());
+    ui.set_selected_unknown(unknown);
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
     let mut rows: Vec<TaskRow> = visible
@@ -2946,6 +2961,20 @@ pub(crate) fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
             copy_url: false,
         },
     }
+}
+
+fn selection_size(sizes: impl Iterator<Item = Option<u64>>) -> (u128, i32) {
+    sizes.fold((0, 0), |(total, unknown), size| match size {
+        Some(bytes) => (total + u128::from(bytes), unknown),
+        None => (total, unknown + 1),
+    })
+}
+
+#[test]
+fn selection_totals_preserve_unknown_and_large_sizes() {
+    assert_eq!(selection_size([Some(20), None, Some(30)].into_iter()), (50, 1));
+    assert_eq!(selection_size([Some(u64::MAX), Some(1)].into_iter()), (1u128 << 64, 0));
+    assert_eq!(selection_size(std::iter::empty()), (0, 0));
 }
 
 fn publish_strip(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) {
@@ -6529,6 +6558,28 @@ mod a1_render_tests {
         coordinator.note_ext_version(&caller, "0.6.0");
         refresh_browser_rows(g);
         assert!(!f.ui.get_set_firefox_outdated());
+    }
+
+    #[test]
+    fn settings_list_selection_and_completed_actions_render() {
+        use slint::Model;
+        let f = fixture();
+        f.select(&f.ids);
+        assert_eq!(f.ui.get_selected_count(), f.ids.len() as i32);
+        let rows = f.ui.get_tasks();
+        let mut row = rows.row_data(0).unwrap();
+        row.can_open_file = true;
+        row.can_resume = false;
+        row.can_pause = false;
+        row.can_cancel = false;
+        row.can_remove = true;
+        row.state_label = "Completed".into();
+        rows.set_row_data(0, row);
+        let selected = f.render("070-selected", (1440, 800));
+        assert!(selected.iter().any(|p| p != &selected[0]));
+        f.ui.invoke_clear_selection();
+        assert_eq!(f.ui.get_selected_count(), 0);
+        assert_ne!(selected, f.render("070-cleared", (1440, 800)));
     }
 
     #[test]
