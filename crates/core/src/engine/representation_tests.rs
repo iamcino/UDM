@@ -72,34 +72,47 @@ fn plan_for(
 
 /// Accept one connection, record the request, and write `response`.
 fn serve_once(response: Vec<u8>) -> (String, std::thread::JoinHandle<String>) {
+    let (url, server) = serve_sequence(vec![response]);
+    (
+        url,
+        std::thread::spawn(move || server.join().unwrap().remove(0)),
+    )
+}
+
+fn serve_sequence(responses: Vec<Vec<u8>>) -> (String, std::thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let handle = std::thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(8);
-        let (mut stream, _) = loop {
-            match listener.accept() {
-                Ok(pair) => break pair,
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    assert!(Instant::now() < deadline, "416 fixture opened no request");
-                    std::thread::sleep(Duration::from_millis(5));
+        responses
+            .into_iter()
+            .map(|response| {
+                let deadline = Instant::now() + Duration::from_secs(8);
+                let (mut stream, _) = loop {
+                    match listener.accept() {
+                        Ok(pair) => break pair,
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            assert!(Instant::now() < deadline, "missing range request");
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                        Err(error) => panic!("{error}"),
+                    }
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                    assert!(request.len() < 8192, "request never ended");
                 }
-                Err(error) => panic!("{error}"),
-            }
-        };
-        stream.set_nonblocking(false).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let mut request = Vec::new();
-        while !request.ends_with(b"\r\n\r\n") {
-            let mut byte = [0];
-            stream.read_exact(&mut byte).unwrap();
-            request.push(byte[0]);
-            assert!(request.len() < 8192, "request never ended");
-        }
-        stream.write_all(&response).unwrap();
-        String::from_utf8(request).unwrap()
+                stream.write_all(&response).unwrap();
+                String::from_utf8(request).unwrap()
+            })
+            .collect()
     });
     (format!("http://127.0.0.1:{port}/f.bin"), handle)
 }
@@ -539,4 +552,85 @@ fn s1_unsupported_bound_method_is_not_writable() {
         Err(Error::InvalidResponse(_))
     ));
     engine.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn range250_capped_prefix_continues_at_first_unwritten_byte() {
+    use std::io::{Seek, SeekFrom};
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, id) = paused_engine(dir.path());
+    let cell = engine.state.cell(id).unwrap();
+    let (url, server) = serve_sequence(vec![
+        http(
+            "206 Partial Content",
+            "ETag: \"e\"\r\nContent-Range: bytes 262143996-262143999/2097152000",
+            "abcd",
+        ),
+        http(
+            "206 Partial Content",
+            "ETag: \"e\"\r\nContent-Range: bytes 262144000-262144003/2097152000",
+            "efgh",
+        ),
+    ]);
+    let total = Some(2_097_152_000);
+    let bound = bound_for(&url, "\"e\"", total);
+    cell.record.write().representation_bound = Some(bound.clone());
+    arm_segment(&engine, id, 262_143_996, 262_144_003, false);
+    let part = cell.record.read().part_path();
+    let plan = plan_for(&url, part.clone(), total, Some(bound));
+    run_segment(
+        ctx_for(&engine),
+        cell.clone(),
+        plan,
+        CancellationToken::new(),
+        0,
+    )
+    .await
+    .expect("valid capped prefix must continue");
+    let requests = server.join().unwrap();
+    for (request, start) in requests.iter().zip([262143996, 262144000]) {
+        let headers = request.to_ascii_lowercase();
+        assert!(
+            headers.contains(&format!("range: bytes={start}-262144003\r\n")),
+            "{request}"
+        );
+        assert!(headers.contains("if-range: \"e\"\r\n"));
+    }
+    let mut file = std::fs::File::open(part).unwrap();
+    file.seek(SeekFrom::Start(262_143_995)).unwrap();
+    let mut tail = Vec::new();
+    file.read_to_end(&mut tail).unwrap();
+    assert_eq!(tail, b"\0abcdefgh");
+    let segment = cell.segments.read()[0];
+    assert!(segment.finished);
+    assert_eq!(segment.done, 262_144_004);
+    engine.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn range250_invalid_or_truncated_replies_never_finish() {
+    for response in [
+        http("200 OK","ETag: \"e\"","oops"),
+        http("206 Partial Content","ETag: \"e\"","oops"),
+        http("206 Partial Content","ETag: \"e\"\r\nContent-Range: bytes 262143999-262144002/2097152000","oops"),
+        http("206 Partial Content","ETag: \"e\"\r\nContent-Range: bytes 262144000-262144004/2097152000","extra"),
+        b"HTTP/1.1 206 Partial Content\r\nETag: \"e\"\r\nContent-Range: bytes 262144000-262144003/2097152000\r\nContent-Length: 4\r\nConnection: close\r\n\r\nab".to_vec(),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (engine,id) = paused_engine(dir.path());
+        let cell = engine.state.cell(id).unwrap();
+        let (url,server) = serve_once(response);
+        let total = Some(2_097_152_000);
+        let bound = bound_for(&url,"\"e\"",total);
+        cell.record.write().representation_bound = Some(bound.clone());
+        arm_segment(&engine,id,262_144_000,262_144_003,false);
+        let plan = plan_for(&url,cell.record.read().part_path(),total,Some(bound));
+        let err = run_segment(ctx_for(&engine),cell.clone(),plan,CancellationToken::new(),0).await.unwrap_err();
+        eprintln!("range250 rejected {err}");
+        assert!(server.join().unwrap().to_ascii_lowercase().contains("range: bytes=262144000-262144003"));
+        let segment = cell.segments.read()[0];
+        assert!(!segment.finished);
+        assert_eq!(segment.done,262_144_000);
+        engine.shutdown();
+    }
 }

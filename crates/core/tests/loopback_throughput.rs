@@ -20,7 +20,19 @@ use usagi::store::TaskState;
 const BENCH_BYTES: u64 = 512 * 1024 * 1024; // 512 MiB
 const TEST_BYTES: u64 = 64 * 1024 * 1024; // 64 MiB
 
-async fn spawn_loopback_server(total_bytes: u64) -> (String, tokio::task::JoinHandle<()>) {
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+#[derive(Default)]
+struct Connections {
+    active: AtomicUsize,
+    peak: AtomicUsize,
+}
+
+async fn spawn_loopback_server(
+    total_bytes: u64,
+) -> (String, tokio::task::JoinHandle<()>, Arc<Connections>) {
+    let counts = Arc::new(Connections::default());
+    let server_counts = counts.clone();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let url = format!("http://127.0.0.1:{port}/bench.bin");
@@ -33,6 +45,7 @@ async fn spawn_loopback_server(total_bytes: u64) -> (String, tokio::task::JoinHa
                 break;
             };
             let _ = stream.set_nodelay(true);
+            let counts = server_counts.clone();
             let chunk = Arc::clone(&chunk);
             let etag = etag.clone();
             tokio::spawn(async move {
@@ -90,21 +103,26 @@ async fn spawn_loopback_server(total_bytes: u64) -> (String, tokio::task::JoinHa
                         break;
                     }
                     if !is_head {
+                        // One sequential HTTP/1.1 handler per TCP socket.
+                        let active = counts.active.fetch_add(1, Ordering::Relaxed) + 1;
+                        counts.peak.fetch_max(active, Ordering::Relaxed);
                         let mut rem = len;
                         while rem > 0 {
                             let n = (rem as usize).min(chunk.len());
                             if stream.write_all(&chunk[..n]).await.is_err() {
+                                counts.active.fetch_sub(1, Ordering::Relaxed);
                                 return;
                             }
                             rem -= n as u64;
                         }
+                        counts.active.fetch_sub(1, Ordering::Relaxed);
                     }
                 }
             });
         }
     });
 
-    (url, handle)
+    (url, handle, counts)
 }
 
 async fn run_engine_bench(
@@ -147,6 +165,7 @@ async fn run_engine_bench(
 
     let t0 = Instant::now();
     let id = engine.add(AddRequest::new(url)).unwrap();
+    let mut peak = 0;
     let mut last_print = Instant::now();
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
@@ -154,6 +173,7 @@ async fn run_engine_bench(
             panic!("timeout waiting for download");
         }
         let task = engine.task(id).unwrap();
+        peak = peak.max(task.active_requests);
         if trace && (last_print.elapsed() >= Duration::from_millis(500) || task.state.is_terminal())
         {
             eprintln!(
@@ -174,6 +194,12 @@ async fn run_engine_bench(
             let final_path = std::path::PathBuf::from(&task.final_path);
             let dt = t0.elapsed().as_secs_f64();
             let mib_s = (total_bytes as f64) / dt / (1024.0 * 1024.0);
+            if trace {
+                eprintln!(
+                    "configured={segments} peak_active_requests={peak} MB/s={:.2}",
+                    total_bytes as f64 / dt / 1e6
+                );
+            }
             engine.shutdown();
             return (mib_s, final_path, dir);
         }
@@ -183,7 +209,7 @@ async fn run_engine_bench(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn multi_segment_loopback_transfer_completes_cleanly() {
-    let (url, server) = spawn_loopback_server(TEST_BYTES).await;
+    let (url, server, _) = spawn_loopback_server(TEST_BYTES).await;
     let (_mibs, final_path, _dir) =
         run_engine_bench(&url, TEST_BYTES, 8, 256 * 1024, false, false).await;
     let meta = std::fs::metadata(&final_path).unwrap();
@@ -194,7 +220,7 @@ async fn multi_segment_loopback_transfer_completes_cleanly() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "512 MiB throughput benchmark; run with --release -- --ignored --nocapture"]
 async fn measure_loopback_throughput() {
-    let (url, server) = spawn_loopback_server(BENCH_BYTES).await;
+    let (url, server, _) = spawn_loopback_server(BENCH_BYTES).await;
 
     eprintln!("--- engine 1-seg ---");
     let (m1, _, _) = run_engine_bench(&url, BENCH_BYTES, 1, 256 * 1024, true, true).await;
@@ -243,4 +269,20 @@ async fn measure_loopback_throughput() {
     eprintln!("[BENCH] raw reqwest 1-conn (no disk): {raw_mibs:.2} MiB/s ({raw_dt:.3}s)");
 
     server.abort();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "loopback fan-out comparison, release only"]
+async fn measure_range250_fanout() {
+    for segments in [8, 15] {
+        let (url, server, counts) = spawn_loopback_server(BENCH_BYTES).await;
+        let (_, path, _dir) =
+            run_engine_bench(&url, BENCH_BYTES, segments, 256 * 1024, false, true).await;
+        assert_eq!(std::fs::metadata(path).unwrap().len(), BENCH_BYTES);
+        eprintln!(
+            "peak_streaming_sockets={}",
+            counts.peak.load(Ordering::Relaxed)
+        );
+        server.abort();
+    }
 }
