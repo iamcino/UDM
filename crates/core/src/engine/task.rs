@@ -2854,6 +2854,16 @@ fn completed(
     if let Some(total) = cell.record.read().total_size {
         cell.received.store(total, Ordering::Relaxed);
     }
+    // U2: completion deletes the sealed capture context; the cookie
+    // material has served its replay and must not outlive the task.
+    if let Err(e) = ctx
+        .state
+        .capture
+        .delete_on_state(cell.id, TaskState::Completed)
+    {
+        ctx.state
+            .log(LogLevel::Error, format!("#{} capture delete failed: {e}", cell.id));
+    }
     ctx.state.release_partial(cell.id, part);
     ctx.state.emit(Event::TaskStateChanged {
         id: cell.id,

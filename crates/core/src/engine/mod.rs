@@ -187,6 +187,10 @@ pub struct AddRequest {
     pub integration_tx: Option<String>,
     /// Captured browser request context (0.7.0); sealed into the record.
     pub context: Option<crate::request_context::RequestContext>,
+    /// Browser-capture request context (0.7.0 U2/U3). Sealed with DPAPI
+    /// on add, deleted on completion/removal; never stored in the task
+    /// record itself.
+    pub capture: Option<crate::capture::CaptureContext>,
 }
 
 impl AddRequest {
@@ -203,6 +207,7 @@ impl AddRequest {
             referer: None,
             integration_tx: None,
             context: None,
+            capture: None,
         }
     }
 
@@ -673,6 +678,8 @@ impl CleanupState {
 /// State shared by the supervisor, workers and the UI.
 pub(crate) struct SharedState {
     pub store: Arc<Store>,
+    /// DPAPI-sealed capture contexts, one file per task (U2).
+    pub capture: crate::capture::CaptureStore,
     pub net: NetStack,
     /// B3 payload byte-budget owner (DEC5); disabled by default.
     pub budget: Arc<budget::PayloadBudgetService>,
@@ -1556,6 +1563,7 @@ impl EngineBuilder {
         let (cmd_tx, cmd_rx) = flume::unbounded::<Command>();
 
         let state = Arc::new(SharedState {
+            capture: crate::capture::CaptureStore::new(&paths.root),
             store: store.clone(),
             net,
             budget: budget::PayloadBudgetService::new(),
@@ -1865,6 +1873,11 @@ impl Engine {
             return Err(Error::Other("the engine is shutting down".into()));
         }
         let url = crate::net::stack::validate(&request.url)?.to_string();
+        // U2/U3 fail closed before any record exists: an over-cap POST
+        // body or a smuggled engine-owned header rejects the add.
+        if let Some(capture) = &request.capture {
+            capture.validate()?;
+        }
         let settings = self.settings();
 
         // G2: with an explicit destination (or auto-categorize off) the task
@@ -1917,6 +1930,15 @@ impl Engine {
         };
 
         self.store.put_task(&record)?;
+        if let Some(capture) = &request.capture {
+            // Seal-or-rollback: a context that cannot be DPAPI-sealed
+            // must not leave a task that would replay without it (or,
+            // worse, tempt a plaintext fallback - there is none).
+            if let Err(e) = self.state.capture.put(id, capture) {
+                let _ = self.store.delete_task(id);
+                return Err(e);
+            }
+        }
         let cell = TaskCell::new(record, Vec::new());
         self.state.cells.write().insert(id, cell);
         self.state.order.write().insert(0, id);
@@ -2996,6 +3018,10 @@ fn reap_removals(state: &Arc<SharedState>) {
         state.release_partial(id, &part);
         if delete_files && completed {
             remove_file_quietly(state, &final_path);
+        }
+        // U2: removal deletes the sealed capture context with the task.
+        if let Err(e) = state.capture.delete(id) {
+            state.log(LogLevel::Error, format!("#{id} capture delete failed: {e}"));
         }
         state.cells.write().remove(&id);
         state.budget.retire_task(id);
