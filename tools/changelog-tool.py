@@ -10,7 +10,12 @@
 # verified after writing). No PowerShell touches changelog text.
 #
 # Usage: changelog-tool.py [-Version <x.y.z>] [-Out <dir>]
+#   [-ExtensionVersion <e.v>]
 #   Default version: the first "## " section of CHANGELOG.md (Unreleased).
+#   -ExtensionVersion is given only when the extension changed in this
+#   release; the drafts then name the extension version, otherwise they
+#   omit it entirely (extension releases are versioned separately from
+#   the app - see tools/store-submit-plan.py).
 import re
 import sys
 from pathlib import Path
@@ -18,7 +23,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pscli import parse_ps_args, exit_with_error
 
-USAGE = "Usage: changelog-tool.py [-Version <x.y.z>] [-Out <dir>]"
+USAGE = "Usage: changelog-tool.py [-Version <x.y.z>] [-Out <dir>] [-ExtensionVersion <e.v>]"
+
+EXT_VERSION_RE = re.compile(r"^(0|[1-9]\d*)(\.(0|[1-9]\d*)){1,3}$")
 
 FIX_EN = re.compile(r"\b(fix|fixed|fixes|fixing|no longer|reliab|regression|heal|crash|leak|"
                     r"correctly|instead of (keeping|losing)|missing|wrong|broken|fail)\b", re.IGNORECASE)
@@ -89,7 +96,11 @@ def main(argv=None):
     except Exception:
         pass
     try:
-        args = parse_ps_args(argv, {"Version": "", "Out": ""}, usage=USAGE)
+        args = parse_ps_args(argv, {"Version": "", "Out": "",
+                                           "ExtensionVersion": ""}, usage=USAGE)
+        ext_version = args["ExtensionVersion"]
+        if ext_version and not EXT_VERSION_RE.match(ext_version):
+            raise RuntimeError(f"bad -ExtensionVersion (want numeric dotted): {ext_version}")
         root = repo_root()
         en_lines = (root / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
         vi_lines = (root / "CHANGELOG.vi.md").read_text(encoding="utf-8").splitlines()
@@ -112,6 +123,12 @@ def main(argv=None):
         out.mkdir(parents=True, exist_ok=True)
         en_text = render(f"# UDM {version} release notes", "Changes", "Fixes", en_changes, en_fixes)
         vi_text = render(f"# Ghi chú phát hành UDM {version}", "Thay đổi", "Sửa lỗi", vi_changes, vi_fixes)
+        if ext_version:
+            # Named only when the extension changed in this release.
+            en_text += (f"\n## Extension\n\n"
+                        f"- Extension {ext_version} ships with this release.\n")
+            vi_text += (f"\n## Tiện ích\n\n"
+                        f"- Tiện ích {ext_version} đi kèm bản phát hành này.\n")
         en_path = out / f"release-notes-{version}.en.md"
         vi_path = out / f"release-notes-{version}.vi.md"
         en_path.write_text(en_text, encoding="utf-8", newline="\n")
@@ -124,7 +141,8 @@ def main(argv=None):
         if not diacritics:
             raise RuntimeError("VI draft has no diacritics - encoding stripped?")
         assert en_back == en_text and vi_back == vi_text
-        print(f"changelog-tool: version {version}")
+        print(f"changelog-tool: version {version}"
+              + (f" + extension {ext_version}" if ext_version else " (no extension change)"))
         print(f"  EN: {len(en_changes)} change(s), {len(en_fixes)} fix(es) -> {en_path.name}")
         print(f"  VI: {len(vi_changes)} thay đổi, {len(vi_fixes)} sửa lỗi -> {vi_path.name}")
         print(f"  UTF-8 ok (strict decode, {diacritics} non-ASCII chars in VI draft)")
