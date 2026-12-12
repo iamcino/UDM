@@ -586,7 +586,7 @@ export component AppWindow inherits Window {
                             font-weight: 700;
                             vertical-alignment: center;
                         }
-                        HorizontalLayout { horizontal-stretch: 1; }
+                        Rectangle { horizontal-stretch: 1; }
                     }
                     TouchArea {
                         mouse-cursor: pointer;
@@ -1152,7 +1152,6 @@ export component AppWindow inherits Window {
                 padding-left: 14px;
                 padding-right: 14px;
                 spacing: 16px;
-                alignment: start;
                 // Static activity-dot fallback: the existing host has no
                 // reduced-motion signal. No timer runs when hidden or idle.
                 VerticalLayout {
@@ -1181,6 +1180,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout { horizontal-stretch: 1; }
                 Text {
                     vertical-alignment: center;
+                    horizontal-stretch: 1; horizontal-alignment: right;
                     text: "v" + root.version-text + " · Copyright © Cino";
                     color: Theme.label2;
                     font-size: 11px;
