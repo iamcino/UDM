@@ -299,9 +299,11 @@ fn a17_hello_migrates_legacy_exclusions_once() {
 fn ask_defaults_on_and_survives_old_configs() {
     assert!(CaptureRules::default().ask);
     assert!(serde_json::from_str::<CaptureRules>("{}").unwrap().ask);
-    assert!(!serde_json::from_str::<CaptureRules>(r#"{"ask":false}"#)
-        .unwrap()
-        .ask);
+    assert!(
+        !serde_json::from_str::<CaptureRules>(r#"{"ask":false}"#)
+            .unwrap()
+            .ask
+    );
     let mut s = Settings::default();
     s.capture.ask = false;
     let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
@@ -323,10 +325,7 @@ fn capture_action_matrix() {
         ask: false,
         ..CaptureRules::default()
     };
-    assert_eq!(
-        capture_action(&decide(&zip, &on), &on),
-        CaptureAction::Ask
-    );
+    assert_eq!(capture_action(&decide(&zip, &on), &on), CaptureAction::Ask);
     assert_eq!(
         capture_action(&decide(&zip, &off), &off),
         CaptureAction::AutoCommit

@@ -26,6 +26,10 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
   trình duyệt, gửi cookie/header đăng nhập, và cho phép trình duyệt khởi
   động UDM. Trang Options của Chromium có thể xin quyền truy cập website
   dùng cho context của request.
+- Công tắc mới "Hỏi trước khi bắt lượt tải" trong Settings điều khiển
+  hộp thoại xác nhận: bật (mặc định) thì mọi lượt bắt từ trình duyệt
+  đều hỏi trước; tắt thì lượt tải bắt đầu theo giá trị mặc định của
+  hộp thoại.
 - Lượt tải bằng form hoặc request POST nhỏ (tối đa 256 KiB) có thể được
   replay một lần trong UDM mà không thăm dò hay tự động thử lại. Body POST
   lớn hơn hoặc không giải mã được vẫn ở trong trình duyệt.

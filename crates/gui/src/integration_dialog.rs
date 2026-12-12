@@ -1143,8 +1143,87 @@ fn open_next(g: &Rc<Gui>) {
         next_live(&ui.queue, &ui.skip).cloned()
     };
     if let Some(entry) = entry {
-        open_front(g, entry);
+        if g.engine.settings().capture.ask || !auto_commit(g, &entry) {
+            open_front(g, entry);
+        }
     }
+}
+
+/// The decision the dialog would start with for one entry: settings
+/// categories adopted, the initial draft, and the remembered folder for
+/// the inferred category. Mirrors `open_front`'s draft init plus
+/// `submit`'s untouched-draft decision, so an ask-off capture uses
+/// exactly the dialog default.
+fn dialog_default_decision(
+    settings: &usagi::config::Settings,
+    entry: &DiscoveryEntry,
+) -> UserDecision {
+    let rules = settings.category_rules();
+    let filename = entry
+        .intent
+        .as_ref()
+        .map(initial_filename)
+        .unwrap_or_default();
+    let mut draft = DialogDraft::initial(settings.auto_categorize, &filename, &rules);
+    if let Some(dir) = draft
+        .category_id
+        .as_deref()
+        .and_then(|id| settings.remember_dir_by_category.get(id))
+    {
+        draft.note_dir_edit(dir);
+    }
+    draft.decision(&settings.download_dir(), &rules)
+}
+
+/// Ask-off capture: commit the head with the dialog-default decision.
+/// `false` means the record did not land (rejection, expiry, a failed
+/// transition): the caller falls back to the dialog, so a silent path
+/// can never lose a row.
+fn auto_commit(g: &Rc<Gui>, entry: &DiscoveryEntry) -> bool {
+    let Some(coordinator) = g.integration.borrow().clone() else {
+        return false;
+    };
+    let decision = dialog_default_decision(&g.engine.settings(), entry);
+    let landed = match coordinator.commit(&entry.caller, &entry.tx, true, Some(decision)) {
+        Ok(reply) => {
+            let committed = reply.state == Some(IntegrationState::Committed);
+            if commit_accepted(reply.status, committed) {
+                if reply.status == IntegrationStatus::RecoveryRequired {
+                    tracing::warn!(
+                        caller = %entry.caller,
+                        tx = %entry.tx,
+                        detail = ?reply.detail,
+                        "integration: ask-off commit landed with recovery"
+                    );
+                }
+                true
+            } else {
+                tracing::debug!(
+                    caller = %entry.caller,
+                    tx = %entry.tx,
+                    status = ?reply.status,
+                    "integration: ask-off commit did not land, falling back to the dialog"
+                );
+                false
+            }
+        }
+        Err(error) => {
+            tracing::debug!(
+                caller = %entry.caller,
+                tx = %entry.tx,
+                %error,
+                "integration: ask-off commit failed, falling back to the dialog"
+            );
+            false
+        }
+    };
+    if landed {
+        g.integration_ui
+            .borrow_mut()
+            .skip
+            .insert((entry.caller.clone(), entry.tx.clone()));
+    }
+    landed
 }
 
 fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
@@ -3421,6 +3500,136 @@ mod tests {
         assert!(g.integration_ui.borrow().window.is_some());
         tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-live"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Ask-before-capture (0.7.0 gap, RULING A): with `ask` off the head
+    /// is auto-committed with the dialog-default decision - no window, no
+    /// presentation scheduling needed - and the queue keeps advancing.
+    /// With `ask` on, the dialog opens as before and nothing commits.
+    #[test]
+    fn ask_off_commits_the_head_without_a_dialog() {
+        crate::state::test_platform::install();
+        let (root, engine) = integration_engine("ask-off");
+        let coordinator = open_journal(&engine, Vec::new());
+        let mut settings = engine.settings();
+        settings.capture.ask = false;
+        engine.save_settings(settings).unwrap();
+        let g = crate::state::gui_for_test(engine.clone(), Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+        let mut first = intent(
+            "http://127.0.0.1:1/archive.zip",
+            Some("Archive.zip"),
+            Some(9_000_001),
+        );
+        first.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-ask-off", first, true).unwrap();
+        let mut second = intent(
+            "http://127.0.0.1:1/notes.pdf",
+            Some("notes.pdf"),
+            Some(9_000_002),
+        );
+        second.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-two", second, true).unwrap();
+        // Auto-commit does not wait on presentation scheduling.
+        crate::state::test_platform::set_event_loop_proxy(false);
+        discover_and_tick(&g);
+        let head = coordinator.query(CALLER, "tx-ask-off").unwrap();
+        assert_eq!(
+            head.status,
+            IntegrationStatus::Committed,
+            "a live head commits silently when ask is off"
+        );
+        assert!(head.task_ref.is_some(), "the commit materializes a task");
+        assert!(open_tx(&g).is_none(), "auto-commit never opens a row");
+        assert!(g.integration_ui.borrow().window.is_none());
+        discover_and_tick(&g);
+        assert_eq!(
+            coordinator.query(CALLER, "tx-two").unwrap().status,
+            IntegrationStatus::Committed,
+            "the next head auto-commits on the next tick"
+        );
+        assert!(g.integration_ui.borrow().window.is_none());
+        // Flip ask back on: the dialog path, unchanged.
+        let mut settings = engine.settings();
+        settings.capture.ask = true;
+        engine.save_settings(settings).unwrap();
+        let mut third = intent(
+            "http://127.0.0.1:1/setup.exe",
+            Some("setup.exe"),
+            Some(9_000_003),
+        );
+        third.validate_and_normalize().unwrap();
+        coordinator.prepare(CALLER, "tx-three", third, true).unwrap();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        discover_and_tick(&g);
+        assert_eq!(open_tx(&g).as_deref(), Some("tx-three"));
+        assert!(g.integration_ui.borrow().window.is_some());
+        assert_eq!(
+            coordinator.query(CALLER, "tx-three").unwrap().status,
+            IntegrationStatus::Prepared,
+            "ask on never commits without the user"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The auto-commit decision is the dialog-default decision: category
+    /// routing from settings, the remembered folder for the inferred
+    /// category, and a sanitized filename.
+    #[test]
+    fn dialog_default_decision_matches_the_dialog_start() {
+        let (root, engine) = integration_engine("ask-decision");
+        let mut settings = engine.settings();
+        // The decision builder follows the setting the dialog follows.
+        settings.auto_categorize = true;
+        settings.categories = Some(vec![CategoryRule {
+            id: "work".into(),
+            folder: "Work".into(),
+            suffixes: vec![".zip".into()],
+        }]);
+        settings.remember_dir_by_category.insert(
+            "work".into(),
+            root.join("memo").to_string_lossy().into_owned(),
+        );
+        engine.save_settings(settings).unwrap();
+        let build = |tx: &str, url: &str, hint: &str| DiscoveryEntry {
+            caller: CALLER.into(),
+            tx: tx.into(),
+            intent: Some(intent(url, Some(hint), None)),
+            created_at_ms: usagi::util::now_millis(),
+            expires_at_ms: Some(usagi::util::now_millis() + 600_000),
+            expired: false,
+            context_expected: false,
+        };
+        let decision = dialog_default_decision(
+            &engine.settings(),
+            &build("d1", "http://127.0.0.1:1/pkg.zip", "pkg.zip"),
+        );
+        assert_eq!(decision.dest_dir, root.join("memo").to_string_lossy());
+        assert_eq!(decision.filename, "pkg.zip");
+        assert!(!decision.start_paused);
+        // No remembered folder: the category's own folder routes it.
+        let mut settings = engine.settings();
+        settings.remember_dir_by_category.clear();
+        engine.save_settings(settings).unwrap();
+        let decision = dialog_default_decision(
+            &engine.settings(),
+            &build("d2", "http://127.0.0.1:1/pkg.zip", "pkg.zip"),
+        );
+        assert_eq!(
+            decision.dest_dir,
+            display_path(&engine.settings().download_dir().join("Work"))
+        );
+        // A name that matches no rule lands in the download root.
+        let decision = dialog_default_decision(
+            &engine.settings(),
+            &build("d3", "http://127.0.0.1:1/page", "page "),
+        );
+        assert_eq!(
+            decision.dest_dir,
+            display_path(&engine.settings().download_dir())
+        );
+        assert_eq!(decision.filename, "page");
         let _ = std::fs::remove_dir_all(root);
     }
 

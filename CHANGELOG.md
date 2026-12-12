@@ -24,6 +24,9 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - Settings now shows immediate switches for browser capture, sending
   cookies/sign-in headers, and browser-started UDM. Chromium's Options
   page can request the website-access permission used for request context.
+- A new Settings switch ("Ask before capturing downloads") controls the
+  confirmation dialog: on (the default), every browser capture asks
+  first; off, the download starts with the dialog's own defaults.
 - Downloads made by a small POST form or request (up to 256 KiB) can be
   replayed once in UDM without a probe or automatic retry. Larger or
   undecodable POST bodies stay in the browser.
