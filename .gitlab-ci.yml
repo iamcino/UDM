@@ -148,3 +148,35 @@ release:
     - |
       python .\tools\release-gitlab-mirror.py -Tag $env:CI_COMMIT_TAG -WaitMinutes 30
       if ($LASTEXITCODE -ne 0) { throw "release-gitlab-mirror.py failed with exit code $LASTEXITCODE" }
+
+# Mirror hash proof (0.7.0 release infra): second opinion on the published
+# GitLab asset set. Downloads SHA256SUMS.txt plus every listed file from the
+# GitLab generic package registry and re-verifies them with
+# tools/release-mirror-verify.py - any missing file or hash mismatch fails
+# loud and names the file. Manual, tag pipelines only, runs after the
+# `release` mirror job. Never touches GitHub, never publishes.
+mirror-verify:
+  stage: release
+  rules:
+    # proof leg: only a v* tag pipeline, only by hand, after the mirror published
+    - if: $CI_COMMIT_TAG
+      when: manual
+  timeout: 15m
+  script:
+    - |
+      $version = "$env:CI_COMMIT_TAG".TrimStart('v')
+      if (-not $version) { throw 'no tag in this pipeline' }
+      $headers = @{ 'JOB-TOKEN' = $env:CI_JOB_TOKEN }
+      if ($env:GITLAB_TOKEN) { $headers = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN } }
+      $base = "$env:CI_SERVER_URL/api/v4/projects/$env:CI_PROJECT_ID/packages/generic/udm/$version"
+      $dir = Join-Path $env:CI_PROJECT_DIR "mirror-verify-$env:CI_COMMIT_TAG"
+      New-Item -ItemType Directory -Force $dir | Out-Null
+      Invoke-WebRequest -UseBasicParsing -Headers $headers "$base/SHA256SUMS.txt" -OutFile (Join-Path $dir 'SHA256SUMS.txt')
+      foreach ($line in (Get-Content (Join-Path $dir 'SHA256SUMS.txt'))) {
+        if (-not $line.Trim()) { continue }
+        $name = ($line -split '\s+', 2)[1].Trim()
+        Invoke-WebRequest -UseBasicParsing -Headers $headers "$base/$name" -OutFile (Join-Path $dir $name)
+      }
+    - |
+      python .\tools\release-mirror-verify.py -AssetsDir "mirror-verify-$env:CI_COMMIT_TAG"
+      if ($LASTEXITCODE -ne 0) { throw "release-mirror-verify.py failed with exit code $LASTEXITCODE" }
