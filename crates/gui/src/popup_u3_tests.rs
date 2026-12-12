@@ -130,7 +130,7 @@ fn click(ui: &PopupWindow, x: f32, y: f32) {
 // (Open File when complete, Open Folder otherwise). Open UDM lives
 // once in the header. Icon-only buttons are 36px wide on a 44px
 // pitch from the 16px content padding.
-const BAR_Y: f32 = 277.0;
+const BAR_Y: f32 = 323.0;
 const X_RESUME: f32 = 34.0;
 const X_PAUSE: f32 = 78.0;
 const X_CANCEL: f32 = 122.0;

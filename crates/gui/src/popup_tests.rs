@@ -368,3 +368,23 @@ fn update_and_hide_clicks_hit_their_handlers() {
     assert_eq!(hidden.get(), 1, "Hide click must reach hide-clicked");
 }
 
+
+#[test]
+fn popup_accent_bottom_row_legs() {
+    // P-R2 bottom buttons one row; T-R1 accent bar aligns title block.
+    let pop = unit1_fixture(false, "");
+    assert_eq!(
+        pop.get_quit_button_y(),
+        pop.get_resume_button_y(),
+        "P-R2 quit/power must share the action row"
+    );
+    assert!(
+        (pop.get_accent_bar_height() - pop.get_title_block_height()).abs() <= 1.0,
+        "T-R1 accent bar height must equal title block"
+    );
+    assert_eq!(
+        pop.get_accent_bar_y(),
+        pop.get_title_block_y(),
+        "T-R1 accent bar top must align title block top"
+    );
+}

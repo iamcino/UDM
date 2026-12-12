@@ -1763,7 +1763,7 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
         pop.get_rows().row_count(),
         !pop.get_more_text().is_empty(),
     );
-    let (w, h) = crate::tray::physical_size((620.0, height), scale);
+    let (w, h) = crate::tray::physical_size((460.0, height), scale);
     let (w, h) = (
         w.min((right - left - 16).max(1)),
         h.min((bottom - top - 16).max(1)),

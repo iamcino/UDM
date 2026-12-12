@@ -29,7 +29,16 @@ component TrayButton inherits Rectangle {
         // 16px layout slot symmetrically into the existing 10px padding.
         if root.icon != "": Rectangle {
             width: 16px; height: root.height;
-            Icon {
+            if root.icon == "update": Path {
+                width: 20px; height: 20px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24; viewbox-height: 24;
+                stroke: root.foreground; stroke-width: 2px;
+                fill: transparent;
+                commands: "M 12 3 v 11 M 6.5 9.5 L 12 15 L 17.5 9.5 M 4 19.5 h 16";
+            }
+            if root.icon != "update": Icon {
                 width: 20px; height: 20px; color: root.foreground;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
@@ -164,7 +173,7 @@ export component PopupWindow inherits Window {
     // 34, footer 34, and 12px spacing between the five blocks = 162px,
     // less the 8px trailing row spacing the 90px pitch (82 + 8)
     // over-counts. The more-line adds 12px spacing + 20px text height.
-    height: min(root.available-height, 162px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
+    height: min(root.available-height, 116px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
     in property <length> available-height: 800px;
     in property <length> available-width: 460px;
     // Unit 3 (BUG-1): transparent root per the Unit 0 spike rule -
@@ -240,6 +249,12 @@ export component PopupWindow inherits Window {
     out property <length> hide-button-width: hide-btn.width;
     out property <length> hide-button-height: hide-btn.height;
     out property <length> quit-button-width: quit-btn.width;
+    out property <length> quit-button-y: quit-btn.absolute-position.y;
+    out property <length> resume-button-y: resume-btn.absolute-position.y;
+    out property <length> accent-bar-height: accent-bar.height;
+    out property <length> accent-bar-y: accent-bar.absolute-position.y;
+    out property <length> title-block-height: 35px;
+    out property <length> title-block-y: title-block.absolute-position.y;
     out property <color> quit-icon-color: quit-btn.foreground;
     out property <color> danger-color: Theme.danger;
     out property <length> resume-button-width: resume-btn.width;
@@ -364,8 +379,8 @@ export component PopupWindow inherits Window {
                 padding: 16px; spacing: 12px;
                 HorizontalLayout {
                     spacing: 10px;
-                    Rectangle { width: 4px; height: 28px; border-radius: 2px; background: Theme.accent; }
-                    VerticalLayout {
+                    accent-bar := Rectangle { width: 4px; height: 35px; border-radius: 2px; background: Theme.accent; }
+                    title-block := VerticalLayout {
                         horizontal-stretch: 1; spacing: 3px;
                         Text { text: "UDM"; color: Theme.label; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: Theme.label2; font-size: 11px; overflow: elide; }
@@ -461,16 +476,13 @@ export component PopupWindow inherits Window {
                     TrayButton { icon: "pause"; description: root.pause-label; primary: root.sel-can-pause; enabled: root.sel-can-pause; focus-ring: root.tab-index == 1; clicked => { root.pause-row(root.sel-id); } }
                     TrayButton { icon: "stop"; description: root.cancel-label; danger: true; enabled: root.sel-can-cancel; focus-ring: root.tab-index == 2; clicked => { root.cancel-row(root.sel-id); } }
                     row-open-btn := TrayButton { icon: root.sel-can-open-file ? "file" : "open"; description: root.sel-can-open-file ? root.file-label : root.folder-label; primary: root.sel-can-open-file; enabled: root.sel-can-open-file || root.sel-can-open-folder; focus-ring: root.tab-index == 3; clicked => { if (root.sel-can-open-file) { root.open-file-row(root.sel-id); } else { root.open-row(root.sel-id); } } }
+                    Rectangle { horizontal-stretch: 1; }
+                    quit-btn := TrayButton { icon: "power"; description: root.quit-label; danger: true; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
                 }
                 // Unit 1 + Unit 2 action footer: Update is a compact kit
                 // pill (quiet until an offer lights it), then Hide (hides
                 // the popup immediately; not a second Close control), with
                 // Quit kept at the far edge.
-                HorizontalLayout {
-                    spacing: 8px;
-                    Rectangle { horizontal-stretch: 1; }
-                    quit-btn := TrayButton { icon: "power"; description: root.quit-label; danger: true; focus-ring: root.tab-index == 9; clicked => { root.quit(); } }
-                }
             }
         }
     }
