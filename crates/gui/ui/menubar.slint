@@ -17,6 +17,9 @@ import { ContextMenuItem } from "widgets.slint";
 // caller through @children so each menu keeps its own item list and order.
 component MenuEntry inherits Rectangle {
     in property <string> label;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { popup.show(); }
     height: 24px;
     width: label-m.preferred-width + 18px;
     background: touch.has-hover ? Theme.sidebar-sel : transparent;
