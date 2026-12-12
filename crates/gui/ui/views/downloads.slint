@@ -181,7 +181,7 @@ component LabeledIconButton inherits FocusScope {
 component UtilityCluster inherits Rectangle {
     in property <bool> armed;
     in property <int> count;
-    in property <bool> show-count;
+    in property <string> summary;
     callback confirmed();
     callback cancel-armed();
     callback clear();
@@ -190,9 +190,9 @@ component UtilityCluster inherits Rectangle {
     width: inner.preferred-width;
     inner := HorizontalLayout {
         spacing: 8px;
-        if root.show-count: Text {
+        if root.count > 0: Text {
             vertical-alignment: center;
-            text: root.count + " " + I18n.tr("selected");
+            text: root.summary;
             color: UdmState.accent-hi;
             font-size: 12px;
             font-weight: 600;
@@ -323,7 +323,7 @@ component RowCard inherits Rectangle {
     // a row stays "hot" while the pointer is on it OR on one of its buttons
     out property <bool> row-hot: hover.has-hover || pause-b.hovered || resume-b.hovered
         || retry-b.hovered || open-b.hovered || folder-b.hovered || cancel-b.hovered
-        || remove-b.hovered || dismiss-b.hovered || check-touch.has-hover;
+        || delete-b.hovered || remove-b.hovered || dismiss-b.hovered || check-touch.has-hover;
 
     in property <length> row-width;
     in property <length> name-width;
@@ -716,7 +716,7 @@ component RowCard inherits Rectangle {
             height: UdmState.compact-height;
             y: (parent.height - self.height) / 2;
             alignment: start;
-            spacing: 4px;
+            spacing: 8px;
             opacity: root.row-hot ? 1.0 : 0.70;
             animate opacity { duration: 120ms; }
             // Fixed slots. Slot A is Open/Pause/Resume/Retry, slot B is
@@ -789,6 +789,19 @@ component RowCard inherits Rectangle {
             Rectangle {
                 width: root.slot-x-width;
                 height: UdmState.compact-height;
+                delete-b := ActionButton {
+                    width: 100%;
+                    compact: true;
+                    icon-only: true;
+                    icon: Icons.trash;
+                    description: I18n.tr("Delete File");
+                    shown: root.data.can-open-file;
+                    clicked => { root.delete-file(root.data.id); }
+                }
+            }
+            Rectangle {
+                width: root.slot-x-width;
+                height: UdmState.compact-height;
                 remove-b := ActionButton {
                     width: 100%;
                     compact: true;
@@ -806,6 +819,8 @@ component RowCard inherits Rectangle {
 
 export component DownloadsView inherits Rectangle {
     in property <[TaskRow]> tasks;
+    in property <string> selected-size;
+    in property <int> selected-unknown;
     in property <int> selected-count: 0;
     in-out property <string> add-urls;
     in-out property <string> filter;
@@ -840,18 +855,20 @@ export component DownloadsView inherits Rectangle {
 
     add-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Add"); }
     remove-m := Text { visible: false; font-size: 12px; text: I18n.tr("Confirm remove") + " " + root.selected-count + "?"; }
-    count-m := Text { visible: false; font-size: 12px; font-weight: 600; text: root.selected-count + " " + I18n.tr("selected"); }
+    count-m := Text { visible: false; font-size: 12px; font-weight: 600; text: root.summary; }
     clear-measure := Text { visible: false; font-size: 12px; text: I18n.tr("Clear finished"); }
 
     property <length> content-w: max(0px, root.width - 2 * UdmState.pad - 24px);
     property <length> url-submit-w: add-m.preferred-width + 22px;
     property <length> url-w: max(240px, content-w - url-submit-w - 8px);
-    property <length> filter-w: max(120px, min(320px, content-w * 0.5));
-    property <bool> count-tight: count-m.preferred-width + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px) + clear-measure.preferred-width + 56px > root.content-w;
-    property <length> utility-w: (root.selected-count > 0 && !root.count-tight ? count-m.preferred-width + 8px : 0px)
-        + (root.bulk-remove-armed ? remove-m.preferred-width + 30px : 0px)
-        + clear-measure.preferred-width + 48px;
-    property <bool> utility-wrap: root.filter-w + root.utility-w > root.content-w;
+    property <string> summary: root.selected-count + " " + I18n.tr("selected") + " · " + root.selected-size
+        + (root.selected-unknown > 0 ? " + " + root.selected-unknown + " " + I18n.tr("unknown") : "");
+    selected-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Clear selected"); }
+    property <length> selected-w: root.selected-count > 0 ? selected-m.preferred-width + 40px : 0px;
+    property <length> utility-w: (root.selected-count > 0 ? count-m.preferred-width + 8px : 0px)
+        + (root.bulk-remove-armed ? remove-m.preferred-width + 200px : clear-measure.preferred-width + 56px);
+    property <bool> utility-wrap: 120px + root.selected-w + root.utility-w > root.content-w;
+    property <length> filter-w: max(120px, min(320px, root.content-w - root.selected-w - (root.utility-wrap ? 0px : root.utility-w)));
     callback fit-column(int) -> length;
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
@@ -942,7 +959,7 @@ export component DownloadsView inherits Rectangle {
         dismiss-m.preferred-width) + 12px;
     property <length> slot-x-width: max(28px, x-m.preferred-width + 12px);
     property <length> actions-width: max(I18n.language == 1 ? 190px : 165px,
-        root.slot-a-width + root.slot-b-width + root.slot-x-width + 24px);
+        root.slot-a-width + root.slot-b-width + 2 * root.slot-x-width + 40px);
     // How far the natural columns, with the name on its 140px floor, stick
     // out past the scroll viewport. A user-resized status column is already
     // final and is not asked to give width back.
@@ -1089,7 +1106,7 @@ export component DownloadsView inherits Rectangle {
                     }
                     Rectangle { horizontal-stretch: 1; }
                 }
-                if !root.utility-wrap: HorizontalLayout {
+                HorizontalLayout {
                     spacing: 8px;
                     alignment: start;
                     ToolbarField {
@@ -1098,42 +1115,29 @@ export component DownloadsView inherits Rectangle {
                         text <=> root.filter;
                         focus-token: root.filter-focus-token;
                         placeholder: I18n.tr("Filter downloads");
-                                    }
-                    UtilityCluster {
+                    }
+                    if root.selected-count > 0: ActionButton {
+                        compact: true;
+                        label: I18n.tr("Clear selected");
+                        clicked => { root.bulk-remove-armed = false; root.clear-selection(); }
+                    }
+                    if !root.utility-wrap: UtilityCluster {
                         armed: root.bulk-remove-armed;
                         count: root.selected-count;
-                        show-count: root.selected-count > 0 && !root.count-tight;
+                        summary: root.summary;
                         confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
                         cancel-armed => { root.bulk-remove-armed = false; }
                         clear => { root.clear-finished(); }
                     }
                     Rectangle { horizontal-stretch: 1; }
                 }
-                if root.utility-wrap: VerticalLayout {
-                    spacing: 8px;
-                    HorizontalLayout {
-                        alignment: start;
-                        ToolbarField {
-                            compact: true;
-                            field-width: root.filter-w;
-                            text <=> root.filter;
-                            focus-token: root.filter-focus-token;
-                            placeholder: I18n.tr("Filter downloads");
-                                        }
-                        Rectangle { horizontal-stretch: 1; }
-                    }
-                    HorizontalLayout {
-                        alignment: start;
-                        UtilityCluster {
-                            armed: root.bulk-remove-armed;
-                            count: root.selected-count;
-                            show-count: root.selected-count > 0 && !root.count-tight;
-                            confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
-                            cancel-armed => { root.bulk-remove-armed = false; }
-                            clear => { root.clear-finished(); }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                    }
+                if root.utility-wrap: UtilityCluster {
+                    armed: root.bulk-remove-armed;
+                    count: root.selected-count;
+                    summary: root.summary;
+                    confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
+                    cancel-armed => { root.bulk-remove-armed = false; }
+                    clear => { root.clear-finished(); }
                 }
             }
         }

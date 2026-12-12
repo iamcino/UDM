@@ -666,6 +666,7 @@ export component SettingsView inherits Rectangle {
                     HorizontalLayout {
                         spacing: 10px;
                         ActionButton {
+                            outlined: true;
                             label: root.update-check-busy ? I18n.tr("Checking...") : I18n.tr("Check for Updates");
                             is-enabled: !root.update-check-busy;
                             clicked => { root.check-clicked(); }
@@ -698,6 +699,7 @@ export component SettingsView inherits Rectangle {
                         wrap: word-wrap;
                     }
                     ActionButton {
+                        outlined: true;
                         label: I18n.tr("Open Drop Target");
                         clicked => { root.drop-target-clicked(); }
                     }
@@ -713,7 +715,7 @@ export component SettingsView inherits Rectangle {
                         SectionTitle { label: I18n.tr("BROWSER INTEGRATION"); }
                         Rectangle { horizontal-stretch: 1; }
                         notes-instruction := ActionButton {
-                            label: I18n.tr("Instruction");
+                            outlined: true; label: I18n.tr("Instruction");
                             compact: true;
                             clicked => { root.guide-open = 3; }
                         }
@@ -790,7 +792,7 @@ export component SettingsView inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            chromium-instruction := ActionButton { label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
+                            chromium-instruction := ActionButton { outlined: true; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
                         }
                         if root.chromium-members != "": Text {
                             text: root.chromium-members;
@@ -882,7 +884,7 @@ export component SettingsView inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            gecko-instruction := ActionButton { label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
+                            gecko-instruction := ActionButton { outlined: true; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
                             if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; clicked => { root.firefox-update-clicked(); } }
                         }
                         if root.gecko-members != "": Text {

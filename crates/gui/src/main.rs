@@ -35,6 +35,7 @@
 #![allow(deprecated)]
 
 mod batch;
+mod recycle;
 mod browser;
 mod detail_assoc;
 mod detail_manual;

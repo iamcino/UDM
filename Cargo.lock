@@ -6245,6 +6245,7 @@ dependencies = [
  "udm-host",
  "url",
  "usagi",
+ "windows",
  "windows-sys 0.52.0",
 ]
 

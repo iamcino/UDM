@@ -343,6 +343,8 @@ export component AppWindow inherits Window {
     in property <TaskDetail> detail;
     in-out property <bool> detail-visible: false;
     callback close-detail;
+    in property <string> selected-size;
+    in property <int> selected-unknown;
     in property <int> selected-count: 0;
     in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
@@ -791,6 +793,8 @@ export component AppWindow inherits Window {
                             height: 100%;
                             visible: root.view == 0;
                             tasks: root.tasks;
+                            selected-size: root.selected-size;
+                            selected-unknown: root.selected-unknown;
                             selected-count: root.selected-count;
                             add-urls <=> root.add-urls;
                             filter <=> root.filter;
