@@ -123,10 +123,12 @@ test("every file in ext_files exists in the extension tree", () => {
   }
 });
 
-test("Chromium options expose the optional host-permission request flow", () => {
+test("Chromium declares webRequest host permissions and keeps the grant flow wired", () => {
   const chromium = JSON.parse(read(path.join(extDir, "manifest.json")));
-  assert.deepStrictEqual(chromium.optional_host_permissions, ["<all_urls>"]);
-  assert.ok(!Object.prototype.hasOwnProperty.call(chromium, "host_permissions"));
+  // Error 23:25: the four webRequest listeners in background.js see
+  // nothing without declared host grants; optional-only was the defect.
+  assert.deepStrictEqual(chromium.host_permissions, ["<all_urls>"]);
+  assert.ok(!Object.prototype.hasOwnProperty.call(chromium, "optional_host_permissions"));
   const html = read(path.join(extDir, "options.html"));
   const js = read(path.join(extDir, "options.js"));
   const strings = read(path.join(extDir, "strings.js"));
