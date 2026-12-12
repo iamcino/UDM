@@ -516,7 +516,7 @@ async fn execute(
     }
 
     // G2: a task whose route is not durably locked owns no partial, so a
-    // changed remote has nothing to discard — and `reset_progress` must
+    // changed remote has nothing to discard â€” and `reset_progress` must
     // never act on a provisional path. The route locks below, before any
     // partial exists. `Unpersisted` (a previous attempt's lock write failed)
     // takes the same path: the lock is re-run from the snapshot.
@@ -739,7 +739,7 @@ fn apply_probe_hints(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo)
 /// rules, verifies/creates the category folder, applies the existing
 /// collision policy, and durably publishes filename + destination + locked
 /// route. Only a successful durable write lets the task continue: there is
-/// no RAM-only route. Any failure is a clear, fatal task error — never a
+/// no RAM-only route. Any failure is a clear, fatal task error â€” never a
 /// silent fall back to the root or to `Other`.
 async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<()> {
     // Hints only. Identity fields wait for `reconcile_representation`.
@@ -809,7 +809,7 @@ async fn lock_route(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
 
     // Publish the lock ATOMICALLY (G2 re-review, P1): the candidate is
     // staged on a clone and saved under the persistence mutex, and only a
-    // successful save copies the staged fields into the live record — so
+    // successful save copies the staged fields into the live record â€” so
     // no concurrent flush can durably write a speculative `Locked`, and a
     // failed save leaves the live route, destination and filename exactly
     // as they were (the ORIGINAL name included: a retry re-derives the
@@ -862,7 +862,7 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         (record.part_path(), record.final_path(), record.dest_dir())
     };
     // G2: a locked category route re-verifies its destination before the
-    // partial is opened — a folder swapped for a junction after the lock
+    // partial is opened â€” a folder swapped for a junction after the lock
     // must fail here, not be written through. Legacy/explicit destinations
     // keep the historical behaviour untouched.
     let locked_root = match &cell.record.read().route {
