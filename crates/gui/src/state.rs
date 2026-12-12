@@ -1182,6 +1182,37 @@ fn repaint_guard(g: &Rc<Gui>) {
     }
 }
 
+/// Window lifecycle ops for the tray hide/show cycle (0.7.0 U1).
+/// Order matters on Windows: restoring (un-minimising) a window that
+/// is already hidden does not clear its iconic state, and showing an
+/// iconic window does not restore it. The conversion therefore hides
+/// only (the iconic flag stays set while in the tray, per 0.2.3 U2)
+/// and every show path restores after showing, so the second
+/// tray/taskbar click always brings the window back.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WindowOp {
+    Show,
+    Hide,
+    Restore,
+}
+
+const MINIMIZE_TO_TRAY_OPS: [WindowOp; 1] = [WindowOp::Hide];
+const SHOW_FROM_TRAY_OPS: [WindowOp; 2] = [WindowOp::Show, WindowOp::Restore];
+
+fn apply_window_ops(ui: &AppWindow, ops: &[WindowOp]) {
+    for op in ops {
+        match op {
+            WindowOp::Show => {
+                let _ = ui.window().show();
+            }
+            WindowOp::Hide => {
+                let _ = ui.window().hide();
+            }
+            WindowOp::Restore => ui.window().set_minimized(false),
+        }
+    }
+}
+
 /// Drain tray events (Phase 2). Runs inside the existing 150 ms poll, on
 /// the event-loop thread; the tray module itself never touches the UI.
 fn tray_poll(g: &Rc<Gui>) {
@@ -1205,7 +1236,7 @@ fn tray_poll(g: &Rc<Gui>) {
                     // back onto the taskbar; the flag stays set while the
                     // window is in the tray and the restore paths clear
                     // it when they show the window again.
-                    let _ = ui.window().hide();
+                    apply_window_ops(&ui, &MINIMIZE_TO_TRAY_OPS);
                     if let Some(tray) = g.tray.borrow_mut().as_mut() {
                         tray.set_visible(false);
                     }
@@ -1235,8 +1266,7 @@ fn tray_poll(g: &Rc<Gui>) {
                     if visible {
                         let _ = ui.window().hide();
                     } else {
-                        let _ = ui.window().show();
-                        ui.window().set_minimized(false);
+                        apply_window_ops(&ui, &SHOW_FROM_TRAY_OPS);
                         focus_native_window(ui.window());
                         resolve_auto_theme(&ui, &g.engine.settings());
                     }
@@ -9701,6 +9731,54 @@ mod completion_open_tests {
                     assert_ne!(px, px_nonempty, "Empty state hint must differ from populated list");
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tray_cycle_tests {
+    use super::{WindowOp, MINIMIZE_TO_TRAY_OPS, SHOW_FROM_TRAY_OPS};
+
+    /// Minimal Windows window-state model for the tray cycle:
+    /// showing an iconic window does not restore it, and restoring
+    /// a hidden window does not clear its iconic state.
+    #[derive(Clone, Copy, Debug)]
+    struct Model {
+        visible: bool,
+        minimized: bool,
+    }
+
+    impl Model {
+        fn apply(&mut self, ops: &[WindowOp]) {
+            for op in ops {
+                match op {
+                    WindowOp::Show => self.visible = true,
+                    WindowOp::Hide => self.visible = false,
+                    WindowOp::Restore => {
+                        if self.visible {
+                            self.minimized = false;
+                        }
+                    }
+                }
+            }
+        }
+        fn shown(&self) -> bool {
+            self.visible && !self.minimized
+        }
+    }
+
+    #[test]
+    fn minimize_to_tray_hide_show_cycle_repeats() {
+        // Window open, minimise-to-tray on. Each round: user
+        // minimises (taskbar/tray click), the poll converts it to a
+        // tray hide, then the user clicks again to show.
+        let mut w = Model { visible: true, minimized: false };
+        for round in 0..3 {
+            w.minimized = true; // user minimise
+            w.apply(&MINIMIZE_TO_TRAY_OPS);
+            assert!(!w.shown(), "round {round}: hidden after minimise");
+            w.apply(&SHOW_FROM_TRAY_OPS);
+            assert!(w.shown(), "round {round}: shown again after click");
         }
     }
 }
