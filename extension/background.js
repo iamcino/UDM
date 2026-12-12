@@ -583,6 +583,19 @@ function requestNotGet(item) {
   return !!(ctx && ctx.method && ctx.method !== "GET");
 }
 
+/**
+ * v1 may only re-request an observed GET. Unknown (empty cache, no host
+ * permission) is not GET: a form POST must stay with the browser, never
+ * become a v1 GET intent. Legacy builds without the capture cache keep
+ * the old v1 behaviour.
+ */
+function requestIsGet(item) {
+  if (!captureCache || !api.webRequest) return true;
+  if (!item) return false;
+  const ctx = captureCache.match([item.finalUrl, item.url], Date.now());
+  return !!(ctx && ctx.method === "GET");
+}
+
 /** v2 owns this download only with a live transport and a hold point. */
 function captureActive() {
   if (!captureTransport || captureTransport.mode() === "none") return false;
@@ -740,7 +753,7 @@ if (captureTransport && !IS_FIREFOX && api.downloads.onDeterminingFilename) {
         const known = captureFlow();
         if (known === "v1") {
           giveBack();
-          if (!requestNotGet(item)) await runV1(item);
+          if (requestIsGet(item)) await runV1(item);
           return;
         }
         const ctx = captureCache ? captureCache.match([item.finalUrl, item.url], Date.now()) : null;
@@ -758,7 +771,7 @@ if (captureTransport && !IS_FIREFOX && api.downloads.onDeterminingFilename) {
           // be v1-only, a GET still gets the v1 flow; otherwise the browser
           // finishes its own download.
           await captureConnectWithin(CAP.CONNECT_WAIT_MS);
-          if (captureFlow() === "v1" && !requestNotGet(item)) await runV1(item);
+          if (captureFlow() === "v1" && requestIsGet(item)) await runV1(item);
         }
       })
       .catch(giveBack)
@@ -846,7 +859,7 @@ async function runV1(item) {
     const settings = await getSettings();
     await applyShelfPreference(settings);
     if (!H.isEligible(item, settings)) return;
-    if (requestNotGet(item)) return;
+    if (!requestIsGet(item)) return;
     // Same browser download already has a transaction. Resume that
     // record instead of allocating a second one.
     const existing = (await loadPending()).find(

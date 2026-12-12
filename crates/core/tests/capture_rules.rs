@@ -183,7 +183,7 @@ fn a16_named_verdicts_through_the_wire() {
         ALICE,
         &offer(
             "t1",
-            json!({"url": "https://dl.blocked.example/a.zip"}),
+            json!({"url": "https://dl.blocked.example/a.zip", "method": "GET"}),
             json!({}),
             "download",
         ),
@@ -197,7 +197,7 @@ fn a16_named_verdicts_through_the_wire() {
         ALICE,
         &offer(
             "t2",
-            json!({"url": "https://ok.example/a.zip"}),
+            json!({"url": "https://ok.example/a.zip", "method": "GET"}),
             json!({"content_length": 100}),
             "download",
         ),
@@ -211,7 +211,7 @@ fn a16_named_verdicts_through_the_wire() {
         ALICE,
         &offer(
             "t3",
-            json!({"url": "https://ok.example/get?id=1"}),
+            json!({"url": "https://ok.example/get?id=1", "method": "GET"}),
             json!({"content_type": "application/x-7z-compressed", "content_length": 99999}),
             "navigation",
         ),
@@ -225,7 +225,7 @@ fn a16_named_verdicts_through_the_wire() {
         ALICE,
         &offer(
             "t4",
-            json!({"url": "https://ok.example/get.php"}),
+            json!({"url": "https://ok.example/get.php", "method": "GET"}),
             json!({"disposition_filename": "notes.txt", "content_type": "text/plain"}),
             "navigation",
         ),
@@ -278,7 +278,7 @@ fn a17_hello_migrates_legacy_exclusions_once() {
         ALICE,
         &offer(
             "t-mig",
-            json!({"url": "https://a.intranet.example/x.zip"}),
+            json!({"url": "https://a.intranet.example/x.zip", "method": "GET"}),
             json!({}),
             "download",
         ),
@@ -302,7 +302,7 @@ fn rules_source_is_read_per_offer() {
     }
     let o = offer(
         "t-a",
-        json!({"url": "https://x.example/a.zip"}),
+        json!({"url": "https://x.example/a.zip", "method": "GET"}),
         json!({}),
         "download",
     );
@@ -310,7 +310,7 @@ fn rules_source_is_read_per_offer() {
     *off.lock().unwrap() = true;
     let o = offer(
         "t-b",
-        json!({"url": "https://x.example/a.zip"}),
+        json!({"url": "https://x.example/a.zip", "method": "GET"}),
         json!({}),
         "download",
     );

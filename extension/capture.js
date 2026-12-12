@@ -263,7 +263,9 @@ function buildOffer({ tx, id, engine, extVersion, trigger, hold, item, ctx, send
     request: {
       url,
       final_url: finalUrl,
-      method: (ctx && ctx.method) || "GET",
+      // Unknown is not GET: without host permission the cache is empty
+      // and fabricating GET replays a form POST as GET (rig leg c).
+      method: (ctx && ctx.method) || null,
       referrer: (item && item.referrer) || findHeader(reqHeaders, "referer") || null,
       user_agent: findHeader(reqHeaders, "user-agent") || userAgent || null,
       headers,
@@ -402,6 +404,10 @@ async function chromiumHold({ item, offer, suggest, deps }) {
       }
     }
   };
+  if (!offer.request.method) {
+    doSuggest();
+    return { path: "leave", reason: "method-unknown", answered: true };
+  }
   if (deps.rules && deps.prefilter) {
     const pre = deps.prefilter(offerView(offer), deps.rules);
     if (!pre.take) {
@@ -435,6 +441,7 @@ async function chromiumHold({ item, offer, suggest, deps }) {
  * {} otherwise.
  */
 async function geckoHeadersHold({ offer, deps }) {
+  if (!offer.request.method) return { response: {}, path: "leave", reason: "method-unknown" };
   if (deps.rules && deps.prefilter) {
     const pre = deps.prefilter(offerView(offer), deps.rules);
     if (!pre.take) return { response: {}, path: "leave", reason: "prefilter:" + pre.reason };

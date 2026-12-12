@@ -250,13 +250,11 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8")
     for (let i = 0; i < 30 && !s.sent.some((m) => m.op === "offer"); i++) {
       await new Promise((r) => setTimeout(r, 20));
     }
+    // Incognito context was never cached, so the method is unknown and
+    // the hold leaves the download to the browser instead of offering
+    // a fabricated GET (unknown is not GET).
     const offer = s.sent.find((m) => m.op === "offer");
-    assert.ok(offer, "the non-incognito control download is offered");
-    assert.strictEqual(offer.request.headers.length, 0);
-    assert.strictEqual(offer.request.cookies, null);
-    assert.strictEqual(offer.source.request_id, null);
-    assert.strictEqual(offer.request.body, null);
-    assert.strictEqual(offer.request.redirects.length, 0);
+    assert.strictEqual(offer, undefined, "no offer from incognito context");
     for (let i = 0; i < 30 && suggested === 0; i++) await new Promise((r) => setTimeout(r, 20));
     assert.strictEqual(suggested, 1);
   });

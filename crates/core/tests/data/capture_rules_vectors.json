@@ -464,14 +464,14 @@
    "expect": "leave:excluded-host"
   },
   {
-   "name": "empty-method-is-get",
+   "name": "empty-method-leaves",
    "rules": {},
    "offer": {
     "url": "https://x.example/a.zip",
     "method": "",
     "trigger": "download"
    },
-   "expect": "take:type"
+   "expect": "leave:method-unknown"
   },
   {
    "name": "custom-types-replace-defaults",

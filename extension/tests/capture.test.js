@@ -81,7 +81,7 @@ function recorder() {
 
   await test("A23: verdict leave at the filename hold -> suggest once, no cancel", async () => {
     const r = recorder();
-    const offer = C.buildOffer({ tx: "t1", id: 1, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: null, sendContext: true });
+    const offer = C.buildOffer({ tx: "t1", id: 1, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
     const out = await C.chromiumHold({
       item: item(),
       offer,
@@ -96,7 +96,7 @@ function recorder() {
     const r = recorder();
     const timers = fakeTimers();
     let resolveLate;
-    const offer = C.buildOffer({ tx: "t2", id: 2, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: null, sendContext: true });
+    const offer = C.buildOffer({ tx: "t2", id: 2, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
     const p = C.chromiumHold({
       item: item(),
       offer,
@@ -115,7 +115,7 @@ function recorder() {
 
   await test("take -> cancel, erase, release; suggest never called", async () => {
     const r = recorder();
-    const offer = C.buildOffer({ tx: "t3", id: 3, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: null, sendContext: true });
+    const offer = C.buildOffer({ tx: "t3", id: 3, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
     const out = await C.chromiumHold({
       item: item(),
       offer,
@@ -135,7 +135,7 @@ function recorder() {
       },
     ]) {
       const r = recorder();
-      const offer = C.buildOffer({ tx: "t4", id: 4, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: null, sendContext: true });
+      const offer = C.buildOffer({ tx: "t4", id: 4, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
       const out = await C.chromiumHold({ item: item(), offer, suggest: r.suggest, deps: { ...r, sendOffer } });
       assert.strictEqual(out.path, "leave");
       assert.deepStrictEqual(r.calls, [["suggest"]]);
@@ -145,7 +145,7 @@ function recorder() {
   await test("a failed cancel after take gives the download back and returns the offer", async () => {
     const r = recorder();
     const returned = [];
-    const offer = C.buildOffer({ tx: "t5", id: 5, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: null, sendContext: true });
+    const offer = C.buildOffer({ tx: "t5", id: 5, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
     const out = await C.chromiumHold({
       item: item(),
       offer,
@@ -167,7 +167,7 @@ function recorder() {
   await test("prefilter leave skips the offer entirely", async () => {
     const r = recorder();
     let sent = 0;
-    const offer = C.buildOffer({ tx: "t6", id: 6, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: null, sendContext: true });
+    const offer = C.buildOffer({ tx: "t6", id: 6, engine: "chromium", trigger: "download", hold: "determining-filename", item: item(), ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
     const rules = { enabled: false };
     const out = await C.chromiumHold({
       item: item(),
@@ -181,7 +181,7 @@ function recorder() {
 
   await test("A25: Gecko take -> {cancel:true} + release request-cancelled; leave/timeout -> {}", async () => {
     const r = recorder();
-    const offer = C.buildOffer({ tx: "g1", id: 1, engine: "gecko", trigger: "navigation", hold: "headers-received", item: null, ctx: null, sendContext: true });
+    const offer = C.buildOffer({ tx: "g1", id: 1, engine: "gecko", trigger: "navigation", hold: "headers-received", item: null, ctx: { method: "GET", requestId: "obs", tabId: 1, frameId: 0, requestHeaders: [], responseHeaders: [], redirects: [] }, sendContext: true });
     offer.request.url = "https://x.example/a.zip";
     const take = await C.geckoHeadersHold({ offer, deps: { ...r, sendOffer: async () => ({ status: "verdict", verdict: "take" }) } });
     assert.deepStrictEqual(take.response, { cancel: true });

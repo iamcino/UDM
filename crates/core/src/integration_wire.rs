@@ -382,12 +382,14 @@ impl Offer {
             .unwrap_or(&self.request.url)
     }
 
-    /// Upper-cased method, `GET` when absent.
+    /// Upper-cased observed method; empty when absent (unknown is not
+    /// GET - the rules verdict leaves such offers to the browser).
     pub fn method(&self) -> String {
         self.request
             .method
             .as_deref()
-            .unwrap_or("GET")
+            .unwrap_or("")
+            .trim()
             .to_ascii_uppercase()
     }
 
