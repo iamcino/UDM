@@ -2,7 +2,7 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
-## 0.6.3
+## 0.7.0 (in development)
 
 - Downloads that need your login now work in UDM: the browser
   extension passes the request's cookies, headers and User-Agent to
@@ -32,6 +32,9 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - A form-POST download is now offered to UDM as a POST even when browser
   capture has to start UDM first; if UDM cannot answer, the browser keeps
   the download instead of losing the file.
+
+## 0.6.3
+
 - Downloads no longer send the referring page address (Referer) to a
   different origin when a download moves to another server, so redirect
   targets and segment servers do not receive a private page URL from

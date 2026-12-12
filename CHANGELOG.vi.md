@@ -2,7 +2,7 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
-## 0.6.3
+## 0.7.0 (đang phát triển)
 
 - Lượt tải cần đăng nhập nay tải được trong UDM: tiện ích trình
   duyệt chuyển cookie, header và User-Agent của yêu cầu sang UDM
@@ -34,6 +34,9 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Lượt tải bằng form POST nay được chuyển sang UDM đúng method POST ngay
   cả khi tiện ích phải khởi động UDM trước; nếu UDM không trả lời, trình
   duyệt giữ nguyên lượt tải thay vì làm mất tệp.
+
+## 0.6.3
+
 - Lượt tải không còn gửi địa chỉ trang giới thiệu (Referer) sang một
   origin khác khi việc tải chuyển sang máy chủ khác, nên đích chuyển
   hướng và máy chủ tải từng segment không nhận được URL trang riêng
