@@ -49,6 +49,8 @@ mod parity;
 #[cfg(test)]
 mod b112_render_tests;
 #[cfg(test)]
+mod dlg1_unit5_u9_tests;
+#[cfg(test)]
 mod b113_keyboard_tests;
 #[cfg(test)]
 mod b114_behavior_tests;

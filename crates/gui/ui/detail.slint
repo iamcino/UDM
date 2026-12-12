@@ -103,7 +103,7 @@ export component DetailWindow inherits Window {
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
-    in-out property <WindowFrame> frame;
+    in-out property <WindowFrame> frame: { active: true, resizable: true, minimize: true, maximize: true, radius: 8px, caption-height: 32px, button-width: 46px };
 
     in property <string> filename-text;
     in property <string> url-text;
