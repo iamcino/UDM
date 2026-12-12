@@ -1910,8 +1910,6 @@ async fn run_segment(
     let mut done = done;
     let result = async {
         loop {
-            cell.fence(ctx.generation)?;
-            cell.allocation_fence(index, plan.allocation_epoch)?;
             let offset = start + done;
             file.seek_start(offset)
                 .await
@@ -2195,6 +2193,8 @@ async fn run_segment(
             // after the exact body has been validated and flushed. Each iteration
             // advances and repeats If-Range and representation checks.
             if length.is_some_and(|len| flushed < len) && opened.status == 206 && flushed > done {
+                cell.fence(ctx.generation)?;
+                cell.allocation_fence(index, plan.allocation_epoch)?;
                 done = flushed;
                 continue;
             }
