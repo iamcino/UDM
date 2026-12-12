@@ -57,6 +57,7 @@
 pub mod artifact;
 pub(crate) mod artifact_probe;
 pub mod caps;
+pub mod capture;
 pub mod category;
 pub mod cleanup;
 pub mod config;
@@ -64,9 +65,9 @@ pub(crate) mod durability;
 pub mod engine;
 pub mod error;
 pub(crate) mod finalize;
+pub mod hash;
 pub mod integration;
 pub mod integration_pipe;
-pub mod hash;
 pub mod net;
 pub mod paths;
 pub mod store;

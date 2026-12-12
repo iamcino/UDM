@@ -115,6 +115,18 @@ pub struct Settings {
     /// defaults from `category::default_categories()`.
     pub categories: Option<Vec<crate::category::CategoryRule>>,
 
+    // --- capture (U4, 0.7.0) -------------------------------------------------
+    /// Master capture switch. Off, UDM ignores every browser offer,
+    /// whatever the rules say (the rule-set verdict never overrides it).
+    pub capture_enabled: bool,
+    /// When no capture rule matched, ask (decision dialog) or take
+    /// (commit with the dialog's default decision). On by default: the
+    /// pre-0.7.0 behaviour asked every time.
+    pub ask_before_capture: bool,
+    /// Capture rules, evaluated in stored order, first match wins.
+    /// `None` means no user rules (empty set).
+    pub capture_rules: Option<Vec<crate::capture::CaptureRule>>,
+
     // --- transport -----------------------------------------------------------
     pub transport_pref: TransportPref,
     /// Enable the QUIC/HTTP3 stack at all.
@@ -228,6 +240,9 @@ impl Default for Settings {
             default_download_dir: String::new(),
             auto_categorize: false,
             categories: None,
+            capture_enabled: true,
+            ask_before_capture: true,
+            capture_rules: None,
             transport_pref: TransportPref::Auto,
             http3_enabled: true,
             dual_stack_paths: false,
@@ -329,6 +344,13 @@ impl Settings {
                 self.categories = None;
             }
         }
+        // U4: same posture as categories - a stale capture rule set
+        // falls back to "no rules", it never fails the load.
+        if let Some(rules) = &self.capture_rules {
+            if crate::capture::validate_capture_rules(rules).is_err() {
+                self.capture_rules = None;
+            }
+        }
         // U4: a remembered folder is only meaningful with both a category
         // id and a non-empty path; drop blank entries from hand-edited db.
         self.remember_dir_by_category
@@ -423,7 +445,9 @@ impl Settings {
             | "close_to_tray"
             | "minimize_to_tray"
             | "start_minimized"
-            | "start_with_windows" => {
+            | "start_with_windows"
+            | "capture_enabled"
+            | "ask_before_capture" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
                 match key {
@@ -437,6 +461,8 @@ impl Settings {
                     "minimize_to_tray" => self.minimize_to_tray = b,
                     "start_minimized" => self.start_minimized = b,
                     "start_with_windows" => self.start_with_windows = b,
+                    "capture_enabled" => self.capture_enabled = b,
+                    "ask_before_capture" => self.ask_before_capture = b,
                     _ => unreachable!(),
                 }
             }
@@ -452,6 +478,13 @@ impl Settings {
                     .map_err(|e| Error::Other(format!("`categories` is not valid JSON: {e}")))?;
                 crate::category::validate_categories(&rules)?;
                 self.categories = Some(rules);
+            }
+            "capture_rules" => {
+                // Same strict posture as `categories`; the validated set
+                // is stored normalized.
+                let rules: Vec<crate::capture::CaptureRule> = serde_json::from_str(value)
+                    .map_err(|e| Error::Other(format!("`capture_rules` is not valid JSON: {e}")))?;
+                self.capture_rules = Some(crate::capture::validate_capture_rules(&rules)?);
             }
             "remember_dir_by_category" => {
                 // U4: the whole map as JSON (same shape as stored). Parsed
