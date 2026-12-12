@@ -2,9 +2,10 @@
 //!
 //! - Frame-spec rig (mechanism): the main window caption geometry
 //!   handed to the kit `bind_frame` must match the painted strip
-//!   (26px, minimize+maximize+resizable, menu below titlebar), and
-//!   the dialog spec must match the 32px ChromeOverlay strip. The HT
-//!   hit-test itself is kit code, verified on the real desktop.
+//!   (26px full-width, minimize+maximize+resizable, no menu exclusion:
+//!   the menu sits below the strip), and the dialog spec must match
+//!   the 32px ChromeOverlay strip. The HT hit-test itself is kit code,
+//!   verified on the real desktop.
 //! - Popup opacity rig (pixel assertion): the popup body region must be
 //!   the opaque kit `Theme.window-bg`, in dark AND in light.
 use crate::{AppWindow, PopupWindow, TaskRow};
@@ -15,7 +16,7 @@ fn kit_frame_specs_match_the_painted_strips() {
     let main = crate::kit_frame::FrameSpec::main_window();
     assert_eq!(main.caption_height, 26);
     assert!(main.minimize && main.maximize && main.resizable);
-    assert!(main.exclusions.is_empty(), "menu below titlebar");
+    assert!(main.exclusions.is_empty(), "menu sits below the strip: no caption exclusion");
     let dialog = crate::kit_frame::FrameSpec::dialog();
     assert_eq!(dialog.caption_height, 32);
     assert!(dialog.minimize && dialog.maximize && dialog.resizable);

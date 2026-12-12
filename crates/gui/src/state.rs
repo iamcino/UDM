@@ -886,8 +886,8 @@ pub fn setup(
 /// W4 main-window chrome: the kit native frame is bound once in
 /// setup (kit_frame::bind); this per-show/per-tick hook only keeps the
 /// painted strip visible and the maximized flag in step with the OS.
-/// The menu bar rect is registered as a caption exclusion in
-/// FrameSpec::main_window, so its entries keep their input.
+/// The menu bar sits below the caption strip, so its entries keep
+/// their input with no caption exclusion.
 /// Pure decision for the W4 show guard: re-show only when the app
 /// intends the main window visible (tray flag / Slint visibility),
 /// the HWND exists, it is not minimized, and WS_VISIBLE was lost.
