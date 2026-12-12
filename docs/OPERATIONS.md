@@ -277,6 +277,6 @@ has no queue screen, and the scheduler and speed-limit commands stay
 disabled. A stored byte budget can limit transfer speed, but 0.5.0 does not
 offer a control that writes one, and with none stored the transfer path is
 unchanged. Queue schedules are not saved and are not run. There is no
-torrent support. Media grabbing is not in 0.5.0 (planned for 0.6.0).
+torrent support. Media grabbing is not in 0.6.x (planned for 0.7.0).
 Updates install only through the explicit Apply action or by replacing the
 program yourself. N2 dual-stack and N3 multi-family transfers are not built.
