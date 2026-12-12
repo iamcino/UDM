@@ -131,9 +131,12 @@ impl Host {
 }
 
 fn offer(tx: &str, id: u64) -> Value {
+    // An offer is only decidable with the method the extension observed;
+    // an absent method is `method-unknown` (b136848) and is left to the
+    // browser. The rig's ordinary download is an observed GET.
     json!({"v": 2, "op": "offer", "id": id, "tx": tx,
            "source": {"engine": "chromium", "trigger": "download", "download_id": "9"},
-           "request": {"url": "https://files.example.com/a.zip"}})
+           "request": {"url": "https://files.example.com/a.zip", "method": "GET"}})
 }
 
 fn marker_lines(marker: &Path) -> Vec<String> {

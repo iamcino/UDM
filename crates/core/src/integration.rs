@@ -2153,24 +2153,66 @@ pub enum ManifestReassert {
 /// path for the active scope) with `expected`; rewrite it on any
 /// mismatch so an upgrade self-heals existing registrations. The
 /// caller logs one line when this returns `Rewritten`.
+///
+/// Admission is additive. A re-assert heals the `path` and refreshes the
+/// registered/store origins, but it must never drop an origin the file
+/// already admits: `expected` is built from the FIRST recorded Chromium
+/// caller only, so a second admitted caller (a freshly loaded unpacked
+/// extension whose id changes per build) would be erased on every app
+/// start. UDM-host then refuses the very browser that triggered a cold
+/// start ("launch identity not registered for this browser") and the
+/// browser download - POST method and body included - never reaches the
+/// coordinator. Widening the manifest grant alone never admits an
+/// unrecorded caller to a transaction: the coordinator still enforces
+/// `callers.json`.
 pub fn reassert_manifest_at(
     path: &std::path::Path,
     expected: &serde_json::Value,
 ) -> Result<ManifestReassert> {
-    if let Ok(text) = std::fs::read_to_string(path) {
-        if let Ok(current) = serde_json::from_str::<serde_json::Value>(&text) {
-            if current == *expected {
-                return Ok(ManifestReassert::Unchanged);
-            }
-        }
+    let current: Option<serde_json::Value> = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    let merged = merge_admitted_origins(current.as_ref(), expected);
+    if current.as_ref() == Some(&merged) {
+        return Ok(ManifestReassert::Unchanged);
     }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
     }
-    let out = serde_json::to_string_pretty(expected)
+    let out = serde_json::to_string_pretty(&merged)
         .map_err(|e| Error::Other(format!("integration: manifest encode failed: {e}")))?;
     std::fs::write(path, out).map_err(|e| Error::io(path.to_path_buf(), e))?;
     Ok(ManifestReassert::Rewritten)
+}
+
+/// `expected` widened with every `allowed_origins` / `allowed_extensions`
+/// entry the current manifest already carries. Entries are deduplicated
+/// and the expected order is kept first, so a healthy file stays
+/// byte-identical (`Unchanged`).
+fn merge_admitted_origins(
+    current: Option<&serde_json::Value>,
+    expected: &serde_json::Value,
+) -> serde_json::Value {
+    let mut merged = expected.clone();
+    let Some(current) = current else {
+        return merged;
+    };
+    for key in ["allowed_origins", "allowed_extensions"] {
+        let Some(expected_list) = expected.get(key).and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        let Some(current_list) = current.get(key).and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        let mut list = expected_list.clone();
+        for origin in current_list {
+            if !list.iter().any(|existing| existing == origin) {
+                list.push(origin.clone());
+            }
+        }
+        merged[key] = serde_json::Value::Array(list);
+    }
+    merged
 }
 
 #[cfg(test)]
@@ -2197,6 +2239,91 @@ mod tests {
             exe_dir: None,
         };
         (paths, root)
+    }
+
+    fn chromium_manifest_with(registered: &str, extra: &[&str]) -> serde_json::Value {
+        let mut value = expected_host_manifest(
+            "chromium",
+            "pw.cino.udm.integration.chrome",
+            std::path::Path::new(r"C:\udm\UDM-host.exe"),
+            registered,
+        );
+        let list = value["allowed_origins"].as_array_mut().expect("origins");
+        for id in extra {
+            list.push(serde_json::json!(format!("chrome-extension://{id}/")));
+        }
+        value
+    }
+
+    /// Capture rig leg c regression: the boot re-assert must not shrink the
+    /// host manifest to the first recorded caller. A second admitted caller
+    /// (a freshly loaded unpacked extension) survives, so UDM-host does not
+    /// refuse the browser that triggered a cold start. RED on 9acdf6b
+    /// (re-assert replaced the file and dropped the extra origin).
+    #[test]
+    fn boot_reassert_preserves_every_admitted_origin() {
+        let (_paths, root) = temp_paths("reassert-union");
+        let path = root.join("host-manifest-chromium.json");
+        let registered = "pfhnimnalnikoinjpjnejeniidnlpica";
+        let extra = "jimdbdhcokkfcpbbmgmcjogpagkgmnln";
+        std::fs::create_dir_all(&root).unwrap();
+        let existing = chromium_manifest_with(registered, &[extra]);
+        std::fs::write(&path, serde_json::to_string_pretty(&existing).unwrap()).unwrap();
+
+        // Boot re-assert recomputes from the first caller only.
+        let expected = chromium_manifest_with(registered, &[]);
+        let outcome = reassert_manifest_at(&path, &expected).unwrap();
+
+        let after: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let origins: Vec<&str> = after["allowed_origins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert!(
+            origins.contains(&format!("chrome-extension://{extra}/").as_str()),
+            "boot re-assert dropped an admitted origin: {origins:?}"
+        );
+        assert!(origins.contains(&format!("chrome-extension://{registered}/").as_str()));
+        assert_eq!(
+            outcome,
+            ManifestReassert::Unchanged,
+            "a manifest that already admits the expected callers must not be rewritten"
+        );
+    }
+
+    /// The additive rule must not weaken the heal it exists for: a wrong
+    /// path or a stale list still rewrites, keeping the admitted origins.
+    #[test]
+    fn boot_reassert_still_heals_path_while_keeping_admission() {
+        let (_paths, root) = temp_paths("reassert-heal");
+        let path = root.join("host-manifest-chromium.json");
+        let registered = "pfhnimnalnikoinjpjnejeniidnlpica";
+        let extra = "jimdbdhcokkfcpbbmgmcjogpagkgmnln";
+        std::fs::create_dir_all(&root).unwrap();
+        let mut stale = chromium_manifest_with(registered, &[extra]);
+        stale["path"] = serde_json::json!(r"C:\old\UDM-host.exe");
+        std::fs::write(&path, serde_json::to_string_pretty(&stale).unwrap()).unwrap();
+
+        let expected = chromium_manifest_with(registered, &[]);
+        let outcome = reassert_manifest_at(&path, &expected).unwrap();
+
+        let after: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(outcome, ManifestReassert::Rewritten);
+        assert_eq!(after["path"], expected["path"], "the stale path is healed");
+        let origins: Vec<&str> = after["allowed_origins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert!(
+            origins.contains(&format!("chrome-extension://{extra}/").as_str()),
+            "healing the path must not drop an admitted origin: {origins:?}"
+        );
     }
 
     #[test]
