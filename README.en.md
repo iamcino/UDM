@@ -75,7 +75,7 @@ Open **Settings** from the sidebar or the gear button in the tray popover:
 - **IDENTITY & LOGGING**: custom **User-Agent header** and **Local log level**.
 - **UPDATES**: **Enable update checks** (startup and every 6 hours), **Check for Updates**, and **Apply Update**.
 - **CLIPBOARD & DROP**: **Watch the clipboard for download URLs** (off by default; reads clipboard text only to detect HTTP/HTTPS links) and **Open Drop Target**.
-- **BROWSER INTEGRATION**: Chromium and Gecko family toggles.
+- **BROWSER INTEGRATION**: Chromium and Gecko family toggles, plus the immediate capture switches: browser capture, cookies/sign-in headers, and whether the browser may start UDM minimized.
 - **Saving changes**: **WINDOW**, **QUEUE**, **DESTINATION**, **TRANSPORT**, **INTEGRITY**, and **IDENTITY & LOGGING** apply only when you click **Save**; **Appearance**, **UPDATES**, **CLIPBOARD & DROP**, and the **BROWSER INTEGRATION** toggles apply immediately.
 
 ## Screenshots
@@ -115,7 +115,7 @@ Queue state (`udm.redb`), logs (`logs\udm.log`), and browser handoff over Native
 ## FAQ and troubleshooting
 
 - **Why do downloads fail on some sites that work in the browser?**
-  Version 0.6.2 addresses two common causes: (1) if another task's `.udm.part` already occupies the target filename, UDM treats it as occupied and applies your conflict policy rather than colliding; (2) browser handoff now carries the referring-page URL (`Referer`) when supplied by the browser so servers requiring `Referer` accept probes and segment requests. Cookies and `Authorization` headers are not forwarded, so downloads tied to a browser login session may still need the browser itself.
+  Version 0.6.2 addresses two common causes: (1) if another task's `.udm.part` already occupies the target filename, UDM treats it as occupied and applies your conflict policy rather than colliding; (2) browser handoff now carries the referring-page URL (`Referer`) when supplied by the browser so servers requiring `Referer` accept probes and segment requests. In 0.7.0, cookies and `Authorization` headers are forwarded when the context switch is on; if it is off, downloads tied to a browser login session may still need the browser itself.
 - **Behind a corporate HTTP proxy?**
   In **Settings > TRANSPORT**, keep **Use the system proxy for HTTP/1.1-2** on and select **Never HTTP/3** (QUIC uses UDP and bypasses HTTP proxies).
 - **Zen Browser cannot pair with the extension?**

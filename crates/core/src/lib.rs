@@ -37,11 +37,15 @@
 //! | [`engine`] | Task API, supervision, queue admission and segment workers. |
 //! | [`net`] | Transport selection, HTTP clients, TLS, Alt-Svc and local gauges. |
 //! | [`store`] | redb records, settings and schema marker 5. |
+//! | [`capture_rules`] | The pure browser-capture decision engine (take/leave). |
+//! | [`capture_ws`] | Loopback WebSocket capture endpoint (origin/host/token checks). |
 //! | [`category`] | Validated filename-suffix routing shared with previews. |
 //! | [`config`] | Persisted settings and supported key/value updates. |
 //! | [`hash`] | SHA-256/SHA-512/SHA-1/MD5/BLAKE3 verification. |
 //! | [`integration`] | Durable browser ownership transactions and recovery entries. |
 //! | [`integration_pipe`] | Framing, pairing and Windows per-user named-pipe transport. |
+//! | [`integration_wire`] | The single wire v1/v2 parser shared by every integration transport. |
+//! | [`request_context`] | Captured browser request context (filtered, DPAPI-sealed at rest). |
 //! | [`paths`] | Data and default download location discovery, including legacy fallbacks. |
 //! | [`updater`] | Update check via version.json on both hosts, per-file SHA-256 sidecar + Authenticode SPKI gate, rename swap. |
 //! | [`error`] | Shared errors. |
@@ -57,6 +61,8 @@
 pub mod artifact;
 pub(crate) mod artifact_probe;
 pub mod caps;
+pub mod capture_rules;
+pub mod capture_ws;
 pub mod category;
 pub mod cleanup;
 pub mod config;
@@ -66,8 +72,10 @@ pub mod error;
 pub(crate) mod finalize;
 pub mod integration;
 pub mod integration_pipe;
+pub mod integration_wire;
 pub mod hash;
 pub mod net;
+pub mod request_context;
 pub mod paths;
 pub mod store;
 pub mod updater;

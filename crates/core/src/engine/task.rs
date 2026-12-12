@@ -94,6 +94,7 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
         cell.record.write().started_at = Some(util::now_millis());
     }
     cell.record.write().transport_summary = crate::store::records::TransportSummary::Unknown;
+    let post_no_retry = post_context(&cell).is_some();
     cell.uses_family_paths.store(false, Ordering::Release);
     cell.lanes.start_run(ctx.generation);
     // B3: register the run generation once per run so a policy enabled mid-run
@@ -138,6 +139,16 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                 return;
             }
             Err(e) => {
+                if post_no_retry {
+                    attempt = attempt.saturating_add(1);
+                    cell.record.write().attempts = attempt;
+                    let final_error = Error::Unsupported(format!(
+                        "POST downloads cannot be retried: {}",
+                        e.short()
+                    ));
+                    fail(&ctx, &cell, &final_error);
+                    return;
+                }
                 // A representation mismatch is not a network hiccup and does
                 // not consume `attempts`. The budget is `representation_restarts`
                 // on the task: one restart, then Failed. Pause, resume, watch,
@@ -289,12 +300,22 @@ async fn wait_out_cooldown(
 }
 
 fn task_headers(cell: &TaskCell) -> Vec<(String, String)> {
-    cell.record
-        .read()
+    let record = cell.record.read();
+    let mut headers: Vec<(String, String)> = record
         .referer
         .as_ref()
         .map(|referer| vec![("Referer".to_string(), referer.clone())])
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Captured browser context (0.7.0): unsealed per use, never cached in
+    // plaintext on the cell.
+    if let Some(context) = record
+        .context_sealed
+        .as_deref()
+        .and_then(crate::request_context::RequestContext::unseal)
+    {
+        headers.extend(context.header_list());
+    }
+    headers
 }
 
 fn spec_with_task_headers(mut spec: RequestSpec, cell: &TaskCell) -> RequestSpec {
@@ -312,6 +333,16 @@ fn spec_with_task_headers(mut spec: RequestSpec, cell: &TaskCell) -> RequestSpec
         spec = spec.with_header(&name, &value);
     }
     spec
+}
+
+/// The captured POST body for this task, if this is an A21 replay.
+fn post_context(cell: &TaskCell) -> Option<crate::request_context::PostBody> {
+    cell.record
+        .read()
+        .context_sealed
+        .as_deref()
+        .and_then(crate::request_context::RequestContext::unseal)
+        .and_then(|context| context.post)
 }
 
 /// Probe acquisition for one attempt (rate-limit package unit 2).
@@ -423,7 +454,59 @@ async fn execute(
         return Ok(Outcome::Stopped);
     }
 
-    let probe = acquire_probe(ctx, cell, &request_url, pref, is_integration).await?;
+    let post = post_context(cell);
+    if post.is_some()
+        && (previous.part_exists
+            || segments_flushed(cell)
+            || cell.record.read().representation_bound.is_some())
+    {
+        // POST replay never resumes byte coverage. The only way it can run
+        // again is an explicit user retry, which starts from zero; automatic
+        // retries are refused in `run` before this point.
+        reset_progress(ctx, cell, false).await?;
+    }
+
+    let (probe, post_opened) = if let Some(post) = post {
+        let mut spec = spec_with_task_headers(
+            RequestSpec::get(&request_url).post_with_body(post.bytes()),
+            cell,
+        );
+        if !spec
+            .extra_headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+        {
+            if let Some(content_type) = post.content_type.as_deref() {
+                spec = spec.with_header("Content-Type", content_type);
+            }
+        }
+        let opened = tokio::select! {
+            biased;
+            _ = token.cancelled() => return Ok(Outcome::Stopped),
+            opened = ctx.state.net.open_observed(
+                &spec,
+                pref,
+                &cell.lanes,
+                cell.id,
+                ctx.generation,
+                0,
+                applicable_budget(ctx, cell).is_some(),
+            ) => opened?,
+        };
+        let probe = ProbeInfo::from_headers(
+            &opened.headers,
+            opened.status,
+            &request_url,
+            opened.final_url.clone(),
+            opened.transport,
+        );
+        (probe, Some(opened))
+    } else {
+        (
+            acquire_probe(ctx, cell, &request_url, pref, is_integration).await?,
+            None,
+        )
+    };
     if !(200..300).contains(&probe.status) {
         return Err(Error::HttpStatus {
             status: probe.status,
@@ -450,8 +533,23 @@ async fn execute(
     } else {
         apply_probe_hints(ctx, cell, &probe)?;
     }
-    reconcile_representation(ctx, cell, &probe, &previous).await?;
-    let plan = build_plan(ctx, cell, &probe).await?;
+    if post_opened.is_some() {
+        // Identity fields (final URL, type, transport) still come from the
+        // response, but POST coverage is never representation-bound for
+        // resume: the response below is the one and only replay stream.
+        commit_identity(ctx, cell, &probe, None)?;
+        let mut record = cell.record.write();
+        let _coverage = cell.segments.write();
+        cell.fence(ctx.generation)?;
+        record.segments_planned = 1;
+        cell.bump_persist_epoch();
+    } else {
+        reconcile_representation(ctx, cell, &probe, &previous).await?;
+    }
+    let mut plan = build_plan(ctx, cell, &probe).await?;
+    if post_opened.is_some() {
+        plan.method_get = false;
+    }
 
     // Nothing to do: an empty remote file.
     if plan.total == Some(0) {
@@ -478,7 +576,10 @@ async fn execute(
         ),
     );
 
-    let outcome = transfer(ctx, cell, &plan, token).await?;
+    let outcome = match post_opened {
+        Some(opened) => transfer_post(ctx, cell, &plan, opened, token).await?,
+        None => transfer(ctx, cell, &plan, token).await?,
+    };
     if outcome == Outcome::Stopped {
         return Ok(Outcome::Stopped);
     }
@@ -1351,6 +1452,173 @@ async fn transfer_families(
     // completion, including the withheld last bytes.
     ctx.state.persist_owned(cell, true, Some(ctx.generation))?;
     Ok(Outcome::Finished)
+}
+
+
+/// Stream the already-open POST response into the single planned segment.
+///
+/// A POST replay is deliberately not the ordinary segment machine: opening
+/// again would be a second POST. This function therefore receives the one
+/// response opened in `execute`, writes it from offset zero, never sends a
+/// Range header, and never respawns the stream. Cancellation remains a stop;
+/// a later explicit resume starts over only as a user-initiated retry.
+async fn transfer_post(
+    ctx: &Arc<RunCtx>,
+    cell: &Arc<TaskCell>,
+    plan: &Plan,
+    mut opened: Opened,
+    token: &CancellationToken,
+) -> Result<Outcome> {
+    if cell.segments.read().len() != 1 {
+        return Err(Error::InvalidResponse(
+            "POST download did not plan exactly one segment".into(),
+        ));
+    }
+    let (start, end) = {
+        let segments = cell.segments.read();
+        let segment = segments
+            .first()
+            .ok_or_else(|| Error::Other("POST segment disappeared".into()))?;
+        (segment.start, segment.end)
+    };
+    if start != 0 {
+        return Err(Error::InvalidResponse(
+            "POST download segment does not start at zero".into(),
+        ));
+    }
+
+    let opened_file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .open(&plan.part_path)
+        .await
+        .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+    let mut file = match ctx.state.take_segment_write_fault() {
+        Some(inject) => SegmentOut::Fault(tokio::io::BufWriter::with_capacity(
+            ctx.settings.write_buffer_bytes,
+            FaultFile::from_fault(opened_file, inject),
+        )),
+        None => SegmentOut::Plain(tokio::io::BufWriter::with_capacity(
+            ctx.settings.write_buffer_bytes,
+            opened_file,
+        )),
+    };
+
+    let result = async {
+        file.seek_start(0)
+            .await
+            .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+        let active_request = ActiveRequest::new(cell);
+        if !crate::net::content_coding_is_identity(
+            crate::net::content_encoding(&opened.headers).as_deref(),
+        ) {
+            opened.body.end_network();
+            return Err(Error::UnsupportedCoding);
+        }
+        if !opened.is_success() {
+            opened.body.end_network();
+            return Err(Error::HttpStatus {
+                status: opened.status,
+                url: plan.request_url.clone(),
+                retry_after: crate::util::retry_after_for(opened.status, &opened.headers),
+            });
+        }
+        let response_length = validate_response(&opened, plan, 0, end)?;
+        {
+            let mut record = cell.record.write();
+            record.transport_summary.observe(opened.transport);
+            record.transport = record.transport_summary.legacy();
+        }
+
+        let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
+        let mut flushed: u64 = 0;
+        let mut buffered_bytes: usize = 0;
+        let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
+        let mut budgeted: Option<BudgetedPayload> = None;
+
+        loop {
+            if token.is_cancelled() {
+                break;
+            }
+            if budgeted.is_none() {
+                if let Some(next) = applicable_budget(ctx, cell) {
+                    budgeted = Some(BudgetedPayload::new(next));
+                }
+            }
+            let mut bypass = false;
+            let chunk = match budgeted.as_mut() {
+                None => tokio::select! {
+                    biased;
+                    _ = token.cancelled() => break,
+                    chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
+                        .map_err(|_| Error::Stall { secs: stall.as_secs() })??,
+                },
+                Some(payload) => {
+                    let out = payload.next(&mut opened.body, token, stall).await?;
+                    if payload.revoked {
+                        break;
+                    }
+                    bypass = !ctx.state.budget.is_active();
+                    out
+                }
+            };
+            if bypass {
+                budgeted = None;
+            }
+            let Some(chunk) = chunk else {
+                break;
+            };
+            if chunk.is_empty() {
+                continue;
+            }
+            if response_length.is_some_and(|len| chunk.len() as u64 > len.saturating_sub(flushed + buffered_bytes as u64))
+            {
+                return Err(Error::InvalidResponse(
+                    "body exceeds the declared response length".into(),
+                ));
+            }
+            cell.fence(ctx.generation)?;
+            file.write_all(&chunk)
+                .await
+                .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+            buffered_bytes += chunk.len();
+            cell.received.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+            if buffered_bytes >= max_unflushed_bytes {
+                file.flush_out()
+                    .await
+                    .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+                flushed += buffered_bytes as u64;
+                buffered_bytes = 0;
+                note_flushed_progress(ctx, cell, 0, flushed, response_length, plan.allocation_epoch)?;
+            }
+        }
+
+        opened.body.end_network();
+        if buffered_bytes > 0 {
+            file.flush_out()
+                .await
+                .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+            flushed += buffered_bytes as u64;
+            note_flushed_progress(ctx, cell, 0, flushed, response_length, plan.allocation_epoch)?;
+        }
+        drop(active_request);
+
+        if token.is_cancelled() {
+            return Ok(Outcome::Stopped);
+        }
+        if response_length.is_some_and(|len| flushed != len) {
+            return Err(Error::Other(format!(
+                "POST response ended early ({flushed} bytes)"
+            )));
+        }
+        mark_finished_epoch(ctx, cell, 0, plan.allocation_epoch)?;
+        ctx.state.persist_owned(cell, true, Some(ctx.generation))?;
+        Ok(Outcome::Finished)
+    }
+    .await;
+    file.drain()
+        .await
+        .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+    result
 }
 
 enum SegmentOut {

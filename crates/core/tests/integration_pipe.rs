@@ -165,11 +165,12 @@ fn pipe_pairs_dispatches_and_isolates_callers() {
     assert_eq!(blind["status"], "not-found");
     drop(bob);
 
-    // A bad wire version is rejected without mutation.
+    // A bad wire version is rejected without mutation. (Wire v2 is valid
+    // from 0.7.0, so the unsupported probe is v3.)
     let mut alice2 = connect_when_ready(&name);
     assert_eq!(alice2.pair(SECRET, ALICE).unwrap(), true);
     let rejected = alice2
-        .request(&json!({"v": 2, "op": "prepare", "tx": "tx-v2", "intent": intent()}))
+        .request(&json!({"v": 3, "op": "prepare", "tx": "tx-v2", "intent": intent()}))
         .unwrap();
     assert_eq!(rejected["status"], "conflict");
     let after = alice2

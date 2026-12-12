@@ -67,6 +67,8 @@ pub struct RequestSpec {
     /// `If-Range` validator so a changed file cannot silently corrupt a resume.
     pub if_range: Option<String>,
     pub extra_headers: Vec<(String, String)>,
+    /// Request body (A21 POST replay groundwork; `None` everywhere today).
+    pub body: Option<std::sync::Arc<Vec<u8>>>,
 }
 
 impl RequestSpec {
@@ -78,6 +80,7 @@ impl RequestSpec {
             range: None,
             if_range: None,
             extra_headers: Vec::new(),
+            body: None,
         }
     }
 
@@ -95,6 +98,14 @@ impl RequestSpec {
 
     pub fn with_if_range(mut self, validator: Option<String>) -> Self {
         self.if_range = validator;
+        self
+    }
+
+    /// A POST with this body (A21). The caller owns the single-request,
+    /// no-retry rule; the stack only sends it.
+    pub fn post_with_body(mut self, body: Vec<u8>) -> Self {
+        self.method = Method::POST;
+        self.body = Some(std::sync::Arc::new(body));
         self
     }
 
@@ -185,7 +196,7 @@ impl ProbeInfo {
             .map(str::to_string)
     }
 
-    fn from_headers(
+    pub(crate) fn from_headers(
         headers: &HeaderMap,
         status: u16,
         url: &str,

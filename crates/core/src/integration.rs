@@ -48,9 +48,10 @@ use crate::error::{Error, Result};
 use crate::util;
 
 /// The validated, immutable download intent bound to a transaction
-/// (freeze §4). Only `GET` is supported in v1. Differences that survive
-/// validation are material: they change the fingerprint and therefore
-/// conflict on replay (freeze §3).
+/// (freeze §4). Wire v1 is GET-only in practice; wire v2 admits POST only
+/// with a captured body hash (A21). Differences that survive validation are
+/// material: they change the fingerprint and therefore conflict on replay
+/// (freeze §3).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IntegrationIntent {
     pub url: String,
@@ -66,6 +67,10 @@ pub struct IntegrationIntent {
     /// Referer on probes and byte-range requests; absent on older wire peers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub referrer: Option<String>,
+    /// SHA-256 of the captured POST body (A21), absent for GET and older
+    /// wire peers. The body itself never enters this plaintext intent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_sha256: Option<String>,
 }
 
 impl IntegrationIntent {
@@ -74,11 +79,21 @@ impl IntegrationIntent {
     /// fingerprint always covers the validated form.
     pub fn validate_and_normalize(&mut self) -> Result<()> {
         self.method = self.method.to_ascii_uppercase();
-        if self.method != "GET" {
+        if self.method != "GET" && self.method != "POST" {
             return Err(Error::Other(format!(
-                "integration: unsupported method {:?} (v1 is GET only)",
+                "integration: unsupported method {:?} (GET and replayable POST only)",
                 self.method
             )));
+        }
+        if self.method == "POST" {
+            let valid_hash = self.body_sha256.as_deref().is_some_and(|hash| {
+                hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit())
+            });
+            if !valid_hash {
+                return Err(Error::Other(
+                    "integration: POST without a captured body hash is not-replayable".into(),
+                ));
+            }
         }
         if self.url.trim().is_empty() {
             return Err(Error::Other("integration: empty URL".into()));
@@ -121,9 +136,15 @@ impl IntegrationIntent {
             .as_ref()
             .map(|referrer| format!(",\"referrer\":{}", js(referrer)))
             .unwrap_or_default();
+        let body_sha256 = self
+            .body_sha256
+            .as_ref()
+            .map(|hash| format!(",\"body_sha256\":{}", js(hash)))
+            .unwrap_or_default();
         let canonical = format!(
-            "{{\"browser_download_id\":{},\"dest_dir\":{},\"filename_hint\":{},\"method\":{}{},\"size_hint\":{},\"url\":{}}}",
+            "{{\"browser_download_id\":{}{},\"dest_dir\":{},\"filename_hint\":{},\"method\":{}{},\"size_hint\":{},\"url\":{}}}",
             js(&self.browser_download_id),
+            body_sha256,
             jo(&self.dest_dir),
             jo(&self.filename_hint),
             js(&self.method),
@@ -241,6 +262,10 @@ pub struct IntegrationRecord {
     /// Cleared when materialization succeeds. Absent on older journals.
     #[serde(default)]
     pub materialize_error: Option<String>,
+    /// A non-empty browser context existed when this record was prepared.
+    /// The boolean is not secret; the context itself never enters the journal.
+    #[serde(default)]
+    pub context_expected: bool,
 }
 
 /// The reply vocabulary of the four operations (freeze §3).
@@ -253,6 +278,12 @@ pub enum IntegrationStatus {
     Expired,
     /// The transaction was discarded before commit (0.3.0 dialog Cancel).
     Discarded,
+    /// Wire v2 (0.7.0): UDM answered `take` and holds an offer that is
+    /// not yet released. Reply-only: offers are never journaled.
+    Offered,
+    /// Wire v2 (0.7.0): the transaction was handed back to the browser
+    /// (`return`). Reply-only; the journal keeps a `Discarded` tombstone.
+    Returned,
     NotFound,
     Conflict,
     RecoveryRequired,
@@ -455,6 +486,19 @@ pub trait EnginePort: Send + Sync {
     ) -> Result<u64>;
     /// The task already carrying this transaction's marker, if any.
     fn find_integration_task(&self, tx: &str) -> Result<Option<u64>>;
+    /// As [`EnginePort::add_integration_task`], with the captured browser
+    /// context (0.7.0). The default drops the context, so test engines
+    /// and older adapters keep working.
+    fn add_integration_task_with_context(
+        &self,
+        intent: &IntegrationIntent,
+        tx: &str,
+        decision: Option<&UserDecision>,
+        context: Option<&crate::request_context::RequestContext>,
+    ) -> Result<u64> {
+        let _ = context;
+        self.add_integration_task(intent, tx, decision)
+    }
 }
 
 /// [`EnginePort`] over the real [`Engine`].
@@ -505,6 +549,39 @@ impl EnginePort for EngineAdapter {
     fn find_integration_task(&self, tx: &str) -> Result<Option<u64>> {
         self.engine.task_by_integration(tx)
     }
+
+    fn add_integration_task_with_context(
+        &self,
+        intent: &IntegrationIntent,
+        tx: &str,
+        decision: Option<&UserDecision>,
+        context: Option<&crate::request_context::RequestContext>,
+    ) -> Result<u64> {
+        let Some(context) = context else {
+            return self.add_integration_task(intent, tx, decision);
+        };
+        let mut request = AddRequest::new(intent.url.clone());
+        if let Some(decision) = decision {
+            request = request
+                .dest_dir(decision.dest_dir.clone())
+                .filename(decision.filename.clone())
+                .start_paused(decision.start_paused);
+        } else {
+            if let Some(name) = &intent.filename_hint {
+                request = request.filename(name.clone());
+            }
+            if let Some(dir) = &intent.dest_dir {
+                request = request.dest_dir(dir.clone());
+            }
+        }
+        if let Some(referrer) = &intent.referrer {
+            request = request.referer(referrer.clone());
+        }
+        request = request
+            .integration_tx(tx.to_string())
+            .context(context.clone());
+        self.engine.add(request)
+    }
 }
 
 /// Coordinator configuration. `lease` is required at this layer: the
@@ -550,7 +627,60 @@ struct Inner {
     /// extension that never reports reads as older than the reporting
     /// build once its journal row shows a past connection.
     ext_versions: HashMap<String, String>,
+    /// Wire v2 offers (`take` answered, `release` not yet seen), keyed
+    /// by `(caller, tx)`. Memory only, by design: an offer that is lost
+    /// on restart or expires is dropped silently because the browser
+    /// still owns its download (verdict before ownership, D4.2).
+    offers: HashMap<(String, String), OfferedRecord>,
+    /// The live capture rule set (D5). Seeded by the GUI from Settings;
+    /// defaults until then.
+    capture_rules: crate::capture_rules::CaptureRules,
+    /// Persists a rule set changed by the coordinator itself (legacy
+    /// exclusion migration, D5.4). Set by the GUI.
+    rules_sink: Option<RulesSink>,
+    /// Reads the current rule set from its owner (the GUI passes the
+    /// engine's Settings), so a Settings save needs no push. When unset,
+    /// `capture_rules` above is authoritative.
+    rules_source: Option<RulesSource>,
+    /// Gecko extension origins (`moz-extension://<uuid>`, per profile),
+    /// learned from a v2 `hello` (D2.3). Chromium origins derive from
+    /// the caller id and need no entry.
+    gecko_origins: HashMap<String, String>,
+    /// The loopback WebSocket endpoint handed out in v2 `hello` (D2.3):
+    /// `(port, token)`. `None` while the endpoint is not serving.
+    ws_bootstrap: Option<(u16, String)>,
+    /// Captured browser contexts keyed by `(caller, tx)` (D4.5). Memory
+    /// only: secrets never reach the journal; a restart loses them and
+    /// the task commits without context (A28).
+    contexts: HashMap<(String, String), crate::request_context::RequestContext>,
+    /// Presentation requests made by `sent.html` through wire v2 `show`.
+    /// Memory only and drained by the GUI tick; they carry no URL or
+    /// request context, only the transaction key the caller already owns.
+    show_requests: Vec<(String, String)>,
 }
+
+/// One live wire v2 offer. Never written to the journal, so a journal
+/// read by an older build never meets an unknown state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfferedRecord {
+    pub caller: String,
+    pub tx: String,
+    pub intent: IntegrationIntent,
+    pub fingerprint: String,
+    pub created_at_ms: i64,
+    pub expires_at_ms: i64,
+}
+
+/// Persistence hook for coordinator-made capture rule changes.
+pub type RulesSink = Box<dyn Fn(&crate::capture_rules::CaptureRules) + Send>;
+/// Reader of the authoritative capture rule set.
+pub type RulesSource = Box<dyn Fn() -> crate::capture_rules::CaptureRules + Send>;
+
+/// Default offer lease (D4.2): how long a `take` waits for `release`.
+pub const DEFAULT_OFFER_LEASE: Duration = Duration::from_secs(10);
+
+/// Journal outcome written when a prepared record is handed back.
+const RETURNED_OUTCOME: &str = "returned to the browser";
 
 /// The single coordinator for one user/data-directory instance
 /// (freeze §2.4). All operations serialize on one lock: commit vs
@@ -561,6 +691,7 @@ pub struct Coordinator {
     engine: Arc<dyn EnginePort>,
     clock: Arc<dyn IntegrationClock>,
     lease_ms: i64,
+    offer_lease_ms: i64,
     require_decision: bool,
 }
 
@@ -581,10 +712,19 @@ impl Coordinator {
                 allowed_callers: config.allowed_callers,
                 expiry_notices: HashSet::new(),
                 ext_versions: HashMap::new(),
+                offers: HashMap::new(),
+                capture_rules: crate::capture_rules::CaptureRules::default(),
+                rules_sink: None,
+                rules_source: None,
+                gecko_origins: HashMap::new(),
+                ws_bootstrap: None,
+                contexts: HashMap::new(),
+                show_requests: Vec::new(),
             }),
             engine,
             clock,
             lease_ms: i64::try_from(config.lease.as_millis()).unwrap_or(i64::MAX),
+            offer_lease_ms: i64::try_from(DEFAULT_OFFER_LEASE.as_millis()).unwrap_or(i64::MAX),
             require_decision: config.require_decision,
         };
         coordinator.recover();
@@ -646,6 +786,7 @@ impl Coordinator {
             rec.transition_at_ms = now;
             rec.outcome = Some("lease expired before commit".to_string());
         }
+        inner.contexts.remove(&notice);
         inner.expiry_notices.insert(notice);
         Self::persist(inner)?;
         Ok(true)
@@ -705,15 +846,23 @@ impl Coordinator {
         let added = match found {
             Some(id) => Some(Ok(id)),
             None => match intent {
-                Some(intent) => Some(
-                    self.engine
-                        .add_integration_task(&intent, &tx, decision.as_ref()),
-                ),
+                Some(intent) => {
+                    let key = (inner.records[idx].caller.clone(), tx.clone());
+                    let context = inner.contexts.get(&key).cloned();
+                    Some(self.engine.add_integration_task_with_context(
+                        &intent,
+                        &tx,
+                        decision.as_ref(),
+                        context.as_ref(),
+                    ))
+                }
                 None => None,
             },
         };
         match added {
             Some(Ok(id)) => {
+                let key = (inner.records[idx].caller.clone(), tx.clone());
+                inner.contexts.remove(&key);
                 let rec = &mut inner.records[idx];
                 rec.engine_task_id = Some(id);
                 rec.association_pending = false;
@@ -798,6 +947,23 @@ impl Coordinator {
             let rec = &inner.records[idx];
             return Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec));
         }
+        if intent.method == "POST" {
+            let key = (caller.to_string(), tx.to_string());
+            let held = inner
+                .contexts
+                .get(&key)
+                .and_then(|context| context.post.as_ref())
+                .map(|post| post.sha256_hex());
+            if held.as_deref() != intent.body_sha256.as_deref() {
+                return Err(Error::Other(
+                    "integration: POST without a held body is not-replayable".into(),
+                ));
+            }
+        }
+        let context_expected = inner
+            .contexts
+            .get(&(caller.to_string(), tx.to_string()))
+            .is_some_and(|context| !context.is_empty());
         let expires_at_ms = now.saturating_add(self.lease_ms);
         let rec = IntegrationRecord {
             tx: tx.to_string(),
@@ -818,6 +984,7 @@ impl Coordinator {
             outcome: None,
             decision: None,
             materialize_error: None,
+            context_expected,
         };
         inner.records.push(rec);
         Self::persist(&mut inner)?;
@@ -1000,7 +1167,9 @@ impl Coordinator {
                     outcome: Some("aborted before prepare".to_string()),
                     decision: None,
                     materialize_error: None,
+                    context_expected: false,
                 };
+                inner.contexts.remove(&(caller.to_string(), tx.to_string()));
                 inner.records.push(rec);
                 Self::persist(&mut inner)?;
                 let rec = inner.records.last().expect("just pushed");
@@ -1031,6 +1200,7 @@ impl Coordinator {
                          browser-retains-download confirmation",
                         ));
                 }
+                inner.contexts.remove(&(caller.to_string(), tx.to_string()));
                 {
                     let rec = &mut inner.records[idx];
                     rec.state = IntegrationState::Aborted;
@@ -1064,6 +1234,7 @@ impl Coordinator {
         Self::reconcile_expiry(&mut inner, idx, now)?;
         match inner.records[idx].state {
             IntegrationState::Prepared => {
+                inner.contexts.remove(&(caller.to_string(), tx.to_string()));
                 {
                     let rec = &mut inner.records[idx];
                     rec.state = IntegrationState::Discarded;
@@ -1114,7 +1285,17 @@ impl Coordinator {
                 ),
             );
         }
-        Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec))
+        let status = if rec.state == IntegrationState::Discarded
+            && rec.outcome.as_deref() == Some(RETURNED_OUTCOME)
+        {
+            // `returned` is reply-only even though the durable tombstone is
+            // Discarded. Outcome polling must distinguish it from Discard:
+            // returned re-issues in the browser, Discard never does (A26/A27).
+            IntegrationStatus::Returned
+        } else {
+            IntegrationStatus::of(rec.state)
+        };
+        Ok(IntegrationReply::of_record(status, rec))
     }
 
     /// Re-run materialization for a committed integration whose engine
@@ -1185,6 +1366,7 @@ impl Coordinator {
                 created_at_ms: rec.created_at_ms,
                 expires_at_ms: rec.expires_at_ms,
                 expired: expired_notice,
+                context_expected: rec.context_expected,
             });
         }
         entries.sort_by(|a, b| {
@@ -1197,6 +1379,349 @@ impl Coordinator {
     }
 }
 
+/// Wire v2 offer lifecycle (0.7.0, D4.2): `offer` (verdict `take`) holds
+/// an in-memory [`OfferedRecord`]; `release` turns it into the ordinary
+/// `Prepared` journal record through [`Coordinator::prepare`], after
+/// which the v1 lifecycle applies unchanged; `return` hands an offered
+/// or prepared transaction back to the browser.
+impl Coordinator {
+    /// Replace the offer lease (default [`DEFAULT_OFFER_LEASE`]).
+    pub fn with_offer_lease(mut self, lease: Duration) -> Coordinator {
+        self.offer_lease_ms = i64::try_from(lease.as_millis()).unwrap_or(i64::MAX);
+        self
+    }
+
+    /// Drop every offer whose lease has passed. Silent by design: no
+    /// journal write, no expiry notice, no recovery entry (A14).
+    fn sweep_offers(inner: &mut Inner, now: i64) {
+        let expired: Vec<(String, String)> = inner
+            .offers
+            .iter()
+            .filter(|(_, offer)| now >= offer.expires_at_ms)
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in expired {
+            inner.offers.remove(&key);
+            inner.contexts.remove(&key);
+        }
+    }
+
+    fn offer_reply(status: IntegrationStatus, offer: &OfferedRecord) -> IntegrationReply {
+        IntegrationReply {
+            status,
+            tx: offer.tx.clone(),
+            state: None,
+            task_ref: None,
+            expires_at_ms: Some(offer.expires_at_ms),
+            detail: None,
+        }
+    }
+
+    /// Record a `take` verdict for `tx`. The intent is validated and
+    /// fingerprinted exactly as `prepare` does. An identical replay of a
+    /// live offer returns the same deadline (never renewed); a different
+    /// intent for a live offer, or any tx already in the journal,
+    /// conflicts without mutation.
+    pub fn offer(
+        &self,
+        caller: &str,
+        tx: &str,
+        intent: IntegrationIntent,
+    ) -> Result<IntegrationReply> {
+        self.offer_with_context(caller, tx, intent, None)
+    }
+
+    /// [`Coordinator::offer`] holding the captured browser context in
+    /// memory for the transaction (D4.5).
+    pub fn offer_with_context(
+        &self,
+        caller: &str,
+        tx: &str,
+        mut intent: IntegrationIntent,
+        context: Option<crate::request_context::RequestContext>,
+    ) -> Result<IntegrationReply> {
+        self.check_caller(caller)?;
+        Self::check_tx(tx)?;
+        intent.validate_and_normalize()?;
+        if intent.method == "POST" {
+            let held = context
+                .as_ref()
+                .and_then(|context| context.post.as_ref())
+                .map(|post| post.sha256_hex());
+            if held.as_deref() != intent.body_sha256.as_deref() {
+                return Err(Error::Other(
+                    "integration: POST without a held body is not-replayable".into(),
+                ));
+            }
+        }
+        let fingerprint = intent.fingerprint();
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        Self::sweep_offers(&mut inner, now);
+        if let Some(idx) = Self::find(&inner.records, caller, tx) {
+            let rec = &inner.records[idx];
+            return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                .with_detail("offer for a transaction that already exists"));
+        }
+        let key = (caller.to_string(), tx.to_string());
+        if let Some(existing) = inner.offers.get(&key) {
+            if existing.fingerprint == fingerprint {
+                return Ok(Self::offer_reply(IntegrationStatus::Offered, existing));
+            }
+            return Ok(Self::offer_reply(IntegrationStatus::Conflict, existing)
+                .with_detail("same key, different intent"));
+        }
+        let offer = OfferedRecord {
+            caller: caller.to_string(),
+            tx: tx.to_string(),
+            intent,
+            fingerprint,
+            created_at_ms: now,
+            expires_at_ms: now.saturating_add(self.offer_lease_ms),
+        };
+        let reply = Self::offer_reply(IntegrationStatus::Offered, &offer);
+        if let Some(context) = context.filter(|c| !c.is_empty()) {
+            inner.contexts.insert(key.clone(), context);
+        }
+        inner.offers.insert(key, offer);
+        Ok(reply)
+    }
+
+    /// The extension cancelled its browser copy after `take`: move the
+    /// live offer into the journal as `Prepared` with the browser-cancelled
+    /// attestation, starting the ordinary integration lease. Without the
+    /// attestation nothing changes. With no live offer, an existing
+    /// journal record answers as `query` would (idempotent replay);
+    /// otherwise `expired` - the caller still holds the request context
+    /// and must give the download back to the browser.
+    pub fn release(
+        &self,
+        caller: &str,
+        tx: &str,
+        browser_cancelled: bool,
+    ) -> Result<IntegrationReply> {
+        self.check_caller(caller)?;
+        Self::check_tx(tx)?;
+        let now = self.clock.now_ms();
+        let offer = {
+            let mut inner = self.inner.lock().expect("integration lock poisoned");
+            Self::sweep_offers(&mut inner, now);
+            let key = (caller.to_string(), tx.to_string());
+            match inner.offers.get(&key) {
+                Some(offer) if !browser_cancelled => {
+                    return Ok(Self::offer_reply(IntegrationStatus::Conflict, offer)
+                        .with_detail("release requires the browser-cancelled confirmation"));
+                }
+                Some(_) => inner.offers.remove(&key).expect("present"),
+                None => {
+                    drop(inner);
+                    let reply = self.query(caller, tx)?;
+                    if reply.status == IntegrationStatus::NotFound {
+                        return Ok(IntegrationReply::bare(IntegrationStatus::Expired, tx)
+                            .with_detail("no live offer; the browser keeps the download"));
+                    }
+                    return Ok(reply);
+                }
+            }
+        };
+        self.prepare(caller, tx, offer.intent, true)
+    }
+
+    /// Hand a transaction back to the browser (`sent.html` "Download in
+    /// browser instead", D4.2). A live offer is dropped; a `Prepared`
+    /// record becomes a `Discarded` tombstone whose outcome records the
+    /// return, so replays keep answering `returned`. A committed record
+    /// conflicts without mutation; other terminal states answer as they
+    /// stand.
+    pub fn return_to_browser(&self, caller: &str, tx: &str) -> Result<IntegrationReply> {
+        self.check_caller(caller)?;
+        Self::check_tx(tx)?;
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        Self::sweep_offers(&mut inner, now);
+        inner.contexts.remove(&(caller.to_string(), tx.to_string()));
+        if let Some(offer) = inner.offers.remove(&(caller.to_string(), tx.to_string())) {
+            let mut reply = Self::offer_reply(IntegrationStatus::Returned, &offer);
+            reply.expires_at_ms = None;
+            return Ok(reply);
+        }
+        let idx = match Self::find(&inner.records, caller, tx) {
+            Some(idx) => idx,
+            None => return Ok(IntegrationReply::bare(IntegrationStatus::NotFound, tx)),
+        };
+        Self::reconcile_expiry(&mut inner, idx, now)?;
+        match inner.records[idx].state {
+            IntegrationState::Prepared => {
+                {
+                    let rec = &mut inner.records[idx];
+                    rec.state = IntegrationState::Discarded;
+                    rec.transition_at_ms = now;
+                    rec.outcome = Some(RETURNED_OUTCOME.to_string());
+                }
+                Self::persist(&mut inner)?;
+                let rec = &inner.records[idx];
+                Ok(IntegrationReply::of_record(IntegrationStatus::Returned, rec))
+            }
+            IntegrationState::Discarded
+                if inner.records[idx].outcome.as_deref() == Some(RETURNED_OUTCOME) =>
+            {
+                let rec = &inner.records[idx];
+                Ok(IntegrationReply::of_record(IntegrationStatus::Returned, rec))
+            }
+            IntegrationState::Committed => {
+                let rec = &inner.records[idx];
+                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                    .with_detail("return against a committed integration"))
+            }
+            state => {
+                let rec = &inner.records[idx];
+                Ok(IntegrationReply::of_record(IntegrationStatus::of(state), rec))
+            }
+        }
+    }
+
+    /// Replace the live capture rule set (Settings save, startup).
+    pub fn set_capture_rules(&self, rules: crate::capture_rules::CaptureRules) {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.capture_rules = rules;
+    }
+
+    /// The live capture rule set.
+    pub fn capture_rules(&self) -> crate::capture_rules::CaptureRules {
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        Self::current_rules(&inner)
+    }
+
+    fn current_rules(inner: &Inner) -> crate::capture_rules::CaptureRules {
+        match &inner.rules_source {
+            Some(source) => source(),
+            None => inner.capture_rules.clone(),
+        }
+    }
+
+    /// Read rules from their owner on every use (the GUI: Settings).
+    pub fn set_rules_source(&self, source: RulesSource) {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.rules_source = Some(source);
+    }
+
+    /// Install the persistence hook for coordinator-made rule changes.
+    pub fn set_rules_sink(&self, sink: RulesSink) {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.rules_sink = Some(sink);
+    }
+
+    /// D5.4: merge an extension's legacy exclusions once (set union, only
+    /// while the user never edited the rules in UDM). Persists through the
+    /// sink when the set changed. Returns whether it changed.
+    pub fn merge_legacy_exclusions(&self, caller: &str, legacy: &[String]) -> bool {
+        if !self.caller_allowed(caller) {
+            return false;
+        }
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        let mut rules = Self::current_rules(&inner);
+        let changed = crate::capture_rules::merge_legacy_exclusions(&mut rules, legacy);
+        if changed {
+            if let Some(sink) = &inner.rules_sink {
+                sink(&rules);
+            }
+            inner.capture_rules = rules;
+        }
+        changed
+    }
+
+    /// Ask the GUI to surface UDM for a transaction (`sent.html` Show in
+    /// UDM). The answer is the authoritative query result; only a live or
+    /// committed transaction queues a presentation request.
+    pub fn request_show(&self, caller: &str, tx: &str) -> Result<IntegrationReply> {
+        let reply = self.query(caller, tx)?;
+        if matches!(
+            reply.status,
+            IntegrationStatus::Prepared | IntegrationStatus::Committed | IntegrationStatus::RecoveryRequired
+        ) {
+            let mut inner = self.inner.lock().expect("integration lock poisoned");
+            let key = (caller.to_string(), tx.to_string());
+            if !inner.show_requests.contains(&key) {
+                inner.show_requests.push(key);
+            }
+        }
+        Ok(reply)
+    }
+
+    /// Drain pending `show` presentation requests. The GUI owns presentation;
+    /// the coordinator only carries the request across the wire boundary.
+    pub fn take_show_requests(&self) -> Vec<(String, String)> {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        std::mem::take(&mut inner.show_requests)
+    }
+
+    /// Whether a captured browser context is held for `(caller, tx)`
+    /// (v2 `query` `context_held`, D4.2).
+    pub fn context_held(&self, caller: &str, tx: &str) -> bool {
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        inner
+            .contexts
+            .contains_key(&(caller.to_string(), tx.to_string()))
+    }
+
+    /// Record the WebSocket endpoint `hello` hands to paired callers.
+    pub fn set_ws_bootstrap(&self, port: u16, token: String) {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.ws_bootstrap = Some((port, token));
+    }
+
+    /// The WebSocket endpoint, when serving.
+    pub fn ws_bootstrap(&self) -> Option<(u16, String)> {
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        inner.ws_bootstrap.clone()
+    }
+
+    /// Record a Gecko caller's per-profile extension origin (from its v2
+    /// `hello`). Only Gecko (`gecko:`/`firefox:`) callers on the allow-list, and only a
+    /// `moz-extension://` origin, are recorded.
+    pub fn note_gecko_origin(&self, caller: &str, origin: &str) {
+        let origin = origin.trim().trim_end_matches('/');
+        let well_formed = origin
+            .strip_prefix("moz-extension://")
+            .map(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+            .unwrap_or(false);
+        let gecko = caller.starts_with("gecko:") || caller.starts_with("firefox:");
+        if !gecko || !well_formed || !self.caller_allowed(caller) {
+            return;
+        }
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.gecko_origins.insert(caller.to_string(), origin.to_string());
+    }
+
+    /// The allowed caller that owns a browser origin (WebSocket Origin
+    /// check, D1), if any.
+    pub fn caller_for_origin(&self, origin: &str) -> Option<String> {
+        let origin = origin.trim().trim_end_matches('/');
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        for caller in &inner.allowed_callers {
+            if crate::capture_ws::chromium_origin(caller).as_deref() == Some(origin) {
+                return Some(caller.clone());
+            }
+            if inner.gecko_origins.get(caller).map(String::as_str) == Some(origin) {
+                return Some(caller.clone());
+            }
+        }
+        None
+    }
+
+    /// The live offer for `(caller, tx)`, if any (read-only; sweeps
+    /// expired offers first).
+    pub fn live_offer(&self, caller: &str, tx: &str) -> Option<OfferedRecord> {
+        let now = self.clock.now_ms();
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        Self::sweep_offers(&mut inner, now);
+        inner
+            .offers
+            .get(&(caller.to_string(), tx.to_string()))
+            .cloned()
+    }
+}
+
 /// One row of [`Coordinator::discovery`]. Not an engine task.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryEntry {
@@ -1206,6 +1731,8 @@ pub struct DiscoveryEntry {
     pub created_at_ms: i64,
     pub expires_at_ms: Option<i64>,
     pub expired: bool,
+    /// Whether this prepared record had browser context when it was written.
+    pub context_expected: bool,
 }
 
 impl Coordinator {
@@ -1626,24 +2153,66 @@ pub enum ManifestReassert {
 /// path for the active scope) with `expected`; rewrite it on any
 /// mismatch so an upgrade self-heals existing registrations. The
 /// caller logs one line when this returns `Rewritten`.
+///
+/// Admission is additive. A re-assert heals the `path` and refreshes the
+/// registered/store origins, but it must never drop an origin the file
+/// already admits: `expected` is built from the FIRST recorded Chromium
+/// caller only, so a second admitted caller (a freshly loaded unpacked
+/// extension whose id changes per build) would be erased on every app
+/// start. UDM-host then refuses the very browser that triggered a cold
+/// start ("launch identity not registered for this browser") and the
+/// browser download - POST method and body included - never reaches the
+/// coordinator. Widening the manifest grant alone never admits an
+/// unrecorded caller to a transaction: the coordinator still enforces
+/// `callers.json`.
 pub fn reassert_manifest_at(
     path: &std::path::Path,
     expected: &serde_json::Value,
 ) -> Result<ManifestReassert> {
-    if let Ok(text) = std::fs::read_to_string(path) {
-        if let Ok(current) = serde_json::from_str::<serde_json::Value>(&text) {
-            if current == *expected {
-                return Ok(ManifestReassert::Unchanged);
-            }
-        }
+    let current: Option<serde_json::Value> = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    let merged = merge_admitted_origins(current.as_ref(), expected);
+    if current.as_ref() == Some(&merged) {
+        return Ok(ManifestReassert::Unchanged);
     }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| Error::io(dir.to_path_buf(), e))?;
     }
-    let out = serde_json::to_string_pretty(expected)
+    let out = serde_json::to_string_pretty(&merged)
         .map_err(|e| Error::Other(format!("integration: manifest encode failed: {e}")))?;
     std::fs::write(path, out).map_err(|e| Error::io(path.to_path_buf(), e))?;
     Ok(ManifestReassert::Rewritten)
+}
+
+/// `expected` widened with every `allowed_origins` / `allowed_extensions`
+/// entry the current manifest already carries. Entries are deduplicated
+/// and the expected order is kept first, so a healthy file stays
+/// byte-identical (`Unchanged`).
+fn merge_admitted_origins(
+    current: Option<&serde_json::Value>,
+    expected: &serde_json::Value,
+) -> serde_json::Value {
+    let mut merged = expected.clone();
+    let Some(current) = current else {
+        return merged;
+    };
+    for key in ["allowed_origins", "allowed_extensions"] {
+        let Some(expected_list) = expected.get(key).and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        let Some(current_list) = current.get(key).and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        let mut list = expected_list.clone();
+        for origin in current_list {
+            if !list.iter().any(|existing| existing == origin) {
+                list.push(origin.clone());
+            }
+        }
+        merged[key] = serde_json::Value::Array(list);
+    }
+    merged
 }
 
 #[cfg(test)]
@@ -1670,6 +2239,91 @@ mod tests {
             exe_dir: None,
         };
         (paths, root)
+    }
+
+    fn chromium_manifest_with(registered: &str, extra: &[&str]) -> serde_json::Value {
+        let mut value = expected_host_manifest(
+            "chromium",
+            "pw.cino.udm.integration.chrome",
+            std::path::Path::new(r"C:\udm\UDM-host.exe"),
+            registered,
+        );
+        let list = value["allowed_origins"].as_array_mut().expect("origins");
+        for id in extra {
+            list.push(serde_json::json!(format!("chrome-extension://{id}/")));
+        }
+        value
+    }
+
+    /// Capture rig leg c regression: the boot re-assert must not shrink the
+    /// host manifest to the first recorded caller. A second admitted caller
+    /// (a freshly loaded unpacked extension) survives, so UDM-host does not
+    /// refuse the browser that triggered a cold start. RED on 9acdf6b
+    /// (re-assert replaced the file and dropped the extra origin).
+    #[test]
+    fn boot_reassert_preserves_every_admitted_origin() {
+        let (_paths, root) = temp_paths("reassert-union");
+        let path = root.join("host-manifest-chromium.json");
+        let registered = "pfhnimnalnikoinjpjnejeniidnlpica";
+        let extra = "jimdbdhcokkfcpbbmgmcjogpagkgmnln";
+        std::fs::create_dir_all(&root).unwrap();
+        let existing = chromium_manifest_with(registered, &[extra]);
+        std::fs::write(&path, serde_json::to_string_pretty(&existing).unwrap()).unwrap();
+
+        // Boot re-assert recomputes from the first caller only.
+        let expected = chromium_manifest_with(registered, &[]);
+        let outcome = reassert_manifest_at(&path, &expected).unwrap();
+
+        let after: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let origins: Vec<&str> = after["allowed_origins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert!(
+            origins.contains(&format!("chrome-extension://{extra}/").as_str()),
+            "boot re-assert dropped an admitted origin: {origins:?}"
+        );
+        assert!(origins.contains(&format!("chrome-extension://{registered}/").as_str()));
+        assert_eq!(
+            outcome,
+            ManifestReassert::Unchanged,
+            "a manifest that already admits the expected callers must not be rewritten"
+        );
+    }
+
+    /// The additive rule must not weaken the heal it exists for: a wrong
+    /// path or a stale list still rewrites, keeping the admitted origins.
+    #[test]
+    fn boot_reassert_still_heals_path_while_keeping_admission() {
+        let (_paths, root) = temp_paths("reassert-heal");
+        let path = root.join("host-manifest-chromium.json");
+        let registered = "pfhnimnalnikoinjpjnejeniidnlpica";
+        let extra = "jimdbdhcokkfcpbbmgmcjogpagkgmnln";
+        std::fs::create_dir_all(&root).unwrap();
+        let mut stale = chromium_manifest_with(registered, &[extra]);
+        stale["path"] = serde_json::json!(r"C:\old\UDM-host.exe");
+        std::fs::write(&path, serde_json::to_string_pretty(&stale).unwrap()).unwrap();
+
+        let expected = chromium_manifest_with(registered, &[]);
+        let outcome = reassert_manifest_at(&path, &expected).unwrap();
+
+        let after: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(outcome, ManifestReassert::Rewritten);
+        assert_eq!(after["path"], expected["path"], "the stale path is healed");
+        let origins: Vec<&str> = after["allowed_origins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert!(
+            origins.contains(&format!("chrome-extension://{extra}/").as_str()),
+            "healing the path must not drop an admitted origin: {origins:?}"
+        );
     }
 
     #[test]
@@ -1903,6 +2557,7 @@ mod tests {
             browser_download_id: "1".to_string(),
             dest_dir: None,
             referrer: None,
+            body_sha256: None,
         };
         coordinator
             .prepare(EDGE_STORE_CALLER, "tx-discovery", intent.clone(), false)
@@ -1974,6 +2629,7 @@ mod tests {
             browser_download_id: "1".to_string(),
             dest_dir: None,
             referrer: None,
+            body_sha256: None,
         };
         let reply = coordinator
             .prepare(EDGE_STORE_CALLER, "tx-regheal", intent.clone(), false)

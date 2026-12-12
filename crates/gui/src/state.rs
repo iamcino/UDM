@@ -740,6 +740,10 @@ pub fn setup(
         set_browser_toggle(&g, browser.as_str(), enabled)
     });
     let g = gui.clone();
+    ui.on_set_capture_toggled(move |which, enabled| {
+        set_capture_toggle(&g, which.as_str(), enabled)
+    });
+    let g = gui.clone();
     ui.on_set_browser_hint_dismissed(move || dismiss_browser_hint(&g));
     let g = gui.clone();
     ui.on_set_firefox_update_clicked(move || open_firefox_extension_update(&g));
@@ -3730,6 +3734,40 @@ fn remove_category(g: &Rc<Gui>, id: &str) {
     refresh_ui(g);
 }
 
+/// One immediate capture switch. The coordinator reads `Settings.capture`
+/// for every offer, so the decision side changes at once. The auto-start
+/// bit is also written to the host-visible file because the host may need
+/// it while UDM is not running. A failed settings write reverts the switch.
+fn set_capture_toggle(g: &Rc<Gui>, which: &str, enabled: bool) {
+    let mut settings = g.engine.settings();
+    match which {
+        "capture" => settings.capture.enabled = enabled,
+        "send-context" => settings.capture.send_context = enabled,
+        "auto-start" => settings.capture.browser_may_start_udm = enabled,
+        _ => return,
+    }
+    settings.capture.rev = settings.capture.rev.saturating_add(1);
+    if let Err(error) = g.engine.save_settings(settings.clone()) {
+        if let Some(ui) = g.ui.upgrade() {
+            match which {
+                "capture" => ui.set_set_capture_enabled(!enabled),
+                "send-context" => ui.set_set_capture_send_context(!enabled),
+                _ => ui.set_set_capture_auto_start(!enabled),
+            }
+        }
+        toast(g, error.to_string(), true);
+        return;
+    }
+    if which == "auto-start" {
+        let dir = usagi::integration::data_dir(g.engine.paths());
+        if let Err(error) = usagi::capture_rules::write_host_settings(&dir, &settings.capture) {
+            toast(g, format!("capture host settings not written: {error}"), true);
+            return;
+        }
+    }
+    toast(g, "capture setting saved".into(), false);
+}
+
 // ------------------------------------------------- updater surface (W2)
 
 /// Write the checks flag on the install base. Checks resolve on by default;
@@ -4635,6 +4673,9 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
         "trace" => 5,
         _ => 3,
     });
+    ui.set_set_capture_enabled(s.capture.enabled);
+    ui.set_set_capture_send_context(s.capture.send_context);
+    ui.set_set_capture_auto_start(s.capture.browser_may_start_udm);
     ui.set_sidebar_library_collapsed(s.sidebar_library_collapsed);
     ui.set_sidebar_categories_collapsed(s.sidebar_categories_collapsed);
 }
@@ -6676,7 +6717,7 @@ mod a1_render_tests {
         escape(&f);
         assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Gecko guide");
 
-        f.click(775.0, 354.0);
+        f.click(775.0, 204.0);
         assert_eq!(f.ui.get_set_guide_open(), 3, "section Instruction must open notes");
         test_platform::settle_animations();
         escape(&f);
@@ -6788,6 +6829,66 @@ mod a1_render_tests {
         ] {
             assert!(source.contains(required), "missing dialog contract snippet: {required}");
         }
+    }
+
+    #[test]
+    fn capture_settings_toggles_persist_immediately_and_rewrite_host_settings() {
+        let f = fixture();
+        let gc = f.g.clone();
+        f.ui.on_set_capture_toggled(move |which, enabled| {
+            set_capture_toggle(&gc, which.as_str(), enabled)
+        });
+        push_settings_to_ui(&f.ui, &f.engine.settings(), None);
+
+        f.ui.invoke_set_capture_toggled("capture".into(), false);
+        assert!(!f.engine.settings().capture.enabled);
+        f.ui.invoke_set_capture_toggled("send-context".into(), false);
+        assert!(!f.engine.settings().capture.send_context);
+        f.ui.invoke_set_capture_toggled("auto-start".into(), false);
+        assert!(!f.engine.settings().capture.browser_may_start_udm);
+
+        let host_path = usagi::integration::data_dir(f.engine.paths()).join("capture-host.json");
+        let host = std::fs::read_to_string(&host_path).unwrap();
+        assert!(host.contains("\"browser_may_start_udm\":false"), "{host}");
+        f.ui.invoke_set_capture_toggled("auto-start".into(), true);
+        let host = std::fs::read_to_string(&host_path).unwrap();
+        assert!(host.contains("\"browser_may_start_udm\":true"), "{host}");
+    }
+
+    #[test]
+    fn a31_capture_settings_switches_render_light_and_dark() {
+        let f = fixture();
+        scroll_settings_to_bottom(&f);
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        let light = f.render("capture-settings-bottom-light", (1040, 640));
+        let capture = f.g.engine.settings().capture;
+        assert!(capture.enabled);
+        assert!(capture.send_context);
+        assert!(capture.browser_may_start_udm);
+
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        let dark = f.render("capture-settings-bottom-dark", (1040, 640));
+        assert_ne!(light, dark, "capture settings must repaint for the dark theme");
+
+        // A31 evidence is language-specific too: the Vietnamese labels are
+        // longer and must render in both themes, not just exist in the catalog.
+        f.ui.set_language_index(1);
+        f.ui.invoke_apply_native_theme();
+        let dark_vi = f.render("capture-settings-bottom-vi-dark", (1040, 640));
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        let light_vi = f.render("capture-settings-bottom-vi-light", (1040, 640));
+        assert_ne!(dark_vi, light_vi, "Vietnamese capture settings must repaint by theme");
+        assert_ne!(dark, dark_vi, "Vietnamese labels must change the dark render");
+        assert_ne!(light, light_vi, "Vietnamese labels must change the render");
+        assert!(!crate::i18n::vi("Capture downloads in the browser").is_empty());
+        assert!(!crate::i18n::vi("Send cookies and sign-in headers to UDM").is_empty());
+        assert!(!crate::i18n::vi("Let the browser start UDM minimized").is_empty());
     }
 
     #[test]
@@ -7043,6 +7144,7 @@ mod category_view_tests {
             created_at_ms: 10,
             expires_at_ms: Some(20),
             expired,
+            context_expected: false,
         }
     }
 

@@ -12,6 +12,8 @@ if (typeof importScripts === "function") {
   try {
     importScripts("integration.js");
     importScripts("menus.js");
+    importScripts("capture_rules.js");
+    importScripts("capture.js");
   } catch {
     /* Firefox script-list loading already provided UdmIntegration. */
   }
@@ -191,6 +193,159 @@ function invoke(fn, thisArg, args) {
 const reissuedAt = new Map();
 const REISSUE_WINDOW_MS = 120000;
 
+// sent.html metadata is deliberately small: transaction id, display name,
+// host, and last outcome. Captured cookies/headers/bodies never enter this
+// map. storage.session is the persistence layer where the browser has one;
+// memory remains the fallback for test fakes and older Firefox.
+const CAPTURE_CASES_KEY = "udmCaptureCases";
+const captureCasesMemory = new Map();
+const takenOffers = new Map();
+const returnStarted = new Set();
+let captureCasesChain = Promise.resolve();
+
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+
+function filenameFromUrl(url) {
+  try {
+    const name = new URL(url).pathname.split("/").filter(Boolean).pop() || "";
+    return decodeURIComponent(name);
+  } catch {
+    return "";
+  }
+}
+
+function captureCaseFromOffer(offer) {
+  const url = (offer.request && (offer.request.final_url || offer.request.url)) || "";
+  return {
+    tx: offer.tx,
+    filename: (offer.hints && offer.hints.filename) || filenameFromUrl(url),
+    host: hostOf(url),
+    status: "prepared",
+    at: Date.now(),
+  };
+}
+
+function mutateCaptureCases(mutator) {
+  const run = captureCasesChain.then(async () => {
+    if (!api.storage || !api.storage.session) return;
+    const got = await api.storage.session.get(CAPTURE_CASES_KEY);
+    const cases = got && got[CAPTURE_CASES_KEY] && typeof got[CAPTURE_CASES_KEY] === "object"
+      ? Object.assign({}, got[CAPTURE_CASES_KEY])
+      : {};
+    mutator(cases);
+    const keys = Object.keys(cases).sort((a, b) => (cases[a].at || 0) - (cases[b].at || 0));
+    while (keys.length > 50) delete cases[keys.shift()];
+    await api.storage.session.set({ [CAPTURE_CASES_KEY]: cases });
+  });
+  captureCasesChain = run.then(
+    () => {},
+    () => {},
+  );
+  return run.catch(() => {});
+}
+
+function pruneCaptureCaseMemory() {
+  while (captureCasesMemory.size > 50) captureCasesMemory.delete(captureCasesMemory.keys().next().value);
+}
+
+function rememberCaptureCase(offer) {
+  const row = captureCaseFromOffer(offer);
+  captureCasesMemory.set(row.tx, row);
+  pruneCaptureCaseMemory();
+  return mutateCaptureCases((cases) => {
+    cases[row.tx] = row;
+  });
+}
+
+async function readCaptureCase(tx) {
+  let row = captureCasesMemory.get(tx) || null;
+  if (api.storage && api.storage.session) {
+    try {
+      const got = await api.storage.session.get(CAPTURE_CASES_KEY);
+      const stored = got && got[CAPTURE_CASES_KEY] && got[CAPTURE_CASES_KEY][tx];
+      if (stored) row = Object.assign({}, stored, row || {});
+    } catch {
+      /* memory remains authoritative for this worker */
+    }
+  }
+  return row;
+}
+
+function updateCaptureCase(tx, patch) {
+  const current = captureCasesMemory.get(tx) || { tx, at: Date.now() };
+  const row = Object.assign({}, current, patch, { tx });
+  captureCasesMemory.set(tx, row);
+  pruneCaptureCaseMemory();
+  return mutateCaptureCases((cases) => {
+    cases[tx] = Object.assign({}, cases[tx] || {}, row);
+  });
+}
+
+const BLANK_TAB_URLS = new Set([
+  "",
+  "about:blank",
+  "about:newtab",
+  "chrome://newtab/",
+  "chrome://new-tab-page/",
+  "edge://newtab/",
+]);
+
+function blankDocument(tab) {
+  // `url` is absent (undefined) without the tabs permission or a matching
+  // host permission, but explicitly "" once a permitted tab has not yet
+  // committed. Treat only the explicit value as blank; never infer safety
+  // from a missing privileged field.
+  if (!tab || typeof tab.url !== "string") return false;
+  const url = tab.url || (typeof tab.pendingUrl === "string" ? tab.pendingUrl : "");
+  return BLANK_TAB_URLS.has(url);
+}
+
+// D7/A30: a download typed into a new tab leaves that tab without a
+// committed document. After the take is released, bounce only such a tab
+// to the extension-owned status page; a real page is never navigated away.
+function bounceTakenTab(offer) {
+  const tabId = offer && offer.source && offer.source.tab_id;
+  if (typeof tabId !== "number" || !api.tabs || !api.runtime || typeof api.runtime.getURL !== "function") return;
+  invoke(api.tabs.get, api.tabs, [tabId])
+    .then((tab) => {
+      if (!blankDocument(tab)) return null;
+      return invoke(api.tabs.update, api.tabs, [tabId, { url: api.runtime.getURL("sent.html#" + encodeURIComponent(offer.tx)) }]);
+    })
+    .catch(() => {});
+}
+
+function reissueReturned(tx) {
+  if (returnStarted.has(tx)) return Promise.resolve(false);
+  const offer = takenOffers.get(tx);
+  if (!offer) return Promise.resolve(false);
+  const options = CAP.reissueDownloadOptions(offer);
+  if (!options.url) return Promise.resolve(false);
+  returnStarted.add(tx);
+  return fx.download(options).then(
+    () => true,
+    () => {
+      // A failed browser re-issue may be retried by the explicit sent.html
+      // action; a successful re-issue is never duplicated.
+      returnStarted.delete(tx);
+      return false;
+    },
+  );
+}
+
+function noteTaken(tx, offer) {
+  takenOffers.set(tx, offer);
+  if (takenOffers.size > 100) takenOffers.delete(takenOffers.keys().next().value);
+  rememberCaptureCase(offer);
+  bounceTakenTab(offer);
+  followTaken(tx, offer);
+}
+
 // Transactions whose flow is in this worker right now. A service-worker
 // restart begins empty, which is what makes startup reload the journal.
 const inFlightTx = new Set();
@@ -234,13 +389,15 @@ const fx = {
       () => {},
     );
   },
-  download(url) {
+  download(urlOrOptions) {
+    const options = typeof urlOrOptions === "string" ? { url: urlOrOptions } : Object.assign({}, urlOrOptions);
+    const url = options.url;
     const now = Date.now();
     for (const [u, at] of reissuedAt) {
       if (now - at >= REISSUE_WINDOW_MS) reissuedAt.delete(u);
     }
     reissuedAt.set(url, now);
-    return invoke(api.downloads.download, api.downloads, [{ url }]).then(
+    return invoke(api.downloads.download, api.downloads, [options]).then(
       (id) => id,
       (e) => {
         reissuedAt.delete(url);
@@ -311,36 +468,428 @@ if (EXT_VERSION) client.hello();
 // so UdmMenus may be absent; the real Firefox script list provides it.
 if (globalThis.UdmMenus) globalThis.UdmMenus.init(api, H);
 
+// ---------------------------------------------------------------------
+// 0.7.0 capture (wire v2, design D2/D6). Active only when capture.js is
+// loaded, the app's hello lists the `offer` capability and this browser
+// has a hold point; otherwise everything below is inert and the v1
+// onCreated flow runs unchanged (A2). Verdict before ownership: a hold
+// that gets anything but `take` gives the download back untouched.
+// ---------------------------------------------------------------------
+const CAP = globalThis.UdmCapture;
+const CAP_RULES = globalThis.UdmCaptureRules;
+const CAPTURE_ENGINE = IS_FIREFOX ? "gecko" : "chromium";
+const captureCache = CAP ? CAP.createContextCache() : null;
+// Downloads the v2 hold owns, so onCreated does not start a v1 flow too.
+const captureHeld = new Set();
+let captureRules = null;
+let geckoHoldReady = false;
+
+// WS endpoint cache: storage.session on Chromium (survives worker
+// suspension, never written to disk), memory on Gecko. Never local (D2).
+let memoryEndpoint = null;
+function getCachedEndpoint() {
+  const session = api.storage && api.storage.session;
+  if (!session || IS_FIREFOX) return memoryEndpoint;
+  return session.get("udmCaptureWs").then((got) => (got && got.udmCaptureWs) || null);
+}
+function setCachedEndpoint(value) {
+  const session = api.storage && api.storage.session;
+  if (!session || IS_FIREFOX) {
+    memoryEndpoint = value;
+    return Promise.resolve();
+  }
+  return value ? session.set({ udmCaptureWs: value }) : session.remove("udmCaptureWs");
+}
+
+const captureTransport =
+  CAP && typeof client.request === "function"
+    ? CAP.createV2Transport({
+        nativeRequest: (msg) => client.request(msg),
+        WebSocketCtor: typeof WebSocket === "function" ? WebSocket : null,
+        getCached: getCachedEndpoint,
+        setCached: setCachedEndpoint,
+        caller: `${CAPTURE_ENGINE}:${api.runtime.id}`,
+        engine: CAPTURE_ENGINE,
+        extVersion: EXT_VERSION,
+        extOrigin:
+          api.runtime && typeof api.runtime.getURL === "function" ? api.runtime.getURL("").replace(/\/$/, "") : null,
+        timers: { setTimeout, clearTimeout, setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval },
+      })
+    : null;
+
+// One connect at a time: a download hold, sent.html polling and worker
+// startup may all ask for the transport at once.
+let captureConnecting = null;
+function captureConnect() {
+  if (!captureTransport) return Promise.resolve("none");
+  if (captureConnecting) return captureConnecting;
+  captureConnecting = captureTransport
+    .connect()
+    .then(
+      (mode) => {
+        const hello = captureTransport.hello();
+        if (hello && hello.rules) captureRules = hello.rules;
+        return mode;
+      },
+      () => "none",
+    )
+    .finally(() => (captureConnecting = null));
+  return captureConnecting;
+}
+
+/** captureConnect(), but never waits longer than `ms`. */
+function captureConnectWithin(ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve("pending"), ms);
+    captureConnect().then((mode) => {
+      clearTimeout(timer);
+      resolve(mode);
+    });
+  });
+}
+
+/**
+ * Which flow owns a new download (A2):
+ *  - "v2": the transport is up and the app offered `offer`;
+ *  - "v1": the app answered hello without the `offer` capability (or this
+ *    build has no capture at all): the v1 onCreated flow runs unchanged;
+ *  - "unknown": no hello has answered yet - UDM is not running, or the
+ *    worker just woke for this very download. This was the leg-c defect:
+ *    treating "unknown" as v1 handed every cold download, POST included,
+ *    to the GET-only v1 flow. "unknown" now belongs to the v2 hold, which
+ *    offers cold and leaves the download to the browser if nobody answers.
+ */
+function captureFlow() {
+  if (!captureTransport || !EXT_VERSION) return "v1";
+  if (captureTransport.mode() !== "none") return "v2";
+  const hello = captureTransport.hello();
+  return hello && hello.status === "ok" ? "v1" : "unknown";
+}
+
+/** The Chromium hold point decides this download (take or give back). */
+function chromiumHoldOwns() {
+  return !IS_FIREFOX && !!(api.downloads.onDeterminingFilename && api.downloads.onDeterminingFilename.addListener) && captureFlow() !== "v1";
+}
+
+/**
+ * The v1 flow can only re-request a URL with GET (integration.js
+ * buildIntent). A download whose request was not a GET (a form POST) is
+ * never handed to it: cancelling it and re-issuing a GET loses the body
+ * and 404s on POST-only endpoints ("Couldn't download - No file").
+ */
+function requestNotGet(item) {
+  if (!captureCache || !item) return false;
+  const ctx = captureCache.match([item.finalUrl, item.url], Date.now());
+  return !!(ctx && ctx.method && ctx.method !== "GET");
+}
+
+/**
+ * v1 may only re-request an observed GET. Unknown (empty cache, no host
+ * permission) is not GET: a form POST must stay with the browser, never
+ * become a v1 GET intent. Legacy builds without the capture cache keep
+ * the old v1 behaviour.
+ */
+function requestIsGet(item) {
+  if (!captureCache || !api.webRequest) return true;
+  if (!item) return false;
+  const ctx = captureCache.match([item.finalUrl, item.url], Date.now());
+  return !!(ctx && ctx.method === "GET");
+}
+
+/** v2 owns this download only with a live transport and a hold point. */
+function captureActive() {
+  if (!captureTransport || captureTransport.mode() === "none") return false;
+  if (IS_FIREFOX) return geckoHoldReady;
+  return !!(api.downloads.onDeterminingFilename && api.downloads.onDeterminingFilename.addListener);
+}
+
+function captureOffer(fields) {
+  const sendContext = !captureRules || captureRules.send_context !== false;
+  return CAP.buildOffer(
+    Object.assign(
+      {
+        tx: H.newTransactionId(),
+        engine: CAPTURE_ENGINE,
+        extVersion: EXT_VERSION,
+        sendContext,
+        userAgent: globalThis.navigator ? navigator.userAgent : null,
+      },
+      fields,
+    ),
+  );
+}
+
+function captureDeps() {
+  return {
+    sendOffer: (offer) => captureTransport.request(offer),
+    release: (msg) => captureTransport.request(msg),
+    returnOffer: (tx) => captureTransport.request({ v: 2, op: "return", tx }),
+    cancel: (id) =>
+      fx.cancel(id).then((ok) => {
+        if (!ok) throw new Error("cancel unconfirmed");
+      }),
+    erase: (id) => fx.erase(id),
+    prefilter: CAP_RULES ? CAP_RULES.decide : null,
+    rules: captureRules,
+  };
+}
+
+// After a take: keep sent.html live and, only for the reply-only
+// `returned` outcome, re-issue exactly one browser download. Discard is a
+// terminal no-op here (A27); it must never resurrect the download.
+function followTaken(tx, offer) {
+  captureTransport.awaitOutcome(tx, 10 * 60 * 1000).then((outcome) => {
+    if (!(outcome && outcome.status)) return;
+    updateCaptureCase(tx, { status: outcome.status });
+    if (outcome.status === "returned") reissueReturned(tx).catch(() => {});
+    // The offer may carry cookies/headers/body. It is memory-only and is
+    // dropped at the terminal outcome; storage.session keeps only the small
+    // sent.html display row. reissueDownloadOptions has already copied the
+    // fields it needs before this delete.
+    takenOffers.delete(tx);
+  });
+}
+
+if (captureCache && api.webRequest) {
+  // Context cache (D3). Without host permission the browser simply
+  // reports nothing and offers carry only what the download item has.
+  const filter = { urls: ["<all_urls>"], types: ["main_frame", "sub_frame", "other", "xmlhttprequest"] };
+  const extra = IS_FIREFOX ? [] : ["extraHeaders"];
+  const listen = (event, fn, opts) => {
+    try {
+      if (event && event.addListener) event.addListener(fn, filter, opts);
+    } catch {
+      /* missing permission or option: the cache stays empty */
+    }
+  };
+  const cacheInput = (fn) => (d) => {
+    if (d && d.incognito === true) return;
+    fn(d);
+  };
+  listen(api.webRequest.onBeforeRequest, cacheInput((d) => captureCache.onBeforeRequest(d)), ["requestBody"]);
+  listen(api.webRequest.onSendHeaders, cacheInput((d) => captureCache.onSendHeaders(d)), ["requestHeaders", ...extra]);
+  listen(api.webRequest.onBeforeRedirect, cacheInput((d) => captureCache.onBeforeRedirect(d)));
+  if (!IS_FIREFOX) {
+    listen(api.webRequest.onHeadersReceived, cacheInput((d) => captureCache.onHeadersReceived(d)), ["responseHeaders", ...extra]);
+  }
+}
+
+// Gecko hold (D6): blocking onHeadersReceived; {cancel:true} only on take.
+if (captureTransport && IS_FIREFOX && api.webRequest && api.webRequest.onHeadersReceived) {
+  try {
+    api.webRequest.onHeadersReceived.addListener(
+      (details) => {
+        if (details.incognito === true) return {};
+        if (captureCache) captureCache.onHeadersReceived(details);
+        // Our own re-issue after `returned` belongs to the browser. The
+        // Gecko hold happens before any downloads.onCreated fallback, so it
+        // needs the same one-shot suppression Chromium has at its hold point.
+        const reissued = reissuedAt.get(details.url);
+        if (reissued !== undefined) {
+          reissuedAt.delete(details.url);
+          if (Date.now() - reissued < REISSUE_WINDOW_MS) return {};
+        }
+        if (!captureActive() || !CAP.geckoLooksLikeDownload(details)) return {};
+        const ctx = captureCache ? captureCache.match([details.url], Date.now()) : null;
+        const offer = captureOffer({ trigger: "navigation", hold: "headers", ctx });
+        return getSettings()
+          .then((settings) => {
+            if (!settings.enabled) return { response: {} };
+            return CAP.geckoHeadersHold({ offer, deps: captureDeps() });
+          })
+          .then(
+            (r) => {
+              if (r.path === "take") noteTaken(offer.tx, offer);
+              return r.response;
+            },
+            () => ({}),
+          );
+      },
+      { urls: ["<all_urls>"], types: ["main_frame", "sub_frame", "other"] },
+      ["blocking", "responseHeaders"],
+    );
+    // R2c: without host permission webRequest sees nothing; keep v1.
+    if (api.permissions && typeof api.permissions.contains === "function") {
+      Promise.resolve(api.permissions.contains({ origins: ["<all_urls>"] }))
+        .then((ok) => (geckoHoldReady = !!ok))
+        .catch(() => (geckoHoldReady = false));
+    }
+  } catch {
+    geckoHoldReady = false; // no webRequestBlocking: v1 stays in charge
+  }
+}
+
+// Chromium hold (D6): onDeterminingFilename waits for suggest(). It owns
+// every download unless the app is known to be v1-only: with the flow still
+// unknown it connects first and, failing that, offers cold over native
+// messaging (the host may start UDM for an offer). No verdict means no
+// owner: the browser keeps its download untouched (verdict before
+// ownership), and only a GET may still go to a v1-only app.
+if (captureTransport && !IS_FIREFOX && api.downloads.onDeterminingFilename) {
+  api.downloads.onDeterminingFilename.addListener((item, suggest) => {
+    if (item.incognito === true) return;
+    if (captureFlow() === "v1") return; // v1-only app: onCreated owns it
+    // Our own re-issue (after `returned`) is the browser's to keep.
+    const reissued = reissuedAt.get(item.url);
+    if (reissued !== undefined) {
+      reissuedAt.delete(item.url);
+      if (Date.now() - reissued < REISSUE_WINDOW_MS) return;
+    }
+    captureHeld.add(item.id);
+    let suggested = false;
+    const giveBack = () => {
+      if (suggested) return;
+      suggested = true;
+      try {
+        suggest();
+      } catch {
+        /* a suggest after the browser moved on is harmless */
+      }
+    };
+    getSettings()
+      .then(async (settings) => {
+        if (!settings.enabled) return giveBack();
+        if (captureFlow() === "unknown") await captureConnectWithin(CAP.CONNECT_WAIT_MS);
+        const known = captureFlow();
+        if (known === "v1") {
+          giveBack();
+          if (requestIsGet(item)) await runV1(item);
+          return;
+        }
+        const ctx = captureCache ? captureCache.match([item.finalUrl, item.url], Date.now()) : null;
+        const offer = captureOffer({ trigger: "download", hold: "filename", item, ctx });
+        const deps = captureDeps();
+        if (known === "unknown") deps.budgetMs = CAP.COLD_VERDICT_BUDGET_MS;
+        const r = await CAP.chromiumHold({ item, offer, suggest: giveBack, deps });
+        if (r.path === "take") {
+          noteTaken(offer.tx, offer);
+          if (known === "unknown") captureConnect(); // settle the transport for the next one
+          return;
+        }
+        if (known === "unknown" && !r.answered) {
+          // Nobody decided. If the (possibly just started) app turns out to
+          // be v1-only, a GET still gets the v1 flow; otherwise the browser
+          // finishes its own download.
+          await captureConnectWithin(CAP.CONNECT_WAIT_MS);
+          if (captureFlow() === "v1" && requestIsGet(item)) await runV1(item);
+        }
+      })
+      .catch(giveBack)
+      .finally(() => captureHeld.delete(item.id));
+    return true; // suggest() comes asynchronously
+  });
+}
+
+// sent.html is intentionally thin: the page owns presentation, while this
+// worker owns every wire request and every browser download re-issue.
+if (api.runtime && api.runtime.onMessage && api.runtime.onMessage.addListener) {
+  api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (!msg || typeof msg.tx !== "string") return undefined;
+    const respond = (promise) => {
+      promise.then(
+        (value) => sendResponse(value),
+        (error) => sendResponse({ ok: false, error: String((error && error.message) || error || "request failed") }),
+      );
+      return true;
+    };
+    if (msg.type === "udm-sent-status") {
+      return respond((async () => {
+        const row = (await readCaptureCase(msg.tx)) || { tx: msg.tx };
+        let status = row.status || "prepared";
+        let transport = captureTransport ? captureTransport.mode() : "none";
+        let error = null;
+        if (captureTransport) {
+          transport = await captureConnect();
+          if (transport !== "none") {
+            try {
+              const reply = await captureTransport.request({ v: 2, op: "query", tx: msg.tx });
+              if (reply && typeof reply.status === "string") {
+                status = reply.status;
+                await updateCaptureCase(msg.tx, { status });
+              }
+            } catch (e) {
+              error = String((e && e.message) || e || "query failed");
+            }
+          }
+        }
+        const hello = captureTransport && typeof captureTransport.hello === "function" ? captureTransport.hello() : null;
+        const caps = hello && Array.isArray(hello.caps) ? hello.caps : [];
+        return { ok: true, tx: msg.tx, case: Object.assign({}, row, { status }), transport, error, caps };
+      })());
+    }
+    if (msg.type === "udm-sent-return") {
+      return respond((async () => {
+        if (!captureTransport || (await captureConnect()) === "none") throw new Error("UDM is not reachable");
+        const reply = await captureTransport.request({ v: 2, op: "return", tx: msg.tx });
+        if (reply && reply.status === "returned") {
+          await updateCaptureCase(msg.tx, { status: "returned" });
+          const reissued = await reissueReturned(msg.tx);
+          return { ok: true, status: "returned", reissued };
+        }
+        if (reply && typeof reply.status === "string") await updateCaptureCase(msg.tx, { status: reply.status });
+        return { ok: true, status: reply && reply.status, reissued: false };
+      })());
+    }
+    if (msg.type === "udm-sent-show") {
+      return respond((async () => {
+        if (!captureTransport || (await captureConnect()) === "none") throw new Error("UDM is not reachable");
+        const hello = typeof captureTransport.hello === "function" ? captureTransport.hello() : null;
+        if (hello && Array.isArray(hello.caps) && !hello.caps.includes("show")) {
+          return { ok: false, error: "UDM does not support the show action" };
+        }
+        const reply = await captureTransport.request({ v: 2, op: "show", tx: msg.tx });
+        return { ok: true, status: reply && reply.status };
+      })());
+    }
+    return undefined;
+  });
+}
+
+// Same gate as the v1 startup hello: a real browser always has a manifest
+// version; the v1 test fakes (no getManifest) stay on the v1 path.
+if (EXT_VERSION) captureConnect();
+
 const inFlight = new Set();
+
+/** The v1 flow for one browser download (never for a non-GET request). */
+async function runV1(item) {
+  if (inFlight.has(item.id)) return;
+  inFlight.add(item.id);
+  try {
+    const settings = await getSettings();
+    await applyShelfPreference(settings);
+    if (!H.isEligible(item, settings)) return;
+    if (!requestIsGet(item)) return;
+    // Same browser download already has a transaction. Resume that
+    // record instead of allocating a second one.
+    const existing = (await loadPending()).find(
+      (rec) => rec.intent && rec.intent.browser_download_id === String(item.id),
+    );
+    if (existing) {
+      await flow.resume(existing);
+      return;
+    }
+    await flow.integration(item);
+  } catch {
+    // A integration failure must never disturb the browser download.
+  } finally {
+    inFlight.delete(item.id);
+  }
+}
+
 api.downloads.onCreated.addListener((item) => {
+  // The v2 hold decides this download (take or give back); a v1 flow
+  // on top would cancel what UDM left to the browser. Checked first:
+  // onCreated precedes onDeterminingFilename, which consumes the
+  // re-issue marker itself. On Chromium the hold also owns downloads
+  // while the flow is still unknown (cold start).
+  if (captureHeld.has(item.id) || captureActive() || chromiumHoldOwns()) return;
   const reissued = reissuedAt.get(item.url);
   if (reissued !== undefined) {
     reissuedAt.delete(item.url);
     if (Date.now() - reissued < REISSUE_WINDOW_MS) return;
   }
-  if (inFlight.has(item.id)) return;
-  inFlight.add(item.id);
-  (async () => {
-    try {
-      const settings = await getSettings();
-      await applyShelfPreference(settings);
-      if (!H.isEligible(item, settings)) return;
-      // Same browser download already has a transaction. Resume that
-      // record instead of allocating a second one.
-      const existing = (await loadPending()).find(
-        (rec) => rec.intent && rec.intent.browser_download_id === String(item.id),
-      );
-      if (existing) {
-        await flow.resume(existing);
-        return;
-      }
-      await flow.integration(item);
-    } catch {
-      // A integration failure must never disturb the browser download.
-    } finally {
-      inFlight.delete(item.id);
-    }
-  })();
+  runV1(item);
 });
 
 // Service-worker startup: strip handed-off history from the shared log,

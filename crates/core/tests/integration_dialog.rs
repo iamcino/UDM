@@ -28,6 +28,7 @@ fn intent() -> IntegrationIntent {
         browser_download_id: "browser-dl-1".to_string(),
         dest_dir: Some("C:/from-browser".to_string()),
         referrer: None,
+        body_sha256: None,
     }
 }
 
@@ -176,6 +177,7 @@ fn record(
         outcome: None,
         decision: None,
         materialize_error: None,
+        context_expected: false,
     }
 }
 

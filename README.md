@@ -75,7 +75,7 @@ Mở **Settings** (thanh bên trái hoặc biểu tượng bánh răng trong pop
 - **IDENTITY & LOGGING**: tùy chỉnh **User-Agent header** và **Local log level**.
 - **UPDATES**: **Enable update checks** (kiểm tra lúc khởi động và mỗi 6 giờ), nút **Check for Updates** và **Apply Update**.
 - **CLIPBOARD & DROP**: **Watch the clipboard for download URLs** (mặc định tắt; chỉ đọc văn bản để tìm URL HTTP/HTTPS) và nút **Open Drop Target**.
-- **BROWSER INTEGRATION**: công tắc kết nối nhóm Chromium và Gecko.
+- **BROWSER INTEGRATION**: công tắc kết nối nhóm Chromium và Gecko, cùng các công tắc capture áp dụng ngay: bắt lượt tải, gửi cookie/header đăng nhập, và cho phép trình duyệt khởi động UDM thu nhỏ.
 - **Lưu thay đổi**: các mục **WINDOW**, **QUEUE**, **DESTINATION**, **TRANSPORT**, **INTEGRITY** và **IDENTITY & LOGGING** chỉ áp dụng khi bấm **Save**; **Appearance**, **UPDATES**, **CLIPBOARD & DROP** và các công tắc **BROWSER INTEGRATION** áp dụng ngay.
 
 ## Ảnh chụp màn hình
@@ -115,7 +115,7 @@ Mọi hoạt động quản lý hàng đợi, lưu lịch sử (`udm.redb`), nh�
 ## Hỏi đáp và khắc phục sự cố
 
 - **Một số trang web báo lỗi tải xuống dù trình duyệt tải bình thường?**
-  Phiên bản 0.6.2 khắc phục hai nguyên nhân hay gặp: (1) khi đã có tệp tạm `.udm.part` của lượt tải khác cùng tên trong thư mục đích, UDM nhận diện đường dẫn đang bị chiếm để không ghi đè chéo dữ liệu tạm; (2) khi trình duyệt chuyển giao lượt tải, tiện ích chuyển tiếp địa chỉ trang giới thiệu (`Referer`) nếu trình duyệt cung cấp để máy chủ không từ chối yêu cầu thăm dò và tải phân đoạn. Lưu ý bản hiện tại chưa chuyển cookie hay tiêu đề `Authorization`, nên liên kết cần phiên đăng nhập riêng vẫn cần tải trực tiếp trong trình duyệt.
+  Phiên bản 0.6.2 khắc phục hai nguyên nhân hay gặp: (1) khi đã có tệp tạm `.udm.part` của lượt tải khác cùng tên trong thư mục đích, UDM nhận diện đường dẫn đang bị chiếm để không ghi đè chéo dữ liệu tạm; (2) khi trình duyệt chuyển giao lượt tải, tiện ích chuyển tiếp địa chỉ trang giới thiệu (`Referer`) nếu trình duyệt cung cấp để máy chủ không từ chối yêu cầu thăm dò và tải phân đoạn. Từ bản 0.7.0, cookie và tiêu đề `Authorization` được chuyển khi công tắc context đang bật; nếu tắt, liên kết cần phiên đăng nhập riêng vẫn có thể phải tải trực tiếp trong trình duyệt.
 - **Mạng công ty bắt buộc dùng HTTP proxy và lượt tải không chạy?**
   Vào **Settings > TRANSPORT**, bật **Use the system proxy for HTTP/1.1-2** và đặt chính sách thành **Never HTTP/3** (vì QUIC chạy qua UDP nên không đi qua HTTP proxy hệ thống).
 - **Zen Browser không kết nối được tiện ích?**

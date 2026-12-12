@@ -171,7 +171,7 @@ def main(argv=None):
             shutil.copyfile(src, dst)
 
         ext_src = root / "extension"
-        ext_files = ["background.js", "integration.js", "menus.js", "options.html", "options.js", "popup.css", "popup.html", "popup.js", "strings.js", "README.md"]
+        ext_files = ["background.js", "integration.js", "menus.js", "capture_rules.js", "capture.js", "options.html", "options.js", "popup.css", "popup.html", "popup.js", "sent.css", "sent.html", "sent.js", "strings.js", "README.md"]
         for browser in ("chrome", "firefox"):
             dest = dist / "extension" / browser
             (dest / "icons").mkdir(parents=True, exist_ok=True)

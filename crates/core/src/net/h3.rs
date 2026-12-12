@@ -374,7 +374,17 @@ impl H3Pool {
         // ends at the network terminal, not at the caller's tail flush.
         let use_guard = RequestUse::begin(use_axis);
 
-        // No request body for GET/HEAD.
+        // A21 POST replay: the captured body goes out before FIN; GET and
+        // HEAD carry none.
+        if let Some(body) = &spec.body {
+            if let Err(err) = stream
+                .send_data(Bytes::copy_from_slice(body.as_slice()))
+                .await
+            {
+                drop(use_guard);
+                return Err(Error::Http3(format!("cannot send HTTP/3 body: {err}")));
+            }
+        }
         if let Err(err) = stream.finish().await {
             drop(use_guard);
             if peer_refused_new_request(&err) {
@@ -810,7 +820,16 @@ pub(crate) fn build_request(spec: &RequestSpec, user_agent: &str) -> Result<http
     let mut builder = http::Request::builder()
         .method(spec.method.clone())
         .uri(spec.url.as_str())
-        .header(USER_AGENT, header_value(user_agent)?)
+        .header(
+            USER_AGENT,
+            header_value(
+                spec.extra_headers
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case("user-agent"))
+                    .map(|(_, v)| v.as_str())
+                    .unwrap_or(user_agent),
+            )?,
+        )
         .header(ACCEPT, header_value("*/*")?)
         .header(ACCEPT_ENCODING, header_value(ACCEPT_ENCODING_IDENTITY)?);
     if let Some((start, end)) = spec.range {
@@ -824,6 +843,9 @@ pub(crate) fn build_request(spec: &RequestSpec, user_agent: &str) -> Result<http
         builder = builder.header(IF_RANGE, header_value(if_range)?);
     }
     for (name, value) in &spec.extra_headers {
+        if name.eq_ignore_ascii_case("user-agent") {
+            continue;
+        }
         let name = HeaderName::from_bytes(name.as_bytes())
             .map_err(|e| Error::Other(format!("bad header name `{name}`: {e}")))?;
         builder = builder.header(name, header_value(value)?);

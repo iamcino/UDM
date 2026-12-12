@@ -286,6 +286,14 @@ impl Http12Client {
             if next.origin() != response.url().origin() {
                 current.extra_headers.clear();
             }
+            // RFC 9110 15.4: 301/302/303 turn a POST into a body-less GET
+            // (as reqwest's own policy does); 307/308 keep method and body.
+            if current.method == Method::POST
+                && matches!(response.status().as_u16(), 301 | 302 | 303)
+            {
+                current.method = Method::GET;
+                current.body = None;
+            }
             current.url = next.to_string();
         }
         Err(Error::InvalidResponse("family redirect limit".into()))
@@ -312,6 +320,9 @@ impl Http12Client {
             let name = HeaderName::from_bytes(name.as_bytes())
                 .map_err(|e| Error::Other(format!("bad header name `{name}`: {e}")))?;
             builder = builder.header(name, value.as_str());
+        }
+        if let Some(body) = &spec.body {
+            builder = builder.body(body.as_ref().clone());
         }
 
         let started = std::time::Instant::now();

@@ -22,6 +22,7 @@ struct Fixture {
     copy: Rc<Cell<u32>>,
     download: Rc<Cell<u32>>,
     dismiss: Rc<Cell<u32>>,
+    browser_return: Rc<Cell<u32>>,
     browse: Rc<Cell<u32>>,
     new_category: Rc<Cell<u32>>,
 }
@@ -46,6 +47,7 @@ fn build() -> Fixture {
         copy: Rc::new(Cell::new(0)),
         download: Rc::new(Cell::new(0)),
         dismiss: Rc::new(Cell::new(0)),
+        browser_return: Rc::new(Cell::new(0)),
         browse: Rc::new(Cell::new(0)),
         new_category: Rc::new(Cell::new(0)),
         ui,
@@ -56,6 +58,8 @@ fn build() -> Fixture {
     f.ui.on_download(move || c.set(c.get() + 1));
     let c = f.dismiss.clone();
     f.ui.on_dismiss(move || c.set(c.get() + 1));
+    let c = f.browser_return.clone();
+    f.ui.on_browser_return(move || c.set(c.get() + 1));
     let c = f.browse.clone();
     f.ui.on_browse(move || c.set(c.get() + 1));
     let c = f.new_category.clone();
@@ -185,7 +189,7 @@ fn enter_inside_filename_when_expired_does_not_download() {
 
 /// Tab walk in zone order: 1 Copy URL, 2 file name, 3 path field,
 /// 4 recents chevron, 5 Browse, 6 category ComboBox, 7 "+",
-/// 8 remember CheckBox, 9 Cancel.
+/// 8 remember CheckBox, 9 browser-return, 10 Cancel.
 #[test]
 fn tab_walk_zone_order_to_cancel() {
     let f = build();
@@ -240,6 +244,12 @@ fn tab_walk_zone_order_to_cancel() {
 
     tab(&f.ui);
     enter(&f.ui);
+    assert_eq!(f.browser_return.get(), 1, "browser-return follows the remember CheckBox");
+    assert_eq!(f.dismiss.get(), 0, "browser-return is not Cancel");
+    assert_eq!(f.download.get(), 0);
+
+    tab(&f.ui);
+    enter(&f.ui);
     assert_eq!(f.dismiss.get(), 1, "Cancel is the first action-bar stop");
     assert_eq!(f.download.get(), 0);
 }
@@ -248,7 +258,7 @@ fn tab_walk_zone_order_to_cancel() {
 fn tab_walk_download_is_final_stop() {
     let f = build();
     focus_body(&f.ui);
-    for _ in 0..10 {
+    for _ in 0..11 {
         tab(&f.ui);
     }
     enter(&f.ui);

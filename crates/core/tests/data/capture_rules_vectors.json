@@ -1,0 +1,492 @@
+{
+ "comment": "Shared capture-rule vectors (A15): run by crates/core/tests/capture_rules.rs and extension/tests/capture-rules.test.js. 'rules' overrides base_rules; base_rules must equal CaptureRules::default() for every listed key.",
+ "base_rules": {
+  "rev": 1,
+  "enabled": true,
+  "exclude_hosts": [],
+  "exclude_urls": [],
+  "exclude_types": [],
+  "include_hosts": [],
+  "min_size": 0,
+  "types": [
+   "zip",
+   "7z",
+   "rar",
+   "tar",
+   "gz",
+   "tgz",
+   "bz2",
+   "xz",
+   "zst",
+   "iso",
+   "img",
+   "dmg",
+   "exe",
+   "msi",
+   "msix",
+   "msixbundle",
+   "appx",
+   "apk",
+   "deb",
+   "rpm",
+   "pkg",
+   "bin",
+   "mp4",
+   "mkv",
+   "avi",
+   "mov",
+   "webm",
+   "m4v",
+   "mp3",
+   "flac",
+   "wav",
+   "m4a",
+   "ogg",
+   "opus",
+   "pdf",
+   "doc",
+   "docx",
+   "xls",
+   "xlsx",
+   "ppt",
+   "pptx",
+   "odt",
+   "ods",
+   "odp",
+   "epub"
+  ],
+  "mimes": [
+   "application/zip",
+   "application/x-zip-compressed",
+   "application/x-7z-compressed",
+   "application/vnd.rar",
+   "application/x-rar-compressed",
+   "application/x-tar",
+   "application/gzip",
+   "application/x-gzip",
+   "application/x-bzip2",
+   "application/x-xz",
+   "application/zstd",
+   "application/x-iso9660-image",
+   "application/x-apple-diskimage",
+   "application/x-msdownload",
+   "application/x-msi",
+   "application/vnd.microsoft.portable-executable",
+   "application/vnd.android.package-archive",
+   "application/vnd.debian.binary-package",
+   "application/x-rpm",
+   "application/octet-stream",
+   "application/pdf",
+   "application/epub+zip",
+   "video/*",
+   "audio/*"
+  ],
+  "all_browser_downloads": true,
+  "send_context": true,
+  "browser_may_start_udm": true,
+  "ws_enabled": true,
+  "user_edited": false
+ },
+ "vectors": [
+  {
+   "name": "off",
+   "rules": {
+    "enabled": false
+   },
+   "offer": {
+    "url": "https://files.example.com/pub/setup",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:off"
+  },
+  {
+   "name": "scheme-ftp",
+   "rules": {},
+   "offer": {
+    "url": "ftp://files.example.com/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:scheme"
+  },
+  {
+   "name": "scheme-garbage",
+   "rules": {},
+   "offer": {
+    "url": "not a url",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:scheme"
+  },
+  {
+   "name": "scheme-data",
+   "rules": {},
+   "offer": {
+    "url": "data:application/zip;base64,AA",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:scheme"
+  },
+  {
+   "name": "A16-excluded-host-exact",
+   "rules": {
+    "exclude_hosts": [
+     "files.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://files.example.com/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-host"
+  },
+  {
+   "name": "excluded-host-wildcard-sub",
+   "rules": {
+    "exclude_hosts": [
+     "*.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://a.b.example.com/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-host"
+  },
+  {
+   "name": "excluded-host-wildcard-apex",
+   "rules": {
+    "exclude_hosts": [
+     "*.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://example.com/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-host"
+  },
+  {
+   "name": "excluded-host-not-suffix-lookalike",
+   "rules": {
+    "exclude_hosts": [
+     "*.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://badexample.com/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "excluded-host-port-userinfo",
+   "rules": {
+    "exclude_hosts": [
+     "files.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://u:p@FILES.Example.com:8443/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-host"
+  },
+  {
+   "name": "excluded-url-substring-case",
+   "rules": {
+    "exclude_urls": [
+     "/private/"
+    ]
+   },
+   "offer": {
+    "url": "https://cdn.example.net/Private/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-url"
+  },
+  {
+   "name": "excluded-type-legacy",
+   "rules": {
+    "exclude_types": [
+     "tar.gz"
+    ]
+   },
+   "offer": {
+    "url": "https://cdn.example.net/a.tar.gz",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-type"
+  },
+  {
+   "name": "excluded-type-dot-prefixed",
+   "rules": {
+    "exclude_types": [
+     ".pdf"
+    ]
+   },
+   "offer": {
+    "url": "https://cdn.example.net/a.PDF",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-type"
+  },
+  {
+   "name": "not-included",
+   "rules": {
+    "include_hosts": [
+     "*.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://other.example.org/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:not-included"
+  },
+  {
+   "name": "included",
+   "rules": {
+    "include_hosts": [
+     "*.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://dl.example.com/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "post-not-replayable",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "POST",
+    "trigger": "download"
+   },
+   "expect": "leave:not-replayable"
+  },
+  {
+   "name": "A21-post-replayable",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "POST",
+    "trigger": "download",
+    "body_replayable": true
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "A22-post-truncated-not-replayable",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "POST",
+    "trigger": "download",
+    "body_truncated": true,
+    "body_replayable": true
+   },
+   "expect": "leave:not-replayable"
+  },
+  {
+   "name": "put-not-replayable",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "PUT",
+    "trigger": "download",
+    "body_replayable": true
+   },
+   "expect": "leave:not-replayable"
+  },
+  {
+   "name": "truncated-not-replayable",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "GET",
+    "trigger": "download",
+    "body_truncated": true
+   },
+   "expect": "leave:not-replayable"
+  },
+  {
+   "name": "A16-too-small",
+   "rules": {
+    "min_size": 4096
+   },
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "GET",
+    "trigger": "download",
+    "content_length": 1000
+   },
+   "expect": "leave:too-small"
+  },
+  {
+   "name": "min-size-unknown-length",
+   "rules": {
+    "min_size": 4096
+   },
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "min-size-zero-disabled",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "GET",
+    "trigger": "download",
+    "content_length": 1
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "A16-mime-match",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/dl?id=7",
+    "method": "GET",
+    "trigger": "navigation",
+    "content_type": "application/x-7z-compressed; charset=binary"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "mime-family-wildcard",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/stream",
+    "method": "GET",
+    "trigger": "navigation",
+    "content_type": "video/mp4"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "A16-attachment",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/get.php?id=1",
+    "method": "GET",
+    "trigger": "navigation",
+    "disposition_filename": "report.txt",
+    "content_type": "text/plain"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "type-from-filename-hint",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/get",
+    "method": "GET",
+    "trigger": "navigation",
+    "filename": "Setup.MSI"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "type-from-url-path-ignores-query",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.iso?x=y.txt",
+    "method": "GET",
+    "trigger": "navigation"
+   },
+   "expect": "take:type"
+  },
+  {
+   "name": "browser-download-catchall",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/readme.txt",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "take:browser-download"
+  },
+  {
+   "name": "browser-download-off",
+   "rules": {
+    "all_browser_downloads": false
+   },
+   "offer": {
+    "url": "https://x.example/readme.txt",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:not-a-download"
+  },
+  {
+   "name": "navigation-html-not-download",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/page",
+    "method": "GET",
+    "trigger": "navigation",
+    "content_type": "text/html"
+   },
+   "expect": "leave:not-a-download"
+  },
+  {
+   "name": "ipv6-host",
+   "rules": {
+    "exclude_hosts": [
+     "::1"
+    ]
+   },
+   "offer": {
+    "url": "http://[::1]:8080/a.zip",
+    "method": "GET",
+    "trigger": "download"
+   },
+   "expect": "leave:excluded-host"
+  },
+  {
+   "name": "empty-method-leaves",
+   "rules": {},
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "",
+    "trigger": "download"
+   },
+   "expect": "leave:method-unknown"
+  },
+  {
+   "name": "custom-types-replace-defaults",
+   "rules": {
+    "types": [
+     "foo"
+    ],
+    "mimes": []
+   },
+   "offer": {
+    "url": "https://x.example/a.zip",
+    "method": "GET",
+    "trigger": "navigation"
+   },
+   "expect": "leave:not-a-download"
+  }
+ ]
+}

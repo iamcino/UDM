@@ -402,6 +402,12 @@ pub struct TaskRecord {
     #[serde(default)]
     pub referer: Option<String>,
 
+    /// Captured browser request context (0.7.0, D4.5), DPAPI-sealed for
+    /// the current user (`dpapi1:<hex>`). Never plaintext. Dropped by the
+    /// store when a completed row is written; absent on older rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_sealed: Option<String>,
+
     /// Browser-integration transaction that created this task (G5). Missing
     /// on every row written before G5, which deserializes as none. The
     /// marker is written in the same durable `put_task` that creates
@@ -478,6 +484,7 @@ impl TaskRecord {
             representation_bound: None,
             logical_url_identity: true,
             referer: None,
+            context_sealed: None,
             integration_tx: None,
             transport: None,
             transport_summary: TransportSummary::Unknown,

@@ -454,6 +454,9 @@ export component AppWindow inherits Window {
     in property <string> set-gecko-members;
     in property <string> set-gecko-notice;
     in property <bool> set-browser-hint-visible: false;
+    in-out property <bool> set-capture-enabled: true;
+    in-out property <bool> set-capture-send-context: true;
+    in-out property <bool> set-capture-auto-start: true;
 
     // notifications
     in-out property <string> toast: "";
@@ -488,6 +491,7 @@ export component AppWindow inherits Window {
     callback drop-target-requested;
     callback batch-requested;
     callback set-browser-toggled(string, bool);
+    callback set-capture-toggled(string, bool);
     callback set-browser-hint-dismissed;
     callback set-firefox-update-clicked;
     callback update-check-clicked;
@@ -931,6 +935,10 @@ export component AppWindow inherits Window {
                             firefox-outdated: root.set-firefox-outdated;
                             guide-open <=> root.set-guide-open;
                             browser-hint-visible: root.set-browser-hint-visible;
+                            capture-enabled <=> root.set-capture-enabled;
+                            capture-send-context <=> root.set-capture-send-context;
+                            capture-auto-start <=> root.set-capture-auto-start;
+                            capture-toggled(which, on) => { root.set-capture-toggled(which, on); }
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }
                             firefox-update-clicked => { root.set-firefox-update-clicked(); }
