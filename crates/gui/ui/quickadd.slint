@@ -265,6 +265,7 @@ export component QuickAddWindow inherits Window {
                                 horizontal-stretch: 1;
                                 min-width: 240px;
                                 height: UdmState.control-height;
+                                accessible-label: I18n.tr("Category");
                                 model: root.category-labels;
                                 current-index <=> root.category-index;
                             }
@@ -386,6 +387,7 @@ export component QuickAddWindow inherits Window {
                                 ComboBox {
                                     horizontal-stretch: 1;
                                     height: 30px;
+                                    accessible-label: I18n.tr("Transport");
                                     model: root.transport-labels;
                                     current-index <=> root.transport-index;
                                 }
