@@ -258,7 +258,10 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     }
 
     let state = include_str!("../ui/state.slint");
-    let kit_theme = include_str!("../vendor/cino-ui/ui/theme.slint");
+    // W4: the kit theme comes from the pinned crates.io package.
+    let kit_theme = std::fs::read_to_string(cino_ui::ui_dir().join("theme.slint"))
+        .expect("cino-ui theme.slint in the pinned package");
+    let kit_theme = kit_theme.as_str();
     let udm_accents = accents(state);
     let kit_accents = accents(kit_theme);
     assert_eq!(udm_accents.len(), 5);

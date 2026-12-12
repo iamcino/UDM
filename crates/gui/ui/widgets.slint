@@ -9,7 +9,7 @@
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "state.slint";
-import { Icon, IconData, ResizeFrame } from "@cino-ui";
+import { Icon, IconData, ResizeFrame, WindowFrame } from "@cino-ui";
 import { WindowChrome } from "frameless.slint";
 
 // Yeager-style frameless chrome overlay: custom painted caption buttons,
@@ -20,6 +20,7 @@ export component ChromeOverlay inherits Rectangle {
     width: 100%;
     height: 100%;
     background: transparent;
+    in property <WindowFrame> frame;
     in property <string> title;
     in property <bool> maximized: false;
     in property <bool> show-maximize: true;
@@ -30,12 +31,14 @@ export component ChromeOverlay inherits Rectangle {
     callback resize(int);
 
     ResizeFrame {
+        frame: root.frame;
         width: 100%;
         height: 100%;
         maximized: root.maximized;
         resize(edge) => { root.resize(edge); }
     }
     WindowChrome {
+        frame: root.frame;
         x: 0px;
         y: 0px;
         width: 100%;

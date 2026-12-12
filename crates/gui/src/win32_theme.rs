@@ -1,13 +1,8 @@
-//! Unit 1 (UI fix cluster): Windows frameless + theme helpers.
+//! Windows theme + native-handle helpers.
 //!
-//! Two halves of the Unit 1 contract that live on the Rust side:
-//!
-//! - [`apply_frameless_surface_dwm`] - the DWM half of binding change
-//!   D2: on a frameless surface's HWND, set the system backdrop type
-//!   to DWMSBT_NONE and the corner preference to DWMWCP_ROUND.
-//!   DWMSBT_NONE alone does not govern corners (finding F-1.2), so
-//!   both attributes are always set together. No SetWindowRgn: corner
-//!   shaping is DWM + per-pixel alpha only (Unit 0 spike verdict).
+//! W4 retired the DWM half of the old Unit 1 contract: corner shaping,
+//! backdrop and shadow are the kit frame's job now (kit_frame.rs,
+//! cino-ui bind_frame/apply_chrome, no DWM shadow per O-1). What stays:
 //!
 //! - [`apps_use_light_theme`] + [`install_theme_refresh`] - the
 //!   win32_theme contract (D8): the OS app theme is read from the
@@ -19,13 +14,6 @@
 //!
 //! All Win32 access is confined to the `imp` module; other platforms
 //! get inert stubs so call sites stay platform-neutral.
-
-/// Backdrop/corner treatment for one frameless surface window.
-/// `hwnd` is the native window handle as an integer (HWND on
-/// Windows). Safe to call on any platform; a no-op off Windows.
-pub fn apply_frameless_surface_dwm(hwnd: isize) {
-    imp::apply_frameless_surface_dwm(hwnd);
-}
 
 /// The OS app theme: `Some(true)` when Windows apps are in light
 /// mode, `Some(false)` in dark mode, `None` when the value cannot be
@@ -50,12 +38,6 @@ pub fn hwnd_of(window: &slint::Window) -> isize {
         }
     });
     hwnd
-}
-
-/// Apply the frameless DWM treatment (Unit 1) to a Slint window.
-/// Call after `show()`, when the native handle exists.
-pub fn apply_to_window(window: &slint::Window) {
-    apply_frameless_surface_dwm(hwnd_of(window));
 }
 
 /// Re-read the OS theme and report it through `on_change` whenever
@@ -89,21 +71,11 @@ pub fn install_theme_refresh(
 
 #[cfg(windows)]
 mod imp {
-    use std::ffi::c_void;
-    use windows_sys::Win32::Foundation::{ERROR_SUCCESS, HWND};
-    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
         REG_DWORD,
     };
-
-    // DWM attribute ids and values (dwmapi.h). windows-sys 0.52 does
-    // not surface the two preference enums as typed constants for
-    // these attributes, so the documented numeric values are used.
-    const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
-    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
-    const DWMSBT_NONE: u32 = 1;
-    const DWMWCP_ROUND: u32 = 2;
 
     const PERSONALIZE_KEY: &str =
         "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -111,29 +83,6 @@ mod imp {
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-
-    pub fn apply_frameless_surface_dwm(hwnd: isize) {
-        if hwnd == 0 {
-            return;
-        }
-        let hwnd: HWND = hwnd;
-        unsafe {
-            let backdrop = DWMSBT_NONE;
-            let _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_SYSTEMBACKDROP_TYPE,
-                &backdrop as *const u32 as *const c_void,
-                std::mem::size_of::<u32>() as u32,
-            );
-            let corner = DWMWCP_ROUND;
-            let _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                &corner as *const u32 as *const c_void,
-                std::mem::size_of::<u32>() as u32,
-            );
-        }
     }
 
     pub fn apps_use_light_theme() -> Option<bool> {
@@ -168,8 +117,6 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    pub fn apply_frameless_surface_dwm(_hwnd: isize) {}
-
     pub fn apps_use_light_theme() -> Option<bool> {
         None
     }
@@ -201,6 +148,52 @@ pub fn dpi_scale(hwnd: isize) -> f32 {
 /// Whether the window is currently maximized (IsZoomed). False off
 /// Windows. Used to keep the Slint surface radius in sync with
 /// OS-driven maximize changes (Win+Up, caption double-click, snap).
+/// Whether the native window carries WS_VISIBLE. A kit-frame style
+/// rewrite (SetWindowLongPtrW + SWP_FRAMECHANGED) racing winit show
+/// can leave the HWND created but not visible while Slint believes
+/// the window is shown (Jayce W4 CP1, bbb36ec).
+pub fn is_window_visible(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        hwnd != 0
+            && unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd as _)
+            } != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        true
+    }
+}
+
+/// Whether the native window is minimized (iconic).
+pub fn is_iconic(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        hwnd != 0
+            && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsIconic(hwnd as _) } != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
+/// Force WS_VISIBLE on an existing HWND without activating it.
+pub fn show_window_no_activate(hwnd: isize) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNA};
+        if hwnd != 0 {
+            let _ = ShowWindow(hwnd as _, SW_SHOWNA);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = hwnd;
+}
+
 pub fn is_zoomed(hwnd: isize) -> bool {
     #[cfg(windows)]
     {

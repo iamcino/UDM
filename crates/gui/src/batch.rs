@@ -78,8 +78,7 @@ pub fn open(g: &Rc<Gui>) {
     let window = g.batch.borrow().window.clone();
     if let Some(window) = window {
         let _ = window.show();
-        crate::win32_theme::apply_to_window(window.window());
-        window.invoke_grab_focus();
+            window.invoke_grab_focus();
     }
     tracing::info!("batch builder opened");
 }
@@ -118,7 +117,7 @@ pub fn refresh(g: &Rc<Gui>) {
 }
 
 fn wire(created: &crate::BatchWindow, g: &Rc<Gui>) {
-    crate::wire_frameless_chrome_ops!(created);
+    crate::wire_frameless_chrome_ops!(*created, g);
     let weak = Rc::downgrade(g);
     created.on_edited(move || {
         if let Some(g) = weak.upgrade() {

@@ -25,14 +25,16 @@ This guide describes the implemented desktop design in 0.5.0.
 
 ## Visual language
 
-The interface uses Slint with the vendored cino-ui components and theme.
+The interface uses Slint with the cino-ui components and theme
+(crates.io pin =0.4.5). Every window runs on the kit native frame:
+rounded region corners, native caption/resize/Snap hit-tests, no DWM shadow.
 Its quiet surfaces, source-list navigation and grouped settings draw from
 the Apple HIG style shared by the project's companion apps, adapted to
 Windows 11. It is not a claim that the app uses native Windows controls
 for every element.
 
 `crates/gui/ui/theme.slint` adapts UDM token names to
-`vendor/cino-ui/ui/theme.slint`. The shared theme owns surfaces, text,
+the kit `ui/theme.slint` in the pinned package. The shared theme owns surfaces, text,
 spacing-related shapes and the **Be Vietnam Pro** font. UDM owns table
 geometry and supplies five accent choices with light-mode contrast
 adjustments: blue, green, orange, pink and purple.

@@ -1697,6 +1697,12 @@ async fn run_segment(
             });
         }
         let response_length = validate_response(&opened, &plan, offset, end)?;
+        // Content-Length framing defines the body end: exact length is
+        // terminal even if the origin holds the socket. Chunked framing
+        // has no such bound until the terminator, so an extra chunk after
+        // the declared range must still surface as an integrity failure;
+        // only EOF or a stall after exact length completes that case (L7).
+        let framed_by_content_length = opened.content_length().is_some();
         confirm_segment_representation(&ctx, &cell, &mut plan, &opened)?;
 
         // Record which transport is actually delivering this task's bytes.
@@ -1755,17 +1761,20 @@ async fn run_segment(
             // awaited to completion, so draining a revoked run leaves no unknown
             // write behind it.
             let mut bypass = false;
-            let chunk = match budgeted.as_mut() {
+            let exact_received = response_length
+                .is_some_and(|len| flushed - done + buffered_bytes as u64 == len);
+            let chunk_result = match budgeted.as_mut() {
                 None => tokio::select! {
                     biased;
                     _ = token.cancelled() => break,
                     chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
                         .map_err(|_| Error::Stall {
                             secs: stall.as_secs(),
-                        })??,
+                        })
+                        .and_then(|r| r.map_err(Error::from)),
                 },
                 Some(payload) => {
-                    let out = payload.next(&mut opened.body, &token, stall).await?;
+                    let out = payload.next(&mut opened.body, &token, stall).await;
                     if payload.revoked {
                         break;
                     }
@@ -1773,6 +1782,18 @@ async fn run_segment(
                     bypass = !ctx.state.budget.is_active();
                     out
                 }
+            };
+            let chunk = match chunk_result {
+                Ok(chunk) => chunk,
+                // Chunked body held open after exactly the declared range:
+                // no extra body arrived within the stall window, so the
+                // declared response is complete (L7). Extra bytes arriving
+                // before the stall still hit the exceeds check below.
+                Err(Error::Stall { .. } | Error::Timeout { .. }) if exact_received => {
+                    network_eof = true;
+                    break;
+                }
+                Err(e) => return Err(e),
             };
             if bypass {
                 budgeted = None;
@@ -1818,10 +1839,18 @@ async fn run_segment(
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
             buffered_bytes += to_write.len();
-            // Update live UI counter immediately so user sees real-time reception speed.
             cell.received
                 .fetch_add(to_write.len() as u64, Ordering::Relaxed);
-
+            // A complete declared response is terminal even if the origin
+            // holds the connection open without a chunked terminator/EOF
+            // (L7: .part reached full length, then stall timeout).
+            if framed_by_content_length
+                && response_length
+                    .is_some_and(|len| flushed - done + buffered_bytes as u64 >= len)
+            {
+                network_eof = true;
+                break;
+            }
             // Periodically flush buffer down to disk so resume milestones advance safely
             // without incurring disk flush overhead on every chunk.
             if buffered_bytes >= max_unflushed_bytes {

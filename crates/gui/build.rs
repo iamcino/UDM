@@ -14,18 +14,13 @@ fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=assets");
     println!("cargo:rerun-if-changed=examples");
-    println!("cargo:rerun-if-changed=vendor/cino-ui");
     println!("cargo:rerun-if-changed=../../packaging/windows");
     println!("cargo:rerun-if-env-changed=UDM_EMBED_RC");
 
     slint_build::compile_with_config(
         "ui/app.slint",
         slint_build::CompilerConfiguration::new()
-            .with_library_paths(std::collections::HashMap::from([(
-                "cino-ui".into(),
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("vendor/cino-ui/ui/index.slint"),
-            )]))
+            .with_library_paths(cino_ui::library_paths())
             .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles)
             .with_style("fluent".into()),
     )

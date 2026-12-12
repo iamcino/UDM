@@ -1,76 +1,36 @@
-//! Unit 1 rigs (field UI defects, Cino order 2026-12-09 16:58).
+//! W4 frame rigs (successor to the Unit 1 rigs).
 //!
-//! - Drag rig (mechanism): the retained-style `WindowChrome` hit-test must
-//!   answer HTCAPTION over the title strip (the OS then moves the window
-//!   for a press-drag there), the menu rect must stay client, and the
-//!   caption buttons must sit in the close/maximize/min order. On the
-//!   0.6.0 tree this rig FAILS: `window_chrome` was never installed or
-//!   wired (zero references from `main.rs`/`state.rs`), and the
-//!   `chrome-active` Slint half did not exist, so this module does not
-//!   compile there.
+//! - Frame-spec rig (mechanism): the main window caption geometry
+//!   handed to the kit `bind_frame` must match the painted strip
+//!   (26px, minimize+maximize+resizable, menu cluster excluded), and
+//!   the dialog spec must match the 32px ChromeOverlay strip. The HT
+//!   hit-test itself is kit code, verified on the real desktop.
 //! - Popup opacity rig (pixel assertion): the popup body region must be
-//!   the opaque kit `Theme.window-bg`, in dark AND in light. On 0.6.0 the
-//!   surface was the hard-coded `#0B0E14`, so the same assertion FAILS
-//!   there and PASSES here.
+//!   the opaque kit `Theme.window-bg`, in dark AND in light.
 use crate::{AppWindow, PopupWindow, TaskRow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-/// Logical caption geometry adopted by `state::ensure_main_chrome`
-/// (app.slint strip-height 26px, button-width 46px, menu entry cluster
-/// 236..540px; client width 900 in this fixture).
-fn adopted_chrome() -> crate::window_chrome::ChromeConfig {
-    crate::window_chrome::ChromeConfig {
-        strip_height: 26,
-        button_width: 46,
-        has_maximize: true,
-        resizable: true,
-        menu_rects: vec![crate::window_chrome::ChromeRect::new(236, 0, 540, 26)],
-    }
-}
-
 #[test]
-fn drag_zone_is_caption_over_the_title_strip() {
-    use crate::window_chrome::{hit_test_with_height, HitZone};
-    let c = adopted_chrome();
-    // A press in the empty title strip (right of the menu cluster,
-    // left of the caption buttons) starts an OS move (HTCAPTION).
-    assert_eq!(
-        hit_test_with_height(&c, 900, 600, 700, 13, false, true),
-        HitZone::Caption
-    );
-    // The menu bar rect painted over the strip keeps its input (client).
-    assert_eq!(
-        hit_test_with_height(&c, 900, 600, 300, 13, false, true),
-        HitZone::Client
-    );
-    // Caption buttons hug the right edge: close, maximize, minimize.
-    assert_eq!(
-        hit_test_with_height(&c, 900, 600, 880, 13, false, true),
-        HitZone::CloseButton
-    );
-    assert_eq!(
-        hit_test_with_height(&c, 900, 600, 830, 13, false, true),
-        HitZone::MaxButton
-    );
-    assert_eq!(
-        hit_test_with_height(&c, 900, 600, 780, 13, false, true),
-        HitZone::MinButton
-    );
-    // Below the strip is client: no accidental drags from the content.
-    assert_eq!(
-        hit_test_with_height(&c, 900, 600, 450, 40, false, true),
-        HitZone::Client
-    );
+fn kit_frame_specs_match_the_painted_strips() {
+    let main = crate::kit_frame::FrameSpec::main_window();
+    assert_eq!(main.caption_height, 26);
+    assert!(main.minimize && main.maximize && main.resizable);
+    assert_eq!(main.exclusions, vec![[236, 0, 540, 26]]);
+    let dialog = crate::kit_frame::FrameSpec::dialog();
+    assert_eq!(dialog.caption_height, 32);
+    assert!(dialog.minimize && dialog.maximize && dialog.resizable);
+    assert!(dialog.exclusions.is_empty());
 }
 
 #[test]
 fn chrome_slint_half_exists_and_starts_inactive() {
     crate::state::test_platform::install();
     let ui = AppWindow::new().unwrap();
-    // The painted strip exists exactly when the native subclass backs
-    // it; render tests and pre-adoption trees never set it.
+    // The painted strip starts inactive in render tests; the kit
+    // frame state starts non-native until bind_frame installs.
     assert!(!ui.get_chrome_active());
     assert!(!ui.get_window_maximized());
+    assert!(!ui.get_frame().native);
 }
 
 /// Render the popup body and return the frame. `dark` drives the kit

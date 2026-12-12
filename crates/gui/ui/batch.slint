@@ -5,7 +5,7 @@
 // locally — nothing here touches the network before Start/Later (GA4).
 // The literal multi-URL Add form is unchanged and never interprets `*`.
 
-import { Theme, Lang } from "@cino-ui";
+import { Theme, Lang, WindowFrame } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
 import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
@@ -39,6 +39,8 @@ export component BatchWindow inherits Window {
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
+    // W4 kit frame state, written by bind_frame's changed callback.
+    in-out property <WindowFrame> frame;
 
     in-out property <string> pattern-text;
     in-out property <string> range-text;
@@ -253,6 +255,7 @@ export component BatchWindow inherits Window {
         }
     }
     ChromeOverlay {
+        frame: root.frame;
         title: root.title;
         maximized: root.window-maximized;
         close => { root.dismiss(); }

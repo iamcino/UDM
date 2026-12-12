@@ -38,12 +38,22 @@ pub fn toggle_maximize(window: &slint::Window) {
     window.set_maximized(!maximized);
 }
 
-/// Wire the four chrome callbacks every frameless dialog exposes. The
-/// close callback stays window-specific because each surface owns a
-/// different close/confirm path.
+/// Wire the four chrome callbacks every frameless dialog exposes and
+/// bind the window to the kit native frame (W4). The close callback
+/// stays window-specific because each surface owns a different
+/// close/confirm path. The binding timer is kept in Gui::frame_timers.
 #[macro_export]
 macro_rules! wire_frameless_chrome_ops {
-    ($window:expr) => {{
+    ($window:expr, $gui:expr) => {{
+        let frame_timer = $crate::kit_frame::bind(
+            &$window,
+            $crate::kit_frame::FrameSpec::dialog(),
+            |window, frame| {
+                window.set_window_maximized(frame.maximized);
+                window.set_frame(frame);
+            },
+        );
+        $gui.frame_timers.borrow_mut().push(frame_timer);
         let weak = $window.as_weak();
         $window.on_chrome_minimize(move || {
             if let Some(window) = weak.upgrade() {

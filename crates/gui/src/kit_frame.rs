@@ -1,0 +1,139 @@
+//! W4: every UDM window runs on the kit-defined window frame
+//! (cino-ui 0.4.2 from crates.io, O-2).
+//!
+//! Caption windows (main + dialogs) bind through
+//! `cino_ui::windows::bind_frame`: WS_OVERLAPPEDWINDOW is retained, a
+//! subclass answers WM_NCHITTEST with real HT codes (HTCAPTION drag,
+//! HTMAXBUTTON Snap Layouts, resize edges/corners), the round-rect
+//! window region cuts the 8 DIP corners, and backdrop/border/blur are
+//! off so no DWM shadow is drawn (O-1). The painted caption strip only
+//! paints; its hover/pressed/maximized/active state arrives through
+//! the generated `WindowFrame` property this module writes.
+//!
+//! Non-caption surfaces (tray popup, drop target) take
+//! `apply_chrome_when_ready`: the same region/backdrop/border
+//! treatment without caption semantics or a style change.
+//!
+//! Off Windows both paths are inert and the painted strip keeps its
+//! callback fallback (`WindowFrame.native == false`).
+
+/// Caption geometry for one window, in logical pixels. Must match the
+/// painted strip in the .slint scene (strip height, 46px buttons).
+pub struct FrameSpec {
+    pub caption_height: i32,
+    pub minimize: bool,
+    pub maximize: bool,
+    pub resizable: bool,
+    /// Interactive rectangles inside the caption strip (menus), as
+    /// `[left, top, right, bottom]` logical pixels.
+    pub exclusions: Vec<[i32; 4]>,
+}
+
+impl FrameSpec {
+    /// Main window: 26px strip over the content pane, menu cluster
+    /// excluded so its entries keep their input (app.slint geometry).
+    pub fn main_window() -> Self {
+        Self {
+            caption_height: 26,
+            minimize: true,
+            maximize: true,
+            resizable: true,
+            exclusions: vec![[236, 0, 540, 26]],
+        }
+    }
+
+    /// Dialog windows: 32px ChromeOverlay strip, no menu exclusions.
+    pub fn dialog() -> Self {
+        Self {
+            caption_height: 32,
+            minimize: true,
+            maximize: true,
+            resizable: true,
+            exclusions: Vec::new(),
+        }
+    }
+}
+
+/// The generated Slint `WindowFrame` value for a spec before/without a
+/// native binding (non-Windows, or the first paint on Windows).
+fn frame_value(spec: &FrameSpec, native: bool, active: bool, maximized: bool, hover: i32, pressed: i32) -> crate::WindowFrame {
+    crate::WindowFrame {
+        native,
+        active,
+        maximized,
+        resizable: spec.resizable,
+        minimize: spec.minimize,
+        maximize: spec.maximize,
+        radius: 8.0,
+        caption_height: spec.caption_height as f32,
+        button_width: 46.0,
+        hover_hit: hover,
+        pressed_hit: pressed,
+    }
+}
+
+/// Bind one caption window to the kit native frame. `apply` writes the
+/// frame state into the component (and any mirrored flags). The
+/// returned timer must be kept alive for the window's lifetime; the
+/// caller stores it with the session (Gui::frame_timers).
+pub fn bind<C>(
+    ui: &C,
+    spec: FrameSpec,
+    mut apply: impl FnMut(&C, crate::WindowFrame) + 'static,
+) -> slint::Timer
+where
+    C: slint::ComponentHandle + 'static,
+{
+    apply(ui, frame_value(&spec, false, true, false, 0, 0));
+    #[cfg(windows)]
+    {
+        let config = cino_ui::windows::FrameConfig {
+            radius: 8,
+            caption_height: spec.caption_height,
+            button_width: 46,
+            minimize: spec.minimize,
+            maximize: spec.maximize,
+            resizable: spec.resizable,
+            exclusions: spec.exclusions.clone(),
+        };
+        cino_ui::windows::bind_frame(ui, config, move |ui, _config, state| {
+            apply(
+                ui,
+                frame_value(
+                    &spec,
+                    state.native,
+                    state.active,
+                    state.maximized,
+                    state.hover_hit,
+                    state.pressed_hit,
+                ),
+            );
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = &spec;
+        slint::Timer::default()
+    }
+}
+
+/// Region/backdrop/border chrome for a non-caption surface (popup,
+/// drop target). Call after `show()`; the kit retries until the HWND
+/// exists. No DWM shadow: backdrop none, border color none, blur off,
+/// corners cut by the kit region.
+pub fn apply_surface_chrome<C>(ui: &C)
+where
+    C: slint::ComponentHandle + 'static,
+{
+    #[cfg(windows)]
+    cino_ui::windows::apply_chrome_when_ready(ui);
+    #[cfg(not(windows))]
+    let _ = ui;
+}
+
+/// Select the winit backend with the round corner preference at HWND
+/// creation. Must run before the first Slint component is created.
+pub fn select_backend() {
+    #[cfg(windows)]
+    cino_ui::windows::select_backend();
+}
