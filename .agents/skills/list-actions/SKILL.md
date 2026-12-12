@@ -9,3 +9,7 @@ missing files. Check aborted and skipped results before requesting list-only rem
 Test cancellation and failure with a disposable fixture and confirm the record remains.
 Use UX-ICON-01 for separate close and trash icons. Check UX-NUM-01 after pruning filtered
 selections, including unknown sizes. Keep Clear selected beside Filter at minimum width.
+
+Flat secondary controls can appear inert when their default fill is transparent.
+Use outlined Settings actions and verify UX-STATE-01 in light and dark frames.
+Only bind UX-ICON-01 assets with an exact pack match approved for the action.

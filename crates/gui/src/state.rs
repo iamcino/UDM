@@ -575,6 +575,23 @@ pub fn setup(
             if task.state != TaskState::Completed {
                 return Err(usagi::Error::Other("Only completed files can be recycled".into()));
             }
+            #[cfg(windows)]
+            {
+                let Some(ui) = g.ui.upgrade() else { return Ok(()) };
+                if !crate::recycle::confirm(
+                    crate::win32_theme::hwnd_of(ui.window()),
+                    &task.final_path,
+                    ui.get_language_index() == 1,
+                ) {
+                    return Ok(());
+                }
+                // The modal prompt pumps messages. Re-check the destination before acting.
+                if !g.engine.task(id).is_some_and(|now| {
+                    now.state == TaskState::Completed && now.final_path == task.final_path
+                }) {
+                    return Err(usagi::Error::Other("Download changed. Check the file and retry.".into()));
+                }
+            }
             crate::recycle::file(std::path::Path::new(&task.final_path))
                 .map_err(|err| usagi::Error::Other(format!("Recycle Bin: {err}. Check the file and retry.")))?;
             g.engine.remove(id, false)
@@ -6564,6 +6581,7 @@ mod a1_render_tests {
     fn settings_list_selection_and_completed_actions_render() {
         use slint::Model;
         let f = fixture();
+        wire_selection_callbacks(&f.ui, &f.g);
         f.select(&f.ids);
         assert_eq!(f.ui.get_selected_count(), f.ids.len() as i32);
         let rows = f.ui.get_tasks();
@@ -6575,7 +6593,16 @@ mod a1_render_tests {
         row.can_remove = true;
         row.state_label = "Completed".into();
         rows.set_row_data(0, row);
+        f.render("070-min-light", MIN);
         let selected = f.render("070-selected", (1440, 800));
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        f.render("070-min-dark", MIN);
+        assert_ne!(selected, f.render("070-selected-dark", (1440, 800)));
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
         assert!(selected.iter().any(|p| p != &selected[0]));
         f.ui.invoke_clear_selection();
         assert_eq!(f.ui.get_selected_count(), 0);
@@ -6904,6 +6931,18 @@ mod a1_render_tests {
         f.ui.invoke_set_capture_toggled("auto-start".into(), true);
         let host = std::fs::read_to_string(&host_path).unwrap();
         assert!(host.contains("\"browser_may_start_udm\":true"), "{host}");
+    }
+
+    #[test]
+    fn settings_action_frames_in_both_themes() {
+        let f = fixture();
+        f.ui.set_view(2);
+        let size = (1120, 2600);
+        let light = f.render("070-settings-light", size);
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        assert_ne!(light, f.render("070-settings-dark", size));
     }
 
     #[test]

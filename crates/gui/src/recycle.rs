@@ -55,6 +55,49 @@ pub fn file(path: &std::path::Path) -> Result<(), String> {
 fn rejects_missing_files_and_directories() {
     let dir = std::env::temp_dir();
     assert!(file(dir.as_path()).is_err());
-    assert!(file(&dir.as_path().join(format!("udm-missing-{}", std::process::id()))).is_err());
+    assert!(file(
+        &dir.as_path()
+            .join(format!("udm-missing-{}", std::process::id()))
+    )
+    .is_err());
     assert!(dir.as_path().is_dir());
+}
+
+#[cfg(windows)]
+pub fn confirm(owner: isize, path: &str, vi: bool) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        MessageBoxW, IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_YESNO,
+    };
+    let question = if vi {
+        "Chuyển tệp này vào Thùng rác?"
+    } else {
+        "Move this file to the Recycle Bin?"
+    };
+    let message: Vec<u16> = format!("{question}\n\n{path}\0").encode_utf16().collect();
+    let title: Vec<u16> = "UDM\0".encode_utf16().collect();
+    unsafe {
+        MessageBoxW(
+            owner,
+            message.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+        ) == IDYES
+    }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "moves one disposable test file into the desktop Recycle Bin"]
+fn recycle_disposable_file() {
+    let path = std::env::temp_dir().join(format!(
+        "udm-recycle-{}-{}.txt",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    drop(std::fs::File::create_new(&path).unwrap());
+    file(&path).unwrap();
+    assert!(!path.try_exists().unwrap());
 }
