@@ -109,7 +109,7 @@ fn a12_pipe_and_dispatch_reply_identically() {
         json!({"v": 1, "op": "prepare", "tx": "t", "intent": {"url": 1}}),
         json!({"v": 2, "op": "hello", "id": 4}),
         json!({"v": 2, "op": "offer", "id": 5, "tx": "t-ok",
-               "request": {"url": "https://h.example/a.zip"}, "extra": [1]}),
+               "request": {"url": "https://h.example/a.zip", "method": "GET"}, "extra": [1]}),
         json!({"v": 2, "op": "release", "id": 6, "tx": "t-ok", "browser_cancelled": true}),
     ];
     for frame in &frames {

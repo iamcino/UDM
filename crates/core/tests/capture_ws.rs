@@ -222,7 +222,7 @@ fn a4_wrong_or_missing_token_closes_4401() {
     // A request instead of pair is refused the same way, unexecuted.
     let mut skipper = Client::open(port, ORIGIN);
     skipper.send(&json!({"v": 2, "op": "offer", "tx": "t-a4",
-                         "request": {"url": "https://x.example/a.zip"}}));
+                         "request": {"url": "https://x.example/a.zip", "method": "GET"}}));
     assert_eq!(skipper.close_code(), Some(CLOSE_UNAUTHORIZED));
     assert!(c.live_offer(CHROME, "t-a4").is_none());
     // Silence: closed within the 2 s pair window (allow scheduling slack).
@@ -390,7 +390,7 @@ fn a12_ws_and_dispatch_reply_identically() {
         json!({"v": 2, "op": "warp", "id": 3}),
         json!({"v": 1, "op": "prepare", "tx": "t", "intent": {"url": 1}}),
         json!({"v": 2, "op": "offer", "id": 5, "tx": "t-ok",
-               "request": {"url": "https://h.example/a.zip"}, "extra": [1]}),
+               "request": {"url": "https://h.example/a.zip", "method": "GET"}, "extra": [1]}),
         json!({"v": 2, "op": "release", "id": 6, "tx": "t-ok", "browser_cancelled": true}),
     ];
     for frame in &frames {
@@ -415,7 +415,7 @@ fn terminal_outcome_is_pushed_as_event() {
     client.send(
         &json!({"v": 2, "op": "offer", "id": 1, "tx": "ev-1",
                 "source": {"trigger": "download"},
-                "request": {"url": "https://x.example/a.zip"}}),
+                "request": {"url": "https://x.example/a.zip", "method": "GET"}}),
     );
     assert_eq!(client.recv_json()["verdict"], "take");
     client.send(&json!({"v": 2, "op": "release", "id": 2, "tx": "ev-1", "browser_cancelled": true}));
@@ -442,7 +442,7 @@ fn a32_offer_verdict_latency_p95() {
         client.send(
             &json!({"v": 2, "op": "offer", "id": i, "tx": format!("lat-{i}"),
                             "source": {"trigger": "download"},
-                            "request": {"url": "https://x.example/a.zip"}}),
+                            "request": {"url": "https://x.example/a.zip", "method": "GET"}}),
         );
         let reply = client.recv_json();
         assert_eq!(reply["id"], i);
@@ -467,7 +467,7 @@ fn offer_rate_limit() {
     for i in 0..60u64 {
         client.send(
             &json!({"v": 2, "op": "offer", "id": i, "tx": format!("rl-{i}"),
-                            "request": {"url": "https://x.example/a.zip"}}),
+                            "request": {"url": "https://x.example/a.zip", "method": "GET"}}),
         );
         if client.recv_json()["detail"] == "rate limited" {
             limited += 1;
