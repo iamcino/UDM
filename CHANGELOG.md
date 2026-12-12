@@ -2,7 +2,7 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
-## 0.7.0 (in development)
+## 0.6.3
 
 - Downloads that need your login now work in UDM: the browser
   extension passes the request's cookies, headers and User-Agent to
@@ -32,9 +32,6 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - A form-POST download is now offered to UDM as a POST even when browser
   capture has to start UDM first; if UDM cannot answer, the browser keeps
   the download instead of losing the file.
-
-## 0.6.3
-
 - Downloads no longer send the referring page address (Referer) to a
   different origin when a download moves to another server, so redirect
   targets and segment servers do not receive a private page URL from
@@ -44,6 +41,16 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
   removed.
 - Browser-integration pipe tests now use isolated pipe names, so parallel
   test runs cannot connect to the wrong UDM pipe on Windows.
+- Window controls work reliably again: minimize, maximize, restore
+  from the system menu, dragging, and resizing from every edge and
+  corner, with the shared cino-ui 0.4.6 window frame.
+- The browser download dialog and the download details window were
+  redesigned: a clearer layout, download categories, and controls
+  that all work.
+- Browser integration registration now heals itself: if the native
+  host registration or manifest is stale or missing, UDM repairs it
+  on start, and every admitted browser extension stays registered
+  across restarts instead of being dropped.
 
 ## 0.6.2
 

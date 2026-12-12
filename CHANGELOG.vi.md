@@ -2,7 +2,7 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
-## 0.7.0 (đang phát triển)
+## 0.6.3
 
 - Lượt tải cần đăng nhập nay tải được trong UDM: tiện ích trình
   duyệt chuyển cookie, header và User-Agent của yêu cầu sang UDM
@@ -34,9 +34,6 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Lượt tải bằng form POST nay được chuyển sang UDM đúng method POST ngay
   cả khi tiện ích phải khởi động UDM trước; nếu UDM không trả lời, trình
   duyệt giữ nguyên lượt tải thay vì làm mất tệp.
-
-## 0.6.3
-
 - Lượt tải không còn gửi địa chỉ trang giới thiệu (Referer) sang một
   origin khác khi việc tải chuyển sang máy chủ khác, nên đích chuyển
   hướng và máy chủ tải từng segment không nhận được URL trang riêng
@@ -47,6 +44,16 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Các bài kiểm tra pipe tích hợp trình duyệt nay dùng tên pipe riêng,
   nên các lần chạy kiểm tra song song không thể kết nối nhầm vào pipe
   UDM trên Windows.
+- Các nút điều khiển cửa sổ nay hoạt động ổn định: thu nhỏ, phóng
+  to, khôi phục từ menu hệ thống, kéo và đổi kích thước từ mọi cạnh
+  và góc, với khung cửa sổ dùng chung cino-ui 0.4.6.
+- Hộp thoại tải từ trình duyệt và cửa sổ chi tiết lượt tải đã được
+  thiết kế lại: bố cục rõ ràng hơn, có danh mục tải, và mọi điều
+  khiển đều hoạt động.
+- Đăng ký tích hợp trình duyệt nay tự sửa: nếu đăng ký native host
+  hoặc manifest đã cũ hay bị thiếu, UDM sửa lại khi khởi động, và mọi
+  tiện ích trình duyệt đã được nhận vẫn giữ đăng ký qua các lần khởi
+  động lại thay vì bị loại bỏ.
 
 ## 0.6.2
 
