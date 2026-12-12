@@ -1882,6 +1882,10 @@ fn poll_expired_notices(g: &Gui) {
         }
     }
     *g.notice_cache.borrow_mut() = found;
+    // U4 capture rules: verdicts consume rows against the coordinator
+    // before the queue is rebuilt. Ask rows pass through untouched, so
+    // the dialog lane is byte-identical when the rules say ask.
+    let all = usagi::capture::apply_verdicts(&coordinator, &g.engine.settings(), &all);
     crate::integration_dialog::note_discovery(g, &all, &failed);
 }
 

@@ -2208,6 +2208,10 @@ fn reload_discovery(g: &Gui) {
             }
         }
     }
+    // U4: the queue is re-read the moment a dialog closes; verdicts
+    // must be applied here too, or an ignore/capture row would be
+    // presented by `open_next` before the next 1 s poll can consume it.
+    let all = usagi::capture::apply_verdicts(&coordinator, &g.engine.settings(), &all);
     note_discovery(g, &all, &failed);
 }
 
@@ -3376,6 +3380,72 @@ mod tests {
         assert_eq!(
             coordinator.query(CALLER, "movie-live").unwrap().status,
             IntegrationStatus::Discarded
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// U2 wiring proof: `reload_discovery` (the path that presents the
+    /// next head the moment a dialog closes) applies capture verdicts
+    /// against the live coordinator before the queue is rebuilt. Only
+    /// the ask-verdict row survives into the dialog lane.
+    #[test]
+    fn capture_verdicts_consume_rows_before_the_queue_is_rebuilt() {
+        crate::state::test_platform::install();
+        crate::state::test_platform::set_event_loop_proxy(true);
+        let (root, engine) = integration_engine("verdicts");
+        let mut s = engine.settings();
+        s.ask_before_capture = false;
+        s.capture_rules = Some(vec![
+            usagi::capture::CaptureRule {
+                id: "ask-zips".into(),
+                action: usagi::capture::CaptureAction::Ask,
+                filename_suffix: Some(".zip".into()),
+                ..Default::default()
+            },
+            usagi::capture::CaptureRule {
+                id: "ignore-exes".into(),
+                action: usagi::capture::CaptureAction::Ignore,
+                filename_suffix: Some(".exe".into()),
+                ..Default::default()
+            },
+        ]);
+        engine.save_settings(s).unwrap();
+        let coordinator = open_journal(&engine, Vec::new());
+        for (tx, url, hint) in [
+            ("tx-mkv", "http://127.0.0.1:1/film.mkv", "film.mkv"),
+            ("tx-zip", "http://127.0.0.1:1/a.zip", "a.zip"),
+            ("tx-exe", "http://127.0.0.1:1/setup.exe", "setup.exe"),
+        ] {
+            coordinator
+                .prepare(CALLER, tx, intent(url, Some(hint), Some(1024)), true)
+                .unwrap();
+        }
+        let g = crate::state::gui_for_test(engine, Some(coordinator.clone()));
+        let _release = ReleaseDialog(&g);
+
+        discover_and_tick(&g);
+
+        let queue_txs: Vec<String> = g
+            .integration_ui
+            .borrow()
+            .queue
+            .iter()
+            .map(|entry| entry.tx.clone())
+            .collect();
+        assert_eq!(queue_txs, ["tx-zip"], "only the ask row reaches the queue");
+        assert_eq!(
+            coordinator.query(CALLER, "tx-mkv").unwrap().status,
+            IntegrationStatus::Committed,
+            "the capture fallback committed with the default decision"
+        );
+        assert_eq!(
+            coordinator.query(CALLER, "tx-exe").unwrap().status,
+            IntegrationStatus::Discarded
+        );
+        assert_eq!(
+            open_tx(&g).as_deref(),
+            Some("tx-zip"),
+            "the ask rule is what the user sees"
         );
         let _ = std::fs::remove_dir_all(root);
     }

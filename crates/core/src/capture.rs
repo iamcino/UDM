@@ -11,7 +11,9 @@
 use crate::category;
 use crate::config::Settings;
 use crate::error::{Error, Result};
-use crate::integration::{IntegrationIntent, UserDecision};
+use crate::integration::{
+    Coordinator, DiscoveryEntry, IntegrationIntent, IntegrationStatus, UserDecision,
+};
 use crate::paths::display;
 use crate::util;
 use serde::{Deserialize, Serialize};
@@ -282,6 +284,69 @@ pub fn intent_filename(intent: &IntegrationIntent) -> Option<String> {
     url::Url::parse(&intent.url)
         .ok()
         .and_then(|parsed| util::filename_from_url(&parsed))
+}
+
+/// The facts a discovery row carries. The filename fact is the hint the
+/// browser sent, never a name UDM derived: a suffix rule must not fire
+/// on a name nobody reported.
+pub fn facts_from_intent<'a>(intent: &'a IntegrationIntent, caller: &'a str) -> CaptureFacts<'a> {
+    CaptureFacts {
+        url: &intent.url,
+        filename: intent
+            .filename_hint
+            .as_deref()
+            .map(str::trim)
+            .filter(|hint| !hint.is_empty()),
+        browser: browser_of_caller(caller),
+    }
+}
+
+/// Apply the verdicts to a discovery pass. `Ignore` discards the row,
+/// `Capture` commits it with the dialog's own default decision, `Ask`
+/// (and anything the core cannot complete — no nameable default, an
+/// unattested row, a conflict, a failed call) passes the row through so
+/// the dialog lane keeps working exactly as before. Expired notice rows
+/// are never verdicted; they belong to the notice lane.
+pub fn apply_verdicts(
+    coordinator: &Coordinator,
+    settings: &Settings,
+    entries: &[DiscoveryEntry],
+) -> Vec<DiscoveryEntry> {
+    let mut kept = Vec::new();
+    for entry in entries {
+        if entry.expired {
+            kept.push(entry.clone());
+            continue;
+        }
+        let Some(intent) = entry.intent.as_ref() else {
+            kept.push(entry.clone());
+            continue;
+        };
+        let verdict = decide(settings, &facts_from_intent(intent, &entry.caller));
+        let take = match verdict.action {
+            CaptureAction::Ask => false,
+            CaptureAction::Ignore => match coordinator.discard(&entry.caller, &entry.tx) {
+                Ok(reply) => matches!(
+                    reply.status,
+                    IntegrationStatus::Discarded | IntegrationStatus::NotFound
+                ),
+                Err(_) => false,
+            },
+            CaptureAction::Capture => match default_decision(settings, intent) {
+                Some(decision) => {
+                    match coordinator.commit(&entry.caller, &entry.tx, true, Some(decision)) {
+                        Ok(reply) => reply.status == IntegrationStatus::Committed,
+                        Err(_) => false,
+                    }
+                }
+                None => false,
+            },
+        };
+        if !take {
+            kept.push(entry.clone());
+        }
+    }
+    kept
 }
 
 /// The decision an auto-capture stands in for: the dialog's own default
