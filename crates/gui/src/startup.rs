@@ -82,10 +82,7 @@ mod imp {
             return Ok(());
         }
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let mut value = format!("\"{}\"", exe.to_string_lossy());
-        if start_minimized {
-            value.push_str(" --minimized");
-        }
+        let value = super::run_entry_value(&exe.to_string_lossy(), start_minimized);
         let key = open(RUN_KEY, KEY_SET_VALUE)
             .ok_or_else(|| "cannot open the Run registry key".to_string())?;
         let name = wide(VALUE_NAME);
@@ -194,6 +191,48 @@ mod imp {
 }
 
 pub use imp::{is_enabled, repoint_exe, sync};
+
+/// U4 tray auto-start planner: the exact HKCU Run value for the
+/// Settings switches. Quoted exe path always; `--minimized` (start
+/// hidden in the tray) only when the start-minimized switch is on.
+/// Pure so the contract is unit-tested off Windows too.
+pub fn run_entry_value(exe_path: &str, start_minimized: bool) -> String {
+    let mut value = format!("\"{exe_path}\"");
+    if start_minimized {
+        value.push_str(" --minimized");
+    }
+    value
+}
+
+/// True when this launch came from the auto-start entry with the
+/// minimized switch composed in. A normal launch shows the window.
+pub fn start_hidden_from_args<'a>(args: impl IntoIterator<Item = &'a str>) -> bool {
+    args.into_iter().any(|a| a == "--minimized")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_entry_quotes_exe_and_minimized_is_opt_in() {
+        assert_eq!(
+            run_entry_value(r"C:\Program Files\UDM\udm.exe", false),
+            r#""C:\Program Files\UDM\udm.exe""#
+        );
+        assert_eq!(
+            run_entry_value(r"C:\UDM\udm.exe", true),
+            r#""C:\UDM\udm.exe" --minimized"#
+        );
+    }
+
+    #[test]
+    fn start_hidden_only_with_minimized_flag() {
+        assert!(start_hidden_from_args(["udm.exe", "--minimized"]));
+        assert!(!start_hidden_from_args(["udm.exe"]));
+        assert!(!start_hidden_from_args(["udm.exe", "--minimized=1"]));
+    }
+}
 
 /// True when the running executable sits under the system Temp folder or
 /// the user's Downloads folder - locations that get cleaned, which would
