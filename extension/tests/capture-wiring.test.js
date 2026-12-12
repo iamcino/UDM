@@ -181,6 +181,8 @@ async function settleStartup(s) {
     for (let i = 0; i < 20 && !s.sent.some((m) => m.v === 2 && m.op === "hello"); i++) await tick();
     await tick();
     assert.strictEqual(s.determining.length, 1);
+    // Observed request context (host permission granted): method known.
+    s.webRequest.onBeforeRequest({ requestId: "take1", url: ITEM.url, method: "GET", tabId: 3, frameId: 0 });
     // onCreated precedes onDeterminingFilename: the v1 flow must stand back.
     s.created[0](ITEM);
     let suggested = 0;
@@ -371,6 +373,7 @@ async function settleStartup(s) {
     const s = chromeScope({ verdict: "take", caps: [] });
     for (let i = 0; i < 20 && !s.sent.some((m) => m.v === 2 && m.op === "hello"); i++) await tick();
     await tick();
+    s.webRequest.onBeforeRequest({ requestId: "a2-v1-get", url: ITEM.url, method: "GET", tabId: 3, frameId: 0 });
     let suggested = 0;
     const ret = s.determining[0](ITEM, () => (suggested += 1));
     assert.strictEqual(ret, undefined, "not held");
@@ -410,6 +413,7 @@ async function settleStartup(s) {
   await test("leg c GET: cold start GET download is offered as GET (unchanged shape)", async () => {
     const s = chromeScope({ verdict: "take", caps: ["offer", "release", "return"], app: { state: "down", startsOnOffer: "v2" } });
     await settleStartup(s);
+    s.webRequest.onBeforeRequest({ requestId: "legc-get", url: ITEM.url, method: "GET", tabId: 3, frameId: 0 });
     s.created[0](ITEM);
     const ret = s.determining[0](ITEM, () => {});
     assert.strictEqual(ret, true);
@@ -452,6 +456,7 @@ async function settleStartup(s) {
   await test("A2 cold: an app started by the offer that is v1-only gets GET via v1, never a POST", async () => {
     const g = chromeScope({ verdict: "take", caps: [], app: { state: "down", startsOnOffer: "v1" } });
     await settleStartup(g);
+    g.webRequest.onBeforeRequest({ requestId: "a2-get", url: ITEM.url, method: "GET", tabId: 3, frameId: 0 });
     g.created[0](ITEM);
     g.determining[0](ITEM, () => {});
     for (let i = 0; i < 60 && !g.sent.some((m) => m.op === "prepare"); i++) await tick();

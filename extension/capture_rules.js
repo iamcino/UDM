@@ -103,7 +103,8 @@ function decide(offer, rules) {
   }
   const include = rules.include_hosts || [];
   if (include.length > 0 && !include.some((r) => hostMatches(host, r))) return leave("not-included");
-  const method = String(offer.method || "").trim() ? String(offer.method).trim().toUpperCase() : "GET";
+  const method = String(offer.method || "").trim().toUpperCase();
+  if (!method) return leave("method-unknown");
   if (offer.body_truncated || (method !== "GET" && !(method === "POST" && offer.body_replayable))) {
     return leave("not-replayable");
   }

@@ -342,11 +342,13 @@ pub fn decide(offer: &OfferView, rules: &CaptureRules) -> Verdict {
     {
         return Verdict::leave("not-included");
     }
-    let method = if offer.method.trim().is_empty() {
-        "GET".to_string()
-    } else {
-        offer.method.trim().to_ascii_uppercase()
-    };
+    // Unknown is not GET: an empty method means the extension never
+    // observed the request (no host permission); taking it would replay
+    // a form POST as GET. Leave it to the browser.
+    if offer.method.trim().is_empty() {
+        return Verdict::leave("method-unknown");
+    }
+    let method = offer.method.trim().to_ascii_uppercase();
     if offer.body_truncated || (method != "GET" && !(method == "POST" && offer.body_replayable)) {
         return Verdict::leave("not-replayable");
     }
