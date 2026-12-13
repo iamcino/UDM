@@ -580,30 +580,24 @@ pub fn setup(
     ui.on_delete_file(move |id| {
         let id = id as u64;
         act(&g, || {
-            let task = g.engine.task(id).ok_or(usagi::Error::NotFound(id))?;
-            if task.state != TaskState::Completed {
-                return Err(usagi::Error::Other("Only completed files can be recycled".into()));
-            }
-            #[cfg(windows)]
-            {
-                let Some(ui) = g.ui.upgrade() else { return Ok(()) };
-                if !crate::recycle::confirm(
-                    crate::win32_theme::hwnd_of(ui.window()),
-                    &task.final_path,
-                    ui.get_language_index() == 1,
-                ) {
-                    return Ok(());
+            recycle_completed(&g.engine, id, |path| {
+                #[cfg(windows)]
+                {
+                    let Some(ui) = g.ui.upgrade() else {
+                        return false;
+                    };
+                    return crate::recycle::confirm(
+                        crate::win32_theme::hwnd_of(ui.window()),
+                        path,
+                        ui.get_language_index() == 1,
+                    );
                 }
-                // The modal prompt pumps messages. Re-check the destination before acting.
-                if !g.engine.task(id).is_some_and(|now| {
-                    now.state == TaskState::Completed && now.final_path == task.final_path
-                }) {
-                    return Err(usagi::Error::Other("Download changed. Check the file and retry.".into()));
+                #[cfg(not(windows))]
+                {
+                    let _ = path;
+                    true
                 }
-            }
-            crate::recycle::file(std::path::Path::new(&task.final_path))
-                .map_err(|err| usagi::Error::Other(format!("Recycle Bin: {err}. Check the file and retry.")))?;
-            g.engine.remove(id, false)
+            })
         });
     });
     let g = gui.clone();
@@ -2491,6 +2485,35 @@ fn restore_columns(g: &Rc<Gui>) {
     persist_ui_prefs(g);
     push_columns_to_ui(&ui, &g.ui_prefs.borrow());
     refresh(g);
+}
+
+fn recycle_completed(
+    engine: &usagi::Engine,
+    id: u64,
+    confirm: impl FnOnce(&str) -> bool,
+) -> usagi::error::Result<()> {
+    let task = engine.task(id).ok_or(usagi::Error::NotFound(id))?;
+    if task.state != TaskState::Completed {
+        return Err(usagi::Error::Other(
+            "Only completed files can be recycled".into(),
+        ));
+    }
+    if !confirm(&task.final_path) {
+        return Ok(());
+    }
+    // The modal prompt pumps messages. Re-check the destination before acting.
+    if !engine
+        .task(id)
+        .is_some_and(|now| now.state == TaskState::Completed && now.final_path == task.final_path)
+    {
+        return Err(usagi::Error::Other(
+            "Download changed. Check the file and retry.".into(),
+        ));
+    }
+    crate::recycle::file(std::path::Path::new(&task.final_path)).map_err(|err| {
+        usagi::Error::Other(format!("Recycle Bin: {err}. Check the file and retry."))
+    })?;
+    engine.remove(id, false)
 }
 
 /// Only fresh completion events may launch a file. Seen ids include restored
@@ -5286,6 +5309,243 @@ pub(crate) fn gui_for_test_with_ui(
         batch: RefCell::new(crate::batch::BatchSession::default()),
         frame_timers: RefCell::new(Vec::new()),
     })
+}
+
+#[cfg(test)]
+mod behavior_support {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::path::PathBuf;
+
+    pub struct TestDir {
+        pub root: PathBuf,
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    pub fn fresh_dir(prefix: &str) -> TestDir {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-{prefix}-{}-{n}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        TestDir { root }
+    }
+
+    pub struct EngineFixture {
+        pub dir: TestDir,
+        pub engine: Arc<Engine>,
+    }
+
+    impl Drop for EngineFixture {
+        fn drop(&mut self) {
+            self.engine.shutdown();
+        }
+    }
+
+    pub fn engine_fixture(prefix: &str) -> EngineFixture {
+        let dir = fresh_dir(prefix);
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .worker_threads(2)
+                .build()
+                .unwrap(),
+        );
+        EngineFixture { dir, engine }
+    }
+
+    struct PayloadServer {
+        port: u16,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for PayloadServer {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn payload_server(payload: &[u8]) -> PayloadServer {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop_rx = stop.clone();
+        let payload = payload.to_vec();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                if head.starts_with("HEAD ") {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        PayloadServer {
+            port,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    pub fn completed_download(engine: &Engine, payload: &[u8]) -> TaskSnapshot {
+        let server = payload_server(payload);
+        let id = engine
+            .add(AddRequest::new(&format!(
+                "http://127.0.0.1:{}/served.bin",
+                server.port
+            )))
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let task = loop {
+            let task = engine.task(id).unwrap();
+            if task.state.is_terminal() {
+                break task;
+            }
+            assert!(Instant::now() < deadline, "download never finished");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(task.state, TaskState::Completed);
+        assert_eq!(std::fs::read(&task.final_path).unwrap(), payload);
+        engine.save_settings(engine.settings()).unwrap();
+        task
+    }
+
+    pub fn settle_engine(engine: &Engine) {
+        engine.save_settings(engine.settings()).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod recycle_completed_tests {
+    use super::behavior_support::{completed_download, engine_fixture, settle_engine};
+    use super::*;
+
+    #[test]
+    fn non_completed_task_never_confirms_and_keeps_record() {
+        let f = engine_fixture("recycle-noncompleted");
+        let id = f
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/paused.bin").start_paused(true))
+            .unwrap();
+        let mut confirm_calls = Vec::new();
+        let err = recycle_completed(&f.engine, id, |_| {
+            confirm_calls.push(());
+            true
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("Only completed"));
+        assert!(confirm_calls.is_empty());
+        settle_engine(&f.engine);
+        assert!(f.engine.task(id).is_some());
+    }
+
+    #[test]
+    fn cancelled_confirmation_keeps_file_and_record() {
+        let f = engine_fixture("recycle-cancelled");
+        let payload = b"cancelled recycle confirmation".repeat(64);
+        let task = completed_download(&f.engine, &payload);
+        let mut confirm_paths = Vec::new();
+        recycle_completed(&f.engine, task.id, |path| {
+            confirm_paths.push(path.to_owned());
+            false
+        })
+        .unwrap();
+        assert_eq!(confirm_paths, vec![task.final_path.clone()]);
+        assert!(std::path::Path::new(&task.final_path).is_file());
+        settle_engine(&f.engine);
+        assert!(f.engine.task(task.id).is_some());
+    }
+
+    #[test]
+    fn missing_file_reports_recycle_error_and_keeps_record() {
+        let f = engine_fixture("recycle-missing");
+        let payload = b"missing before recycle".repeat(64);
+        let task = completed_download(&f.engine, &payload);
+        std::fs::remove_file(&task.final_path).unwrap();
+        let err = recycle_completed(&f.engine, task.id, |_| true).unwrap_err();
+        assert!(err.to_string().contains("Recycle Bin"));
+        settle_engine(&f.engine);
+        assert!(f.engine.task(task.id).is_some());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "moves one disposable file into the desktop Recycle Bin"]
+    fn confirmed_recycle_removes_file_then_record() {
+        let f = engine_fixture("recycle-confirmed");
+        let payload = b"confirmed recycle".repeat(64);
+        let task = completed_download(&f.engine, &payload);
+        let path = std::path::PathBuf::from(&task.final_path);
+        assert!(path.starts_with(&f.dir.root));
+        recycle_completed(&f.engine, task.id, |_| true).unwrap();
+        settle_engine(&f.engine);
+        assert!(!path.try_exists().unwrap());
+        assert!(f.engine.task(task.id).is_none());
+    }
 }
 
 #[cfg(test)]
