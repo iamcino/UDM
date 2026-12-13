@@ -899,6 +899,14 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
             crate::win32_theme::show_window_no_activate(hwnd);
             ui.window().set_minimized(false);
         }
+        // L4 rescue: intended visible but parked at the iconic
+        // sentinel rect (tray Show after minimise-to-tray hide,
+        // HWND no longer iconic so SW_RESTORE was a no-op).
+        if intended && crate::win32_theme::at_iconic_rect(hwnd) {
+            tracing::warn!(hwnd, "main window at iconic rect while intended visible; restoring placement");
+            crate::win32_theme::restore_window(hwnd);
+            ui.window().set_minimized(false);
+        }
     }
     sync_maximized(g);
 }
