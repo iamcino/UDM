@@ -1208,7 +1208,13 @@ fn apply_window_ops(ui: &AppWindow, ops: &[WindowOp]) {
             WindowOp::Hide => {
                 let _ = ui.window().hide();
             }
-            WindowOp::Restore => ui.window().set_minimized(false),
+            WindowOp::Restore => {
+                // Native restore first: set_minimized(false) alone
+                // leaves a hidden-while-iconic window at the iconic
+                // rect (-32000) after tray Show (rig L4 FAIL).
+                crate::win32_theme::restore_window(crate::win32_theme::hwnd_of(ui.window()));
+                ui.window().set_minimized(false);
+            }
         }
     }
 }
@@ -1341,6 +1347,11 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
             // exists only after show. Install (or refresh) here so the
             // caption drag zone is live on every show path.
             ensure_main_chrome(g);
+            // Native SW_RESTORE before syncing Slint state: after a
+            // minimise-to-tray hide the HWND is still iconic and
+            // set_minimized(false) alone leaves it at (-32000,-32000)
+            // (Sona rig L4 FAIL 0/3, 2026-12-13).
+            crate::win32_theme::restore_window(crate::win32_theme::hwnd_of(ui.window()));
             ui.window().set_minimized(next.minimized);
             focus_native_window(ui.window());
             resolve_auto_theme(&ui, &g.engine.settings());
@@ -9765,6 +9776,16 @@ mod tray_cycle_tests {
         fn shown(&self) -> bool {
             self.visible && !self.minimized
         }
+    }
+
+    #[test]
+    fn show_ops_restore_after_show() {
+        // L4 regression pin: the show sequence must restore (native
+        // SW_RESTORE in apply_window_ops) after showing, never show
+        // alone - a hidden-while-iconic window shown without restore
+        // stays at the iconic rect (-32000,-32000).
+        assert_eq!(SHOW_FROM_TRAY_OPS, [WindowOp::Show, WindowOp::Restore]);
+        assert_eq!(MINIMIZE_TO_TRAY_OPS, [WindowOp::Hide]);
     }
 
     #[test]

@@ -181,6 +181,25 @@ pub fn is_iconic(hwnd: isize) -> bool {
     }
 }
 
+/// Restore a minimized (iconic) HWND to its pre-minimize rect and
+/// show it. Slint/winit set_minimized(false) does not clear the
+/// native iconic state of a window that was hidden while minimized
+/// (minimise-to-tray conversion hides only), leaving the window at
+/// the iconic rect (-32000,-32000) after tray Show (Sona rig L4,
+/// 2026-12-13). SW_RESTORE is the native operation that both
+/// un-minimises and returns the window on-screen.
+pub fn restore_window(hwnd: isize) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_RESTORE};
+        if hwnd != 0 {
+            let _ = ShowWindow(hwnd as _, SW_RESTORE);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = hwnd;
+}
+
 /// Force WS_VISIBLE on an existing HWND without activating it.
 pub fn show_window_no_activate(hwnd: isize) {
     #[cfg(windows)]
