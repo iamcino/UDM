@@ -5549,6 +5549,120 @@ mod recycle_completed_tests {
 }
 
 #[cfg(test)]
+mod selection_totals_tests {
+    use super::behavior_support::{completed_download, engine_fixture, settle_engine, EngineFixture};
+    use super::*;
+
+    struct GuiFixture {
+        engine: EngineFixture,
+        g: Rc<Gui>,
+        ui: AppWindow,
+    }
+
+    impl Drop for GuiFixture {
+        fn drop(&mut self) {
+            let _ = self.ui.hide();
+            self.engine.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> GuiFixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        ui.set_view(0);
+        let engine = engine_fixture("selection-totals");
+        let g = gui_for_test_with_ui(engine.engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        wire_selection_callbacks(&ui, &g);
+        refresh_ui(&g);
+        GuiFixture { engine, g, ui }
+    }
+
+    #[test]
+    fn refresh_publishes_selection_totals_and_prunes_hidden_rows() {
+        let f = fixture();
+        let alpha = f
+            .engine
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/alpha.bin").start_paused(true))
+            .unwrap();
+        let beta = f
+            .engine
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/beta.bin").start_paused(true))
+            .unwrap();
+        settle_engine(&f.engine.engine);
+        refresh_ui(&f.g);
+        assert_eq!(f.engine.engine.task(alpha).unwrap().total_size, None);
+        assert_eq!(f.engine.engine.task(beta).unwrap().total_size, None);
+
+        f.ui.invoke_toggle_selection(alpha.to_string().into());
+        f.ui.invoke_toggle_selection(beta.to_string().into());
+        assert_eq!(f.ui.get_selected_count(), 2);
+        assert_eq!(f.ui.get_selected_unknown(), 2);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(0.0)
+        );
+
+        f.ui.invoke_clear_selection();
+        let payload = vec![0x42u8; 4097];
+        let completed = completed_download(&f.engine.engine, &payload);
+        assert_eq!(completed.total_size, Some(payload.len() as u64));
+        f.ui.invoke_toggle_selection(completed.id.to_string().into());
+        assert_eq!(f.ui.get_selected_unknown(), 0);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(payload.len() as f64)
+        );
+
+        f.ui.invoke_toggle_selection(alpha.to_string().into());
+        f.ui.invoke_toggle_selection(beta.to_string().into());
+        assert_eq!(f.ui.get_selected_count(), 3);
+        assert_eq!(f.ui.get_selected_unknown(), 2);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(payload.len() as f64)
+        );
+
+        // refresh really prunes the selection itself to visible rows; the hidden
+        // completed row and beta neither count here nor rejoin when the filter clears.
+        f.ui.set_filter("alpha".into());
+        refresh_ui(&f.g);
+        assert_eq!(f.ui.get_selected_count(), 1);
+        assert_eq!(f.ui.get_selected_unknown(), 1);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(0.0)
+        );
+        assert_eq!(f.g.selection.borrow().selected, BTreeSet::from([alpha]));
+        f.ui.set_filter("".into());
+        refresh_ui(&f.g);
+        assert_eq!(f.ui.get_selected_count(), 1);
+        assert_eq!(f.ui.get_selected_unknown(), 1);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(0.0)
+        );
+    }
+}
+
+#[cfg(test)]
 mod show_guard_tests {
     use super::show_guard_needed;
 
