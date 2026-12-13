@@ -94,7 +94,15 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
         cell.record.write().started_at = Some(util::now_millis());
     }
     cell.record.write().transport_summary = crate::store::records::TransportSummary::Unknown;
-    let post_no_retry = post_context(&cell).is_some();
+    // Capture-store POST is single-shot too: an automatic retry must
+    // never resend it. A load error also refuses retry; execute()
+    // surfaces the error fail-closed instead of replaying bare.
+    let post_no_retry = post_context(&cell).is_some()
+        || match ctx.state.capture.get(cell.id) {
+            Ok(Some(capture)) => capture.post_body.is_some(),
+            Ok(None) => false,
+            Err(_) => true,
+        };
     cell.uses_family_paths.store(false, Ordering::Release);
     cell.lanes.start_run(ctx.generation);
     // B3: register the run generation once per run so a policy enabled mid-run
@@ -299,26 +307,78 @@ async fn wait_out_cooldown(
     }
 }
 
-fn task_headers(cell: &TaskCell) -> Vec<(String, String)> {
-    let record = cell.record.read();
-    let mut headers: Vec<(String, String)> = record
+/// The DPAPI-sealed capture context for this task (U2), loaded per use
+/// and never cached in plaintext on the cell. A present-but-unreadable
+/// context is an error, not an excuse to replay without it: the task
+/// was admitted on the promise that this context would be sent.
+fn capture_context(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+) -> Result<Option<crate::capture::CaptureContext>> {
+    ctx.state.capture.get(cell.id)
+}
+
+/// True when the capture context supplies this header itself, so the
+/// older D5 context must not also send its copy (one Cookie, one UA).
+fn capture_supplies(capture: &crate::capture::CaptureContext, name: &str) -> bool {
+    (name.eq_ignore_ascii_case("cookie") && capture.cookie.is_some())
+        || (name.eq_ignore_ascii_case("user-agent") && capture.user_agent.is_some())
+        || capture
+            .headers
+            .iter()
+            .any(|(n, _)| n.eq_ignore_ascii_case(name))
+}
+
+fn d5_context(cell: &TaskCell) -> Option<crate::request_context::RequestContext> {
+    cell.record
+        .read()
+        .context_sealed
+        .as_deref()
+        .and_then(crate::request_context::RequestContext::unseal)
+}
+
+/// Headers for a probe: Referer, the D5 context, and the capture-store
+/// context (cookie/headers/UA), capture winning any name it supplies.
+fn task_headers(ctx: &RunCtx, cell: &TaskCell) -> Result<Vec<(String, String)>> {
+    let capture = capture_context(ctx, cell)?;
+    let mut headers: Vec<(String, String)> = cell
+        .record
+        .read()
         .referer
         .as_ref()
         .map(|referer| vec![("Referer".to_string(), referer.clone())])
         .unwrap_or_default();
-    // Captured browser context (0.7.0): unsealed per use, never cached in
-    // plaintext on the cell.
-    if let Some(context) = record
-        .context_sealed
-        .as_deref()
-        .and_then(crate::request_context::RequestContext::unseal)
-    {
-        headers.extend(context.header_list());
+    if let Some(context) = d5_context(cell) {
+        headers.extend(
+            context
+                .header_list()
+                .into_iter()
+                .filter(|(name, _)| capture.as_ref().is_none_or(|c| !capture_supplies(c, name))),
+        );
     }
-    headers
+    if let Some(capture) = &capture {
+        if let Some(cookie) = &capture.cookie {
+            headers.push(("Cookie".to_string(), cookie.clone()));
+        }
+        headers.extend(capture.headers.iter().cloned());
+        if let Some(ua) = &capture.user_agent {
+            headers.push(("User-Agent".to_string(), ua.clone()));
+        }
+    }
+    Ok(headers)
 }
 
-fn spec_with_task_headers(mut spec: RequestSpec, cell: &TaskCell) -> RequestSpec {
+/// Apply every captured context to a transfer/segment spec. The capture
+/// context goes through `apply_headers`, so its UA rides
+/// `user_agent_override` (never a second User-Agent header) and its
+/// cookie/headers ride `extra_headers`, which the transports clear on
+/// a cross-origin redirect.
+fn spec_with_task_headers(
+    ctx: &RunCtx,
+    mut spec: RequestSpec,
+    cell: &TaskCell,
+) -> Result<RequestSpec> {
+    let capture = capture_context(ctx, cell)?;
     let same_origin = {
         let record = cell.record.read();
         match (Url::parse(&record.url), Url::parse(&spec.url)) {
@@ -326,13 +386,55 @@ fn spec_with_task_headers(mut spec: RequestSpec, cell: &TaskCell) -> RequestSpec
             _ => false,
         }
     };
-    for (name, value) in task_headers(cell) {
+    let mut headers: Vec<(String, String)> = cell
+        .record
+        .read()
+        .referer
+        .as_ref()
+        .map(|referer| vec![("Referer".to_string(), referer.clone())])
+        .unwrap_or_default();
+    if let Some(context) = d5_context(cell) {
+        headers.extend(
+            context
+                .header_list()
+                .into_iter()
+                .filter(|(name, _)| capture.as_ref().is_none_or(|c| !capture_supplies(c, name))),
+        );
+    }
+    for (name, value) in headers {
         if name.eq_ignore_ascii_case("referer") && !same_origin {
+            continue;
+        }
+        if name.eq_ignore_ascii_case("content-type")
+            && spec
+                .extra_headers
+                .iter()
+                .any(|(n, _)| n.eq_ignore_ascii_case("content-type"))
+        {
             continue;
         }
         spec = spec.with_header(&name, &value);
     }
-    spec
+    if let Some(mut capture) = capture {
+        // RequestSpec::post already carries the replay Content-Type; a
+        // captured copy of the same header must not duplicate it.
+        if spec
+            .extra_headers
+            .iter()
+            .any(|(n, _)| n.eq_ignore_ascii_case("content-type"))
+        {
+            capture
+                .headers
+                .retain(|(n, _)| !n.eq_ignore_ascii_case("content-type"));
+        }
+        if !same_origin {
+            capture
+                .headers
+                .retain(|(n, _)| !n.eq_ignore_ascii_case("referer"));
+        }
+        capture.apply_headers(&mut spec);
+    }
+    Ok(spec)
 }
 
 /// The captured POST body for this task, if this is an A21 replay.
@@ -363,7 +465,10 @@ async fn acquire_probe(
     pref: TransportPref,
     is_integration: bool,
 ) -> Result<ProbeInfo> {
-    if is_integration {
+    // A capture-store context must ride the probe itself; a cached or
+    // recorded probe taken without it cannot stand in for this task.
+    let has_capture = capture_context(ctx, cell)?.is_some();
+    if is_integration && !has_capture {
         if let Some(probe) = cell.recorded_probe.read().clone() {
             return Ok(probe);
         }
@@ -381,7 +486,7 @@ async fn acquire_probe(
     let probe = ctx
         .state
         .net
-        .probe_with_headers(request_url, pref, &task_headers(cell))
+        .probe_with_headers(request_url, pref, &task_headers(ctx, cell)?)
         .await?;
     if is_integration && (200..300).contains(&probe.status) {
         *cell.recorded_probe.write() = Some(probe.clone());
@@ -454,8 +559,13 @@ async fn execute(
         return Ok(Outcome::Stopped);
     }
 
-    let post = post_context(cell);
-    if post.is_some()
+    // Capture-store POST (U3) wins over the D5 body when both exist:
+    // it is the single-shot plan, taken exactly once here. The D5 body
+    // is the fallback for tasks admitted through the older context.
+    let capture = capture_context(ctx, cell)?;
+    let d5_post = post_context(cell);
+    let has_post = capture.as_ref().is_some_and(|c| c.post_body.is_some()) || d5_post.is_some();
+    if has_post
         && (previous.part_exists
             || segments_flushed(cell)
             || cell.record.read().representation_bound.is_some())
@@ -465,18 +575,26 @@ async fn execute(
         // retries are refused in `run` before this point.
         reset_progress(ctx, cell, false).await?;
     }
+    // (body, content_type, from_capture_store)
+    let post: Option<(Vec<u8>, Option<String>, bool)> =
+        match capture.as_ref().and_then(|c| c.post_replay()) {
+            Some(mut replay) => replay.take().map(|(body, ct)| (body, ct, true)),
+            None => d5_post.map(|post| (post.bytes(), post.content_type.clone(), false)),
+        };
 
-    let (probe, post_opened) = if let Some(post) = post {
-        let mut spec = spec_with_task_headers(
-            RequestSpec::get(&request_url).post_with_body(post.bytes()),
-            cell,
-        );
+    let (probe, post_opened) = if let Some((body, content_type, from_capture)) = post {
+        let base = if from_capture {
+            RequestSpec::post(&request_url, body, content_type.clone())
+        } else {
+            RequestSpec::get(&request_url).post_with_body(body)
+        };
+        let mut spec = spec_with_task_headers(ctx, base, cell)?;
         if !spec
             .extra_headers
             .iter()
             .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
         {
-            if let Some(content_type) = post.content_type.as_deref() {
+            if let Some(content_type) = content_type.as_deref() {
                 spec = spec.with_header("Content-Type", content_type);
             }
         }
@@ -1081,7 +1199,7 @@ async fn transfer(
             // bound and actual peers are checked before any writer is granted.
             let mut admitted = true;
             for route in &paths.0 {
-                let spec = spec_with_task_headers(RequestSpec::get(&plan.request_url), cell)
+                let spec = spec_with_task_headers(ctx, RequestSpec::get(&plan.request_url), cell)?
                     .with_range(0, Some(0))
                     .with_if_range(plan.if_range.clone())
                     .with_family_route(Some(route.clone()));
@@ -1916,7 +2034,7 @@ async fn run_segment(
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
             let initial_budget = applicable_budget(&ctx, &cell);
-            let spec = spec_with_task_headers(RequestSpec::get(&plan.request_url), &cell)
+            let spec = spec_with_task_headers(&ctx, RequestSpec::get(&plan.request_url), &cell)?
                 .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
                 .with_if_range(plan.if_range.clone())
                 .with_family_route(plan.route.clone());

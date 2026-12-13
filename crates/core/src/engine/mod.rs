@@ -260,6 +260,11 @@ impl AddRequest {
         self.context = Some(context);
         self
     }
+
+    pub fn capture(mut self, capture: crate::capture::CaptureContext) -> Self {
+        self.capture = Some(capture);
+        self
+    }
 }
 
 /// Commands understood by the supervisor task.

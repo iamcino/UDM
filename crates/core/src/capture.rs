@@ -159,10 +159,20 @@ fn check_header_value(name: &str, value: &str) -> Result<()> {
 /// failed opening request is never auto-retried with the body, the task
 /// fails and only an explicit user retry (a fresh capture load) may
 /// replay it.
-#[derive(Debug)]
 pub struct SingleShotPost {
     body: Option<Vec<u8>>,
     content_type: Option<String>,
+}
+
+impl std::fmt::Debug for SingleShotPost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Redacted like CaptureContext: the body is credential material
+        // and must never reach logs or snapshots. Presence/size only.
+        f.debug_struct("SingleShotPost")
+            .field("body_bytes", &self.body.as_ref().map(Vec::len))
+            .field("content_type", &self.content_type.is_some())
+            .finish()
+    }
 }
 
 impl SingleShotPost {
@@ -534,6 +544,13 @@ mod tests {
         let text = format!("{:?}", ctx());
         assert!(!text.contains("abc123"));
         assert!(!text.contains("a=1"));
+        let replay = ctx().post_replay().unwrap();
+        let text = format!("{replay:?}");
+        assert!(
+            !text.contains("a=1"),
+            "SingleShotPost Debug leaks body: {text}"
+        );
+        assert!(text.contains("body_bytes"));
     }
 
     #[cfg(not(windows))]
