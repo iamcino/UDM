@@ -19,7 +19,8 @@ component OpenUdmButton inherits Rectangle {
     in property <string> description;
     in property <bool> is-enabled: true;
     callback clicked;
-    width: UdmState.control-height;
+    // Section 2: logo plus visible "Open UDM" text, not logo-only.
+    width: 104px;
     height: UdmState.control-height;
     border-radius: Theme.r-control;
     background: !root.is-enabled ? transparent
@@ -29,12 +30,23 @@ component OpenUdmButton inherits Rectangle {
     accessible-label: root.description;
     accessible-enabled: root.is-enabled;
     accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
-    Image {
-        width: 20px; height: 20px;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        source: @image-url("../assets/icon.png");
-        image-fit: contain;
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 20px; height: 20px;
+                source: @image-url("../assets/icon.png");
+                image-fit: contain;
+            }
+        }
+        Text {
+            text: root.description;
+            color: Theme.label2;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
     }
     hit := TouchArea {
         enabled: root.is-enabled;
@@ -43,7 +55,7 @@ component OpenUdmButton inherits Rectangle {
     Tooltip { text: @markdown("\{root.description}"); }
 }
 
-// DLG1 Unit 4 composed row: 110px label + elided value (min-width 240px,
+// DLG1 Unit 4 composed row: 84px label (section 2 narrowed) + elided value (min-width 240px,
 // full text in Tooltip) + icon-only copy button with its own Tooltip.
 component ComposedRow inherits HorizontalLayout {
     in property <string> key;
@@ -54,7 +66,7 @@ component ComposedRow inherits HorizontalLayout {
     spacing: 8px;
     height: UdmState.control-height;
     Text {
-        width: 110px;
+        width: 84px;
         height: 100%;
         vertical-alignment: center;
         text: root.key;
@@ -75,6 +87,8 @@ component ComposedRow inherits HorizontalLayout {
     }
     ActionButton {
         icon-only: true;
+        compact: true;
+        icon-size: 18px;
         icon: root.copy-icon;
         label: root.copy-description;
         description: root.copy-description;

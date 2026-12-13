@@ -101,6 +101,9 @@ export component ActionButton inherits Rectangle {
     // Icon-bearing buttons keep their label by default; compact toolbar-style
     // callers can opt into a square icon-only control.
     in property <bool> icon-only: false;
+    // Section 2: compact icon-only callers enlarge the glyph (18px)
+    // while the button slot shrinks to compact-height.
+    in property <length> icon-size: 14px;
     // `shown` hides the button *and* collapses its layout slot (Slint keeps
     // space for `visible: false` children, which would scatter row actions).
     in property <bool> shown: true;
@@ -128,10 +131,10 @@ export component ActionButton inherits Rectangle {
         spacing: root.icon-only ? 0px : 6px;
         alignment: center;
         if root.icon.uses-asset: VerticalLayout {
-            width: 14px;
+            width: root.icon-size;
             alignment: center;
             Icon {
-                width: 14px; height: 14px; icon: root.icon; color: root.primary ? white : root.tint;
+                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.primary ? white : root.tint;
             }
         }
         label-text := Text {

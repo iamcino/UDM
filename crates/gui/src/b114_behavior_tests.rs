@@ -246,7 +246,8 @@ fn remember_opens_unchecked_and_survives_category_switch() {
 fn browser_return_activation_is_distinct_from_dismiss_and_download() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 9);
+    // Section 2 footer order: Cancel (9) - Via browser (10) - Download (11).
+    tab_to(&f.ui, 10);
     space(&f.ui);
     assert_eq!(f.browser_return.get(), 1, "the browser-return button must fire browser-return");
     assert_eq!(f.dismiss.get(), 0, "browser-return is not Discard");
@@ -257,7 +258,7 @@ fn browser_return_activation_is_distinct_from_dismiss_and_download() {
 fn cancel_button_activation_dismisses() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 10);
+    tab_to(&f.ui, 9);
     space(&f.ui);
     assert_eq!(f.dismiss.get(), 1, "the Cancel button must fire dismiss");
     assert_eq!(f.download.get(), 0);
