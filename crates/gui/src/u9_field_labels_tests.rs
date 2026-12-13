@@ -5,8 +5,8 @@
 fn input_blocks(src: &str) -> Vec<String> {
     let mut blocks = Vec::new();
     let mut offset = 0usize;
-    for line in src.lines() {
-        let trimmed = line.trim_start();
+    for line in src.split_inclusive('\n') {
+        let trimmed = line.trim_start().trim_end_matches(['\r', '\n']);
         let opens = (trimmed.ends_with("TextField {") || trimmed.contains(":= TextField {")
             || trimmed.ends_with("TextEdit {") || trimmed.contains(":= TextEdit {"))
             && !trimmed.starts_with("import");
@@ -29,7 +29,7 @@ fn input_blocks(src: &str) -> Vec<String> {
             }
             blocks.push(src[start..end].to_string());
         }
-        offset += line.len() + 1;
+        offset += line.len();
     }
     blocks
 }
@@ -38,6 +38,21 @@ fn label_of(block: &str) -> Option<String> {
     block.lines().find_map(|l| {
         let t = l.trim();
         t.strip_prefix("accessible-label:").map(|v| v.trim().trim_end_matches(';').to_string())
+    })
+}
+
+fn visible_key(src: &str, key: &str) -> bool {
+    let needle = format!("I18n.tr(\"{key}\")");
+    src.lines().any(|l| {
+        let t = l.trim();
+        if t.starts_with("accessible-") || t.starts_with("field-label:") {
+            return false;
+        }
+        t.starts_with(&format!("label: {needle}"))
+            || t.starts_with(&format!("text: {needle}"))
+            || t.starts_with(&format!("placeholder: {needle}"))
+            || l.contains(&format!("{{ label: {needle}"))
+            || l.contains(&format!("{{ text: {needle}"))
     })
 }
 
@@ -122,6 +137,14 @@ fn u9_addview_text_inputs_named_by_visible_label() {
 }
 
 #[test]
+fn u9_input_blocks_crlf_stable() {
+    let crlf = QUICKADD.replace('\n', "\r\n");
+    let lf_labels: Vec<_> = input_blocks(QUICKADD).iter().map(|b| label_of(b)).collect();
+    let crlf_labels: Vec<_> = input_blocks(&crlf).iter().map(|b| label_of(b)).collect();
+    assert_eq!(lf_labels, crlf_labels, "input_blocks drift on CRLF source");
+}
+
+#[test]
 fn u9_no_generic_text_field_label() {
     for (file, src) in [
         ("quickadd.slint", QUICKADD),
@@ -154,12 +177,8 @@ fn u9_no_generic_text_field_label() {
         ),
     ] {
         for key in keys {
-            let needle = format!("I18n.tr(\"{key}\")");
-            let visible = format!("label: {needle}");
-            let text = format!("text: {needle}");
-            let ph = format!("placeholder: {needle}");
             assert!(
-                src.contains(&visible) || src.contains(&text) || src.contains(&ph),
+                visible_key(src, key),
                 "{file}: key \"{key}\" not visible as label/text/placeholder"
             );
         }
