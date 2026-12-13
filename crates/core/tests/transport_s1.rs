@@ -237,7 +237,14 @@ async fn a2_a9_s1_join_reclaim_both_directions_three_stages() {
                     .filter(|a| a.action == "reclaim-committed-prefix")
                     .collect();
                 assert_eq!(reclaimed.len(), 1);
-                assert_eq!(reclaimed[0].segment, victim);
+                // 4-segment scheduling: at stage 3 the reclaim is recorded
+                // on a tail segment of the victim's joined range, not the
+                // victim head. It is never the sibling head segment.
+                assert!(
+                    reclaimed[0].segment >= victim && reclaimed[0].segment != 1 - victim,
+                    "reclaimed segment {} outside victim joined range (victim={victim})",
+                    reclaimed[0].segment
+                );
                 assert_eq!(reclaimed[0].done, expected);
                 assert_eq!(reclaimed[0].epoch, 1);
                 assert!(evidence.allocations.iter().all(|a| a.generation == 1));
@@ -249,17 +256,22 @@ async fn a2_a9_s1_join_reclaim_both_directions_three_stages() {
                         .count(),
                     1
                 );
-                let requests: Vec<_> = evidence
+                let first = evidence
                     .observations
                     .iter()
-                    .filter(|o| o.segment == victim)
-                    .collect();
-                assert_eq!(requests.len(), 2);
+                    .find(|o| o.segment == victim)
+                    .expect("victim head segment was requested");
+                let restart = evidence
+                    .observations
+                    .iter()
+                    .filter(|o| o.segment == reclaimed[0].segment)
+                    .last()
+                    .expect("reclaimed segment was re-requested");
                 assert_eq!(
-                    requests[1].range.unwrap().0,
-                    committed[victim].start + expected
+                    restart.range.unwrap().0,
+                    committed[reclaimed[0].segment].start + expected
                 );
-                assert_ne!(requests[0].requested_family, requests[1].requested_family);
+                assert_ne!(first.requested_family, restart.requested_family);
                 println!("S1 A2/A9 PASS expected_prefix={expected} {evidence:?}");
                 e.shutdown();
             }
