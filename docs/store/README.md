@@ -17,7 +17,7 @@ python tools/test-package-extension.py
 python tools/package-extension.py --out dist/extension-store
 ```
 
-The Chromium ZIP serves Chrome and Edge. Firefox has an unsigned XPI plus a separate AMO source ZIP containing BUILD.md. Version comes from Cargo.toml workspace.package.version; sources are not edited. Fixed archive metadata, sorted entries, uncompressed ZIP storage and LF-normalized UTF-8 text make reruns reproducible. No tests/dev files or native binaries go in installable archives.
+The Chromium ZIP serves Chrome and Edge. Firefox has an unsigned XPI plus a separate AMO source ZIP containing BUILD.md. Version comes from extension/manifest.json (the single source of truth for the extension version, independent of the app's Cargo.toml version); manifest.firefox.json must carry the same version or packaging refuses (EXT_VERSION_MISMATCH); sources are not edited. Fixed archive metadata, sorted entries, uncompressed ZIP storage and LF-normalized UTF-8 text make reruns reproducible. No tests/dev files or native binaries go in installable archives.
 
 Blocking submission gaps and their responsible next owner are named in the audit. In particular, do not substitute "no data" for local native-app transfers, assume storage holds settings only, or claim cookie/Authorization support in the 0.6.2 listing. Missing final screenshots and account/host identities are expected preparation dependencies.
 
