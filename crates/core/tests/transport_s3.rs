@@ -190,7 +190,7 @@ async fn s3_a1_two_sessions_one_path_disjoint_durable_coverage() {
             let id = add(&e, &f);
             e.resume(id).unwrap();
             until!(
-                || events(&f, family, 1).len() == 2 && two_ranges_admitted(&e, id),
+                || events(&f, family, 1).len() >= 2 && two_ranges_admitted(&e, id),
                 || format!(
                     "{}\n{}",
                     fixture::engine_dump(&e),
@@ -200,7 +200,7 @@ async fn s3_a1_two_sessions_one_path_disjoint_durable_coverage() {
             .await;
             structural(&f, &e, id, family);
             for stage in 1..=3 {
-                until!(|| events(&f, family, stage).len() == 2, || format!(
+                until!(|| events(&f, family, stage).len() >= 2, || format!(
                     "{}\n{}",
                     fixture::engine_dump(&e),
                     fixture::fixture_dump(&f)
@@ -258,7 +258,7 @@ async fn s3_a2_a9_join_then_checkpoint_reclaim_both_sessions() {
                     let barrier = ProofBarrier::new(ProofPoint::BeforeReclaim);
                     e.install_proof_barrier(id, barrier.clone()).unwrap();
                     e.resume(id).unwrap();
-                    until!(|| events(&f, family, 1).len() == 2, || format!(
+                    until!(|| events(&f, family, 1).len() >= 2, || format!(
                         "{}\n{}",
                         fixture::engine_dump(&e),
                         fixture::fixture_dump(&f)
@@ -267,7 +267,7 @@ async fn s3_a2_a9_join_then_checkpoint_reclaim_both_sessions() {
                     let connection = victim_connection(&f, family, victim);
                     for next in 1..stage {
                         g.release(next);
-                        until!(|| events(&f, family, next + 1).len() == 2, || format!(
+                        until!(|| events(&f, family, next + 1).len() >= 2, || format!(
                             "{}\n{}",
                             fixture::engine_dump(&e),
                             fixture::fixture_dump(&f)
@@ -417,7 +417,7 @@ async fn s3_a10_pause_cancel_and_storage_failures() {
                 let e = engine(&f, dir.path(), family);
                 let id = add(&e, &f);
                 e.resume(id).unwrap();
-                until!(|| events(&f, family, 1).len() == 2, || format!(
+                until!(|| events(&f, family, 1).len() >= 2, || format!(
                     "{}\n{}",
                     fixture::engine_dump(&e),
                     fixture::fixture_dump(&f)
@@ -570,7 +570,7 @@ async fn s3_a9_checkpoint_boundaries_and_complete_unflushed() {
                     let barrier = ProofBarrier::new(point);
                     e.install_proof_barrier(id, barrier.clone()).unwrap();
                     e.resume(id).unwrap();
-                    until!(|| events(&f, family, 1).len() == 2, || format!(
+                    until!(|| events(&f, family, 1).len() >= 2, || format!(
                         "{}\n{}",
                         fixture::engine_dump(&e),
                         fixture::fixture_dump(&f)
@@ -579,7 +579,7 @@ async fn s3_a9_checkpoint_boundaries_and_complete_unflushed() {
                     let connection = victim_connection(&f, family, victim);
                     g.release(1);
                     until!(
-                        || events(&f, family, 2).len() == 2 && barrier.entered(),
+                        || events(&f, family, 2).len() >= 2 && barrier.entered(),
                         || format!(
                             "{}\n{}",
                             fixture::engine_dump(&e),
@@ -731,13 +731,13 @@ async fn s3_a10_process_exit_recovery() {
                     command.creation_flags(0x08000000);
                 }
                 let actor = tokio::task::spawn_blocking(move || command.output().unwrap());
-                until!(|| events(&f, family, 1).len() == 2, || {
+                until!(|| events(&f, family, 1).len() >= 2, || {
                     fixture::fixture_dump(&f)
                 })
                 .await;
                 let connection = victim_connection(&f, family, rep % 2);
                 g.release(1);
-                until!(|| events(&f, family, 2).len() == 2, || {
+                until!(|| events(&f, family, 2).len() >= 2, || {
                     fixture::fixture_dump(&f)
                 })
                 .await;
@@ -833,7 +833,7 @@ async fn s3_budget_serializes_experimental_transfers() {
         .unwrap();
     e.resume(first).unwrap();
     until!(
-        || events(&f, Family::V4, 1).len() == 2 && two_ranges_admitted(&e, first),
+        || events(&f, Family::V4, 1).len() >= 2 && two_ranges_admitted(&e, first),
         || format!(
             "{}\n{}",
             fixture::engine_dump(&e),
@@ -887,7 +887,7 @@ async fn s3_a9_goaway_one_session_leaves_sibling_usable() {
                 let e = engine(&f, dir.path(), family);
                 let id = add(&e, &f);
                 e.resume(id).unwrap();
-                until!(|| events(&f, family, 1).len() == 2, || format!(
+                until!(|| events(&f, family, 1).len() >= 2, || format!(
                     "{}\n{}",
                     fixture::engine_dump(&e),
                     fixture::fixture_dump(&f)

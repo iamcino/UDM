@@ -416,8 +416,13 @@ impl Fixture {
                                     gate.arrive(evidence.clone(), 1, 0).await;
                                     let total = body.len();
                                     let mut offset = 0;
+                                    let mut arrived3 = false;
                                     while offset < total {
                                         let end = (offset + 1024).min(total);
+                                        if end == total && !arrived3 {
+                                            gate.arrive(evidence.clone(), 3, total).await;
+                                            arrived3 = true;
+                                        }
                                         send.reserve_capacity(end - offset);
                                         let capacity = futures_util::future::poll_fn(|cx| {
                                             send.poll_capacity(cx)
@@ -441,7 +446,9 @@ impl Fixture {
                                             gate.arrive(evidence.clone(), 2, offset).await;
                                         }
                                     }
-                                    gate.arrive(evidence, 3, total).await;
+                                    if !arrived3 {
+                                        gate.arrive(evidence, 3, total).await;
+                                    }
                                     let _ = send.send_data(Bytes::new(), true);
                                 });
                             }
@@ -532,12 +539,18 @@ impl Fixture {
                                 return;
                             }
                             gate.arrive(evidence.clone(), 2, split).await;
-                            if split < body.len() {
-                                if stream.send_data(body.slice(split..)).await.is_err() {
+                            let hold = body.len().saturating_sub(1024).max(split);
+                            if split < hold {
+                                if stream.send_data(body.slice(split..hold)).await.is_err() {
                                     return;
                                 }
                             }
                             gate.arrive(evidence, 3, body.len()).await;
+                            if hold < body.len() {
+                                if stream.send_data(body.slice(hold..)).await.is_err() {
+                                    return;
+                                }
+                            }
                             let _ = stream.finish().await;
                         });
                     }
