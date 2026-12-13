@@ -577,7 +577,29 @@ pub fn setup(
     let g = gui.clone();
     ui.on_remove(move |id| act(&g, || g.engine.remove(id as u64, false)));
     let g = gui.clone();
-    ui.on_delete_file(move |id| act(&g, || g.engine.remove(id as u64, true)));
+    ui.on_delete_file(move |id| {
+        let id = id as u64;
+        act(&g, || {
+            recycle_completed(&g.engine, id, |path| {
+                #[cfg(windows)]
+                {
+                    let Some(ui) = g.ui.upgrade() else {
+                        return false;
+                    };
+                    return crate::recycle::confirm(
+                        crate::win32_theme::hwnd_of(ui.window()),
+                        path,
+                        ui.get_language_index() == 1,
+                    );
+                }
+                #[cfg(not(windows))]
+                {
+                    let _ = path;
+                    true
+                }
+            })
+        });
+    });
     let g = gui.clone();
     ui.on_copy_url(move |id| copy_task_url(&g, id as u64));
     let g = gui.clone();
@@ -2465,6 +2487,35 @@ fn restore_columns(g: &Rc<Gui>) {
     refresh(g);
 }
 
+fn recycle_completed(
+    engine: &usagi::Engine,
+    id: u64,
+    confirm: impl FnOnce(&str) -> bool,
+) -> usagi::error::Result<()> {
+    let task = engine.task(id).ok_or(usagi::Error::NotFound(id))?;
+    if task.state != TaskState::Completed {
+        return Err(usagi::Error::Other(
+            "Only completed files can be recycled".into(),
+        ));
+    }
+    if !confirm(&task.final_path) {
+        return Ok(());
+    }
+    // The modal prompt pumps messages. Re-check the destination before acting.
+    if !engine
+        .task(id)
+        .is_some_and(|now| now.state == TaskState::Completed && now.final_path == task.final_path)
+    {
+        return Err(usagi::Error::Other(
+            "Download changed. Check the file and retry.".into(),
+        ));
+    }
+    crate::recycle::file(std::path::Path::new(&task.final_path)).map_err(|err| {
+        usagi::Error::Other(format!("Recycle Bin: {err}. Check the file and retry."))
+    })?;
+    engine.remove(id, false)
+}
+
 /// Only fresh completion events may launch a file. Seen ids include restored
 /// completions and completions captured before opt-in; repeated events are inert.
 fn completion_open_id(event: &Event, enabled: bool, seen: &mut BTreeSet<u64>) -> Option<u64> {
@@ -2549,6 +2600,10 @@ fn refresh(g: &Rc<Gui>) {
         .prune(&visible_order, &all_snapshot_ids);
     let selected = g.selection.borrow().selected.clone();
     ui.set_selected_count(selected.len() as i32);
+    let (bytes, unknown) = selection_size(visible.iter()
+        .filter(|task| selected.contains(&task.id)).map(|task| task.total_size));
+    ui.set_selected_size(util::human_bytes(bytes as f64).into());
+    ui.set_selected_unknown(unknown);
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
     let mut rows: Vec<TaskRow> = visible
@@ -3044,6 +3099,20 @@ pub(crate) fn strip_enablement(tasks: &[StripCaps]) -> StripEnablement {
             copy_url: false,
         },
     }
+}
+
+fn selection_size(sizes: impl Iterator<Item = Option<u64>>) -> (u128, i32) {
+    sizes.fold((0, 0), |(total, unknown), size| match size {
+        Some(bytes) => (total + u128::from(bytes), unknown),
+        None => (total, unknown + 1),
+    })
+}
+
+#[test]
+fn selection_totals_preserve_unknown_and_large_sizes() {
+    assert_eq!(selection_size([Some(20), None, Some(30)].into_iter()), (50, 1));
+    assert_eq!(selection_size([Some(u64::MAX), Some(1)].into_iter()), (1u128 << 64, 0));
+    assert_eq!(selection_size(std::iter::empty()), (0, 0));
 }
 
 fn publish_strip(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) {
@@ -5243,6 +5312,380 @@ pub(crate) fn gui_for_test_with_ui(
 }
 
 #[cfg(test)]
+mod behavior_support {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::path::PathBuf;
+
+    pub struct TestDir {
+        pub root: PathBuf,
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    pub fn fresh_dir(prefix: &str) -> TestDir {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "udm-{prefix}-{}-{n}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|e| e.as_nanos())
+                .unwrap_or(0)
+        ));
+        TestDir { root }
+    }
+
+    pub struct EngineFixture {
+        pub dir: TestDir,
+        pub engine: Arc<Engine>,
+    }
+
+    impl Drop for EngineFixture {
+        fn drop(&mut self) {
+            self.engine.shutdown();
+        }
+    }
+
+    pub fn engine_fixture(prefix: &str) -> EngineFixture {
+        let dir = fresh_dir(prefix);
+        std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+        let settings = usagi::config::Settings {
+            http3_enabled: false,
+            use_system_proxy: false,
+            segments_per_task: 1,
+            default_download_dir: dir.root.join("downloads").to_string_lossy().into(),
+            ..usagi::config::Settings::default()
+        };
+        let engine = Arc::new(
+            usagi::EngineBuilder::new()
+                .paths(usagi::Paths {
+                    root: dir.root.clone(),
+                    db_file: dir.root.join("test.redb"),
+                    log_file: dir.root.join("logs").join("test.log"),
+                    temp_dir: dir.root.join("tmp"),
+                    default_download_dir: dir.root.join("downloads"),
+                    portable: true,
+                    exe_dir: Some(dir.root.clone()),
+                })
+                .settings(settings)
+                .worker_threads(2)
+                .build()
+                .unwrap(),
+        );
+        EngineFixture { dir, engine }
+    }
+
+    struct PayloadServer {
+        port: u16,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for PayloadServer {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn payload_server(payload: &[u8]) -> PayloadServer {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop_rx = stop.clone();
+        let payload = payload.to_vec();
+        let handle = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !stop_rx.load(std::sync::atomic::Ordering::Relaxed) {
+                assert!(Instant::now() < deadline, "server outlived its test");
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut req = Vec::new();
+                let mut byte = [0u8; 1];
+                while !req.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    req.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&req);
+                if head.starts_with("HEAD ") {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&payload).unwrap();
+                }
+            }
+        });
+        PayloadServer {
+            port,
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    pub fn completed_download(engine: &Engine, payload: &[u8]) -> TaskSnapshot {
+        let server = payload_server(payload);
+        let id = engine
+            .add(AddRequest::new(&format!(
+                "http://127.0.0.1:{}/served.bin",
+                server.port
+            )))
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let task = loop {
+            let task = engine.task(id).unwrap();
+            if task.state.is_terminal() {
+                break task;
+            }
+            assert!(Instant::now() < deadline, "download never finished");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(task.state, TaskState::Completed);
+        assert_eq!(std::fs::read(&task.final_path).unwrap(), payload);
+        engine.save_settings(engine.settings()).unwrap();
+        task
+    }
+
+    pub fn settle_engine(engine: &Engine) {
+        engine.save_settings(engine.settings()).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod recycle_completed_tests {
+    use super::behavior_support::{completed_download, engine_fixture, settle_engine};
+    use super::*;
+
+    #[test]
+    fn non_completed_task_never_confirms_and_keeps_record() {
+        let f = engine_fixture("recycle-noncompleted");
+        let id = f
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/paused.bin").start_paused(true))
+            .unwrap();
+        let mut confirm_calls = Vec::new();
+        let err = recycle_completed(&f.engine, id, |_| {
+            confirm_calls.push(());
+            true
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("Only completed"));
+        assert!(confirm_calls.is_empty());
+        settle_engine(&f.engine);
+        assert!(f.engine.task(id).is_some());
+    }
+
+    #[test]
+    fn cancelled_confirmation_keeps_file_and_record() {
+        let f = engine_fixture("recycle-cancelled");
+        let payload = b"cancelled recycle confirmation".repeat(64);
+        let task = completed_download(&f.engine, &payload);
+        let mut confirm_paths = Vec::new();
+        recycle_completed(&f.engine, task.id, |path| {
+            confirm_paths.push(path.to_owned());
+            false
+        })
+        .unwrap();
+        assert_eq!(confirm_paths, vec![task.final_path.clone()]);
+        assert!(std::path::Path::new(&task.final_path).is_file());
+        settle_engine(&f.engine);
+        assert!(f.engine.task(task.id).is_some());
+    }
+
+    #[test]
+    fn missing_file_reports_recycle_error_and_keeps_record() {
+        let f = engine_fixture("recycle-missing");
+        let payload = b"missing before recycle".repeat(64);
+        let task = completed_download(&f.engine, &payload);
+        std::fs::remove_file(&task.final_path).unwrap();
+        let err = recycle_completed(&f.engine, task.id, |_| true).unwrap_err();
+        assert!(err.to_string().contains("Recycle Bin"));
+        settle_engine(&f.engine);
+        assert!(f.engine.task(task.id).is_some());
+    }
+
+    #[cfg(windows)]
+    fn recycle_bin_item_count(root: &std::path::Path) -> i64 {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+
+        let root: Vec<u16> = root.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut info = SHQUERYRBINFO {
+            cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+            i64Size: 0,
+            i64NumItems: 0,
+        };
+        let hr = unsafe { SHQueryRecycleBinW(root.as_ptr(), &mut info) };
+        assert_eq!(hr, 0, "SHQueryRecycleBinW failed: 0x{hr:08x}");
+        info.i64NumItems
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "moves one disposable file into the desktop Recycle Bin"]
+    fn confirmed_recycle_removes_file_then_record() {
+        let f = engine_fixture("recycle-confirmed");
+        let payload = b"confirmed recycle".repeat(64);
+        let task = completed_download(&f.engine, &payload);
+        let path = std::path::PathBuf::from(&task.final_path);
+        assert!(path.starts_with(&f.dir.root));
+        let root = path.ancestors().last().unwrap().to_path_buf();
+        let before = recycle_bin_item_count(&root);
+        recycle_completed(&f.engine, task.id, |_| true).unwrap();
+        settle_engine(&f.engine);
+        let after = recycle_bin_item_count(&root);
+        assert!(
+            after >= before + 1,
+            "Recycle Bin item count did not rise: before={before} after={after}"
+        );
+        assert!(!path.try_exists().unwrap());
+        assert!(f.engine.task(task.id).is_none());
+    }
+}
+
+#[cfg(test)]
+mod selection_totals_tests {
+    use super::behavior_support::{completed_download, engine_fixture, settle_engine, EngineFixture};
+    use super::*;
+
+    struct GuiFixture {
+        engine: EngineFixture,
+        g: Rc<Gui>,
+        ui: AppWindow,
+    }
+
+    impl Drop for GuiFixture {
+        fn drop(&mut self) {
+            let _ = self.ui.hide();
+            self.engine.engine.shutdown();
+        }
+    }
+
+    fn fixture() -> GuiFixture {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|key, language| {
+            if language == 1 {
+                crate::i18n::vi(key.as_str()).into()
+            } else {
+                key
+            }
+        });
+        ui.show().unwrap();
+        ui.set_language_index(0);
+        ui.set_theme_pref(1);
+        ui.set_theme_index(1);
+        ui.invoke_apply_native_theme();
+        ui.set_view(0);
+        let engine = engine_fixture("selection-totals");
+        let g = gui_for_test_with_ui(engine.engine.clone(), None, ui.as_weak());
+        ui.set_tasks(ModelRc::from(g.tasks.clone()));
+        ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
+        ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
+        ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
+        wire_selection_callbacks(&ui, &g);
+        refresh_ui(&g);
+        GuiFixture { engine, g, ui }
+    }
+
+    #[test]
+    fn refresh_publishes_selection_totals_and_prunes_hidden_rows() {
+        let f = fixture();
+        let alpha = f
+            .engine
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/alpha.bin").start_paused(true))
+            .unwrap();
+        let beta = f
+            .engine
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/beta.bin").start_paused(true))
+            .unwrap();
+        settle_engine(&f.engine.engine);
+        refresh_ui(&f.g);
+        assert_eq!(f.engine.engine.task(alpha).unwrap().total_size, None);
+        assert_eq!(f.engine.engine.task(beta).unwrap().total_size, None);
+
+        f.ui.invoke_toggle_selection(alpha.to_string().into());
+        f.ui.invoke_toggle_selection(beta.to_string().into());
+        assert_eq!(f.ui.get_selected_count(), 2);
+        assert_eq!(f.ui.get_selected_unknown(), 2);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(0.0)
+        );
+
+        f.ui.invoke_clear_selection();
+        let payload = vec![0x42u8; 4097];
+        let completed = completed_download(&f.engine.engine, &payload);
+        assert_eq!(completed.total_size, Some(payload.len() as u64));
+        f.ui.invoke_toggle_selection(completed.id.to_string().into());
+        assert_eq!(f.ui.get_selected_unknown(), 0);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(payload.len() as f64)
+        );
+
+        f.ui.invoke_toggle_selection(alpha.to_string().into());
+        f.ui.invoke_toggle_selection(beta.to_string().into());
+        assert_eq!(f.ui.get_selected_count(), 3);
+        assert_eq!(f.ui.get_selected_unknown(), 2);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(payload.len() as f64)
+        );
+
+        // refresh really prunes the selection itself to visible rows; the hidden
+        // completed row and beta neither count here nor rejoin when the filter clears.
+        f.ui.set_filter("alpha".into());
+        refresh_ui(&f.g);
+        assert_eq!(f.ui.get_selected_count(), 1);
+        assert_eq!(f.ui.get_selected_unknown(), 1);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(0.0)
+        );
+        assert_eq!(f.g.selection.borrow().selected, BTreeSet::from([alpha]));
+        f.ui.set_filter("".into());
+        refresh_ui(&f.g);
+        assert_eq!(f.ui.get_selected_count(), 1);
+        assert_eq!(f.ui.get_selected_unknown(), 1);
+        assert_eq!(
+            f.ui.get_selected_size().to_string(),
+            util::human_bytes(0.0)
+        );
+    }
+}
+
+#[cfg(test)]
 mod show_guard_tests {
     use super::show_guard_needed;
 
@@ -6634,6 +7077,38 @@ mod a1_render_tests {
     }
 
     #[test]
+    fn settings_list_selection_and_completed_actions_render() {
+        use slint::Model;
+        let f = fixture();
+        wire_selection_callbacks(&f.ui, &f.g);
+        f.select(&f.ids);
+        assert_eq!(f.ui.get_selected_count(), f.ids.len() as i32);
+        let rows = f.ui.get_tasks();
+        let mut row = rows.row_data(0).unwrap();
+        row.can_open_file = true;
+        row.can_resume = false;
+        row.can_pause = false;
+        row.can_cancel = false;
+        row.can_remove = true;
+        row.state_label = "Completed".into();
+        rows.set_row_data(0, row);
+        f.render("070-min-light", MIN);
+        let selected = f.render("070-selected", (1440, 800));
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        f.render("070-min-dark", MIN);
+        assert_ne!(selected, f.render("070-selected-dark", (1440, 800)));
+        f.ui.set_theme_pref(1);
+        f.ui.set_theme_index(1);
+        f.ui.invoke_apply_native_theme();
+        assert!(selected.iter().any(|p| p != &selected[0]));
+        f.ui.invoke_clear_selection();
+        assert_eq!(f.ui.get_selected_count(), 0);
+        assert_ne!(selected, f.render("070-cleared", (1440, 800)));
+    }
+
+    #[test]
     fn a1_menu_bar_renders_at_min_normal_max_in_both_languages_and_themes() {
         let f = fixture();
         let ui = &f.ui;
@@ -6978,6 +7453,18 @@ mod a1_render_tests {
         f.engine.save_settings(settings).unwrap();
         push_settings_to_ui(&f.ui, &f.engine.settings(), None);
         assert!(f.ui.get_set_capture_ask());
+    }
+
+    #[test]
+    fn settings_action_frames_in_both_themes() {
+        let f = fixture();
+        f.ui.set_view(2);
+        let size = (1120, 2600);
+        let light = f.render("070-settings-light", size);
+        f.ui.set_theme_pref(0);
+        f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
+        assert_ne!(light, f.render("070-settings-dark", size));
     }
 
     #[test]
