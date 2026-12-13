@@ -5533,6 +5533,22 @@ mod recycle_completed_tests {
     }
 
     #[cfg(windows)]
+    fn recycle_bin_item_count(root: &std::path::Path) -> i64 {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+
+        let root: Vec<u16> = root.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut info = SHQUERYRBINFO {
+            cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+            i64Size: 0,
+            i64NumItems: 0,
+        };
+        let hr = unsafe { SHQueryRecycleBinW(root.as_ptr(), &mut info) };
+        assert_eq!(hr, 0, "SHQueryRecycleBinW failed: 0x{hr:08x}");
+        info.i64NumItems
+    }
+
+    #[cfg(windows)]
     #[test]
     #[ignore = "moves one disposable file into the desktop Recycle Bin"]
     fn confirmed_recycle_removes_file_then_record() {
@@ -5541,8 +5557,15 @@ mod recycle_completed_tests {
         let task = completed_download(&f.engine, &payload);
         let path = std::path::PathBuf::from(&task.final_path);
         assert!(path.starts_with(&f.dir.root));
+        let root = path.ancestors().last().unwrap().to_path_buf();
+        let before = recycle_bin_item_count(&root);
         recycle_completed(&f.engine, task.id, |_| true).unwrap();
         settle_engine(&f.engine);
+        let after = recycle_bin_item_count(&root);
+        assert!(
+            after >= before + 1,
+            "Recycle Bin item count did not rise: before={before} after={after}"
+        );
         assert!(!path.try_exists().unwrap());
         assert!(f.engine.task(task.id).is_none());
     }

@@ -101,3 +101,58 @@ fn recycle_disposable_file() {
     file(&path).unwrap();
     assert!(!path.try_exists().unwrap());
 }
+
+#[cfg(test)]
+fn permanent_remove_call(line: &str) -> bool {
+    let remove = concat!(".rem", "ove(");
+    let true_tail = concat!(", tr", "ue)");
+    let Some(start) = line.find(remove) else {
+        return false;
+    };
+    line[start + remove.len()..].contains(true_tail)
+}
+
+#[cfg(test)]
+fn rust_files(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_files(&path, files);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            files.push(path);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn permanent_remove_call_negative_cases() {
+    let permanent = concat!("g.engine.rem", "ove(id as u64, tr", "ue)");
+    assert!(permanent_remove_call(permanent));
+    assert!(!permanent_remove_call(
+        "g.engine.remove(id, false)"
+    ));
+    assert!(!permanent_remove_call("set.remove(&k)"));
+}
+
+#[cfg(test)]
+#[test]
+fn gui_source_never_calls_engine_permanent_delete() {
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+    let mut files = Vec::new();
+    rust_files(root, &mut files);
+    assert!(!files.is_empty());
+    let mut offenders = Vec::new();
+    for file in files {
+        for (index, line) in std::fs::read_to_string(&file).unwrap().lines().enumerate() {
+            if permanent_remove_call(line) {
+                offenders.push(format!("{}:{}", file.display(), index + 1));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "permanent-delete remove calls found:\n{}",
+        offenders.join("\n")
+    );
+}
