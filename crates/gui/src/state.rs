@@ -3744,6 +3744,7 @@ fn set_capture_toggle(g: &Rc<Gui>, which: &str, enabled: bool) {
         "capture" => settings.capture.enabled = enabled,
         "send-context" => settings.capture.send_context = enabled,
         "auto-start" => settings.capture.browser_may_start_udm = enabled,
+        "ask" => settings.capture.ask = enabled,
         _ => return,
     }
     settings.capture.rev = settings.capture.rev.saturating_add(1);
@@ -3752,6 +3753,7 @@ fn set_capture_toggle(g: &Rc<Gui>, which: &str, enabled: bool) {
             match which {
                 "capture" => ui.set_set_capture_enabled(!enabled),
                 "send-context" => ui.set_set_capture_send_context(!enabled),
+                "ask" => ui.set_set_capture_ask(!enabled),
                 _ => ui.set_set_capture_auto_start(!enabled),
             }
         }
@@ -4676,6 +4678,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_capture_enabled(s.capture.enabled);
     ui.set_set_capture_send_context(s.capture.send_context);
     ui.set_set_capture_auto_start(s.capture.browser_may_start_udm);
+    ui.set_set_capture_ask(s.capture.ask);
     ui.set_sidebar_library_collapsed(s.sidebar_library_collapsed);
     ui.set_sidebar_categories_collapsed(s.sidebar_categories_collapsed);
 }
@@ -6717,7 +6720,7 @@ mod a1_render_tests {
         escape(&f);
         assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Gecko guide");
 
-        f.click(775.0, 204.0);
+        f.click(775.0, 155.0);
         assert_eq!(f.ui.get_set_guide_open(), 3, "section Instruction must open notes");
         test_platform::settle_animations();
         escape(&f);
@@ -6857,6 +6860,8 @@ mod a1_render_tests {
         assert!(!f.engine.settings().capture.send_context);
         f.ui.invoke_set_capture_toggled("auto-start".into(), false);
         assert!(!f.engine.settings().capture.browser_may_start_udm);
+        f.ui.invoke_set_capture_toggled("ask".into(), false);
+        assert!(!f.engine.settings().capture.ask);
 
         let host_path = usagi::integration::data_dir(f.engine.paths()).join("capture-host.json");
         let host = std::fs::read_to_string(&host_path).unwrap();
@@ -6864,6 +6869,16 @@ mod a1_render_tests {
         f.ui.invoke_set_capture_toggled("auto-start".into(), true);
         let host = std::fs::read_to_string(&host_path).unwrap();
         assert!(host.contains("\"browser_may_start_udm\":true"), "{host}");
+        // Ask is presentation-only: never host-visible, never in the file.
+        assert!(!host.contains("ask"), "{host}");
+
+        // The ask arm round-trips: an external settings write re-mirrors
+        // it into the control through `push_settings_to_ui`.
+        let mut settings = f.engine.settings();
+        settings.capture.ask = true;
+        f.engine.save_settings(settings).unwrap();
+        push_settings_to_ui(&f.ui, &f.engine.settings(), None);
+        assert!(f.ui.get_set_capture_ask());
     }
 
     #[test]
@@ -6900,6 +6915,7 @@ mod a1_render_tests {
         assert!(!crate::i18n::vi("Capture downloads in the browser").is_empty());
         assert!(!crate::i18n::vi("Send cookies and sign-in headers to UDM").is_empty());
         assert!(!crate::i18n::vi("Let the browser start UDM minimized").is_empty());
+        assert!(!crate::i18n::vi("Ask before capturing downloads").is_empty());
     }
 
     #[test]

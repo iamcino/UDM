@@ -460,6 +460,7 @@ export component AppWindow inherits Window {
     in-out property <bool> set-capture-enabled: true;
     in-out property <bool> set-capture-send-context: true;
     in-out property <bool> set-capture-auto-start: true;
+    in-out property <bool> set-capture-ask: true;
 
     // notifications
     in-out property <string> toast: "";
@@ -941,6 +942,7 @@ export component AppWindow inherits Window {
                             capture-enabled <=> root.set-capture-enabled;
                             capture-send-context <=> root.set-capture-send-context;
                             capture-auto-start <=> root.set-capture-auto-start;
+                            capture-ask <=> root.set-capture-ask;
                             capture-toggled(which, on) => { root.set-capture-toggled(which, on); }
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }

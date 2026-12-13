@@ -52,6 +52,11 @@ pub struct CaptureRules {
     pub rev: u64,
     /// Capture on/off (rule 1).
     pub enabled: bool,
+    /// Ask before capturing: a take is presented as the confirmation
+    /// dialog (default, the 0.6.x behavior); off, the GUI auto-commits
+    /// the decision the dialog would have started with. Presentation
+    /// only - the extension never sees this bit.
+    pub ask: bool,
     /// Excluded hosts: `host` matches exactly, `*.host` matches the host
     /// and every subdomain.
     pub exclude_hosts: Vec<String>,
@@ -165,6 +170,7 @@ impl Default for CaptureRules {
         CaptureRules {
             rev: 1,
             enabled: true,
+            ask: true,
             exclude_hosts: Vec::new(),
             exclude_urls: Vec::new(),
             exclude_types: Vec::new(),
@@ -293,6 +299,28 @@ fn mime_matches(content_type: &str, rule: &str) -> bool {
 fn list_has_suffix(list: &[String], suffix: &str) -> bool {
     list.iter()
         .any(|t| norm(t).trim_start_matches('.') == suffix)
+}
+
+/// What UDM does with a take (presentation, not ownership): the dialog
+/// asks, or the head is committed with the dialog-default decision.
+/// A leave is always `Ignore`. The wire reply stays take/leave; only the
+/// GUI reads this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptureAction {
+    Ignore,
+    Ask,
+    AutoCommit,
+}
+
+pub fn capture_action(verdict: &Verdict, rules: &CaptureRules) -> CaptureAction {
+    if !verdict.take {
+        return CaptureAction::Ignore;
+    }
+    if rules.ask {
+        CaptureAction::Ask
+    } else {
+        CaptureAction::AutoCommit
+    }
 }
 
 /// Decide one offer (D5.2). First match wins.

@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use usagi::capture_rules::{decide, merge_legacy_exclusions, CaptureRules, OfferView};
+use usagi::capture_rules::{
+    capture_action, decide, merge_legacy_exclusions, CaptureAction, CaptureRules, OfferView,
+};
 use usagi::config::Settings;
 use usagi::error::Result;
 use usagi::integration::{
@@ -83,6 +85,8 @@ fn defaults_follow_owner_decisions() {
     assert!(rules.ws_enabled);
     assert!(rules.all_browser_downloads);
     assert!(!rules.user_edited);
+    // Ask-before-capture keeps the dialog for every take (0.6.x behavior).
+    assert!(rules.ask);
 }
 
 /// 0.6.x settings JSON (no `capture` key) loads with the default rules;
@@ -286,6 +290,130 @@ fn a17_hello_migrates_legacy_exclusions_once() {
     assert_eq!(r["reason"], "excluded-host");
     // An unapproved caller cannot migrate anything.
     assert!(!c.merge_legacy_exclusions("chrome:stranger", &["evil".to_string()]));
+}
+
+/// Ask-before-capture (0.7.0 gap closure, RULING A): the flag rides the
+/// rule set, defaults ON (0.6.x dialog behavior), and old configs load it
+/// as on; a stored `false` round-trips.
+#[test]
+fn ask_defaults_on_and_survives_old_configs() {
+    assert!(CaptureRules::default().ask);
+    assert!(serde_json::from_str::<CaptureRules>("{}").unwrap().ask);
+    assert!(
+        !serde_json::from_str::<CaptureRules>(r#"{"ask":false}"#)
+            .unwrap()
+            .ask
+    );
+    let mut s = Settings::default();
+    s.capture.ask = false;
+    let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert!(!back.capture.ask);
+}
+
+/// The action seam the GUI consumes: a leave is always ignore; a take is
+/// a dialog while ask is on, an auto-commit while it is off.
+#[test]
+fn capture_action_matrix() {
+    let zip = OfferView {
+        url: "https://files.example.com/pub/setup.exe".into(),
+        method: "GET".into(),
+        trigger: Some("download".into()),
+        ..OfferView::default()
+    };
+    let on = CaptureRules::default();
+    let off = CaptureRules {
+        ask: false,
+        ..CaptureRules::default()
+    };
+    assert_eq!(capture_action(&decide(&zip, &on), &on), CaptureAction::Ask);
+    assert_eq!(
+        capture_action(&decide(&zip, &off), &off),
+        CaptureAction::AutoCommit
+    );
+    let disabled = CaptureRules {
+        enabled: false,
+        ..CaptureRules::default()
+    };
+    assert_eq!(
+        capture_action(&decide(&zip, &disabled), &disabled),
+        CaptureAction::Ignore
+    );
+    let excluded = CaptureRules {
+        exclude_hosts: vec!["files.example.com".into()],
+        ask: false,
+        ..CaptureRules::default()
+    };
+    assert_eq!(
+        capture_action(&decide(&zip, &excluded), &excluded),
+        CaptureAction::Ignore
+    );
+}
+
+/// A15 (ask half): shared vectors carry optional `action` expectations,
+/// decided exactly as the JSON records; the action never contradicts the
+/// recorded take/leave half.
+#[test]
+fn a15_action_vectors() {
+    let doc = vectors();
+    let mut with_action = 0;
+    for vector in doc["vectors"].as_array().unwrap() {
+        let Some(expected) = vector.get("action") else {
+            continue;
+        };
+        with_action += 1;
+        let rules = merged(&doc["base_rules"], &vector["rules"]);
+        let offer: OfferView = serde_json::from_value(vector["offer"].clone()).unwrap();
+        let verdict = decide(&offer, &rules);
+        let action = capture_action(&verdict, &rules);
+        let got = match action {
+            CaptureAction::Ignore => "ignore",
+            CaptureAction::Ask => "ask",
+            CaptureAction::AutoCommit => "auto-commit",
+        };
+        assert_eq!(got, expected.as_str().unwrap(), "vector {}", vector["name"]);
+        assert_eq!(
+            vector["expect"].as_str().unwrap().starts_with("take:"),
+            !matches!(action, CaptureAction::Ignore),
+            "vector {} action contradicts verdict",
+            vector["name"]
+        );
+    }
+    assert!(with_action >= 5, "ask vectors must be present");
+}
+
+/// A16 (ask half): the wire contract is unchanged. The extension still
+/// sees take/leave only; the ask bit never reaches it and never drops a
+/// hold or an offer record.
+#[test]
+fn wire_shape_and_hold_ignore_the_ask_flag() {
+    let c = coordinator();
+    c.set_capture_rules(CaptureRules {
+        ask: false,
+        ..CaptureRules::default()
+    });
+    let r = dispatch(
+        &c,
+        ALICE,
+        &offer(
+            "t-ask",
+            json!({"url": "https://ok.example/a.zip", "method": "GET"}),
+            json!({}),
+            "download",
+        ),
+    );
+    assert_eq!(r["verdict"], "take");
+    assert_eq!(r["reason"], "type");
+    assert!(r.get("ask").is_none(), "the ask bit is UDM-internal: {r}");
+    assert!(c.live_offer(ALICE, "t-ask").is_some());
+}
+
+/// The D5.3 `hello` snapshot carries the flag to clients, which ignore it.
+#[test]
+fn hello_snapshot_includes_ask() {
+    let c = coordinator();
+    let hello = json!({"v": 2, "op": "hello", "id": 1, "ext_version": "0.7.0"});
+    let r = dispatch(&c, ALICE, &hello);
+    assert_eq!(r["rules"]["ask"], json!(true));
 }
 
 /// The rule source, when set, is authoritative (the GUI passes Settings).

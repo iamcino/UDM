@@ -309,6 +309,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> capture-enabled;
     in-out property <bool> capture-send-context;
     in-out property <bool> capture-auto-start;
+    in-out property <bool> capture-ask;
     callback capture-toggled(string, bool);
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
@@ -736,9 +737,14 @@ export component SettingsView inherits Rectangle {
                         checked <=> root.capture-auto-start;
                         toggled => { root.capture-toggled("auto-start", root.capture-auto-start); }
                     }
+                    CheckBox {
+                        text: I18n.tr("Ask before capturing downloads");
+                        checked <=> root.capture-ask;
+                        toggled => { root.capture-toggled("ask", root.capture-ask); }
+                    }
                     Text {
                         width: min(root.width - 48px, 580px);
-                        text: I18n.tr("Capture applies immediately. Context sending lets UDM replay the browser request on sites that require sign-in; cookies are kept only in memory before handoff and encrypted at rest after it. Browser start is limited to one minimized start every 30 seconds.");
+                        text: I18n.tr("Capture applies immediately. Ask shows each browser capture as a dialog; with it off captures start with the dialog's defaults. Context sending lets UDM replay the browser request on sites that require sign-in; cookies are kept only in memory before handoff and encrypted at rest after it. Browser start is limited to one minimized start every 30 seconds.");
                         color: UdmState.text-faint;
                         font-size: 11px;
                         wrap: word-wrap;
