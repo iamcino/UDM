@@ -213,16 +213,14 @@ pub fn restore_window(hwnd: isize) {
         if hwnd == 0 {
             return;
         }
-        let mut rect = RECT::default();
+        let mut rect: RECT = std::mem::zeroed();
         let have_rect = GetWindowRect(hwnd as _, &mut rect) != 0;
         let iconic = IsIconic(hwnd as _) != 0;
         if have_rect && !needs_placement_restore(iconic, rect.left, rect.top) {
             return;
         }
-        let mut placement = WINDOWPLACEMENT {
-            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
-            ..Default::default()
-        };
+        let mut placement: WINDOWPLACEMENT = std::mem::zeroed();
+        placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
         if GetWindowPlacement(hwnd as _, &mut placement) != 0
             && !is_iconic_rect(placement.rcNormalPosition.left, placement.rcNormalPosition.top)
         {
@@ -245,7 +243,7 @@ pub fn at_iconic_rect(hwnd: isize) -> bool {
         if hwnd == 0 {
             return false;
         }
-        let mut rect = RECT::default();
+        let mut rect: RECT = std::mem::zeroed();
         GetWindowRect(hwnd as _, &mut rect) != 0 && is_iconic_rect(rect.left, rect.top)
     }
     #[cfg(not(windows))]
