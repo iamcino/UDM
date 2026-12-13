@@ -40,6 +40,7 @@
 //! | [`capture_rules`] | The pure browser-capture decision engine (take/leave). |
 //! | [`capture_ws`] | Loopback WebSocket capture endpoint (origin/host/token checks). |
 //! | [`category`] | Validated filename-suffix routing shared with previews. |
+//! | [`capture`] | DPAPI-sealed browser capture context, single-shot POST replay. |
 //! | [`config`] | Persisted settings and supported key/value updates. |
 //! | [`hash`] | SHA-256/SHA-512/SHA-1/MD5/BLAKE3 verification. |
 //! | [`integration`] | Durable browser ownership transactions and recovery entries. |
@@ -61,6 +62,7 @@
 pub mod artifact;
 pub(crate) mod artifact_probe;
 pub mod caps;
+pub mod capture;
 pub mod capture_rules;
 pub mod capture_ws;
 pub mod category;
@@ -81,6 +83,7 @@ pub mod store;
 pub mod updater;
 pub mod util;
 
+pub use capture::{CaptureContext, CaptureStore, SingleShotPost, MAX_POST_REPLAY_BYTES};
 pub use config::{ConflictPolicy, Settings, TransportPref};
 pub use engine::{AddRequest, Engine, EngineBuilder, Event, LogLevel, TaskSnapshot};
 pub use error::{Error, Result};

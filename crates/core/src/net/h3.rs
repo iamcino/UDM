@@ -374,14 +374,18 @@ impl H3Pool {
         // ends at the network terminal, not at the caller's tail flush.
         let use_guard = RequestUse::begin(use_axis);
 
-        // A21 POST replay: the captured body goes out before FIN; GET and
-        // HEAD carry none.
+        // Captured POST replay body (single-shot, capped in `capture`);
+        // GET/HEAD specs carry no body.
         if let Some(body) = &spec.body {
             if let Err(err) = stream
                 .send_data(Bytes::copy_from_slice(body.as_slice()))
                 .await
             {
                 drop(use_guard);
+                if peer_refused_new_request(&err) {
+                    self.mark_draining(&key).await;
+                    return Err(draining_refusal(connection_id));
+                }
                 return Err(Error::Http3(format!("cannot send HTTP/3 body: {err}")));
             }
         }
@@ -823,10 +827,14 @@ pub(crate) fn build_request(spec: &RequestSpec, user_agent: &str) -> Result<http
         .header(
             USER_AGENT,
             header_value(
-                spec.extra_headers
-                    .iter()
-                    .find(|(n, _)| n.eq_ignore_ascii_case("user-agent"))
-                    .map(|(_, v)| v.as_str())
+                spec.user_agent_override
+                    .as_deref()
+                    .or_else(|| {
+                        spec.extra_headers
+                            .iter()
+                            .find(|(n, _)| n.eq_ignore_ascii_case("user-agent"))
+                            .map(|(_, v)| v.as_str())
+                    })
                     .unwrap_or(user_agent),
             )?,
         )
@@ -849,6 +857,12 @@ pub(crate) fn build_request(spec: &RequestSpec, user_agent: &str) -> Result<http
         let name = HeaderName::from_bytes(name.as_bytes())
             .map_err(|e| Error::Other(format!("bad header name `{name}`: {e}")))?;
         builder = builder.header(name, header_value(value)?);
+    }
+    if let Some(body) = &spec.body {
+        builder = builder.header(
+            http::header::CONTENT_LENGTH,
+            header_value(&body.len().to_string())?,
+        );
     }
     builder
         .body(())

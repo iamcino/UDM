@@ -321,6 +321,9 @@ impl Http12Client {
                 .map_err(|e| Error::Other(format!("bad header name `{name}`: {e}")))?;
             builder = builder.header(name, value.as_str());
         }
+        if let Some(ua) = &spec.user_agent_override {
+            builder = builder.header(http::header::USER_AGENT, ua.as_str());
+        }
         if let Some(body) = &spec.body {
             builder = builder.body(body.as_ref().clone());
         }

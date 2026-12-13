@@ -67,8 +67,11 @@ pub struct RequestSpec {
     /// `If-Range` validator so a changed file cannot silently corrupt a resume.
     pub if_range: Option<String>,
     pub extra_headers: Vec<(String, String)>,
-    /// Request body (A21 POST replay groundwork; `None` everywhere today).
+    /// Request body (captured POST replay). `None` for GET/HEAD.
     pub body: Option<std::sync::Arc<Vec<u8>>>,
+    /// Per-request `User-Agent` (captured browser UA) overriding the
+    /// settings value for this request only.
+    pub user_agent_override: Option<String>,
 }
 
 impl RequestSpec {
@@ -81,7 +84,23 @@ impl RequestSpec {
             if_range: None,
             extra_headers: Vec::new(),
             body: None,
+            user_agent_override: None,
         }
+    }
+
+    /// POST with a captured replay body. The body must already have
+    /// passed the capture cap/single-shot rules (`capture` module);
+    /// this builder only carries it to the transport.
+    pub fn post(url: &str, body: Vec<u8>, content_type: Option<String>) -> Self {
+        let mut spec = RequestSpec {
+            method: Method::POST,
+            body: Some(std::sync::Arc::new(body)),
+            ..RequestSpec::get(url)
+        };
+        if let Some(ct) = content_type {
+            spec.extra_headers.push(("content-type".to_string(), ct));
+        }
+        spec
     }
 
     pub fn head(url: &str) -> Self {

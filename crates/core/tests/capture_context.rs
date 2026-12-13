@@ -21,6 +21,7 @@ use usagi::integration::{
 };
 use usagi::integration_wire::dispatch;
 use usagi::paths::Paths;
+use usagi::capture::CaptureContext;
 use usagi::request_context::{PostBody, RequestContext};
 use usagi::{Settings, TaskState};
 
@@ -511,6 +512,7 @@ struct PostOrigin {
     heads: Arc<AtomicUsize>,
     gets: Arc<AtomicUsize>,
     bodies: Arc<Mutex<Vec<Vec<u8>>>>,
+    heads_text: Arc<Mutex<Vec<String>>>,
     stop: Arc<AtomicBool>,
     thread: Option<thread::JoinHandle<()>>,
 }
@@ -525,16 +527,17 @@ impl PostOrigin {
         let heads = Arc::new(AtomicUsize::new(0));
         let gets = Arc::new(AtomicUsize::new(0));
         let bodies = Arc::new(Mutex::new(Vec::new()));
+        let heads_text = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
-        let (co, po, he, ge, bo, st) = (
-            connections.clone(), posts.clone(), heads.clone(), gets.clone(), bodies.clone(), stop.clone(),
+        let (co, po, he, ge, bo, ht, st) = (
+            connections.clone(), posts.clone(), heads.clone(), gets.clone(), bodies.clone(), heads_text.clone(), stop.clone(),
         );
         let thread = thread::spawn(move || {
             let payload = Arc::new(payload);
             while !st.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((mut stream, _)) => {
-                        let (payload, co, po, he, ge, bo) = (payload.clone(), co.clone(), po.clone(), he.clone(), ge.clone(), bo.clone());
+                        let (payload, co, po, he, ge, bo, ht) = (payload.clone(), co.clone(), po.clone(), he.clone(), ge.clone(), bo.clone(), ht.clone());
                         thread::spawn(move || {
                             co.fetch_add(1, Ordering::SeqCst);
                             let _ = stream.set_nonblocking(false);
@@ -546,6 +549,7 @@ impl PostOrigin {
                                 head.push(b[0]);
                             }
                             let text = String::from_utf8_lossy(&head).to_string();
+                            ht.lock().unwrap().push(text.clone());
                             let method = text.split_whitespace().next().unwrap_or("").to_string();
                             match method.as_str() {
                                 "POST" => { po.fetch_add(1, Ordering::SeqCst); }
@@ -597,7 +601,7 @@ impl PostOrigin {
                 }
             }
         });
-        PostOrigin { url, connections, posts, heads, gets, bodies, stop, thread: Some(thread) }
+        PostOrigin { url, connections, posts, heads, gets, bodies, heads_text, stop, thread: Some(thread) }
     }
 }
 
@@ -735,4 +739,111 @@ fn a29_sealed_context_is_applied_and_wiped_on_completion() {
         );
         thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Lux P1-1 (PR47 delta): the DPAPI capture store is wired into task
+/// execution, not just stored. A GET capture's cookie/header/UA ride
+/// the probe and the segment request, so a cookie-gated origin serves
+/// the file and refuses nothing. Windows-only: DPAPI seal (Q2).
+#[cfg(windows)]
+#[test]
+fn capture_store_context_is_applied_to_probe_and_segment() {
+    let dir = tempfile::tempdir().unwrap();
+    let downloads = dir.path().join("downloads");
+    std::fs::create_dir_all(&downloads).unwrap();
+    let body: Vec<u8> = (0..48 * 1024).map(|i| (i % 251) as u8).collect();
+    let origin = CookieOrigin::start(body.clone());
+    let engine = make_engine(dir.path());
+    let capture = CaptureContext {
+        cookie: Some(COOKIE.to_string()),
+        headers: vec![("Authorization".to_string(), AUTH.to_string())],
+        user_agent: Some("BrowserUA/1.0".to_string()),
+        post_body: None,
+        post_content_type: None,
+    };
+    let id = engine
+        .add(
+            AddRequest::new(origin.url.clone())
+                .dest_dir(&downloads)
+                .filename("a.bin")
+                .capture(capture),
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let task = engine.task(id).unwrap();
+        if task.state.is_terminal() {
+            assert_eq!(task.state, TaskState::Completed, "{task:?}");
+            break;
+        }
+        assert!(Instant::now() < deadline, "stuck: {task:?}");
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(std::fs::read(downloads.join("a.bin")).unwrap(), body);
+    assert!(origin.served.load(Ordering::SeqCst) >= 1);
+    assert_eq!(
+        origin.refused.load(Ordering::SeqCst),
+        0,
+        "every probe/segment request carried the capture context"
+    );
+    engine.shutdown();
+}
+
+/// Lux P1-1 (PR47 delta): a capture-store POST replays exactly once
+/// through SingleShotPost + RequestSpec::post, with cookie/header/UA/
+/// content-type on that one connection and no probe. Windows-only.
+#[cfg(windows)]
+#[test]
+fn capture_store_post_replays_once_with_context() {
+    let dir = tempfile::tempdir().unwrap();
+    let downloads = dir.path().join("downloads");
+    std::fs::create_dir_all(&downloads).unwrap();
+    let payload: Vec<u8> = (0..32 * 1024).map(|i| (i % 239) as u8).collect();
+    let origin = PostOrigin::start(payload.clone());
+    let engine = make_engine(dir.path());
+    let post_plain = b"field=value&second=hello+world".to_vec();
+    let capture = CaptureContext {
+        cookie: Some(COOKIE.to_string()),
+        headers: vec![("Authorization".to_string(), AUTH.to_string())],
+        user_agent: Some("BrowserUA/1.0".to_string()),
+        post_body: Some(post_plain.clone()),
+        post_content_type: Some("application/x-www-form-urlencoded".to_string()),
+    };
+    let id = engine
+        .add(
+            AddRequest::new(origin.url.clone())
+                .dest_dir(&downloads)
+                .filename("post.bin")
+                .capture(capture),
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(12);
+    loop {
+        let task = engine.task(id).unwrap();
+        if task.state.is_terminal() {
+            assert_eq!(task.state, TaskState::Completed, "{task:?}");
+            break;
+        }
+        assert!(Instant::now() < deadline, "stuck: {task:?}");
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(std::fs::read(downloads.join("post.bin")).unwrap(), payload);
+    assert_eq!(origin.posts.load(Ordering::SeqCst), 1, "one POST replay");
+    assert_eq!(origin.heads.load(Ordering::SeqCst), 0, "no HEAD probe");
+    assert_eq!(origin.gets.load(Ordering::SeqCst), 0, "no GET probe");
+    assert_eq!(origin.bodies.lock().unwrap().as_slice(), [post_plain]);
+    let heads = origin.heads_text.lock().unwrap();
+    assert_eq!(heads.len(), 1);
+    let head = &heads[0];
+    assert_eq!(header_value(head, "cookie").as_deref(), Some(COOKIE));
+    assert_eq!(header_value(head, "authorization").as_deref(), Some(AUTH));
+    assert_eq!(
+        header_value(head, "user-agent").as_deref(),
+        Some("BrowserUA/1.0")
+    );
+    assert_eq!(
+        header_value(head, "content-type").as_deref(),
+        Some("application/x-www-form-urlencoded")
+    );
+    engine.shutdown();
 }

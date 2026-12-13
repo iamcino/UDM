@@ -442,11 +442,11 @@ impl Settings {
                     "use_system_proxy" => self.use_system_proxy = b,
                     "verify_checksums" => self.verify_checksums = b,
                     "delete_part_on_remove" => self.delete_part_on_remove = b,
-                    "auto_categorize" => self.auto_categorize = b,
                     "close_to_tray" => self.close_to_tray = b,
                     "minimize_to_tray" => self.minimize_to_tray = b,
                     "start_minimized" => self.start_minimized = b,
                     "start_with_windows" => self.start_with_windows = b,
+                    "auto_categorize" => self.auto_categorize = b,
                     _ => unreachable!(),
                 }
             }

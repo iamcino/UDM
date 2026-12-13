@@ -241,7 +241,8 @@ fn main() {
     // G3: the Start-with-Windows entry appends --minimized when the
     // start_minimized setting is on; the app then starts hidden in the
     // tray (see state::setup). A normal launch shows the window as usual.
-    let hidden = std::env::args().any(|a| a == "--minimized");
+    let args: Vec<String> = std::env::args().collect();
+    let hidden = startup::start_hidden_from_args(args.iter().map(String::as_str));
     let layout = update_layout.clone();
     let relaunch = relaunch_after_apply.clone();
     let eng = engine.clone();
