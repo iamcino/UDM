@@ -1907,292 +1907,312 @@ async fn run_segment(
         )),
     };
 
+    let mut done = done;
     let result = async {
-        let offset = start + done;
-        file.seek_start(offset)
-            .await
-            .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-
-        let initial_budget = applicable_budget(&ctx, &cell);
-        let spec = spec_with_task_headers(RequestSpec::get(&plan.request_url), &cell)
-            .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
-            .with_if_range(plan.if_range.clone())
-            .with_family_route(plan.route.clone());
-
-        // Revocation (pause/cancel/remove/shutdown) must not wait for connect or
-        // response headers. Dropping an unopened request touches no file.
-        let mut opened = tokio::select! {
-            biased;
-            _ = token.cancelled() => return Ok(()),
-            opened = ctx.state.net.open_observed(
-                &spec,
-                plan.pref,
-                &cell.lanes,
-                cell.id,
-                ctx.generation,
-                index,
-                initial_budget.is_some(),
-            ) => opened?,
-        };
-        let active_request = ActiveRequest::new(&cell);
-
-        if !crate::net::content_coding_is_identity(
-            crate::net::content_encoding(&opened.headers).as_deref(),
-        ) {
-            opened.body.end_network();
-            return Err(Error::UnsupportedCoding);
-        }
-        if opened.is_range_not_satisfiable() {
-            let class = classify_416(
-                usable_416_total(&opened),
-                cell.record.read().representation_bound.as_ref(),
-                done,
-                length,
-                plan_bound_matches(&cell, &plan),
-            );
-            opened.body.end_network();
-            // 416 never adds coverage and never calls `mark_finished`.
-            return match class {
-                RangeClass::Mismatch => Err(Error::RemoteChanged),
-                RangeClass::NotSatisfiable => Err(Error::RangeNotSatisfiable),
-            };
-        }
-        if !opened.is_success() {
-            return Err(Error::HttpStatus {
-                status: opened.status,
-                url: plan.request_url.clone(),
-                retry_after: crate::util::retry_after_for(opened.status, &opened.headers),
-            });
-        }
-        let response_length = validate_response(&opened, &plan, offset, end)?;
-        // Content-Length framing defines the body end: exact length is
-        // terminal even if the origin holds the socket. Chunked framing
-        // has no such bound until the terminator, so an extra chunk after
-        // the declared range must still surface as an integrity failure;
-        // only EOF or a stall after exact length completes that case (L7).
-        let framed_by_content_length = opened.content_length().is_some();
-        confirm_segment_representation(&ctx, &cell, &mut plan, &opened)?;
-
-        // Record which transport is actually delivering this task's bytes.
-        {
-            let mut record = cell.record.write();
-            record.transport_summary.observe(opened.transport);
-            record.transport = record.transport_summary.legacy();
-        }
-
-        let _path_use = plan.route.as_ref().and_then(|route| {
-            cell.lanes.admit_path(
-                ctx.generation,
-                route.family,
-                plan.allocation_epoch,
-                opened.transport,
-                &opened.final_url,
-                opened.remote_addr,
-            )
-        });
-
-        let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
-        // Flushed means the OS has accepted the write, not power-loss durability.
-        let mut flushed: u64 = done;
-        let mut buffered_bytes: usize = 0;
-        // EOF is the network terminal. Cancel is too, but it must not be mistaken
-        // for a body the caller still has to flush before dropping in-use.
-        let mut network_eof = false;
-        let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
-
-        // B3 (DEC5): `None` runs the original raw read loop with no service
-        // interaction. The only hot-path addition is the policy-presence branch.
-        // Re-evaluate after the response arrives: the policy may have changed
-        // during open, and a family route planned earlier may still be guarded.
-        // The loop below reopens that actual guarded response before attaching.
-        let mut budgeted: Option<BudgetedPayload> = None;
-
         loop {
-            if token.is_cancelled() {
-                break;
-            }
-            if budgeted.is_none() {
-                if let Some(next) = applicable_budget(&ctx, &cell) {
-                    if opened.h12_read_timeout {
-                        // This response was opened before the cap appeared. Its
-                        // reqwest read guard would count the first credit wait as
-                        // silence, so let the existing segment supervisor reopen
-                        // from the committed offset on the unguarded client.
-                        opened.body.end_network();
-                        return Err(Error::BudgetClientReopen);
-                    }
-                    budgeted = Some(BudgetedPayload::new(next));
-                }
-            }
-            // Only the network read races revocation (F1). File writes below are
-            // never raced or dropped mid-flight: a write that was submitted is
-            // awaited to completion, so draining a revoked run leaves no unknown
-            // write behind it.
-            let mut bypass = false;
-            let exact_received = response_length
-                .is_some_and(|len| flushed - done + buffered_bytes as u64 == len);
-            let chunk_result = match budgeted.as_mut() {
-                None => tokio::select! {
-                    biased;
-                    _ = token.cancelled() => break,
-                    chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
-                        .map_err(|_| Error::Stall {
-                            secs: stall.as_secs(),
-                        })
-                        .and_then(|r| r.map_err(Error::from)),
-                },
-                Some(payload) => {
-                    let out = payload.next(&mut opened.body, &token, stall).await;
-                    if payload.revoked {
-                        break;
-                    }
-                    // Pending bytes are drained above; from here the raw loop runs.
-                    bypass = !ctx.state.budget.is_active();
-                    out
-                }
-            };
-            let chunk = match chunk_result {
-                Ok(chunk) => chunk,
-                // Chunked body held open after exactly the declared range:
-                // no extra body arrived within the stall window, so the
-                // declared response is complete (L7). Extra bytes arriving
-                // before the stall still hit the exceeds check below.
-                Err(Error::Stall { .. } | Error::Timeout { .. }) if exact_received => {
-                    network_eof = true;
-                    break;
-                }
-                Err(e) => return Err(e),
-            };
-            if bypass {
-                budgeted = None;
-            }
-            let Some(chunk) = chunk else {
-                network_eof = true;
-                break;
-            };
-            if chunk.is_empty() {
-                continue;
-            }
-
-            // Validate chunk against expected length if known.
-            let received = flushed - done + buffered_bytes as u64;
-            if response_length.is_some_and(|len| chunk.len() as u64 > len.saturating_sub(received))
-            {
-                return Err(Error::InvalidResponse(
-                    "body exceeds the declared response range".into(),
-                ));
-            }
-            let to_write = &chunk[..];
-
-            if to_write.is_empty() {
-                break;
-            }
-
-            // Narrow defense: a superseded run writes no further bytes. Overlap is
-            // already excluded by drain-before-regrant (`running`).
-            cell.fence(ctx.generation)?;
-            if let Some(gate) = cell
-                .proof_gate(crate::engine::proof::ProofPoint::BeforeWrite)
-                .filter(|g| g.segment.is_none_or(|s| s == index))
-            {
-                gate.wait_async(to_write.len() as u64).await;
-                if token.is_cancelled() {
-                    return Ok(());
-                }
-            }
-            cell.fence(ctx.generation)?;
-            cell.allocation_fence(index, plan.allocation_epoch)?;
-            file.write_all(to_write)
+            let offset = start + done;
+            file.seek_start(offset)
                 .await
                 .map_err(|e| Error::io(plan.part_path.clone(), e))?;
 
-            buffered_bytes += to_write.len();
-            cell.received
-                .fetch_add(to_write.len() as u64, Ordering::Relaxed);
-            // A complete declared response is terminal even if the origin
-            // holds the connection open without a chunked terminator/EOF
-            // (L7: .part reached full length, then stall timeout).
-            if framed_by_content_length
-                && response_length
-                    .is_some_and(|len| flushed - done + buffered_bytes as u64 >= len)
-            {
-                network_eof = true;
-                break;
+            let initial_budget = applicable_budget(&ctx, &cell);
+            let spec = spec_with_task_headers(RequestSpec::get(&plan.request_url), &cell)
+                .with_range(offset, if end == OPEN_ENDED { None } else { Some(end) })
+                .with_if_range(plan.if_range.clone())
+                .with_family_route(plan.route.clone());
+
+            // Revocation (pause/cancel/remove/shutdown) must not wait for connect or
+            // response headers. Dropping an unopened request touches no file.
+            let mut opened = tokio::select! {
+                biased;
+                _ = token.cancelled() => return Ok(()),
+                opened = ctx.state.net.open_observed(
+                    &spec,
+                    plan.pref,
+                    &cell.lanes,
+                    cell.id,
+                    ctx.generation,
+                    index,
+                    initial_budget.is_some(),
+                ) => opened?,
+            };
+            let active_request = ActiveRequest::new(&cell);
+
+            if !crate::net::content_coding_is_identity(
+                crate::net::content_encoding(&opened.headers).as_deref(),
+            ) {
+                opened.body.end_network();
+                return Err(Error::UnsupportedCoding);
             }
-            // Periodically flush buffer down to disk so resume milestones advance safely
-            // without incurring disk flush overhead on every chunk.
-            if buffered_bytes >= max_unflushed_bytes {
+            if opened.is_range_not_satisfiable() {
+                let class = classify_416(
+                    usable_416_total(&opened),
+                    cell.record.read().representation_bound.as_ref(),
+                    done,
+                    length,
+                    plan_bound_matches(&cell, &plan),
+                );
+                opened.body.end_network();
+                // 416 never adds coverage and never calls `mark_finished`.
+                return match class {
+                    RangeClass::Mismatch => Err(Error::RemoteChanged),
+                    RangeClass::NotSatisfiable => Err(Error::RangeNotSatisfiable),
+                };
+            }
+            if !opened.is_success() {
+                return Err(Error::HttpStatus {
+                    status: opened.status,
+                    url: plan.request_url.clone(),
+                    retry_after: crate::util::retry_after_for(opened.status, &opened.headers),
+                });
+            }
+            let response_length = validate_range_response(&opened, &plan, offset, end, true)?;
+            // Content-Length framing defines the body end: exact length is
+            // terminal even if the origin holds the socket. Chunked framing
+            // has no such bound until the terminator, so an extra chunk after
+            // the declared range must still surface as an integrity failure;
+            // only EOF or a stall after exact length completes that case (L7).
+            let framed_by_content_length = opened.content_length().is_some();
+            confirm_segment_representation(&ctx, &cell, &mut plan, &opened)?;
+
+            // Record which transport is actually delivering this task's bytes.
+            {
+                let mut record = cell.record.write();
+                record.transport_summary.observe(opened.transport);
+                record.transport = record.transport_summary.legacy();
+            }
+
+            let _path_use = plan.route.as_ref().and_then(|route| {
+                cell.lanes.admit_path(
+                    ctx.generation,
+                    route.family,
+                    plan.allocation_epoch,
+                    opened.transport,
+                    &opened.final_url,
+                    opened.remote_addr,
+                )
+            });
+
+            let stall = Duration::from_secs(ctx.settings.stall_timeout_secs);
+            // Flushed means the OS has accepted the write, not power-loss durability.
+            let mut flushed: u64 = done;
+            let mut buffered_bytes: usize = 0;
+            // EOF is the network terminal. Cancel is too, but it must not be mistaken
+            // for a body the caller still has to flush before dropping in-use.
+            let mut network_eof = false;
+            let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
+
+            // B3 (DEC5): `None` runs the original raw read loop with no service
+            // interaction. The only hot-path addition is the policy-presence branch.
+            // Re-evaluate after the response arrives: the policy may have changed
+            // during open, and a family route planned earlier may still be guarded.
+            // The loop below reopens that actual guarded response before attaching.
+            let mut budgeted: Option<BudgetedPayload> = None;
+
+            loop {
+                if token.is_cancelled() {
+                    break;
+                }
+                if budgeted.is_none() {
+                    if let Some(next) = applicable_budget(&ctx, &cell) {
+                        if opened.h12_read_timeout {
+                            // This response was opened before the cap appeared. Its
+                            // reqwest read guard would count the first credit wait as
+                            // silence, so let the existing segment supervisor reopen
+                            // from the committed offset on the unguarded client.
+                            opened.body.end_network();
+                            return Err(Error::BudgetClientReopen);
+                        }
+                        budgeted = Some(BudgetedPayload::new(next));
+                    }
+                }
+                // Only the network read races revocation (F1). File writes below are
+                // never raced or dropped mid-flight: a write that was submitted is
+                // awaited to completion, so draining a revoked run leaves no unknown
+                // write behind it.
+                let mut bypass = false;
+                let exact_received = response_length
+                    .is_some_and(|len| flushed - done + buffered_bytes as u64 == len);
+                let chunk_result = match budgeted.as_mut() {
+                    None => tokio::select! {
+                        biased;
+                        _ = token.cancelled() => break,
+                        chunk = tokio::time::timeout(stall, opened.body.chunk()) => chunk
+                            .map_err(|_| Error::Stall {
+                                secs: stall.as_secs(),
+                            })
+                            .and_then(|r| r.map_err(Error::from)),
+                    },
+                    Some(payload) => {
+                        let out = payload.next(&mut opened.body, &token, stall).await;
+                        if payload.revoked {
+                            break;
+                        }
+                        // Pending bytes are drained above; from here the raw loop runs.
+                        bypass = !ctx.state.budget.is_active();
+                        out
+                    }
+                };
+                let chunk = match chunk_result {
+                    Ok(chunk) => chunk,
+                    // Chunked body held open after exactly the declared range:
+                    // no extra body arrived within the stall window, so the
+                    // declared response is complete (L7). Extra bytes arriving
+                    // before the stall still hit the exceeds check below.
+                    Err(Error::Stall { .. } | Error::Timeout { .. }) if exact_received => {
+                        network_eof = true;
+                        break;
+                    }
+                    Err(e) => return Err(e),
+                };
+                if bypass {
+                    budgeted = None;
+                }
+                let Some(chunk) = chunk else {
+                    network_eof = true;
+                    break;
+                };
+                if chunk.is_empty() {
+                    continue;
+                }
+
+                // Validate chunk against expected length if known.
+                let received = flushed - done + buffered_bytes as u64;
+                if response_length
+                    .is_some_and(|len| chunk.len() as u64 > len.saturating_sub(received))
+                {
+                    return Err(Error::InvalidResponse(
+                        "body exceeds the declared response range".into(),
+                    ));
+                }
+                let to_write = &chunk[..];
+
+                if to_write.is_empty() {
+                    break;
+                }
+
+                // Narrow defense: a superseded run writes no further bytes. Overlap is
+                // already excluded by drain-before-regrant (`running`).
+                cell.fence(ctx.generation)?;
+                if let Some(gate) = cell
+                    .proof_gate(crate::engine::proof::ProofPoint::BeforeWrite)
+                    .filter(|g| g.segment.is_none_or(|s| s == index))
+                {
+                    gate.wait_async(to_write.len() as u64).await;
+                    if token.is_cancelled() {
+                        return Ok(());
+                    }
+                }
+                cell.fence(ctx.generation)?;
+                cell.allocation_fence(index, plan.allocation_epoch)?;
+                file.write_all(to_write)
+                    .await
+                    .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+
+                buffered_bytes += to_write.len();
+                cell.received
+                    .fetch_add(to_write.len() as u64, Ordering::Relaxed);
+                // A complete declared response is terminal even if the origin
+                // holds the connection open without a chunked terminator/EOF
+                // (L7: .part reached full length, then stall timeout).
+                if framed_by_content_length
+                    && response_length
+                        .is_some_and(|len| flushed - done + buffered_bytes as u64 >= len)
+                {
+                    network_eof = true;
+                    break;
+                }
+                // Periodically flush buffer down to disk so resume milestones advance safely
+                // without incurring disk flush overhead on every chunk.
+                if buffered_bytes >= max_unflushed_bytes {
+                    file.flush_out()
+                        .await
+                        .map_err(|e| Error::io(plan.part_path.clone(), e))?;
+                    flushed += buffered_bytes as u64;
+                    buffered_bytes = 0;
+                    note_flushed_progress(
+                        &ctx,
+                        &cell,
+                        index,
+                        flushed,
+                        length,
+                        plan.allocation_epoch,
+                    )?;
+                }
+            }
+
+            // Network terminal is this drop, not the tail flush below and not the
+            // `ActiveRequest` guard, which stays alive across that flush. Cancel
+            // takes the same drop, so in-use does not wait out `stall` or the write.
+            opened.body.end_network();
+            if let Some(gate) = cell
+                .proof_gate(crate::engine::proof::ProofPoint::AfterBodyBeforeFlush)
+                .filter(|g| g.segment.is_none_or(|s| s == index))
+            {
+                gate.wait_async(flushed + buffered_bytes as u64).await;
+            }
+            if network_eof && !token.is_cancelled() {
+                if let Some(gate) = ctx.state.net.tail_flush_gate() {
+                    tokio::select! {
+                        biased;
+                        _ = token.cancelled() => {}
+                        _ = gate.wait_for_release() => {}
+                    }
+                }
+            }
+
+            // Flush any remaining buffered data before exiting the transfer loop.
+            if buffered_bytes > 0 {
                 file.flush_out()
                     .await
                     .map_err(|e| Error::io(plan.part_path.clone(), e))?;
                 flushed += buffered_bytes as u64;
-                buffered_bytes = 0;
                 note_flushed_progress(&ctx, &cell, index, flushed, length, plan.allocation_epoch)?;
             }
-        }
 
-        // Network terminal is this drop, not the tail flush below and not the
-        // `ActiveRequest` guard, which stays alive across that flush. Cancel
-        // takes the same drop, so in-use does not wait out `stall` or the write.
-        opened.body.end_network();
-        if let Some(gate) = cell
-            .proof_gate(crate::engine::proof::ProofPoint::AfterBodyBeforeFlush)
-            .filter(|g| g.segment.is_none_or(|s| s == index))
-        {
-            gate.wait_async(flushed + buffered_bytes as u64).await;
-        }
-        if network_eof && !token.is_cancelled() {
-            if let Some(gate) = ctx.state.net.tail_flush_gate() {
-                tokio::select! {
-                    biased;
-                    _ = token.cancelled() => {}
-                    _ = gate.wait_for_release() => {}
+            // The outer owner drains this handle on every exit, including network errors.
+            // Already ended on EOF and on cancel. A path that left the body open
+            // still ends it before `ActiveRequest` drops.
+            opened.body.end_network();
+            drop(active_request);
+
+            if token.is_cancelled() {
+                return Ok(());
+            }
+
+            if response_length.is_some_and(|len| flushed - done != len) {
+                return Err(Error::Other(format!(
+                    "segment {index} response ended early"
+                )));
+            }
+
+            if !bound_still_current(&cell, &plan) {
+                return Err(Error::RemoteChanged);
+            }
+            // A capped 206 ends one response, not the allocation. Reopen only
+            // after the exact body has been validated and flushed. Each iteration
+            // advances and repeats If-Range and representation checks.
+            if length.is_some_and(|len| flushed < len) && opened.status == 206 && flushed > done {
+                cell.fence(ctx.generation)?;
+                cell.allocation_fence(index, plan.allocation_epoch)?;
+                done = flushed;
+                continue;
+            }
+            return match length {
+                Some(len) if flushed == len => {
+                    mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
                 }
-            }
-        }
-
-        // Flush any remaining buffered data before exiting the transfer loop.
-        if buffered_bytes > 0 {
-            file.flush_out()
-                .await
-                .map_err(|e| Error::io(plan.part_path.clone(), e))?;
-            flushed += buffered_bytes as u64;
-            note_flushed_progress(&ctx, &cell, index, flushed, length, plan.allocation_epoch)?;
-        }
-
-        // The outer owner drains this handle on every exit, including network errors.
-        // Already ended on EOF and on cancel. A path that left the body open
-        // still ends it before `ActiveRequest` drops.
-        opened.body.end_network();
-        drop(active_request);
-
-        if token.is_cancelled() {
-            return Ok(());
-        }
-
-        if response_length.is_some_and(|len| flushed - done != len) {
-            return Err(Error::Other(format!(
-                "segment {index} response ended early"
-            )));
-        }
-
-        if !bound_still_current(&cell, &plan) {
-            return Err(Error::RemoteChanged);
-        }
-        match length {
-            Some(len) if flushed == len => {
-                mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
-            }
-            Some(len) if flushed < len => Err(Error::Other(format!(
-                "segment {index} ended early ({flushed} of {len} bytes)",
-            ))),
-            Some(len) => Err(Error::Other(format!(
-                "segment {index} exceeded planned length ({flushed} of {len} bytes)",
-            ))),
-            None => {
-                // Open-ended: the server closed the stream, so this is the whole file.
-                mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
-            }
+                Some(len) if flushed < len => Err(Error::Other(format!(
+                    "segment {index} ended early ({flushed} of {len} bytes)",
+                ))),
+                Some(len) => Err(Error::Other(format!(
+                    "segment {index} exceeded planned length ({flushed} of {len} bytes)",
+                ))),
+                None => {
+                    // Open-ended: the server closed the stream, so this is the whole file.
+                    mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
+                }
+            };
         }
     }
     .await;
@@ -2207,6 +2227,16 @@ async fn run_segment(
 /// Validate the supported single-range response before any bytes reach the file.
 /// The returned length bounds the *response*, including open-ended segments.
 fn validate_response(opened: &Opened, plan: &Plan, offset: u64, end: u64) -> Result<Option<u64>> {
+    validate_range_response(opened, plan, offset, end, false)
+}
+
+fn validate_range_response(
+    opened: &Opened,
+    plan: &Plan,
+    offset: u64,
+    end: u64,
+    allow_prefix: bool,
+) -> Result<Option<u64>> {
     let invalid = |message: &str| Error::InvalidResponse(message.to_string());
     let content_length = opened.content_length();
     if opened.headers.contains_key(http::header::CONTENT_LENGTH) && content_length.is_none() {
@@ -2264,9 +2294,16 @@ fn validate_response(opened: &Opened, plan: &Plan, offset: u64, end: u64) -> Res
             } else {
                 Some(end)
             };
-            if expected_end.is_some_and(|expected| last != expected) {
-                // A shorter range can be legal HTTP, but this worker only supports
-                // the exact requested range. Fail explicitly rather than misplace it.
+            // Only a bounded worker with a pinned representation can assemble
+            // multiple replies. Probes and single-stream transfers stay exact.
+            let can_continue = allow_prefix
+                && end != OPEN_ENDED
+                && plan.bound.is_some()
+                && plan.if_range.is_some()
+                && plan.total.is_some();
+            if expected_end
+                .is_some_and(|expected| last > expected || (last < expected && !can_continue))
+            {
                 return Err(invalid("Content-Range does not cover the requested range"));
             }
             let length = last
