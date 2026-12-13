@@ -1,0 +1,538 @@
+//! DLG1 section 2 dialog tests: integration footer/header, title-bar
+//! icons, Detail fitted labels and spread footer. Pixel legs use the
+//! headless software renderer; source legs pin the no-clip mechanism.
+use crate::{DetailWindow, IntegrationWindow, QuickAddWindow};
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, ModelRc, Rgb8Pixel, SharedString, VecModel};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn install() {
+    crate::state::test_platform::install();
+    crate::state::test_platform::set_event_loop_proxy(true);
+}
+
+fn render_frame(
+    window: &Rc<MinimalSoftwareWindow>,
+    width: u32,
+    height: u32,
+) -> Vec<Rgb8Pixel> {
+    window.set_size(slint::PhysicalSize::new(width, height));
+    let mut pixels = vec![Rgb8Pixel::default(); (width * height) as usize];
+    for pass in 0..4 {
+        window.request_redraw();
+        assert!(window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, width as usize);
+        }));
+        if pass == 1 {
+            crate::state::test_platform::settle_animations();
+        }
+    }
+    pixels
+}
+
+fn save(
+    dir: &std::path::Path,
+    name: &str,
+    pixels: &[Rgb8Pixel],
+    width: u32,
+    height: u32,
+) {
+    std::fs::create_dir_all(dir).unwrap();
+    let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+    image::save_buffer(
+        dir.join(name),
+        &bytes,
+        width,
+        height,
+        image::ColorType::Rgb8,
+    )
+    .unwrap();
+}
+
+fn labels(items: &[&str]) -> ModelRc<SharedString> {
+    ModelRc::new(Rc::new(VecModel::from(
+        items.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
+    )))
+}
+
+
+fn key(window: &slint::Window, text: SharedString) {
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: text.clone(),
+    });
+    window.dispatch_event(WindowEvent::KeyReleased { text });
+    slint::platform::update_timers_and_animations();
+}
+
+fn click(window: &slint::Window, pos: slint::LogicalPosition) {
+    window.dispatch_event(WindowEvent::PointerMoved { position: pos });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    slint::platform::update_timers_and_animations();
+}
+
+fn channel_delta(a: Rgb8Pixel, b: Rgb8Pixel) -> u8 {
+    (a.r as i16 - b.r as i16)
+        .abs()
+        .max((a.g as i16 - b.g as i16).abs())
+        .max((a.b as i16 - b.b as i16).abs()) as u8
+}
+
+fn pixel(pixels: &[Rgb8Pixel], width: u32, x: u32, y: u32) -> Rgb8Pixel {
+    pixels[(y * width + x) as usize]
+}
+
+fn build_integration(language: i32, theme: i32, expired: bool, countdown_low: bool) -> IntegrationWindow {
+    let ui = IntegrationWindow::new().unwrap();
+    ui.global::<crate::I18n>().on_translate(|key, language| {
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
+    });
+    ui.set_language_index(language);
+    ui.set_theme_index(theme);
+    ui.invoke_apply_appearance();
+    ui.set_url_text("https://example.com/files/udm-manual.pdf".into());
+    ui.set_countdown_text("Time left 0:47".into());
+    ui.set_countdown_low(countdown_low);
+    ui.set_size_text("24.6 MB".into());
+    ui.set_size_state(2);
+    ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
+    ui.set_category_index(0);
+    ui.set_dir_text("C:\\Users\\Cino\\Downloads".into());
+    ui.set_recent_labels(labels(&["C:\\Users\\Cino\\Downloads"]));
+    ui.set_filename_text("udm-manual.pdf".into());
+    ui.set_preview_text("C:\\Users\\Cino\\Downloads\\udm-manual.pdf".into());
+    ui.set_expired(expired);
+    ui.show().unwrap();
+    ui
+}
+
+fn build_quickadd(language: i32, theme: i32) -> QuickAddWindow {
+    let ui = QuickAddWindow::new().unwrap();
+    ui.global::<crate::I18n>().on_translate(|key, language| {
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
+    });
+    ui.set_language_index(language);
+    ui.set_theme_index(theme);
+    ui.invoke_apply_appearance();
+    ui.set_url_text("https://example.com/files/udm-manual.pdf".into());
+    ui.set_filename_text("udm-manual.pdf".into());
+    ui.set_dir_text("C:\\Users\\Cino\\Downloads".into());
+    ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
+    ui.set_category_index(0);
+    ui.show().unwrap();
+    ui
+}
+
+fn build_detail(language: i32, theme: i32) -> DetailWindow {
+    let ui = DetailWindow::new().unwrap();
+    ui.global::<crate::I18n>().on_translate(|key, language| {
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
+    });
+    ui.set_language_index(language);
+    ui.set_theme_index(theme);
+    ui.invoke_apply_appearance();
+    ui.set_filename_text("udm-manual.pdf".into());
+    ui.set_url_text("https://example.com/files/udm-manual.pdf".into());
+    ui.set_status_text("Downloading".into());
+    ui.set_size_text("24.6 MB".into());
+    ui.set_downloaded_text("12.3 MB".into());
+    ui.set_percent_text("50%".into());
+    ui.set_percent_value(0.5);
+    ui.set_speed_text("1.2 MB/s".into());
+    ui.set_eta_text("0:10".into());
+    ui.set_resume_text("Yes".into());
+    ui.set_resume_help("Resume is supported by the server.".into());
+    ui.set_destination_text("C:\\Users\\Cino\\Downloads".into());
+    ui.set_category_text("Documents".into());
+    ui.set_can_pause(true);
+    ui.set_can_resume(true);
+    ui.set_can_cancel(true);
+    ui.set_can_open_folder(true);
+    ui.set_can_open_udm(true);
+    ui.show().unwrap();
+    ui
+}
+
+#[test]
+fn integration_header_is_only_cancel_sentence() {
+    install();
+    let ui = IntegrationWindow::new().unwrap();
+    let keys = Rc::new(RefCell::new(Vec::<String>::new()));
+    let recorded = keys.clone();
+    ui.global::<crate::I18n>().on_translate(move |key, _language| {
+        recorded.borrow_mut().push(key.to_string());
+        key
+    });
+    ui.set_language_index(1);
+    ui.invoke_apply_appearance();
+    ui.set_language_index(0);
+    ui.invoke_apply_appearance();
+    ui.show().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    let _ = render_frame(&window, 560, 504);
+    let keys = keys.borrow();
+    assert!(
+        keys.iter().any(|k| k == "Cancel discards this file."),
+        "missing cancel-only header key: {keys:?}"
+    );
+    assert!(
+        keys.iter().any(|k| k == "Via browser"),
+        "missing Via browser key: {keys:?}"
+    );
+    assert!(
+        !keys.iter().any(|k| k.contains("handed to UDM")),
+        "old handed-to-UDM header key still rendered: {keys:?}"
+    );
+    assert!(
+        !keys.iter().any(|k| k == "Let the browser download it"),
+        "removed body browser action key still rendered: {keys:?}"
+    );
+}
+
+#[test]
+fn integration_footer_group_centered() {
+    install();
+    let ui = build_integration(0, 1, false, false);
+    let window = crate::state::test_platform::latest_window();
+    let (width, height) = (560u32, 504u32);
+    // Transparent secondary buttons expose their full slot only through
+    // the focus ring; glyph ink is inset by design. Focus the body, then
+    // walk to Cancel (the ninth integration tab stop) before measuring.
+    let _initial_layout = render_frame(&window, width, height);
+    click(ui.window(), slint::LogicalPosition::new(6.0, 200.0));
+    for _ in 0..9 {
+        key(ui.window(), Key::Tab.into());
+    }
+    let pixels = render_frame(&window, width, height);
+    // Zone C is 61px tall. The top hairline is not part of the centering
+    // box; the scan itself excludes the outer 4px noise margin.
+    let scan_top = height - 61 + 4;
+    let scan_bottom = height - 4;
+    let content_top = height - 61 + 1;
+    let content_bottom = height;
+    let bg = pixel(&pixels, width, 2, (scan_top + scan_bottom) / 2);
+    let mut left = None;
+    let mut right = None;
+    let mut y_sum = 0u64;
+    let mut y_count = 0u64;
+    for x in 0..width {
+        let mut occupied = false;
+        for y in scan_top..scan_bottom {
+            if channel_delta(pixel(&pixels, width, x, y), bg) > 24 {
+                occupied = true;
+                y_sum += y as u64;
+                y_count += 1;
+            }
+        }
+        if occupied {
+            if left.is_none() {
+                left = Some(x);
+            }
+            right = Some(x);
+        }
+    }
+    let (left, right) = (left.expect("footer group renders"), right.expect("footer group renders"));
+    let left_margin = left;
+    let right_margin = width - 1 - right;
+    let asymmetry = (left_margin as i32 - right_margin as i32).abs();
+    let measured_center = y_sum as f32 / y_count.max(1) as f32;
+    let band_center = (content_top + content_bottom - 1) as f32 / 2.0;
+    let vertical_delta = (measured_center - band_center).abs();
+    assert!(
+        left_margin >= 64 && asymmetry <= 3 && vertical_delta <= 3.0,
+        "footer centering failed: left_margin={left_margin}, right_margin={right_margin}, asymmetry={asymmetry}, measured_center={measured_center:.2}, band_center={band_center:.2}, vertical_delta={vertical_delta:.2}, y_count={y_count}"
+    );
+}
+
+#[test]
+fn titlebar_icon_drawn_integration_and_quickadd() {
+    install();
+    for theme in [1, 0] {
+        for is_integration in [true, false] {
+            let (width, height) = if is_integration { (560u32, 504u32) } else { (560u32, 584u32) };
+            if is_integration {
+                let ui = build_integration(0, theme, false, false);
+                let window = crate::state::test_platform::latest_window();
+                let pixels = render_frame(&window, width, height);
+                assert_title_icon(&pixels, width, "Integration", theme);
+                ui.hide().unwrap();
+            } else {
+                let ui = build_quickadd(0, theme);
+                let window = crate::state::test_platform::latest_window();
+                let pixels = render_frame(&window, width, height);
+                assert_title_icon(&pixels, width, "QuickAdd", theme);
+                ui.hide().unwrap();
+            }
+        }
+    }
+}
+
+fn assert_title_icon(pixels: &[Rgb8Pixel], width: u32, name: &str, theme: i32) {
+    let bg = pixel(pixels, width, 40, 4);
+    let corroborating_bg = pixel(pixels, width, width - 160, 4);
+    assert!(
+        channel_delta(bg, corroborating_bg) <= 2,
+        "title-strip background sample x=40,y=4 is not empty for {name} theme={theme}: {bg:?} vs {corroborating_bg:?}"
+    );
+    let count = (8u32..28)
+        .flat_map(|x| (8u32..24).map(move |y| (x, y)))
+        .filter(|(x, y)| channel_delta(pixel(pixels, width, *x, *y), bg) > 24)
+        .count();
+    assert!(
+        count >= 20,
+        "{name} theme={theme} title-bar icon drew only {count} contrasting pixels"
+    );
+}
+
+#[test]
+fn detail_footer_spreads_full_content_width() {
+    install();
+    let ui = build_detail(0, 1);
+    let window = crate::state::test_platform::latest_window();
+    let (width, height) = (620u32, 416u32);
+    // Close is the seventh Detail tab stop (two composed-row copy
+    // buttons, then the five ActionButtons in the consolidated row).
+    let _initial_layout = render_frame(&window, width, height);
+    click(ui.window(), slint::LogicalPosition::new(6.0, 200.0));
+    for _ in 0..7 {
+        key(ui.window(), Key::Tab.into());
+    }
+    let pixels = render_frame(&window, width, height);
+    let detail_source = include_str!("../ui/detail.slint");
+    let padding = detail_source
+        .split("padding:")
+        .nth(1)
+        .and_then(|tail| tail.split("px").next())
+        .and_then(|n| n.trim().parse::<u32>().ok())
+        .expect("detail content padding is declared in detail.slint");
+    let content_left = padding;
+    let content_right = padding;
+    let band_top = height - padding - 32;
+    let band_bottom = height - padding;
+    let bg = pixel(&pixels, width, 15, height - 16);
+    let mut left = None;
+    let mut right = None;
+    for x in 0..width {
+        let occupied = (band_top..band_bottom)
+            .any(|y| channel_delta(pixel(&pixels, width, x, y), bg) > 24);
+        if occupied {
+            if left.is_none() {
+                left = Some(x);
+            }
+            right = Some(x);
+        }
+    }
+    let (left, right) = (left.expect("detail footer renders"), right.expect("detail footer renders"));
+    assert!(
+        left <= content_left + 6,
+        "spread footer must reach content left: left={left}, content_left={content_left}"
+    );
+    assert!(
+        right >= width - content_right - 6,
+        "spread footer must reach content right: right={right}, limit={}",
+        width - content_right - 6
+    );
+}
+
+#[test]
+fn detail_labels_fitted_and_never_clip() {
+    let widgets = include_str!("../ui/widgets.slint");
+    assert!(
+        widgets.contains("width: max(root.key-width, self.preferred-width);"),
+        "KeyValue label width must grow to its preferred width"
+    );
+    let detail = include_str!("../ui/detail.slint");
+    assert_eq!(
+        detail.matches("KeyValue {").count(),
+        detail.matches("key-width: UdmState.detail-key-width").count(),
+        "every Detail KeyValue must opt into the fitted shared key width"
+    );
+    assert!(
+        detail.contains("width: max(UdmState.detail-key-width, self.preferred-width);"),
+        "ComposedRow labels must use the same no-clip max() form"
+    );
+    let state = include_str!("../ui/state.slint");
+    let marker = "detail-key-width:";
+    let tail = state.split(marker).nth(1).expect("detail-key-width token");
+    let value = tail
+        .split("px").next()
+        .and_then(|n| n.trim().parse::<u32>().ok())
+        .expect("detail-key-width numeric value");
+    assert!(value < 150, "detail key width {value}px must narrow the 150px default");
+}
+
+#[test]
+fn compact_enlarged_copy_icons() {
+    let integration = include_str!("../ui/integration.slint");
+    for icon in ["icon: Icons.chevron-down;", "icon: Icons.link;"] {
+        let icon_at = integration.find(icon).unwrap_or_else(|| panic!("{icon} missing"));
+        let button_at = integration[..icon_at]
+            .rfind("ActionButton {")
+            .unwrap_or_else(|| panic!("ActionButton before {icon} missing"));
+        let chunk = &integration[button_at..icon_at + icon.len()];
+        assert!(chunk.contains("compact: true;"), "{icon} button is not compact");
+        assert!(chunk.contains("icon-size: 18px;"), "{icon} button is not enlarged");
+    }
+    let detail = include_str!("../ui/detail.slint");
+    let copy_icon = detail.find("icon: root.copy-icon;").expect("ComposedRow copy icon");
+    let button_at = detail[..copy_icon].rfind("ActionButton {").expect("ComposedRow copy button");
+    let chunk = &detail[button_at..copy_icon];
+    assert!(chunk.contains("compact: true;"), "ComposedRow copy button is not compact");
+    assert!(chunk.contains("icon-size: 18px;"), "ComposedRow copy button is not enlarged");
+    let widgets = include_str!("../ui/widgets.slint");
+    assert!(
+        widgets.contains("width: root.icon-size; height: root.icon-size;"),
+        "ActionButton Icon must consume root.icon-size"
+    );
+}
+
+#[test]
+fn open_udm_button_shows_text() {
+    let detail = include_str!("../ui/detail.slint");
+    let start = detail.find("component OpenUdmButton").expect("OpenUdmButton");
+    let end = detail[start..].find("\n}\n\n// DLG1 Unit 4 composed row").map(|n| start + n).expect("OpenUdmButton end");
+    let component = &detail[start..end];
+    assert!(
+        component.contains("Text {") && component.contains("text: root.description;"),
+        "OpenUdmButton must visibly render its description text"
+    );
+}
+
+fn count_secondary_browse_fill(
+    pixels: &[Rgb8Pixel],
+    width: u32,
+    x0: u32,
+    x1: u32,
+    y0: u32,
+    y1: u32,
+) -> usize {
+    let fill = Rgb8Pixel { r: 242, g: 242, b: 245 };
+    // The light QuickAdd window and input backgrounds are within six
+    // channels of group-alt, so a raw color count cannot isolate Browse.
+    // First require the continuous dark vertical borders that make the
+    // secondary control a real button, then count group-alt fill inside
+    // those borders. Text glyphs are too discontinuous to pass as edges.
+    let edge_columns = (x0..x1)
+        .filter(|x| {
+            (y0..y1)
+                .filter(|y| {
+                    let p = pixel(pixels, width, *x, *y);
+                    p.r < 180 && p.g < 180 && p.b < 180
+                })
+                .count()
+                >= 20
+        })
+        .collect::<Vec<_>>();
+    if edge_columns.len() < 2 {
+        return 0;
+    }
+    let left = edge_columns[0];
+    let right = *edge_columns.last().unwrap();
+    if right <= left + 20 {
+        return 0;
+    }
+    let mut count = 0usize;
+    for x in left + 1..right {
+        for y in y0..y1 {
+            if channel_delta(pixel(pixels, width, x, y), fill) <= 6 {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+#[test]
+fn browse_is_a_visible_button() {
+    install();
+    let fill_target = 300usize;
+
+    let ui = build_integration(0, 1, false, false);
+    let window = crate::state::test_platform::latest_window();
+    let (width, height) = (560u32, 504u32);
+    let pixels = render_frame(&window, width, height);
+    let integration_count = count_secondary_browse_fill(
+        &pixels,
+        width,
+        width - 130,
+        width - 23,
+        329,
+        361,
+    );
+    assert!(
+        integration_count >= fill_target,
+        "Integration Browse must render as a filled, bordered button: fill pixels={integration_count}"
+    );
+    ui.hide().unwrap();
+
+    let ui = build_quickadd(0, 1);
+    let window = crate::state::test_platform::latest_window();
+    let (width, height) = (560u32, 584u32);
+    let pixels = render_frame(&window, width, height);
+    let quickadd_count = count_secondary_browse_fill(
+        &pixels,
+        width,
+        width - 130,
+        width - 23,
+        270,
+        304,
+    );
+    assert!(
+        quickadd_count >= fill_target,
+        "QuickAdd Browse must render as a filled, bordered button: fill pixels={quickadd_count}"
+    );
+    ui.hide().unwrap();
+}
+
+#[test]
+fn section2_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_SECTION2_RENDER_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    install();
+    for language in [0, 1] {
+        let lang = if language == 1 { "vi" } else { "en" };
+        for theme in [1, 0] {
+            let th = if theme == 1 { "light" } else { "dark" };
+            let ui = build_integration(language, theme, false, true);
+            let window = crate::state::test_platform::latest_window();
+            let pixels = render_frame(&window, 560, 504);
+            save(&dir, &format!("integration-{lang}-{th}.png"), &pixels, 560, 504);
+            ui.hide().unwrap();
+
+            let ui = build_detail(language, theme);
+            let window = crate::state::test_platform::latest_window();
+            let pixels = render_frame(&window, 620, 416);
+            save(&dir, &format!("detail-{lang}-{th}.png"), &pixels, 620, 416);
+            ui.hide().unwrap();
+        }
+    }
+    for theme in [1, 0] {
+        let th = if theme == 1 { "light" } else { "dark" };
+        let ui = build_quickadd(0, theme);
+        let window = crate::state::test_platform::latest_window();
+        let pixels = render_frame(&window, 560, 584);
+        save(&dir, &format!("quickadd-en-{th}.png"), &pixels, 560, 584);
+        ui.hide().unwrap();
+    }
+}

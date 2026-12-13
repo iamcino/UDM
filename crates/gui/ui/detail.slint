@@ -19,7 +19,8 @@ component OpenUdmButton inherits Rectangle {
     in property <string> description;
     in property <bool> is-enabled: true;
     callback clicked;
-    width: UdmState.control-height;
+    // Section 2: logo plus visible "Open UDM" text, not logo-only.
+    width: max(UdmState.control-height, content.preferred-width + 20px);
     height: UdmState.control-height;
     border-radius: Theme.r-control;
     background: !root.is-enabled ? transparent
@@ -29,12 +30,23 @@ component OpenUdmButton inherits Rectangle {
     accessible-label: root.description;
     accessible-enabled: root.is-enabled;
     accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
-    Image {
-        width: 20px; height: 20px;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        source: @image-url("../assets/icon.png");
-        image-fit: contain;
+    content := HorizontalLayout {
+        spacing: 6px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 20px; height: 20px;
+                source: @image-url("../assets/icon.png");
+                image-fit: contain;
+            }
+        }
+        Text {
+            text: root.description;
+            color: Theme.label2;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
     }
     hit := TouchArea {
         enabled: root.is-enabled;
@@ -43,7 +55,7 @@ component OpenUdmButton inherits Rectangle {
     Tooltip { text: @markdown("\{root.description}"); }
 }
 
-// DLG1 Unit 4 composed row: 110px label + elided value (min-width 240px,
+// DLG1 Unit 4 composed row: fitted shared-width label (section 2 narrowed) + elided value (min-width 240px,
 // full text in Tooltip) + icon-only copy button with its own Tooltip.
 component ComposedRow inherits HorizontalLayout {
     in property <string> key;
@@ -54,7 +66,7 @@ component ComposedRow inherits HorizontalLayout {
     spacing: 8px;
     height: UdmState.control-height;
     Text {
-        width: 110px;
+        width: max(UdmState.detail-key-width, self.preferred-width);
         height: 100%;
         vertical-alignment: center;
         text: root.key;
@@ -75,6 +87,8 @@ component ComposedRow inherits HorizontalLayout {
     }
     ActionButton {
         icon-only: true;
+        compact: true;
+        icon-size: 18px;
         icon: root.copy-icon;
         label: root.copy-description;
         description: root.copy-description;
@@ -206,32 +220,32 @@ export component DetailWindow inherits Window {
 
                     if root.width < 600px: VerticalLayout {
                         spacing: 2px;
-                        KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
-                        KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
-                        KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
-                        KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
-                        KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
-                        KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
-                        KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
-                        KeyValue { key: I18n.tr("Category"); value: root.category-text; }
+                        KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
+                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
+                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
+                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
+                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
+                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
+                        KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Resume Support"); value: root.resume-text; }
+                        KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Category"); value: root.category-text; }
                     }
                     if root.width >= 600px: HorizontalLayout {
                         spacing: 16px;
                         VerticalLayout {
                             horizontal-stretch: 1;
                             spacing: 2px;
-                            KeyValue { key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
-                            KeyValue { numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
-                            KeyValue { numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
-                            KeyValue { key: I18n.tr("Resume Support"); value: root.resume-text; }
+                            KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
+                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Downloaded"); value: root.downloaded-text; }
+                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
+                            KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Resume Support"); value: root.resume-text; }
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
                             spacing: 2px;
-                            KeyValue { numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
-                            KeyValue { numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
-                            KeyValue { numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
-                            KeyValue { key: I18n.tr("Category"); value: root.category-text; }
+                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Total size"); value: root.size-text; }
+                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
+                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Time left"); value: root.eta-text; value-color: UdmState.accent-hi; }
+                            KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Category"); value: root.category-text; }
                         }
                     }
                     if root.notice-text != "": Text {
@@ -279,7 +293,7 @@ export component DetailWindow inherits Window {
                 // one contextual Open, Open UDM logo, Close.
                 HorizontalLayout {
                     spacing: 8px;
-                    alignment: end;
+                    alignment: space-between;
                     ActionButton {
                         label: root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
                         icon: root.can-retry ? Icons.sync : Icons.play;

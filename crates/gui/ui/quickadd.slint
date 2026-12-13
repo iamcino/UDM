@@ -251,6 +251,7 @@ export component QuickAddWindow inherits Window {
                             }
                             ActionButton {
                                 label: I18n.tr("Browse...");
+                                secondary: true;
                                 height: UdmState.control-height;
                                 clicked => { root.browse(); }
                             }
@@ -515,6 +516,7 @@ export component QuickAddWindow inherits Window {
     ChromeOverlay {
         frame: root.frame;
         title: root.title;
+        icon: @image-url("../assets/icon.png");
         maximized: root.window-maximized;
         close => { root.dismiss(); }
         minimize => { root.chrome-minimize(); }

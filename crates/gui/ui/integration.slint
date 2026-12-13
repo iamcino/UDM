@@ -74,6 +74,8 @@ component DialogPathPicker inherits VerticalLayout {
         }
         if root.recents.length > 0: ActionButton {
             icon-only: true;
+            compact: true;
+            icon-size: 18px;
             icon: Icons.chevron-down;
             label: root.recents-label;
             description: root.recents-label;
@@ -84,6 +86,7 @@ component DialogPathPicker inherits VerticalLayout {
         }
         ActionButton {
             label: root.browse-label;
+            secondary: true;
             height: UdmState.control-height;
             is-enabled: root.enabled;
             clicked => { root.browse(); }
@@ -258,7 +261,7 @@ export component IntegrationWindow inherits Window {
                         spacing: 8px;
                         Text {
                             horizontal-stretch: 1;
-                            text: I18n.tr("The browser download has been handed to UDM. Cancel discards this file.");
+                            text: I18n.tr("Cancel discards this file.");
                             color: Theme.label2;
                             font-size: 12px;
                             wrap: word-wrap;
@@ -335,6 +338,8 @@ export component IntegrationWindow inherits Window {
                                     }
                                     ActionButton {
                                         icon-only: true;
+                                        compact: true;
+                                        icon-size: 18px;
                                         icon: Icons.link;
                                         label: root.copy-url-label;
                                         description: root.copy-url-label;
@@ -476,17 +481,6 @@ export component IntegrationWindow inherits Window {
                                     enabled: !root.expired;
                                 }
 
-                                if !root.expired: HorizontalLayout {
-                                    alignment: end;
-                                    ActionButton {
-                                        // A26: return is a distinct secondary body action,
-                                        // never conflated with Cancel/Discard.
-                                        label: I18n.tr("Let the browser download it");
-                                        height: UdmState.control-height;
-                                        clicked => { root.browser-return(); }
-                                    }
-                                }
-
                                 if root.error-text != "": Text {
                                     text: root.error-text;
                                     color: UdmState.err;
@@ -503,9 +497,11 @@ export component IntegrationWindow inherits Window {
                     }
                 }
 
-                // Zone C: the 61px action bar (DLG1 Q1=B): Cancel left,
-                // spacer, optional low-countdown pill, Download primary
-                // right. Both buttons share UdmState.control-height.
+                // Zone C: the 61px action bar (section 2): centered
+                // Cancel - Via browser (globe) - Download primary.
+                // Via browser is the A26 browser-return action, never
+                // conflated with Cancel/Discard. Optional low-countdown
+                // pill trails the group.
                 Rectangle {
                     height: 61px;
                     background: Theme.group;
@@ -516,21 +512,25 @@ export component IntegrationWindow inherits Window {
                         background: Theme.separator;
                     }
                     HorizontalLayout {
+                        y: 1px + (parent.height - 1px - UdmState.control-height) / 2;
+                        height: UdmState.control-height;
                         padding-left: 16px;
                         padding-right: 16px;
                         spacing: 8px;
                         alignment: center;
+                        HorizontalLayout { horizontal-stretch: 1; }
                         ActionButton {
                             label: I18n.tr("Cancel");
                             icon: Icons.close;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                         }
-                        HorizontalLayout { horizontal-stretch: 1; }
-                        if root.countdown-low && !root.expired: Pill {
-                            text: root.countdown-text;
-                            fg: UdmState.warn;
-                            bg: UdmState.warn.with-alpha(0.12);
+                        ActionButton {
+                            label: I18n.tr("Via browser");
+                            icon: Icons.globe;
+                            height: UdmState.control-height;
+                            is-enabled: !root.expired;
+                            clicked => { root.browser-return(); }
                         }
                         ActionButton {
                             label: I18n.tr("Download");
@@ -540,6 +540,12 @@ export component IntegrationWindow inherits Window {
                             is-enabled: !root.expired;
                             clicked => { root.download(); }
                         }
+                        HorizontalLayout { horizontal-stretch: 1; }
+                        if root.countdown-low && !root.expired: Pill {
+                            text: root.countdown-text;
+                            fg: UdmState.warn;
+                            bg: UdmState.warn.with-alpha(0.12);
+                        }
                     }
                 }
             }
@@ -548,6 +554,7 @@ export component IntegrationWindow inherits Window {
     ChromeOverlay {
         frame: root.frame;
         title: root.title;
+        icon: @image-url("../assets/icon.png");
         maximized: root.window-maximized;
         close => { root.dismiss(); }
         minimize => { root.chrome-minimize(); }
