@@ -441,6 +441,9 @@ pub fn setup(
             let settings = g_close.engine.settings();
             if settings.close_to_tray && g_close.tray.borrow().is_some() {
                 if let Some(ui) = g_close.ui.upgrade() {
+                    // L4: snapshot before hide destroys placement
+                    // state, same as close_main_window.
+                    snapshot_normal_rect(&g_close, &ui);
                     let _ = ui.window().hide();
                 }
                 if let Some(tray) = g_close.tray.borrow_mut().as_mut() {
@@ -1295,7 +1298,7 @@ fn tray_poll(g: &Rc<Gui>) {
         }
     }
     for action in actions {
-        tracing::info!(?action, "tray action handled");
+        tracing::debug!(?action, "tray action handled");
         match action {
             TrayAction::ShowPopup => toggle_popup(g),
             TrayAction::Show => {

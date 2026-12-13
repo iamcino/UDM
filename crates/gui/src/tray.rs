@@ -626,7 +626,7 @@ mod imp {
                 actions.push(action);
             }
             while let Ok(event) = TrayIconEvent::receiver().try_recv() {
-                tracing::info!(?event, "tray icon event received");
+                tracing::debug!(?event, "tray icon event received");
                 if let Some(action) = self.icon_events.borrow_mut().map(&event) {
                     actions.push(action);
                 }

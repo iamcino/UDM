@@ -277,6 +277,13 @@ pub fn current_normal_rect(hwnd: isize) -> Option<WindowRect> {
 /// it at (-32000,-32000) non-iconic and clobbers rcNormalPosition,
 /// which made every later placement restore a no-op (Sona L4 FAIL
 /// 0/3 on two heads; rescue fired ~150 ms for 6 s, zero movement).
+/// P2: the tray-restore discriminator line is WARN only when the
+/// restore failed (SetWindowPos error, or the window is still
+/// parked at the iconic sentinel rect afterwards).
+pub fn restore_log_is_warn(set_window_pos_ok: bool, after_iconic: bool) -> bool {
+    !set_window_pos_ok || after_iconic
+}
+
 /// A window already visible on-screen is left untouched. Logs the
 /// discriminator line (stored / rcNormal / target / API result /
 /// rect after) once per call so a rig rerun proves which branch ran.
@@ -346,17 +353,35 @@ pub fn restore_window_to(hwnd: isize, stored: Option<WindowRect>) {
         let err = if ok == 0 { GetLastError() } else { 0 };
         let mut after: RECT = std::mem::zeroed();
         let have_after = GetWindowRect(hwnd as _, &mut after) != 0;
-        tracing::warn!(
-            hwnd,
-            ?stored,
-            ?rc_normal,
-            ?target,
-            set_window_pos_ok = ok != 0,
-            err,
-            after_left = if have_after { after.left } else { i32::MIN },
-            after_top = if have_after { after.top } else { i32::MIN },
-            "tray restore SetWindowPos before show (L4)"
-        );
+        // P2: WARN only when the restore actually failed; a
+        // successful restore is the normal tray-show path and
+        // logs at info (rig discriminator line kept).
+        let after_iconic = have_after && is_iconic_rect(after.left, after.top);
+        if restore_log_is_warn(ok != 0, after_iconic) {
+            tracing::warn!(
+                hwnd,
+                ?stored,
+                ?rc_normal,
+                ?target,
+                set_window_pos_ok = ok != 0,
+                err,
+                after_left = if have_after { after.left } else { i32::MIN },
+                after_top = if have_after { after.top } else { i32::MIN },
+                "tray restore SetWindowPos before show (L4)"
+            );
+        } else {
+            tracing::info!(
+                hwnd,
+                ?stored,
+                ?rc_normal,
+                ?target,
+                set_window_pos_ok = ok != 0,
+                err,
+                after_left = if have_after { after.left } else { i32::MIN },
+                after_top = if have_after { after.top } else { i32::MIN },
+                "tray restore SetWindowPos before show (L4)"
+            );
+        }
         if ok == 0 {
             // Placement fallback with rcNormalPosition overwritten
             // from the chosen target (never the clobbered sentinel).
@@ -459,7 +484,10 @@ fn centered_default(work_area: WindowRect) -> WindowRect {
 
 #[cfg(test)]
 mod l4_tests {
-    use super::{choose_restore_rect, is_iconic_rect, needs_placement_restore, WindowRect};
+    use super::{
+        choose_restore_rect, is_iconic_rect, needs_placement_restore, restore_log_is_warn,
+        WindowRect,
+    };
 
     const WORK: WindowRect = WindowRect {
         left: 0,
@@ -523,6 +551,14 @@ mod l4_tests {
         assert!(needs_placement_restore(true, 100, 100));
         assert!(!needs_placement_restore(false, 100, 100));
         assert!(!is_iconic_rect(-100, 100));
+    }
+
+    #[test]
+    fn p2_restore_warn_only_on_failure() {
+        assert!(!restore_log_is_warn(true, false));
+        assert!(restore_log_is_warn(false, false));
+        assert!(restore_log_is_warn(true, true));
+        assert!(restore_log_is_warn(false, true));
     }
 }
 
