@@ -197,18 +197,99 @@ pub fn needs_placement_restore(iconic: bool, left: i32, top: i32) -> bool {
     iconic || is_iconic_rect(left, top)
 }
 
-/// Restore a tray-hidden HWND to its pre-minimize rect and show it.
-/// GetWindowPlacement keeps rcNormalPosition across the minimize,
-/// so SetWindowPlacement with SW_SHOWNORMAL returns the window
-/// on-screen even when the HWND is no longer iconic (the L4 root
-/// cause). A normal on-screen window is left untouched.
-pub fn restore_window(hwnd: isize) {
+/// Snapshot the normal (pre-minimize) rect while it is still true:
+/// rcNormalPosition from placement, else the current rect when the
+/// window is visible, on-screen and not maximized. Call BEFORE any
+/// hide: showing a hidden-while-iconic window clobbers
+/// rcNormalPosition to the sentinel, after which the true rect is
+/// unrecoverable from placement (Sona L4 r2, 2026-12-13).
+pub fn snapshot_normal_rect(hwnd: isize) -> Option<WindowRect> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowPlacement, WINDOWPLACEMENT,
+        };
+        if hwnd == 0 {
+            return None;
+        }
+        let mut placement: WINDOWPLACEMENT = std::mem::zeroed();
+        placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        if GetWindowPlacement(hwnd as _, &mut placement) != 0 {
+            let r = placement.rcNormalPosition;
+            let rect = WindowRect {
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+            };
+            if rect.is_valid_normal() {
+                return Some(rect);
+            }
+        }
+        current_normal_rect(hwnd)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        None
+    }
+}
+
+/// The current rect when it is a trustworthy normal position:
+/// visible, not iconic, not maximized, not at the sentinel. Used to
+/// refresh the stored snapshot on poll ticks.
+pub fn current_normal_rect(hwnd: isize) -> Option<WindowRect> {
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::Foundation::RECT;
         use windows_sys::Win32::UI::WindowsAndMessaging::{
-            GetWindowPlacement, GetWindowRect, IsIconic, SetWindowPlacement, ShowWindow,
-            SW_RESTORE, SW_SHOWNORMAL, WINDOWPLACEMENT,
+            GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
+        };
+        if hwnd == 0
+            || IsWindowVisible(hwnd as _) == 0
+            || IsIconic(hwnd as _) != 0
+            || IsZoomed(hwnd as _) != 0
+        {
+            return None;
+        }
+        let mut rect: RECT = std::mem::zeroed();
+        if GetWindowRect(hwnd as _, &mut rect) == 0 {
+            return None;
+        }
+        let rect = WindowRect {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+        };
+        rect.is_valid_normal().then_some(rect)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        None
+    }
+}
+
+/// Restore a tray-hidden HWND to `stored` (the pre-hide snapshot) and
+/// show it, via SetWindowPos + SWP_SHOWWINDOW. MUST run before any
+/// Slint/winit show: SW_SHOW on a hidden-while-iconic window surfaces
+/// it at (-32000,-32000) non-iconic and clobbers rcNormalPosition,
+/// which made every later placement restore a no-op (Sona L4 FAIL
+/// 0/3 on two heads; rescue fired ~150 ms for 6 s, zero movement).
+/// A window already visible on-screen is left untouched. Logs the
+/// discriminator line (stored / rcNormal / target / API result /
+/// rect after) once per call so a rig rerun proves which branch ran.
+pub fn restore_window_to(hwnd: isize, stored: Option<WindowRect>) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::{GetLastError, RECT};
+        use windows_sys::Win32::Graphics::Gdi::{
+            GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowPlacement, GetWindowRect, IsIconic, IsWindowVisible, SetWindowPlacement,
+            SetWindowPos, HWND_TOP, SWP_SHOWWINDOW, SW_SHOWNORMAL, WINDOWPLACEMENT,
         };
         if hwnd == 0 {
             return;
@@ -216,22 +297,91 @@ pub fn restore_window(hwnd: isize) {
         let mut rect: RECT = std::mem::zeroed();
         let have_rect = GetWindowRect(hwnd as _, &mut rect) != 0;
         let iconic = IsIconic(hwnd as _) != 0;
-        if have_rect && !needs_placement_restore(iconic, rect.left, rect.top) {
+        let visible = IsWindowVisible(hwnd as _) != 0;
+        if visible && !iconic && have_rect && !is_iconic_rect(rect.left, rect.top) {
             return;
         }
         let mut placement: WINDOWPLACEMENT = std::mem::zeroed();
         placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
-        if GetWindowPlacement(hwnd as _, &mut placement) != 0
-            && !is_iconic_rect(placement.rcNormalPosition.left, placement.rcNormalPosition.top)
-        {
-            placement.showCmd = SW_SHOWNORMAL as u32;
-            let _ = SetWindowPlacement(hwnd as _, &placement);
+        let rc_normal = if GetWindowPlacement(hwnd as _, &mut placement) != 0 {
+            let r = placement.rcNormalPosition;
+            Some(WindowRect {
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+            })
         } else {
-            let _ = ShowWindow(hwnd as _, SW_RESTORE);
+            None
+        };
+        let mut work = WindowRect {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+        };
+        let monitor = MonitorFromWindow(hwnd as _, MONITOR_DEFAULTTOPRIMARY);
+        if monitor != 0 {
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+            if GetMonitorInfoW(monitor, &mut info) != 0 {
+                work = WindowRect {
+                    left: info.rcWork.left,
+                    top: info.rcWork.top,
+                    right: info.rcWork.right,
+                    bottom: info.rcWork.bottom,
+                };
+            }
+        }
+        let target = choose_restore_rect(stored, rc_normal, work);
+        let ok = SetWindowPos(
+            hwnd as _,
+            HWND_TOP,
+            target.left,
+            target.top,
+            target.width(),
+            target.height(),
+            SWP_SHOWWINDOW,
+        );
+        let err = if ok == 0 { GetLastError() } else { 0 };
+        let mut after: RECT = std::mem::zeroed();
+        let have_after = GetWindowRect(hwnd as _, &mut after) != 0;
+        tracing::warn!(
+            hwnd,
+            ?stored,
+            ?rc_normal,
+            ?target,
+            set_window_pos_ok = ok != 0,
+            err,
+            after_left = if have_after { after.left } else { i32::MIN },
+            after_top = if have_after { after.top } else { i32::MIN },
+            "tray restore SetWindowPos before show (L4)"
+        );
+        if ok == 0 {
+            // Placement fallback with rcNormalPosition overwritten
+            // from the chosen target (never the clobbered sentinel).
+            placement.rcNormalPosition = RECT {
+                left: target.left,
+                top: target.top,
+                right: target.right,
+                bottom: target.bottom,
+            };
+            placement.showCmd = SW_SHOWNORMAL as u32;
+            let placed = SetWindowPlacement(hwnd as _, &placement);
+            tracing::warn!(
+                hwnd,
+                placed_ok = placed != 0,
+                "tray restore SetWindowPlacement fallback (L4)"
+            );
         }
     }
     #[cfg(not(windows))]
-    let _ = hwnd;
+    let _ = (hwnd, stored);
+}
+
+/// Restore without a stored snapshot (rcNormal / centered fallback).
+pub fn restore_window(hwnd: isize) {
+    restore_window_to(hwnd, None);
 }
 
 /// Whether the HWND currently sits at the iconic sentinel rect.
@@ -253,9 +403,117 @@ pub fn at_iconic_rect(hwnd: isize) -> bool {
     }
 }
 
+/// A window rect in physical pixels (left, top, right, bottom).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct WindowRect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl WindowRect {
+    pub fn width(&self) -> i32 {
+        self.right - self.left
+    }
+    pub fn height(&self) -> i32 {
+        self.bottom - self.top
+    }
+    /// A rect that can be a real normal position: positive size and
+    /// not the iconic sentinel.
+    pub fn is_valid_normal(&self) -> bool {
+        self.width() > 0 && self.height() > 0 && !is_iconic_rect(self.left, self.top)
+    }
+}
+
+/// Pick the rect a tray Show restores to. The stored snapshot (taken
+/// before the hide destroyed placement state) wins; then a still
+/// valid rcNormalPosition; otherwise a centered default-size rect in
+/// the work area. Pure so the L4 shape is unit-testable off Windows.
+pub fn choose_restore_rect(
+    stored: Option<WindowRect>,
+    rc_normal: Option<WindowRect>,
+    work_area: WindowRect,
+) -> WindowRect {
+    if let Some(r) = stored.filter(|r| r.is_valid_normal()) {
+        return r;
+    }
+    if let Some(r) = rc_normal.filter(|r| r.is_valid_normal()) {
+        return r;
+    }
+    centered_default(work_area)
+}
+
+fn centered_default(work_area: WindowRect) -> WindowRect {
+    let w = 960.min(work_area.width().max(0));
+    let h = 640.min(work_area.height().max(0));
+    let left = work_area.left + (work_area.width() - w) / 2;
+    let top = work_area.top + (work_area.height() - h) / 2;
+    WindowRect {
+        left,
+        top,
+        right: left + w,
+        bottom: top + h,
+    }
+}
+
 #[cfg(test)]
 mod l4_tests {
-    use super::{is_iconic_rect, needs_placement_restore};
+    use super::{choose_restore_rect, is_iconic_rect, needs_placement_restore, WindowRect};
+
+    const WORK: WindowRect = WindowRect {
+        left: 0,
+        top: 0,
+        right: 1920,
+        bottom: 1040,
+    };
+    const SENTINEL: WindowRect = WindowRect {
+        left: -32000,
+        top: -32000,
+        right: -31840,
+        bottom: -31972,
+    };
+    const NORMAL: WindowRect = WindowRect {
+        left: 100,
+        top: 80,
+        right: 1200,
+        bottom: 780,
+    };
+
+    #[test]
+    fn l4_stored_snapshot_wins_over_clobbered_rc_normal() {
+        // Sona r2 shape: rcNormalPosition clobbered to the sentinel
+        // by showing first; the pre-hide snapshot is the only truth.
+        assert_eq!(
+            choose_restore_rect(Some(NORMAL), Some(SENTINEL), WORK),
+            NORMAL
+        );
+    }
+
+    #[test]
+    fn l4_valid_rc_normal_used_without_snapshot() {
+        assert_eq!(choose_restore_rect(None, Some(NORMAL), WORK), NORMAL);
+        assert_eq!(
+            choose_restore_rect(Some(SENTINEL), Some(NORMAL), WORK),
+            NORMAL
+        );
+    }
+
+    #[test]
+    fn l4_both_invalid_falls_back_to_centered_work_area() {
+        let r = choose_restore_rect(None, Some(SENTINEL), WORK);
+        assert!(r.is_valid_normal());
+        assert_eq!(
+            r,
+            WindowRect {
+                left: 480,
+                top: 200,
+                right: 1440,
+                bottom: 840
+            }
+        );
+        assert_eq!(choose_restore_rect(None, None, WORK), r);
+    }
 
     #[test]
     fn l4_not_iconic_at_iconic_rect_needs_placement_restore() {
