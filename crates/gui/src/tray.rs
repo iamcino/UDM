@@ -323,7 +323,13 @@ impl IconEventMapper {
                 ..
             } => {
                 if *button_state == MouseButtonState::Down {
-                    self.suppress_left_release = false;
+                    // L4 r3: tray click produced no show action at all -
+                    // the release never reached the icon (shell ate it /
+                    // icon moved between down and up). Show on button-down
+                    // like native tray apps; suppress the paired release
+                    // so one gesture still shows exactly once.
+                    self.suppress_left_release = true;
+                    return Some(TrayAction::Show);
                 } else if std::mem::take(&mut self.suppress_left_release) {
                     return None;
                 }
@@ -620,6 +626,7 @@ mod imp {
                 actions.push(action);
             }
             while let Ok(event) = TrayIconEvent::receiver().try_recv() {
+                tracing::debug!(?event, "tray icon event received");
                 if let Some(action) = self.icon_events.borrow_mut().map(&event) {
                     actions.push(action);
                 }
@@ -1201,12 +1208,16 @@ mod paired_release_tests {
             mapper.map(&click(MouseButton::Right, MouseButtonState::Up)),
             Some(TrayAction::ClickPopup(_))
         ));
+        // L4 r3: left button-down shows immediately; its paired
+        // release is suppressed, a later fresh release still shows.
         assert_eq!(
             mapper.map(&click(MouseButton::Left, MouseButtonState::Down)),
+            Some(TrayAction::Show)
+        );
+        assert_eq!(
+            mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
             None
         );
-        // Cino 22:23: a fresh left release shows the main window; only
-        // the right release toggles the popup.
         assert_eq!(
             mapper.map(&click(MouseButton::Left, MouseButtonState::Up)),
             Some(TrayAction::Show)

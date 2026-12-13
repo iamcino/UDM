@@ -126,6 +126,11 @@ pub struct Gui {
     /// episode has been converted into a tray hide, so the poll does not
     /// repeat it until the window is restored and minimised again.
     pub minimized_seen: RefCell<bool>,
+    /// L4: last trustworthy normal rect, snapshotted before any
+    /// tray hide and refreshed on poll ticks while on-screen. Tray
+    /// Show restores to this via SetWindowPos before Slint show;
+    /// placement state alone is clobbered by showing first.
+    pub last_normal_rect: RefCell<Option<crate::win32_theme::WindowRect>>,
     /// Restore-repaint guard: the previous poll tick's minimised state,
     /// and how many full-repaint pulses are still owed after the window
     /// becomes visible again (see repaint_guard).
@@ -352,6 +357,7 @@ pub fn setup(
         tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
         tray_summary_key: RefCell::new(String::new()),
         minimized_seen: RefCell::new(false),
+        last_normal_rect: RefCell::new(None),
         was_minimized: RefCell::new(false),
         repaint_pulses: RefCell::new(0),
         popup: RefCell::new(None),
@@ -435,6 +441,9 @@ pub fn setup(
             let settings = g_close.engine.settings();
             if settings.close_to_tray && g_close.tray.borrow().is_some() {
                 if let Some(ui) = g_close.ui.upgrade() {
+                    // L4: snapshot before hide destroys placement
+                    // state, same as close_main_window.
+                    snapshot_normal_rect(&g_close, &ui);
                     let _ = ui.window().hide();
                 }
                 if let Some(tray) = g_close.tray.borrow_mut().as_mut() {
@@ -899,6 +908,22 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
             crate::win32_theme::show_window_no_activate(hwnd);
             ui.window().set_minimized(false);
         }
+        // L4: keep the normal-rect snapshot fresh while the window
+        // is on-screen, so a later tray hide/show has a true rect.
+        if intended {
+            if let Some(r) = crate::win32_theme::current_normal_rect(hwnd) {
+                *g.last_normal_rect.borrow_mut() = Some(r);
+            }
+        }
+        // L4 rescue: intended visible but parked at the iconic
+        // sentinel rect (tray Show after minimise-to-tray hide,
+        // HWND no longer iconic so SW_RESTORE was a no-op). Restore
+        // to the stored snapshot, not clobbered placement state.
+        if intended && crate::win32_theme::at_iconic_rect(hwnd) {
+            tracing::warn!(hwnd, "main window at iconic rect while intended visible; restoring stored rect");
+            crate::win32_theme::restore_window_to(hwnd, *g.last_normal_rect.borrow());
+            ui.window().set_minimized(false);
+        }
     }
     sync_maximized(g);
 }
@@ -921,6 +946,7 @@ fn close_main_window(g: &Rc<Gui>) {
     let settings = g.engine.settings();
     if settings.close_to_tray && g.tray.borrow().is_some() {
         if let Some(ui) = g.ui.upgrade() {
+            snapshot_normal_rect(g, &ui);
             let _ = ui.window().hide();
         }
         if let Some(tray) = g.tray.borrow_mut().as_mut() {
@@ -1197,9 +1223,13 @@ enum WindowOp {
 }
 
 const MINIMIZE_TO_TRAY_OPS: [WindowOp; 1] = [WindowOp::Hide];
-const SHOW_FROM_TRAY_OPS: [WindowOp; 2] = [WindowOp::Show, WindowOp::Restore];
+const SHOW_FROM_TRAY_OPS: [WindowOp; 2] = [WindowOp::Restore, WindowOp::Show];
 
-fn apply_window_ops(ui: &AppWindow, ops: &[WindowOp]) {
+fn apply_window_ops(
+    ui: &AppWindow,
+    ops: &[WindowOp],
+    stored: Option<crate::win32_theme::WindowRect>,
+) {
     for op in ops {
         match op {
             WindowOp::Show => {
@@ -1208,8 +1238,28 @@ fn apply_window_ops(ui: &AppWindow, ops: &[WindowOp]) {
             WindowOp::Hide => {
                 let _ = ui.window().hide();
             }
-            WindowOp::Restore => ui.window().set_minimized(false),
+            WindowOp::Restore => {
+                // SetWindowPos(stored rect, SWP_SHOWWINDOW) BEFORE
+                // Slint show: showing first surfaces the window at
+                // (-32000,-32000) and clobbers rcNormalPosition, so
+                // no later restore can move it (Sona L4 r2 FAIL).
+                crate::win32_theme::restore_window_to(
+                    crate::win32_theme::hwnd_of(ui.window()),
+                    stored,
+                );
+                ui.window().set_minimized(false);
+            }
         }
+    }
+}
+
+/// Snapshot the normal rect into the Gui cell before a tray hide
+/// destroys placement state (L4).
+fn snapshot_normal_rect(g: &Rc<Gui>, ui: &AppWindow) {
+    if let Some(r) =
+        crate::win32_theme::snapshot_normal_rect(crate::win32_theme::hwnd_of(ui.window()))
+    {
+        *g.last_normal_rect.borrow_mut() = Some(r);
     }
 }
 
@@ -1236,7 +1286,8 @@ fn tray_poll(g: &Rc<Gui>) {
                     // back onto the taskbar; the flag stays set while the
                     // window is in the tray and the restore paths clear
                     // it when they show the window again.
-                    apply_window_ops(&ui, &MINIMIZE_TO_TRAY_OPS);
+                    snapshot_normal_rect(g, &ui);
+                    apply_window_ops(&ui, &MINIMIZE_TO_TRAY_OPS, None);
                     if let Some(tray) = g.tray.borrow_mut().as_mut() {
                         tray.set_visible(false);
                     }
@@ -1247,7 +1298,7 @@ fn tray_poll(g: &Rc<Gui>) {
         }
     }
     for action in actions {
-        tracing::info!(?action, "tray action handled");
+        tracing::debug!(?action, "tray action handled");
         match action {
             TrayAction::ShowPopup => toggle_popup(g),
             TrayAction::Show => {
@@ -1264,9 +1315,14 @@ fn tray_poll(g: &Rc<Gui>) {
                     .unwrap_or(true);
                 if let Some(ui) = g.ui.upgrade() {
                     if visible {
+                        snapshot_normal_rect(g, &ui);
                         let _ = ui.window().hide();
                     } else {
-                        apply_window_ops(&ui, &SHOW_FROM_TRAY_OPS);
+                        apply_window_ops(
+                            &ui,
+                            &SHOW_FROM_TRAY_OPS,
+                            *g.last_normal_rect.borrow(),
+                        );
                         focus_native_window(ui.window());
                         resolve_auto_theme(&ui, &g.engine.settings());
                     }
@@ -1336,6 +1392,18 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
         });
         // after_show never hides and never asks for a second window.
         if next.visible {
+            // L4 r3: SetWindowPos(stored rect, SWP_SHOWWINDOW)
+            // BEFORE Slint show. Showing a hidden-while-iconic
+            // window first surfaces it at (-32000,-32000) and
+            // clobbers rcNormalPosition to the sentinel; every
+            // later placement restore is then a no-op (Sona L4
+            // FAIL 0/3 twice, rescue fired 6 s, zero movement).
+            // No-op when already visible on-screen or HWND absent
+            // (first show; ensure_main_chrome rescue covers it).
+            crate::win32_theme::restore_window_to(
+                crate::win32_theme::hwnd_of(ui.window()),
+                *g.last_normal_rect.borrow(),
+            );
             let _ = ui.window().show();
             // Unit 1: the retained-style subclass needs the HWND, which
             // exists only after show. Install (or refresh) here so the
@@ -5118,6 +5186,7 @@ pub(crate) fn gui_for_test_with_ui(
         tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
         tray_summary_key: RefCell::new(String::new()),
         minimized_seen: RefCell::new(false),
+        last_normal_rect: RefCell::new(None),
         was_minimized: RefCell::new(false),
         repaint_pulses: RefCell::new(0),
         popup: RefCell::new(None),
@@ -9755,9 +9824,10 @@ mod tray_cycle_tests {
                     WindowOp::Show => self.visible = true,
                     WindowOp::Hide => self.visible = false,
                     WindowOp::Restore => {
-                        if self.visible {
-                            self.minimized = false;
-                        }
+                        // SetWindowPos + SWP_SHOWWINDOW: surfaces the
+                        // window at the stored rect, iconic cleared.
+                        self.visible = true;
+                        self.minimized = false;
                     }
                 }
             }
@@ -9765,6 +9835,18 @@ mod tray_cycle_tests {
         fn shown(&self) -> bool {
             self.visible && !self.minimized
         }
+    }
+
+    #[test]
+    fn show_ops_restore_before_show() {
+        // L4 regression pin (r3): restore BEFORE Slint show. Showing
+        // a hidden-while-iconic window first surfaces it at the
+        // iconic rect and clobbers rcNormalPosition to the sentinel,
+        // after which placement restore is a no-op (Sona r2 FAIL
+        // 0/3, rescue fired 6 s with zero movement). Restore is
+        // SetWindowPos(stored rect, SWP_SHOWWINDOW).
+        assert_eq!(SHOW_FROM_TRAY_OPS, [WindowOp::Restore, WindowOp::Show]);
+        assert_eq!(MINIMIZE_TO_TRAY_OPS, [WindowOp::Hide]);
     }
 
     #[test]
