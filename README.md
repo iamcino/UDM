@@ -13,7 +13,7 @@ Chia nhỏ tệp thành nhiều luồng tải song song, lưu tiến trình bề
 [![GitLab release](https://img.shields.io/gitlab/v/release/cino-group/udm?label=GitLab&logo=gitlab&color=fc6d26)](https://gitlab.com/cino-group/udm/-/releases)
 [![CI](https://github.com/iamcino/udm/actions/workflows/ci.yml/badge.svg)](https://github.com/iamcino/udm/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0a7aff)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](LICENSE)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-green)](LICENSE)
 
 [Tải bản phát hành (GitHub)](https://github.com/iamcino/udm/releases/latest) · [Tải bản phát hành (GitLab)](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) · [Nhật ký thay đổi](CHANGELOG.vi.md) · [Mục lục tài liệu](docs/README.md) · [Báo lỗi](https://github.com/iamcino/udm/issues)
 
@@ -175,4 +175,4 @@ Tài liệu chi tiết: [Mục lục tài liệu](docs/README.md) · [Kiến tr�
 
 ### Đóng góp
 
-Repo phát hành theo giấy phép kép MIT OR Apache-2.0 ([LICENSE](LICENSE)). Trước khi gửi thay đổi, hãy chạy `cargo test` và `python tools/junk-guard.py` để bảo đảm không lọt tệp nháp vào lịch sử git.
+Repo phát hành theo PolyForm Noncommercial License 1.0.0 ([LICENSE](LICENSE)). Trước khi gửi thay đổi, hãy chạy `cargo test` và `python tools/junk-guard.py` để bảo đảm không lọt tệp nháp vào lịch sử git.

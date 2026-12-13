@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Verifies a mirrored release asset set against its SHA256SUMS manifest.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #
 # Second-opinion lane for the GitLab mirror leg: after
 # tools/release-gitlab-mirror.py composes the GitLab asset set (GitHub

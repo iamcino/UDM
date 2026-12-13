@@ -98,7 +98,7 @@ VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "${APPNAME} installer"
-VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Cino - MIT OR Apache-2.0"
+VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Cino - PolyForm Noncommercial 1.0.0"
 
 Function un.DataPageCreate
     nsDialogs::Create 1018

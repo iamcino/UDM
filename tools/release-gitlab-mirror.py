@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Mirrors a published UDM GitHub release onto GitLab.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import getpass
 import importlib.util
 import json

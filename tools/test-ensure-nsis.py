@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Feed-outage drill for tools/ensure-nsis.py (build_reliability class E8). No network: the
 # "feed" is a dead local endpoint, and the good download is a file:// URL to the pinned zip.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import os
 from pathlib import Path
 import shutil

@@ -37,7 +37,7 @@ BEGIN
             VALUE "FileDescription",  "UDM - Universal Download Manager (no telemetry, no admin)"
             VALUE "FileVersion",      VER_FILEVERSION_STR
             VALUE "InternalName",     "UDM"
-            VALUE "LegalCopyright",   "MIT OR Apache-2.0"
+            VALUE "LegalCopyright",   "PolyForm Noncommercial 1.0.0"
             VALUE "OriginalFilename", "UDM.exe"
             VALUE "ProductName",      "UDM"
             VALUE "ProductVersion",   VER_PRODUCTVERSION_STR

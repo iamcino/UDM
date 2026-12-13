@@ -160,7 +160,7 @@ pub fn vi(key: &str) -> &str {
         "Verify checksums before renaming .part files" => "Verify checksum trước khi rename file .part",
         "WHERE YOUR DATA LIVES" => "WHERE YOUR DATA LIVES",
         "PROJECT" => "PROJECT",
-        "Dual-licensed under the MIT License or the Apache License 2.0, at your option." => "Giấy phép kép: MIT License hoặc Apache License 2.0, tuỳ bạn chọn.",
+        "Licensed under the PolyForm Noncommercial License 1.0.0." => "Phát hành theo PolyForm Noncommercial License 1.0.0.",
         "APPEARANCE & LANGUAGE" => "APPEARANCE & LANGUAGE",
         "Theme" => "Giao diện",
         "Dark" => "Tối",

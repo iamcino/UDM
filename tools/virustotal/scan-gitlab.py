@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Attach a VirusTotal report to an already published GitLab release.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import ctypes
 from ctypes import wintypes
 import hashlib
