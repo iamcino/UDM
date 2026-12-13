@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Decides whether a release triggers store submits: only an extension
 # change does, never an app-only change.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #
 # The extension keeps its own release version (extension/manifest.json),
 # decoupled from the app version (workspace Cargo.toml). An app-only

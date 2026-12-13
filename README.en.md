@@ -13,7 +13,7 @@ Splits files into concurrent transfers, saves durable progress on disk, with no 
 [![GitLab release](https://img.shields.io/gitlab/v/release/cino-group/udm?label=GitLab&logo=gitlab&color=fc6d26)](https://gitlab.com/cino-group/udm/-/releases)
 [![CI](https://github.com/iamcino/udm/actions/workflows/ci.yml/badge.svg)](https://github.com/iamcino/udm/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0a7aff)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](LICENSE)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-green)](LICENSE)
 
 [Download (GitHub)](https://github.com/iamcino/udm/releases/latest) · [Download (GitLab)](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) · [Changelog](CHANGELOG.md) · [Docs Index](docs/README.md) · [Report a Bug](https://github.com/iamcino/udm/issues)
 
@@ -175,4 +175,4 @@ Technical docs: [Docs Index](docs/README.md) · [Architecture](docs/ARCHITECTURE
 
 ### Contributing
 
-Dual-licensed under MIT OR Apache-2.0 ([LICENSE](LICENSE)). Run `cargo test` and `python tools/junk-guard.py` before submitting changes.
+Licensed under PolyForm Noncommercial License 1.0.0 ([LICENSE](LICENSE)). Run `cargo test` and `python tools/junk-guard.py` before submitting changes.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Builds and publishes a UDM release on GitLab (cino-group/udm).
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import getpass
 import importlib.util
 import json

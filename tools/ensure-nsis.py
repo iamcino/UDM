@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Put NSIS 3 (makensis) on PATH for a hosted Windows build without depending on a live package feed.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import hashlib
 import os
 from pathlib import Path

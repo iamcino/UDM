@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Submits the UDM Chromium package to Microsoft Edge Add-ons.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #
 # Dry run by default: validates the package and prints the exact API
 # calls that would be made, without touching the network. A real submit

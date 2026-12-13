@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Publishes a sanitized snapshot of the private UDM repository on GitLab (cino-group/udm).
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import os
 from pathlib import Path
 import re

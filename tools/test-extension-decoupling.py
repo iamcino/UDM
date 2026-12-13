@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Fixture test for AC5 extension decoupling (stdlib only, no repo files).
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #
 # Proves, on scratch fixtures under a temp dir:
 #   1. app-only change -> store-submit-plan.py prints 0 store submits;

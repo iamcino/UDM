@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Generates bilingual EasyKey-style release notes from the changelogs.
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #
 # This is the changelog_tool lane of the release mechanism: release notes
 # are produced from the CHANGELOG.md / CHANGELOG.vi.md sections, never
