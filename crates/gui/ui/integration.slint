@@ -41,6 +41,7 @@ component DialogPathPicker inherits VerticalLayout {
     in property <bool> enabled: true;
     in property <string> browse-label;
     in property <string> recents-label;
+    in property <string> field-label;
     callback browse;
     callback recent-picked(string);
     callback path-edited(string);
@@ -64,6 +65,8 @@ component DialogPathPicker inherits VerticalLayout {
                 y: 0px;
                 width: 100%;
                 height: 100%;
+                accessible-role: text-input;
+                accessible-label: root.field-label;
                 text <=> root.path;
                 placeholder: root.placeholder;
                 enabled: root.enabled;
@@ -400,6 +403,8 @@ export component IntegrationWindow inherits Window {
                                     border-width: 1px;
                                     border-color: Theme.separator;
                                     filename-field := TextField {
+                                        accessible-role: text-input;
+                                        accessible-label: I18n.tr("File name");
                                         x: 0px;
                                         y: 0px;
                                         width: 100%;
@@ -427,6 +432,7 @@ export component IntegrationWindow inherits Window {
                                 SectionTitle { label: I18n.tr("Save to"); }
                                 DialogPathPicker {
                                     horizontal-stretch: 1;
+                                    field-label: I18n.tr("Save to");
                                     path <=> root.dir-text;
                                     placeholder: I18n.tr("Download folder");
                                     recents: root.recent-labels;
