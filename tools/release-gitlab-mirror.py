@@ -209,12 +209,11 @@ def expected_gitlab_files(digests, profile, paths, zip_name, alias_zip_name, ali
     return expected
 
 
-def upload_and_release(tag, version, release, paths, plan, expected, digests, composed_names, gitlab, notes, setup_name, out):
+def upload_and_release(tag, version, release, paths, plan, link_names, digests, composed_names, gitlab, notes, setup_name, out):
     rollback = Rollback()
     try:
         step("Uploading to the GitLab package registry", out)
         api_base = getattr(gitlab, "api_base", "https://gitlab.invalid")
-        links = []
         for name in plan.upload:
             if name not in paths:
                 raise RuntimeError(f"{name} is planned for upload but was not composed locally")
@@ -226,7 +225,7 @@ def upload_and_release(tag, version, release, paths, plan, expected, digests, co
             package_id, file_id, _ = files_now[name]
             rollback.record_upload(version, name, package_id, file_id)
             out("  " + name)
-            links.append(make_link(api_base, version, name, setup_name))
+        links = [make_link(api_base, version, name, setup_name) for name in sorted(set(link_names))]
         if setup_name:
             for sidecar_link in [x for x in links if x["name"].endswith(".sha256")]:
                 sidecar.test_versioned_sidecar_link(sidecar_link, sidecar_link["name"])
@@ -243,25 +242,26 @@ def upload_and_release(tag, version, release, paths, plan, expected, digests, co
         else:
             for link in links:
                 gitlab.add_release_link(tag, link)
-        step("Reading the uploaded files back from GitLab", out)
-        out("name | github sha256 | gitlab sha256 | EQUAL/composed")
-        problems = []
-        for name in plan.upload:
-            gitlab_hex = release_mirror_core.sha256_bytes(gitlab.download(version, name))
-            if name in composed_names:
-                local_hex = release_mirror_core.sha256_file(paths[name])
-                github_hex = "composed"
-                mark = "composed"
-                wanted = local_hex
-            else:
-                github_hex = digests[name]
-                mark = "EQUAL"
-                wanted = digests[name]
-            out(f"{name} | {github_hex} | {gitlab_hex} | {mark}")
-            if gitlab_hex != wanted:
-                problems.append(f"{name}: read-back {gitlab_hex} differs from expected {wanted}")
-        if problems:
-            raise RuntimeError("GitLab read-back verification failed: " + "; ".join(problems))
+        if plan.upload:
+            step("Reading the uploaded files back from GitLab", out)
+            out("name | github sha256 | gitlab sha256 | EQUAL/composed")
+            problems = []
+            for name in plan.upload:
+                gitlab_hex = release_mirror_core.sha256_bytes(gitlab.download(version, name))
+                if name in composed_names:
+                    local_hex = release_mirror_core.sha256_file(paths[name])
+                    github_hex = "composed"
+                    mark = "composed"
+                    wanted = local_hex
+                else:
+                    github_hex = digests[name]
+                    mark = "EQUAL"
+                    wanted = digests[name]
+                out(f"{name} | {github_hex} | {gitlab_hex} | {mark}")
+                if gitlab_hex != wanted:
+                    problems.append(f"{name}: read-back {gitlab_hex} differs from expected {wanted}")
+            if problems:
+                raise RuntimeError("GitLab read-back verification failed: " + "; ".join(problems))
     except Exception:
         if plan.action == "create" and not rollback.created_release_tag:
             try:
@@ -331,17 +331,26 @@ def mirror(tag, github, gitlab, workdir, wait_minutes, dry_run, out=print):
 
         expected = expected_gitlab_files(digests, profile, paths, zip_name, alias_zip_name, alias_sidecar_name)
         existing_release = gitlab.get_release(tag)
+        missing_links = []
         if existing_release is None:
             existing = None
         else:
             existing = {name: values[2] for name, values in gitlab.package_files(version).items()}
+            existing_links = (existing_release.get("assets") or {}).get("links") or []
+            existing_link_names = {link.get("name") for link in existing_links}
+            missing_links = sorted(set(expected) - existing_link_names)
         plan = release_mirror_core.plan_existing(expected, existing)
+        if plan.action == "noop" and missing_links:
+            plan = release_mirror_core.Plan("repair", [])
         if plan.action == "noop":
             out(f"already mirrored, verified: {len(expected)} files equal")
             return 0
+        link_names = plan.upload if plan.action == "create" else missing_links
         if plan.action == "repair":
-            out(f"repairing mirror: {len(plan.upload)} missing file(s)")
-        upload_and_release(tag, version, release, paths, plan, expected, digests, composed_names, gitlab, notes, setup_name, out)
+            out(f"repairing mirror: {len(plan.upload)} missing file(s), {len(link_names)} missing link(s)")
+        upload_and_release(tag, version, release, paths, plan, link_names, digests, composed_names, gitlab, notes, setup_name, out)
+        if plan.action == "repair" and link_names:
+            out(f"added {len(link_names)} missing release link(s)")
         gitlab_url = getattr(gitlab, "web_url", None)
         project = getattr(gitlab, "project", "cino-group/udm")
         if gitlab_url:

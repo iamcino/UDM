@@ -250,6 +250,23 @@ def case_repair(mirror):
     assert_true(gitlab.added_links[-1]["name"] == missing, "repair added the wrong link")
 
 
+def case_missing_link_repaired_without_upload(mirror):
+    _, tag, _release, github, gitlab, root, lines = make_scratch(mirror)
+    code = run_scratch(mirror, tag, github, gitlab, root, lines)
+    assert_true(code == 0, "first run failed")
+    missing = {"alpha.bin", "gamma.txt"}
+    links = gitlab.releases[tag]["assets"]["links"]
+    gitlab.releases[tag]["assets"]["links"] = [link for link in links if link["name"] not in missing]
+    uploads_before = len(gitlab.uploads)
+    lines.clear()
+    code = run_scratch(mirror, tag, github, gitlab, root, lines)
+    assert_true(code == 0, f"link repair run failed: {lines}")
+    assert_true(len(gitlab.uploads) == uploads_before, "link-only repair uploaded files")
+    assert_true({link["name"] for link in gitlab.added_links} == missing, "link-only repair did not add exactly the missing links")
+    assert_true(any("0 missing file(s), 2 missing link(s)" in line for line in lines), "link repair count was not reported")
+    assert_true(any("added 2 missing release link(s)" in line for line in lines), "added link count was not reported")
+
+
 def case_existing_different_hash(mirror):
     _, tag, _release, github, gitlab, root, lines = make_scratch(mirror)
     code = run_scratch(mirror, tag, github, gitlab, root, lines)
@@ -315,6 +332,7 @@ def main():
         ("missing GitHub asset", case_missing_github_asset),
         ("rerun idempotent", case_rerun_idempotent),
         ("repair", case_repair),
+        ("missing link repaired without upload", case_missing_link_repaired_without_upload),
         ("existing different hash", case_existing_different_hash),
         ("profiles", case_profiles),
         ("cleanup scratch", case_cleanup_scratch),
