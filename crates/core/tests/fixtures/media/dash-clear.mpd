@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S">
+  <Period>
+    <BaseURL>https://cdn.example/video/</BaseURL>
+    <AdaptationSet contentType="video" mimeType="video/mp4" label="HD video">
+      <Representation id="v720" bandwidth="1500000" width="1280" height="720" codecs="avc1.4d401f">
+        <SegmentTemplate timescale="1" duration="4" startNumber="1" initialization="init-$RepresentationID$.m4s" media="seg-$Number%05d$.m4s?expires=4102444800" />
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet contentType="audio" mimeType="audio/mp4" lang="en">
+      <Representation id="a128" bandwidth="128000" codecs="mp4a.40.2">
+        <SegmentTemplate timescale="1" duration="4" startNumber="1" initialization="init-$RepresentationID$.m4s" media="audio-$Number$.m4s" />
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet contentType="text" mimeType="text/vtt" lang="en" label="English">
+      <Representation id="en">
+        <BaseURL>subs/en.vtt</BaseURL>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

@@ -5,13 +5,17 @@ and tools/install-pre-push-hook.py.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
@@ -45,12 +49,17 @@ def _init_temp_repo(base: Path) -> Path:
     repo = base / "repo"
     repo.mkdir(parents=True, exist_ok=True)
     _git(repo, "init")
+    _git(repo, "branch", "-M", "main")
     _git(repo, "config", "user.name", "Cino")
     _git(repo, "config", "user.email", "duongtheson@proton.me")
     (repo / "tools").mkdir(exist_ok=True)
     # Minimal junk-guard.py so the guard leg can execute inside the temp repo.
     (repo / "tools" / "junk-guard.py").write_text(
         "import sys; sys.exit(0)\n", encoding="utf-8"
+    )
+    # The rustfmt-diff leg re-enters this script as tools/pre-push.py.
+    (repo / "tools" / "pre-push.py").write_bytes(
+        (TOOLS_DIR / "pre-push.py").read_bytes()
     )
     toolchain_src = REPO_ROOT / "rust-toolchain.toml"
     if toolchain_src.is_file():
@@ -109,6 +118,96 @@ class PrePushTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["result"], "pass")
             self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard"])
+
+    def test_rebased_force_push_maps_only_branch_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+
+            _git(repo, "checkout", "-b", "feature")
+            (repo / "feature.txt").write_text("feature\n", encoding="utf-8")
+            _git(repo, "add", "feature.txt")
+            _git(repo, "commit", "-m", "feature change")
+            feature_before = _git(repo, "rev-parse", "HEAD")
+
+            _git(repo, "checkout", "main")
+            main_only = repo / "crates" / "core" / "src" / "main_only.rs"
+            main_only.parent.mkdir(parents=True, exist_ok=True)
+            main_only.write_text("pub fn main_only() {}\n", encoding="utf-8")
+            _git(repo, "add", "crates/core/src/main_only.rs")
+            _git(repo, "commit", "-m", "main change")
+
+            _git(repo, "checkout", "feature")
+            _git(repo, "rebase", "main")
+            feature_after = _git(repo, "rev-parse", "HEAD")
+
+            changed, head = pre_push.resolve_changed_paths_from_hook(
+                repo,
+                [
+                    (
+                        "refs/heads/feature",
+                        feature_after,
+                        "refs/heads/feature",
+                        feature_before,
+                    )
+                ],
+            )
+            self.assertEqual(head, feature_after)
+            self.assertEqual(changed, ["feature.txt"])
+
+    def test_fast_forward_push_still_uses_remote_range(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+            (repo / "remote-tip.txt").write_text("remote tip\n", encoding="utf-8")
+            _git(repo, "add", "remote-tip.txt")
+            _git(repo, "commit", "-m", "remote tip")
+            remote_tip = _git(repo, "rev-parse", "HEAD")
+
+            (repo / "new-tip.txt").write_text("new tip\n", encoding="utf-8")
+            _git(repo, "add", "new-tip.txt")
+            _git(repo, "commit", "-m", "new tip")
+            new_tip = _git(repo, "rev-parse", "HEAD")
+
+            changed, head = pre_push.resolve_changed_paths_from_hook(
+                repo,
+                [
+                    (
+                        "refs/heads/main",
+                        new_tip,
+                        "refs/heads/main",
+                        remote_tip,
+                    )
+                ],
+            )
+            self.assertEqual(head, new_tip)
+            self.assertEqual(changed, ["new-tip.txt"])
+
+    @unittest.skipUnless(shutil.which("rustfmt"), "rustfmt is required")
+    def test_rustfmt_check_ignores_unchanged_child_module(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "lib.rs").write_text("mod child;\n", encoding="utf-8")
+            (root / "child.rs").write_text("fn   badly_formatted( ) { }\n", encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, str(TOOLS_DIR / "pre-push.py"), "--rustfmt-check", "lib.rs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    @unittest.skipUnless(shutil.which("rustfmt"), "rustfmt is required")
+    def test_rustfmt_check_fails_on_badly_formatted_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bad.rs").write_text("pub  mod   badly_formatted;\n", encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, str(TOOLS_DIR / "pre-push.py"), "--rustfmt-check", "bad.rs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn("bad.rs", res.stdout + res.stderr)
 
     def test_compile_error_in_touched_crate_blocks_push(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -339,6 +438,143 @@ class PrePushTests(unittest.TestCase):
             )
             self.assertEqual(summary_from_ledger["total_runs"], 3)
             self.assertEqual(summary_from_ledger["blocked"], 2)
+
+    def test_usagi_integration_tests_compile_locally_and_run_in_ci(self) -> None:
+        legs = pre_push.plan_legs(REPO_ROOT, ["crates/core/src/lib.rs"], jobs=2)
+        names = [l.name for l in legs]
+        self.assertIn("build-usagi-tests", names)
+        self.assertIn("test-usagi", names)
+        self.assertLess(names.index("build-usagi-tests"), names.index("test-usagi"))
+        build_leg = next(l for l in legs if l.name == "build-usagi-tests")
+        self.assertIn("--tests", build_leg.cmd)
+        self.assertIn("--no-run", build_leg.cmd)
+        self.assertEqual(build_leg.category, "compile")
+        test_leg = next(l for l in legs if l.name == "test-usagi")
+        self.assertIn("--lib", test_leg.cmd)
+        for leg in legs:
+            if leg.cmd[:4] == ["cargo", "test", "-p", "usagi"]:
+                self.assertTrue(
+                    "--lib" in leg.cmd or "--no-run" in leg.cmd,
+                    f"usagi test leg {leg.name} runs integration tests: {leg.cmd}",
+                )
+
+    def test_leg_over_budget_blocks_push_end_to_end(self) -> None:
+        patched_legs = [
+            pre_push.LegSpec("fast-leg", [sys.executable, "-c", "pass"], "env"),
+            pre_push.LegSpec(
+                "slow-leg",
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                "test",
+                timeout_s=1.0,
+            ),
+            pre_push.LegSpec("never-reached", [sys.executable, "-c", "pass"], "env"),
+        ]
+
+        def run_case(extra_args: list[str], legs: list) -> tuple[int, str, dict, float]:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                files_file = tmp_path / "files.txt"
+                files_file.write_text("crates/core/src/lib.rs\n", encoding="utf-8")
+                metrics_file = tmp_path / "metrics.ndjson"
+                t0 = time.monotonic()
+                out_buf = io.StringIO()
+                err_buf = io.StringIO()
+                with unittest.mock.patch.object(
+                    pre_push, "plan_legs", return_value=legs
+                ), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                    rc = pre_push.main(
+                        [
+                            "--files-file",
+                            str(files_file),
+                            "--no-ledger",
+                            "--metrics-file",
+                            str(metrics_file),
+                            "--jobs",
+                            "1",
+                            *extra_args,
+                        ]
+                    )
+                wall = time.monotonic() - t0
+                rows = [
+                    json.loads(line)
+                    for line in metrics_file.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                return rc, err_buf.getvalue(), rows[0], wall
+
+        rc, stderr, row, wall = run_case([], patched_legs)
+        self.assertEqual(rc, 1)
+        self.assertIn("PRE-PUSH BLOCKED", stderr)
+        self.assertEqual(row["result"], "fail")
+        self.assertEqual(row["class"], "flake-load")
+        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg"])
+        self.assertEqual(row["legs"][1]["status"], "timeout")
+        self.assertLess(wall, 15.0)
+
+        legs_no_timeout = [
+            pre_push.LegSpec("fast-leg", [sys.executable, "-c", "pass"], "env"),
+            pre_push.LegSpec(
+                "slow-leg",
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                "test",
+            ),
+            pre_push.LegSpec("never-reached", [sys.executable, "-c", "pass"], "env"),
+        ]
+        rc, stderr, row, wall = run_case(["--leg-timeout", "1"], legs_no_timeout)
+        self.assertEqual(rc, 1)
+        self.assertIn("PRE-PUSH BLOCKED", stderr)
+        self.assertEqual(row["result"], "fail")
+        self.assertEqual(row["class"], "flake-load")
+        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg"])
+        self.assertEqual(row["legs"][1]["status"], "timeout")
+        self.assertLess(wall, 15.0)
+
+    def test_failing_test_leg_blocks_push_end_to_end(self) -> None:
+        patched_legs = [
+            pre_push.LegSpec(
+                "failing-test",
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys; print('test result: FAILED. 0 passed; 1 failed'); sys.exit(101)",
+                ],
+                "test",
+            ),
+            pre_push.LegSpec("never-reached", [sys.executable, "-c", "pass"], "env"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            files_file = tmp_path / "files.txt"
+            files_file.write_text("crates/core/src/lib.rs\n", encoding="utf-8")
+            metrics_file = tmp_path / "metrics.ndjson"
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with unittest.mock.patch.object(
+                pre_push, "plan_legs", return_value=patched_legs
+            ), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                rc = pre_push.main(
+                    [
+                        "--files-file",
+                        str(files_file),
+                        "--no-ledger",
+                        "--metrics-file",
+                        str(metrics_file),
+                        "--jobs",
+                        "1",
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            self.assertIn("PRE-PUSH BLOCKED", err_buf.getvalue())
+            self.assertIn("Class    : test", err_buf.getvalue())
+            rows = [
+                json.loads(line)
+                for line in metrics_file.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["failing-test"])
+            self.assertEqual(rows[0]["legs"][0]["status"], "fail")
+            self.assertEqual(rows[0]["legs"][0]["class"], "test")
 
 
 if __name__ == "__main__":
