@@ -21,7 +21,9 @@ jobs:
           python-version: '3.13'
       - name: Package journey and fail-closed checks
         run: python tools/test-package-extension.py
-      - name: Package current workspace version
+      - name: Extension/app version decoupling (AC5)
+        run: python tools/test-extension-decoupling.py
+      - name: Package current extension version
         run: python tools/package-extension.py --out dist/extension-store
       - name: Verify asset planning dimensions
         run: python tools/store-asset-placeholders.py --out dist/asset-placeholders

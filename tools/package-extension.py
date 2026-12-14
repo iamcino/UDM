@@ -5,7 +5,6 @@ import hashlib
 import json
 import re
 import sys
-import tomllib
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -13,6 +12,53 @@ from pathlib import Path, PurePosixPath
 STAMP = (1980, 1, 1, 0, 0, 0)
 RUNTIME = {'.js', '.css', '.html'}
 EXCLUDED = {'tests', 'test', 'node_modules', '.git', '__pycache__'}
+VERSION_RE = r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?'
+MANIFESTS = ('manifest.json', 'manifest.firefox.json')
+
+
+class PackagingError(ValueError):
+    """Named fail-closed packaging error: str() is '<CODE>: <detail>'."""
+
+    def __init__(self, code, detail):
+        super().__init__(f'{code}: {detail}')
+        self.code = code
+
+
+def read_manifest(extension, name):
+    path = extension / name
+    if not path.is_file():
+        raise PackagingError('EXT_MANIFEST_MISSING', f'extension/{name} not found')
+    try:
+        data = json.loads(path.read_bytes().decode('utf-8-sig'))
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        raise PackagingError('EXT_MANIFEST_UNPARSEABLE', f'extension/{name}: {error}') from None
+    if not isinstance(data, dict):
+        raise PackagingError('EXT_MANIFEST_UNPARSEABLE', f'extension/{name}: top level is not an object')
+    return data
+
+
+def extension_version(root):
+    """The extension version: extension/manifest.json is the single source of truth.
+
+    Never read from Cargo.toml (the app version is independent). manifest.firefox.json
+    must carry the identical version or packaging refuses.
+    """
+    extension = root / 'extension'
+    chromium = read_manifest(extension, MANIFESTS[0])
+    firefox = read_manifest(extension, MANIFESTS[1])
+    version = chromium.get('version')
+    if version is None or version == '':
+        raise PackagingError('EXT_VERSION_MISSING', 'extension/manifest.json has no "version"')
+    if not isinstance(version, str) or not re.fullmatch(VERSION_RE, version):
+        raise PackagingError('EXT_VERSION_INVALID',
+                             f'extension version is not store-compatible numeric version: {version!r}')
+    parts = [int(part) for part in version.split('.')]
+    if any(part > 65535 for part in parts) or not any(parts):
+        raise PackagingError('EXT_VERSION_INVALID', f'extension version outside store bounds: {version}')
+    if firefox.get('version') != version:
+        raise PackagingError('EXT_VERSION_MISMATCH',
+                             f'manifest.json {version!r} != manifest.firefox.json {firefox.get("version")!r}')
+    return version
 
 
 def canonical_json(value):
@@ -125,21 +171,18 @@ def build(root, out):
     out = out.resolve()
     if out == root or (root / 'extension') == out or (root / 'extension') in out.parents:
         raise ValueError('output must be outside extension sources and not the repository root')
-    with (root / 'Cargo.toml').open('rb') as file:
-        version = tomllib.load(file)['workspace']['package']['version']
-    if not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?', version):
-        raise ValueError('workspace version is not store-compatible numeric version: ' + version)
-    if any(int(part) > 65535 for part in version.split('.')) or not any(int(p) for p in version.split('.')):
-        raise ValueError('workspace version outside store bounds')
+    version = extension_version(root)
     sources = source_files(root)
     packages = {}
-    for target, manifest_name in [('chromium', 'manifest.json'), ('firefox', 'manifest.firefox.json')]:
+    for target, manifest_name in [('chromium', MANIFESTS[0]), ('firefox', MANIFESTS[1])]:
         manifest = json.loads(sources[manifest_name])
+        if manifest.get('version') != version:
+            raise PackagingError('EXT_VERSION_MISMATCH', f'{manifest_name} changed during packaging')
         manifest['version'] = version
         if manifest.get('manifest_version') != 3:
             raise ValueError('expected Manifest V3: ' + manifest_name)
         files = {name: data for name, data in sources.items()
-                 if name not in ('manifest.json', 'manifest.firefox.json')}
+                 if name not in MANIFESTS}
         files['manifest.json'] = canonical_json(manifest)
         validate_references(files, manifest)
         suffix = '.xpi' if target == 'firefox' else '.zip'
@@ -147,7 +190,6 @@ def build(root, out):
     source_bundle = {'extension/' + name: data for name, data in sources.items()}
     script = Path(__file__).read_bytes().decode('utf-8-sig').replace('\r\n', '\n').encode('utf-8')
     source_bundle['tools/package-extension.py'] = script
-    source_bundle['Cargo.toml'] = f'[workspace.package]\nversion = "{version}"\n'.encode('utf-8')
     source_bundle['BUILD.md'] = (
         '# UDM AMO source reproduction\n\n'
         f'Version: {version}. Python 3.11+ standard library only; no network, npm, compiler or external dependencies.\n\n'
@@ -157,10 +199,11 @@ def build(root, out):
         'Upload udm-extension-firefox-*.xpi as the installable package; this source ZIP is the separate reviewer source upload.\n'
         'The XPI is unsigned; AMO supplies signing. No signing secrets or native app binaries are included.\n'
         'Build selects runtime JS/CSS/HTML, PNG icons and locale messages; excludes tests, docs and development files.\n'
-        'The target manifest is renamed manifest.json and version is read from Cargo.toml workspace.package.version.\n'
+        'The target manifest is renamed manifest.json. The extension version is read from extension/manifest.json\n'
+        '(the single source of truth; manifest.firefox.json must match) and is independent of the app version.\n'
         'UTF-8 text is normalized to LF. ZIP entries are sorted, STORED, timestamp 1980-01-01, Unix mode 0644.\n'
         'No minification/transpilation occurs; source code in the XPI is human readable.\n'
-        'The minimal Cargo.toml is solely a version input; the Rust desktop app is not built for the extension package.\n'
+        'No Cargo.toml is read; the Rust desktop app is not built for the extension package.\n'
     ).encode('utf-8')
     packages[f'udm-extension-firefox-source-{version}.zip'] = source_bundle
     out.mkdir(parents=True, exist_ok=True)

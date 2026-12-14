@@ -9,10 +9,15 @@
 #      version), one submit per store, never keyed by the app version;
 #   3. changelog-tool.py omits the extension version without
 #      -ExtensionVersion and names it (both languages) with the flag;
-#   4. both tools fail loud on bad inputs.
+#   4. both tools fail loud on bad inputs;
+#   5. the real extension version (repo extension/manifest.json, the single
+#      source of truth) is named in both changelog languages only with the
+#      flag, and the plan's package names are exactly what the real
+#      packager (tools/package-extension.py) builds.
 #
 # Usage: test-extension-decoupling.py
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +25,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PLAN = HERE / "store-submit-plan.py"
 NOTES = HERE / "changelog-tool.py"
+PACKAGER = HERE / "package-extension.py"
+REPO = HERE.parent
 
 APP_VERSION = "0.7.0"
 EXT_VERSION = "0.6.3"
@@ -149,6 +156,42 @@ def main():
                                "-ExtensionVersion", "banana"])
         check("notes bad ext version fails loud",
               rc != 0 and "bad -ExtensionVersion" in text, text)
+
+        # 6. Real extension version from the repo manifest (never hardcoded):
+        #    named in both languages with the flag, omitted without it.
+        real_ext = json.loads((REPO / "extension" / "manifest.json")
+                              .read_bytes().decode("utf-8-sig"))["version"]
+        out = root / "out-real"
+        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-ExtensionVersion", real_ext])
+        check("notes real ext version exit 0", rc == 0, text)
+        en = (out / "release-notes-9.9.9.en.md").read_bytes().decode("utf-8")
+        vi = (out / "release-notes-9.9.9.vi.md").read_bytes().decode("utf-8")
+        check(f"notes names Extension {real_ext} (EN)",
+              f"Extension {real_ext} ships with this release." in en, en)
+        check(f"notes names Tiện ích {real_ext} (VI)",
+              f"Tiện ích {real_ext} đi kèm bản phát hành này." in vi, vi)
+        out = root / "out-real-none"
+        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out)])
+        en = (out / "release-notes-9.9.9.en.md").read_bytes().decode("utf-8")
+        vi = (out / "release-notes-9.9.9.vi.md").read_bytes().decode("utf-8")
+        check(f"notes omit {real_ext} without flag (EN+VI)",
+              rc == 0 and "## Extension" not in en and "## Tiện ích" not in vi
+              and real_ext not in en and real_ext not in vi, en + vi)
+
+        # 7. Plan package names == real packager output for the repo tree.
+        rc, text = run(PLAN, ["-Root", str(REPO), "-Files", "extension/background.js"])
+        check("real plan ext-change exit 0", rc == 0, text)
+        planned = set(re.findall(r"udm-extension-[a-z]+-[0-9.]+[0-9]\.(?:zip|xpi)", text))
+        built_dir = root / "packaged"
+        rc, built_text = run(PACKAGER, ["--root", str(REPO), "--out", str(built_dir)])
+        check("real packager exit 0", rc == 0, built_text)
+        built = {p.name for p in built_dir.iterdir()} if built_dir.is_dir() else set()
+        check("plan names real ext version packages",
+              planned == {f"udm-extension-chromium-{real_ext}.zip",
+                          f"udm-extension-firefox-{real_ext}.xpi"}, text)
+        check("planned packages are what the packager builds",
+              bool(planned) and planned <= built, f"{sorted(planned)} vs {sorted(built)}")
 
     if failures:
         print(f"test-extension-decoupling: {len(failures)} failure(s)")
