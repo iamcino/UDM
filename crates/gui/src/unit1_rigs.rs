@@ -14,7 +14,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 #[test]
 fn kit_frame_specs_match_the_painted_strips() {
     let main = crate::kit_frame::FrameSpec::main_window();
-    assert_eq!(main.caption_height, 26);
+    assert_eq!(main.caption_height, cino_ui::layout::CAPTION_STRIP_HEIGHT);
     assert!(main.minimize && main.maximize && main.resizable);
     assert!(main.exclusions.is_empty(), "menu sits below the strip: no caption exclusion");
     let dialog = crate::kit_frame::FrameSpec::dialog();

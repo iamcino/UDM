@@ -30,12 +30,13 @@ pub struct FrameSpec {
 }
 
 impl FrameSpec {
-    /// Main window: 26px strip across the full window width. The menu
-    /// bar sits below the strip (app.slint geometry), so the strip row
-    /// holds title + caption only and needs no menu exclusion.
+    /// Main window: kit `CAPTION_STRIP_HEIGHT` (44px) strip across the
+    /// full window width (`AppLayout` / `TitleBar`). The menu bar sits
+    /// below the strip, so the strip row holds title + caption only and
+    /// needs no menu exclusion.
     pub fn main_window() -> Self {
         Self {
-            caption_height: 26,
+            caption_height: cino_ui::layout::CAPTION_STRIP_HEIGHT,
             minimize: true,
             maximize: true,
             resizable: true,
