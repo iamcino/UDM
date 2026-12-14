@@ -217,5 +217,38 @@ The authenticated updater is part of the engine and the desktop app (and
 of `UDM-cli update check` / `update apply`); these build commands compile
 it with the rest of the workspace. They do not publish a release.
 
+## Pre-push automation
+
+To catch CI failures before pushing while keeping local checks under 5 minutes,
+install the diff-mapped Git `pre-push` hook (safe to re-run, worktree-aware):
+
+```sh
+sh tools/install-pre-push-hook.sh
+```
+
+`tools/pre-push.sh` invokes `tools/pre-push.py`, which maps the pushed diff to
+the reduced verification legs:
+
+- **Docs-only diffs** (`docs/**`, `*.md`, root `README*`): runs `tools/junk-guard.py`
+  and skips Cargo/Rust legs.
+- **Crate diffs** (`crates/core`, `crates/cli`, `crates/host`, `crates/gui`):
+  runs `rustfmt --check` on changed `.rs` files, `cargo clippy` and `cargo test -p <crate>`
+  with explicit `-j <N>` (`--locked --no-default-features`), downstream workspace
+  `cargo check` when library crates (`usagi`, `udm-host`) change, and `cargo check -p udm-gui`
+  when GUI/Slint/manifest files change.
+- **Changelog/version diffs**: runs `tools/check-update-pin.py` and `tools/test-changelog-tool.py`.
+- **Timeouts and blocking**: enforces per-leg (120s) and total (<300s) timeouts,
+  kills hanging process trees, blocks the push on failure with a reproduction command,
+  and classifies failures (`compile`, `test`, `fmt-clippy`, `changelog-version`,
+  `flake-load`, `env`).
+
+Each run records `sha`, `legs`, `duration_s`, `result`, and failure `class` to
+the local metrics log and `orch ledger` (when available). View aggregated
+metrics with:
+
+```sh
+python tools/pre-push.py --summary
+```
+
 Continue with [Architecture](ARCHITECTURE.md) for component boundaries or
 [Operations](OPERATIONS.md) for deployment, logs and recovery.
