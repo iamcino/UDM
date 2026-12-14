@@ -453,3 +453,70 @@ fn category_browse_leaf_and_validation_error_path() {
     .unwrap_err();
     assert!(err.contains("invalid folder"), "unexpected error: {err}");
 }
+
+#[test]
+fn settings_and_readme_wire_official_store_links_and_icons() {
+    assert_eq!(
+        crate::state::CHROME_WEB_STORE_URL,
+        "https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm"
+    );
+    assert_eq!(
+        crate::state::EDGE_ADDONS_URL,
+        "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh"
+    );
+
+    let settings = include_str!("../ui/views/settings.slint");
+    let app = include_str!("../ui/app.slint");
+    let widgets = include_str!("../ui/widgets.slint");
+    assert!(widgets.contains("export component BrandButton"));
+    assert!(widgets.contains("accessible-label: root.label;"));
+
+    for (label, icon, cb) in [
+        ("Chrome Web Store", "chrome-web-store.svg", "open-chrome-store"),
+        ("Microsoft Edge Add-ons", "edge-addons.svg", "open-edge-store"),
+    ] {
+        assert!(settings.contains(label), "settings missing label {label}");
+        assert!(settings.contains(icon), "settings missing icon {icon}");
+        assert!(settings.contains(&format!("callback {cb};")), "settings missing {cb}");
+        assert!(app.contains(&format!("callback {cb};")), "app missing {cb}");
+        assert!(
+            app.contains(&format!("{cb} => {{ root.{cb}(); }}")),
+            "app missing forwarding for {cb}"
+        );
+    }
+
+    let cws_svg = include_str!("../assets/links/chrome-web-store.svg");
+    let edge_svg = include_str!("../assets/links/edge-addons.svg");
+    assert!(cws_svg.contains("<svg"), "chrome-web-store.svg must be valid SVG");
+    assert!(edge_svg.contains("<svg"), "edge-addons.svg must be valid SVG");
+
+    for (name, readme) in [
+        ("README.md", include_str!("../../../README.md")),
+        ("README.en.md", include_str!("../../../README.en.md")),
+    ] {
+        for (url, icon, alt) in [
+            (
+                crate::state::CHROME_WEB_STORE_URL,
+                "crates/gui/assets/links/chrome-web-store.svg",
+                "alt=\"Chrome Web Store\"",
+            ),
+            (
+                crate::state::EDGE_ADDONS_URL,
+                "crates/gui/assets/links/edge-addons.svg",
+                "alt=\"Microsoft Edge Add-ons\"",
+            ),
+        ] {
+            assert!(readme.contains(url), "{name} missing {url}");
+            assert!(readme.contains(icon), "{name} missing {icon}");
+            assert!(readme.contains(alt), "{name} missing {alt}");
+        }
+        assert!(
+            !readme.contains("addons.mozilla.org"),
+            "{name} must not carry an AMO placeholder link"
+        );
+    }
+    assert!(
+        !settings.contains("addons.mozilla.org"),
+        "settings must not carry an AMO placeholder link"
+    );
+}

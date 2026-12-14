@@ -405,3 +405,47 @@ export component CinoScrollView {
         }
     }
 }
+
+// A project or store link button with the service's brand mark, mirroring
+// ActionButton's geometry and hover language.
+export component BrandButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    preferred-width: label-text.preferred-width + 46px;
+    height: 28px;
+    background: touch.pressed ? Theme.group-alt : touch.has-hover ? Theme.group-alt : transparent;
+    border-radius: Theme.r-control;
+    clip: true;
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 7px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: root.icon;
+                width: 16px;
+                height: 16px;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            label-text := Text {
+                text: root.label;
+                color: touch.has-hover ? Theme.label : Theme.label2;
+                font-size: 12px;
+                font-weight: touch.has-hover ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

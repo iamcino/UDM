@@ -6,54 +6,7 @@ import { I18n } from "../i18n.slint";
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { StatusInfo, EndpointRow } from "../model.slint";
-import { ActionButton, SectionTitle, KeyValue, Pill } from "../widgets.slint";
-
-
-// A project-link button with the service's brand mark, mirroring
-// ActionButton's geometry and hover language (Yeager's About carries
-// the same brand buttons; the marks live in assets/links).
-component BrandButton inherits Rectangle {
-    in property <image> icon;
-    in property <string> label;
-    callback clicked;
-    preferred-width: label-text.preferred-width + 46px;
-    height: 28px;
-    background: touch.pressed ? Theme.group-alt : touch.has-hover ? Theme.group-alt : transparent;
-    border-radius: Theme.r-control;
-    clip: true;
-    HorizontalLayout {
-        padding-left: 11px;
-        padding-right: 11px;
-        spacing: 7px;
-        alignment: center;
-        // Layout children keep their preferred height at the top of the
-        // row, so the 16 px mark and the 12 px label drifted apart
-        // (field report 2026-11-17). A centre-aligned slot per child
-        // puts both on the button's midline.
-        VerticalLayout {
-            alignment: center;
-            Image {
-                source: root.icon;
-                width: 16px;
-                height: 16px;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            label-text := Text {
-                text: root.label;
-                color: touch.has-hover ? Theme.label : Theme.label2;
-                font-size: 12px;
-                font-weight: touch.has-hover ? 600 : 400;
-                vertical-alignment: center;
-            }
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+import { ActionButton, BrandButton, SectionTitle, KeyValue, Pill } from "../widgets.slint";
 
 export component AboutView inherits Rectangle {
     in property <string> version-text;
