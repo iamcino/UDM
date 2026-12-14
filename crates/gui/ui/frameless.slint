@@ -106,9 +106,9 @@ export component WindowChrome {
 
     height: root.strip-height;
 
-    // Drag zone: the empty strip area. Menu elements placed over the
-    // strip by the adopter sit above this and keep their own input -
-    // the Rust side excludes their rects from HTCAPTION to match.
+    // Drag zone: the empty strip area. Adopters keep interactive
+    // elements (menu, sidebar) below the strip so they keep their own
+    // input with no HTCAPTION exclusion on the Rust side.
     TouchArea {
         enabled: !root.frame.native;
         width: 100%;

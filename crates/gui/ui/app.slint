@@ -549,9 +549,12 @@ export component AppWindow inherits Window {
 
         HorizontalLayout {
             x: 0px;
-            y: 0px;
+            // Caption strip (WindowChrome) owns rows 0-26 when the native
+            // chrome backs it: sidebar and content start below the strip,
+            // never inside or beside it.
+            y: root.chrome-active ? 26px : 0px;
             width: 100%;
-            height: max(root.height - 29px - (root.toast != "" ? 32px : 0px), 0px);
+            height: max(root.height - 29px - (root.chrome-active ? 26px : 0px) - (root.toast != "" ? 32px : 0px), 0px);
             min-height: 0px;
             vertical-stretch: 1;
 
@@ -778,12 +781,12 @@ export component AppWindow inherits Window {
                     // a native bar would redefine the Window client area and
                     // move every pinned vertical offset. Skinned like the rest
                     // of the shell and present on every view.
-                    // Unit 4 fix round: AppMenuBar paints as an overlay
-                    // sibling (see the end of this Rectangle) so the
-                    // caption strip can sit under it without moving any
-                    // content; this spacer holds its exact 26px here.
+                    // AppMenuBar paints as an overlay sibling (see the
+                    // end of this Rectangle) at the content top edge,
+                    // below the caption strip; this spacer holds its
+                    // exact 26px here.
                     Rectangle {
-                        height: 52px;
+                        height: root.chrome-active ? 26px : 52px;
                     }
                     Rectangle {
                         vertical-stretch: 1;
@@ -1202,16 +1205,16 @@ export component AppWindow inherits Window {
             resize(edge) => { root.chrome-resize(edge); }
         }
 
-        // Unit 4 fix round: caption strip + menu bar overlays. The
-        // strip paints only when the native chrome installed
-        // (chrome-active); the menu bar paints over the strip at its
-        // original rect, so its entries keep their input, and the
-        // subclass excludes the same rect from HTCAPTION.
+        // Caption strip + menu bar overlays. The strip spans the full
+        // window width and paints only when the native chrome installed
+        // (chrome-active). The menu bar sits below the strip at its
+        // content rect, so the strip row holds title + caption only and
+        // no caption exclusion is needed for the menu.
         WindowChrome {
             frame: root.frame;
-            x: 220px;
+            x: 0px;
             y: 0px;
-            width: root.width - 220px;
+            width: root.width;
             strip-height: 26px;
             title: "UDM";
             show-maximize: true;

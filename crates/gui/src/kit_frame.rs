@@ -30,15 +30,16 @@ pub struct FrameSpec {
 }
 
 impl FrameSpec {
-    /// Main window: 26px titlebar strip, menu bar below it at y=26
-    /// (app.slint geometry), no caption exclusion needed.
+    /// Main window: 26px strip across the full window width. The menu
+    /// bar sits below the strip (app.slint geometry), so the strip row
+    /// holds title + caption only and needs no menu exclusion.
     pub fn main_window() -> Self {
         Self {
             caption_height: 26,
             minimize: true,
             maximize: true,
             resizable: true,
-            exclusions: Vec::new(), // menu below titlebar, no caption overlap
+            exclusions: Vec::new(),
         }
     }
 
