@@ -437,6 +437,9 @@ pub struct WindowRect {
     pub bottom: i32,
 }
 
+pub const MIN_NORMAL_WIDTH: i32 = 320;
+pub const MIN_NORMAL_HEIGHT: i32 = 200;
+
 impl WindowRect {
     pub fn width(&self) -> i32 {
         self.right - self.left
@@ -444,10 +447,12 @@ impl WindowRect {
     pub fn height(&self) -> i32 {
         self.bottom - self.top
     }
-    /// A rect that can be a real normal position: positive size and
-    /// not the iconic sentinel.
+    /// A rect that can be a real normal position: at least the minimum
+    /// non-minimized window dimensions and not the iconic sentinel.
     pub fn is_valid_normal(&self) -> bool {
-        self.width() > 0 && self.height() > 0 && !is_iconic_rect(self.left, self.top)
+        self.width() >= MIN_NORMAL_WIDTH
+            && self.height() >= MIN_NORMAL_HEIGHT
+            && !is_iconic_rect(self.left, self.top)
     }
 }
 
@@ -559,6 +564,24 @@ mod l4_tests {
         assert!(restore_log_is_warn(false, false));
         assert!(restore_log_is_warn(true, true));
         assert!(restore_log_is_warn(false, true));
+    }
+
+    #[test]
+    fn shrunk_or_minimized_size_rect_rejected_by_restore() {
+        // Minimized/footer-strip rect (160x28) even at non-sentinel coords
+        // must never be accepted as a normal restore target.
+        let shrunk = WindowRect {
+            left: 100,
+            top: 80,
+            right: 260,
+            bottom: 108,
+        };
+        assert!(!shrunk.is_valid_normal());
+        assert_eq!(choose_restore_rect(Some(shrunk), Some(NORMAL), WORK), NORMAL);
+        assert_eq!(
+            choose_restore_rect(Some(shrunk), Some(SENTINEL), WORK),
+            choose_restore_rect(None, None, WORK)
+        );
     }
 }
 
