@@ -28,6 +28,26 @@ jobs:
       - name: No tracked junk files
         run: python3 tools/junk-guard.py
 
+  # --------------------------------------------------------- release tooling
+  # Offline mirror automation contract tests: fake GitHub and GitLab clients prove
+  # digest refusal, idempotent rerun, repair, rollback, profiles, and scratch cleanup
+  # without network or release credentials. Runs for every public-repo event; the path
+  # filter does not gate this cheap release-adjacent guard.
+  release-tooling:
+    name: Release tooling tests
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mirror tooling tests
+        run: python3 tools/test-release-mirror.py
+      - name: Store submit tooling tests
+        run: python3 tools/test-store-submit.py
+      - name: Changelog tooling tests
+        run: python3 tools/test-changelog-tool.py
+      - name: Extension decoupling tests
+        run: python3 tools/test-extension-decoupling.py
+
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
   # 2026-12-11 to both of Cino's emails): every commit entering main is Cino-authored. The land path asserts the exact push range before the push

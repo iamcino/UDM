@@ -48,3 +48,7 @@ Cargo.lock.bak
 *-artifacts/*
 !review-artifacts/*.md
 *.log
+
+# Python bytecode (junk-guard rejects it as tracked junk)
+__pycache__/
+*.pyc

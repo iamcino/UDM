@@ -1,14 +1,25 @@
 #!/usr/bin/env python3
-# Fixture test for tools/changelog-tool.py (stdlib only, no repo files).
+# Fixture and gate tests for tools/changelog-tool.py (stdlib only).
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-#
-# Usage: test-changelog-tool.py
+import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
+from types import SimpleNamespace
 
-TOOL = Path(__file__).resolve().with_name("changelog-tool.py")
+HERE = Path(__file__).resolve().parent
+TOOL = HERE / "changelog-tool.py"
+REPO = HERE.parent
+
+spec = importlib.util.spec_from_file_location("changelog_tool", TOOL)
+changelog_tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(changelog_tool)
+
+EXT_VERSION = "1.2.3"
+APP_VERSION = "9.9.9"
 
 EN = """# Changelog
 
@@ -16,7 +27,7 @@ EN = """# Changelog
 
 - New shiny capture mode with extra speed.
 - Fixed downloads failing at 0 B as soon as they started.
-- Window controls work reliably again after the redesign.
+- Fixed window controls after the redesign.
 """
 
 VI = """# Nhật ký thay đổi
@@ -27,6 +38,60 @@ VI = """# Nhật ký thay đổi
 - Đã sửa lỗi tải thất bại ở 0 B ngay khi bắt đầu.
 - Cửa sổ nay hoạt động ổn định sau khi thiết kế lại.
 """
+
+CAT_EN = """# Changelog
+
+## 9.9.9
+
+### Changed
+
+- New shiny capture mode with extra speed.
+- Window controls have a smaller layout.
+
+### Fixed
+
+- Fixed downloads failing at 0 B as soon as they started.
+"""
+
+CAT_VI = """# Nhật ký thay đổi
+
+## 9.9.9
+
+### Thay đổi
+
+- Chế độ tiếp nhận mới nhanh hơn.
+- Cửa sổ nay có bố cục gọn hơn.
+
+### Sửa lỗi
+
+- Đã sửa lỗi tải thất bại ở 0 B ngay khi bắt đầu.
+"""
+
+
+def decision(extension_release=False, ext_version=EXT_VERSION):
+    return SimpleNamespace(app_version=APP_VERSION, ext_version=ext_version,
+                           changed=[], ext_changed=[], extension_release=extension_release)
+
+
+def write_fixture(root, en=EN, vi=VI):
+    root = Path(root)
+    (root / "CHANGELOG.md").write_text(en, encoding="utf-8", newline="\n")
+    (root / "CHANGELOG.vi.md").write_text(vi, encoding="utf-8", newline="\n")
+    (root / "extension").mkdir(exist_ok=True)
+    (root / "extension" / "manifest.json").write_text(
+        json.dumps({"manifest_version": 3, "version": EXT_VERSION}), encoding="utf-8")
+    (root / "Cargo.toml").write_text(f'[workspace.package]\nversion = "{APP_VERSION}"\n', encoding="utf-8")
+    return root
+
+
+def run(script, args, cwd=None):
+    result = subprocess.run([sys.executable, str(script)] + args, cwd=cwd,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        text = result.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        text = result.stdout.decode("utf-8", errors="replace")
+    return result.returncode, text
 
 
 def main():
@@ -41,49 +106,107 @@ def main():
         if not condition:
             failures.append(name)
 
+    def expect_error(name, fn, needle):
+        try:
+            fn()
+        except Exception as exc:
+            check(name, needle in str(exc), str(exc))
+            return
+        check(name, False, "expected red, got success")
+
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        (root / "CHANGELOG.md").write_text(EN, encoding="utf-8", newline="\n")
-        (root / "CHANGELOG.vi.md").write_text(VI, encoding="utf-8", newline="\n")
-        out = root / "out"
-        # The tool resolves the repo from its own path (<repo>/tools/),
-        # so stage a shim tree: <tmp>/tools/changelog-tool.py reads
-        # <tmp>/CHANGELOG.md like a repo root, and run the shim.
+        root = write_fixture(Path(tmp))
         (root / "tools").mkdir(exist_ok=True)
         shim = root / "tools" / "changelog-tool.py"
         shim.write_bytes(TOOL.read_bytes())
-        (root / "tools" / "pscli.py").write_bytes((TOOL.parent / "pscli.py").read_bytes())
+        for name in ("pscli.py", "extension_change.py"):
+            (root / "tools" / name).write_bytes((HERE / name).read_bytes())
 
-        def run_shim(args):
-            result = subprocess.run([sys.executable, str(shim)] + args, cwd=root,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            raw = result.stdout
-            try:
-                text = raw.decode("utf-8")
-            except UnicodeDecodeError:
-                text = raw.decode("utf-8", errors="replace")
-            return result.returncode, text
-
-        rc, text = run_shim(["-Out", str(out)])
-        check("exit 0 on fixture section", rc == 0, text)
+        out = root / "out"
+        rc, text = run(shim, ["-Out", str(out), "-Files", "crates/core/src/lib.rs"], cwd=root)
+        check("exit 0 on legacy fixture section", rc == 0, text)
+        check("legacy stdout classification", "legacy flat section (keyword classification)" in text, text)
         en_path = out / "release-notes-9.9.9.en.md"
         vi_path = out / "release-notes-9.9.9.vi.md"
+        combined_path = out / "release-notes-9.9.9.md"
         check("EN draft written", en_path.is_file())
         check("VI draft written", vi_path.is_file())
-        if en_path.is_file() and vi_path.is_file():
+        check("combined draft written", combined_path.is_file())
+        if en_path.is_file() and vi_path.is_file() and combined_path.is_file():
             en = en_path.read_bytes().decode("utf-8")
             vi = vi_path.read_bytes().decode("utf-8")
+            combined = combined_path.read_bytes().decode("utf-8")
             check("EN has Changes + Fixes sections", "## Changes" in en and "## Fixes" in en)
             check("VI has Thay đổi + Sửa lỗi sections", "## Thay đổi" in vi and "## Sửa lỗi" in vi)
             check("EN fix bullet classified", "Fixed downloads failing" in en.split("## Fixes")[1])
             check("EN change bullet classified", "New shiny capture mode" in en.split("## Fixes")[0])
-            check("VI fix bullet classified", "Đã sửa lỗi" in vi.split("## Sửa lỗi")[1])
+            check("VI fix follows EN index", "Đã sửa lỗi" in vi.split("## Sửa lỗi")[1])
+            check("VI index-classified bullet follows EN", "Cửa sổ nay hoạt động" in vi.split("## Sửa lỗi")[1])
             check("VI diacritics intact", "Chế độ tiếp nhận mới" in vi)
-            check("VI non-ASCII present", any(ord(c) > 127 for c in vi))
-        # Negative: missing section fails loud.
-        (root / "CHANGELOG.md").write_text("# Changelog\n\n## 1.0.0\n\n- Old.\n", encoding="utf-8")
-        rc2, text2 = run_shim(["-Version", "9.9.9", "-Out", str(out)])
-        check("missing section fails loud", rc2 != 0 and "no '## 9.9.9' section" in text2, text2)
+            check("combined is VI primary then EN mirror", combined.index("## Thay đổi") < combined.index("## Changes"))
+            check("combined has exact separator", "\n---\n" in combined)
+            check("app-only combined omits extension", "## Extension" not in combined and "## Tiện ích" not in combined)
+
+        rc2, text2 = run(shim, ["-Version", "8.8.8", "-Out", str(out), "-Files", "crates/core/src/lib.rs"], cwd=root)
+        check("missing section fails loud", rc2 != 0 and "no '## 8.8.8' section" in text2, text2)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = write_fixture(Path(tmp), CAT_EN, CAT_VI)
+        source = changelog_tool.read_source_sections(root, "9.9.9")
+        vi_text, en_text, combined = changelog_tool.compose_notes(root, "9.9.9", decision(False))
+        parsed = changelog_tool.parse_notes(combined)
+        check("categorized two-way VI exact", parsed["vi"] == source["vi"])
+        check("categorized two-way EN exact", parsed["en"] == source["en"])
+        try:
+            changelog_tool.check_notes(source, combined, decision(False))
+            ok = True
+        except Exception as exc:
+            ok = False
+            detail = str(exc)
+        check("categorized gates green", ok, detail if not ok else "")
+
+    source = changelog_tool.read_source_sections(REPO, "0.7.0")
+    _vi_text, _en_text, combined = changelog_tool.compose_notes(REPO, "0.7.0", decision(False, "0.7.0"))
+    parsed = changelog_tool.parse_notes(combined)
+    check("real 0.7.0 legacy source is detected", source["legacy"])
+    check("real 0.7.0 legacy two-way exact", parsed["vi"] == source["vi"] and parsed["en"] == source["en"])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = write_fixture(Path(tmp), CAT_EN, CAT_VI)
+        source = changelog_tool.read_source_sections(root, "9.9.9")
+        _vi_text, _en_text, combined = changelog_tool.compose_notes(root, "9.9.9", decision(False))
+        vi_only = combined.split("\n---\n", 1)[0] + "\n"
+        expect_error("missing EN mirror red", lambda: changelog_tool.check_notes(source, vi_only, decision(False)),
+                     "missing English mirror for 9.9.9")
+        app_only_decision = decision(False)
+        ext_combined = changelog_tool.compose_notes(root, "9.9.9", decision(True))[2]
+        expect_error("extension mention on app-only red", lambda: changelog_tool.check_notes(source, ext_combined, app_only_decision),
+                     "extension mention on app-only change")
+        expect_error("missing mention on extension change red", lambda: changelog_tool.check_notes(source, combined, decision(True)),
+                     "missing extension mention")
+        decomposed = unicodedata.normalize("NFD", combined)
+        expect_error("decomposed VI red", lambda: changelog_tool.check_notes(source, decomposed, decision(False)), "not NFC")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stripped_vi = VI.replace("Chế độ tiếp nhận mới nhanh hơn", "Che do tiep nhan moi nhanh hon")
+        root = write_fixture(Path(tmp), EN, stripped_vi)
+        source = changelog_tool.read_source_sections(root, "9.9.9")
+        combined = changelog_tool.compose_notes(root, "9.9.9", decision(False))[2]
+        expect_error("diacritics-stripped VI bullet red", lambda: changelog_tool.check_notes(source, combined, decision(False)),
+                     "no diacritics")
+
+    stray_en = CAT_EN.replace("### Changed", "- Stray uncategorized bullet.\n\n### Changed", 1)
+    stray_vi = CAT_VI.replace("### Thay đổi", "- Bản tin lạc loại.\n\n### Thay đổi", 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = write_fixture(Path(tmp), stray_en, stray_vi)
+        expect_error("stray bullet before category red", lambda: changelog_tool.read_source_sections(root, "9.9.9"),
+                     "bullet before first category")
+    unknown_en = CAT_EN.replace("### Fixed", "### Maintenance", 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = write_fixture(Path(tmp), unknown_en, CAT_VI)
+        expect_error("unknown category title red", lambda: changelog_tool.read_source_sections(root, "9.9.9"),
+                     "unknown category title")
+
     if failures:
         print(f"test-changelog-tool: {len(failures)} failure(s)")
         return 1

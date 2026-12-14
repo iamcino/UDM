@@ -1,0 +1,74 @@
+name: Extension store submit
+
+# Real submit happens only on a Cino-ordered dispatch that sets submit=true.
+# Every other dispatch is a dry run: packages are built and store state is
+# read, but no upload or publish endpoint is called.
+# The GitHub Environment "store-submit" must carry the 11 secrets
+# (CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN, CWS_PUBLISHER_ID,
+# CWS_EXTENSION_ID, EDGE_CLIENT_ID, EDGE_API_KEY, EDGE_PRODUCT_ID,
+# AMO_API_KEY, AMO_API_SECRET, AMO_ADDON_ID_OR_SLUG) and Cino as required
+# reviewer, so a submit=true dispatch cannot run without Cino's approval;
+# the environment does not exist yet and creating it is an owner action.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref for extension-change detection (empty means auto)
+        type: string
+        default: ""
+      head:
+        description: Head ref for extension-change detection
+        type: string
+        default: main
+      submit:
+        description: Upload and publish to the stores
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    name: Extension store submit
+    runs-on: ubuntu-latest
+    environment: store-submit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Submit or dry-run the extension stores
+        env:
+          HEAD_INPUT: ${{ inputs.head }}
+          BASE_INPUT: ${{ inputs.base }}
+          SUBMIT_INPUT: ${{ inputs.submit }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+          AMO_ADDON_ID_OR_SLUG: ${{ secrets.AMO_ADDON_ID_OR_SLUG }}
+        run: |
+          set -euo pipefail
+          args=(-Head "$HEAD_INPUT" -Out target/store-submit)
+          if [ -n "$BASE_INPUT" ]; then
+            args+=( -Base "$BASE_INPUT" )
+          fi
+          if [ "$SUBMIT_INPUT" = "true" ]; then
+            args+=( -Submit )
+          fi
+          python3 tools/store-submit.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-status
+          path: target/store-submit/store-status.json
+          retention-days: 7
