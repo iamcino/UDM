@@ -282,6 +282,117 @@ fn dash_malformed_and_expired_manifests_are_negative_cases() {
     assert!(!err.to_string().contains("secret-token"));
 }
 
+#[test]
+fn hls_media_sequence_overflow_is_refused_not_panicking() {
+    let err = parse_hls(
+        "https://media.example/video.m3u8",
+        r#"#EXTM3U
+#EXT-X-TARGETDURATION:2
+#EXT-X-MEDIA-SEQUENCE:18446744073709551615
+#EXTINF:2,
+seg1.ts
+#EXTINF:2,
+seg2.ts
+#EXT-X-ENDLIST
+"#,
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::Malformed(_)));
+}
+
+#[test]
+fn dash_template_start_number_overflow_is_refused() {
+    let err = parse_dash(
+        "https://cdn.example/manifest.mpd",
+        r#"<MPD type="static" mediaPresentationDuration="PT10S">
+  <Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1">
+    <SegmentTemplate timescale="1" duration="2" startNumber="18446744073709551615" media="seg-$Number$.m4s" />
+  </Representation></AdaptationSet></Period>
+</MPD>"#,
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::Malformed(_)));
+}
+
+#[test]
+fn dash_timeline_number_overflow_is_refused() {
+    let err = parse_dash(
+        "https://cdn.example/manifest.mpd",
+        r#"<MPD type="static">
+  <Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1">
+    <SegmentTemplate timescale="1" startNumber="18446744073709551615" media="seg-$Number$.m4s">
+      <SegmentTimeline><S t="0" d="2" r="1" /></SegmentTimeline>
+    </SegmentTemplate>
+  </Representation></AdaptationSet></Period>
+</MPD>"#,
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::Malformed(_)));
+}
+
+#[test]
+fn dash_segment_list_number_overflow_is_refused() {
+    let err = parse_dash(
+        "https://cdn.example/manifest.mpd",
+        r#"<MPD type="static">
+  <Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1">
+    <SegmentList startNumber="18446744073709551615">
+      <SegmentURL media="seg1.m4s" />
+      <SegmentURL media="seg2.m4s" />
+    </SegmentList>
+  </Representation></AdaptationSet></Period>
+</MPD>"#,
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::Malformed(_)));
+}
+
+#[test]
+fn dash_single_segment_at_max_start_number_still_parses() {
+    let manifest = parse_dash(
+        "https://cdn.example/manifest.mpd",
+        r#"<MPD type="static" mediaPresentationDuration="PT2S">
+  <Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1">
+    <SegmentTemplate timescale="1" duration="2" startNumber="18446744073709551615" media="seg-$Number$.m4s" />
+  </Representation></AdaptationSet></Period>
+</MPD>"#,
+    )
+    .unwrap();
+    assert_eq!(manifest.renditions.len(), 1);
+    assert_eq!(manifest.renditions[0].segments.len(), 1);
+    assert_eq!(
+        manifest.renditions[0].segments[0].sequence,
+        18446744073709551615
+    );
+}
+
+#[test]
+fn dash_template_width_beyond_cap_is_refused() {
+    let err = parse_dash(
+        "https://cdn.example/manifest.mpd",
+        r#"<MPD type="static" mediaPresentationDuration="PT2S">
+  <Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1">
+    <SegmentTemplate timescale="1" duration="2" media="seg-$Number%010000000d$.m4s" />
+  </Representation></AdaptationSet></Period>
+</MPD>"#,
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::Malformed(_)));
+
+    let manifest = parse_dash(
+        "https://cdn.example/manifest.mpd",
+        r#"<MPD type="static" mediaPresentationDuration="PT2S">
+  <Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1">
+    <SegmentTemplate timescale="1" duration="2" media="seg-$Number%020d$.m4s" />
+  </Representation></AdaptationSet></Period>
+</MPD>"#,
+    )
+    .unwrap();
+    assert!(manifest.renditions[0].segments[0]
+        .url
+        .contains("00000000000000000001"));
+}
+
 fn test_paths(root: &Path) -> Paths {
     Paths {
         root: root.into(),

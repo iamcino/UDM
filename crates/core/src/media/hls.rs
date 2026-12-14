@@ -370,8 +370,15 @@ fn parse_media_playlist(base_url: &str, body: &str) -> MediaResult<HlsMediaPlayl
                     "HLS playlist expands beyond the segment safety cap".into(),
                 ));
             }
+            let sequence = media_sequence
+                .checked_add(segments.len() as u64)
+                .ok_or_else(|| {
+                    MediaError::Malformed(
+                        "HLS EXT-X-MEDIA-SEQUENCE overflows the segment number range".into(),
+                    )
+                })?;
             segments.push(HlsSegment {
-                sequence: media_sequence + segments.len() as u64,
+                sequence,
                 uri,
                 duration_secs: duration,
                 title,

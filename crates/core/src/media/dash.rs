@@ -278,7 +278,6 @@ fn parse_segment_template(
     let mut segments = Vec::new();
     let mut incomplete = false;
     if let Some(timeline) = first_child(template, "SegmentTimeline") {
-        let mut number = start_number;
         let mut next_time = 0_u64;
         'timeline: for s in children(timeline, "S") {
             let duration = s
@@ -310,6 +309,13 @@ fn parse_segment_template(
                         "DASH timeline expands beyond the segment safety cap".into(),
                     ));
                 }
+                let number = start_number
+                    .checked_add(segments.len() as u64)
+                    .ok_or_else(|| {
+                        MediaError::Malformed(
+                            "DASH startNumber overflows the segment number range".into(),
+                        )
+                    })?;
                 let expanded =
                     expand_template(media_template, representation_id, bandwidth, number, time)?;
                 segments.push(DashSegment {
@@ -318,7 +324,6 @@ fn parse_segment_template(
                     duration_secs: Some(duration as f64 / timescale as f64),
                     byte_range: None,
                 });
-                number += 1;
                 time = time.saturating_add(duration);
                 next_time = time;
             }
@@ -349,7 +354,9 @@ fn parse_segment_template(
             ));
         }
         for index in 0..count {
-            let number = start_number + index;
+            let number = start_number.checked_add(index).ok_or_else(|| {
+                MediaError::Malformed("DASH startNumber overflows the segment number range".into())
+            })?;
             let time = index.saturating_mul(duration);
             let expanded =
                 expand_template(media_template, representation_id, bandwidth, number, time)?;
@@ -375,7 +382,7 @@ fn parse_segment_list(base: &str, list: roxmltree::Node<'_, '_>) -> MediaResult<
         .and_then(|node| node.attribute("sourceURL"))
         .map(|value| resolve_url(base, value))
         .transpose()?;
-    let mut sequence = list
+    let start_number = list
         .attribute("startNumber")
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(1);
@@ -389,13 +396,17 @@ fn parse_segment_list(base: &str, list: roxmltree::Node<'_, '_>) -> MediaResult<
                 "DASH SegmentList expands beyond the segment safety cap".into(),
             ));
         }
+        let sequence = start_number
+            .checked_add(segments.len() as u64)
+            .ok_or_else(|| {
+                MediaError::Malformed("DASH startNumber overflows the segment number range".into())
+            })?;
         segments.push(DashSegment {
             url: resolve_url(base, media)?,
             sequence,
             duration_secs: None,
             byte_range: segment.attribute("mediaRange").and_then(parse_range),
         });
-        sequence += 1;
     }
     let complete = !segments.is_empty();
     Ok(Layout {
@@ -403,6 +414,16 @@ fn parse_segment_list(base: &str, list: roxmltree::Node<'_, '_>) -> MediaResult<
         segments,
         complete,
     })
+}
+
+fn format_template_integer(value: u64, width: Option<usize>) -> MediaResult<String> {
+    match width {
+        Some(width) if width > 20 => Err(MediaError::Malformed(format!(
+            "DASH template identifier width {width} exceeds 20"
+        ))),
+        Some(width) if width > 0 => Ok(format!("{value:0width$}")),
+        _ => Ok(value.to_string()),
+    }
 }
 
 fn expand_template(
@@ -440,14 +461,8 @@ fn expand_template(
         match name {
             "RepresentationID" => out.push_str(representation_id),
             "Bandwidth" => out.push_str(&bandwidth.unwrap_or(0).to_string()),
-            "Number" => match width {
-                Some(width) if width > 0 => out.push_str(&format!("{number:0width$}")),
-                _ => out.push_str(&number.to_string()),
-            },
-            "Time" => match width {
-                Some(width) if width > 0 => out.push_str(&format!("{time:0width$}")),
-                _ => out.push_str(&time.to_string()),
-            },
+            "Number" => out.push_str(&format_template_integer(number, width)?),
+            "Time" => out.push_str(&format_template_integer(time, width)?),
             _ => {
                 return Err(MediaError::Unsupported(format!(
                     "unsupported DASH template identifier `{name}`"
