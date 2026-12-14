@@ -906,6 +906,18 @@ pub(crate) fn show_guard_needed(
     intended_visible && hwnd != 0 && !iconic && !native_visible
 }
 
+/// Pure decision for the L4 placement rescue: restore only when the app
+/// intends the main window visible, the HWND exists, it is not minimized,
+/// and it is still parked at the iconic sentinel rect.
+pub(crate) fn placement_rescue_needed(
+    intended_visible: bool,
+    hwnd: isize,
+    iconic: bool,
+    at_iconic: bool,
+) -> bool {
+    intended_visible && hwnd != 0 && !iconic && at_iconic
+}
+
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
@@ -926,10 +938,11 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
             .map(|tray| tray.is_visible())
             .unwrap_or_else(|| ui.window().is_visible());
         let hwnd = crate::win32_theme::hwnd_of(ui.window());
+        let iconic = crate::win32_theme::is_iconic(hwnd);
         if show_guard_needed(
             intended,
             hwnd,
-            crate::win32_theme::is_iconic(hwnd),
+            iconic,
             crate::win32_theme::is_window_visible(hwnd),
         ) {
             tracing::warn!(hwnd, "main window intended visible but WS_VISIBLE lost; re-showing");
@@ -947,7 +960,12 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
         // sentinel rect (tray Show after minimise-to-tray hide,
         // HWND no longer iconic so SW_RESTORE was a no-op). Restore
         // to the stored snapshot, not clobbered placement state.
-        if intended && crate::win32_theme::at_iconic_rect(hwnd) {
+        if placement_rescue_needed(
+            intended,
+            hwnd,
+            iconic,
+            crate::win32_theme::at_iconic_rect(hwnd),
+        ) {
             tracing::warn!(hwnd, "main window at iconic rect while intended visible; restoring stored rect");
             crate::win32_theme::restore_window_to(hwnd, *g.last_normal_rect.borrow());
             ui.window().set_minimized(false);
@@ -5693,7 +5711,7 @@ mod selection_totals_tests {
 
 #[cfg(test)]
 mod show_guard_tests {
-    use super::show_guard_needed;
+    use super::{placement_rescue_needed, show_guard_needed};
 
     #[test]
     fn w4_show_guard_reshows_only_intended_visible_lost_ws_visible() {
@@ -5708,6 +5726,20 @@ mod show_guard_tests {
         assert!(!show_guard_needed(true, 1706048, true, false));
         // No HWND yet: bind/show paths own creation.
         assert!(!show_guard_needed(true, 0, false, false));
+    }
+
+    #[test]
+    fn placement_rescue_ignores_minimized_window() {
+        // Tray-show stuck at (-32000,-32000) with IsIconic == false: rescue.
+        assert!(placement_rescue_needed(true, 1706048, false, true));
+        // Legitimately taskbar-minimized (IsIconic == true): never un-minimize.
+        assert!(!placement_rescue_needed(true, 1706048, true, true));
+        // Tray-hidden: never rescue.
+        assert!(!placement_rescue_needed(false, 1706048, false, true));
+        // Normal on-screen window: no-op.
+        assert!(!placement_rescue_needed(true, 1706048, false, false));
+        // No HWND yet: no-op.
+        assert!(!placement_rescue_needed(true, 0, false, true));
     }
 }
 
