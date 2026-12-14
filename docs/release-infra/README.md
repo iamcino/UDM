@@ -6,16 +6,39 @@ Tag-driven, no manual uploads. Three lanes, all under `tools/`, all stdlib-only 
 
 | Lane | Entry | Trigger |
 |---|---|---|
-| GitLab mirror | `tools/release-gitlab-mirror.py` (mirror), `tools/release-mirror-verify.py` (hash proof) | `.gitlab-ci.yml` `release` then `mirror-verify`, both manual on a `v*` tag pipeline |
+| GitLab mirror | `tools/release-gitlab-mirror.py` (mirror), `tools/release-mirror-verify.py` (hash proof), `tools/test-release-mirror.py` (offline contract tests) | `.gitlab-ci.yml` `mirror-release` then `mirror-verify`, automatic on release and scratch tag pipelines; manual `release` remains the fallback |
 | Store submit | `tools/store-submit-plan.py` (gate), then `tools/store-submit-chrome.py`, `tools/store-submit-edge.py`, `tools/store-submit-amo.py` | `store-submit-plan.py` decides first: app-only change means 0 submits and the release stops there; an extension change yields one extension-release plan (all three stores, keyed by the extension version), executed by hand per store; dry run by default, real submit only behind `-Submit` |
 | Changelog notes | `tools/changelog-tool.py` (+ `tools/test-changelog-tool.py`) | by hand or from the release flow via `-NotesFile`; notes are generated from the `CHANGELOG.md` / `CHANGELOG.vi.md` section, never hand-written per release |
 
 No lane touches product crates. No PowerShell script touches changelog text.
 
+## Mirror automation
+
+`mirror-release` runs automatically on `v*` release tags and waits for the
+GitHub release to appear. Before any trust check or upload, every asset is
+hashed locally and compared with the GitHub API `digest` field; a missing or
+mismatched digest refuses the mirror by asset name. The release profile keeps
+the existing SHA256SUMS, sidecar, Sigstore, Authenticode, alias composition,
+and GitLab re-signing checks.
+
+A rerun is idempotent: equal GitLab package hashes produce a verified no-op,
+missing files are repaired without touching the existing notes, and a file
+with different content is never overwritten. If a create or repair run fails
+after an upload, rollback removes only the files uploaded by that run and a
+release created by that run.
+
+Scratch tags of the form `v0.0.0-scratch-YYYYMMDD[-suffix]` use a narrow
+proof profile: the GitHub release must be a prerelease, the binary trust
+chain is skipped, and the GitHub asset set is mirrored as-is. After the
+automatic hash proof, `mirror-scratch-cleanup` starts after 15 minutes,
+deletes the scratch release and package files, and prints the 404/zero-file
+proof. Cleanup refuses release tags. The manual `release` job remains present
+as the fallback until the scratch proof is green.
+
 ## Mirror hash proof
 
 After the mirror job publishes the GitLab asset set, `mirror-verify`
-(manual, tag pipelines only) downloads that set from the GitLab package
+(automatic on tag pipelines) downloads that set from the GitLab package
 registry and re-checks every file against the published `SHA256SUMS.txt`:
 
 ```text
@@ -24,8 +47,8 @@ python .\tools\release-mirror-verify.py -AssetsDir <dir>
 
 Any missing file or hash mismatch fails loud and names the file. The same
 tool proves the verification locally against scratch fixtures (see the
-package DELIVERABLE.md); scratch artifacts are cleaned up afterwards and
-no scratch tag ever touches GitHub.
+package DELIVERABLE.md); scratch mirror artifacts are cleaned up afterwards
+on GitLab.
 
 ## Store submit keys (names only, never values)
 
