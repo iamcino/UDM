@@ -399,9 +399,9 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     }
     assert!(!detail.contains("ScrollView"), "no scrollbar at default size");
     assert_eq!(
-        detail.matches("alignment: end;").count(),
+        detail.matches("alignment: space-between;").count(),
         1,
-        "single consolidated action row"
+        "single consolidated action row spread across the content width"
     );
 }
 

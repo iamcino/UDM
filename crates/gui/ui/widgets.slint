@@ -22,6 +22,7 @@ export component ChromeOverlay inherits Rectangle {
     background: transparent;
     in property <WindowFrame> frame;
     in property <string> title;
+    in property <image> icon;
     in property <bool> maximized: false;
     in property <bool> show-maximize: true;
     callback close();
@@ -44,6 +45,7 @@ export component ChromeOverlay inherits Rectangle {
         width: 100%;
         strip-height: 32px;
         title: root.title;
+        icon: root.icon;
         show-maximize: root.show-maximize;
         maximized: root.maximized;
         close => { root.close(); }
@@ -96,12 +98,16 @@ export component ActionButton inherits Rectangle {
     accessible-action-default => { if (root.is-enabled && root.shown) { root.clicked(); } }
     in property <bool> is-enabled: true;
     in property <bool> primary: false;
+    in property <bool> secondary: false;
     in property <color> tint: Theme.label2;
     in property <bool> compact: false;
     // Icon-bearing buttons keep their label by default; compact toolbar-style
     // callers can opt into a square icon-only control.
     in property <bool> icon-only: false;
     in property <bool> outlined: false;
+    // Section 2: compact icon-only callers enlarge the glyph (18px)
+    // while the button slot shrinks to compact-height.
+    in property <length> icon-size: 14px;
     // `shown` hides the button *and* collapses its layout slot (Slint keeps
     // space for `visible: false` children, which would scatter row actions).
     in property <bool> shown: true;
@@ -114,11 +120,12 @@ export component ActionButton inherits Rectangle {
     height: root.compact ? UdmState.compact-height : UdmState.control-height;
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent.darker(1.06) : Theme.accent)
+        : root.secondary ? (touch.pressed || touch.has-hover ? Theme.group-alt.darker(10%) : Theme.group-alt)
         : touch.pressed ? (root.outlined ? Theme.accent.with-alpha(0.24) : Theme.group-alt)
         : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : Theme.group-alt)
         : root.outlined ? Theme.group-alt : transparent;
     border-radius: Theme.r-control;
-    border-width: fs.has-focus || root.outlined ? 1px : 0px;
+    border-width: root.secondary ? (fs.has-focus ? 2px : 1px) : fs.has-focus || root.outlined ? 1px : 0px;
     border-color: fs.has-focus ? Theme.accent : Theme.label2;
     animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
@@ -129,10 +136,10 @@ export component ActionButton inherits Rectangle {
         spacing: root.icon-only ? 0px : 6px;
         alignment: center;
         if root.icon.uses-asset: VerticalLayout {
-            width: 14px;
+            width: root.icon-size;
             alignment: center;
             Icon {
-                width: 14px; height: 14px; icon: root.icon; color: root.primary ? white : root.tint;
+                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.primary ? white : root.tint;
             }
         }
         label-text := Text {
@@ -143,9 +150,9 @@ export component ActionButton inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             text: root.label;
-            color: root.primary ? white : touch.has-hover ? Theme.label : root.tint;
+            color: root.primary ? white : root.secondary ? Theme.label : touch.has-hover ? Theme.label : root.tint;
             font-size: 12px;
-            font-weight: (root.primary || touch.has-hover) ? 600 : 400;
+            font-weight: (root.primary || root.secondary || touch.has-hover) ? 600 : 400;
         }
     }
     // B11.3: keyboard focus for the tab chain. The inner FocusScope
@@ -266,12 +273,13 @@ export component KeyValue inherits HorizontalLayout {
     in property <string> value;
     in property <bool> numeric: false;
     in property <color> value-color: Theme.label;
+    in property <length> key-width: 150px;
     spacing: 12px;
     // Strict shared row metrics: label and value sit on one baseline even
     // when the two detail columns carry different font families.
     height: 20px;
     k := Text {
-        width: 150px;
+        width: max(root.key-width, self.preferred-width);
         height: 100%;
         vertical-alignment: center;
         text: root.key;

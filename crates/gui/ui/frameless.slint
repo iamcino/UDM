@@ -94,6 +94,7 @@ export component WindowChrome {
     // the painted strip only paints. Non-native keeps the callbacks.
     in property <WindowFrame> frame;
     in property <string> title;
+    in property <image> icon;
     in property <bool> show-maximize: true;
     in property <bool> maximized: false;
     callback close();
@@ -117,6 +118,14 @@ export component WindowChrome {
                 root.drag();
             }
         }
+    }
+    if root.icon.width > 0: Image {
+        x: 10px;
+        y: (root.strip-height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        image-fit: contain;
     }
     Text {
         text: root.title;

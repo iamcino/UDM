@@ -58,6 +58,10 @@ mod b114_behavior_tests;
 #[cfg(test)]
 mod b114_render_tests;
 #[cfg(test)]
+mod section2_tests;
+#[cfg(test)]
+mod u9_field_labels_tests;
+#[cfg(test)]
 mod grow_render_tests;
 #[cfg(test)]
 mod footer_tests;

@@ -189,7 +189,8 @@ fn enter_inside_filename_when_expired_does_not_download() {
 
 /// Tab walk in zone order: 1 Copy URL, 2 file name, 3 path field,
 /// 4 recents chevron, 5 Browse, 6 category ComboBox, 7 "+",
-/// 8 remember CheckBox, 9 browser-return, 10 Cancel.
+/// 8 remember CheckBox, 9 Cancel, 10 Via browser (browser-return),
+/// 11 Download. Section 2 footer: Cancel - Via browser - Download.
 #[test]
 fn tab_walk_zone_order_to_cancel() {
     let f = build();
@@ -244,13 +245,13 @@ fn tab_walk_zone_order_to_cancel() {
 
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(f.browser_return.get(), 1, "browser-return follows the remember CheckBox");
-    assert_eq!(f.dismiss.get(), 0, "browser-return is not Cancel");
+    assert_eq!(f.dismiss.get(), 1, "Cancel is the first action-bar stop");
+    assert_eq!(f.browser_return.get(), 0, "Cancel is not Via browser");
     assert_eq!(f.download.get(), 0);
 
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(f.dismiss.get(), 1, "Cancel is the first action-bar stop");
+    assert_eq!(f.browser_return.get(), 1, "Via browser follows Cancel in the footer");
     assert_eq!(f.download.get(), 0);
 }
 

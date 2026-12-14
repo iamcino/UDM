@@ -64,6 +64,8 @@ export component AddView inherits Rectangle {
             TextEdit {
                 width: 100%;
                 height: 100%;
+                accessible-role: text-input;
+                accessible-label: I18n.tr("URLS - ONE PER LINE");
                 text <=> root.urls;
             }
             if root.urls == "": Text {
@@ -95,6 +97,8 @@ export component AddView inherits Rectangle {
                             y: 0px;
                             width: 100%;
                             height: 100%;
+                            accessible-role: text-input;
+                            accessible-label: I18n.tr("SAVE TO");
                             text <=> root.dir;
                             placeholder: I18n.tr("default (system Downloads folder)");
                         }
@@ -143,6 +147,8 @@ export component AddView inherits Rectangle {
                         y: 0px;
                         width: 100%;
                         height: 100%;
+                        accessible-role: text-input;
+                        accessible-label: I18n.tr("EXPECTED CHECKSUM (OPTIONAL)");
                         text <=> root.hash;
                         placeholder: I18n.tr("sha256:9f86d081... or bare hex (md5/sha1/sha256/sha512/blake3)");
                     }
