@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,12 +46,17 @@ def _init_temp_repo(base: Path) -> Path:
     repo = base / "repo"
     repo.mkdir(parents=True, exist_ok=True)
     _git(repo, "init")
+    _git(repo, "branch", "-M", "main")
     _git(repo, "config", "user.name", "Cino")
     _git(repo, "config", "user.email", "duongtheson@proton.me")
     (repo / "tools").mkdir(exist_ok=True)
     # Minimal junk-guard.py so the guard leg can execute inside the temp repo.
     (repo / "tools" / "junk-guard.py").write_text(
         "import sys; sys.exit(0)\n", encoding="utf-8"
+    )
+    # The rustfmt-diff leg re-enters this script as tools/pre-push.py.
+    (repo / "tools" / "pre-push.py").write_bytes(
+        (TOOLS_DIR / "pre-push.py").read_bytes()
     )
     toolchain_src = REPO_ROOT / "rust-toolchain.toml"
     if toolchain_src.is_file():
@@ -109,6 +115,96 @@ class PrePushTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["result"], "pass")
             self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard"])
+
+    def test_rebased_force_push_maps_only_branch_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+
+            _git(repo, "checkout", "-b", "feature")
+            (repo / "feature.txt").write_text("feature\n", encoding="utf-8")
+            _git(repo, "add", "feature.txt")
+            _git(repo, "commit", "-m", "feature change")
+            feature_before = _git(repo, "rev-parse", "HEAD")
+
+            _git(repo, "checkout", "main")
+            main_only = repo / "crates" / "core" / "src" / "main_only.rs"
+            main_only.parent.mkdir(parents=True, exist_ok=True)
+            main_only.write_text("pub fn main_only() {}\n", encoding="utf-8")
+            _git(repo, "add", "crates/core/src/main_only.rs")
+            _git(repo, "commit", "-m", "main change")
+
+            _git(repo, "checkout", "feature")
+            _git(repo, "rebase", "main")
+            feature_after = _git(repo, "rev-parse", "HEAD")
+
+            changed, head = pre_push.resolve_changed_paths_from_hook(
+                repo,
+                [
+                    (
+                        "refs/heads/feature",
+                        feature_after,
+                        "refs/heads/feature",
+                        feature_before,
+                    )
+                ],
+            )
+            self.assertEqual(head, feature_after)
+            self.assertEqual(changed, ["feature.txt"])
+
+    def test_fast_forward_push_still_uses_remote_range(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+            (repo / "remote-tip.txt").write_text("remote tip\n", encoding="utf-8")
+            _git(repo, "add", "remote-tip.txt")
+            _git(repo, "commit", "-m", "remote tip")
+            remote_tip = _git(repo, "rev-parse", "HEAD")
+
+            (repo / "new-tip.txt").write_text("new tip\n", encoding="utf-8")
+            _git(repo, "add", "new-tip.txt")
+            _git(repo, "commit", "-m", "new tip")
+            new_tip = _git(repo, "rev-parse", "HEAD")
+
+            changed, head = pre_push.resolve_changed_paths_from_hook(
+                repo,
+                [
+                    (
+                        "refs/heads/main",
+                        new_tip,
+                        "refs/heads/main",
+                        remote_tip,
+                    )
+                ],
+            )
+            self.assertEqual(head, new_tip)
+            self.assertEqual(changed, ["new-tip.txt"])
+
+    @unittest.skipUnless(shutil.which("rustfmt"), "rustfmt is required")
+    def test_rustfmt_check_ignores_unchanged_child_module(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "lib.rs").write_text("mod child;\n", encoding="utf-8")
+            (root / "child.rs").write_text("fn   badly_formatted( ) { }\n", encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, str(TOOLS_DIR / "pre-push.py"), "--rustfmt-check", "lib.rs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    @unittest.skipUnless(shutil.which("rustfmt"), "rustfmt is required")
+    def test_rustfmt_check_fails_on_badly_formatted_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bad.rs").write_text("pub  mod   badly_formatted;\n", encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, str(TOOLS_DIR / "pre-push.py"), "--rustfmt-check", "bad.rs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn("bad.rs", res.stdout + res.stderr)
 
     def test_compile_error_in_touched_crate_blocks_push(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

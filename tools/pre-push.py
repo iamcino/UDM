@@ -176,6 +176,22 @@ def _git_commit_exists(root: Path, sha: str) -> bool:
     return res.returncode == 0
 
 
+def _git_is_ancestor(root: Path, ancestor_sha: str, descendant_sha: str) -> bool:
+    res = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "merge-base",
+            "--is-ancestor",
+            ancestor_sha,
+            descendant_sha,
+        ],
+        capture_output=True,
+    )
+    return res.returncode == 0
+
+
 def _resolve_base_for_new_ref(root: Path, local_sha: str) -> str | None:
     for candidate in ("origin/main", "main", "gitlab/main"):
         res = subprocess.run(
@@ -255,7 +271,9 @@ def resolve_changed_paths_from_hook(
             # Ref deletion; nothing to compile/test.
             continue
         head_sha = local_sha
-        if _git_commit_exists(root, remote_sha):
+        if _git_commit_exists(root, remote_sha) and _git_is_ancestor(
+            root, remote_sha, local_sha
+        ):
             paths.update(changed_files_for_range(root, f"{remote_sha}..{local_sha}"))
         else:
             base = _resolve_base_for_new_ref(root, local_sha)
@@ -316,7 +334,7 @@ def plan_legs(
         legs.append(
             LegSpec(
                 name="rustfmt-diff",
-                cmd=["rustfmt", "--edition", "2021", "--check", *changed_rs],
+                cmd=[py, "tools/pre-push.py", "--rustfmt-check", *changed_rs],
                 category="fmt-clippy",
             )
         )
@@ -745,10 +763,62 @@ def format_cmd(cmd: list[str]) -> str:
     return " ".join(subprocess.list2cmdline([c]) if " " in c else c for c in cmd)
 
 
+def rustfmt_check_files(root: Path, files: list[str]) -> int:
+    """Check changed Rust files in isolation by feeding their bytes to rustfmt."""
+    any_diff = False
+    any_error = False
+    for name in files:
+        input_path = Path(name)
+        if not input_path.is_absolute():
+            input_path = Path.cwd() / input_path
+        try:
+            data = input_path.read_bytes()
+        except OSError as exc:
+            print(f"{name}: unable to read file: {exc}", file=sys.stderr)
+            any_error = True
+            continue
+
+        try:
+            res = subprocess.run(
+                ["rustfmt", "--edition", "2021", "--check"],
+                input=data,
+                capture_output=True,
+                cwd=root,
+            )
+        except OSError as exc:
+            print(f"{name}: unable to execute rustfmt: {exc}", file=sys.stderr)
+            any_error = True
+            continue
+
+        stdout = res.stdout.decode("utf-8", errors="replace")
+        stderr = res.stderr.decode("utf-8", errors="replace")
+        if "Diff in " in stdout:
+            any_diff = True
+            print(f"--- {name}")
+            print(stdout, end="" if stdout.endswith("\n") else "\n")
+            if stderr:
+                print(stderr, end="" if stderr.endswith("\n") else "\n")
+            continue
+
+        if res.returncode != 0 or stderr.strip():
+            any_error = True
+            print(f"{name}: rustfmt error (exit {res.returncode})", file=sys.stderr)
+            details = (stdout + stderr).strip()
+            if details:
+                print(details, file=sys.stderr)
+
+    if any_error:
+        return 2
+    if any_diff:
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="UDM diff-mapped pre-push automation.")
     p.add_argument("remote_name", nargs="?", default="manual")
     p.add_argument("remote_url", nargs="?", default="")
+    p.add_argument("--rustfmt-check", nargs="+", metavar="FILE", default=None, help="Check files through rustfmt stdin without module recursion and exit.")
     p.add_argument("--range", dest="diff_range", default=None, help="Explicit git diff range (e.g. origin/main..HEAD).")
     p.add_argument("--files-file", default=None, help="Newline-separated list of changed paths (for testing).")
     p.add_argument("--jobs", type=int, default=default_jobs(), help="Explicit cargo build job count (-j N).")
@@ -765,6 +835,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     root = repo_root()
+    if args.rustfmt_check:
+        return rustfmt_check_files(root, args.rustfmt_check)
     common_dir = git_common_dir(root)
     metrics_file = (
         Path(args.metrics_file)
