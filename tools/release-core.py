@@ -25,6 +25,8 @@ def load_module(name, path):
 
 TOOLS = Path(__file__).resolve().parent
 sidecar = load_module("release_sidecar", TOOLS / "release-sidecar.py")
+changelog_tool = load_module("changelog_tool", TOOLS / "changelog-tool.py")
+extension_change = load_module("extension_change", TOOLS / "extension_change.py")
 sys.path.insert(0, str(TOOLS / "signing"))
 try:
     import common as signing_common
@@ -113,6 +115,14 @@ def cert_in_user_store(thumbprint):
         signing_common.store_close(store)
 
 
+def previous_release_base(repo, commit):
+    result = run_git(repo, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", commit + "^", check=False)
+    base = result.stdout.decode("utf-8", errors="replace").strip()
+    if result.returncode == 0 and base:
+        return base
+    return commit + "~1"
+
+
 def invoke_udm_release_build(repo, ref, commit, version, work_name, out_dir, sigstore_identity,
                              notes_file=None, pfx_path=None, allow_unsigned=False, skip_tests=False, dry_run=False):
     repo = Path(repo).resolve()
@@ -130,14 +140,17 @@ def invoke_udm_release_build(repo, ref, commit, version, work_name, out_dir, sig
         if notes_file:
             notes = Path(notes_file).read_text(encoding="utf-8").strip()
         else:
-            notes = get_section(work / "CHANGELOG.md", version)
-            if not notes:
+            if not get_section(work / "CHANGELOG.md", version):
                 if not dry_run:
                     raise RuntimeError(f"No release notes: pass -NotesFile, or add a '## {version}' section to CHANGELOG.md.")
                 notes = f"(dry run: no CHANGELOG.md section for {version})"
-            vi = get_section(work / "CHANGELOG.vi.md", version)
-            if vi:
-                notes += "\n\n## Tiếng Việt\n\n" + vi
+            else:
+                base = previous_release_base(repo, commit)
+                decision = extension_change.decide(work, base=base, head=commit)
+                _vi_text, _en_text, combined = changelog_tool.compose_notes(work, version, decision)
+                source = changelog_tool.read_source_sections(work, version)
+                changelog_tool.check_notes(source, combined, decision)
+                notes = combined.strip()
 
         # Signing key before the long build.
         env = os.environ.copy()

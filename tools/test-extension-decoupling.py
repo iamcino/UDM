@@ -7,12 +7,13 @@
 #   2. extension change -> plan names the extension version (from
 #      extension/manifest.json, decoupled from the app Cargo.toml
 #      version), one submit per store, never keyed by the app version;
-#   3. changelog-tool.py omits the extension version without
-#      -ExtensionVersion and names it (both languages) with the flag;
+#   3. changelog-tool.py omits the extension version on an app-only
+#      change and names it (both languages) when detection sees an
+#      extension change; -ExtensionVersion is only an assertion;
 #   4. both tools fail loud on bad inputs;
 #   5. the real extension version (repo extension/manifest.json, the single
-#      source of truth) is named in both changelog languages only with the
-#      flag, and the plan's package names are exactly what the real
+#      source of truth) is named in both changelog languages on an
+#      extension change, and the plan's package names are exactly what the real
 #      packager (tools/package-extension.py) builds.
 #
 # Usage: test-extension-decoupling.py
@@ -60,7 +61,7 @@ def run(script, args):
 
 def stage(root):
     (root / "tools").mkdir(exist_ok=True)
-    for name in ("store-submit-plan.py", "changelog-tool.py", "pscli.py"):
+    for name in ("store-submit-plan.py", "changelog-tool.py", "pscli.py", "extension_change.py"):
         (root / "tools" / name).write_bytes((HERE / name).read_bytes())
     (root / "extension").mkdir(exist_ok=True)
     (root / "extension" / "manifest.json").write_text(
@@ -126,7 +127,8 @@ def main():
 
         # 4. Changelog omits the extension version by default ...
         out = root / "out-none"
-        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out)])
+        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-Files", "crates/core/src/lib.rs"])
         check("notes default exit 0", rc == 0, text)
         en = (out / "release-notes-9.9.9.en.md").read_bytes().decode("utf-8")
         vi = (out / "release-notes-9.9.9.vi.md").read_bytes().decode("utf-8")
@@ -135,9 +137,10 @@ def main():
         check("notes default omits extension (VI)",
               "đi kèm bản phát hành này" not in vi and EXT_VERSION not in vi, vi)
 
-        # ... and names it in both languages only when the flag is given.
+        # ... and names it in both languages on an extension change.
         out = root / "out-ext"
         rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-Files", "extension/background.js",
                                "-ExtensionVersion", EXT_VERSION])
         check("notes ext-flag exit 0", rc == 0, text)
         en = (out / "release-notes-9.9.9.en.md").read_bytes().decode("utf-8")
@@ -153,16 +156,27 @@ def main():
 
         # 5. Bad extension version fails loud.
         rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-Files", "extension/background.js",
                                "-ExtensionVersion", "banana"])
         check("notes bad ext version fails loud",
               rc != 0 and "bad -ExtensionVersion" in text, text)
 
+        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-Files", "crates/core/src/lib.rs",
+                               "-ExtensionVersion", EXT_VERSION])
+        check("notes ext flag on app-only fails loud",
+              rc != 0 and "extension mention on app-only change" in text, text)
+
         # 6. Real extension version from the repo manifest (never hardcoded):
-        #    named in both languages with the flag, omitted without it.
+        #    named in both languages on an extension change, omitted on app-only.
         real_ext = json.loads((REPO / "extension" / "manifest.json")
                               .read_bytes().decode("utf-8-sig"))["version"]
+        (root / "extension" / "manifest.json").write_text(
+            json.dumps({"manifest_version": 3, "version": real_ext}),
+            encoding="utf-8")
         out = root / "out-real"
         rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-Files", "extension/background.js",
                                "-ExtensionVersion", real_ext])
         check("notes real ext version exit 0", rc == 0, text)
         en = (out / "release-notes-9.9.9.en.md").read_bytes().decode("utf-8")
@@ -172,7 +186,8 @@ def main():
         check(f"notes names Tiện ích {real_ext} (VI)",
               f"Tiện ích {real_ext} đi kèm bản phát hành này." in vi, vi)
         out = root / "out-real-none"
-        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out)])
+        rc, text = run(notes, ["-Version", "9.9.9", "-Out", str(out),
+                               "-Files", "crates/core/src/lib.rs"])
         en = (out / "release-notes-9.9.9.en.md").read_bytes().decode("utf-8")
         vi = (out / "release-notes-9.9.9.vi.md").read_bytes().decode("utf-8")
         check(f"notes omit {real_ext} without flag (EN+VI)",
