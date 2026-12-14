@@ -235,7 +235,10 @@ the reduced verification legs:
   runs `rustfmt --check` on changed `.rs` files, `cargo clippy` and `cargo test -p <crate>`
   with explicit `-j <N>` (`--locked --no-default-features`), downstream workspace
   `cargo check` when library crates (`usagi`, `udm-host`) change, and `cargo check -p udm-gui`
-  when GUI/Slint/manifest files change.
+  when GUI/Slint/manifest files change. For usagi, the hook runs the lib unit tests and
+  compiles all test targets; usagi integration tests run in CI "Tests (Linux)" on every
+  push, because their sequential time-bound runtime (~165 s warm) exceeds the 120 s
+  per-leg budget.
 - **Changelog/version diffs**: runs `tools/check-update-pin.py` and `tools/test-changelog-tool.py`.
 - **Timeouts and blocking**: enforces per-leg (120s) and total (<300s) timeouts,
   kills hanging process trees, blocks the push on failure with a reproduction command,

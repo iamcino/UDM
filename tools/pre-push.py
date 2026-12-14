@@ -9,7 +9,9 @@ under 5 minutes:
 - crate diffs (core/cli/host/gui): fmt check on changed .rs files, clippy and
   cargo test -p <crate> --locked --no-default-features -j <N>, plus workspace
   cargo check when library crates change, and Slint compile check when GUI or
-  manifest files change.
+  manifest files change. For usagi, the hook runs its lib unit tests and
+  compiles (--no-run) all its test targets; usagi integration-test execution
+  is left to CI, which runs cargo test --workspace per push.
 - changelog/version diffs: changelog-tool + update-pin verification.
 - tools/extension diffs: relevant Python self-tests.
 
@@ -402,6 +404,25 @@ def plan_legs(
             str(jobs),
         ]
         if crate == "usagi":
+            legs.append(
+                LegSpec(
+                    name="build-usagi-tests",
+                    cmd=[
+                        "cargo",
+                        "test",
+                        "-p",
+                        "usagi",
+                        "--locked",
+                        "--no-default-features",
+                        "-j",
+                        str(jobs),
+                        "--tests",
+                        "--no-run",
+                    ],
+                    category="compile",
+                )
+            )
+            cmd.append("--lib")
             cmd.append("--")
             for skip_name in USAGI_PER_PUSH_SKIP:
                 cmd.extend(["--skip", skip_name])

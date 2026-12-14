@@ -5,7 +5,9 @@ and tools/install-pre-push-hook.py.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import shutil
 import subprocess
@@ -13,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
@@ -435,6 +438,143 @@ class PrePushTests(unittest.TestCase):
             )
             self.assertEqual(summary_from_ledger["total_runs"], 3)
             self.assertEqual(summary_from_ledger["blocked"], 2)
+
+    def test_usagi_integration_tests_compile_locally_and_run_in_ci(self) -> None:
+        legs = pre_push.plan_legs(REPO_ROOT, ["crates/core/src/lib.rs"], jobs=2)
+        names = [l.name for l in legs]
+        self.assertIn("build-usagi-tests", names)
+        self.assertIn("test-usagi", names)
+        self.assertLess(names.index("build-usagi-tests"), names.index("test-usagi"))
+        build_leg = next(l for l in legs if l.name == "build-usagi-tests")
+        self.assertIn("--tests", build_leg.cmd)
+        self.assertIn("--no-run", build_leg.cmd)
+        self.assertEqual(build_leg.category, "compile")
+        test_leg = next(l for l in legs if l.name == "test-usagi")
+        self.assertIn("--lib", test_leg.cmd)
+        for leg in legs:
+            if leg.cmd[:4] == ["cargo", "test", "-p", "usagi"]:
+                self.assertTrue(
+                    "--lib" in leg.cmd or "--no-run" in leg.cmd,
+                    f"usagi test leg {leg.name} runs integration tests: {leg.cmd}",
+                )
+
+    def test_leg_over_budget_blocks_push_end_to_end(self) -> None:
+        patched_legs = [
+            pre_push.LegSpec("fast-leg", [sys.executable, "-c", "pass"], "env"),
+            pre_push.LegSpec(
+                "slow-leg",
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                "test",
+                timeout_s=1.0,
+            ),
+            pre_push.LegSpec("never-reached", [sys.executable, "-c", "pass"], "env"),
+        ]
+
+        def run_case(extra_args: list[str], legs: list) -> tuple[int, str, dict, float]:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                files_file = tmp_path / "files.txt"
+                files_file.write_text("crates/core/src/lib.rs\n", encoding="utf-8")
+                metrics_file = tmp_path / "metrics.ndjson"
+                t0 = time.monotonic()
+                out_buf = io.StringIO()
+                err_buf = io.StringIO()
+                with unittest.mock.patch.object(
+                    pre_push, "plan_legs", return_value=legs
+                ), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                    rc = pre_push.main(
+                        [
+                            "--files-file",
+                            str(files_file),
+                            "--no-ledger",
+                            "--metrics-file",
+                            str(metrics_file),
+                            "--jobs",
+                            "1",
+                            *extra_args,
+                        ]
+                    )
+                wall = time.monotonic() - t0
+                rows = [
+                    json.loads(line)
+                    for line in metrics_file.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                return rc, err_buf.getvalue(), rows[0], wall
+
+        rc, stderr, row, wall = run_case([], patched_legs)
+        self.assertEqual(rc, 1)
+        self.assertIn("PRE-PUSH BLOCKED", stderr)
+        self.assertEqual(row["result"], "fail")
+        self.assertEqual(row["class"], "flake-load")
+        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg"])
+        self.assertEqual(row["legs"][1]["status"], "timeout")
+        self.assertLess(wall, 15.0)
+
+        legs_no_timeout = [
+            pre_push.LegSpec("fast-leg", [sys.executable, "-c", "pass"], "env"),
+            pre_push.LegSpec(
+                "slow-leg",
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                "test",
+            ),
+            pre_push.LegSpec("never-reached", [sys.executable, "-c", "pass"], "env"),
+        ]
+        rc, stderr, row, wall = run_case(["--leg-timeout", "1"], legs_no_timeout)
+        self.assertEqual(rc, 1)
+        self.assertIn("PRE-PUSH BLOCKED", stderr)
+        self.assertEqual(row["result"], "fail")
+        self.assertEqual(row["class"], "flake-load")
+        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg"])
+        self.assertEqual(row["legs"][1]["status"], "timeout")
+        self.assertLess(wall, 15.0)
+
+    def test_failing_test_leg_blocks_push_end_to_end(self) -> None:
+        patched_legs = [
+            pre_push.LegSpec(
+                "failing-test",
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys; print('test result: FAILED. 0 passed; 1 failed'); sys.exit(101)",
+                ],
+                "test",
+            ),
+            pre_push.LegSpec("never-reached", [sys.executable, "-c", "pass"], "env"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            files_file = tmp_path / "files.txt"
+            files_file.write_text("crates/core/src/lib.rs\n", encoding="utf-8")
+            metrics_file = tmp_path / "metrics.ndjson"
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with unittest.mock.patch.object(
+                pre_push, "plan_legs", return_value=patched_legs
+            ), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                rc = pre_push.main(
+                    [
+                        "--files-file",
+                        str(files_file),
+                        "--no-ledger",
+                        "--metrics-file",
+                        str(metrics_file),
+                        "--jobs",
+                        "1",
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            self.assertIn("PRE-PUSH BLOCKED", err_buf.getvalue())
+            self.assertIn("Class    : test", err_buf.getvalue())
+            rows = [
+                json.loads(line)
+                for line in metrics_file.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["failing-test"])
+            self.assertEqual(rows[0]["legs"][0]["status"], "fail")
+            self.assertEqual(rows[0]["legs"][0]["class"], "test")
 
 
 if __name__ == "__main__":
