@@ -41,6 +41,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Mirror tooling tests
         run: python3 tools/test-release-mirror.py
+      - name: Store submit tooling tests
+        run: python3 tools/test-store-submit.py
+      - name: Changelog tooling tests
+        run: python3 tools/test-changelog-tool.py
+      - name: Extension decoupling tests
+        run: python3 tools/test-extension-decoupling.py
 
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
