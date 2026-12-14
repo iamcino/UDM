@@ -104,6 +104,7 @@ export component ActionButton inherits Rectangle {
     // Icon-bearing buttons keep their label by default; compact toolbar-style
     // callers can opt into a square icon-only control.
     in property <bool> icon-only: false;
+    in property <bool> outlined: false;
     // Section 2: compact icon-only callers enlarge the glyph (18px)
     // while the button slot shrinks to compact-height.
     in property <length> icon-size: 14px;
@@ -120,12 +121,12 @@ export component ActionButton inherits Rectangle {
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent.darker(1.06) : Theme.accent)
         : root.secondary ? (touch.pressed || touch.has-hover ? Theme.group-alt.darker(10%) : Theme.group-alt)
-        : touch.pressed ? Theme.group-alt
-        : touch.has-hover ? Theme.group-alt
-        : transparent;
+        : touch.pressed ? (root.outlined ? Theme.accent.with-alpha(0.24) : Theme.group-alt)
+        : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : Theme.group-alt)
+        : root.outlined ? Theme.group-alt : transparent;
     border-radius: Theme.r-control;
-    border-width: root.secondary ? (fs.has-focus ? 2px : 1px) : fs.has-focus ? 1px : 0px;
-    border-color: root.secondary && !fs.has-focus ? Theme.label2 : Theme.accent;
+    border-width: root.secondary ? (fs.has-focus ? 2px : 1px) : fs.has-focus || root.outlined ? 1px : 0px;
+    border-color: fs.has-focus ? Theme.accent : Theme.label2;
     animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;

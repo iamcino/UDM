@@ -209,6 +209,7 @@ pub fn vi(key: &str) -> &str {
         "downloads added" => "lượt tải đã được thêm",
         "URL copied to clipboard" => "Đã sao chép URL",
         "Choose a download folder" => "Chọn thư mục tải xuống",
+        "Clear selected" => "Bỏ chọn",
         "selected" => "đã chọn",
         "Remove" => "Remove",
         "Confirm remove" => "Confirm remove",
