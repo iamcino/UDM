@@ -33,6 +33,10 @@ use crate::{
 
 const REFRESH_MS: u64 = 150;
 const SLOW_REFRESH_MS: u64 = 2000;
+pub const CHROME_WEB_STORE_URL: &str =
+    "https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm";
+pub const EDGE_ADDONS_URL: &str =
+    "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh";
 /// Expired-integration discovery is read on this cadence, not on every 150 ms tick.
 const NOTICE_POLL: Duration = Duration::from_secs(1);
 
@@ -812,6 +816,8 @@ pub fn setup(
     ui.on_open_log(move || shell_open(&g.engine.paths().log_file, false));
     ui.on_open_github(move || shell_open_url("https://github.com/iamcino/udm"));
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
+    ui.on_open_chrome_store(move || shell_open_url(CHROME_WEB_STORE_URL));
+    ui.on_open_edge_store(move || shell_open_url(EDGE_ADDONS_URL));
 
     // Debug-only evidence hook: auto-show the popover so a PrintWindow rig
     // can capture the real window without racing the shared tray icon. A
@@ -7282,7 +7288,7 @@ mod a1_render_tests {
         let _ = f.render("fb3-settings-bottom", (1040, 640));
         assert_eq!(f.ui.get_set_guide_open(), 0);
 
-        f.click(495.0, 397.0);
+        f.click(495.0, 363.0);
         assert_eq!(f.ui.get_set_guide_open(), 1, "Chromium Instruction must open guide 1");
         test_platform::settle_animations();
         escape(&f);
@@ -7294,7 +7300,7 @@ mod a1_render_tests {
         escape(&f);
         assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Gecko guide");
 
-        f.click(775.0, 155.0);
+        f.click(775.0, 121.0);
         assert_eq!(f.ui.get_set_guide_open(), 3, "section Instruction must open notes");
         test_platform::settle_animations();
         escape(&f);
@@ -7331,7 +7337,7 @@ mod a1_render_tests {
         );
 
         scroll_settings_to_bottom(&f);
-        f.click(495.0, 397.0);
+        f.click(495.0, 363.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);

@@ -6,7 +6,7 @@ import { CategoryRuleRow } from "../model.slint";
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
-import { ActionButton, SectionTitle, CinoScrollView } from "../widgets.slint";
+import { ActionButton, BrandButton, SectionTitle, CinoScrollView } from "../widgets.slint";
 import { LineEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
 
 
@@ -314,6 +314,8 @@ export component SettingsView inherits Rectangle {
     callback browser-toggled(string, bool);
     callback browser-hint-dismissed;
     callback firefox-update-clicked;
+    callback open-chrome-store;
+    callback open-edge-store;
 
     // Category editor (A2). The list mirrors the effective rules; the form
     // is session state. New/Edit/Remove validate the whole set and persist
@@ -854,6 +856,20 @@ export component SettingsView inherits Rectangle {
                                     vertical-alignment: center;
                                     single-line: true;
                                 }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            BrandButton {
+                                icon: @image-url("../../assets/links/chrome-web-store.svg");
+                                label: "Chrome Web Store";
+                                clicked => { root.open-chrome-store(); }
+                            }
+                            BrandButton {
+                                icon: @image-url("../../assets/links/edge-addons.svg");
+                                label: "Microsoft Edge Add-ons";
+                                clicked => { root.open-edge-store(); }
                             }
                         }
                     }

@@ -40,11 +40,11 @@ Universal Download Manager (UDM) is an open-source download manager built with R
 
 ### 2. Browser extension
 
-Store listings are not published yet, and store submission is a separate manual step rather than part of an app release. Once live, install directly from your browser's store; until listings are published, use the sideload fallback from the release assets:
+Install the Chromium extension from the official store (or sideload from the release assets):
 
-- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): install from the Chrome Web Store once listed, or extract `udm-extension-chrome-<version>.zip` (or use `extension\chrome`), open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
-- **Edge Add-ons** (Microsoft Edge): install from Edge Add-ons once listed, or use the same **Load unpacked** flow on `edge://extensions`.
-- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): install from Firefox Add-ons once listed, or open `about:debugging` > **This Firefox** > **Load Temporary Add-on** and select `udm-extension-firefox-<version>.zip` inside `extension` (temporary add-ons clear on browser restart).
+- <img src="crates/gui/assets/links/chrome-web-store.svg" alt="Chrome Web Store" width="16" height="16"> [**Chrome Web Store**](https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm) (Chromium - Chrome, Brave, Vivaldi, Opera): install directly from the Chrome Web Store, or extract `udm-extension-chrome-<version>.zip` (or use `extension\chrome`), open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
+- <img src="crates/gui/assets/links/edge-addons.svg" alt="Microsoft Edge Add-ons" width="16" height="16"> [**Microsoft Edge Add-ons**](https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh) (Microsoft Edge): install directly from Microsoft Edge Add-ons, or use the same **Load unpacked** flow on `edge://extensions`.
+- **Gecko** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): open `about:debugging` > **This Firefox** > **Load Temporary Add-on** and select `udm-extension-firefox-<version>.zip` inside `extension` (temporary add-ons clear on browser restart).
 
 ## First download walkthrough
 

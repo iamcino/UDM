@@ -506,6 +506,8 @@ export component AppWindow inherits Window {
     callback open-log;
     callback open-github;
     callback open-gitlab;
+    callback open-chrome-store;
+    callback open-edge-store;
     callback clear-finished;
     callback add-from-clipboard;
     callback dismiss-notice(string);
@@ -954,6 +956,8 @@ export component AppWindow inherits Window {
                             browser-toggled(browser, on) => { root.set-browser-toggled(browser, on); }
                             browser-hint-dismissed => { root.set-browser-hint-dismissed(); }
                             firefox-update-clicked => { root.set-firefox-update-clicked(); }
+                            open-chrome-store => { root.open-chrome-store(); }
+                            open-edge-store => { root.open-edge-store(); }
                         }
                         AboutView {
                             width: 100%;

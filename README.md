@@ -40,11 +40,11 @@ Universal Download Manager (UDM) là trình quản lý tải xuống mã nguồn
 
 ### 2. Tiện ích trình duyệt
 
-Danh sách trên cửa hàng tiện ích hiện chưa được xuất bản; việc gửi bản phát hành lên cửa hàng là một bước thủ công riêng, không nằm trong luồng phát hành ứng dụng. Khi cửa hàng đã duyệt, bạn cài trực tiếp từ trang cửa hàng tương ứng; trong thời gian chờ duyệt, bạn có thể cài thủ công từ gói đính kèm:
+Cài tiện ích cho trình duyệt Chromium từ cửa hàng chính thức (hoặc nạp thủ công từ gói đính kèm):
 
-- **Chrome Web Store** (Chromium - Chrome, Brave, Vivaldi, Opera): cài từ Chrome Web Store (khi đã mở công khai), hoặc giải nén `udm-extension-chrome-<phiên-bản>.zip` (hoặc dùng thư mục `extension\chrome`), mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked** và chọn thư mục tiện ích.
-- **Edge Add-ons** (Microsoft Edge): cài từ Edge Add-ons (khi đã mở công khai), hoặc dùng quy trình **Load unpacked** tương tự trên `edge://extensions`.
-- **Firefox Add-ons (AMO)** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): cài từ Firefox Add-ons (khi đã mở công khai), hoặc mở `about:debugging` > **This Firefox** > **Load Temporary Add-on** và chọn tệp `udm-extension-firefox-<phiên-bản>.zip` trong thư mục `extension` (bản nạp tạm sẽ mất khi khởi động lại trình duyệt).
+- <img src="crates/gui/assets/links/chrome-web-store.svg" alt="Chrome Web Store" width="16" height="16"> [**Chrome Web Store**](https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm) (Chromium - Chrome, Brave, Vivaldi, Opera): cài trực tiếp từ Chrome Web Store, hoặc giải nén `udm-extension-chrome-<phiên-bản>.zip` (hoặc dùng thư mục `extension\chrome`), mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked** và chọn thư mục tiện ích.
+- <img src="crates/gui/assets/links/edge-addons.svg" alt="Microsoft Edge Add-ons" width="16" height="16"> [**Microsoft Edge Add-ons**](https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh) (Microsoft Edge): cài trực tiếp từ Microsoft Edge Add-ons, hoặc dùng quy trình **Load unpacked** tương tự trên `edge://extensions`.
+- **Gecko** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): mở `about:debugging` > **This Firefox** > **Load Temporary Add-on** và chọn tệp `udm-extension-firefox-<phiên-bản>.zip` trong thư mục `extension` (bản nạp tạm sẽ mất khi khởi động lại trình duyệt).
 
 ## Tải thử lần đầu
 
