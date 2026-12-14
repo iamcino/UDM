@@ -520,3 +520,113 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
         "settings must not carry an AMO placeholder link"
     );
 }
+
+#[test]
+fn settings_available_links_count_four_and_no_amo_placeholder() {
+    let settings = include_str!("../ui/views/settings.slint");
+    let app = include_str!("../ui/app.slint");
+    let state_rs = include_str!("state.rs");
+
+    // Extract every BrandButton block in settings.slint and verify its label.
+    let mut labels: Vec<String> = Vec::new();
+    let mut search_from = 0;
+    while let Some(rel) = settings[search_from..].find("BrandButton {") {
+        let start = search_from + rel;
+        let close = settings[start..]
+            .find('}')
+            .expect("unclosed BrandButton block in settings.slint");
+        let block = &settings[start..start + close + 1];
+        let label_key = "label: \"";
+        let lstart = block
+            .find(label_key)
+            .expect("BrandButton in settings.slint missing label")
+            + label_key.len();
+        let lend = block[lstart..]
+            .find('"')
+            .expect("unterminated BrandButton label");
+        labels.push(block[lstart..lstart + lend].to_string());
+        assert!(
+            !block.contains("http://") && !block.contains("https://"),
+            "BrandButton icon must be a committed asset, not a hotlink: {block}"
+        );
+        search_from = start + close + 1;
+    }
+
+    assert_eq!(
+        labels.len(),
+        4,
+        "Settings must expose exactly 4 available links (Chrome, Edge, GitHub, GitLab), found: {labels:?}"
+    );
+    assert_eq!(
+        labels,
+        vec![
+            "Chrome Web Store",
+            "Microsoft Edge Add-ons",
+            "GitHub",
+            "GitLab",
+        ]
+    );
+
+    // No Firefox AMO link or placeholder until AMO is public.
+    assert!(
+        !settings.contains("addons.mozilla.org")
+            && !settings.contains("Firefox Add-ons")
+            && !settings.contains("open-firefox-store")
+            && !settings.contains("open-amo"),
+        "Settings must not contain any Firefox AMO link or placeholder"
+    );
+
+    // Verify committed official SVG assets (dark + light for GitHub) and callbacks.
+    for (icon_path, svg) in [
+        ("chrome-web-store.svg", include_str!("../assets/links/chrome-web-store.svg")),
+        ("edge-addons.svg", include_str!("../assets/links/edge-addons.svg")),
+        ("github.svg", include_str!("../assets/links/github.svg")),
+        ("github-dark.svg", include_str!("../assets/links/github-dark.svg")),
+        ("gitlab.svg", include_str!("../assets/links/gitlab.svg")),
+    ] {
+        assert!(settings.contains(icon_path), "settings.slint missing {icon_path}");
+        assert!(svg.contains("<svg"), "{icon_path} must be valid SVG");
+    }
+    assert!(
+        settings.contains("Theme.dark ? @image-url(\"../../assets/links/github-dark.svg\") : @image-url(\"../../assets/links/github.svg\")"),
+        "GitHub BrandButton in settings.slint must switch between dark and light SVG assets"
+    );
+
+    // Verify full callback forwarding from SettingsView -> AppWindow -> state.rs URLs.
+    for cb in ["open-chrome-store", "open-edge-store", "open-github", "open-gitlab"] {
+        assert!(settings.contains(&format!("callback {cb};")), "settings.slint missing {cb}");
+        assert!(app.contains(&format!("callback {cb};")), "app.slint missing {cb}");
+        assert!(
+            app.contains(&format!("{cb} => {{ root.{cb}(); }}")),
+            "app.slint missing SettingsView forwarding for {cb}"
+        );
+    }
+    assert!(
+        state_rs.contains("https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm"),
+        "state.rs missing Chrome Web Store URL"
+    );
+    assert!(
+        state_rs.contains("https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh"),
+        "state.rs missing Edge Add-ons URL"
+    );
+    assert!(
+        state_rs.contains("ui.on_open_github(move || shell_open_url(\"https://github.com/iamcino/udm\"));"),
+        "state.rs missing GitHub repo URL"
+    );
+    assert!(
+        state_rs.contains("ui.on_open_gitlab(move || shell_open_url(\"https://gitlab.com/cino-group/udm\"));"),
+        "state.rs missing GitLab repo URL"
+    );
+
+    // Instantiate real AppWindow on Settings view in dark and light themes.
+    crate::state::test_platform::install();
+    let ui = crate::AppWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    ui.set_view(2);
+    for theme_idx in [0, 1] {
+        ui.set_theme_index(theme_idx);
+        ui.show().unwrap();
+        let _pixels = render(&window, 900, 700);
+        ui.hide().unwrap();
+    }
+}

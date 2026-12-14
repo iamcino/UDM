@@ -316,6 +316,8 @@ export component SettingsView inherits Rectangle {
     callback firefox-update-clicked;
     callback open-chrome-store;
     callback open-edge-store;
+    callback open-github;
+    callback open-gitlab;
 
     // Category editor (A2). The list mirrors the effective rules; the form
     // is session state. New/Edit/Remove validate the whole set and persist
@@ -924,6 +926,21 @@ export component SettingsView inherits Rectangle {
                             color: UdmState.warn;
                             font-size: 11px;
                             wrap: word-wrap;
+                        }
+                    }
+                    SectionTitle { label: I18n.tr("PROJECT"); }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        BrandButton {
+                            icon: Theme.dark ? @image-url("../../assets/links/github-dark.svg") : @image-url("../../assets/links/github.svg");
+                            label: "GitHub";
+                            clicked => { root.open-github(); }
+                        }
+                        BrandButton {
+                            icon: @image-url("../../assets/links/gitlab.svg");
+                            label: "GitLab";
+                            clicked => { root.open-gitlab(); }
                         }
                     }
                 }
