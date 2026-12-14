@@ -6312,7 +6312,7 @@ mod a3_render_tests {
             // Locate the actual header ink rather than pinning the old toolbar
             // height and gray palette. Keep this a pixel clipping check: both
             // the actions title and remove mark must fit the painted table.
-            let header_y = (140..320)
+            let header_y = (160..320)
                 .find(|y| {
                     ((w - 150)..(w - 16)).any(|x| {
                         let p = frame[y * w + x];
@@ -7127,24 +7127,25 @@ mod a1_render_tests {
         assert!(band(&min, MIN.0, &normal, NORMAL.0, 0, MIN.0, 0, MIN.1) > 100);
         assert!(band(&normal, NORMAL.0, &max, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
 
-        // The bar is left-aligned with fixed-width entries, so its 26px band must
-        // be identical at min and normal width: nothing clips or reflows at 800px.
+        // The bar is left-aligned with fixed-width entries, so its 26px band
+        // below the 44px TitleBar must be identical at min and normal width:
+        // nothing clips or reflows at 800px.
         assert_eq!(
-            band(&min, MIN.0, &normal, NORMAL.0, SIDEBAR_W, MIN.0, 26, 52),
+            band(&min, MIN.0, &normal, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
             0,
             "the menu bar must not clip or reflow at the minimum width"
         );
 
         // A real pointer click on the Tasks title paints its dropdown into the
         // same buffer (the headless adapter renders popups inline).
-        f.click(245.0, 39.0);
+        f.click(245.0, 57.0);
         let open = f.render("a1-normal-tasks-menu-open", NORMAL);
         assert!(
-            band(&normal, NORMAL.0, &open, NORMAL.0, 236, 430, 52, 166) > 200,
+            band(&normal, NORMAL.0, &open, NORMAL.0, 236, 430, 70, 184) > 200,
             "clicking the Tasks title must paint its dropdown"
         );
         // An outside click on the empty bar closes it again, byte for byte.
-        f.click(700.0, 39.0);
+        f.click(700.0, 57.0);
         let closed = f.render("a1-normal-tasks-menu-closed", NORMAL);
         assert_eq!(
             band(&normal, NORMAL.0, &closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
@@ -7161,7 +7162,7 @@ mod a1_render_tests {
             band(&normal, NORMAL.0, &chooser, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 200,
             "the Columns alias must open the existing chooser"
         );
-        f.click(700.0, 39.0);
+        f.click(700.0, 57.0);
         let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
         assert_eq!(
             band(
@@ -7185,20 +7186,20 @@ mod a1_render_tests {
         assert!(band(&normal, NORMAL.0, &vi, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
         let vi_min = f.render("a1-min-vi-light", MIN);
         assert_eq!(
-            band(&vi_min, MIN.0, &vi, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            band(&vi_min, MIN.0, &vi, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
             0,
             "Vietnamese titles must not clip at the minimum width"
         );
-        f.click(245.0, 39.0);
+        f.click(245.0, 57.0);
         let vi_open = f.render("a1-min-vi-tasks-menu-open", MIN);
         assert!(
-            band(&vi_min, MIN.0, &vi_open, MIN.0, 236, 430, 26, 140) > 200,
+            band(&vi_min, MIN.0, &vi_open, MIN.0, 236, 430, 70, 184) > 200,
             "the Vietnamese dropdown must paint at the minimum width"
         );
-        f.click(700.0, 39.0);
+        f.click(700.0, 57.0);
         let vi_max = f.render("a1-max-vi-light", MAX);
         assert_eq!(
-            band(&vi_min, MIN.0, &vi_max, MAX.0, SIDEBAR_W, MIN.0, 0, 26),
+            band(&vi_min, MIN.0, &vi_max, MAX.0, SIDEBAR_W, MIN.0, 44, 70),
             0,
             "the Vietnamese bar is left-anchored, so it cannot reflow with width"
         );
@@ -7218,8 +7219,8 @@ mod a1_render_tests {
                 NORMAL.0,
                 SIDEBAR_W,
                 MIN.0,
-                0,
-                26
+                44,
+                70
             ),
             0,
             "the Vietnamese dark bar must not clip at the minimum width"
@@ -7244,7 +7245,7 @@ mod a1_render_tests {
         let min_dark = f.render("a1-min-en-dark", MIN);
         assert!(band(&min, MIN.0, &min_dark, MIN.0, 0, MIN.0, 0, MIN.1) > 100);
         assert_eq!(
-            band(&min_dark, MIN.0, &en_dark, NORMAL.0, SIDEBAR_W, MIN.0, 0, 26),
+            band(&min_dark, MIN.0, &en_dark, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
             0,
             "the dark bar must not clip at the minimum width either"
         );
@@ -7313,12 +7314,12 @@ mod a1_render_tests {
         f.ui.set_view(2);
         f.ui.set_set_guide_open(1);
         let _ = f.render("fb3-close-button-layout", (1040, 640));
-        f.click(835.0, 431.0);
+        f.click(835.0, 440.0);
         assert_eq!(f.ui.get_set_guide_open(), 0, "primary Close must close the dialog");
 
         f.ui.set_set_guide_open(2);
         let _ = f.render("fb3-x-button-layout", (1040, 640));
-        f.click(850.0, 207.0);
+        f.click(850.0, 216.0);
         assert_eq!(f.ui.get_set_guide_open(), 0, "header X must close the dialog");
     }
 
@@ -9868,7 +9869,7 @@ mod completion_open_tests {
         }));
 
         // Click the Dark mode Switch in AppearanceGroup (fails if control/wire is inert).
-        f.click(767.0, 123.0);
+        f.click(767.0, 141.0);
         assert_eq!(f.ui.get_theme_index(), 0, "Dark toggle must switch theme-index to 0");
         assert_eq!(f.ui.get_theme_pref(), 0, "Dark toggle must set manual dark pref (0)");
         wait_for_settings_theme(&f.g.engine, "dark");
@@ -9881,7 +9882,7 @@ mod completion_open_tests {
         assert_ne!(px_before, px_dark, "Dark toggle must repaint SettingsView");
 
         // Click again to toggle back to Light manual mode.
-        f.click(767.0, 123.0);
+        f.click(767.0, 141.0);
         assert_eq!(f.ui.get_theme_index(), 1, "Dark toggle off must switch theme-index to 1");
         assert_eq!(f.ui.get_theme_pref(), 1, "Dark toggle off must set manual light pref (1)");
         wait_for_settings_theme(&f.g.engine, "light");
@@ -9905,13 +9906,13 @@ mod completion_open_tests {
         });
 
         // Click Follow Windows CheckBox ON (fails if checkbox/wire is inert).
-        f.click(255.0, 276.0);
+        f.click(255.0, 294.0);
         assert_eq!(f.ui.get_theme_pref(), 2, "Follow Windows ON must set theme-pref to 2");
         wait_for_settings_theme(&f.g.engine, "auto");
 
         // Click Follow Windows CheckBox OFF -> returns to manual (theme-pref == theme-index).
         let expected_index = f.ui.get_theme_index();
-        f.click(255.0, 276.0);
+        f.click(255.0, 294.0);
         assert_eq!(
             f.ui.get_theme_pref(),
             expected_index,
@@ -9940,7 +9941,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(767.0, 123.0);
+        f.click(767.0, 141.0);
         assert_eq!(f.ui.get_theme_index(), 0);
         assert_eq!(f.ui.get_theme_pref(), 0);
         wait_for_settings_theme(&f.g.engine, "dark");
@@ -9963,7 +9964,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(767.0, 123.0);
+        f.click(767.0, 141.0);
         assert_eq!(f.ui.get_theme_index(), 1);
         assert_eq!(f.ui.get_theme_pref(), 1);
         wait_for_settings_theme(&f.g.engine, "light");
@@ -9986,7 +9987,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(255.0, 276.0);
+        f.click(255.0, 294.0);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();
@@ -10014,7 +10015,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(255.0, 276.0);
+        f.click(255.0, 294.0);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();
@@ -10192,7 +10193,7 @@ mod completion_open_tests {
         }));
 
         // Click the first row to focus the downloads list-scope and select row 0.
-        f.click(350.0, 246.0);
+        f.click(350.0, 264.0);
         let mut px_selected = vec![slint::Rgb8Pixel::default(); 1040 * 640];
         window.request_redraw();
         let _ = window.draw_if_needed(|r| {

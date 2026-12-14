@@ -1,7 +1,6 @@
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowFrame } from "@cino-ui";
+import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowFrame, AppLayout } from "@cino-ui";
 export { WindowFrame } from "@cino-ui";
-import { WindowChrome } from "frameless.slint";
 export { I18n }
 // Sidebar navigation item (Apple HIG "source list" style): quiet until
 // hovered, accent-tinted fill when selected, no left bar, no divider.
@@ -227,7 +226,15 @@ export component AppWindow inherits Window {
     // never set it, so their scene is the pre-adoption one.
     in-out property <bool> chrome-active: false;
     // W4 kit frame state, written by bind_frame's changed callback.
-    in-out property <WindowFrame> frame;
+    in-out property <WindowFrame> frame: {
+        active: true,
+        resizable: true,
+        minimize: true,
+        maximize: true,
+        radius: Theme.r-window,
+        caption-height: 44px,
+        button-width: 46px,
+    };
     callback chrome-close();
     callback chrome-minimize();
     callback chrome-toggle-maximize();
@@ -539,6 +546,17 @@ export component AppWindow inherits Window {
                 reject
             }
         }
+    AppLayout {
+        width: 100%;
+        height: 100%;
+        frame: root.frame;
+        title: "UDM";
+        show-maximize: true;
+        maximized: root.window-maximized;
+        close => { root.chrome-close(); }
+        minimize => { root.chrome-minimize(); }
+        maximize => { root.chrome-toggle-maximize(); }
+        drag => { root.chrome-drag(); }
     Rectangle {
         // A real painted surface invalidates the entire software-rendered frame
         // when the palette changes, including transparent gaps between controls.
@@ -549,14 +567,12 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
 
-        HorizontalLayout {
-            x: 0px;
-            // Caption strip (WindowChrome) owns rows 0-26 when the native
-            // chrome backs it: sidebar and content start below the strip,
-            // never inside or beside it.
-            y: root.chrome-active ? 26px : 0px;
+        VerticalLayout {
             width: 100%;
-            height: max(root.height - 29px - (root.chrome-active ? 26px : 0px) - (root.toast != "" ? 32px : 0px), 0px);
+            height: 100%;
+
+        HorizontalLayout {
+            width: 100%;
             min-height: 0px;
             vertical-stretch: 1;
 
@@ -773,22 +789,17 @@ export component AppWindow inherits Window {
                 // preferred (too wide) size and clip the right-hand columns.
                 width: root.width - 220px;
                 height: 100%;
-                clip: true;
 
                 VerticalLayout {
                     width: 100%;
                     height: 100%;
                     vertical-stretch: 1;
-                    // A1 menu bar. In-content, not the native MenuBar builtin:
-                    // a native bar would redefine the Window client area and
-                    // move every pinned vertical offset. Skinned like the rest
-                    // of the shell and present on every view.
-                    // AppMenuBar paints as an overlay sibling (see the
-                    // end of this Rectangle) at the content top edge,
-                    // below the caption strip; this spacer holds its
-                    // exact 26px here.
-                    Rectangle {
-                        height: root.chrome-active ? 26px : 52px;
+                    // A1 menu bar. In-content below the kit AppLayout TitleBar,
+                    // skinned like the rest of the shell and present on every view.
+                    AppMenuBar {
+                        width: 100%;
+                        state: root.menu-state;
+                        command(id) => { root.menu-command(id); }
                     }
                     Rectangle {
                         vertical-stretch: 1;
@@ -1133,7 +1144,6 @@ export component AppWindow inherits Window {
 
         // toast bar when toolbar is hidden (e.g. Settings / About)
         if root.toast != "": Rectangle {
-            y: root.height - 61px;
             width: 100%;
             height: 32px;
             background: root.toast-error ? UdmState.err.with-alpha(0.12) : UdmState.accent-soft;
@@ -1154,9 +1164,8 @@ export component AppWindow inherits Window {
         }
 
         // ------------------------------------------------------- status bar
-        Rectangle { y: root.height - 29px; width: 100%; height: 1px; background: Theme.separator; }
+        Rectangle { width: 100%; height: 1px; background: Theme.separator; }
         Rectangle {
-            y: root.height - 28px;
             width: 100%;
             height: 28px;
             background: Theme.sidebar-bg;
@@ -1200,6 +1209,8 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        }
+    }
     }
         ResizeFrame {
             frame: root.frame;
@@ -1207,35 +1218,6 @@ export component AppWindow inherits Window {
             height: 100%;
             maximized: root.window-maximized;
             resize(edge) => { root.chrome-resize(edge); }
-        }
-
-        // Caption strip + menu bar overlays. The strip spans the full
-        // window width and paints only when the native chrome installed
-        // (chrome-active). The menu bar sits below the strip at its
-        // content rect, so the strip row holds title + caption only and
-        // no caption exclusion is needed for the menu.
-        WindowChrome {
-            frame: root.frame;
-            x: 0px;
-            y: 0px;
-            width: root.width;
-            strip-height: 26px;
-            title: "UDM";
-            show-maximize: true;
-            maximized: root.window-maximized;
-            visible: root.chrome-active;
-            close => { root.chrome-close(); }
-            minimize => { root.chrome-minimize(); }
-            toggle-maximize => { root.chrome-toggle-maximize(); }
-            drag => { root.chrome-drag(); }
-        }
-
-        AppMenuBar {
-            x: 220px;
-            y: 26px;
-            width: root.width - 220px;
-            state: root.menu-state;
-            command(id) => { root.menu-command(id); }
         }
     }
 }

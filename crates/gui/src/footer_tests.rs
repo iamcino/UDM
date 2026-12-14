@@ -15,7 +15,14 @@ fn footer_right_shows_dynamic_version_and_copyright() {
 #[test]
 fn menu_bar_below_titlebar_no_caption_overlap() {
     let app = include_str!("../ui/app.slint");
-    assert!(app.contains("AppMenuBar {\n            x: 220px;\n            y: 26px;"), "menu below 26px titlebar");
+    assert!(app.contains("AppLayout {"), "main window uses kit AppLayout");
+    assert!(
+        !app.contains("WindowChrome {"),
+        "local WindowChrome workaround retired from app.slint"
+    );
+    let layout_pos = app.find("AppLayout {").expect("AppLayout");
+    let menu_pos = app.find("AppMenuBar {").expect("AppMenuBar");
+    assert!(layout_pos < menu_pos, "AppMenuBar sits inside AppLayout below TitleBar");
     let kit = include_str!("kit_frame.rs");
     assert!(!kit.contains("[236, 0, 540, 26]"), "flush-top exclusion removed");
 }
