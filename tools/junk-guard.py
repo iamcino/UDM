@@ -27,6 +27,8 @@ JUNK_PATTERNS = [
     "*.log",
     "*-artifacts/",
     "dist/",
+    "__pycache__/",
+    "*.pyc",
 ]
 
 # Root-level scratch specs are junk; product documentation lives in
