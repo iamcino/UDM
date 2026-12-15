@@ -68,6 +68,44 @@ def json_bytes(body):
     return json.loads(body.decode("utf-8")) if body else {}
 
 
+def sanitized_store_error(body):
+    """Best-effort safe error detail from a store error body.
+
+    Only known error-code/message fields survive, length-capped, with long
+    opaque strings (token-shaped) redacted. Never returns raw body text.
+    """
+    try:
+        data = json.loads(body.decode("utf-8")) if body else {}
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    parts = []
+    error = data.get("error")
+    if isinstance(error, str) and error:
+        parts.append(error)
+        description = data.get("error_description")
+        if isinstance(description, str) and description:
+            parts.append(description)
+    elif isinstance(error, dict):
+        for field in ("status", "message"):
+            value = error.get(field)
+            if isinstance(value, str) and value:
+                parts.append(value)
+    if not parts:
+        for field in ("errorCode", "message", "detail"):
+            value = data.get(field)
+            if isinstance(value, str) and value:
+                parts.append(value)
+                break
+    detail = " - ".join(parts)
+    detail = " ".join(
+        "[redacted]" if len(word) >= 40 and all(c.isalnum() or c in "_-." for c in word) else word
+        for word in detail.split()
+    )
+    return detail[:300]
+
+
 def request(transport, method, url, headers=None, data=None, upload=False):
     try:
         status, body = transport(method, url, dict(headers or {}), data)
@@ -77,15 +115,17 @@ def request(transport, method, url, headers=None, data=None, upload=False):
         raise StoreRefused("transport", f"transport error: {type(exc).__name__}") from None
     if 200 <= status < 300 or method == "POST" and status == 202:
         return json_bytes(body), status, body
+    detail = sanitized_store_error(body)
+    suffix = f": {detail}" if detail else ""
     if status in (401, 403):
-        raise StoreRefused("auth", f"HTTP {status} from store")
+        raise StoreRefused("auth", f"HTTP {status} from store{suffix}")
     if status == 429:
-        raise StoreRefused("quota", "HTTP 429 from store")
+        raise StoreRefused("quota", f"HTTP 429 from store{suffix}")
     if upload and status in (400, 422):
-        raise StoreRefused("package", f"store rejected the package with HTTP {status}")
+        raise StoreRefused("package", f"store rejected the package with HTTP {status}{suffix}")
     if status >= 500:
-        raise StoreRefused("transport", f"HTTP {status} from store")
-    raise StoreRefused("transport", f"HTTP {status} from store")
+        raise StoreRefused("transport", f"HTTP {status} from store{suffix}")
+    raise StoreRefused("transport", f"HTTP {status} from store{suffix}")
 
 
 def compare_versions(left, right):

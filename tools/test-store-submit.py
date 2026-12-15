@@ -152,12 +152,13 @@ def ext_version(root):
     return json.loads((root / "extension" / "manifest.json").read_text(encoding="utf-8-sig"))["version"]
 
 
-def run_submit(root, transport, submit=False, files=None, env=None, poll_minutes=1, packager_override=None, escrow_dir=None):
+def run_submit(root, transport, submit=False, files=None, env=None, poll_minutes=1, packager_override=None, escrow_dir=None, stores=None):
     lines = []
     clock = FakeClock()
     out_dir = Path(root) / "out" / ("submit" if submit else "dry")
     code, statuses = store_submit.submit_all(
         root, files=files or ["extension/background.js"], submit=submit, poll_minutes=poll_minutes,
+        stores=stores or store_submit.STORES,
         out_dir=out_dir, transport=transport, clock=clock.time, sleep=clock.sleep,
         env=env_keys() if env is None else env, escrow_dir=escrow_dir or Path(root) / "missing-escrow",
         packager=packager_override, out=lines.append)
@@ -381,6 +382,44 @@ def case_package_validation():
         assert_true(statuses["chrome"].startswith("dry-run-ready") and statuses["edge"].startswith("dry-run-ready"), "package refusal stopped the other stores")
 
 
+def case_workflow_stores_input():
+    workflow = (REPO / ".github" / "workflows" / "store-submit.yml").read_text(encoding="utf-8")
+    assert_true("stores:" in workflow, "workflow has no stores input")
+    assert_true("default: chrome,edge" in workflow, "stores default is not the safe chrome,edge")
+    assert_true('-Stores "$STORES_INPUT"' in workflow, "workflow does not pass -Stores")
+    assert_true("chrome|edge|amo" in workflow, "workflow does not validate store names")
+
+
+def case_sanitized_google_error():
+    secret_like = "SECRET_MARKER_" + "A" * 48
+    body = json.dumps({"error": "invalid_client",
+                       "error_description": f"Client authentication failed {secret_like}"}).encode()
+    def transport(method, url, headers, data):
+        return 400, body
+    try:
+        store_api.request(transport, "POST", "https://oauth2.googleapis.com/token", {}, b"")
+        raise RuntimeError("400 did not refuse")
+    except store_api.StoreRefused as exc:
+        status = exc.status()
+    assert_true("HTTP 400" in status and "invalid_client" in status, f"sanitized error missing: {status}")
+    assert_true("SECRET_MARKER" not in status, f"secret-shaped string leaked: {status}")
+    nested = json.dumps({"error": {"status": "INVALID_ARGUMENT", "message": "bad item"}}).encode()
+    detail = store_api.sanitized_store_error(nested)
+    assert_true(detail == "INVALID_ARGUMENT - bad item", f"nested error shape wrong: {detail}")
+    assert_true(store_api.sanitized_store_error(b"not json") == "", "non-JSON body must yield no detail")
+
+
+def case_stores_subset_never_touches_amo():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = fixture_root(tmp)
+        transport = FakeTransport(ext_version(root))
+        code, statuses, lines, _out = run_submit(root, transport, submit=True, stores=["chrome", "edge"])
+        assert_true(code == 0, f"chrome,edge submit failed: {lines}")
+        assert_true(sorted(statuses) == ["chrome", "edge"], f"amo leaked into statuses: {statuses}")
+        assert_true(not any("addons.mozilla.org" in url for _m, url in transport.log),
+                    f"amo endpoint touched: {transport.log}")
+
+
 def main():
     cases = [
         ("app-only zero network", case_app_only),
@@ -397,6 +436,9 @@ def main():
         ("missing keys no secret leak", case_missing_keys_no_secret_leak),
         ("dry run never uploads", case_no_submit_never_uploads),
         ("package validation isolated", case_package_validation),
+        ("workflow stores input safe default", case_workflow_stores_input),
+        ("sanitized google error surfaced", case_sanitized_google_error),
+        ("stores subset never touches amo", case_stores_subset_never_touches_amo),
     ]
     passed = 0
     for name, case in cases:
