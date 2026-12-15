@@ -146,7 +146,7 @@ pub fn open_from_integration_download(
             close_detail(&g, &close_key, true);
         }
     });
-    crate::wire_frameless_chrome_ops!(created, g);
+    crate::wire_fixed_dialog_chrome_ops!(created, g);
     wire_transport(&created, g, &key);
     let window = Rc::new(created);
     {

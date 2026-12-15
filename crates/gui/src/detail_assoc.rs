@@ -21,8 +21,10 @@ use crate::task_actions::caps_for_state;
 /// accept that action at the click. The catalog translates this key.
 pub const ACTION_UNAVAILABLE: &str = "This action is no longer available.";
 
-/// Default client size, logical pixels. Min is strictly below max so the
-/// native window stays resizable.
+/// Fixed client size, logical pixels (owner report 2026-12-15: the
+/// detail window does not resize; min = max = default in detail.slint).
+/// The MIN constants survive only as the placement floor on tiny
+/// monitors in [`window_placement`], never as a resize range.
 pub const DETAIL_DEFAULT_LOGICAL_W: f64 = 620.0;
 pub const DETAIL_DEFAULT_LOGICAL_H: f64 = 416.0;
 pub const DETAIL_MIN_LOGICAL_W: f64 = 520.0;

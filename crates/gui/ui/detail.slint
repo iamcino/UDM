@@ -2,11 +2,13 @@
 // popup and not the bottom panel. Rust places it once. Refresh only
 // replaces the text. The task id stays in Rust; this file has no id property.
 //
-// DLG1 Unit 4 (AC-DET-FIT): default 620x416, min 520x406. Every field row
-// fits at default size / 100% DPI with no scrollbar and no clipping; the
-// body is a plain layout, not a scroll view. URL and Destination are
-// composed rows (label + elided value + Tooltip + copy button). One
-// consolidated action row.
+// DLG1 Unit 4 (AC-DET-FIT): fixed 620x416 logical px (owner report
+// 2026-12-15: this window does not resize). Every field row fits at
+// that size / 100% DPI with no scrollbar and no clipping; the body is
+// a plain layout, not a scroll view. URL and Destination are composed
+// rows (label + elided value + Tooltip + copy button). One consolidated
+// action row. Long filename elides with a Tooltip disclosure
+// (UX-TEXT-02) - content never depends on resizing.
 
 import { Theme, Lang, Icons, IconData, WindowFrame } from "@cino-ui";
 import { I18n } from "i18n.slint";
@@ -105,12 +107,15 @@ export component DetailWindow inherits Window {
     background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
+    // Fixed size (owner report 2026-12-15): min = max = preferred, so
+    // the winit window is not resizable; the native frame drops
+    // maximize/resize (kit_frame::fixed_dialog + win32 style strip).
     preferred-width: 620px;
     preferred-height: 416px;
-    min-width: 520px;
-    min-height: 406px;
-    max-width: 100000px;
-    max-height: 100000px;
+    min-width: 620px;
+    min-height: 416px;
+    max-width: 620px;
+    max-height: 416px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -118,7 +123,7 @@ export component DetailWindow inherits Window {
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
-    in-out property <WindowFrame> frame: { active: true, resizable: true, minimize: true, maximize: true, radius: 8px, caption-height: 32px, button-width: 46px };
+    in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
 
     in property <string> filename-text;
     in property <string> url-text;
@@ -204,6 +209,8 @@ export component DetailWindow inherits Window {
                     font-size: 15px;
                     font-weight: 600;
                     overflow: elide;
+                    // UX-TEXT-02: full filename disclosure without resizing.
+                    Tooltip { text: @markdown("\{root.filename-text}"); }
                 }
 
                 if root.waiting: Text {
@@ -219,18 +226,7 @@ export component DetailWindow inherits Window {
                     alignment: start;
                     spacing: 6px;
 
-                    if root.width < 600px: VerticalLayout {
-                        spacing: 2px;
-                        KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
-                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Received"); value: root.downloaded-text; }
-                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("File size"); value: root.size-text; }
-                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
-                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
-                        KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Remaining"); value: root.eta-text; value-color: UdmState.accent-hi; }
-                        KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Resumable"); value: root.resume-text; }
-                        KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Category"); value: root.category-text; }
-                    }
-                    if root.width >= 600px: HorizontalLayout {
+                    HorizontalLayout {
                         spacing: 16px;
                         VerticalLayout {
                             horizontal-stretch: 1;
@@ -341,6 +337,7 @@ export component DetailWindow inherits Window {
     ChromeOverlay {
         frame: root.frame;
         title: root.title;
+        show-maximize: false;
         maximized: root.window-maximized;
         close => { root.close-window(); }
         minimize => { root.chrome-minimize(); }
