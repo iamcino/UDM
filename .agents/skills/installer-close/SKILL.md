@@ -18,3 +18,14 @@ typed catch. Inspect GetBaseException and hold the lock for the entire
 cap in tests. Recreate locks during grace and after unregister. Verify
 all original names are gone, retry deletion of unique renamed images,
 and require exit 5 when both deletion and rename are denied.
+
+A successful close probe does not reserve the destination. A browser
+can respawn before copy, and a transient exclusive lock makes NSIS
+GetFileVersion return an empty string after a correct write. Stage the
+payload, repeat path-scoped close on copy failure, and bound unreadable
+version retries. Never accept a mismatch. Run tools/test-installer-replace.py
+on Windows with staged dist inputs. Check all three hashes and removal,
+then require distinct exit 4 diagnostics for persistent read denial and
+failed registration. Capture %TEMP%\UDM-setup-failure.log from the setup
+account in a fresh temp directory for each run to avoid stale evidence.
+Clear the NSIS error flag before logging or a prior read failure skips FileWrite.

@@ -76,6 +76,7 @@ Var MachineKeysPresent
 Var RemoveAllDataCheckbox
 ; Install-scope state (Unit 3), resolved in .onInit.
 Var InstallScope
+Var FailureStage
 Var WasRunning
 Var CloseExit
 Var CloseDir
@@ -198,6 +199,8 @@ Function .onInit
                 ${IfNot} ${Silent}
                     MessageBox MB_ICONSTOP "UDM needs administrator approval to install for all users. Run this setup as an administrator, or install with /PERUSER."
                 ${EndIf}
+                StrCpy $FailureStage "elevation"
+                Call LogSetupFailure
                 Abort
             ${EndIf}
             ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED" SW_SHOWNORMAL
@@ -303,6 +306,14 @@ FunctionEnd
 ; Output: $WasRunning = 1 when the GUI was running, $CloseExit =
 ; the script exit code. Restores SetOutPath to $INSTDIR.
 !macro CloseRunningUdmFunc UN STRUN
+Function ${UN}LogSetupFailure
+    ; Replace the previous record. Never include user paths or helper output.
+    ClearErrors
+    FileOpen $8 "$TEMP\UDM-setup-failure.log" w
+    IfErrors +3
+    FileWrite $8 "version=${VERSION} stage=$FailureStage$\r$\n"
+    FileClose $8
+FunctionEnd
 Function ${UN}CloseRunningUdm
     StrCpy $CloseMode ""
     Call ${UN}RunImageHelper
@@ -328,6 +339,8 @@ Function ${UN}RunImageHelper
         ${IfNot} ${Silent}
             MessageBox MB_ICONSTOP "Close UDM and retry. Files in $CloseDir are still in use or inaccessible."
         ${EndIf}
+        StrCpy $FailureStage "close-images helper=$CloseExit mode=$CloseMode"
+        Call ${UN}LogSetupFailure
         SetErrorLevel 3
         ${If} $CloseMode != ""
             SetErrorLevel 5
@@ -336,6 +349,19 @@ Function ${UN}RunImageHelper
     ${EndIf}
 FunctionEnd
 !macroend
+; File writes directly to a locked destination can abort silently. Stage
+; once and retry a failed copy once after the bounded, path-scoped close.
+!macro ReplaceImage NAME
+    StrCpy $FailureStage "copy-${NAME}"
+    System::Call 'kernel32::CopyFileW(w "$PLUGINSDIR\${NAME}", w "$INSTDIR\${NAME}", i 0) i.r0'
+    ${If} $0 == 0
+        StrCpy $CloseDir "$INSTDIR"
+        Call CloseRunningUdm
+        System::Call 'kernel32::CopyFileW(w "$PLUGINSDIR\${NAME}", w "$INSTDIR\${NAME}", i 0) i.r0'
+        StrCmp $0 "0" install_failed
+    ${EndIf}
+!macroend
+
 !insertmacro CloseRunningUdmFunc "" ""
 !insertmacro CloseRunningUdmFunc "un." "Un"
 
@@ -375,6 +401,8 @@ Section "UDM" SecMain
             IntOp $R1 $R1 + 1
             IntCmp $R1 120 mig_fail mig_poll mig_fail
         mig_fail:
+            StrCpy $FailureStage "migration"
+            Call LogSetupFailure
             ${IfNot} ${Silent}
                 MessageBox MB_ICONSTOP "The previous UDM install could not be removed, so this install cannot continue."
             ${EndIf}
@@ -394,25 +422,48 @@ Section "UDM" SecMain
     Delete "$INSTDIR\UDM.portable"
     Delete "$INSTDIR\quget.portable"
 
+    StrCpy $FailureStage "stage-images"
     ClearErrors
+    SetOutPath "$PLUGINSDIR"
     File /oname=${EXE}        "..\..\dist\${EXE}"
     File /oname=${CLIEXE}     "..\..\dist\${CLIEXE}"
     File /oname=${HOSTEXE}    "..\..\dist\${HOSTEXE}"
     IfErrors install_failed
+    SetOutPath "$INSTDIR"
+    IfErrors install_failed
+    !insertmacro ReplaceImage ${EXE}
+    !insertmacro ReplaceImage ${CLIEXE}
+    !insertmacro ReplaceImage ${HOSTEXE}
     ; Verify the replace actually landed (I1): if the exe on disk is
     ; not the version being installed, the copy was skipped - abort
     ; before the uninstall entry is written, so the entry can never
     ; claim a version the binary does not have.
+    ; A scanner may briefly deny reads just after copy. Never accept
+    ; an unreadable or mismatched image, even on the last attempt.
+    StrCpy $R1 10
+    verify_image:
+    ClearErrors
+    StrCpy $R0 ""
     ${GetFileVersion} "$INSTDIR\${EXE}" $R0
+    ${If} $R0 == ""
+        IntOp $R1 $R1 - 1
+        ${If} $R1 > 0
+            Sleep 150
+            Goto verify_image
+        ${EndIf}
+    ${EndIf}
     ${If} $R0 != "${VERSION}.0"
         DetailPrint "The installed ${EXE} is version $R0, not ${VERSION}.0; setup aborted."
         ${IfNot} ${Silent}
             MessageBox MB_ICONSTOP "The installed ${EXE} could not be replaced (it is still version $R0). Setup cannot continue; close ${APPNAME} and run setup again."
         ${EndIf}
+        StrCpy $FailureStage "verify-image observed=$R0"
+        Call LogSetupFailure
         SetErrorLevel 4
         Abort "The installed ${EXE} could not be replaced; setup aborted."
     ${EndIf}
     ClearErrors
+    StrCpy $FailureStage "resources"
     File /oname=LICENSE.txt   "..\..\LICENSE"
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
     File /oname=CINO-UI-LICENSE.txt "..\..\packaging\licenses\CINO-UI-LICENSE.txt"
@@ -437,6 +488,7 @@ Section "UDM" SecMain
     ; First-trust record: the installer ships the same signing-key pin
     ; the binary was built with, so `UDM-cli update pin` output can be
     ; compared against the installed copy. The pin is public.
+    StrCpy $FailureStage "update-pin"
     FileOpen $0 "$INSTDIR\update-pin.txt" w
     FileWrite $0 "signing_key_pin_spki_sha256=${UDM_SPKI_PIN}$\r$\n"
     FileClose $0
@@ -444,10 +496,12 @@ Section "UDM" SecMain
     IfErrors install_failed
     ; Durable per-copy scope. Data remains in each user's own profile.
     ClearErrors
+    StrCpy $FailureStage "scope"
     FileOpen $0 "$INSTDIR\UDM.install-scope" w
     FileWrite $0 "$InstallScope$\r$\n"
     FileClose $0
     ${If} ${Errors}
+        Call LogSetupFailure
         Abort "Cannot record installation scope."
     ${EndIf}
 
@@ -458,6 +512,7 @@ Section "UDM" SecMain
     CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 
     ClearErrors
+    StrCpy $FailureStage "uninstall-entry"
     ; Uninstall entry in the scope's hive, with the InstallScope
     ; marker. Registry value/key names and shortcut paths are
     ; case-insensitive on Windows, so an upgrade over a lowercase
@@ -476,6 +531,7 @@ Section "UDM" SecMain
     ${EndIf}
 
     IfErrors install_failed
+    StrCpy $FailureStage "uninstaller"
     WriteUninstaller "$INSTDIR\uninstall.exe"
 
     IfErrors install_failed
@@ -485,8 +541,10 @@ Section "UDM" SecMain
     ; is a no-op). Per-user installs register from the app, as
     ; before.
     ${If} $InstallScope == "machine"
+        StrCpy $FailureStage "register-all"
         ExecWait '"$INSTDIR\${HOSTEXE}" --register-all' $R0
         IfErrors install_failed
+        StrCpy $FailureStage "register-all exit=$R0"
         StrCmp $R0 "0" 0 install_failed
     ${EndIf}
 
@@ -502,6 +560,7 @@ Section "UDM" SecMain
     ${EndIf}
     Goto install_done
     install_failed:
+        Call LogSetupFailure
         SetErrorLevel 4
         Abort
     install_done:
