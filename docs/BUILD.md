@@ -176,15 +176,15 @@ and GitHub ([iamcino/udm](https://github.com/iamcino/udm)); both carry the same
 commits and tags.
 
 - [`.github/workflows/release.yml`](../.github/workflows/release.yml) is the
-  primary release path: dispatched by hand from main for a `v*` tag, it builds,
+  primary release path: triggered only by pushing a `vX.Y.Z` tag through
+  `tools/release-dispatch.py` (branch refs such as `main` are refused by name
+  before any run exists; there is no `workflow_dispatch` trigger), it builds,
   signs (pinned certificate `docs/signing/UDM-codesign.cer`, key held in the
   GitHub `release` Environment, which needs the owner's approval) and packages
   on a GitHub-hosted runner through `tools/release-github-build.py` (core
   shared in `tools/release-core.py`), signs `SHA256SUMS.txt` with Sigstore
   keyless signing under the workflow identity, and publishes the GitHub
   release. `UDM-<version>-portable.zip.sha256` is hashed from the final zip.
-  `dry_run` builds and packages without publishing (an untagged main commit is
-  also accepted) and keeps `dist/` as the run artifact.
 - [`.gitlab-ci.yml`](../.gitlab-ci.yml) runs the tests and a packaged build on
   every push. Its manual `release` job on the `v*` tag pipeline is the mirror
   leg: `tools/release-gitlab-mirror.py` downloads the published GitHub
