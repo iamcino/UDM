@@ -77,6 +77,8 @@ mod unit1_rigs;
 mod u2367_tests;
 #[cfg(test)]
 mod dialog_fixed_tests;
+#[cfg(test)]
+mod mainwin_redesign_tests;
 mod quick_add;
 mod selection;
 mod startup;
