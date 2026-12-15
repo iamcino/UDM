@@ -18,8 +18,8 @@ component NavItem inherits Rectangle {
     height: 30px;
     background: root.active ? UdmState.accent-soft : transparent;
     border-radius: UdmState.radius-pill;
-    border-width: root.active ? 1px : 0px;
-    border-color: UdmState.glow-edge;
+    border-width: root.active || fs.has-focus ? 1px : 0px;
+    border-color: fs.has-focus ? Theme.focus-ring : UdmState.glow-edge;
     // Layered-fill glass and inset-edge substitutes; no desktop blur.
     if root.active: Rectangle {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
@@ -32,8 +32,8 @@ component NavItem inherits Rectangle {
     Rectangle {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
         border-radius: UdmState.radius-pill - 1px;
-        background: root.active ? UdmState.nav-hover-wash : Theme.sidebar-sel;
-        opacity: touch.has-hover ? 1 : 0;
+        background: touch.pressed ? UdmState.nav-selected-hover : root.active ? UdmState.nav-hover-wash : Theme.sidebar-sel;
+        opacity: touch.has-hover || touch.pressed ? 1 : 0;
         animate opacity { duration: 120ms; easing: ease-out; }
     }
     Icon {
@@ -44,7 +44,7 @@ component NavItem inherits Rectangle {
         x: 34px; y: 0px; height: parent.height;
         width: max(0px, parent.width - 42px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
         text: root.label;
-        color: root.active ? Theme.label : Theme.label2;
+        color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
         font-size: 13px; font-weight: root.active ? 600 : 400;
         vertical-alignment: center; overflow: elide;
     }
@@ -53,8 +53,77 @@ component NavItem inherits Rectangle {
         y: 0px; height: parent.height; width: self.preferred-width;
         visible: root.badge != "";
         text: root.badge; font-family: UdmState.numeric-family;
-        color: root.active ? Theme.label2 : UdmState.text-faint;
+        color: root.active || touch.has-hover || touch.pressed ? Theme.label : UdmState.text-faint;
         font-size: 11px; vertical-alignment: center;
+    }
+    // Keyboard focus (house ActionButton pattern): the inner FocusScope
+    // makes the row a tab stop; Space and Return activate it. The root
+    // border is the focus ring and sits inside the row bounds.
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Brand row (UDM logo + wordmark): the home nav entry, same mechanism as
+// NavItem - a named TouchArea drives the hover/pressed wash, an inner
+// FocusScope drives keyboard activation and the focus ring. Clicking it
+// goes home (view 0, library 0), the same assignments as All Downloads.
+component SidebarBrandRow inherits Rectangle {
+    callback clicked;
+    accessible-role: button;
+    accessible-label: "UDM";
+    accessible-action-default => { root.clicked(); }
+    height: 40px;
+    border-radius: UdmState.radius-pill;
+    border-width: fs.has-focus ? 1px : 0px;
+    border-color: Theme.focus-ring;
+    clip: true;
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        border-radius: UdmState.radius-pill - 1px;
+        background: touch.pressed ? UdmState.nav-selected-hover : Theme.sidebar-sel;
+        opacity: touch.has-hover || touch.pressed ? 1 : 0;
+        animate opacity { duration: 120ms; easing: ease-out; }
+    }
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 8px;
+        alignment: start;
+        Image {
+            source: @image-url("../assets/icon-256.png");
+            width: 26px;
+            height: 26px;
+            y: 7px;
+        }
+        Text {
+            text: "UDM";
+            height: 40px;
+            color: Theme.label;
+            font-size: 15px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -88,9 +157,10 @@ component SidebarSectionToggle inherits FocusScope {
         width: 100%;
         height: 100%;
         border-radius: Theme.r-control;
-        background: touch.has-hover ? Theme.sidebar-sel : transparent;
+        background: touch.pressed ? UdmState.nav-selected-hover : touch.has-hover ? Theme.sidebar-sel : transparent;
+        animate background { duration: 120ms; easing: ease-out; }
         border-width: root.has-focus ? 1px : 0px;
-        border-color: Theme.accent;
+        border-color: Theme.focus-ring;
         HorizontalLayout {
             padding-left: 4px;
             padding-right: 4px;
@@ -119,7 +189,7 @@ component SidebarSectionToggle inherits FocusScope {
             Text {
                 horizontal-stretch: 1;
                 text: root.label;
-                color: UdmState.text-faint;
+                color: touch.pressed ? Theme.label : touch.has-hover || root.has-focus ? Theme.label2 : UdmState.text-faint;
                 font-size: 10px;
                 font-weight: 600;
                 letter-spacing: 1px;
@@ -587,36 +657,11 @@ export component AppWindow inherits Window {
 
                 // brand row: the logo goes home, the same two assignments
                 // as All Downloads.
-                Rectangle {
+                SidebarBrandRow {
                     x: 12px;
                     y: 12px;
                     width: parent.width - 24px;
-                    height: 40px;
-                    HorizontalLayout {
-                        width: 100%;
-                        height: 100%;
-                        spacing: 8px;
-                        alignment: start;
-                        Image {
-                            source: @image-url("../assets/icon-256.png");
-                            width: 26px;
-                            height: 26px;
-                            y: 7px;
-                        }
-                        Text {
-                            text: "UDM";
-                            height: 40px;
-                            color: Theme.label;
-                            font-size: 15px;
-                            font-weight: 700;
-                            vertical-alignment: center;
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                    }
-                    TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.view = 0; root.library = 0; }
-                    }
+                    clicked => { root.view = 0; root.library = 0; }
                 }
 
                 // The category list grows with the effective rules.
