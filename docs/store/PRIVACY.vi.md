@@ -1,31 +1,32 @@
-# Chính sách quyền riêng tư của tiện ích Universal Download Manager
+# Chính sách quyền riêng tư của tiện ích UDM - 0.7.0
 
-[English](PRIVACY.en.md) | [Quyền riêng tư của ứng dụng máy tính](../PRIVACY.md)
+Ngày 15 tháng 12 năm 2026 | [English](PRIVACY.en.md)
 
-Chính sách này áp dụng cho tiện ích trình duyệt và việc chuyển giao sang UDM trên cùng máy Windows. Tiện ích không có đo lường từ xa, quảng cáo hay báo cáo sự cố từ xa. Nhà phát triển không nhận lịch sử tải xuống hoặc dữ liệu sử dụng tiện ích của bạn.
+## Khi nào tiện ích theo dõi yêu cầu
 
-## Tích hợp tải xuống
+Để đối chiếu lượt tải với yêu cầu ban đầu, tiện ích lắng nghe các sự kiện mạng trên nhiều trang web, kể cả trong khung trang và qua XMLHttpRequest. Tiện ích tạm giữ thông tin yêu cầu trong bộ nhớ ngay cả khi yêu cầu không dẫn đến lượt tải. Tắt tính năng bắt lượt tải sẽ dừng chuyển giao tự động. Tiện ích vẫn lắng nghe các sự kiện này. Để dừng theo dõi, hãy vô hiệu hóa tiện ích. Tiện ích không hoạt động trong chế độ duyệt web riêng tư.
 
-Khi bật tiếp nhận, tiện ích theo dõi các lượt tải HTTP(S) đủ điều kiện đang diễn ra. Tiện ích đọc URL tải, URL cuối sau chuyển hướng nếu có, gợi ý tên/kích thước tệp và mã lượt tải của trình duyệt. Lệnh trong menu chuột phải có thể gửi URL liên kết, ảnh hoặc trang/khung qua cùng quy trình. Tiếp nhận mặc định được bật khi tiện ích đang bật, tùy theo danh sách loại trừ và việc đăng ký chương trình native riêng biệt.
+Tính năng bắt lượt tải được bật mặc định. Với lượt tải HTTP(S) đủ điều kiện, tiện ích có thể gửi đề nghị chuyển giao cho UDM trước khi bạn quyết định có tiếp tục hay không. Bạn cũng có thể nhấp chuột phải vào liên kết, ảnh hoặc trang để bắt đầu tải.
 
-Tiện ích gửi yêu cầu tải bằng GET, mã giao dịch và trạng thái đến UDM-host trên cùng máy qua Native Messaging. Tiện ích gửi số phiên bản để kiểm tra tương thích. Phiên bản 0.6.2 cũng chuyển URL trang giới thiệu (Referer) khi trình duyệt cung cấp; UDM có thể dùng khi thăm dò tệp và yêu cầu từng phân đoạn. URL và Referer có thể chứa mã riêng tư hoặc thông tin nhận dạng. Phiên bản này không đọc hoặc chuyển tiếp cookie trình duyệt, tiêu đề Authorization hay nội dung trang.
+## Dữ liệu có thể có trong đề nghị chuyển giao
 
-UDM-host liên lạc với ứng dụng UDM đang chạy qua cơ chế nội bộ của Windows. Trong quá trình chuyển giao, bản tải của trình duyệt bị hủy và mục lịch sử tải tương ứng bị xóa. UDM hiển thị giao diện quyết định/chọn nơi lưu và giữ bản ghi tác vụ/phục hồi cục bộ. Nếu ứng dụng không khả dụng trước khi chấp nhận, tiện ích thử khởi tạo lại lượt tải trong trình duyệt. Sự cố về sau có thể cần bạn xử lý; không bảo đảm tự phục hồi trong mọi trường hợp.
+- **Thông tin xác thực** - cookie và tiêu đề Authorization có thể cho phép truy cập tệp riêng tư hoặc tài khoản.
+- **Lịch sử duyệt web** - URL ban đầu, URL cuối cùng, các bước chuyển hướng và URL trang giới thiệu.
+- **Hoạt động của người dùng** - cách bắt đầu lượt tải, phương thức yêu cầu và mã định danh của thẻ, khung trang, yêu cầu và lượt tải.
+- **Nội dung trang web** - các tiêu đề yêu cầu đã lọc, chuỗi nhận diện trình duyệt, phần thân yêu cầu nếu có (gồm trường biểu mẫu hoặc dữ liệu thô), trạng thái phản hồi, tên, loại và kích thước tệp cùng khả năng tải theo khoảng byte. Đề nghị không chứa tiêu đề trang, văn bản hiển thị trên trang hay phần thân phản hồi.
 
-## Lưu trữ cục bộ và thời gian lưu
+Trong phần tích hợp trình duyệt của UDM, tùy chọn gửi cookie và tiêu đề đăng nhập được bật mặc định. Sau khi nhận thiết lập tắt, tiện ích loại Cookie và Authorization khỏi đề nghị. Các tiêu đề khác, URL và trường biểu mẫu vẫn có thể chứa dữ liệu nhạy cảm.
 
-storage.local lưu thiết lập tiếp nhận/loại trừ/giao diện tải, bản ghi chuyển giao đang chờ có URL và gợi ý tệp, cùng tối đa 20 kết quả cần chú ý. Bản ghi có thể chứa tên tệp hoặc URL, thời điểm, mã giao dịch/lượt tải, trạng thái và tham chiếu tác vụ. Bản ghi đang chờ được xóa khi quy trình kết thúc ổn định; bản ghi phục hồi chưa giải quyết có thể còn lại. Nhật ký được giữ đến khi xóa, bị bản ghi mới thay thế hoặc gỡ tiện ích. Nút Xóa chỉ xóa kết quả cũ cần chú ý, không xóa giao dịch đang chờ còn hoạt động. Việc gỡ tiện ích xóa dữ liệu cục bộ theo cách trình duyệt xử lý thao tác gỡ.
+## Nơi nhận dữ liệu
 
-UDM giữ lịch sử tác vụ, nhật ký chuyển giao và chẩn đoán cục bộ riêng. Xóa bản ghi tiện ích không xóa dữ liệu ứng dụng hoặc tệp đã tải. Thoát UDM trước khi xóa dữ liệu ứng dụng; xóa tệp đã tải riêng nếu muốn. Chính sách của ứng dụng máy tính mô tả thư mục dữ liệu, trình cập nhật và các chức năng khác.
+Tiện ích chỉ gửi đề nghị chuyển giao đến UDM trên máy của bạn. Native Messaging kết nối trình duyệt với chương trình hỗ trợ cài trên máy. Chương trình này có thể khởi động UDM và giúp thiết lập kết nối WebSocket cục bộ tại 127.0.0.1. Native Messaging cũng là kênh dự phòng.
 
-## Kết nối mạng và chia sẻ
+Tiện ích không gửi dữ liệu đo lường từ xa, không hiển thị quảng cáo, không bán dữ liệu, không chia sẻ với bên thứ ba và không tải lịch sử duyệt web lên dịch vụ từ xa. Để lấy tệp, UDM hoặc trình duyệt kết nối với trang tải và có thể gửi dữ liệu yêu cầu liên quan, kể cả thông tin xác thực.
 
-Mã chạy của tiện ích không tự gửi yêu cầu HTTP ra ngoài và không gửi dữ liệu phân tích cho nhà phát triển. Native Messaging và xử lý trạng thái diễn ra trên máy của bạn. UDM thực hiện lượt tải qua mạng: máy chủ đích, địa chỉ chuyển hướng, bộ phân giải DNS và proxy có thể nhận thông tin cần thiết, gồm Referer nếu được cung cấp. Kiểm tra cập nhật của ứng dụng được mô tả riêng; cập nhật qua cửa hàng trình duyệt cũng dùng mạng. Chuyển giao cục bộ không có nghĩa mọi dữ liệu tải xuống đều nằm lại trên máy.
+## Lưu trữ và quản lý dữ liệu
 
-Chúng tôi không bán dữ liệu tiện ích, dùng để quảng cáo, đánh giá tín dụng hoặc quyết định cho vay, hay chuyển giao cho mục đích không liên quan. Việc dùng thông tin từ API trình duyệt tuân thủ Chính sách dữ liệu người dùng Chrome Web Store, gồm yêu cầu Sử dụng có giới hạn (Limited Use). Tiện ích không cho nhà phát triển truy cập từ xa vào bản ghi cục bộ.
+Tiện ích giữ toàn bộ đề nghị trong bộ nhớ. Nếu có, vùng lưu trữ theo phiên giữ thông tin kết nối và trạng thái chuyển giao. Vùng lưu trữ cục bộ của tiện ích giữ tùy chọn, danh sách loại trừ, lượt chuyển giao đang chờ và các mục cần chú ý. Các bản ghi này có thể chứa URL, địa chỉ trang giới thiệu và tên tệp. Nút Xóa trong bảng tiện ích xóa lịch sử các mục cần chú ý và giữ lại các lượt chuyển giao chưa giải quyết.
 
-## Điều khiển và liên hệ
+Trên Windows, UDM có thể lưu ngữ cảnh yêu cầu của tác vụ chưa hoàn tất bằng cơ chế bảo vệ dữ liệu Windows (DPAPI) cho người dùng hiện tại. Khi ghi tác vụ đã hoàn tất, UDM bỏ phần ngữ cảnh được bảo vệ này. Xóa trong bảng tiện ích không ảnh hưởng đến tác vụ trong ứng dụng UDM.
 
-Bạn có thể tắt tiếp nhận trong bảng tiện ích hoặc Tùy chọn, thêm loại trừ theo URL/tên miền/đuôi tệp, hoặc tắt/gỡ tiện ích. Với Chromium, bạn có thể đổi tùy chọn ẩn giao diện tải của trình duyệt; Firefox không dùng API này. Tắt tích hợp trình duyệt trong UDM để hủy đăng ký chương trình native. Những thao tác đó không xóa tệp/lịch sử tác vụ hiện có. Chưa bật quyền chạy trong cửa sổ riêng tư cho đến khi hành vi lưu dữ liệu được kiểm tra trên bản nộp.
-
-Liên hệ: [hỗ trợ UDM](https://github.com/iamcino/UDM/issues). Không đăng công khai URL riêng tư, thông tin đăng nhập hoặc nhật ký cục bộ. Thay đổi cách xử lý dữ liệu phải đi kèm chính sách cập nhật và sự đồng ý cần thiết trước khi nộp.
+[Hỗ trợ](https://github.com/iamcino/UDM/issues) - hãy bỏ URL riêng tư và thông tin đăng nhập khỏi báo cáo công khai.

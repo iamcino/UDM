@@ -124,7 +124,7 @@ Mọi hoạt động quản lý hàng đợi, lưu lịch sử (`udm.redb`), nh�
   Ứng dụng giao diện và `UDM-cli` không mở cùng lúc một tệp `udm.redb`. Hãy thoát UDM bằng nút **Quit** trong popup khay rồi mới chạy CLI.
 - **Xem thêm**: [Hướng dẫn vận hành và xử lý sự cố](docs/OPERATIONS.md) · [Tài liệu tiện ích trình duyệt](extension/README.md).
 
-Lộ trình: phiên bản 0.7.0 dự kiến bổ sung khả năng bắt luồng media từ trình duyệt (chưa có trong 0.6.x).
+Từ phiên bản 0.7.0, tiện ích có thể gửi thông tin yêu cầu tải đến UDM trên máy. Xem [chính sách quyền riêng tư của tiện ích](docs/store/PRIVACY.vi.md).
 
 ---
 
