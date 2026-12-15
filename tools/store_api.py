@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -51,6 +52,90 @@ class StoreRefused(RuntimeError):
 
     def status(self):
         return f"refused [{self.cls}] {self.reason}"
+
+
+class PatchNotesRefused(StoreRefused):
+    def __init__(self, reason):
+        super().__init__("notes", f"patch notes refused: {reason}")
+
+
+# Patch-notes plan rules ported from the orch gate tools/extension_patch_notes.py
+# (owner rule 2026-12-15): extension version change -> EN+VI notes on the store
+# listing, extension scope only, riding the same submit.
+PLAN_STORES = ("chrome", "edge", "amo")
+_PLAN_VERSION_RE = re.compile(r"^\d+(\.\d+){1,3}$")
+_PLACEHOLDER_RE = re.compile(r"\b(todo|tbd|lorem ipsum|placeholder)\b", re.IGNORECASE)
+
+
+def _plan_version(value, field):
+    text = str(value or "").strip()
+    if not _PLAN_VERSION_RE.match(text):
+        raise PatchNotesRefused(f"{field} {text!r} is not a dotted numeric version")
+    return text
+
+
+def amo_release_notes(notes, ext_version):
+    """AMO release_notes {"en-US", "vi"} for ext_version, or PatchNotesRefused."""
+    if not isinstance(notes, dict) or not notes:
+        raise PatchNotesRefused(f"extension {ext_version} has no patch notes; AMO submit carries EN+VI release notes "
+                                "from the patch-notes plan (store-submit.py -PatchNotesPlan <plan.json>)")
+    version = _plan_version(notes.get("version"), "patch_notes.version")
+    if version != ext_version:
+        raise PatchNotesRefused(f"patch notes are for {version} but the extension being submitted is {ext_version}")
+    texts = {}
+    for lang, locale in (("en", "en-US"), ("vi", "vi")):
+        text = str(notes.get(lang) or "").strip()
+        if len(text) < 10:
+            raise PatchNotesRefused(f"patch_notes.{lang} is missing or too short; extension patch notes are required "
+                                    "in English and Vietnamese on the store listing")
+        if _PLACEHOLDER_RE.search(text):
+            raise PatchNotesRefused(f"patch_notes.{lang} still contains a placeholder")
+        texts[locale] = text
+    return texts
+
+
+def load_patch_notes_plan(path):
+    path = Path(path)
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise PatchNotesRefused(f"plan {path.name} is unreadable ({type(exc).__name__})") from None
+
+
+def validate_patch_notes_plan(plan, ext_version, stores):
+    """Orch gate rules plus: plan version == submitted version, run stores named in the plan."""
+    if not isinstance(plan, dict) or not isinstance(plan.get("extension") or {}, dict):
+        raise PatchNotesRefused("plan must be a JSON object with an extension object")
+    ext = plan.get("extension") or {}
+    version = _plan_version(ext.get("version"), "extension.version")
+    if version != ext_version:
+        raise PatchNotesRefused(f"plan extension.version {version} != extension version being submitted {ext_version}")
+    previous = ext.get("previous_version")
+    if previous is not None:
+        previous = _plan_version(previous, "extension.previous_version")
+    plan_stores = [str(x).strip().lower() for x in (plan.get("stores") or []) if str(x).strip()]
+    unknown = [x for x in plan_stores if x not in PLAN_STORES]
+    if unknown:
+        raise PatchNotesRefused(f"unknown store(s) {unknown}; known stores are {list(PLAN_STORES)}")
+    if not ext.get("changed") or previous == version:
+        raise PatchNotesRefused(f"extension version {version} is unchanged; an unchanged extension is not resubmitted")
+    missing = [x for x in stores if x not in plan_stores]
+    if missing:
+        raise PatchNotesRefused(f"store(s) {missing} are not named in the plan stores {plan_stores}")
+    notes = plan.get("patch_notes") or {}
+    amo_release_notes(notes, version)
+    if str(notes.get("surface") or "").strip() != "store-listing":
+        raise PatchNotesRefused("patch notes surface must be 'store-listing'")
+    if str(notes.get("scope") or "").strip() != "extension":
+        raise PatchNotesRefused("patch notes scope must be 'extension'; the app changelog does not substitute")
+    if notes.get("includes_app_changelog"):
+        raise PatchNotesRefused("patch notes must describe extension changes only, not carry the app changelog")
+    if "amo" in plan_stores and plan.get("amo_pending_version") is not None:
+        pending = _plan_version(plan.get("amo_pending_version"), "amo_pending_version")
+        if pending != version and not plan.get("amo_supersede_pending"):
+            raise PatchNotesRefused(f"AMO {pending} is still pending review; submitting {version} supersedes it. "
+                                    "Declare amo_supersede_pending=true only when that supersede is intended")
+    return notes
 
 
 def urllib_transport(method, url, headers, data):
@@ -236,6 +321,9 @@ def find_values(value, key):
     return found
 
 
+CHROME_ACCEPTED_STATES = ("PENDING_REVIEW", "STAGED", "PUBLISHED", "PUBLISHED_TO_TESTERS")
+
+
 class ChromeStore:
     def __init__(self, keys, transport, clock=time.time, sleep=time.sleep):
         self.keys = keys
@@ -291,17 +379,26 @@ class ChromeStore:
                 return upload_state in ("SUCCEEDED", "SUCCESS"), upload_state, upload_state
             poll(poll_minutes, self.clock, self.sleep, probe_upload, "IN_PROGRESS")
         publish_url = f"https://chromewebstore.googleapis.com/v2/publishers/{self.publisher}/items/{self.item}:publish"
-        request(self.transport, "POST", publish_url, dict(self._headers(), **{"Content-Type": "application/json"}), b"{}")
+        published, _status, _body = request(self.transport, "POST", publish_url, dict(self._headers(), **{"Content-Type": "application/json"}), b"{}")
+        publish_state = str((published or {}).get("state") or "").upper()
+        if "REJECT" in publish_state:
+            raise StoreRefused("review", f"Chrome submission was rejected (publish state {publish_state})")
+        acknowledged = publish_state in CHROME_ACCEPTED_STATES
         def probe_publish():
             current = self.fetch_status()
             submitted = current.get("submittedItemRevisionStatus") or {}
             versions = [x for x in find_values(submitted, "crxVersion") if isinstance(x, str)]
-            state = str(submitted.get("state") or submitted.get("status") or "PENDING_REVIEW")
-            if "REJECT" in state.upper():
+            state = str(submitted.get("state") or submitted.get("status") or "").upper()
+            if "REJECT" in state:
                 raise StoreRefused("review", "Chrome submission was rejected")
             published_versions = [x for x in find_values(current.get("publishedItemRevisionStatus"), "crxVersion") if isinstance(x, str)]
-            done = ext_version in versions or ext_version in published_versions
-            return done, state, state
+            # Our publish call was acknowledged and the store shows an accepted
+            # submitted revision with no other version listed: that is ours.
+            done = (ext_version in versions or ext_version in published_versions
+                    or acknowledged and state in CHROME_ACCEPTED_STATES and not versions)
+            label = (state or "unset") + (f" at {','.join(versions)}" if versions else "")
+            value = state or ("PUBLISHED" if ext_version in published_versions else publish_state)
+            return done, label, value
         state = poll(poll_minutes, self.clock, self.sleep, probe_publish, "PENDING_REVIEW")
         return state
 
@@ -427,7 +524,8 @@ class AmoStore:
                 best = str(version)
         return {"version": best, "pending_version": None, "raw": data}
 
-    def submit(self, package, source_package, ext_version, poll_minutes):
+    def submit(self, package, source_package, ext_version, poll_minutes, patch_notes=None):
+        release_notes = amo_release_notes(patch_notes, ext_version)
         body, content_type = multipart({"channel": "listed"}, {"upload": (package.name, package.read_bytes(), "application/zip")})
         data, _status, _body = request(self.transport, "POST", self.base + "/addons/upload/", dict(self._headers(), **{"Content-Type": content_type}), body, upload=True)
         upload_uuid = data.get("uuid")
@@ -443,9 +541,16 @@ class AmoStore:
                 raise StoreRefused("package", str(first))
             return bool(current.get("processed")), state, state
         poll(poll_minutes, self.clock, self.sleep, probe, "processing")
-        fields = {"upload": upload_uuid}
-        files = {"source": (source_package.name, source_package.read_bytes(), "application/zip")}
-        body, content_type = multipart(fields, files)
+        # AMO v5 cannot take release_notes (an object) in the multipart source
+        # request, so the version is created as JSON with the notes, and the
+        # source archive is attached by PATCH on the new version (web-ext shape).
         url = f"{self.base}/addons/addon/{self.addon}/versions/"
-        request(self.transport, "POST", url, dict(self._headers(), **{"Content-Type": content_type}), body, upload=True)
+        payload = json.dumps({"upload": upload_uuid, "release_notes": release_notes}).encode("utf-8")
+        created, _status, _body = request(self.transport, "POST", url, dict(self._headers(), **{"Content-Type": "application/json"}), payload, upload=True)
+        version_id = created.get("id") if isinstance(created, dict) else None
+        if not version_id:
+            raise StoreRefused("transport", "AMO version-create response carried no version id; source was not attached")
+        files = {"source": (source_package.name, source_package.read_bytes(), "application/zip")}
+        body, content_type = multipart({}, files)
+        request(self.transport, "PATCH", f"{url}{version_id}/", dict(self._headers(), **{"Content-Type": content_type}), body, upload=True)
         return "listed"

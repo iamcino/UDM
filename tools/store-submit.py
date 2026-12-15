@@ -16,7 +16,7 @@ from pscli import parse_ps_args, exit_with_error
 import extension_change
 import store_api
 
-USAGE = "Usage: store-submit.py [-Base <ref>] [-Head <ref>] [-Files <a;b>] [-Stores chrome,edge,amo] [-Submit] [-PollMinutes 10] [-Out <dir>]"
+USAGE = "Usage: store-submit.py [-Base <ref>] [-Head <ref>] [-Files <a;b>] [-Stores chrome,edge,amo] [-Submit] [-PollMinutes 10] [-Out <dir>] [-PatchNotesPlan <plan.json>]"
 STORES = ("chrome", "edge", "amo")
 
 
@@ -61,8 +61,10 @@ def client_for(store, keys, transport, clock, sleep):
     return store_api.AmoStore(keys, transport, clock, sleep)
 
 
-def submit_one(store, ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir):
+def submit_one(store, ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir, patch_notes=None):
     try:
+        if store == "amo":
+            store_api.amo_release_notes(patch_notes, ext_version)
         validate_package(packages[store], store, ext_version, store_api.DEFAULTS["AMO_ADDON_ID_OR_SLUG"])
         keys = store_api.load_keys(store, env=env, escrow_dir=escrow_dir)
         client = client_for(store, keys, transport, clock, sleep)
@@ -79,7 +81,7 @@ def submit_one(store, ext_version, packages, submit, poll_minutes, transport, cl
         if not submit:
             return f"dry-run-ready (would submit {ext_version}, store has {store_version})"
         if store == "amo":
-            state = client.submit(packages[store], packages["amo-source"], ext_version, poll_minutes)
+            state = client.submit(packages[store], packages["amo-source"], ext_version, poll_minutes, patch_notes=patch_notes)
         else:
             state = client.submit(packages[store], ext_version, poll_minutes)
         return f"submitted ({ext_version}, {state})"
@@ -89,7 +91,7 @@ def submit_one(store, ext_version, packages, submit, poll_minutes, transport, cl
         return store_api.StoreRefused("transport", f"unexpected {type(exc).__name__}").status()
 
 
-def submit_all(root, base=None, head="HEAD", files=None, stores=STORES, submit=False, poll_minutes=10, out_dir=None, transport=None, clock=None, sleep=None, env=None, escrow_dir=None, packager=None, out=print):
+def submit_all(root, base=None, head="HEAD", files=None, stores=STORES, submit=False, poll_minutes=10, out_dir=None, transport=None, clock=None, sleep=None, env=None, escrow_dir=None, packager=None, out=print, patch_notes_plan=None):
     root = Path(root)
     transport = transport or store_api.urllib_transport
     clock = clock or time.time
@@ -105,6 +107,18 @@ def submit_all(root, base=None, head="HEAD", files=None, stores=STORES, submit=F
         out("store-submit: 0 store submits")
         write_status(out_dir, statuses)
         return 0, statuses
+
+    patch_notes = None
+    if patch_notes_plan:
+        try:
+            plan = store_api.load_patch_notes_plan(patch_notes_plan)
+            patch_notes = store_api.validate_patch_notes_plan(plan, decision.ext_version, stores)
+        except store_api.StoreRefused as exc:
+            for store in stores:
+                statuses[store] = exc.status()
+                out(f"{store}: {statuses[store]}")
+            write_status(out_dir, statuses)
+            return 1, statuses
 
     packager = packager or load_packager()
     packages = {}
@@ -122,7 +136,7 @@ def submit_all(root, base=None, head="HEAD", files=None, stores=STORES, submit=F
         if build_error is not None:
             statuses[store] = store_api.StoreRefused("package", build_error).status()
         else:
-            statuses[store] = submit_one(store, decision.ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir)
+            statuses[store] = submit_one(store, decision.ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir, patch_notes)
         out(f"{store}: {statuses[store]}")
     write_status(out_dir, statuses)
     return (1 if any(x.startswith("refused") for x in statuses.values()) else 0), statuses
@@ -141,7 +155,7 @@ def main(argv=None):
     except Exception:
         pass
     try:
-        args = parse_ps_args(argv, {"Base": "", "Head": "HEAD", "Files": "", "Stores": "chrome,edge,amo", "Submit": False, "PollMinutes": 10, "Out": ""}, usage=USAGE)
+        args = parse_ps_args(argv, {"Base": "", "Head": "HEAD", "Files": "", "Stores": "chrome,edge,amo", "Submit": False, "PollMinutes": 10, "Out": "", "PatchNotesPlan": ""}, usage=USAGE)
         root = repo_root()
         files = [x for x in args["Files"].split(";") if x] if args["Files"] else None
         stores = [x.strip() for x in args["Stores"].split(",") if x.strip()]
@@ -150,7 +164,7 @@ def main(argv=None):
             raise RuntimeError("unknown store(s): " + ", ".join(unknown))
         base = args["Base"] or extension_change.default_base(root)
         out_dir = Path(args["Out"]) if args["Out"] else None
-        code, _statuses = submit_all(root, base=base, head=args["Head"], files=files, stores=stores, submit=args["Submit"], poll_minutes=args["PollMinutes"], out_dir=out_dir)
+        code, _statuses = submit_all(root, base=base, head=args["Head"], files=files, stores=stores, submit=args["Submit"], poll_minutes=args["PollMinutes"], out_dir=out_dir, patch_notes_plan=args["PatchNotesPlan"] or None)
         return code
     except SystemExit:
         raise

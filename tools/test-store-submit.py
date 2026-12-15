@@ -56,9 +56,26 @@ class FakeTransport:
         self.amo_versions = None
         self.amo_validation_null = False
         self.amo_version_create_status = 201
+        self.requests = []
+        self.chrome_publish_state = "PENDING_REVIEW"
+        self.chrome_submitted = "full"
+        self.chrome_publish_probes = 0
+
+    def chrome_submitted_status(self):
+        shape = self.chrome_submitted
+        if shape == "full":
+            return {"state": "PENDING_REVIEW", "distributionChannels": [{"crxVersion": self.ext_version}]}
+        if shape == "no-version":
+            return {"state": "PENDING_REVIEW"}
+        if shape == "other-version":
+            return {"state": "PENDING_REVIEW", "distributionChannels": [{"crxVersion": "0.0.1"}]}
+        if shape == "rejected":
+            return {"state": "REJECTED", "distributionChannels": [{"crxVersion": self.ext_version}]}
+        return {}
 
     def __call__(self, method, url, headers, data):
         self.log.append((method, url))
+        self.requests.append((method, url, dict(headers or {}), data))
         if self.edge_exception and "api.addons.microsoftedge.microsoft.com" in url:
             raise ConnectionError("planted transport failure")
         if url == "https://oauth2.googleapis.com/token":
@@ -74,13 +91,14 @@ class FakeTransport:
                 return 200, json.dumps({"lastAsyncUploadState": "IN_PROGRESS", "submittedItemRevisionStatus": {}}).encode()
             if self.chrome_stage == "uploaded":
                 return 200, json.dumps({"lastAsyncUploadState": "SUCCEEDED", "submittedItemRevisionStatus": {}}).encode()
-            return 200, json.dumps({"submittedItemRevisionStatus": {"state": "PENDING_REVIEW", "distributionChannels": [{"crxVersion": self.ext_version}]}}).encode()
+            self.chrome_publish_probes += 1
+            return 200, json.dumps({"submittedItemRevisionStatus": self.chrome_submitted_status()}).encode()
         if "chromewebstore.googleapis.com/upload" in url:
             self.chrome_stage = "uploaded"
             return 201, json.dumps({"uploadState": "IN_PROGRESS"}).encode()
         if "chromewebstore.googleapis.com" in url and url.endswith(":publish"):
             self.chrome_stage = "published"
-            return 200, b"{}"
+            return 200, json.dumps({"state": self.chrome_publish_state}).encode() if self.chrome_publish_state else b"{}"
         if "api.addons.microsoftedge.microsoft.com" in url:
             if self.edge_status is not None:
                 return self.edge_status, b"{}"
@@ -113,7 +131,11 @@ class FakeTransport:
                 return 200, json.dumps({"processed": True, "valid": False, "validation": None}).encode()
             return 200, json.dumps({"processed": processed, "valid": True}).encode()
         if url.endswith(f"/addons/addon/{store_api.DEFAULTS['AMO_ADDON_ID_OR_SLUG']}/versions/") and method == "POST":
-            return self.amo_version_create_status, b"{}"
+            if self.amo_version_create_status >= 300:
+                return self.amo_version_create_status, b"{}"
+            return self.amo_version_create_status, json.dumps({"id": 4242, "version": self.ext_version}).encode()
+        if url.endswith(f"/addons/addon/{store_api.DEFAULTS['AMO_ADDON_ID_OR_SLUG']}/versions/4242/") and method == "PATCH":
+            return 200, json.dumps({"id": 4242}).encode()
         return 404, b"{}"
 
     def upload_or_publish_calls(self):
@@ -121,6 +143,8 @@ class FakeTransport:
 
     @staticmethod
     def is_upload_or_publish(method, url):
+        if method == "PATCH":
+            return True
         if method != "POST":
             return False
         return (":upload" in url or ":publish" in url or url.endswith("/submissions/draft/package")
@@ -152,17 +176,59 @@ def ext_version(root):
     return json.loads((root / "extension" / "manifest.json").read_text(encoding="utf-8-sig"))["version"]
 
 
-def run_submit(root, transport, submit=False, files=None, env=None, poll_minutes=1, packager_override=None, escrow_dir=None, stores=None):
+def run_submit(root, transport, submit=False, files=None, env=None, poll_minutes=1, packager_override=None, escrow_dir=None, stores=None, plan="auto"):
     lines = []
     clock = FakeClock()
     out_dir = Path(root) / "out" / ("submit" if submit else "dry")
+    if plan == "auto":
+        plan = write_plan(root, good_plan(ext_version(Path(root))), "auto-plan.json")
+    extra = {} if plan is None else {"patch_notes_plan": plan}
     code, statuses = store_submit.submit_all(
         root, files=files or ["extension/background.js"], submit=submit, poll_minutes=poll_minutes,
         stores=stores or store_submit.STORES,
         out_dir=out_dir, transport=transport, clock=clock.time, sleep=clock.sleep,
         env=env_keys() if env is None else env, escrow_dir=escrow_dir or Path(root) / "missing-escrow",
-        packager=packager_override, out=lines.append)
+        packager=packager_override, out=lines.append, **extra)
     return code, statuses, lines, out_dir
+
+
+NOTES_EN = "Footer links to GitHub and GitLab on the popup and options pages."
+NOTES_VI = "Liên kết GitHub và GitLab ở chân trang popup và trang tùy chọn."
+
+
+def good_plan(version, stores=("chrome", "edge", "amo")):
+    return {"extension": {"version": version, "previous_version": "0.0.1", "changed": True},
+            "stores": list(stores),
+            "patch_notes": {"version": version, "surface": "store-listing", "scope": "extension",
+                            "en": NOTES_EN, "vi": NOTES_VI},
+            "amo_pending_version": None, "amo_supersede_pending": False}
+
+
+def write_plan(root, plan, name="plan.json"):
+    path = Path(root) / name
+    path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def amo_client(transport, clock):
+    keys = {"AMO_API_KEY": "SECRET_MARKER_AMO_KEY", "AMO_API_SECRET": "SECRET_MARKER_AMO_SECRET",
+            "AMO_ADDON_ID_OR_SLUG": store_api.DEFAULTS["AMO_ADDON_ID_OR_SLUG"]}
+    return store_api.AmoStore(keys, transport, clock.time, clock.sleep)
+
+
+def chrome_client(transport, clock):
+    keys = {"CWS_CLIENT_ID": "c", "CWS_CLIENT_SECRET": "s", "CWS_REFRESH_TOKEN": "r",
+            "CWS_PUBLISHER_ID": store_api.DEFAULTS["CWS_PUBLISHER_ID"], "CWS_EXTENSION_ID": store_api.DEFAULTS["CWS_EXTENSION_ID"]}
+    return store_api.ChromeStore(keys, transport, clock.time, clock.sleep)
+
+
+def fake_packages(tmp):
+    xpi = Path(tmp) / "udm-extension-firefox-1.2.3.xpi"
+    source = Path(tmp) / "udm-extension-firefox-source-1.2.3.zip"
+    chromium = Path(tmp) / "udm-extension-chromium-1.2.3.zip"
+    for path in (xpi, source, chromium):
+        path.write_bytes(b"PK fake " + path.name.encode())
+    return xpi, source, chromium
 
 
 def assert_true(condition, message):
@@ -324,10 +390,16 @@ def case_submit_timeout():
         root = fixture_root(tmp)
         transport = FakeTransport(ext_version(root))
         transport.never_finish.add("edge")
-        started = __import__("time").time()
-        code, statuses, lines, _out = run_submit(root, transport, submit=True, poll_minutes=1)
+        real_time = __import__("time")
+        real_sleeps = []
+        original_sleep = real_time.sleep
+        real_time.sleep = real_sleeps.append
+        try:
+            code, statuses, lines, _out = run_submit(root, transport, submit=True, poll_minutes=1)
+        finally:
+            real_time.sleep = original_sleep
         assert_true(code == 1 and statuses["edge"].startswith("refused [review]") and "timed out after 1 min" in statuses["edge"], f"Edge did not time out as review: {statuses}")
-        assert_true(__import__("time").time() - started < 5, "fake clock did not prevent real sleeping")
+        assert_true(not real_sleeps, f"fake clock did not prevent real sleeping: {real_sleeps}")
 
 
 def case_missing_keys_no_secret_leak():
@@ -431,6 +503,121 @@ def case_edge_operation_id_from_location_header():
                 f"operation id not read from Location header: {data}")
 
 
+def expect_refused(action, cls):
+    try:
+        action()
+    except store_api.StoreRefused as exc:
+        assert_true(exc.cls == cls, f"expected refused [{cls}], got {exc.status()}")
+        return exc
+    raise RuntimeError(f"expected refused [{cls}], call succeeded")
+
+
+def case_amo_release_notes_payload():
+    with tempfile.TemporaryDirectory() as tmp:
+        xpi, source, _chromium = fake_packages(tmp)
+        transport = FakeTransport("1.2.3")
+        notes = good_plan("1.2.3")["patch_notes"]
+        state = amo_client(transport, FakeClock()).submit(xpi, source, "1.2.3", 1, patch_notes=notes)
+        creates = [r for r in transport.requests if r[0] == "POST" and r[1].endswith("/versions/")]
+        assert_true(len(creates) == 1, f"expected one AMO version-create: {transport.log}")
+        _method, _url, headers, data = creates[0]
+        assert_true(headers.get("Content-Type") == "application/json", f"version-create is not JSON: {headers.get('Content-Type')}")
+        payload = json.loads(data.decode("utf-8"))
+        assert_true(payload == {"upload": "upload-uuid", "release_notes": {"en-US": NOTES_EN, "vi": NOTES_VI}},
+                    f"version-create payload wrong: {payload}")
+        patches = [r for r in transport.requests if r[0] == "PATCH"]
+        assert_true(len(patches) == 1 and patches[0][1].endswith("/versions/4242/"), f"source PATCH missing: {transport.log}")
+        assert_true(b'name="source"' in patches[0][3] and source.name.encode() in patches[0][3], "source archive not in PATCH body")
+        assert_true(state == "listed", f"AMO submit state wrong: {state}")
+
+
+def case_amo_notes_refused_before_upload():
+    base = good_plan("1.2.3")["patch_notes"]
+    variants = [
+        ("missing", None),
+        ("empty en", dict(base, en="")),
+        ("placeholder vi", dict(base, vi="TODO viết ghi chú phát hành")),
+        ("wrong version", dict(base, version="1.2.2")),
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        xpi, source, _chromium = fake_packages(tmp)
+        for name, notes in variants:
+            transport = FakeTransport("1.2.3")
+            client = amo_client(transport, FakeClock())
+            exc = expect_refused(lambda: client.submit(xpi, source, "1.2.3", 1, patch_notes=notes), "notes")
+            assert_true(isinstance(exc, store_api.PatchNotesRefused), f"{name}: not the named PatchNotesRefused error")
+            assert_true(transport.requests == [], f"{name}: HTTP requests made before refusal: {transport.log}")
+
+
+def case_chrome_pending_review_is_success():
+    with tempfile.TemporaryDirectory() as tmp:
+        _xpi, _source, chromium = fake_packages(tmp)
+        for shape in ("no-version", "full"):
+            transport = FakeTransport("1.2.3")
+            transport.chrome_submitted = shape
+            clock = FakeClock()
+            started = clock.now
+            state = chrome_client(transport, clock).submit(chromium, "1.2.3", 10)
+            assert_true(state == "PENDING_REVIEW", f"{shape}: state {state}")
+            assert_true(transport.chrome_publish_probes == 1, f"{shape}: {transport.chrome_publish_probes} publish probes, expected 1")
+            assert_true(clock.now - started < 60, f"{shape}: burned {clock.now - started}s of fake poll time")
+
+
+def case_chrome_negatives_stay_failure():
+    with tempfile.TemporaryDirectory() as tmp:
+        _xpi, _source, chromium = fake_packages(tmp)
+        def run(shape, publish_state="PENDING_REVIEW"):
+            transport = FakeTransport("1.2.3")
+            transport.chrome_submitted = shape
+            transport.chrome_publish_state = publish_state
+            exc = expect_refused(lambda: chrome_client(transport, FakeClock()).submit(chromium, "1.2.3", 10), "review")
+            return exc.reason, transport.chrome_publish_probes
+        reason, _probes = run("empty")
+        assert_true("timed out after 10 min" in reason, f"empty submitted did not time out: {reason}")
+        assert_true("last state PENDING_REVIEW" not in reason and "unset" in reason, f"timeout reason invents a state: {reason}")
+        reason, _probes = run("other-version")
+        assert_true("timed out after 10 min" in reason, f"other-version revision was accepted: {reason}")
+        reason, _probes = run("no-version", publish_state=None)
+        assert_true("timed out after 10 min" in reason, f"unacknowledged publish was accepted: {reason}")
+        reason, probes = run("rejected")
+        assert_true("rejected" in reason and probes == 1, f"rejected state not prompt failure: {reason} after {probes} probes")
+        reason, probes = run("empty", publish_state="REJECTED")
+        assert_true("rejected" in reason and probes == 0, f"rejected publish response not prompt failure: {reason} after {probes} probes")
+
+
+def case_patch_notes_plan_validation():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = fixture_root(tmp)
+        ext = ext_version(root)
+        transport = FakeTransport(ext)
+        code, statuses, lines, _out = run_submit(root, transport, plan=write_plan(root, good_plan(ext)))
+        assert_true(code == 0 and all(statuses[s].startswith("dry-run-ready") for s in statuses), f"good plan not accepted: {statuses}")
+        bad = good_plan(ext)
+        bad["patch_notes"]["en"] = "TODO: write the patch notes"
+        wrong = good_plan(ext)
+        wrong["extension"]["version"] = wrong["patch_notes"]["version"] = "0.0.2"
+        narrow = good_plan(ext, stores=("chrome", "edge"))
+        for label, plan, submit in (("placeholder", bad, False), ("placeholder submit", bad, True),
+                                    ("wrong version", wrong, False), ("store outside plan", narrow, False)):
+            transport = FakeTransport(ext)
+            code, statuses, lines, _out = run_submit(root, transport, submit=submit, plan=write_plan(root, plan, "bad.json"))
+            assert_true(code == 1 and all(statuses[s].startswith("refused [notes]") for s in statuses), f"{label}: plan not refused: {statuses}")
+            assert_true(not transport.log, f"{label}: network touched before plan refusal: {transport.log}")
+        transport = FakeTransport(ext)
+        code, statuses, lines, _out = run_submit(root, transport, plan=None)
+        assert_true(code == 1 and statuses["amo"].startswith("refused [notes]"), f"amo without plan not refused: {statuses}")
+        assert_true(statuses["chrome"].startswith("dry-run-ready") and statuses["edge"].startswith("dry-run-ready"), f"chrome/edge blocked by missing plan: {statuses}")
+        assert_true(not any("addons.mozilla.org" in url for _m, url in transport.log), f"amo touched without plan: {transport.log}")
+
+
+def case_workflow_patch_notes_plan_input():
+    workflow = (REPO / ".github" / "workflows" / "store-submit.yml").read_text(encoding="utf-8")
+    assert_true("patch_notes_plan:" in workflow, "workflow has no patch_notes_plan input")
+    assert_true("PATCH_NOTES_PLAN_INPUT: ${{ inputs.patch_notes_plan }}" in workflow, "plan input not passed via env")
+    assert_true('-PatchNotesPlan "$PATCH_NOTES_PLAN_INPUT"' in workflow, "workflow does not pass -PatchNotesPlan")
+    assert_true("-PatchNotesPlan" in store_submit.USAGE, "store-submit.py usage does not document -PatchNotesPlan")
+
+
 def main():
     cases = [
         ("app-only zero network", case_app_only),
@@ -451,6 +638,12 @@ def main():
         ("sanitized google error surfaced", case_sanitized_google_error),
         ("stores subset never touches amo", case_stores_subset_never_touches_amo),
         ("edge operation id from location header", case_edge_operation_id_from_location_header),
+        ("T1 amo release_notes payload", case_amo_release_notes_payload),
+        ("T2 amo notes refused before upload", case_amo_notes_refused_before_upload),
+        ("T3 chrome pending review is success", case_chrome_pending_review_is_success),
+        ("T4 chrome negatives stay failure", case_chrome_negatives_stay_failure),
+        ("T5 patch notes plan validation", case_patch_notes_plan_validation),
+        ("T5 workflow patch notes plan input", case_workflow_patch_notes_plan_input),
     ]
     passed = 0
     for name, case in cases:

@@ -10,6 +10,9 @@ name: Extension store submit
 # reviewer, so a submit=true dispatch cannot run without Cino's approval.
 # The stores input defaults to chrome,edge: amo runs only when explicitly
 # named, so a dispatch can never supersede a pending AMO review by default.
+# patch_notes_plan names a repo-relative patch-notes plan.json (orch gate
+# shape, EN+VI extension notes). Every run validates it before packaging,
+# dry run included, and amo is refused without it. See docs/store/RUNBOOK.md.
 on:
   workflow_dispatch:
     inputs:
@@ -29,6 +32,10 @@ on:
         description: Comma-separated stores to run (chrome, edge, amo)
         type: string
         default: chrome,edge
+      patch_notes_plan:
+        description: Repo-relative patch-notes plan.json (EN+VI notes; required when stores include amo)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -51,6 +58,7 @@ jobs:
           BASE_INPUT: ${{ inputs.base }}
           SUBMIT_INPUT: ${{ inputs.submit }}
           STORES_INPUT: ${{ inputs.stores }}
+          PATCH_NOTES_PLAN_INPUT: ${{ inputs.patch_notes_plan }}
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
@@ -78,6 +86,9 @@ jobs:
           args=(-Head "$HEAD_INPUT" -Stores "$STORES_INPUT" -Out target/store-submit)
           if [ -n "$BASE_INPUT" ]; then
             args+=( -Base "$BASE_INPUT" )
+          fi
+          if [ -n "$PATCH_NOTES_PLAN_INPUT" ]; then
+            args+=( -PatchNotesPlan "$PATCH_NOTES_PLAN_INPUT" )
           fi
           if [ "$SUBMIT_INPUT" = "true" ]; then
             args+=( -Submit )
