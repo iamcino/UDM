@@ -420,6 +420,17 @@ def case_stores_subset_never_touches_amo():
                     f"amo endpoint touched: {transport.log}")
 
 
+def case_edge_operation_id_from_location_header():
+    def transport(method, url, headers, data):
+        return 202, b"", {"Location": "https://api.addons.microsoftedge.microsoft.com/v1/products/p/submissions/operations/op-123"}
+    data, status, _body = store_api.request(transport, "POST", "https://example.invalid/submissions", {}, b"{}")
+    assert_true(status == 202, "202 not accepted")
+    edge = store_api.EdgeStore({"EDGE_API_KEY": "k", "EDGE_CLIENT_ID": "c", "EDGE_PRODUCT_ID": "p", "EDGE_CRX_ID": "x"},
+                               transport)
+    assert_true(edge._operation(data, _body) == "op-123",
+                f"operation id not read from Location header: {data}")
+
+
 def main():
     cases = [
         ("app-only zero network", case_app_only),
@@ -439,6 +450,7 @@ def main():
         ("workflow stores input safe default", case_workflow_stores_input),
         ("sanitized google error surfaced", case_sanitized_google_error),
         ("stores subset never touches amo", case_stores_subset_never_touches_amo),
+        ("edge operation id from location header", case_edge_operation_id_from_location_header),
     ]
     passed = 0
     for name, case in cases:

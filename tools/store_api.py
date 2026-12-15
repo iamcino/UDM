@@ -57,9 +57,9 @@ def urllib_transport(method, url, headers, data):
     request = urllib.request.Request(url, data=data, headers=dict(headers or {}), method=method)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            return response.status, response.read()
+            return response.status, response.read(), dict(response.headers.items())
     except urllib.error.HTTPError as exc:
-        return exc.code, exc.read()
+        return exc.code, exc.read(), dict(exc.headers.items()) if exc.headers else {}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise StoreRefused("transport", f"transport error: {type(exc).__name__}") from None
 
@@ -108,13 +108,20 @@ def sanitized_store_error(body):
 
 def request(transport, method, url, headers=None, data=None, upload=False):
     try:
-        status, body = transport(method, url, dict(headers or {}), data)
+        result = transport(method, url, dict(headers or {}), data)
+        status, body = result[0], result[1]
+        response_headers = result[2] if len(result) > 2 else {}
     except StoreRefused:
         raise
     except Exception as exc:
         raise StoreRefused("transport", f"transport error: {type(exc).__name__}") from None
     if 200 <= status < 300 or method == "POST" and status == 202:
-        return json_bytes(body), status, body
+        data = json_bytes(body)
+        location = next((v for k, v in (response_headers or {}).items()
+                         if k.lower() == "location"), None)
+        if location and isinstance(data, dict) and not data.get("location"):
+            data = dict(data, location=location)
+        return data, status, body
     detail = sanitized_store_error(body)
     suffix = f": {detail}" if detail else ""
     if status in (401, 403):
@@ -315,7 +322,7 @@ class EdgeStore:
     def auth_check(self):
         url = f"{self.base}/products/{self.product}/submissions/operations/00000000-0000-0000-0000-000000000000"
         try:
-            status, _body = self.transport("GET", url, self._headers(), None)
+            status = self.transport("GET", url, self._headers(), None)[0]
         except Exception as exc:
             raise StoreRefused("transport", f"transport error: {type(exc).__name__}") from None
         if status == 404:
