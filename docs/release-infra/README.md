@@ -67,6 +67,7 @@ Add-ons, and AMO:
 python tools/store-submit.py [-Base <ref>] [-Head <ref>] [-Files <a;b>]
                              [-Stores chrome,edge,amo] [-Submit]
                              [-PollMinutes 10] [-Out <dir>]
+                             [-PatchNotesPlan <plan.json>]
 ```
 
 Detection is shared with the notes lane through `tools/extension_change.py`.
@@ -84,7 +85,8 @@ Each store ends in exactly one status line:
 - `refused [<class>] <reason>`
 - `skipped - app-only release (0 submits)`
 
-Refusal classes are `auth`, `quota`, `review`, `package`, and `transport`.
+Refusal classes are `auth`, `quota`, `review`, `package`, `transport`, and
+`notes` (patch-notes plan missing or invalid; see docs/store/RUNBOOK.md).
 The same statuses are written to `<Out>/store-status.json`. The exit code is
 1 when any store refused, after all selected stores have been reported.
 Without `-Submit` no upload or publish endpoint is called.
