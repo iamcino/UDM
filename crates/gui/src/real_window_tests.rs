@@ -12,13 +12,15 @@ use crate::AppWindow;
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, LogicalPosition, LogicalSize};
 use std::{cell::RefCell, fmt::Write, path::PathBuf, rc::Rc, time::Duration};
-use windows_sys::Win32::Foundation::{HWND, RECT};
+use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO,
     BITMAPINFOHEADER, HDC,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, PW_RENDERFULLCONTENT};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetWindowRect, PW_RENDERFULLCONTENT,
+};
 
 #[link(name = "user32")]
 extern "system" {
@@ -68,6 +70,15 @@ fn shots() -> Vec<Shot> {
         }
     }
     out
+}
+
+/// Put the pointer where the shot wants it, or on empty table space.
+fn point(ui: &AppWindow, s: &Shot) {
+    let (x, y) = s.hover.unwrap_or((700.0, 700.0));
+    let x = if x < 0.0 { s.size.0 + x } else { x };
+    ui.window().dispatch_event(WindowEvent::PointerMoved {
+        position: LogicalPosition::new(x, y),
+    });
 }
 
 /// The window as DWM composes it, as RGB.
@@ -155,11 +166,7 @@ fn real_window_frames() {
             }
             if tries == 2 {
                 // One tick later, so the new size is laid out under the pointer.
-                let (x, y) = s.hover.unwrap_or((700.0, 700.0));
-                let x = if x < 0.0 { s.size.0 + x } else { x };
-                ui.window().dispatch_event(WindowEvent::PointerMoved {
-                    position: LogicalPosition::new(x, y),
-                });
+                point(&ui, s);
                 return;
             }
             let hwnd = crate::win32_theme::hwnd_of(ui.window());
@@ -206,16 +213,24 @@ fn real_window_frames() {
                 }
             }
             // Accent blue, English, full size comes first in each theme.
-            if s.hover.is_some() {
-                assert_ne!(rest, rgb, "{}: hover changed nothing", s.name);
-            } else if s.accent == 0 && s.language == 0 && s.size == (1280.0, 760.0) {
+            if s.hover.is_some() && rgb == rest {
+                // A real mouse event replaces the injected pointer. Say where
+                // the real one is and point again; `tries` bounds the loop.
+                let mut at = POINT { x: 0, y: 0 };
+                unsafe { GetCursorPos(&mut at) };
+                eprintln!("{}: no hover, OS cursor at {},{}", s.name, at.x, at.y);
+                point(&ui, s);
+                last = None;
+                return;
+            }
+            if s.accent == 0 && s.language == 0 && s.hover.is_none() && s.size.0 == 1280.0 {
                 rest = rgb.clone();
             }
             let file = format!("{}.png", s.name);
             image::save_buffer(out.join(&file), &rgb, w, h, image::ColorType::Rgb8).unwrap();
             writeln!(
                 log.borrow_mut(),
-                "{file} hwnd={hwnd:#x} px={w}x{h} scale={scale} accent_px={counts:?}"
+                "{file} hwnd={hwnd:#x} px={w}x{h} scale={scale} accent_px={counts:?} ticks={tries}"
             )
             .unwrap();
             index += 1;
