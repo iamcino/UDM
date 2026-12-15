@@ -347,9 +347,10 @@ fn brand_row_hover_and_press_repaint_and_click_stays_home() {
 #[ignore = "evidence generator: run explicitly with UDM_SIDEBAR_EVIDENCE_DIR set"]
 fn sidebar_brand_states_render_evidence() {
     let out = std::env::var_os("UDM_SIDEBAR_EVIDENCE_DIR").map(std::path::PathBuf::from);
+    // Ring samples: UdmState.accent-ring on the default blue accent.
     for (theme, dark, label_rgb, ring_rgb) in [
-        ("dark", true, (245, 245, 247), (255, 255, 255)),
-        ("light", false, (29, 29, 31), (0, 0, 0)),
+        ("dark", true, (245, 245, 247), (144, 187, 238)),
+        ("light", false, (29, 29, 31), (9, 105, 218)),
     ] {
         let (ui, window) = build_app_window(dark);
         let (bx, by) = find_brand_point(&ui);

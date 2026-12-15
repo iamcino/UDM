@@ -788,7 +788,12 @@ fn ux_focus_menus_open_and_run_from_the_keyboard() {
     let n = removed.clone();
     r.ui.on_strip_remove(move || n.set(n.get() + 1));
     r.ui.invoke_focus_root();
-    for step in 0..60 {
+    for step in 0..120 {
+        // Each round moves two stops, so shift by one halfway: every stop is
+        // the opening one at least once, whatever the number of stops.
+        if step == 60 {
+            r.key(Key::Tab.into());
+        }
         r.key(Key::Tab.into());
         // Open whatever this is, take the first item, run it.
         r.key(" ".into());
