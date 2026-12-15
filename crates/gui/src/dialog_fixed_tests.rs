@@ -4,6 +4,11 @@
 //! control must not run the full row, and the File name / Save to
 //! labels must stay readable (UX-CONTRAST-01, UX-TEXT-01).
 //!
+//! Download detail dialog fixed-size contract (owner report
+//! 2026-12-15 23:07 +07): the per-download DetailWindow (both the
+//! browser-association and manual creators) likewise must not resize
+//! or show a maximize button at its fixed 620x416 logical size.
+//!
 //! Expected values derive from the named layout blocks in the .slint
 //! sources and the pinned kit theme tokens, never from constants
 //! copied out of the code under test.
@@ -65,6 +70,56 @@ fn quickadd_sibling_dialog_is_fixed_size_no_maximize() {
 }
 
 #[test]
+fn download_detail_dialog_is_fixed_size_no_maximize() {
+    // Owner report 2026-12-15 23:07 +07: the download detail dialog
+    // still resizes and shows a maximize button. Fixed size is the
+    // existing default 620x416 logical px (content proven at that
+    // size in EN/VI by the section2 render legs); UX-TEXT-02 for the
+    // long filename (elide + full-value Tooltip, as URL/Save to).
+    let detail = include_str!("../ui/detail.slint");
+    assert_fixed_geometry("detail", detail);
+
+    let frame_at = detail
+        .find("in-out property <WindowFrame> frame:")
+        .expect("detail WindowFrame property");
+    let frame_block = &detail[frame_at..frame_at + 220];
+    assert!(
+        frame_block.contains("resizable: false"),
+        "detail frame must start non-resizable (pre-bind paint): {frame_block}"
+    );
+    assert!(
+        frame_block.contains("maximize: false"),
+        "detail frame must start without maximize (pre-bind paint): {frame_block}"
+    );
+
+    let chrome_at = detail
+        .find("ChromeOverlay {")
+        .expect("detail ChromeOverlay");
+    let chrome_block = &detail[chrome_at..(chrome_at + 400).min(detail.len())];
+    assert!(
+        chrome_block.contains("show-maximize: false;"),
+        "detail caption must not paint the maximize button: {chrome_block}"
+    );
+
+    // UX-TEXT-02: the elided body filename discloses its full value.
+    let title_at = detail
+        .find("font-size: 15px;")
+        .expect("detail filename text");
+    let text_at = detail[..title_at]
+        .rfind("Text {")
+        .expect("filename Text open");
+    let text_end = detail[title_at..]
+        .find("\n                }")
+        .map(|n| title_at + n)
+        .expect("filename Text close");
+    let filename_block = &detail[text_at..text_end];
+    assert!(
+        filename_block.contains("overflow: elide;") && filename_block.contains("Tooltip"),
+        "long filename must elide with a full-value Tooltip disclosure: {filename_block}"
+    );
+}
+
+#[test]
 fn fixed_dialogs_bind_the_fixed_frame_spec() {
     // Native layer: kit bind_frame ORs WS_OVERLAPPEDWINDOW (thick frame
     // + maximize box) into every caption window, so the fixed dialogs
@@ -98,22 +153,41 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
     for (name, source) in [
         ("integration_dialog", include_str!("integration_dialog.rs")),
         ("quick_add", include_str!("quick_add.rs")),
+        // Both DetailWindow creators (browser association + manual):
+        // the detail dialog has no resize/maximize at any entry point.
+        ("detail_window", include_str!("detail_window.rs")),
+        ("detail_manual", include_str!("detail_manual.rs")),
     ] {
         assert!(
             source.contains("wire_fixed_dialog_chrome_ops!"),
             "{name} must wire the fixed-dialog chrome ops"
         );
+        assert!(
+            !source.contains("wire_frameless_chrome_ops!"),
+            "{name} must not keep the resizable chrome ops"
+        );
     }
-    // Resizable siblings keep the resizable spec.
-    for (name, source) in [
-        ("detail_window", include_str!("detail_window.rs")),
-        ("batch", include_str!("batch.rs")),
-    ] {
+    // Resizable sibling keeps the resizable spec.
+    for (name, source) in [("batch", include_str!("batch.rs"))] {
         assert!(
             source.contains("wire_frameless_chrome_ops!"),
             "{name} stays resizable"
         );
     }
+    // Main window (which also hosts Settings as a view, not a separate
+    // window) keeps its resizable/maximizable spec.
+    let main_at = kit_frame
+        .find("pub fn main_window()")
+        .expect("FrameSpec::main_window must exist");
+    let main_block = &kit_frame[main_at..main_at + 300];
+    assert!(
+        main_block.contains("maximize: true") && main_block.contains("resizable: true"),
+        "main window spec must keep maximize/resize: {main_block}"
+    );
+    assert!(
+        include_str!("state.rs").contains("FrameSpec::main_window()"),
+        "main window must keep binding FrameSpec::main_window()"
+    );
 }
 
 fn category_combo_block(source: &str) -> &str {

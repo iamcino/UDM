@@ -388,8 +388,10 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     for needle in [
         "preferred-width: 620px",
         "preferred-height: 416px",
-        "min-width: 520px",
-        "min-height: 406px",
+        "min-width: 620px",
+        "min-height: 416px",
+        "max-width: 620px",
+        "max-height: 416px",
         "copy-icon: Icons.link",
         "copy-icon: Icons.documents",
         "callback copy-url;",

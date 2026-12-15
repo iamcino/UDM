@@ -112,7 +112,7 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
             close(&g, task_id, true);
         }
     });
-    crate::wire_frameless_chrome_ops!(created, g);
+    crate::wire_fixed_dialog_chrome_ops!(created, g);
     wire_transport(&created, g, task_id);
     let window = Rc::new(created);
     let cascade_index = {

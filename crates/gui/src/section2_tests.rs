@@ -592,7 +592,7 @@ fn handoff_geometry_labels() {
     install();
     for language in [0, 1] {
         for theme in [0, 1] {
-            for (width, height) in [(620, 416), (520, 406)] {
+            for (width, height) in [(620, 416)] {
                 let ui = build_detail(language, theme);
                 let window = crate::state::test_platform::latest_window();
                 // Subtract otherwise identical frames to locate the first
