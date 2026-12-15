@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -68,7 +69,34 @@ def json_bytes(body):
     return json.loads(body.decode("utf-8")) if body else {}
 
 
-def request(transport, method, url, headers=None, data=None, upload=False):
+def _safe_error_detail(body):
+    # Surface only allowlisted, code-shaped fields from a store error body.
+    # Free text is restricted to a short plain sentence so a server echo can
+    # never carry a credential or token into logs or store-status.json.
+    try:
+        data = json_bytes(body)
+    except Exception:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    parts = []
+    error = data.get("error")
+    if isinstance(error, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,63}", error):
+        parts.append(error)
+    elif isinstance(error, dict):
+        status_name = error.get("status")
+        if isinstance(status_name, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", status_name):
+            parts.append(status_name)
+        message = error.get("message")
+        if isinstance(message, str) and re.fullmatch(r"[A-Za-z0-9 ,.:;()'/-]{1,160}", message.strip()):
+            parts.append(message.strip())
+    description = data.get("error_description")
+    if isinstance(description, str) and re.fullmatch(r"[A-Za-z0-9 ,.:;()'/-]{1,160}", description.strip()):
+        parts.append(description.strip())
+    return ": " + " - ".join(parts) if parts else ""
+
+
+def request(transport, method, url, headers=None, data=None, upload=False, auth=False):
     try:
         status, body = transport(method, url, dict(headers or {}), data)
     except StoreRefused:
@@ -77,15 +105,16 @@ def request(transport, method, url, headers=None, data=None, upload=False):
         raise StoreRefused("transport", f"transport error: {type(exc).__name__}") from None
     if 200 <= status < 300 or method == "POST" and status == 202:
         return json_bytes(body), status, body
-    if status in (401, 403):
-        raise StoreRefused("auth", f"HTTP {status} from store")
+    detail = _safe_error_detail(body)
+    if status in (401, 403) or auth and status == 400:
+        raise StoreRefused("auth", f"HTTP {status} from store{detail}")
     if status == 429:
-        raise StoreRefused("quota", "HTTP 429 from store")
+        raise StoreRefused("quota", f"HTTP 429 from store{detail}")
     if upload and status in (400, 422):
-        raise StoreRefused("package", f"store rejected the package with HTTP {status}")
+        raise StoreRefused("package", f"store rejected the package with HTTP {status}{detail}")
     if status >= 500:
-        raise StoreRefused("transport", f"HTTP {status} from store")
-    raise StoreRefused("transport", f"HTTP {status} from store")
+        raise StoreRefused("transport", f"HTTP {status} from store{detail}")
+    raise StoreRefused("transport", f"HTTP {status} from store{detail}")
 
 
 def compare_versions(left, right):
@@ -206,7 +235,7 @@ class ChromeStore:
             "refresh_token": self.keys["CWS_REFRESH_TOKEN"],
             "grant_type": "refresh_token",
         }).encode("ascii")
-        data, _status, _body = request(self.transport, "POST", "https://oauth2.googleapis.com/token", {"Content-Type": "application/x-www-form-urlencoded"}, payload)
+        data, _status, _body = request(self.transport, "POST", "https://oauth2.googleapis.com/token", {"Content-Type": "application/x-www-form-urlencoded"}, payload, auth=True)
         self.token = data.get("access_token")
         if not self.token:
             raise StoreRefused("auth", "Chrome token response carried no access token")

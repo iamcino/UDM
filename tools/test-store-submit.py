@@ -47,6 +47,7 @@ class FakeTransport:
         self.amo_version = "0.0.1"
         self.chrome_pending = None
         self.chrome_auth_status = 200
+        self.chrome_auth_body = b"{}"
         self.edge_status = None
         self.edge_exception = False
         self.never_finish = set()
@@ -63,7 +64,7 @@ class FakeTransport:
             raise ConnectionError("planted transport failure")
         if url == "https://oauth2.googleapis.com/token":
             if self.chrome_auth_status != 200:
-                return self.chrome_auth_status, b"{}"
+                return self.chrome_auth_status, self.chrome_auth_body
             return 200, json.dumps({"access_token": "fake-token"}).encode()
         if "chromewebstore.googleapis.com" in url and url.endswith(":fetchStatus"):
             if self.chrome_stage == "initial":
@@ -289,6 +290,20 @@ def case_chrome_auth_failure():
         assert_true(len(lines) == 3, f"expected exactly three status lines: {lines}")
 
 
+def case_chrome_oauth_400_named():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = fixture_root(tmp)
+        transport = FakeTransport(ext_version(root))
+        transport.chrome_auth_status = 400
+        transport.chrome_auth_body = json.dumps({"error": "invalid_grant", "error_description": "Token has been expired or revoked."}).encode()
+        code, statuses, lines, out_dir = run_submit(root, transport)
+        assert_true(code == 1, "Chrome OAuth 400 did not exit 1")
+        assert_true(statuses["chrome"].startswith("refused [auth] HTTP 400"), f"OAuth 400 was not auth-refused: {statuses['chrome']}")
+        assert_true("invalid_grant" in statuses["chrome"], "OAuth error code was not surfaced")
+        text = "\n".join(lines) + (out_dir / "store-status.json").read_text(encoding="utf-8")
+        assert_true("SECRET_MARKER" not in text, "a secret marker leaked into output or JSON")
+
+
 def case_edge_quota_and_transport():
     with tempfile.TemporaryDirectory() as tmp:
         root = fixture_root(tmp)
@@ -391,6 +406,7 @@ def main():
         ("amo validation null no crash", case_amo_validation_null),
         ("amo version-create 400 refused", case_amo_version_create_rejected),
         ("chrome auth failure isolated", case_chrome_auth_failure),
+        ("chrome oauth 400 named", case_chrome_oauth_400_named),
         ("edge quota and transport", case_edge_quota_and_transport),
         ("submit happy path", case_submit_happy),
         ("submit bounded timeout", case_submit_timeout),
