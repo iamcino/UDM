@@ -1221,7 +1221,7 @@ fn pause_resume_ids(g: &Rc<Gui>, ids: &[u64], pause: bool) -> (usize, usize) {
 /// Arm the restore-repaint guard (see repaint_guard): the next few
 /// poll ticks owe the window full repaints.
 fn arm_repaint(g: &Rc<Gui>) {
-    *g.repaint_pulses.borrow_mut() = 3;
+    *g.repaint_pulses.borrow_mut() = crate::detail_window::RESTORE_PULSES;
 }
 
 /// Restore-repaint guard, run on every 150 ms poll tick. The winit
@@ -1233,9 +1233,10 @@ fn arm_repaint(g: &Rc<Gui>) {
 /// refreshed rows) appear - until a resize forces a full repaint.
 /// Detect the transitions that can invalidate the presented frame
 /// (un-minimise here; the tray show paths arm the counter directly)
-/// and flip the root background pulse for a few ticks: the window
-/// background spans the whole window, so each flip dirties the full
-/// window and the renderer repaints everything, healing the buffer.
+/// and flip the root background pulse for an even number of ticks: the
+/// window background spans the whole window, so each flip dirties the full
+/// window and the renderer repaints everything, healing the buffer, and
+/// the completed burst ends back on the rest brush.
 fn repaint_guard(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else {
         return;
@@ -1367,13 +1368,13 @@ fn tray_poll(g: &Rc<Gui>) {
                         snapshot_normal_rect(g, &ui);
                         let _ = ui.window().hide();
                     } else {
+                        resolve_auto_theme(&ui, &g.engine.settings());
                         apply_window_ops(
                             &ui,
                             &SHOW_FROM_TRAY_OPS,
                             *g.last_normal_rect.borrow(),
                         );
                         focus_native_window(ui.window());
-                        resolve_auto_theme(&ui, &g.engine.settings());
                     }
                 }
                 arm_repaint(g);
@@ -1449,6 +1450,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
             // FAIL 0/3 twice, rescue fired 6 s, zero movement).
             // No-op when already visible on-screen or HWND absent
             // (first show; ensure_main_chrome rescue covers it).
+            resolve_auto_theme(&ui, &g.engine.settings());
             crate::win32_theme::restore_window_to(
                 crate::win32_theme::hwnd_of(ui.window()),
                 *g.last_normal_rect.borrow(),
@@ -1460,7 +1462,6 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
             ensure_main_chrome(g);
             ui.window().set_minimized(next.minimized);
             focus_native_window(ui.window());
-            resolve_auto_theme(&ui, &g.engine.settings());
         }
     }
     arm_repaint(g);

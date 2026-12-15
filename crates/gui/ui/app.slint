@@ -256,8 +256,8 @@ export component AppWindow inherits Window {
     // rounds the corners, native HT hit-tests own caption/resize/Snap,
     // and there is no DWM shadow (O-1). The scene keeps its geometry
     // and opaque surface; the restore-repaint pulse (see
-    // state::repaint_guard) flips the content surface fill by an
-    // invisible 3% instead of the Window background.
+    // state::repaint_guard) swaps the content surface fill for a
+    // pixel-identical brush instead of the Window background.
     no-frame: true;
     background: Theme.window-bg;
     default-font-family: Theme.font;
@@ -634,7 +634,7 @@ export component AppWindow inherits Window {
         // Unit 4 (fix round): the inner surface carrying the repaint
         // pulse. Not clipped, no radius: DWM owns the main window's
         // corners, and the content geometry stays pinned.
-        background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
         width: 100%;
         height: 100%;
 

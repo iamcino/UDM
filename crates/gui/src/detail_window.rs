@@ -56,9 +56,12 @@ struct LiveWindow {
     pulse: RestorePulse,
 }
 
-/// Per-window restore-repaint state. The pulse bool is never reset per paint:
-/// three flips have odd parity, so successive completed bursts end on opposite
-/// values, exactly like the main window's guard.
+/// Even count: every burst ends on the rest brush.
+pub(crate) const RESTORE_PULSES: u8 = 4;
+const _: () = assert!(RESTORE_PULSES % 2 == 0);
+
+/// Per-window restore-repaint state. Bursts use an even flip count, so a
+/// completed burst always returns the pulse bool to the rest brush.
 #[derive(Default)]
 pub(crate) struct RestorePulse {
     was_minimized: bool,
@@ -71,7 +74,7 @@ impl RestorePulse {
     /// pulse bool should flip and a redraw requested on this tick.
     pub(crate) fn sample(&mut self, minimized: bool) -> Option<bool> {
         if self.was_minimized && !minimized {
-            self.pulses_remaining = 3;
+            self.pulses_remaining = RESTORE_PULSES;
         }
         self.was_minimized = minimized;
         if minimized {
@@ -619,8 +622,8 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
 
 /// Sample every live open window independently on the existing sync/paint poll,
 /// regardless of model changes or phase (including TaskGone). Pulses are never
-/// spent while minimized; a restore arms three and each visible poll flips the
-/// root background until the burst completes.
+/// spent while minimized; a restore arms an even burst and each visible poll
+/// flips the root background until the burst completes at rest.
 fn sample_repaint_pulses(g: &Gui) {
     let mut session = g.detail.borrow_mut();
     for live in &mut session.windows {
