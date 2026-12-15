@@ -2,42 +2,26 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
-## 0.7.0 (đang phát triển)
+## 0.7.0
 
-- Lượt tải cần đăng nhập nay tải được trong UDM: tiện ích trình
-  duyệt chuyển cookie, header và User-Agent của yêu cầu sang UDM
-  (bật sẵn, có công tắc để tắt). UDM giữ chúng trong bộ nhớ cho đến
-  khi bạn nhận lượt tải, sau đó niêm phong bằng Windows DPAPI theo
-  tài khoản của bạn cho đến khi tải xong. Xem
-  [PRIVACY](docs/PRIVACY.md).
-- Tiện ích nay hỏi UDM trước khi đụng vào lượt tải của trình duyệt.
-  Chỉ khi UDM nhận tệp thì bản tải của trình duyệt mới bị hủy; nếu
-  không, trình duyệt giữ nguyên lượt tải.
-- UDM chọn lượt tải cần nhận theo một bộ quy tắc bắt tải duy nhất
-  (loại tệp, kiểu MIME, dung lượng tối thiểu, trang loại trừ và
-  trang được nhận). Danh sách loại trừ lưu ở tiện ích cũ được gộp
-  vào một lần.
-- Kết nối cục bộ nhanh hơn: tiện ích nói chuyện với UDM qua
-  WebSocket trên 127.0.0.1 khi có thể, và quay về native host khi
-  không được.
-- Khi trình duyệt chuyển lượt tải mà UDM chưa chạy, native host có
-  thể mở UDM thu nhỏ xuống khay hệ thống.
-- Settings nay có các công tắc áp dụng ngay để bắt lượt tải trong
-  trình duyệt, gửi cookie/header đăng nhập, và cho phép trình duyệt khởi
-  động UDM. Trang Options của Chromium có thể xin quyền truy cập website
-  dùng cho context của request.
-- Công tắc mới "Hỏi trước khi bắt lượt tải" trong Settings điều khiển
-  hộp thoại xác nhận: bật (mặc định) thì mọi lượt bắt từ trình duyệt
-  đều hỏi trước; tắt thì lượt tải bắt đầu theo giá trị mặc định của
-  hộp thoại.
-- Lượt tải bằng form hoặc request POST nhỏ (tối đa 256 KiB) có thể được
-  replay một lần trong UDM mà không thăm dò hay tự động thử lại. Body POST
-  lớn hơn hoặc không giải mã được vẫn ở trong trình duyệt.
-- Tiện ích cũ và bản UDM cũ vẫn làm việc được với nhau theo luồng
-  của 0.6.
-- Lượt tải bằng form POST nay được chuyển sang UDM đúng method POST ngay
-  cả khi tiện ích phải khởi động UDM trước; nếu UDM không trả lời, trình
-  duyệt giữ nguyên lượt tải thay vì làm mất tệp.
+### Thay đổi
+
+- Theo mặc định, UDM vẫn hỏi trước khi nhận lượt tải từ trình duyệt. Tắt tùy chọn "Ask before capturing downloads" trong phần cài đặt để bắt đầu tải theo các giá trị mặc định của hộp thoại.
+- Các nút thao tác trong phần cài đặt có thêm biểu tượng và đường viền. Bạn có thể chọn biểu tượng tương ứng để mở trực tiếp Chrome Web Store, Microsoft Edge Add-ons, GitHub hoặc GitLab.
+- Danh sách tải xuống hiển thị tổng dung lượng các tệp đã chọn và số tệp chưa rõ dung lượng.
+- Bạn có thể chuyển các tệp đã tải xong vào Thùng rác của Windows ngay trong UDM.
+- Thanh tiêu đề trải rộng hết cửa sổ, phía trên trình đơn và thanh bên. Phiên bản và thông tin bản quyền nằm bên phải ở cuối cửa sổ.
+- Trình đọc màn hình có thể đọc tên các mục điều hướng, lệnh trong trình đơn, ô nhập liệu và danh sách thả xuống.
+- Cửa sổ bật lên vừa với nội dung và xếp các nút phía dưới trên một hàng. Hộp thoại nhận lượt tải hiển thị nút trả lượt tải về trình duyệt cùng đồng hồ đếm ngược ở cuối hộp thoại.
+- Thư viện lõi Usagi có thể phân tích manifest HLS và DASH để lập kế hoạch tải nội dung đa phương tiện không mã hóa.
+- UDM chuyển sang [giấy phép PolyForm Noncommercial 1.0.0](LICENSE) dành cho mục đích phi thương mại.
+
+### Sửa lỗi
+
+- Trên Chromium, tiện ích có thể bỏ sót các header cần thiết để tải tệp. Tiện ích nay yêu cầu quyền truy cập tất cả các trang web khi cài đặt thay vì dùng quyền tùy chọn.
+- Lượt tải không còn dừng giữa chừng khi máy chủ chỉ trả về một phần dải byte yêu cầu. UDM tiếp tục yêu cầu các byte còn lại.
+- Khi bạn mở lại UDM sau khi thu nhỏ hoặc ẩn xuống khay hệ thống, cửa sổ hiện lại trên màn hình và giữ nguyên kích thước.
+- Các nút sao chép trong hộp thoại nhận lượt tải từ trình duyệt không còn lấn sang vùng bên cạnh. Nhãn sau khi dịch hiển thị vừa vặn trong hộp thoại chi tiết lượt tải.
 
 ## 0.6.3
 
