@@ -2,3 +2,6 @@
 
 # Preserve pinned icon-source hashes across Windows checkouts.
 crates/gui/assets/glyphs/sources/*.svg -text
+
+# Source-contract tests parse .slint text; keep LF on Windows checkouts.
+*.slint text eol=lf
