@@ -144,7 +144,8 @@ export component ActionButton inherits Rectangle {
         }
         label-text := Text {
             visible: !root.icon-only || !root.icon.uses-asset;
-            width: self.preferred-width;
+            // Invisible children still take layout space and can push the icon out.
+            width: self.visible ? self.preferred-width : 0px;
             height: 100%;
             horizontal-alignment: center;
             vertical-alignment: center;
