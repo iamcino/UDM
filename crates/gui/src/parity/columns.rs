@@ -27,9 +27,10 @@ pub const CREATED: &str = "created";
 pub const DESTINATION: &str = "destination";
 pub const DESCRIPTION: &str = "description";
 
-/// Canonical column order. The first five are the shipped physical columns
-/// (Name, Size, Status, Speed, Added); `eta` and `destination` are available
-/// snapshot fields hidden by default; `description` is reserved/hidden.
+/// Canonical column order. Name, Size, Status and Added are the shipped
+/// physical columns; `rate` shows inside Status while bytes move, `eta` and
+/// `destination` are available snapshot fields hidden by default;
+/// `description` is reserved/hidden.
 const CANONICAL: &[&str] = &[
     NAME,
     SIZE,
@@ -44,7 +45,7 @@ const CANONICAL: &[&str] = &[
 /// Ids that have a physical column in the shipped table and may be toggled
 /// visible by the chooser. Hidden available fields stay out of the chooser
 /// until a physical column exists for them.
-const PHYSICAL: &[&str] = &[NAME, SIZE, STATE, RATE, CREATED];
+const PHYSICAL: &[&str] = &[NAME, SIZE, STATE, CREATED];
 
 /// Nominal informational widths (logical px) for the default layout. These
 /// are never applied while `fixed == false`; the GUI keeps its responsive,
@@ -60,7 +61,7 @@ pub fn is_physical(id: &str) -> bool {
     PHYSICAL.contains(&id)
 }
 
-/// The shipped default layout: the five physical columns visible in table
+/// The shipped default layout: the physical columns visible in table
 /// order, the available/reserved fields hidden, every width dynamic
 /// (`fixed == false`) and no sort (engine admission order). A fresh or
 /// upgraded store loads `None` and the GUI uses this, rendering byte-identical
@@ -84,7 +85,9 @@ pub fn default_layout() -> UiPreferences {
 /// persisted order, visibility, widths or sort. Unknown ids (from a newer
 /// build) are kept verbatim in place; known ids missing from an older layout
 /// are appended hidden and dynamic so they never silently appear. The result
-/// is what the GUI applies and re-saves.
+/// is what the GUI applies and re-saves. A sort on a known column that no
+/// longer has a header (Speed) is dropped: the user would see a reordered
+/// list with no mark on it and no way to turn it off.
 pub fn reconcile(loaded: UiPreferences) -> UiPreferences {
     let mut columns = loaded.columns;
     for id in CANONICAL {
@@ -99,7 +102,9 @@ pub fn reconcile(loaded: UiPreferences) -> UiPreferences {
     }
     UiPreferences {
         columns,
-        sort: loaded.sort,
+        sort: loaded
+            .sort
+            .filter(|s| !is_known(&s.column) || is_physical(&s.column)),
     }
 }
 
@@ -289,14 +294,14 @@ mod tests {
             .filter(|c| c.visible)
             .map(|c| c.id.as_str())
             .collect();
-        assert_eq!(visible, vec![NAME, SIZE, STATE, RATE, CREATED]);
+        assert_eq!(visible, vec![NAME, SIZE, STATE, CREATED]);
         assert!(d.columns.iter().all(|c| !c.fixed));
         assert!(d
             .columns
             .iter()
             .all(|c| c.width > 0.0 && c.width.is_finite()));
         // The reserved/available hidden fields are present but not visible.
-        for hidden in [ETA, DESTINATION, DESCRIPTION] {
+        for hidden in [ETA, RATE, DESTINATION, DESCRIPTION] {
             let c = d.columns.iter().find(|c| c.id == hidden).unwrap();
             assert!(!c.visible);
         }
@@ -370,6 +375,21 @@ mod tests {
             vec![2, 1, 3, 4],
             "desc: known reversed, unknowns still last by id"
         );
+    }
+
+    #[test]
+    fn reconcile_drops_a_sort_whose_header_is_gone() {
+        let with_sort = |column: &str| {
+            let mut prefs = default_layout();
+            prefs.sort = Some(SortLayout {
+                column: column.into(),
+                descending: true,
+            });
+            reconcile(prefs).sort.map(|s| s.column)
+        };
+        assert_eq!(with_sort(RATE), None);
+        assert_eq!(with_sort(SIZE).as_deref(), Some(SIZE));
+        assert_eq!(with_sort("from-a-newer-build").as_deref(), Some("from-a-newer-build"));
     }
 
     #[test]

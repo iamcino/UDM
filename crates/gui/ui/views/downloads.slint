@@ -1,20 +1,47 @@
 import { Icons, Icon, IconData } from "@cino-ui";
 import { I18n } from "../i18n.slint";
-// Downloads table, Apple-HIG style: quiet uppercase header, divider-less
-// rounded rows, depth from hover wash only, actions revealed on hover.
-// Double-clicking a finished row opens the file; right-clicking brings up context menu.
+// Downloads view: a two-row control card over the task table. Header and rows
+// read one Columns struct and one alignment table, so they cannot drift.
+// Double-clicking a finished row opens the file; right-clicking brings up the
+// labelled menu that also holds the list-only removal.
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { TaskRow } from "../model.slint";
-import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView } from "../widgets.slint";
+import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, LocalIcons, CheckMark } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
-// Recessed single-line text field used by the unified toolbar.
+// Where each column starts and how wide it is. Computed once in
+// DownloadsView, consumed by the header and by every row.
+struct Columns {
+    name-x: length,
+    name-w: length,
+    size-x: length,
+    size-w: length,
+    status-x: length,
+    status-w: length,
+    added-x: length,
+    added-w: length,
+    actions-x: length,
+    actions-w: length,
+    // Narrow windows fold these into the line under the file name.
+    size-folded: bool,
+    added-folded: bool,
+}
+
+// One alignment per column, for the header label and the cells alike.
+global ColumnAlign {
+    out property <TextHorizontalAlignment> name: left;
+    out property <TextHorizontalAlignment> size: right;
+    out property <TextHorizontalAlignment> status: left;
+    out property <TextHorizontalAlignment> added: left;
+    out property <TextHorizontalAlignment> actions: right;
+}
+
+// Recessed single-line text field used by the control card.
 component ToolbarField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
-    in property <length> field-width: 240px;
     callback submit;
     // A1 Ctrl-F target. Elements inside an `if` cannot be named from outside,
     // so the focus request travels in as a token: `changed` fires only on a
@@ -22,17 +49,14 @@ component ToolbarField inherits Rectangle {
     // focus on its own.
     in property <int> focus-token: 0;
     changed focus-token => { input.focus(); }
-    in property <bool> compact: false;
-    height: root.compact ? UdmState.compact-height : UdmState.control-height;
-    width: root.field-width;
     background: UdmState.input-bg;
-    border-radius: Theme.r-control;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    border-radius: UdmState.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? UdmState.accent-ring : UdmState.field-border;
     clip: true;
     input := TextInput {
-        x: 10px;
-        width: parent.width - 20px;
+        x: 12px;
+        width: parent.width - 24px;
         height: parent.height;
         vertical-alignment: center;
         text <=> root.text;
@@ -45,211 +69,84 @@ component ToolbarField inherits Rectangle {
     // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
     Text {
         visible: root.text == "" && !input.has-focus;
-        x: 10px;
-        width: parent.width - 20px;
+        x: 12px;
+        width: parent.width - 24px;
         height: parent.height;
         vertical-alignment: center;
         text: root.placeholder;
-        color: UdmState.text-faint;
+        color: Theme.label2;
         font-size: 12px;
         overflow: elide;
     }
 }
 
-// Icon-only toolbar action. Disabled glyphs use Icon.enabled (opacity),
-// not a second path. The row is a button: tab focus, Enter/Space, and a
-// translated accessible label plus a hover tip.
-component StripButton inherits FocusScope {
-    in property <IconData> icon;
-    in property <string> tip;
-    in property <bool> is-enabled: false;
-    callback clicked();
-    width: 32px;
-    height: UdmState.control-height;
-    accessible-role: button;
-    accessible-label: root.tip;
-    accessible-enabled: root.is-enabled;
-    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
-    key-pressed(event) => {
-        if (root.is-enabled && (event.text == " " || event.text == "\n")) {
-            root.clicked();
-            accept
-        } else {
-            reject
-        }
-    }
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: Theme.r-control;
-        border-width: root.has-focus ? 1px : 0px;
-        border-color: Theme.accent;
-        background: touch.has-hover && root.is-enabled ? Theme.group-alt : transparent;
-        animate background { duration: 120ms; easing: ease-out; }
-        Icon {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: 18px;
-            height: 18px;
-            icon: root.icon;
-            color: Theme.label;
-            enabled: root.is-enabled;
-        }
-        touch := TouchArea {
-            enabled: root.is-enabled;
-            mouse-cursor: pointer;
-            clicked => { root.clicked(); }
-        }
-        if touch.has-hover || root.has-focus: Rectangle {
-            y: parent.height + 2px;
-            height: 18px;
-            width: tip-text.preferred-width + 8px;
-            background: Theme.group;
-            border-radius: 4px;
-            border-width: 1px;
-            border-color: Theme.separator;
-            tip-text := Text {
-                x: 4px;
-                height: 100%;
-                text: root.tip;
-                font-size: 11px;
-                color: Theme.label;
-                vertical-alignment: center;
-            }
-        }
-    }
-}
-
-// Primary or quiet button with a colored icon and a translated label.
-component LabeledIconButton inherits FocusScope {
+// Labelled toolbar button. `primary` is the accent fill with accent-fg ink
+// only; a colored glyph never sits on the accent.
+component LabeledIconButton inherits Rectangle {
     in property <string> label;
     in property <IconData> icon;
     in property <bool> primary: false;
     callback clicked();
-    height: UdmState.control-height;
-    width: label-text.preferred-width + 40px;
+    width: label-text.preferred-width + 16px + 6px + (root.primary ? 36px : 24px);
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
-    key-pressed(event) => {
-        if (event.text == " " || event.text == "\n") {
-            root.clicked();
-            accept
-        } else {
-            reject
-        }
-    }
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: Theme.r-control;
-        background: root.primary ? Theme.accent : touch.has-hover ? Theme.group-alt : transparent;
-        border-width: root.has-focus && !root.primary ? 1px : 0px;
-        border-color: Theme.accent;
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 10px;
-            spacing: 6px;
+    border-radius: UdmState.radius-control;
+    background: root.primary
+        ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
+        : touch.pressed ? UdmState.hue-purple.with-alpha(0.42)
+        : touch.has-hover ? UdmState.hue-purple.with-alpha(0.30)
+        : UdmState.hue-purple.with-alpha(0.10);
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: root.primary ? UdmState.accent-fg : UdmState.accent-ring;
+    animate background { duration: 120ms; easing: ease-out; }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: center;
+        VerticalLayout {
+            width: 16px;
             alignment: center;
-            VerticalLayout {
+            Icon {
                 width: 16px;
-                alignment: center;
-                Icon {
-                    width: 16px;
-                    height: 16px;
-                    icon: root.icon;
-                    color: Theme.label;
-                }
-            }
-            label-text := Text {
-                text: root.label;
-                color: root.primary ? #ffffff : Theme.label;
-                font-size: 12px;
-                font-weight: root.primary ? 600 : 400;
-                vertical-alignment: center;
+                height: 16px;
+                stroke-width: 2.2px;
+                icon: root.icon;
+                color: root.primary ? UdmState.accent-fg : Theme.label;
             }
         }
-        touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.clicked(); }
-        }
-    }
-}
-
-// Filter-band utilities: the selection count, the armed bulk-remove
-// confirmation, and Clear finished. Measured width, never stretched.
-component UtilityCluster inherits Rectangle {
-    in property <bool> armed;
-    in property <int> count;
-    in property <string> summary;
-    callback confirmed();
-    callback cancel-armed();
-    callback clear();
-    height: 28px;
-    horizontal-stretch: 0;
-    width: inner.preferred-width;
-    inner := HorizontalLayout {
-        spacing: 8px;
-        if root.count > 0: Text {
+        label-text := Text {
+            text: root.label;
+            color: root.primary ? UdmState.accent-fg : Theme.label;
+            font-size: root.primary ? 13px : 12px;
+            font-weight: root.primary ? 600 : 400;
             vertical-alignment: center;
-            text: root.summary;
-            color: UdmState.accent-hi;
-            font-size: 12px;
-            font-weight: 600;
         }
-        if root.armed: Rectangle {
-            height: 28px;
-            width: confirm-row.preferred-width + 12px;
-            border-radius: Theme.r-control;
-            border-width: 1px;
-            border-color: UdmState.err;
-            background: UdmState.err.with-alpha(0.14);
-            confirm-row := HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 8px;
-                alignment: center;
-                Icon { width: 15px; height: 15px; icon: Icons.trash; color: UdmState.err; }
-                Text {
-                    text: I18n.tr("Confirm remove") + " " + root.count + "?";
-                    color: UdmState.err;
-                    font-size: 12px;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                ActionButton {
-                    compact: true;
-                    label: I18n.tr("Confirm");
-                    primary: true;
-                    clicked => { root.confirmed(); }
-                }
-                ActionButton {
-                    compact: true;
-                    label: I18n.tr("Cancel");
-                    clicked => { root.cancel-armed(); }
-                }
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
             }
+            return reject;
         }
-        if !root.armed: LabeledIconButton {
-            icon: Icons.clear;
-            label: I18n.tr("Clear finished");
-            clicked => { root.clear(); }
-        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
     }
 }
 
-
-
-// Header dividers own the column width shared by every virtualized row.
+// Header cell. The divider at its right edge owns the column width shared by
+// every virtualized row.
 // A3: the body is a sort affordance (left-click cycles asc/desc/none) and a
-// column-chooser entry (right-click). The sort indicator only exists while a
-// sort is active, so the unsorted default renders exactly as before. Resize
+// column-chooser entry (right-click). The sort mark only exists while a sort
+// is active and sits beside the label on its free side, never over it. Resize
 // and auto-fit report the settled width through `resized` so the GUI can
 // persist it as a fixed width; the displayed width stays a one-way binding
 // to the view's effective (override-or-dynamic) width.
 component ColumnHeader inherits Rectangle {
     in property <string> label;
-    in property <string> column-id;
     in property <length> column-width;
     in property <length> minimum: 64px;
     in property <TextHorizontalAlignment> text-align: left;
@@ -260,24 +157,28 @@ component ColumnHeader inherits Rectangle {
     callback header-context();
     width: root.column-width;
     height: 34px;
+    visible: root.column-width > 0px;
     background: handle.has-hover || handle.pressed || body.has-hover ? Theme.group-alt : Theme.group;
     animate background { duration: 120ms; easing: ease-out; }
     clip: true;
-    Text {
-        x: 8px; width: parent.width - 16px; height: 100%;
-        text: root.label; color: Theme.label; font-size: 11px;
+    label-text := Text {
+        x: UdmState.cell-inset; width: parent.width - 2 * UdmState.cell-inset; height: 100%;
+        text: root.label; color: Theme.label2; font-size: 11px;
         font-weight: 600; vertical-alignment: center; overflow: elide;
         horizontal-alignment: root.text-align;
     }
     if root.sort-dir != 0: Text {
-        x: parent.width - 20px; width: 12px; height: 100%;
+        x: root.text-align == TextHorizontalAlignment.right
+            ? max(0px, parent.width - UdmState.cell-inset - label-text.preferred-width - 14px)
+            : min(parent.width - 14px, UdmState.cell-inset + label-text.preferred-width + 4px);
+        width: 10px; height: 100%;
         text: root.sort-dir == 1 ? "▲" : "▼";
-        color: Theme.accent; font-size: 8px;
+        color: UdmState.accent-hi; font-size: 8px;
         vertical-alignment: center; horizontal-alignment: center;
     }
     Rectangle {
         x: parent.width - 1px; width: 1px; height: 100%;
-        background: handle.has-hover || handle.pressed ? Theme.accent : body.has-hover ? UdmState.border-strong : transparent;
+        background: handle.has-hover || handle.pressed ? UdmState.accent-ring : body.has-hover ? UdmState.border-strong : transparent;
     }
     body := TouchArea {
         x: 0px; width: parent.width - 7px; height: 100%;
@@ -304,8 +205,42 @@ component ColumnHeader inherits Rectangle {
     }
 }
 
+// Completed / Failed / Canceled / Needs recovery: the whole word in a tinted
+// capsule. Grows with the word and stops at the cell.
+component StatusPill inherits Rectangle {
+    in property <string> text;
+    in property <color> hue;
+    in property <length> available;
+    height: 24px;
+    width: min(root.available, word.preferred-width + 28px);
+    border-radius: 12px;
+    background: root.hue.with-alpha(0.14);
+    Rectangle {
+        x: 9px;
+        y: (parent.height - self.height) / 2;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.hue;
+    }
+    word := Text {
+        x: 20px;
+        width: parent.width - 28px;
+        height: 100%;
+        text: root.text;
+        color: root.hue;
+        font-size: 11px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
 component RowCard inherits Rectangle {
     in property <TaskRow> data;
+    in property <Columns> cols;
+    in property <length> row-width;
+    in property <bool> compact: false;
     callback pause(float);
     callback resume(float);
     callback cancel(float);
@@ -323,28 +258,38 @@ component RowCard inherits Rectangle {
     // a row stays "hot" while the pointer is on it OR on one of its buttons
     out property <bool> row-hot: hover.has-hover || pause-b.hovered || resume-b.hovered
         || retry-b.hovered || open-b.hovered || folder-b.hovered || cancel-b.hovered
-        || delete-b.hovered || remove-b.hovered || dismiss-b.hovered || check-touch.has-hover;
+        || delete-b.hovered || more-b.hovered || dismiss-b.hovered || check-touch.has-hover;
 
-    in property <length> row-width;
-    in property <length> name-width;
-    in property <length> size-width;
-    in property <length> status-width;
-    in property <length> speed-width;
-    in property <length> added-width;
-    in property <length> actions-width;
-    in property <length> slot-a-width;
-    in property <length> slot-b-width;
-    in property <length> slot-x-width;
+    property <bool> moving: root.data.state == "downloading" || root.data.state == "probing"
+        || root.data.state == "verifying";
+    property <bool> settled: root.data.state == "completed" || root.data.state == "failed"
+        || root.data.state == "canceled" || root.data.state == "recovery-required";
+    property <color> state-hue: root.data.state == "completed" ? UdmState.hue-green
+        : root.data.state == "failed" ? UdmState.hue-red
+        : root.data.state == "paused" || root.data.state == "recovery-required" ? UdmState.hue-amber
+        : Theme.label2;
 
-    property <length> name-x: 64px;
-    property <length> size-x: root.name-x + root.name-width;
-    property <length> status-x: root.size-x + root.size-width;
-    property <length> speed-x: root.status-x + root.status-width;
-    property <length> added-x: root.speed-x + root.speed-width;
-    property <length> actions-x: root.added-x + root.added-width;
+    // File-type hue, by the extension badge the Rust side derives.
+    pure function tile-hue(kind: string) -> color {
+        if (kind == "EXE" || kind == "PKG") { return UdmState.hue-purple; }
+        if (kind == "ZIP") { return UdmState.hue-amber; }
+        if (kind == "VID" || kind == "PDF") { return UdmState.hue-red; }
+        if (kind == "AUD" || kind == "IMG") { return UdmState.hue-cyan; }
+        if (kind == "XLS") { return UdmState.hue-green; }
+        return UdmState.hue-blue;
+    }
+    pure function join(a: string, b: string) -> string {
+        return a == "" ? b : b == "" ? a : a + " · " + b;
+    }
+    // Everything the row says under the name, folded columns first.
+    property <string> meta: root.join(root.join(root.join(
+        root.cols.size-folded ? root.data.total-text : "",
+        root.cols.added-folded ? root.data.created-text : ""),
+        root.join(root.moving ? root.data.segments-text : "",
+            root.data.state == "downloading" ? root.data.eta-text : root.data.speed-text)),
+        root.data.hash-text);
 
     width: root.row-width;
-    in property <bool> compact: false;
     height: root.compact ? UdmState.row-height-compact : UdmState.row-height;
     background: transparent;
     Rectangle {
@@ -352,10 +297,12 @@ component RowCard inherits Rectangle {
         border-radius: UdmState.radius-row;
         background: root.data.selected ? UdmState.row-selected : transparent;
         border-width: root.data.selected ? 1px : 0px;
-        border-color: UdmState.glow-edge;
+        border-color: UdmState.accent-border;
+        // Quieter than any button's hover fill, so a hovered action still
+        // stands out on a hovered row.
         Rectangle {
             width: 100%; height: 100%; border-radius: UdmState.radius-row;
-            background: Theme.sidebar-sel;
+            background: Theme.label.with-alpha(0.05);
             opacity: root.row-hot ? 1 : 0;
             animate opacity { duration: 120ms; easing: ease-out; }
         }
@@ -368,12 +315,12 @@ component RowCard inherits Rectangle {
     menu := PopupWindow {
         x: root.menu-x;
         y: root.menu-y;
-        width: 170px;
+        width: 190px;
         Rectangle {
             background: Theme.group;
             border-width: 1px;
-            border-color: Theme.separator;
-            border-radius: Theme.r-control;
+            border-color: UdmState.border-strong;
+            border-radius: UdmState.radius-control;
             drop-shadow-blur: 10px;
             drop-shadow-color: Theme.shadow;
             clip: true;
@@ -382,63 +329,49 @@ component RowCard inherits Rectangle {
                 spacing: 2px;
                 if root.data.can-open-file: ContextMenuItem {
                     label: I18n.tr("Open File");
-                    clicked => {
-                        root.open-file(root.data.id);
-                    }
+                    clicked => { root.open-file(root.data.id); }
                 }
                 if root.data.can-open-folder: ContextMenuItem {
                     label: I18n.tr("Open Folder");
-                    clicked => {
-                        root.open-folder(root.data.id);
-                    }
+                    clicked => { root.open-folder(root.data.id); }
                 }
                 if root.data.can-pause: ContextMenuItem {
                     label: I18n.tr("Pause");
-                    clicked => {
-                        root.pause(root.data.id);
-                    }
+                    clicked => { root.pause(root.data.id); }
                 }
                 if root.data.can-resume: ContextMenuItem {
                     label: I18n.tr("Resume");
-                    clicked => {
-                        root.resume(root.data.id);
-                    }
+                    clicked => { root.resume(root.data.id); }
                 }
                 if root.data.can-retry: ContextMenuItem {
                     label: I18n.tr("Retry");
-                    clicked => {
-                        root.retry(root.data.id);
-                    }
+                    clicked => { root.retry(root.data.id); }
                 }
                 if !root.data.can-dismiss: ContextMenuItem {
                     label: I18n.tr("Copy URL");
-                    clicked => {
-                        root.copy-url(root.data.id);
-                    }
+                    clicked => { root.copy-url(root.data.id); }
                 }
-                if !root.data.can-dismiss: Rectangle { height: 1px; background: Theme.separator; }
-                if !root.data.can-dismiss: ContextMenuItem {
+                if root.data.can-remove: Rectangle { height: 1px; background: Theme.separator; }
+                if root.data.can-remove: ContextMenuItem {
                     label: I18n.tr("Remove from List");
-                    is-danger: true;
-                    clicked => {
-                        root.remove(root.data.id);
-                    }
+                    clicked => { root.remove(root.data.id); }
                 }
                 if root.data.can-dismiss: ContextMenuItem {
                     label: I18n.tr("Dismiss");
-                    clicked => {
-                        root.dismiss(root.data.key);
-                    }
+                    clicked => { root.dismiss(root.data.key); }
                 }
-                if (root.data.can-open-file) : ContextMenuItem {
-                    label: I18n.tr("Delete File");
+                if root.data.can-open-file: ContextMenuItem {
+                    label: I18n.tr("Move to Recycle Bin");
                     is-danger: true;
-                    clicked => {
-                        root.delete-file(root.data.id);
-                    }
+                    clicked => { root.delete-file(root.data.id); }
                 }
             }
         }
+    }
+    function open-menu(x: length, y: length) {
+        root.menu-x = max(0px, min(x, root.width - 198px));
+        root.menu-y = min(y, root.height - 10px);
+        menu.show();
     }
 
     hover := TouchArea {
@@ -448,9 +381,7 @@ component RowCard inherits Rectangle {
                 root.row-clicked(root.data.key, event.modifiers.control, event.modifiers.shift);
             }
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                root.menu-x = min(hover.mouse-x, root.width - 180px);
-                root.menu-y = min(hover.mouse-y, root.height - 10px);
-                menu.show();
+                root.open-menu(hover.mouse-x, hover.mouse-y);
             }
         }
         double-clicked => {
@@ -458,46 +389,38 @@ component RowCard inherits Rectangle {
         }
     }
 
-    // selection checkbox - hand-rolled, same quiet style as the rest.
-    // Notices are not tasks, so the checkbox stays hidden.
-    Rectangle {
-        x: 8px;
+    // Selection checkbox. Notices are not tasks, so theirs stays hidden. The
+    // whole lead band is the target, not just the 16px box.
+    CheckMark {
+        x: 12px;
         y: (parent.height - self.height) / 2;
-        width: 18px;
-        height: 18px;
         visible: !root.data.can-dismiss;
-        border-radius: 4px;
-        border-width: 1px;
-        border-color: root.data.selected ? Theme.accent : UdmState.border-strong;
-        background: root.data.selected ? Theme.accent : transparent;
-        Text {
-            width: 100%;
-            height: 100%;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            text: root.data.selected ? "✓" : "";
-            color: white;
-            font-size: 11px;
-            font-weight: 700;
-        }
-        check-touch := TouchArea {
-            enabled: !root.data.can-dismiss;
-            mouse-cursor: pointer;
-            clicked => {
-                root.request-focus();
-                root.toggle-selection(root.data.key);
-            }
+        checked: root.data.selected;
+        accessible-role: checkbox;
+        accessible-label: root.data.name;
+        accessible-checked: root.data.selected;
+        accessible-action-default => { root.toggle-selection(root.data.key); }
+    }
+    check-touch := TouchArea {
+        x: 0px;
+        width: 40px;
+        height: 100%;
+        enabled: !root.data.can-dismiss;
+        mouse-cursor: pointer;
+        clicked => {
+            root.request-focus();
+            root.toggle-selection(root.data.key);
         }
     }
 
-    // category tile - crisp uppercase extension badge
+    // File-type tile.
     Rectangle {
-        x: 30px;
+        x: 40px;
         y: (parent.height - self.height) / 2;
-        width: 30px;
-        height: 32px;
-        border-radius: 6px;
-        background: Theme.sidebar-sel;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: root.tile-hue(root.data.glyph).with-alpha(0.15);
         Text {
             width: 100%;
             height: 100%;
@@ -506,63 +429,77 @@ component RowCard inherits Rectangle {
             text: root.data.glyph;
             font-size: 10px;
             font-weight: 700;
-            color: UdmState.accent-hi;
+            color: root.tile-hue(root.data.glyph);
         }
     }
 
-    // name + meta line (strictly contained & clipped)
+    // NAME
     Rectangle {
-        x: root.name-x + 8px;
-        y: 0px;
-        width: max(0px, root.name-width - 16px);
+        x: root.cols.name-x + UdmState.cell-inset;
+        width: max(0px, root.cols.name-w - 2 * UdmState.cell-inset);
         height: 100%;
+        visible: root.cols.name-w > 0px;
         clip: true;
         VerticalLayout {
             width: 100%;
             height: 100%;
-            spacing: 3px;
+            spacing: 4px;
             alignment: center;
-            Text {
-                width: 100%;
-                text: root.data.name;
-                color: Theme.label;
-                font-size: 13px;
-                font-weight: 500;
-                overflow: elide;
+            Rectangle {
+                height: name-text.preferred-height;
+                name-text := Text {
+                    width: 100%;
+                    text: root.data.name;
+                    color: Theme.label;
+                    font-size: 14px;
+                    font-weight: 500;
+                    horizontal-alignment: ColumnAlign.name;
+                    overflow: elide;
+                }
+                if name-text.preferred-width > self.width: Tooltip { text: @markdown("\{root.data.name}"); }
             }
             HorizontalLayout {
                 width: 100%;
+                height: 18px;
                 spacing: 8px;
-                if root.data.transport != "?": Pill {
-                    text: root.data.transport-label;
-                    fg: root.data.transport == "H3" ? UdmState.ok : Theme.label2;
+                if root.data.transport-label != "" && root.data.transport != "?": Rectangle {
+                    width: protocol.preferred-width + 12px;
+                    border-radius: UdmState.radius-badge;
+                    background: Theme.sidebar-sel;
+                    protocol := Text {
+                        width: 100%;
+                        height: 100%;
+                        text: root.data.transport-label;
+                        color: Theme.label2;
+                        font-size: 10px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
-                if root.data.state == "downloading"
-                    || root.data.state == "probing"
-                    || root.data.state == "verifying": Text {
-                    text: root.data.segments-text;
-                font-family: UdmState.numeric-family;
-                    color: UdmState.text-faint;
-                    font-size: 10px;
-                    vertical-alignment: center;
-                }
-                if root.data.error-text == "": Text {
+                if root.data.error-text == "": Rectangle {
                     horizontal-stretch: 1;
-                    text: root.data.hash-text;
-                    color: UdmState.text-faint;
-                    font-size: 10px;
-                    vertical-alignment: center;
-                    overflow: elide;
+                    meta-text := Text {
+                        width: 100%;
+                        height: 100%;
+                        text: root.meta;
+                        font-family: UdmState.numeric-family;
+                        color: Theme.label2;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if meta-text.preferred-width > self.width: Tooltip { text: @markdown("\{root.meta}"); }
                 }
                 if root.data.error-text != "": Rectangle {
                     horizontal-stretch: 1;
-                    height: err-text.preferred-height;
                     Tooltip { text: @markdown("\{root.data.error-text}"); }
                     err-text := Text {
                         width: 100%;
+                        height: 100%;
                         text: root.data.error-text;
                         color: UdmState.err;
-                        font-size: 10px;
+                        font-size: 11px;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -571,257 +508,219 @@ component RowCard inherits Rectangle {
         }
     }
 
-    // size (strictly contained & clipped, right aligned)
+    // SIZE
     Rectangle {
-        x: root.size-x + 8px;
-        y: 0px;
-        width: max(0px, root.size-width - 16px);
+        x: root.cols.size-x + UdmState.cell-inset;
+        width: max(0px, root.cols.size-w - 2 * UdmState.cell-inset);
         height: 100%;
+        visible: root.cols.size-w > 0px;
         clip: true;
         VerticalLayout {
             width: 100%;
             height: 100%;
             alignment: center;
+            spacing: 2px;
             Text {
                 width: 100%;
-                horizontal-alignment: right;
+                horizontal-alignment: ColumnAlign.size;
                 text: root.data.total-text;
                 font-family: UdmState.numeric-family;
                 color: Theme.label;
                 font-size: 12px;
                 overflow: elide;
             }
-            if root.data.state != "completed": Text {
+            if root.data.state != "completed" && root.data.received-text != "": Text {
                 width: 100%;
-                horizontal-alignment: right;
+                horizontal-alignment: ColumnAlign.size;
                 text: root.data.received-text;
                 font-family: UdmState.numeric-family;
-                color: UdmState.text-faint;
-                font-size: 10px;
+                color: Theme.label2;
+                font-size: 11px;
                 overflow: elide;
             }
         }
     }
 
-    // status + linear progress (strictly contained & clipped)
-    Rectangle {
-        x: root.status-x + 8px;
-        y: 0px;
-        width: max(0px, root.status-width - 16px);
+    // STATUS: a capsule once the task has settled; percent, speed and the
+    // bar while bytes move; a plain word (with the bar if it has one) between.
+    status-cell := Rectangle {
+        x: root.cols.status-x + UdmState.cell-inset;
+        width: max(0px, root.cols.status-w - 2 * UdmState.cell-inset);
         height: 100%;
+        visible: root.cols.status-w > 0px;
         clip: true;
-        VerticalLayout {
+        accessible-role: text;
+        accessible-label: I18n.tr(root.data.state-label);
+        if root.settled: StatusPill {
+            x: 0px;
+            y: (parent.height - self.height) / 2;
+            available: parent.width;
+            text: I18n.tr(root.data.state-label);
+            hue: root.state-hue;
+        }
+        if !root.settled: VerticalLayout {
             width: 100%;
             height: 100%;
             alignment: center;
-            spacing: 5px;
+            spacing: 6px;
             HorizontalLayout {
                 width: 100%;
                 spacing: 6px;
-                Text {
+                if root.data.state == "downloading" && root.data.percent >= 0: Text {
+                    text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
+                    font-family: UdmState.numeric-family;
+                    color: Theme.label;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if root.data.state != "downloading" || root.data.percent < 0: Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
                     text: I18n.tr(root.data.state-label);
-                    color: root.data.state == "failed" ? UdmState.err
-                        : root.data.state == "completed" ? UdmState.ok
-                        : root.data.state == "downloading" ? UdmState.accent-hi
-                        : root.data.state == "paused" ? UdmState.warn
-                        : root.data.state == "recovery-required" ? UdmState.warn
-                        : Theme.label2;
+                    color: root.state-hue;
                     font-size: 11px;
-                    font-weight: 500;
+                    font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                HorizontalLayout { horizontal-stretch: 1; }
-                if root.data.percent >= 0: Text {
+                if root.data.state == "downloading" && root.data.percent >= 0: Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    horizontal-alignment: right;
+                    text: root.data.speed-text;
+                    font-family: UdmState.numeric-family;
+                    color: UdmState.accent-hi;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.data.state != "downloading" && root.data.percent >= 0: Text {
                     text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
                     font-family: UdmState.numeric-family;
-                    color: UdmState.text-faint;
-                    font-size: 10px;
+                    color: Theme.label2;
+                    font-size: 11px;
                     vertical-alignment: center;
                 }
             }
-            ProgressBar {
+            if root.data.percent >= 0 || root.moving: ProgressBar {
                 width: 100%;
                 fraction: root.data.percent;
-                failed: root.data.state == "failed";
-                done: root.data.state == "completed";
-                tint: root.data.state == "paused" || root.data.state == "recovery-required" ? UdmState.warn : Theme.accent;
+                track: UdmState.progress-track;
+                tint: root.data.state == "paused" ? UdmState.warn : Theme.accent;
             }
         }
     }
 
-    // speed / eta (strictly contained & clipped, right aligned)
+    // ADDED
     Rectangle {
-        x: root.speed-x + 8px;
-        y: 0px;
-        width: max(0px, root.speed-width - 16px);
+        x: root.cols.added-x + UdmState.cell-inset;
+        width: max(0px, root.cols.added-w - 2 * UdmState.cell-inset);
         height: 100%;
+        visible: root.cols.added-w > 0px;
         clip: true;
-        VerticalLayout {
+        Text {
             width: 100%;
             height: 100%;
-            alignment: center;
-            Text {
-                width: 100%;
-                horizontal-alignment: right;
-                text: root.data.speed-text;
-                font-family: UdmState.numeric-family;
-                color: root.data.state == "downloading" ? UdmState.accent-hi : Theme.label2;
-                font-size: 11px;
-                overflow: elide;
-            }
-            if root.data.eta-text != "": Text {
-                width: 100%;
-                horizontal-alignment: right;
-                text: root.data.eta-text;
-                font-family: UdmState.numeric-family;
-                color: UdmState.text-faint;
-                font-size: 10px;
-                overflow: elide;
-            }
+            horizontal-alignment: ColumnAlign.added;
+            vertical-alignment: center;
+            text: root.data.created-text;
+            font-family: UdmState.numeric-family;
+            color: Theme.label2;
+            font-size: 12px;
+            overflow: elide;
         }
     }
 
-    // added (strictly contained & clipped)
+    // ACTIONS: three fixed slots packed against the right inset, the same
+    // edge the header label ends on. Slot A is the labelled verb, slot B
+    // Folder or Cancel, slot C the one delete (finished files) or More
+    // (everything else, whose only removal is the labelled list-only one).
     Rectangle {
-        x: root.added-x + 8px;
-        y: 0px;
-        width: max(0px, root.added-width - 16px);
-        height: 100%;
-        clip: true;
-        VerticalLayout {
-            width: 100%;
-            height: 100%;
-            alignment: center;
-            Text {
-                width: 100%;
-                text: root.data.created-text;
-                font-family: UdmState.numeric-family;
-                color: UdmState.text-faint;
-                font-size: 11px;
-                overflow: elide;
-            }
+        x: root.cols.actions-x;
+        y: (parent.height - self.height) / 2;
+        width: root.cols.actions-w - UdmState.cell-inset;
+        height: UdmState.compact-height;
+        property <length> slot: UdmState.compact-height;
+        property <length> c-x: self.width - self.slot;
+        property <length> b-x: self.c-x - 8px - self.slot;
+        property <length> a-w: self.b-x - 8px;
+        open-b := TintedPill {
+            x: 0px; width: parent.a-w;
+            label: I18n.tr("Open");
+            shown: root.data.can-open-file;
+            clicked => { root.open-file(root.data.id); }
         }
-    }
-
-    // actions - always laid out, quiet until the row is hovered (strictly contained & clipped)
-    Rectangle {
-        x: root.actions-x + 8px;
-        y: 0px;
-        width: max(0px, root.actions-width - 16px);
-        height: 100%;
-        clip: true;
-        HorizontalLayout {
-            width: 100%;
-            height: UdmState.compact-height;
-            y: (parent.height - self.height) / 2;
-            alignment: start;
-            spacing: 8px;
-            opacity: root.row-hot ? 1.0 : 0.70;
-            animate opacity { duration: 120ms; }
-            // Fixed slots. Slot A is Open/Pause/Resume/Retry, slot B is
-            // Folder/Cancel/Dismiss, slot X is remove. One label shows
-            // per slot, so the columns line up across rows.
-            Rectangle {
-                width: root.slot-a-width;
-                height: UdmState.compact-height;
-                open-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Open");
-                    shown: root.data.can-open-file;
-                    tint: UdmState.accent-hi;
-                    clicked => { root.open-file(root.data.id); }
-                }
-                pause-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Pause");
-                    shown: root.data.can-pause;
-                    tint: UdmState.warn;
-                    clicked => { root.pause(root.data.id); }
-                }
-                resume-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Resume");
-                    shown: root.data.can-resume;
-                    tint: UdmState.ok;
-                    clicked => { root.resume(root.data.id); }
-                }
-                retry-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Retry");
-                    shown: root.data.can-retry;
-                    tint: UdmState.accent-hi;
-                    clicked => { root.retry(root.data.id); }
-                }
-            }
-            Rectangle {
-                width: root.slot-b-width;
-                height: UdmState.compact-height;
-                folder-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Folder");
-                    shown: root.data.can-open-folder;
-                    tint: Theme.label;
-                    clicked => { root.open-folder(root.data.id); }
-                }
-                cancel-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Cancel");
-                    shown: root.data.can-cancel;
-                    tint: UdmState.err;
-                    clicked => { root.cancel(root.data.id); }
-                }
-                dismiss-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    label: I18n.tr("Dismiss");
-                    shown: root.data.can-dismiss;
-                    tint: Theme.label;
-                    clicked => { root.dismiss(root.data.key); }
-                }
-            }
-            Rectangle {
-                width: root.slot-x-width;
-                height: UdmState.compact-height;
-                delete-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    icon-only: true;
-                    icon: Icons.trash;
-                    description: I18n.tr("Delete File");
-                    shown: root.data.can-open-file;
-                    clicked => { root.delete-file(root.data.id); }
-                }
-            }
-            Rectangle {
-                width: root.slot-x-width;
-                height: UdmState.compact-height;
-                remove-b := ActionButton {
-                    width: 100%;
-                    compact: true;
-                    icon-only: true;
-                    icon: Icons.close;
-                    description: I18n.tr("Remove from List");
-                    shown: root.data.can-remove;
-                    tint: UdmState.err;
-                    clicked => { root.remove(root.data.id); }
-                }
-            }
+        pause-b := TintedPill {
+            x: 0px; width: parent.a-w;
+            label: I18n.tr("Pause");
+            hue: UdmState.hue-amber;
+            shown: root.data.can-pause;
+            clicked => { root.pause(root.data.id); }
+        }
+        resume-b := TintedPill {
+            x: 0px; width: parent.a-w;
+            label: I18n.tr("Resume");
+            hue: UdmState.hue-green;
+            shown: root.data.can-resume;
+            clicked => { root.resume(root.data.id); }
+        }
+        retry-b := TintedPill {
+            x: 0px; width: parent.a-w;
+            label: I18n.tr("Retry");
+            hue: UdmState.hue-green;
+            shown: root.data.can-retry;
+            clicked => { root.retry(root.data.id); }
+        }
+        dismiss-b := TintedPill {
+            x: parent.b-x - 24px; width: parent.width - self.x;
+            label: I18n.tr("Dismiss");
+            hue: UdmState.hue-blue;
+            shown: root.data.can-dismiss;
+            clicked => { root.dismiss(root.data.key); }
+        }
+        folder-b := SquircleButton {
+            x: parent.b-x; extent: parent.slot;
+            icon: Icons.folder;
+            hue: UdmState.hue-amber;
+            tip: I18n.tr("Open Folder");
+            shown: root.data.can-open-folder && !root.data.can-cancel;
+            clicked => { root.open-folder(root.data.id); }
+        }
+        cancel-b := SquircleButton {
+            x: parent.b-x; extent: parent.slot;
+            icon: Icons.stop;
+            hue: UdmState.hue-red;
+            tip: I18n.tr("Cancel");
+            shown: root.data.can-cancel;
+            clicked => { root.cancel(root.data.id); }
+        }
+        delete-b := SquircleButton {
+            x: parent.c-x; extent: parent.slot;
+            icon: Icons.trash;
+            hue: UdmState.hue-red;
+            tip: I18n.tr("Move to Recycle Bin");
+            shown: root.data.can-open-file;
+            clicked => { root.delete-file(root.data.id); }
+        }
+        more-b := SquircleButton {
+            x: parent.c-x; extent: parent.slot;
+            icon: LocalIcons.more;
+            hue: Theme.label2;
+            tip: I18n.tr("More actions");
+            shown: !root.data.can-open-file && !root.data.can-dismiss;
+            clicked => { root.open-menu(root.width, root.height / 2 + 16px); }
         }
     }
 }
 
 export component DownloadsView inherits Rectangle {
     in property <[TaskRow]> tasks;
-    in property <string> selected-size;
-    in property <int> selected-unknown;
     in property <int> selected-count: 0;
+    in property <int> recyclable-count: 0;
+    // Rows picked after the question was asked are not what it named.
+    changed selected-count => { root.bulk-remove-armed = false; }
+    property <bool> armed-recycle: false;
     in-out property <string> add-urls;
     in-out property <string> filter;
     in property <int> filter-focus-token: 0;
@@ -840,12 +739,14 @@ export component DownloadsView inherits Rectangle {
     callback strip-pause();
     callback strip-cancel();
     callback strip-remove();
+    callback strip-recycle();
     callback strip-open-file();
     callback strip-open-folder();
     callback strip-copy-url();
     callback bulk-resume();
     callback bulk-pause();
     callback bulk-remove();
+    callback bulk-recycle();
     callback clear-finished();
     changed filter => { scroll.viewport-y = 0px; }
     public function reset-scroll() {
@@ -853,22 +754,16 @@ export component DownloadsView inherits Rectangle {
         scroll.viewport-x = 0px;
     }
 
-    add-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Add"); }
-    remove-m := Text { visible: false; font-size: 12px; text: I18n.tr("Confirm remove") + " " + root.selected-count + "?"; }
-    count-m := Text { visible: false; font-size: 12px; font-weight: 600; text: root.summary; }
-    clear-measure := Text { visible: false; font-size: 12px; text: I18n.tr("Clear finished"); }
-
-    property <length> content-w: max(0px, root.width - 2 * UdmState.pad - 24px);
-    property <length> url-submit-w: add-m.preferred-width + 22px;
-    property <length> url-w: max(240px, content-w - url-submit-w - 8px);
-    property <string> summary: root.selected-count + " " + I18n.tr("selected") + " · " + root.selected-size
-        + (root.selected-unknown > 0 ? " + " + root.selected-unknown + " " + I18n.tr("unknown") : "");
-    selected-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Clear selected"); }
-    property <length> selected-w: root.selected-count > 0 ? selected-m.preferred-width + 40px : 0px;
-    property <length> utility-w: (root.selected-count > 0 ? count-m.preferred-width + 8px : 0px)
-        + (root.bulk-remove-armed ? remove-m.preferred-width + 200px : clear-measure.preferred-width + 56px);
-    property <bool> utility-wrap: 120px + root.selected-w + root.utility-w > root.content-w;
-    property <length> filter-w: max(120px, min(320px, root.content-w - root.selected-w - (root.utility-wrap ? 0px : root.utility-w)));
+    // Control row: the icon strip is fixed, the filter takes what is left up
+    // to 220px, and the labelled buttons fall back to icons with tooltips
+    // before the filter would drop under a usable width.
+    selected-m := Text { visible: false; font-size: 12px; text: I18n.tr("Clear selected"); }
+    finished-m := Text { visible: false; font-size: 12px; text: I18n.tr("Clear finished"); }
+    property <length> strip-w: 7 * 32px + 5 * 8px + 17px;
+    property <length> labels-w: finished-m.preferred-width + 46px + 8px
+        + (root.selected-count > 0 ? selected-m.preferred-width + 46px + 8px : 0px);
+    property <length> row-w: root.width - 2 * UdmState.pad - 32px;
+    property <bool> tight: root.row-w - root.strip-w - root.labels-w - 24px < 180px;
     callback fit-column(int) -> length;
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
@@ -898,84 +793,53 @@ export component DownloadsView inherits Rectangle {
     in property <length> name-override: -1px;
     in property <length> size-override: -1px;
     in property <length> status-override: -1px;
-    in property <length> speed-override: -1px;
     in property <length> added-override: -1px;
     in property <bool> name-visible: true;
     in property <bool> size-visible: true;
     in property <bool> status-visible: true;
-    in property <bool> speed-visible: true;
     in property <bool> added-visible: true;
     in property <int> name-sort: 0;
     in property <int> size-sort: 0;
     in property <int> status-sort: 0;
-    in property <int> speed-sort: 0;
     in property <int> added-sort: 0;
 
-    // Column widths. English naturals already sum to the 1040px viewport
-    // with the name column on its 140px floor, so they are not reduced at
-    // any width. Vietnamese size/status/actions are wider; once the name
-    // hits that floor the table used to run past scroll.visible-width and
-    // clip the actions header and the remove mark. The surplus comes out
-    // of status, down to the header label, and Added is not part of it.
-    size-m := Text { visible: false; font-family: UdmState.numeric-family; font-size: 12px; text: "999.9 GiB"; }
-    speed-m := Text { visible: false; font-family: UdmState.numeric-family; font-size: 11px; text: "999.9 KiB/s"; }
-    property <length> size-width: root.size-visible ? (root.size-override >= 0px ? root.size-override : max(I18n.language == 1 ? 95px : 75px, size-m.preferred-width + 16px)) : 0px;
-    // Status column: sized from hidden font-metric probes (same pattern as
-    // the actions column below): the widest state label at 11px/500 in the
-    // current language (EN "Contacting server", VI "Đang kết nối máy chủ")
-    // plus a "100%" percent probe at 10px, the 6px label/percent spacing
-    // and the cell's 16px inner inset, with 4px slack. Floored at the
-    // previous fixed widths. (The fixed 120px/140px elided "Downloading"
-    // at every window width — owner screenshot review 2026-11-09.)
-    status-m := Text { visible: false; font-size: 11px; font-weight: 500; text: I18n.language == 1 ? "Đang kết nối máy chủ" : "Contacting server"; }
-    percent-m := Text { visible: false; font-family: UdmState.numeric-family; font-size: 10px; text: "100%"; }
-    // Header label, same 11px/600 as ColumnHeader. The fit below will not
-    // take the column narrower than this text plus the 16px inset.
-    status-h := Text { visible: false; font-size: 11px; font-weight: 600; text: I18n.tr("STATUS"); }
-    property <length> status-pref: max(I18n.language == 1 ? 140px : 120px,
-        status-m.preferred-width + percent-m.preferred-width + 26px);
-    // English floor is the natural width, so the fit is a no-op there.
-    // Vietnamese may fall to the header label plus the 16px inset.
-    property <length> status-floor: status-h.preferred-width + 16px;
-    property <length> speed-width: root.speed-visible ? (root.speed-override >= 0px ? root.speed-override : max(75px, speed-m.preferred-width + 16px)) : 0px;
-    // Added column: fixed-format "YYYY-MM-DD HH:MM" at 11px. The probe uses
-    // wide digits (4 and 8); a string of narrow 1s fitted the old column
-    // and then a later clock ellipsized. Not given back to the actions fit.
-    added-m := Text { visible: false; font-family: UdmState.numeric-family; font-size: 11px; text: "2024-10-28 23:48"; }
-    property <length> added-width: root.added-visible ? (root.added-override >= 0px ? root.added-override : max(104px, added-m.preferred-width + 16px)) : 0px;
-    // Each slot is its widest label plus the 12px compact padding. The
-    // column is the three slots, two 4px gaps, and the row's 16px inset.
-    open-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Mở" : I18n.tr("Open"); }
-    folder-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Thư mục" : I18n.tr("Folder"); }
-    resume-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.language == 1 ? "Tiếp tục" : I18n.tr("Resume"); }
-    pause-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Pause"); }
-    cancel-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Cancel"); }
-    retry-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Retry"); }
-    dismiss-m := Text { visible: false; font-size: 12px; font-weight: 600; text: I18n.tr("Dismiss"); }
-    x-m := Text { visible: false; font-size: 12px; font-weight: 600; text: "×"; }
-    property <length> slot-a-width: max(max(open-m.preferred-width, pause-m.preferred-width),
-        max(resume-m.preferred-width, retry-m.preferred-width)) + 12px;
-    property <length> slot-b-width: max(max(folder-m.preferred-width, cancel-m.preferred-width),
-        dismiss-m.preferred-width) + 12px;
-    property <length> slot-x-width: max(28px, x-m.preferred-width + 12px);
-    property <length> actions-width: max(I18n.language == 1 ? 190px : 165px,
-        root.slot-a-width + root.slot-b-width + 2 * root.slot-x-width + 40px);
-    // How far the natural columns, with the name on its 140px floor, stick
-    // out past the scroll viewport. A user-resized status column is already
-    // final and is not asked to give width back.
-    property <length> status-basis: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : root.status-pref;
-    property <length> column-overflow: 64px + (root.name-visible ? 140px : 0px) + root.size-width + root.status-basis + root.speed-width + root.added-width + root.actions-width - scroll.visible-width;
-    property <length> status-width: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : max(root.status-floor, root.status-pref - max(0px, root.column-overflow));
-    property <length> name-width: root.name-visible ? (root.name-override >= 0px ? root.name-override : max(140px, scroll.visible-width - 64px - root.size-width - root.status-width - root.speed-width - root.added-width - root.actions-width)) : 0px;
-
-    // Shared column coordinate offsets: mathematically guarantees header and rows never drift.
-    property <length> name-x: 64px;
-    property <length> size-x: root.name-x + root.name-width;
-    property <length> status-x: root.size-x + root.size-width;
-    property <length> speed-x: root.status-x + root.status-width;
-    property <length> added-x: root.speed-x + root.speed-width;
-    property <length> actions-x: root.added-x + root.added-width;
-    property <length> table-width: root.actions-x + root.actions-width;
+    // Column contract (logical px): lead 76 (checkbox 40 + file tile 36),
+    // NAME the rest with 280 as its floor, SIZE 96, STATUS 150, ADDED 135,
+    // ACTIONS 140. When the viewport cannot hold that, ADDED and then SIZE
+    // fold into the line under the name; nothing is dropped and nothing
+    // scrolls sideways. Under about 910px of window even that leaves less
+    // than 280 for the name, and it gives way so ACTIONS stays on screen. A
+    // column the user resized keeps that width and is never folded.
+    property <length> lead-w: 76px;
+    property <length> name-min: 280px;
+    property <length> actions-w: 140px;
+    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 96px;
+    property <length> status-want: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : 150px;
+    property <length> added-want: !root.added-visible ? 0px : root.added-override >= 0px ? root.added-override : 135px;
+    property <length> base-want: root.lead-w + (root.name-visible ? root.name-min : 0px) + root.status-want + root.actions-w;
+    property <bool> added-folded: root.added-visible && root.added-override < 0px
+        && root.base-want + root.size-want + root.added-want > scroll.visible-width;
+    property <bool> size-folded: root.added-folded && root.size-visible && root.size-override < 0px
+        && root.base-want + root.size-want > scroll.visible-width;
+    property <length> size-w: root.size-folded ? 0px : root.size-want;
+    property <length> added-w: root.added-folded ? 0px : root.added-want;
+    property <length> name-w: !root.name-visible ? 0px : root.name-override >= 0px ? root.name-override
+        : max(160px, scroll.visible-width - root.lead-w - root.size-w - root.status-want - root.added-w - root.actions-w);
+    property <Columns> cols: {
+        name-x: root.lead-w,
+        name-w: root.name-w,
+        size-x: root.lead-w + root.name-w,
+        size-w: root.size-w,
+        status-x: root.lead-w + root.name-w + root.size-w,
+        status-w: root.status-want,
+        added-x: root.lead-w + root.name-w + root.size-w + root.status-want,
+        added-w: root.added-w,
+        actions-x: root.lead-w + root.name-w + root.size-w + root.status-want + root.added-w,
+        actions-w: root.actions-w,
+        size-folded: root.size-folded,
+        added-folded: root.added-folded,
+    };
+    property <length> table-width: root.cols.actions-x + root.cols.actions-w;
 
     property <length> active-row-height: root.height < 300px ? UdmState.row-height-compact : UdmState.row-height;
     out property <int> visible-row-count: max(1, floor(max(scroll.visible-height - 36px, 0px) / root.active-row-height));
@@ -999,145 +863,222 @@ export component DownloadsView inherits Rectangle {
         padding-bottom: UdmState.gap;
         spacing: UdmState.gap;
 
-        // Unified downloads toolbar inside DownloadsView.
+        // Control card: two rows, always. Row 1 adds, row 2 acts and filters.
+        // A pending bulk removal takes over row 2 instead of adding a third.
         Rectangle {
             width: 100%;
-            height: toolbar-col.preferred-height;
+            height: 112px;
+            vertical-stretch: 0;
             background: Theme.group;
-            border-radius: Theme.r-group;
+            border-radius: UdmState.radius-card;
             border-width: 1px;
             border-color: Theme.separator;
-            clip: true;
-            toolbar-col := VerticalLayout {
-                padding: 12px;
-                spacing: 8px;
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                spacing: 12px;
                 HorizontalLayout {
-                    z: 2;
-                    spacing: 6px;
-                    alignment: start;
+                    height: 40px;
+                    spacing: 8px;
+                    ToolbarField {
+                        horizontal-stretch: 1;
+                        text <=> root.add-urls;
+                        placeholder: I18n.tr("Paste a URL and press Enter to download");
+                        submit => { root.add-submitted(); }
+                    }
+                    // The one Add. With a URL it starts the download; with the
+                    // field empty it opens the full Add Download dialog.
                     LabeledIconButton {
                         primary: true;
-                        icon: Icons.download;
-                        label: I18n.tr("Add Download");
-                        clicked => { root.quick-add-requested(); }
+                        icon: Icons.plus;
+                        label: I18n.tr("Add");
+                        clicked => {
+                            if (root.add-urls == "") { root.quick-add-requested(); }
+                            else { root.add-submitted(); }
+                        }
                     }
-                    HorizontalLayout {
-                        spacing: 2px;
-                        StripButton {
-                            icon: root.can-strip-retry ? Icons.sync : Icons.play;
-                            tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
-                            is-enabled: root.can-strip-resume;
-                            clicked => {
-                                root.bulk-remove-armed = false;
-                                if (root.selected-count > 1) { root.bulk-resume(); }
-                                else { root.strip-resume(); }
+                }
+                if !root.bulk-remove-armed: HorizontalLayout {
+                    height: 32px;
+                    spacing: 8px;
+                    SquircleButton {
+                        icon: root.can-strip-retry ? Icons.sync : Icons.play;
+                        hue: UdmState.hue-green;
+                        tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
+                        is-enabled: root.can-strip-resume;
+                        clicked => {
+                            if (root.selected-count > 1) { root.bulk-resume(); }
+                            else { root.strip-resume(); }
+                        }
+                    }
+                    SquircleButton {
+                        icon: Icons.pause;
+                        hue: UdmState.hue-amber;
+                        tip: I18n.tr("Pause");
+                        is-enabled: root.can-strip-pause;
+                        clicked => {
+                            if (root.selected-count > 1) { root.bulk-pause(); }
+                            else { root.strip-pause(); }
+                        }
+                    }
+                    SquircleButton {
+                        icon: Icons.stop;
+                        hue: UdmState.hue-red;
+                        tip: I18n.tr("Cancel");
+                        is-enabled: root.can-strip-cancel;
+                        clicked => { root.strip-cancel(); }
+                    }
+                    VerticalLayout {
+                        width: 1px;
+                        alignment: center;
+                        Rectangle { width: 1px; height: 18px; background: UdmState.border-strong; }
+                    }
+                    SquircleButton {
+                        icon: Icons.trash;
+                        hue: UdmState.hue-red;
+                        tip: I18n.tr("Move to Recycle Bin");
+                        is-enabled: root.recyclable-count > 0;
+                        clicked => {
+                            if (root.selected-count > 1) {
+                                root.armed-recycle = true;
+                                root.bulk-remove-armed = true;
+                            } else {
+                                root.strip-recycle();
                             }
                         }
-                        StripButton {
-                            icon: Icons.pause;
-                            tip: I18n.tr("Pause");
-                            is-enabled: root.can-strip-pause;
-                            clicked => {
-                                root.bulk-remove-armed = false;
-                                if (root.selected-count > 1) { root.bulk-pause(); }
-                                else { root.strip-pause(); }
-                            }
-                        }
-                        StripButton {
-                            icon: Icons.stop;
-                            tip: I18n.tr("Cancel");
-                            is-enabled: root.can-strip-cancel;
-                            clicked => { root.strip-cancel(); }
-                        }
-                        StripButton {
-                            icon: Icons.trash;
-                            tip: root.bulk-remove-armed
-                                ? I18n.tr("Confirm remove") + " " + root.selected-count + "?"
-                                : I18n.tr("Remove from List");
-                            is-enabled: root.can-strip-remove;
-                            clicked => {
-                                if (root.selected-count > 1) {
-                                    if (root.bulk-remove-armed) {
-                                        root.bulk-remove-armed = false;
-                                        root.bulk-remove();
-                                    } else {
-                                        root.bulk-remove-armed = true;
+                    }
+                    SquircleButton {
+                        icon: Icons.folder;
+                        hue: UdmState.hue-amber;
+                        tip: I18n.tr("Open Folder");
+                        is-enabled: root.can-strip-folder;
+                        clicked => { root.strip-open-folder(); }
+                    }
+                    SquircleButton {
+                        icon: Icons.link;
+                        hue: UdmState.hue-cyan;
+                        tip: I18n.tr("Copy URL");
+                        is-enabled: root.can-strip-copy;
+                        clicked => { root.strip-copy-url(); }
+                    }
+                    more-b := SquircleButton {
+                        icon: LocalIcons.more;
+                        hue: Theme.label2;
+                        tip: I18n.tr("More actions");
+                        is-enabled: root.can-strip-open || root.can-strip-remove;
+                        clicked => { strip-menu.show(); }
+                        strip-menu := PopupWindow {
+                            x: 0px;
+                            y: parent.height + 4px;
+                            width: 190px;
+                            Rectangle {
+                                background: Theme.group;
+                                border-width: 1px;
+                                border-color: UdmState.border-strong;
+                                border-radius: UdmState.radius-control;
+                                drop-shadow-blur: 10px;
+                                drop-shadow-color: Theme.shadow;
+                                clip: true;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    spacing: 2px;
+                                    ContextMenuItem {
+                                        label: I18n.tr("Open File");
+                                        is-enabled: root.can-strip-open;
+                                        clicked => { root.strip-open-file(); }
                                     }
-                                } else {
-                                    root.bulk-remove-armed = false;
-                                    root.strip-remove();
+                                    ContextMenuItem {
+                                        label: I18n.tr("Remove from List");
+                                        is-enabled: root.can-strip-remove;
+                                        clicked => {
+                                            if (root.selected-count > 1) {
+                                                root.armed-recycle = false;
+                                                root.bulk-remove-armed = true;
+                                            } else {
+                                                root.strip-remove();
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
-                        StripButton {
-                            icon: Icons.file;
-                            tip: I18n.tr("Open File");
-                            is-enabled: root.can-strip-open;
-                            clicked => { root.strip-open-file(); }
-                        }
-                        StripButton {
-                            icon: Icons.folder;
-                            tip: I18n.tr("Open Folder");
-                            is-enabled: root.can-strip-folder;
-                            clicked => { root.strip-open-folder(); }
-                        }
-                        StripButton {
-                            icon: Icons.link;
-                            tip: I18n.tr("Copy URL");
-                            is-enabled: root.can-strip-copy;
-                            clicked => { root.strip-copy-url(); }
-                        }
                     }
-                    Rectangle { horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
+                    Rectangle { horizontal-stretch: 1; min-width: 0px; }
                     ToolbarField {
-                        field-width: root.url-w;
-                        text <=> root.add-urls;
-                        placeholder: I18n.tr("Paste a URL and press Enter to download");
-                                        submit => { root.add-submitted(); }
-                    }
-                    ActionButton {
-                        label: I18n.tr("Add");
-                        primary: true;
-                        clicked => { root.add-submitted(); }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    ToolbarField {
-                        compact: true;
-                        field-width: root.filter-w;
+                        width: max(80px, min(220px, root.row-w - root.strip-w - 16px
+                            - (root.tight ? 40px + (root.selected-count > 0 ? 40px : 0px) : root.labels-w)));
                         text <=> root.filter;
                         focus-token: root.filter-focus-token;
                         placeholder: I18n.tr("Filter downloads");
                     }
-                    if root.selected-count > 0: ActionButton {
-                        compact: true;
+                    if root.selected-count > 0 && !root.tight: LabeledIconButton {
+                        icon: Icons.close;
                         label: I18n.tr("Clear selected");
-                        clicked => { root.bulk-remove-armed = false; root.clear-selection(); }
+                        clicked => { root.clear-selection(); }
                     }
-                    if !root.utility-wrap: UtilityCluster {
-                        armed: root.bulk-remove-armed;
-                        count: root.selected-count;
-                        summary: root.summary;
-                        confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
-                        cancel-armed => { root.bulk-remove-armed = false; }
-                        clear => { root.clear-finished(); }
+                    if root.selected-count > 0 && root.tight: SquircleButton {
+                        icon: Icons.close;
+                        tip: I18n.tr("Clear selected");
+                        clicked => { root.clear-selection(); }
                     }
-                    Rectangle { horizontal-stretch: 1; }
+                    if !root.tight: LabeledIconButton {
+                        icon: Icons.clear;
+                        label: I18n.tr("Clear finished");
+                        clicked => { root.clear-finished(); }
+                    }
+                    if root.tight: SquircleButton {
+                        icon: Icons.clear;
+                        hue: UdmState.hue-purple;
+                        tip: I18n.tr("Clear finished");
+                        clicked => { root.clear-finished(); }
+                    }
                 }
-                if root.utility-wrap: UtilityCluster {
-                    armed: root.bulk-remove-armed;
-                    count: root.selected-count;
-                    summary: root.summary;
-                    confirmed => { root.bulk-remove-armed = false; root.bulk-remove(); }
-                    cancel-armed => { root.bulk-remove-armed = false; }
-                    clear => { root.clear-finished(); }
+                if root.bulk-remove-armed: Rectangle {
+                    height: 32px;
+                    border-radius: UdmState.radius-control;
+                    border-width: 1px;
+                    border-color: UdmState.err;
+                    background: UdmState.err.with-alpha(0.14);
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 2px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            text: (root.armed-recycle ? I18n.tr("Move to Recycle Bin") : I18n.tr("Remove from List"))
+                                + ": " + (root.armed-recycle ? root.recyclable-count : root.selected-count) + "?";
+                            color: UdmState.err;
+                            font-size: 12px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            ActionButton {
+                                compact: true;
+                                label: I18n.tr("Confirm");
+                                primary: true;
+                                clicked => {
+                                    root.bulk-remove-armed = false;
+                                    if (root.armed-recycle) { root.bulk-recycle(); }
+                                    else { root.bulk-remove(); }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            ActionButton {
+                                compact: true;
+                                label: I18n.tr("Cancel");
+                                tint: Theme.label;
+                                clicked => { root.bulk-remove-armed = false; }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1146,8 +1087,9 @@ export component DownloadsView inherits Rectangle {
         Rectangle {
             vertical-stretch: 1;
             min-height: 0px;
-            background: Theme.group; border-radius: Theme.r-group;
-            border-width: 1px; border-color: Theme.separator;
+            background: Theme.group; border-radius: UdmState.radius-card;
+            border-width: list-scope.has-focus ? 2px : 1px;
+            border-color: list-scope.has-focus ? UdmState.accent-ring : Theme.separator;
             list-scope := FocusScope {
                 width: 100%;
                 height: 100%;
@@ -1214,43 +1156,47 @@ export component DownloadsView inherits Rectangle {
                 background: Theme.group;
                 clip: true;
 
-                // Checkbox column header (0 to 64px)
-                Rectangle {
+                // Select all. Space toggles it from the keyboard.
+                select-all-box := FocusScope {
                     x: 0px; y: 0px;
-                    width: 64px; height: 100%;
-                    Rectangle {
-                        x: 8px; y: 7px; width: 18px; height: 18px;
-                        border-radius: 4px; border-width: 1px;
-                        border-color: root.selected-count > 0 ? Theme.accent : Theme.separator;
-                        background: root.selected-count > 0 ? Theme.accent : transparent;
-                        Text {
-                            width: 100%; height: 100%;
-                            horizontal-alignment: center; vertical-alignment: center;
-                            text: root.tasks.length > 0 && root.selected-count == root.tasks.length ? "✓"
-                                : root.selected-count > 0 ? "–" : "";
-                            color: white; font-size: 11px; font-weight: 700;
+                    width: 40px; height: 100%;
+                    property <bool> full: root.tasks.length > 0 && root.selected-count == root.tasks.length;
+                    function flip() {
+                        if (self.full) { root.clear-selection(); } else { root.select-all(); }
+                    }
+                    focus-on-click: false;
+                    accessible-role: checkbox;
+                    accessible-label: I18n.tr("Select all");
+                    accessible-checked: self.full;
+                    accessible-action-default => { self.flip(); }
+                    key-pressed(event) => {
+                        if (event.text == " ") {
+                            self.flip();
+                            return accept;
                         }
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                if (root.tasks.length > 0 && root.selected-count == root.tasks.length) {
-                                    root.clear-selection();
-                                } else {
-                                    root.select-all();
-                                }
-                            }
-                        }
+                        return reject;
+                    }
+                    CheckMark {
+                        x: 12px;
+                        y: (parent.height - self.height) / 2;
+                        checked: select-all-box.full;
+                        partial: root.selected-count > 0 && !select-all-box.full;
+                        focused: select-all-box.has-focus;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { select-all-box.flip(); }
                     }
                 }
 
                 // NAME column header
                 ColumnHeader {
-                    x: root.name-x; y: 0px;
+                    x: root.cols.name-x; y: 0px;
+                    text-align: ColumnAlign.name;
                     label: I18n.tr("NAME");
-                    column-id: "name";
                     minimum: 120px;
                     sort-dir: root.name-sort;
-                    column-width: root.name-width;
+                    column-width: root.cols.name-w;
                     fit => { root.fit-column(0) }
                     sort-clicked => { root.sort-column("name"); }
                     resized(w) => { root.resize-column("name", w); }
@@ -1259,13 +1205,12 @@ export component DownloadsView inherits Rectangle {
 
                 // SIZE column header
                 ColumnHeader {
-                    x: root.size-x; y: 0px;
+                    x: root.cols.size-x; y: 0px;
+                    text-align: ColumnAlign.size;
                     label: I18n.tr("SIZE");
-                    column-id: "size";
-                    minimum: I18n.language == 1 ? 85px : 65px;
-                    text-align: right;
+                    minimum: 72px;
                     sort-dir: root.size-sort;
-                    column-width: root.size-width;
+                    column-width: root.cols.size-w;
                     fit => { root.fit-column(1) }
                     sort-clicked => { root.sort-column("size"); }
                     resized(w) => { root.resize-column("size", w); }
@@ -1274,60 +1219,43 @@ export component DownloadsView inherits Rectangle {
 
                 // STATUS column header
                 ColumnHeader {
-                    x: root.status-x; y: 0px;
+                    x: root.cols.status-x; y: 0px;
+                    text-align: ColumnAlign.status;
                     label: I18n.tr("STATUS");
-                    column-id: "state";
-                    minimum: 100px;
+                    minimum: 120px;
                     sort-dir: root.status-sort;
-                    column-width: root.status-width;
+                    column-width: root.cols.status-w;
                     fit => { root.fit-column(2) }
                     sort-clicked => { root.sort-column("state"); }
                     resized(w) => { root.resize-column("state", w); }
                     header-context => { chooser.show(); }
                 }
 
-                // SPEED column header
-                ColumnHeader {
-                    x: root.speed-x; y: 0px;
-                    label: I18n.tr("SPEED");
-                    column-id: "rate";
-                    minimum: 65px;
-                    text-align: right;
-                    sort-dir: root.speed-sort;
-                    column-width: root.speed-width;
-                    fit => { root.fit-column(3) }
-                    sort-clicked => { root.sort-column("rate"); }
-                    resized(w) => { root.resize-column("rate", w); }
-                    header-context => { chooser.show(); }
-                }
-
                 // ADDED column header
                 ColumnHeader {
-                    x: root.added-x; y: 0px;
+                    x: root.cols.added-x; y: 0px;
+                    text-align: ColumnAlign.added;
                     label: I18n.tr("ADDED");
-                    column-id: "created";
                     minimum: 110px;
                     sort-dir: root.added-sort;
-                    column-width: root.added-width;
-                    fit => { root.fit-column(4) }
+                    column-width: root.cols.added-w;
+                    fit => { root.fit-column(3) }
                     sort-clicked => { root.sort-column("created"); }
                     resized(w) => { root.resize-column("created", w); }
                     header-context => { chooser.show(); }
                 }
 
                 // ACTIONS column header
-                Rectangle {
-                    x: root.actions-x; y: 0px;
-                    width: root.actions-width; height: 100%;
-                    Text {
-                        x: 8px; width: parent.width - 16px; height: 100%;
-                        text: I18n.tr("ACTIONS");
-                        color: Theme.label;
-                        font-size: 11px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                        horizontal-alignment: right;
-                    }
+                Text {
+                    x: root.cols.actions-x + UdmState.cell-inset;
+                    width: root.cols.actions-w - 2 * UdmState.cell-inset;
+                    height: 100%;
+                    text: I18n.tr("ACTIONS");
+                    color: Theme.label2;
+                    font-size: 11px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-alignment: ColumnAlign.actions;
                 }
                 // One quiet header separator; column handles remain hover-only.
                 Rectangle {
@@ -1347,15 +1275,7 @@ export component DownloadsView inherits Rectangle {
                     data: row;
                     compact: root.height < 300px;
                     row-width: max(list.width, root.table-width);
-                    name-width: root.name-width;
-                    size-width: root.size-width;
-                    status-width: root.status-width;
-                    speed-width: root.speed-width;
-                    added-width: root.added-width;
-                    actions-width: root.actions-width;
-                    slot-a-width: root.slot-a-width;
-                    slot-b-width: root.slot-b-width;
-                    slot-x-width: root.slot-x-width;
+                    cols: root.cols;
                     pause(id) => { root.pause(id); }
                     resume(id) => { root.resume(id); }
                     cancel(id) => { root.cancel(id); }
@@ -1374,7 +1294,7 @@ export component DownloadsView inherits Rectangle {
 
             if root.tasks.length == 0: Text {
                 x: 16px; y: 60px;
-                text: I18n.tr("No downloads here. Paste a URL above or open Add Download.");
+                text: I18n.tr("No downloads here. Paste a URL above, or choose Add.");
                 color: Theme.label2; font-size: 13px;
             }
         }
@@ -1414,10 +1334,6 @@ export component DownloadsView inherits Rectangle {
                 ContextMenuItem {
                     label: (root.status-visible ? "✓ " : "     ") + I18n.tr("STATUS");
                     clicked => { root.toggle-column("state"); }
-                }
-                ContextMenuItem {
-                    label: (root.speed-visible ? "✓ " : "     ") + I18n.tr("SPEED");
-                    clicked => { root.toggle-column("rate"); }
                 }
                 ContextMenuItem {
                     label: (root.added-visible ? "✓ " : "     ") + I18n.tr("ADDED");

@@ -56,11 +56,24 @@ Windows menu theme.
 
 ## Main window
 
-The sidebar contains library filters, the Add Download form, Settings,
-About and an entry for the active-downloads popup. Its storage display
-describes the download volume. The main toolbar provides quick-add,
-filtering and **Clear finished**. The task table carries file identity,
-size, state, progress, speed and added time.
+The sidebar leads with Library (with the active-downloads popup entry)
+and Categories. Settings and About & Privacy sit at the bottom, above the
+storage card for the download volume. The control card has two rows: the
+URL field with the one **Add** button, then the task actions, the filter
+and **Clear finished**. With the URL field empty, Add opens the Add
+Download dialog. The task table carries file identity, size, status and
+added time; percent and speed show inside Status while bytes move. In a
+narrow window Added, then Size, move to the line under the file name.
+
+Header and rows read one column struct and one alignment table, so they
+cannot drift. Icon-only controls always carry a tooltip. A row has one
+delete, **Move to Recycle Bin**; **Remove from List** keeps the file and
+appears only as a labelled menu item.
+
+Every accent-coloured surface derives from `Theme.accent` through
+`UdmState` (`accent-fg`, `accent-hover`, `accent-soft`, `accent-border`,
+`accent-ring`, `accent-hi`). Action and file-type hues do not follow the
+accent.
 
 Rows combine a filename-extension badge, a readable name and compact
 transport/segment/checksum metadata. Actions are state-dependent. The
@@ -78,10 +91,12 @@ labels and narrow columns need truncation or wrapping that preserves actions.
 | To… | Use… |
 |---|---|
 | Start a direct file download | Paste its URL in the toolbar and press Enter. |
-| Add several links or supply a checksum | Add Download; one URL per line. |
+| Add several links or supply a checksum | Add with the URL field empty; one URL per line. |
 | Choose a destination | The Add form's folder control. |
 | Find or narrow the list | Text filter and All/Active/Completed/Failed library views. |
-| Pause, resume, cancel, retry or remove | Eligible row, context-menu or bulk actions. |
+| Pause, resume, cancel or retry | Eligible row, context-menu or bulk actions. |
+| Delete a finished file | Move to Recycle Bin in its row, or in the toolbar for a selection. |
+| Drop a task but keep its file | Remove from List in the row or toolbar More menu. |
 | Inspect one task | Its detail view. |
 | Open a finished file or its folder | The task's available file/folder actions. |
 | Change appearance or background behaviour | Settings. |

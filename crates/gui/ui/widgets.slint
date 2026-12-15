@@ -9,7 +9,7 @@
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "state.slint";
-import { Icon, IconData, ResizeFrame, WindowFrame } from "@cino-ui";
+import { Icon, IconData, Icons, ResizeFrame, WindowFrame } from "@cino-ui";
 import { WindowChrome } from "frameless.slint";
 
 // Yeager-style frameless chrome overlay: custom painted caption buttons,
@@ -119,14 +119,15 @@ export component ActionButton inherits Rectangle {
     preferred-width: !root.shown ? 0px : root.icon-only && root.icon.uses-asset ? (root.compact ? UdmState.compact-height : UdmState.control-height) : max(root.compact ? UdmState.compact-height : 0px, label-text.preferred-width + (root.compact ? 12px : 22px) + (root.icon.uses-asset ? 18px : 0px));
     height: root.compact ? UdmState.compact-height : UdmState.control-height;
     background: !root.is-enabled ? transparent
-        : root.primary ? (touch.pressed ? Theme.accent : touch.has-hover ? Theme.accent.darker(1.06) : Theme.accent)
+        : root.primary ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
         : root.secondary ? (touch.pressed || touch.has-hover ? Theme.group-alt.darker(10%) : Theme.group-alt)
         : touch.pressed ? (root.outlined ? Theme.accent.with-alpha(0.24) : Theme.group-alt)
         : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : Theme.group-alt)
         : root.outlined ? Theme.group-alt : transparent;
     border-radius: Theme.r-control;
-    border-width: root.secondary ? (fs.has-focus ? 2px : 1px) : fs.has-focus || root.outlined ? 1px : 0px;
-    border-color: fs.has-focus ? Theme.accent : Theme.label2;
+    border-width: fs.has-focus ? 2px : root.secondary || root.outlined ? 1px : 0px;
+    // On its own accent fill an accent ring is invisible; use the label ink.
+    border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : Theme.label2;
     animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;
@@ -139,7 +140,7 @@ export component ActionButton inherits Rectangle {
             width: root.icon-size;
             alignment: center;
             Icon {
-                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.primary ? white : root.tint;
+                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.primary ? UdmState.accent-fg : root.tint;
             }
         }
         label-text := Text {
@@ -151,7 +152,7 @@ export component ActionButton inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             text: root.label;
-            color: root.primary ? white : root.secondary ? Theme.label : touch.has-hover ? Theme.label : root.tint;
+            color: root.primary ? UdmState.accent-fg : root.secondary ? Theme.label : touch.has-hover ? Theme.label : root.tint;
             font-size: 12px;
             font-weight: (root.primary || root.secondary || touch.has-hover) ? 600 : 400;
         }
@@ -174,6 +175,10 @@ export component ActionButton inherits Rectangle {
 
     public function take-focus() { fs.focus(); }
 
+    // Opt-in: dialogs already wrap their icon-only buttons in a Tooltip.
+    in property <bool> tooltip: false;
+    if root.tooltip: Tooltip { text: @markdown("\{root.description}"); }
+
     touch := TouchArea {
         enabled: root.is-enabled;
         mouse-cursor: pointer;
@@ -189,11 +194,12 @@ export component ProgressBar inherits Rectangle {
     in property <bool> failed: false;
     in property <bool> done: false;
     in property <length> bar-height: 6px;
+    in property <color> track: Theme.control-off;
     property <color> start-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.tint;
     property <color> end-color: root.done ? UdmState.success-end : UdmState.flow-end;
     property <bool> luminous: !root.failed && (root.done || root.tint == Theme.accent);
     height: root.bar-height;
-    background: Theme.control-off;
+    background: root.track;
     border-radius: root.bar-height / 2;
     clip: true;
     fill-bar := Rectangle {
@@ -234,8 +240,14 @@ export component ContextMenuItem inherits Rectangle {
     in property <bool> is-danger: false;
     in property <bool> is-enabled: true;
     callback clicked;
-    height: 26px;
-    background: !root.is-enabled ? transparent : touch.has-hover ? Theme.sidebar-sel : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.is-enabled;
+    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+    height: 28px;
+    background: !root.is-enabled ? transparent : touch.has-hover || fs.has-focus ? Theme.sidebar-sel : transparent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: UdmState.accent-ring;
     animate background { duration: 120ms; easing: ease-out; }
     border-radius: Theme.r-control;
     HorizontalLayout {
@@ -247,14 +259,160 @@ export component ContextMenuItem inherits Rectangle {
             font-size: 12px;
             color: !root.is-enabled ? UdmState.text-faint
                 : root.is-danger ? UdmState.err
-                : touch.has-hover ? Theme.label
+                : touch.has-hover || fs.has-focus ? Theme.label
                 : Theme.label2;
+        }
+    }
+    public function take-focus() { fs.focus(); }
+    fs := FocusScope {
+        enabled: root.is-enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
         }
     }
     touch := TouchArea {
         enabled: root.is-enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// Icon-only action in a tinted squircle: the toolbar (32px) and the table
+// rows (28px). The hue names the action and never follows the accent. Every
+// instance carries a tooltip, because an icon alone does not say what it does.
+export component SquircleButton inherits Rectangle {
+    in property <IconData> icon;
+    in property <string> tip;
+    in property <color> hue: Theme.label2;
+    in property <length> extent: 32px;
+    in property <bool> is-enabled: true;
+    in property <bool> shown: true;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    property <bool> live: root.is-enabled && root.shown;
+    visible: root.shown;
+    width: root.extent;
+    height: root.extent;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.clicked(); } }
+    border-radius: UdmState.radius-control;
+    // The hover fill must outshine the row's own hover wash; a neutral gray
+    // fill disappears into it, which read as "actions do not light up".
+    background: !root.is-enabled ? transparent
+        : touch.pressed ? root.hue.with-alpha(0.42)
+        : touch.has-hover ? root.hue.with-alpha(0.30)
+        : root.hue.with-alpha(0.10);
+    border-width: fs.has-focus ? 2px : touch.has-hover && root.is-enabled ? 1px : 0px;
+    border-color: fs.has-focus ? UdmState.accent-ring : root.hue.with-alpha(0.60);
+    animate background { duration: 120ms; easing: ease-out; }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        icon: root.icon;
+        color: root.hue;
+        enabled: root.is-enabled;
+    }
+    fs := FocusScope {
+        enabled: root.live;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.live;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.shown: Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+// Labelled row action (Open, Pause, Resume, Retry) on the same hue ladder.
+export component TintedPill inherits Rectangle {
+    in property <string> label;
+    in property <color> hue: UdmState.accent-hi;
+    in property <bool> shown: true;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    visible: root.shown;
+    height: UdmState.compact-height;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.shown;
+    accessible-action-default => { if (root.shown) { root.clicked(); } }
+    border-radius: UdmState.radius-control;
+    background: touch.pressed ? root.hue.with-alpha(0.42)
+        : touch.has-hover ? root.hue.with-alpha(0.32)
+        : root.hue.with-alpha(0.14);
+    border-width: fs.has-focus ? 2px : touch.has-hover ? 1px : 0px;
+    border-color: fs.has-focus ? UdmState.accent-ring : root.hue.with-alpha(0.60);
+    animate background { duration: 120ms; easing: ease-out; }
+    Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.label;
+        color: Theme.label;
+        font-size: 12px;
+        font-weight: 600;
+        overflow: elide;
+    }
+    fs := FocusScope {
+        enabled: root.shown;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.shown;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Three dots for "more". Drawn through the kit Icon as an inline utility
+// glyph, like its check and chevron; the pack has no entry for it.
+export global LocalIcons {
+    out property <IconData> more: {
+        fill: "M 5 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 11 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 17 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0",
+    };
+}
+
+// Selection checkbox: 16px box, accent fill, the hit area is the caller's.
+export component CheckMark inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> partial;
+    in property <bool> focused;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border-width: root.focused ? 2px : root.checked || root.partial ? 0px : 1px;
+    border-color: root.focused ? UdmState.accent-ring : Theme.label2;
+    background: root.checked || root.partial ? Theme.accent : transparent;
+    if root.checked || root.partial: Icon {
+        x: 1px;
+        y: 1px;
+        width: 14px;
+        height: 14px;
+        stroke-width: 2.4px;
+        icon: root.partial ? Icons.minus : Icons.check;
+        color: UdmState.accent-fg;
     }
 }
 
