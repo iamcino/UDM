@@ -48,6 +48,8 @@ mod kit_frame;
 mod list_state;
 mod parity;
 #[cfg(test)]
+mod flicker_tests;
+#[cfg(test)]
 mod b112_render_tests;
 #[cfg(test)]
 mod dlg1_unit5_u9_tests;

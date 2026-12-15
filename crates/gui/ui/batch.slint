@@ -24,7 +24,7 @@ export component BatchWindow inherits Window {
     title: root.title-text;
     icon: @image-url("../assets/icon.png");
     no-frame: true;
-    background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+    background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 680px;
@@ -89,7 +89,7 @@ export component BatchWindow inherits Window {
         width: 100%;
         y: 32px;
         height: root.height - 32px;
-        background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
 
         fs := FocusScope {
             width: 100%;

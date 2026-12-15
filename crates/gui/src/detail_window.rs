@@ -56,9 +56,12 @@ struct LiveWindow {
     pulse: RestorePulse,
 }
 
-/// Per-window restore-repaint state. The pulse bool is never reset per paint:
-/// three flips have odd parity, so successive completed bursts end on opposite
-/// values, exactly like the main window's guard.
+/// Base flip count for a burst that starts on the rest brush.
+pub(crate) const RESTORE_PULSES: u8 = 4;
+const _: () = assert!(RESTORE_PULSES % 2 == 0);
+
+/// Per-window restore-repaint state. Arming adds one flip when already
+/// pulsing, so every completed burst ends on the rest brush.
 #[derive(Default)]
 pub(crate) struct RestorePulse {
     was_minimized: bool,
@@ -71,7 +74,7 @@ impl RestorePulse {
     /// pulse bool should flip and a redraw requested on this tick.
     pub(crate) fn sample(&mut self, minimized: bool) -> Option<bool> {
         if self.was_minimized && !minimized {
-            self.pulses_remaining = 3;
+            self.pulses_remaining = RESTORE_PULSES + u8::from(self.pulse);
         }
         self.was_minimized = minimized;
         if minimized {
@@ -619,8 +622,8 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
 
 /// Sample every live open window independently on the existing sync/paint poll,
 /// regardless of model changes or phase (including TaskGone). Pulses are never
-/// spent while minimized; a restore arms three and each visible poll flips the
-/// root background until the burst completes.
+/// spent while minimized; a restore arms an even burst and each visible poll
+/// flips the root background until the burst completes at rest.
 fn sample_repaint_pulses(g: &Gui) {
     let mut session = g.detail.borrow_mut();
     for live in &mut session.windows {
@@ -707,31 +710,37 @@ mod pulse_tests {
     }
 
     #[test]
-    fn restore_arms_three_and_counts_down() {
+    fn restore_arms_four_and_counts_down() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         assert_eq!(pulse.sample(false), Some(true));
-        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.pulses_remaining, 3);
         assert_eq!(pulse.sample(false), Some(false));
-        assert_eq!(pulse.pulses_remaining, 1);
+        assert_eq!(pulse.pulses_remaining, 2);
         assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.pulses_remaining, 1);
+        assert_eq!(pulse.sample(false), Some(false));
         assert_eq!(pulse.pulses_remaining, 0);
         assert_eq!(pulse.sample(false), None);
     }
 
     #[test]
-    fn regain_mid_burst_then_restore_rearms_to_three() {
+    fn regain_mid_burst_then_restore_rearms_to_rest() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(true), None);
-        assert_eq!(pulse.pulses_remaining, 2);
-        // A restore re-arms rather than resuming the old burst.
+        assert_eq!(pulse.pulses_remaining, 3);
+        // Re-arming on the pulse brush owes one extra flip back to rest.
         assert_eq!(pulse.sample(false), Some(false));
-        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.pulses_remaining, 4);
         assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.pulses_remaining, 0);
         assert_eq!(pulse.sample(false), None);
+        assert!(!pulse.pulse);
     }
 
     #[test]
@@ -744,14 +753,15 @@ mod pulse_tests {
     }
 
     #[test]
-    fn three_flips_have_odd_parity_across_bursts() {
+    fn completed_bursts_end_at_rest_and_repeat() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         let first = burst(&mut pulse);
-        assert_eq!(first, vec![true, false, true]);
+        assert_eq!(first, vec![true, false, true, false]);
+        assert_eq!(first.last(), Some(&false));
         pulse.sample(true);
         let second = burst(&mut pulse);
-        assert_eq!(second, vec![false, true, false]);
-        assert_ne!(first.last(), second.last());
+        assert_eq!(second, first);
+        assert_eq!(second.last(), Some(&false));
     }
 }

@@ -1218,10 +1218,13 @@ fn pause_resume_ids(g: &Rc<Gui>, ids: &[u64], pause: bool) -> (usize, usize) {
     (handled, skipped)
 }
 
-/// Arm the restore-repaint guard (see repaint_guard): the next few
-/// poll ticks owe the window full repaints.
+/// Arm enough full-repaint flips to return the live pulse bool to rest.
 fn arm_repaint(g: &Rc<Gui>) {
-    *g.repaint_pulses.borrow_mut() = 3;
+    let pulsing =
+        g.ui.upgrade()
+            .map(|ui| ui.get_repaint_pulse())
+            .unwrap_or(false);
+    *g.repaint_pulses.borrow_mut() = crate::detail_window::RESTORE_PULSES + u8::from(pulsing);
 }
 
 /// Restore-repaint guard, run on every 150 ms poll tick. The winit
@@ -1233,9 +1236,9 @@ fn arm_repaint(g: &Rc<Gui>) {
 /// refreshed rows) appear - until a resize forces a full repaint.
 /// Detect the transitions that can invalidate the presented frame
 /// (un-minimise here; the tray show paths arm the counter directly)
-/// and flip the root background pulse for a few ticks: the window
-/// background spans the whole window, so each flip dirties the full
-/// window and the renderer repaints everything, healing the buffer.
+/// and flip the root background pulse for a counted burst: the pulse surface
+/// spans the content area below the caption strip, so each flip dirties that
+/// content area, the renderer repaints it, and the burst ends on the rest brush.
 fn repaint_guard(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else {
         return;
@@ -1367,13 +1370,13 @@ fn tray_poll(g: &Rc<Gui>) {
                         snapshot_normal_rect(g, &ui);
                         let _ = ui.window().hide();
                     } else {
+                        resolve_auto_theme(&ui, &g.engine.settings());
                         apply_window_ops(
                             &ui,
                             &SHOW_FROM_TRAY_OPS,
                             *g.last_normal_rect.borrow(),
                         );
                         focus_native_window(ui.window());
-                        resolve_auto_theme(&ui, &g.engine.settings());
                     }
                 }
                 arm_repaint(g);
@@ -1449,6 +1452,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
             // FAIL 0/3 twice, rescue fired 6 s, zero movement).
             // No-op when already visible on-screen or HWND absent
             // (first show; ensure_main_chrome rescue covers it).
+            resolve_auto_theme(&ui, &g.engine.settings());
             crate::win32_theme::restore_window_to(
                 crate::win32_theme::hwnd_of(ui.window()),
                 *g.last_normal_rect.borrow(),
@@ -1460,7 +1464,6 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
             ensure_main_chrome(g);
             ui.window().set_minimized(next.minimized);
             focus_native_window(ui.window());
-            resolve_auto_theme(&ui, &g.engine.settings());
         }
     }
     arm_repaint(g);
@@ -5178,13 +5181,19 @@ pub(crate) mod test_platform {
         static LATEST: RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { RefCell::new(None) };
         static PROXY: Cell<bool> = const { Cell::new(true) };
         static INSTALLING: Cell<bool> = const { Cell::new(false) };
+        static NEXT_REUSED: Cell<bool> = const { Cell::new(false) };
     }
 
     struct Headless;
 
     impl Platform for Headless {
         fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-            let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+            let buffer_type = if NEXT_REUSED.with(|flag| flag.replace(false)) {
+                RepaintBufferType::ReusedBuffer
+            } else {
+                RepaintBufferType::NewBuffer
+            };
+            let window = MinimalSoftwareWindow::new(buffer_type);
             LATEST.with(|slot| *slot.borrow_mut() = Some(window.clone()));
             Ok(window)
         }
@@ -5226,6 +5235,11 @@ pub(crate) mod test_platform {
         // Already set on this thread. Another thread's context does not
         // occupy this slot, so a second thread still installs its own.
         let _ = result;
+    }
+
+    /// Makes the next window adapter reuse its frame buffer, then resets the switch.
+    pub fn next_window_reuses_buffer() {
+        NEXT_REUSED.with(|flag| flag.set(true));
     }
 
     pub fn latest_window() -> Rc<MinimalSoftwareWindow> {
@@ -10346,6 +10360,64 @@ mod completion_open_tests {
     }
 }
 
+#[cfg(test)]
+mod repaint_guard_tests {
+    use super::*;
+    use slint::ComponentHandle;
+
+    fn drain_repaint_guard(g: &Rc<Gui>) {
+        for _ in 0..10 {
+            repaint_guard(g);
+            if *g.repaint_pulses.borrow() == 0 {
+                break;
+            }
+        }
+    }
+
+    #[test]
+    fn restore_pulse_burst_ends_at_rest_on_every_arm() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let fixture = behavior_support::engine_fixture("repaint-guard");
+        let g = gui_for_test_with_ui(fixture.engine.clone(), None, ui.as_weak());
+        ui.set_repaint_pulse(false);
+        arm_repaint(&g);
+        drain_repaint_guard(&g);
+        assert_eq!(*g.repaint_pulses.borrow(), 0);
+        assert!(
+            !ui.get_repaint_pulse(),
+            "first restore pulse burst must end on the rest brush"
+        );
+        arm_repaint(&g);
+        drain_repaint_guard(&g);
+        assert_eq!(*g.repaint_pulses.borrow(), 0);
+        assert!(
+            !ui.get_repaint_pulse(),
+            "second restore pulse burst must also end on the rest brush"
+        );
+    }
+
+    #[test]
+    fn rearm_mid_burst_still_ends_at_rest() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let fixture = behavior_support::engine_fixture("repaint-guard-midburst");
+        let g = gui_for_test_with_ui(fixture.engine.clone(), None, ui.as_weak());
+        ui.set_repaint_pulse(false);
+        arm_repaint(&g);
+        repaint_guard(&g);
+        assert!(ui.get_repaint_pulse());
+        assert_eq!(*g.repaint_pulses.borrow(), 3);
+        arm_repaint(&g);
+        assert_eq!(*g.repaint_pulses.borrow(), 5);
+        drain_repaint_guard(&g);
+        assert_eq!(*g.repaint_pulses.borrow(), 0);
+        assert!(
+            !ui.get_repaint_pulse(),
+            "a mid-burst re-arm must add the extra flip back to rest"
+        );
+    }
+}
 #[cfg(test)]
 mod tray_cycle_tests {
     use super::{WindowOp, MINIMIZE_TO_TRAY_OPS, SHOW_FROM_TRAY_OPS};

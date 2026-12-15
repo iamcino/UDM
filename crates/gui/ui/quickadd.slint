@@ -37,7 +37,7 @@ export component QuickAddWindow inherits Window {
     icon: @image-url("../assets/icon.png");
     no-frame: true;
     // Restore-repaint pulse, same trick as the detail windows.
-    background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+    background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
     // Fixed size, same form-dialog class as IntegrationWindow
@@ -132,7 +132,7 @@ export component QuickAddWindow inherits Window {
         width: 100%;
         y: 32px;
         height: root.height - 32px;
-        background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
 
         fs := FocusScope {
             width: 100%;
