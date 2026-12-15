@@ -7,7 +7,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 ### Thay đổi
 
 - Theo mặc định, UDM vẫn hỏi trước khi nhận lượt tải từ trình duyệt. Tắt tùy chọn "Ask before capturing downloads" trong phần cài đặt để bắt đầu tải theo các giá trị mặc định của hộp thoại.
-- Các nút thao tác trong phần cài đặt có thêm biểu tượng và đường viền. Bạn có thể chọn biểu tượng tương ứng để mở trực tiếp Chrome Web Store, Microsoft Edge Add-ons, GitHub hoặc GitLab.
+- Các nút thao tác trong phần cài đặt có thêm biểu tượng và đường viền. Bạn có thể chọn biểu tượng tương ứng để mở trực tiếp Chrome Web Store, Microsoft Edge Add-ons, Firefox Add-ons, GitHub hoặc GitLab.
 - Danh sách tải xuống hiển thị tổng dung lượng các tệp đã chọn và số tệp chưa rõ dung lượng.
 - Bạn có thể chuyển các tệp đã tải xong vào Thùng rác của Windows ngay trong UDM.
 - Thanh tiêu đề trải rộng hết cửa sổ, phía trên trình đơn và thanh bên. Phiên bản và thông tin bản quyền nằm bên phải ở cuối cửa sổ.
