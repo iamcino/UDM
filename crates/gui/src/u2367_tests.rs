@@ -133,29 +133,45 @@ fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
 }
 
 #[test]
-fn drop_target_body_pointer_down_requests_drag() {
+fn drop_target_caption_pointer_down_requests_drag() {
     crate::state::test_platform::install();
     let ui = crate::DropTargetWindow::new().unwrap();
     ui.set_theme_index(0);
     ui.invoke_apply_appearance();
     let drags = Rc::new(Cell::new(0));
     let d = drags.clone();
-    ui.on_drag(move || d.set(d.get() + 1));
+    ui.on_chrome_drag(move || d.set(d.get() + 1));
     ui.show().unwrap();
-    ui.window()
-        .set_size(slint::LogicalSize::new(420.0, 300.0));
+    ui.window().set_size(slint::LogicalSize::new(560.0, 400.0));
     slint::platform::update_timers_and_animations();
-    let pos = slint::LogicalPosition::new(210.0, 62.0);
+
+    let caption = slint::LogicalPosition::new(280.0, 16.0);
     ui.window().dispatch_event(WindowEvent::PointerPressed {
-        position: pos,
+        position: caption,
         button: PointerEventButton::Left,
     });
     ui.window().dispatch_event(WindowEvent::PointerReleased {
-        position: pos,
+        position: caption,
         button: PointerEventButton::Left,
     });
     slint::platform::update_timers_and_animations();
-    assert_eq!(drags.get(), 1, "body mouse-down must reach the drag callback");
+    assert_eq!(
+        drags.get(),
+        1,
+        "caption mouse-down must reach the drag callback"
+    );
+
+    let body = slint::LogicalPosition::new(280.0, 100.0);
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: body,
+        button: PointerEventButton::Left,
+    });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: body,
+        button: PointerEventButton::Left,
+    });
+    slint::platform::update_timers_and_animations();
+    assert_eq!(drags.get(), 1, "body mouse-down must not request drag");
     ui.hide().unwrap();
 }
 

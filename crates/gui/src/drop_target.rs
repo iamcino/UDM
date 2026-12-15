@@ -3,7 +3,7 @@
 //! URL text (paste, or text dropped onto the field) and routes it through
 //! the same reviewed intake as the clipboard monitor: one URL opens the
 //! quick-add draft, a list opens the batch preview. File or executable
-//! content is classified and rejected — never run, never turned into a
+//! content is classified and rejected - never run, never turned into a
 //! task. Nothing here touches the network (GA4); no clipboard or field
 //! content is ever logged.
 //!
@@ -41,7 +41,7 @@ fn tr(g: &Gui, key: &str) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
-/// Explicit open (or focus). Never called from intake itself — the window
+/// Explicit open (or focus). Never called from intake itself - the window
 /// is a user surface, not an automatic prompt.
 pub fn open(g: &Rc<Gui>) {
     if g.drop_target.borrow().window.is_none() {
@@ -69,13 +69,12 @@ pub fn open(g: &Rc<Gui>) {
     g.drop_target.borrow_mut().open = true;
     paint(g);
     set_status(g, String::new(), false);
+    text_edited(g);
     let window = g.drop_target.borrow().window.clone();
     if let Some(window) = window {
         // Show first: an unrealised window reports a zero size, which would
         // anchor it off-screen (the popup's lesson).
         let _ = window.show();
-        // W4: kit region/backdrop/border chrome, no DWM shadow (O-1).
-        crate::kit_frame::apply_surface_chrome(&*window);
         place(g);
         window.invoke_grab_focus();
     }
@@ -90,11 +89,21 @@ pub fn close(g: &Rc<Gui>) {
         window.set_drop_text(SharedString::new());
         window.set_status_text(SharedString::new());
         window.set_status_error(false);
+        window.set_review_enabled(false);
         let _ = window.hide();
     }
     let mut session = g.drop_target.borrow_mut();
     session.open = false;
     session.area = None;
+}
+
+fn dismiss(g: &Rc<Gui>) {
+    close(g);
+    if let Some(ui) = g.ui.upgrade() {
+        if ui.window().is_visible() {
+            crate::state::focus_native_window(ui.window());
+        }
+    }
 }
 
 /// Poll path: keep the appearance in step with the main window while open.
@@ -107,10 +116,11 @@ pub fn refresh(g: &Rc<Gui>) {
 }
 
 fn wire(created: &crate::DropTargetWindow, g: &Rc<Gui>) {
+    crate::wire_fixed_dialog_chrome_ops!(*created, g);
     let weak = Rc::downgrade(g);
     created.on_dismiss(move || {
         if let Some(g) = weak.upgrade() {
-            close(&g);
+            dismiss(&g);
         }
     });
     let weak = Rc::downgrade(g);
@@ -125,31 +135,84 @@ fn wire(created: &crate::DropTargetWindow, g: &Rc<Gui>) {
             review(&g);
         }
     });
-    let weak_window = created.as_weak();
-    created.on_drag(move || {
-        if let Some(window) = weak_window.upgrade() {
-            crate::window_ops::drag(window.window());
+    let weak = Rc::downgrade(g);
+    created.on_text_edited(move || {
+        if let Some(g) = weak.upgrade() {
+            text_edited(&g);
         }
     });
     let weak = Rc::downgrade(g);
     created.window().on_close_requested(move || {
         if let Some(g) = weak.upgrade() {
-            close(&g);
+            dismiss(&g);
         }
         slint::CloseRequestResponse::HideWindow
     });
 }
 
 fn paste(g: &Rc<Gui>) {
-    let Some(text) = read_clipboard_text() else {
-        set_status(g, tr(g, "The clipboard is empty."), true);
+    paste_text(g, read_clipboard_text());
+}
+
+fn paste_text(g: &Rc<Gui>, text: Option<String>) {
+    let Some(text) = text.filter(|text| !text.trim().is_empty()) else {
+        set_status(
+            g,
+            tr(
+                g,
+                "The clipboard has no text. Copy a URL, then press Paste.",
+            ),
+            true,
+        );
         return;
     };
     let window = g.drop_target.borrow().window.clone();
     if let Some(window) = window {
-        window.set_drop_text(SharedString::from(text));
+        let existing = window.get_drop_text().to_string();
+        let merged = if existing.trim().is_empty() {
+            text
+        } else {
+            format!("{}\n{}", existing.trim_end_matches(['\r', '\n']), text)
+        };
+        window.set_drop_text(SharedString::from(merged));
     }
-    set_status(g, tr(g, "Text pasted. Press Review URLs."), false);
+    text_edited(g);
+}
+
+fn text_edited(g: &Rc<Gui>) {
+    let window = g.drop_target.borrow().window.clone();
+    let Some(window) = window else { return };
+    let text = window.get_drop_text().to_string();
+    match clipboard::classify_drop(&text) {
+        DropContent::Ignored => {
+            window.set_review_enabled(false);
+            set_status(
+                g,
+                tr(g, "Review URLs needs at least one HTTP(S) URL."),
+                false,
+            );
+        }
+        DropContent::File => {
+            window.set_review_enabled(false);
+            set_status(
+                g,
+                tr(
+                    g,
+                    "No HTTP(S) URL found. Files and programs are not accepted - paste text with http:// or https:// links.",
+                ),
+                true,
+            );
+        }
+        DropContent::Urls(urls) => {
+            window.set_review_enabled(true);
+            let status = if urls.len() == 1 {
+                tr(g, "1 URL ready to review.")
+            } else {
+                tr(g, "{n} URLs ready to review.").replace("{n}", &urls.len().to_string())
+            };
+            set_status(g, status, false);
+        }
+    }
 }
 
 /// Classify the field text and route it. URL lists go to the reviewed
@@ -246,6 +309,7 @@ fn place(g: &Rc<Gui>) {
 mod tests {
     use super::*;
     use crate::state::{gui_for_test_with_ui, refresh_ui, test_platform};
+    use slint::platform::{Key, PointerEventButton, WindowEvent};
     use std::sync::Arc;
 
     struct Dir {
@@ -349,7 +413,10 @@ mod tests {
         // Reopening must not resurrect the previous session's text.
         open(&f.g);
         assert!(drop_window(&f.g).get_drop_text().is_empty());
-        assert!(drop_window(&f.g).get_status_text().is_empty());
+        assert_eq!(
+            drop_window(&f.g).get_status_text().as_str(),
+            "Review URLs needs at least one HTTP(S) URL."
+        );
     }
 
     #[test]
@@ -358,6 +425,226 @@ mod tests {
         open(&f.g);
         drop_window(&f.g).invoke_dismiss();
         assert!(!f.g.drop_target.borrow().open);
+    }
+
+    #[test]
+    fn frame_is_fixed_and_maximize_is_inert() {
+        let f = fixture();
+        open(&f.g);
+        let w = drop_window(&f.g);
+        let frame = w.get_frame();
+        assert!(!frame.maximize, "drop target frame must not maximize");
+        assert!(!frame.resizable, "drop target frame must not resize");
+        w.invoke_chrome_toggle_maximize();
+        slint::platform::update_timers_and_animations();
+        assert!(
+            !w.window().is_maximized(),
+            "the fixed-dialog maximize callback must be inert"
+        );
+    }
+
+    #[test]
+    fn cancel_closes_without_routing() {
+        let f = fixture();
+        open(&f.g);
+        let w = drop_window(&f.g);
+        w.set_drop_text(SharedString::from("https://a.test/x.bin"));
+        slint::platform::update_timers_and_animations();
+        w.invoke_dismiss();
+        assert!(!f.g.drop_target.borrow().open, "Cancel must close");
+        assert!(
+            !f.g.quick_add.borrow().is_open(),
+            "Cancel must not route a draft"
+        );
+        assert_eq!(f.ui.get_view(), 0, "Cancel must not open batch preview");
+        assert_eq!(
+            f.engine.snapshot().len(),
+            0,
+            "Cancel must not create a task"
+        );
+        open(&f.g);
+        assert!(drop_window(&f.g).get_drop_text().is_empty());
+    }
+
+    #[test]
+    fn review_is_gated_until_a_valid_url() {
+        let f = fixture();
+        open(&f.g);
+        let w = drop_window(&f.g);
+        assert!(!w.get_review_enabled());
+        assert!(!w.get_status_error());
+        assert_eq!(
+            w.get_status_text().as_str(),
+            "Review URLs needs at least one HTTP(S) URL."
+        );
+
+        w.set_drop_text(SharedString::from("C:\\Users\\me\\setup.exe"));
+        slint::platform::update_timers_and_animations();
+        assert!(!w.get_review_enabled());
+        assert!(w.get_status_error());
+        assert_eq!(
+            w.get_status_text().as_str(),
+            "No HTTP(S) URL found. Files and programs are not accepted - paste text with http:// or https:// links."
+        );
+        assert_eq!(w.get_drop_text().as_str(), "C:\\Users\\me\\setup.exe");
+
+        w.invoke_review_requested();
+        slint::platform::update_timers_and_animations();
+        assert!(
+            f.g.drop_target.borrow().open,
+            "disabled review must not close"
+        );
+        assert!(
+            !f.g.quick_add.borrow().is_open(),
+            "disabled review must not draft"
+        );
+        assert_eq!(f.ui.get_view(), 0, "disabled review must not batch");
+        assert_eq!(f.engine.snapshot().len(), 0);
+
+        w.set_drop_text(SharedString::from("https://a.test/x.bin"));
+        slint::platform::update_timers_and_animations();
+        assert!(w.get_review_enabled());
+        assert!(!w.get_status_error());
+        assert_eq!(w.get_status_text().as_str(), "1 URL ready to review.");
+
+        w.set_drop_text(SharedString::from(
+            "https://a.test/x.bin\nhttps://a.test/y.bin",
+        ));
+        slint::platform::update_timers_and_animations();
+        assert!(w.get_review_enabled());
+        assert_eq!(w.get_status_text().as_str(), "2 URLs ready to review.");
+    }
+
+    #[test]
+    fn paste_inserts_and_reports_empty_clipboard() {
+        let f = fixture();
+        open(&f.g);
+        let w = drop_window(&f.g);
+        w.set_drop_text(SharedString::from("keep"));
+        paste_text(&f.g, None);
+        assert_eq!(w.get_drop_text().as_str(), "keep");
+        assert!(w.get_status_error());
+        assert_eq!(
+            w.get_status_text().as_str(),
+            "The clipboard has no text. Copy a URL, then press Paste."
+        );
+        paste_text(&f.g, Some("   ".to_string()));
+        assert_eq!(w.get_drop_text().as_str(), "keep");
+        assert_eq!(
+            w.get_status_text().as_str(),
+            "The clipboard has no text. Copy a URL, then press Paste."
+        );
+
+        w.set_drop_text(SharedString::new());
+        paste_text(&f.g, Some("https://a.test/1.bin".to_string()));
+        assert_eq!(w.get_drop_text().as_str(), "https://a.test/1.bin");
+        assert!(w.get_review_enabled());
+        assert_eq!(w.get_status_text().as_str(), "1 URL ready to review.");
+
+        paste_text(&f.g, Some("https://a.test/2.bin".to_string()));
+        assert_eq!(
+            w.get_drop_text().as_str(),
+            "https://a.test/1.bin\nhttps://a.test/2.bin"
+        );
+        assert_eq!(w.get_status_text().as_str(), "2 URLs ready to review.");
+    }
+
+    fn key(w: &crate::DropTargetWindow, text: SharedString) {
+        w.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        w.window().dispatch_event(WindowEvent::KeyReleased { text });
+        slint::platform::update_timers_and_animations();
+    }
+
+    fn click_body(w: &crate::DropTargetWindow) {
+        let pos = slint::LogicalPosition::new(4.0, 40.0);
+        w.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: pos });
+        w.window().dispatch_event(WindowEvent::PointerPressed {
+            position: pos,
+            button: PointerEventButton::Left,
+        });
+        w.window().dispatch_event(WindowEvent::PointerReleased {
+            position: pos,
+            button: PointerEventButton::Left,
+        });
+        slint::platform::update_timers_and_animations();
+    }
+
+    #[test]
+    fn keyboard_tab_order_follows_visual_order() {
+        let f = fixture();
+        open(&f.g);
+        let w = drop_window(&f.g);
+        w.window().set_size(slint::LogicalSize::new(560.0, 400.0));
+        slint::platform::update_timers_and_animations();
+        w.invoke_grab_focus();
+        slint::platform::update_timers_and_animations();
+        key(&w, "x".into());
+        assert!(
+            w.get_drop_text().contains('x'),
+            "grab-focus must land in the URL text area: {:?}",
+            w.get_drop_text()
+        );
+        w.set_drop_text(SharedString::from("https://a.test/x.bin"));
+        slint::platform::update_timers_and_animations();
+
+        let before_text = w.get_drop_text();
+        key(&w, Key::Backtab.into());
+        key(&w, " ".into());
+        assert!(
+            w.get_drop_text() != before_text || w.get_status_error(),
+            "Shift+Tab from the field must activate Paste first: text {:?}, status {:?}",
+            w.get_drop_text(),
+            w.get_status_text()
+        );
+
+        let len = w.get_drop_text().len();
+        key(&w, Key::Tab.into());
+        key(&w, " ".into());
+        assert_eq!(
+            w.get_drop_text().len(),
+            len + 1,
+            "Tab after Paste must land in the URL text area"
+        );
+
+        key(&w, Key::Tab.into());
+        key(&w, " ".into());
+        assert!(
+            !f.g.drop_target.borrow().open,
+            "the next stop after the text area must be Cancel"
+        );
+
+        open(&f.g);
+        let w = drop_window(&f.g);
+        w.window().set_size(slint::LogicalSize::new(560.0, 400.0));
+        w.set_drop_text(SharedString::from(
+            "https://a.test/y.bin\nhttps://a.test/z.bin",
+        ));
+        slint::platform::update_timers_and_animations();
+        click_body(&w);
+        for _ in 0..4 {
+            key(&w, Key::Tab.into());
+        }
+        key(&w, " ".into());
+        slint::platform::update_timers_and_animations();
+        assert!(
+            !f.g.drop_target.borrow().open,
+            "Review URLs must activate from the final stop"
+        );
+        assert_eq!(
+            f.ui.get_view(),
+            1,
+            "Review URLs must route the batch preview"
+        );
+
+        open(&f.g);
+        let w = drop_window(&f.g);
+        key(&w, Key::Escape.into());
+        assert!(
+            !f.g.drop_target.borrow().open,
+            "Escape anywhere in the dialog must close it"
+        );
     }
 
     #[test]
@@ -429,10 +716,10 @@ mod a4_render_tests {
     use super::*;
     use crate::state::{gui_for_test_with_ui, refresh_ui, test_platform};
     use slint::platform::software_renderer::MinimalSoftwareWindow;
-    use slint::platform::WindowEvent;
+    use slint::platform::{Key, PointerEventButton, WindowEvent};
     use std::sync::Arc;
 
-    const DROP: (u32, u32) = (420, 300);
+    const DROP: (u32, u32) = (560, 400);
     const SETTINGS: (u32, u32) = (1000, 2000);
 
     struct Dir {
@@ -578,19 +865,65 @@ mod a4_render_tests {
         frame.iter().filter(|p| **p != bg).count()
     }
 
+    fn reclassify_in_current_language(drop: &crate::DropTargetWindow) {
+        let text = drop.get_drop_text();
+        drop.set_drop_text(SharedString::new());
+        slint::platform::update_timers_and_animations();
+        drop.set_drop_text(text);
+        slint::platform::update_timers_and_animations();
+    }
+
     #[test]
-    fn a4_drop_states_render_en_vi_dark() {
+    fn a4_drop_states_render_en_vi_light_dark() {
         let f = fixture();
-        let empty = render(&f.drop_window, "a4-drop-empty", DROP);
+        let empty = render(&f.drop_window, "a4-drop-empty-light-en", DROP);
         let repeat = render(&f.drop_window, "a4-drop-empty-repeat", DROP);
         assert_eq!(empty, repeat, "settled frame must be deterministic");
         assert!(content(&empty) > 500, "empty frame is blank");
 
+        f.drop
+            .set_drop_text(SharedString::from("https://a.test/file.bin"));
+        slint::platform::update_timers_and_animations();
+        assert!(f.drop.get_review_enabled(), "one valid URL enables Review");
+        std::thread::sleep(std::time::Duration::from_millis(140));
+        slint::platform::update_timers_and_animations();
+        let ready = render(&f.drop_window, "a4-drop-url-ready", DROP);
+        assert!(
+            diff(&empty, &ready) > 100,
+            "URL-ready state did not repaint"
+        );
+
         f.drop.set_drop_text(SharedString::from(
             "https://a.test/file.bin\nhttps://a.test/other.bin",
         ));
+        slint::platform::update_timers_and_animations();
         let urls = render(&f.drop_window, "a4-drop-urls", DROP);
-        assert!(diff(&empty, &urls) > 100, "field text did not repaint");
+        assert!(diff(&ready, &urls) > 50, "field text did not repaint");
+
+        f.drop.invoke_grab_focus();
+        let text: SharedString = Key::Backtab.into();
+        f.drop_window
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        f.drop_window
+            .dispatch_event(WindowEvent::KeyReleased { text });
+        slint::platform::update_timers_and_animations();
+        let paste_focus = render(&f.drop_window, "a4-drop-focus-paste", DROP);
+        assert!(
+            diff(&urls, &paste_focus) > 20,
+            "keyboard focus on Paste did not repaint"
+        );
+        let pos = slint::LogicalPosition::new(4.0, 40.0);
+        f.drop_window
+            .dispatch_event(WindowEvent::PointerMoved { position: pos });
+        f.drop_window.dispatch_event(WindowEvent::PointerPressed {
+            position: pos,
+            button: PointerEventButton::Left,
+        });
+        f.drop_window.dispatch_event(WindowEvent::PointerReleased {
+            position: pos,
+            button: PointerEventButton::Left,
+        });
+        slint::platform::update_timers_and_animations();
 
         f.drop
             .set_drop_text(SharedString::from("C:\\Users\\me\\setup.exe"));
@@ -603,15 +936,36 @@ mod a4_render_tests {
         );
 
         f.ui.set_language_index(1);
+        f.ui.invoke_apply_native_theme();
         refresh(&f.g);
-        let vi = render(&f.drop_window, "a4-drop-vi", DROP);
-        assert!(diff(&rejected, &vi) > 200, "VI labels did not repaint");
+        reclassify_in_current_language(&f.drop);
+        let vi_light = render(&f.drop_window, "a4-drop-vi-light", DROP);
+        assert!(
+            diff(&rejected, &vi_light) > 200,
+            "VI labels did not repaint"
+        );
 
         f.ui.set_language_index(0);
+        f.ui.set_theme_pref(0);
         f.ui.set_theme_index(0);
+        f.ui.invoke_apply_native_theme();
         refresh(&f.g);
-        let dark = render(&f.drop_window, "a4-drop-dark", DROP);
-        assert!(diff(&rejected, &dark) > 3000, "dark theme did not repaint");
+        reclassify_in_current_language(&f.drop);
+        let dark_en = render(&f.drop_window, "a4-drop-dark-en", DROP);
+        assert!(
+            diff(&rejected, &dark_en) > 3000,
+            "dark theme did not repaint"
+        );
+
+        f.ui.set_language_index(1);
+        f.ui.invoke_apply_native_theme();
+        refresh(&f.g);
+        reclassify_in_current_language(&f.drop);
+        let dark_vi = render(&f.drop_window, "a4-drop-vi-dark", DROP);
+        assert!(
+            diff(&dark_en, &dark_vi) > 200,
+            "dark VI labels did not repaint"
+        );
     }
 
     #[test]

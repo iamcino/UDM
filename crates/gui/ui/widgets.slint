@@ -125,8 +125,8 @@ export component ActionButton inherits Rectangle {
         : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : Theme.group-alt)
         : root.outlined ? Theme.group-alt : transparent;
     border-radius: Theme.r-control;
-    border-width: root.secondary ? (fs.has-focus ? 2px : 1px) : fs.has-focus || root.outlined ? 1px : 0px;
-    border-color: fs.has-focus ? Theme.accent : Theme.label2;
+    border-width: root.secondary ? (fs.has-focus ? 2px : 1px) : ((!root.is-enabled && root.primary) || fs.has-focus || root.outlined ? 1px : 0px);
+    border-color: fs.has-focus ? Theme.accent : (!root.is-enabled && root.primary ? Theme.separator : Theme.label2);
     animate background { duration: 120ms; easing: ease-out; }
     opacity: root.is-enabled ? 1 : 0.35;
     clip: true;
@@ -139,7 +139,7 @@ export component ActionButton inherits Rectangle {
             width: root.icon-size;
             alignment: center;
             Icon {
-                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.primary ? white : root.tint;
+                width: root.icon-size; height: root.icon-size; icon: root.icon; color: !root.is-enabled && root.primary ? Theme.label : root.primary ? white : root.tint;
             }
         }
         label-text := Text {
@@ -151,7 +151,7 @@ export component ActionButton inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             text: root.label;
-            color: root.primary ? white : root.secondary ? Theme.label : touch.has-hover ? Theme.label : root.tint;
+            color: !root.is-enabled && root.primary ? Theme.label : root.primary ? white : root.secondary ? Theme.label : touch.has-hover ? Theme.label : root.tint;
             font-size: 12px;
             font-weight: (root.primary || root.secondary || touch.has-hover) ? 600 : 400;
         }

@@ -1476,7 +1476,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
 /// Native raise for a window this process already owns. winit's
 /// `focus_window` is the same call the integration dialog uses (Alt +
 /// SetForegroundWindow inside winit). No second activation hack.
-fn focus_native_window(window: &slint::Window) {
+pub(crate) fn focus_native_window(window: &slint::Window) {
     use slint::winit_030::WinitWindowAccessor;
     if window
         .with_winit_window(|winit_window| {
