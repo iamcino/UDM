@@ -523,8 +523,7 @@ pub fn setup(
             0 => ("NAME", 13.0),
             1 => ("SIZE", 12.0),
             2 => ("STATUS", 11.0),
-            3 => ("SPEED", 11.0),
-            4 => ("ADDED", 11.0),
+            3 => ("ADDED", 12.0),
             _ => return 100.0,
         };
         ui.set_measure_font_size(11.0);
@@ -534,7 +533,7 @@ pub fn setup(
         // Numeric cells and the auto-fit ruler must use the same fixed advances.
         // Header labels stay in the regular UI family.
         ui.set_measure_font_size(font_size);
-        ui.set_measure_numeric(matches!(column, 1 | 3 | 4));
+        ui.set_measure_numeric(matches!(column, 1 | 3));
         // Fit every row in the current filtered model, including rows outside
         // the viewport. Work is performed on demand, never on progress ticks.
         for row in g.tasks.iter() {
@@ -542,8 +541,7 @@ pub fn setup(
                 0 => &[row.name.as_str()],
                 1 => &[row.total_text.as_str(), row.received_text.as_str()],
                 2 => &[row.state_label.as_str()],
-                3 => &[row.speed_text.as_str(), row.eta_text.as_str()],
-                4 => &[row.created_text.as_str()],
+                3 => &[row.created_text.as_str()],
                 _ => &[],
             };
             for text in texts {
@@ -555,7 +553,8 @@ pub fn setup(
                 width = width.max(ui.get_measured_text_width());
             }
         }
-        // Status includes the percentage beside its label, plus a gap.
+        // Status holds the settled capsule (28px of dot and padding) or the
+        // percent beside the speed while bytes move, whichever is wider.
         width + if column == 2 { 60.0 } else { 24.0 }
     });
 
@@ -583,29 +582,7 @@ pub fn setup(
     let g = gui.clone();
     ui.on_remove(move |id| act(&g, || g.engine.remove(id as u64, false)));
     let g = gui.clone();
-    ui.on_delete_file(move |id| {
-        let id = id as u64;
-        act(&g, || {
-            recycle_completed(&g.engine, id, |path| {
-                #[cfg(windows)]
-                {
-                    let Some(ui) = g.ui.upgrade() else {
-                        return false;
-                    };
-                    return crate::recycle::confirm(
-                        crate::win32_theme::hwnd_of(ui.window()),
-                        path,
-                        ui.get_language_index() == 1,
-                    );
-                }
-                #[cfg(not(windows))]
-                {
-                    let _ = path;
-                    true
-                }
-            })
-        });
-    });
+    ui.on_delete_file(move |id| recycle_asking(&g, id as u64));
     let g = gui.clone();
     ui.on_copy_url(move |id| copy_task_url(&g, id as u64));
     let g = gui.clone();
@@ -649,6 +626,12 @@ pub fn setup(
     ui.on_strip_remove(move || {
         if let Some(id) = sole_selected(&g) {
             act(&g, || g.engine.remove(id, false));
+        }
+    });
+    let g = gui.clone();
+    ui.on_strip_recycle(move || {
+        if let Some(id) = sole_selected(&g) {
+            recycle_asking(&g, id);
         }
     });
     let g = gui.clone();
@@ -1120,6 +1103,20 @@ fn wire_selection_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
         g.selection.borrow_mut().clear();
         ui_set_bulk_remove_armed(&g, false);
         toast(&g, format!("removed {handled}, skipped {skipped}"), false);
+        refresh(&g);
+    });
+    let g = gui.clone();
+    ui.on_bulk_recycle(move || {
+        // The confirm bar already asked, naming the count of finished files.
+        // Anything else in the selection is left alone and stays selected.
+        let ids: Vec<u64> = g.selection.borrow().selected.iter().copied().collect();
+        let (moved, errors) = recycle_many(&g.engine, &ids);
+        ui_set_bulk_remove_armed(&g, false);
+        let mut text = format!("moved {moved} to the Recycle Bin");
+        if let Some(first) = errors.first() {
+            text.push_str(&format!(", {} failed: {first}", errors.len()));
+        }
+        toast(&g, text, !errors.is_empty());
         refresh(&g);
     });
 }
@@ -2415,7 +2412,7 @@ fn initial_ui_prefs(engine: &Engine) -> UiPreferences {
 /// shipped, language-probed width; a fixed column gets its stored width
 /// verbatim. Visibility and the active sort direction follow the record.
 fn push_columns_to_ui(ui: &AppWindow, prefs: &UiPreferences) {
-    use crate::parity::columns::{CREATED, NAME, RATE, SIZE, STATE};
+    use crate::parity::columns::{CREATED, NAME, SIZE, STATE};
     let sort_dir = |id: &str| -> i32 {
         match prefs.sort.as_ref() {
             Some(s) if s.column == id => {
@@ -2446,11 +2443,6 @@ fn push_columns_to_ui(ui: &AppWindow, prefs: &UiPreferences) {
                 ui.set_col_status_override(override_w);
                 ui.set_col_status_visible(col.visible);
                 ui.set_col_status_sort(dir);
-            }
-            RATE => {
-                ui.set_col_speed_override(override_w);
-                ui.set_col_speed_visible(col.visible);
-                ui.set_col_speed_sort(dir);
             }
             CREATED => {
                 ui.set_col_added_override(override_w);
@@ -2520,6 +2512,51 @@ fn restore_columns(g: &Rc<Gui>) {
     persist_ui_prefs(g);
     push_columns_to_ui(&ui, &g.ui_prefs.borrow());
     refresh(g);
+}
+
+/// Move one finished file to the Recycle Bin after asking. The row button,
+/// the row menu and the toolbar all come through here.
+fn recycle_asking(g: &Rc<Gui>, id: u64) {
+    act(g, || {
+        recycle_completed(&g.engine, id, |path| {
+            #[cfg(windows)]
+            {
+                let Some(ui) = g.ui.upgrade() else {
+                    return false;
+                };
+                return crate::recycle::confirm(
+                    crate::win32_theme::hwnd_of(ui.window()),
+                    path,
+                    ui.get_language_index() == 1,
+                );
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = path;
+                true
+            }
+        })
+    });
+}
+
+/// Recycle every finished task among `ids`; the rest are not touched. A file
+/// that cannot be moved keeps its record and its error is returned.
+fn recycle_many(engine: &usagi::Engine, ids: &[u64]) -> (usize, Vec<String>) {
+    let mut moved = 0;
+    let mut errors = Vec::new();
+    for &id in ids {
+        if !engine
+            .task(id)
+            .is_some_and(|t| caps_for_state(t.state).can_open_file)
+        {
+            continue;
+        }
+        match recycle_completed(engine, id, |_| true) {
+            Ok(()) => moved += 1,
+            Err(e) => errors.push(e.to_string()),
+        }
+    }
+    (moved, errors)
 }
 
 fn recycle_completed(
@@ -2737,6 +2774,8 @@ fn refresh(g: &Rc<Gui>) {
         }),
         data_dir_text: SharedString::from(util::display_path(&paths.root)),
         disk_text: prev_status.disk_text,
+        disk_free_text: prev_status.disk_free_text,
+        disk_note_text: prev_status.disk_note_text,
         disk_fraction: prev_status.disk_fraction,
     });
 
@@ -2764,6 +2803,14 @@ fn refresh(g: &Rc<Gui>) {
                         util::human_bytes(total as f64)
                     )
                 });
+                status.disk_free_text = util::human_bytes(free as f64).into();
+                let total_text = util::human_bytes(total as f64);
+                status.disk_note_text = if ui.get_language_index() == 1 {
+                    format!("trống trên {total_text}")
+                } else {
+                    format!("free of {total_text}")
+                }
+                .into();
                 status.disk_fraction = ((total - free) as f64 / total as f64) as f32;
                 ui.set_status(status);
             }
@@ -3175,6 +3222,7 @@ fn publish_strip(ui: &AppWindow, snapshots: &[TaskSnapshot], selected: &BTreeSet
     ui.set_can_strip_folder(enable.open_folder);
     ui.set_can_strip_copy(enable.copy_url);
     ui.set_can_strip_retry(enable.retry);
+    ui.set_recyclable_count(caps.iter().filter(|c| c.can_open_file).count() as i32);
 }
 
 /// A1 menu enablement. Same snapshot, same pruned selection as the strip, and
@@ -5585,6 +5633,17 @@ mod recycle_completed_tests {
     }
 
     #[test]
+    fn bulk_recycle_leaves_unfinished_tasks_alone() {
+        let f = engine_fixture("recycle-bulk-unfinished");
+        let id = f
+            .engine
+            .add(AddRequest::new("http://127.0.0.1:9/part.bin").start_paused(true))
+            .unwrap();
+        assert_eq!(recycle_many(&f.engine, &[id]), (0, vec![]));
+        assert!(f.engine.task(id).is_some());
+    }
+
+    #[test]
     fn missing_file_reports_recycle_error_and_keeps_record() {
         let f = engine_fixture("recycle-missing");
         let payload = b"missing before recycle".repeat(64);
@@ -6261,6 +6320,8 @@ mod a3_render_tests {
         let render = |tag: &str| -> Vec<slint::Rgb8Pixel> {
             let mut status = ui.get_status();
             status.disk_text = disk.disk_text.clone();
+            status.disk_free_text = disk.disk_free_text.clone();
+            status.disk_note_text = disk.disk_note_text.clone();
             status.disk_fraction = disk.disk_fraction;
             ui.set_status(status);
             // 1040 is the window's preferred width, the width the Added
@@ -6369,19 +6430,19 @@ mod a3_render_tests {
         );
 
         // Item 3: at 1040 the actions header is right-aligned in its column,
-        // so its ink ends within the header bar, and the remove mark (the
-        // red × on a paused row) is inside that same bar. English already
-        // fitted; Vietnamese used to clip both past the bar.
+        // so its ink ends within the header bar, and the row's last control
+        // ends on that same edge. English already fitted; Vietnamese used to
+        // clip both past the bar.
         let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
             let w = 1040usize;
             // Locate the actual header ink rather than pinning the old toolbar
             // height and gray palette. Keep this a pixel clipping check: both
-            // the actions title and remove mark must fit the painted table.
+            // the actions title and the last row control must fit the table.
             let header_y = (160..320)
                 .find(|y| {
                     ((w - 150)..(w - 16)).any(|x| {
                         let p = frame[y * w + x];
-                        p.r > 180 && p.g > 180 && p.b > 180
+                        p.r > 130 && p.g > 130 && p.b > 130
                     })
                 })
                 .expect("actions header ink must be present");
@@ -6397,7 +6458,7 @@ mod a3_render_tests {
             for y in header_y..header_y + 20 {
                 for x in 0..w {
                     let p = frame[y * w + x];
-                    if p.r > 180 && p.g > 180 && p.b > 180 {
+                    if p.r > 130 && p.g > 130 && p.b > 130 {
                         text_right = text_right.max(x);
                     }
                 }
@@ -6406,18 +6467,17 @@ mod a3_render_tests {
                 bar_right > 900 && text_right + 20 >= bar_right && text_right <= bar_right,
                 "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
             );
-            let mut mark_right = 0usize;
-            for y in header_y + 26..header_y + 100 {
-                for x in 0..w {
-                    let p = frame[y * w + x];
-                    if p.r > 140 && p.r > p.g.saturating_add(40) && p.r > p.b.saturating_add(40) {
-                        mark_right = mark_right.max(x);
+            let mut control_right = 0usize;
+            for y in header_y + 26..header_y + 80 {
+                for x in 0..=bar_right {
+                    if frame[y * w + x] != bar_color {
+                        control_right = control_right.max(x);
                     }
                 }
             }
             assert!(
-                mark_right > 0 && mark_right <= bar_right,
-                "{label}: remove mark ends at x={mark_right}, header bar at x={bar_right}"
+                control_right.abs_diff(text_right) <= 2,
+                "{label}: last row control ends at x={control_right}, header text at x={text_right}"
             );
         };
         actions_inside(&default, "en 1040");

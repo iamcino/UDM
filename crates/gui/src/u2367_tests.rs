@@ -180,32 +180,37 @@ fn drop_target_caption_pointer_down_requests_drag() {
 }
 
 #[test]
-fn confirm_bar_hides_clear_finished_and_row_remove_is_icon_only() {
+fn confirm_bar_replaces_the_toolbar_and_row_delete_is_icon_only() {
     let source = include_str!("../ui/views/downloads.slint");
+    // The armed bar stands in for the whole toolbar row, Clear finished
+    // included, so the two can never be on screen together.
+    let normal = source
+        .find("if !root.bulk-remove-armed: HorizontalLayout {")
+        .unwrap();
+    let armed = source
+        .find("if root.bulk-remove-armed: Rectangle {")
+        .unwrap();
+    assert!(normal < armed);
+    assert!(source[normal..armed].contains("root.clear-finished();"));
+    assert!(!source[armed..].contains("root.clear-finished();"));
     assert!(
-        source.contains("if !root.armed: LabeledIconButton {"),
-        "Clear finished must be absent while the remove confirmation is armed"
+        source[armed..].contains("clicked => { root.bulk-remove-armed = false; }"),
+        "the confirm bar must wire Cancel"
     );
-    assert_eq!(
-        source
-            .matches("cancel-armed => { root.bulk-remove-armed = false; }")
-            .count(),
-        2,
-        "both normal and wrapped utility clusters must wire Cancel"
-    );
-    let remove = source.find("remove-b := ActionButton {").unwrap();
-    let block = &source[remove..remove + 700];
+    // One delete per row: the bin, icon-only, with its name as the tooltip.
+    let delete = source.find("delete-b := SquircleButton {").unwrap();
+    let block = &source[delete..delete + 400];
     assert!(
-        block.contains("icon: Icons.close;"),
-        "row remove must use the kit close icon"
+        block.contains("icon: Icons.trash;"),
+        "row delete must use the kit bin icon"
     );
     assert!(
-        block.contains("icon-only: true;"),
-        "row remove must use the 28x28 icon-only layout"
+        block.contains("tip: I18n.tr(\"Move to Recycle Bin\");"),
+        "row delete must name itself"
     );
     assert!(
-        !block.contains("label: \"×\";"),
-        "row remove must not paint a duplicate text glyph"
+        !source.contains("remove-b :="),
+        "a second delete-like control is back in the row"
     );
 }
 

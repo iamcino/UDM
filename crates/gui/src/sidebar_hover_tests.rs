@@ -47,8 +47,8 @@ fn brand_row_uses_shared_nav_row_states() {
         "brand row must show a keyboard focus ring (UX-FOCUS-01)"
     );
     assert!(
-        brand.contains("Theme.focus-ring"),
-        "brand row focus ring must use the kit Theme.focus-ring token (UX-COLOR-01)"
+        brand.contains("UdmState.accent-ring"),
+        "brand row focus ring must follow the app accent (UX-COLOR-01)"
     );
     assert!(
         brand.contains("accessible-role: button"),
@@ -86,18 +86,18 @@ fn nav_item_has_pressed_and_focus_states() {
         "NavItem must be keyboard-operable (UX-FOCUS-01)"
     );
     assert!(
-        nav.contains("has-focus") && nav.contains("Theme.focus-ring"),
-        "NavItem must show the kit focus ring (UX-FOCUS-01, UX-COLOR-01)"
+        nav.contains("has-focus") && nav.contains("UdmState.accent-ring"),
+        "NavItem must show the accent focus ring (UX-FOCUS-01, UX-COLOR-01)"
     );
 }
 
 #[test]
-fn section_toggle_has_pressed_and_kit_focus_ring() {
+fn section_toggle_has_pressed_and_accent_focus_ring() {
     let app = include_str!("../ui/app.slint");
     let toggle = component_slice(
         app,
         "component SidebarSectionToggle",
-        "component SidebarCaption",
+        "export component AppWindow",
     );
     assert!(
         toggle.contains("touch.has-hover"),
@@ -108,8 +108,8 @@ fn section_toggle_has_pressed_and_kit_focus_ring() {
         "section toggle must bind a pressed state (UX-STATE-01)"
     );
     assert!(
-        toggle.contains("Theme.focus-ring"),
-        "section toggle focus ring must use Theme.focus-ring (UX-FOCUS-01)"
+        toggle.contains("UdmState.accent-ring"),
+        "section toggle focus ring must follow the app accent (UX-FOCUS-01)"
     );
 }
 
@@ -347,9 +347,10 @@ fn brand_row_hover_and_press_repaint_and_click_stays_home() {
 #[ignore = "evidence generator: run explicitly with UDM_SIDEBAR_EVIDENCE_DIR set"]
 fn sidebar_brand_states_render_evidence() {
     let out = std::env::var_os("UDM_SIDEBAR_EVIDENCE_DIR").map(std::path::PathBuf::from);
+    // Ring samples: UdmState.accent-ring on the default blue accent.
     for (theme, dark, label_rgb, ring_rgb) in [
-        ("dark", true, (245, 245, 247), (255, 255, 255)),
-        ("light", false, (29, 29, 31), (0, 0, 0)),
+        ("dark", true, (245, 245, 247), (144, 187, 238)),
+        ("light", false, (29, 29, 31), (9, 105, 218)),
     ] {
         let (ui, window) = build_app_window(dark);
         let (bx, by) = find_brand_point(&ui);

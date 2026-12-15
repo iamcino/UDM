@@ -29,19 +29,49 @@ export global UdmState {
     out property <color> input-bg: Theme.dark ? #0d121b : Theme.group-alt;
     // UI 2027 derived presentation tokens. No additional saved appearance input.
     out property <color> border-strong: Theme.dark ? #ffffff29 : #00000029;
+    // Outline of an editable field: 3:1 against both the field and its card.
+    out property <color> field-border: Theme.dark ? #7a7a82 : #86868d;
     out property <color> glow-edge: accent-hi.with-alpha(0.28);
     out property <color> glow-wash: Theme.accent.with-alpha(0.10);
-    out property <color> flow-end: Theme.accent.mix(#22d3ee, 0.55);
+    // The rest of the accent set. Every value derives from Theme.accent, so
+    // picking another accent moves all of them in one step; no surface may
+    // carry its own accent literal.
+    // accent-fg: text and glyphs on a solid accent fill, by its lightness.
+    out property <color> accent-fg: Theme.accent.to-oklch().lightness > 0.68 ? #111114 : #ffffff;
+    // Hover moves away from accent-fg. Lightening instead drops white text on
+    // blue to 4.22:1 and on orange to 4.40:1.
+    out property <color> accent-hover: Theme.accent.mix(accent-fg == #ffffff ? #000000 : #ffffff, 0.88);
+    out property <color> accent-border: accent-hi.with-alpha(0.45);
+    // Focus rings and the active-nav mark: the raw accent is 2.1 to 2.7:1 on
+    // dark surfaces, accent-hi is 4.9:1 or better on every one of them.
+    out property <color> accent-ring: accent-hi;
+    // Groove behind accent fills. Dark enough that all five accents clear
+    // 3:1 against it (purple, the darkest, is the one that sets it).
+    out property <color> progress-track: Theme.dark ? #050506 : Theme.control-off;
+    out property <color> flow-end: Theme.accent;
     out property <color> success-end: Theme.dark ? #71edbb : ok.mix(#22d3ee, 0.35);
-    out property <color> activity: Theme.dark ? #22d3ee : Theme.accent;
+    out property <color> activity: accent-hi;
     out property <color> nav-hover-wash: Theme.accent.with-alpha(Theme.dark ? 0.061 : 0.068);
     out property <color> nav-selected-hover: Theme.accent.with-alpha(Theme.dark ? 0.23 : 0.18);
     out property <string> numeric-family: "Consolas";
+    // Semantic hues for icon squircles, file tiles and status pills. Fixed
+    // per theme; they never follow the accent.
+    out property <color> hue-green: Theme.dark ? #4ade80 : #0f6b31;
+    out property <color> hue-amber: Theme.dark ? #fbbf24 : #92400e;
+    out property <color> hue-red: Theme.dark ? #fca5a5 : #b91c1c;
+    out property <color> hue-blue: Theme.dark ? #7cb8ff : #1d4ed8;
+    out property <color> hue-purple: Theme.dark ? #d0a2ff : #7e22ce;
+    out property <color> hue-cyan: Theme.dark ? #22d3ee : #0e7490;
+    // Inner inset of every table cell, header and rows alike.
+    out property <length> cell-inset: 8px;
+    out property <length> radius-card: 12px;
+    out property <length> radius-control: 8px;
+    out property <length> radius-badge: 6px;
     out property <length> radius-row: 12px;
     out property <length> radius-pill: 15px;
     out property <length> control-height: 32px;
     out property <length> compact-height: 28px;
     out property <length> detail-key-width: 68px;
-    out property <length> row-height: 72px;
+    out property <length> row-height: 64px;
     out property <length> row-height-compact: 56px;
 }
