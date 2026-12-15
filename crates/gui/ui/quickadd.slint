@@ -40,12 +40,15 @@ export component QuickAddWindow inherits Window {
     background: root.repaint-pulse ? Theme.window-bg.brighter(1.03) : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
+    // Fixed size, same form-dialog class as IntegrationWindow
+    // (owner report 2026-12-15): min = max = preferred, native frame
+    // drops maximize/resize (kit_frame::fixed_dialog).
     preferred-width: 560px;
     preferred-height: 584px;
-    min-width: 480px;
-    min-height: 420px;
-    max-width: 100000px;
-    max-height: 100000px;
+    min-width: 560px;
+    min-height: 584px;
+    max-width: 560px;
+    max-height: 584px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -53,7 +56,7 @@ export component QuickAddWindow inherits Window {
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
-    in-out property <WindowFrame> frame: { active: true, resizable: true, minimize: true, maximize: true, radius: 8px, caption-height: 32px, button-width: 46px };
+    in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
 
     in-out property <string> url-text;
     in-out property <string> filename-text;
@@ -257,14 +260,14 @@ export component QuickAddWindow inherits Window {
                             }
                         }
 
-                        // Category row (Q2=A): dropdown on its own row
-                        // under Save to, "+" pinned at the end.
+                        // Category row (Q2=A): proportionate dropdown
+                        // on its own row under Save to, "+" after it.
+                        // 200px as in IntegrationWindow.
                         HorizontalLayout {
                             spacing: 8px;
                             height: UdmState.control-height;
                             ComboBox {
-                                horizontal-stretch: 1;
-                                min-width: 240px;
+                                width: 200px;
                                 height: UdmState.control-height;
                                 accessible-label: I18n.tr("Category");
                                 model: root.category-labels;
@@ -515,6 +518,7 @@ export component QuickAddWindow inherits Window {
     }
     ChromeOverlay {
         frame: root.frame;
+        show-maximize: false;
         title: root.title;
         icon: @image-url("../assets/icon.png");
         maximized: root.window-maximized;

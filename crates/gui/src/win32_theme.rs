@@ -167,6 +167,55 @@ pub fn is_window_visible(hwnd: isize) -> bool {
     }
 }
 
+/// Style bits a fixed-size dialog must not carry: WS_THICKFRAME
+/// (resize borders) and WS_MAXIMIZEBOX (maximize affordance, sysmenu
+/// Maximize, Win+Up). Pure so the mask is unit-testable off Windows.
+pub fn fixed_dialog_style(style: isize) -> isize {
+    const WS_MAXIMIZEBOX: isize = 0x0001_0000;
+    const WS_THICKFRAME: isize = 0x0004_0000;
+    style & !(WS_MAXIMIZEBOX | WS_THICKFRAME)
+}
+
+/// Strip WS_THICKFRAME/WS_MAXIMIZEBOX from a fixed dialog HWND.
+/// Kit bind_frame install ORs WS_OVERLAPPEDWINDOW into every caption
+/// window regardless of its resizable/maximize flags, so this runs
+/// after install (polled by the fixed-dialog chrome wiring until the
+/// bits are gone, then it is a no-op read). Returns true when the
+/// style is already fixed or was rewritten. SWP_FRAMECHANGED makes
+/// the new style take effect (win32_slint_surface_craft WS-01).
+pub fn enforce_fixed_dialog_style(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE,
+            SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        };
+        if hwnd == 0 {
+            return false;
+        }
+        let style = GetWindowLongPtrW(hwnd as _, GWL_STYLE);
+        let fixed = fixed_dialog_style(style);
+        if fixed == style {
+            return true;
+        }
+        SetWindowLongPtrW(hwnd as _, GWL_STYLE, fixed);
+        SetWindowPos(
+            hwnd as _,
+            0,
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        ) != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        true
+    }
+}
+
 /// Whether the native window is minimized (iconic).
 pub fn is_iconic(hwnd: isize) -> bool {
     #[cfg(windows)]
@@ -490,8 +539,8 @@ fn centered_default(work_area: WindowRect) -> WindowRect {
 #[cfg(test)]
 mod l4_tests {
     use super::{
-        choose_restore_rect, is_iconic_rect, needs_placement_restore, restore_log_is_warn,
-        WindowRect,
+        choose_restore_rect, fixed_dialog_style, is_iconic_rect, needs_placement_restore,
+        restore_log_is_warn, WindowRect,
     };
 
     const WORK: WindowRect = WindowRect {
@@ -512,6 +561,20 @@ mod l4_tests {
         right: 1200,
         bottom: 780,
     };
+
+    #[test]
+    fn fixed_dialog_style_strips_resize_and_maximize_only() {
+        // WS_OVERLAPPEDWINDOW = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+        // | WS_MINIMIZEBOX | WS_MAXIMIZEBOX.
+        let overlapped: isize = 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000;
+        let fixed = fixed_dialog_style(overlapped);
+        assert_eq!(fixed & 0x0004_0000, 0, "WS_THICKFRAME must be stripped");
+        assert_eq!(fixed & 0x0001_0000, 0, "WS_MAXIMIZEBOX must be stripped");
+        assert_eq!(fixed & 0x00C0_0000, 0x00C0_0000, "WS_CAPTION stays");
+        assert_eq!(fixed & 0x0008_0000, 0x0008_0000, "WS_SYSMENU stays");
+        assert_eq!(fixed & 0x0002_0000, 0x0002_0000, "WS_MINIMIZEBOX stays");
+        assert_eq!(fixed_dialog_style(fixed), fixed, "idempotent");
+    }
 
     #[test]
     fn l4_stored_snapshot_wins_over_clobbered_rc_normal() {

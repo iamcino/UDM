@@ -102,8 +102,8 @@ impl QuickAddSession {
 /// preferred/min size so every control is visible at open (DLG1).
 pub const QUICKADD_DEFAULT_LOGICAL_W: f64 = 560.0;
 pub const QUICKADD_DEFAULT_LOGICAL_H: f64 = 584.0;
-pub const QUICKADD_MIN_LOGICAL_W: f64 = 480.0;
-pub const QUICKADD_MIN_LOGICAL_H: f64 = 420.0;
+pub const QUICKADD_MIN_LOGICAL_W: f64 = 560.0;
+pub const QUICKADD_MIN_LOGICAL_H: f64 = 584.0;
 
 struct Review {
     /// Ids captured when the review opened; labels refresh from the
@@ -207,7 +207,7 @@ pub fn open_batch(g: &Rc<Gui>, urls: &[String]) {
 }
 
 fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
-    crate::wire_frameless_chrome_ops!(*created, g);
+    crate::wire_fixed_dialog_chrome_ops!(*created, g);
     let weak = Rc::downgrade(g);
     created.window().on_close_requested(move || {
         if let Some(g) = weak.upgrade() {

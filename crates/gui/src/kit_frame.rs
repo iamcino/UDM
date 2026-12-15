@@ -54,6 +54,22 @@ impl FrameSpec {
             exclusions: Vec::new(),
         }
     }
+
+    /// Fixed-size form dialogs (Browser download, QuickAdd; owner
+    /// report 2026-12-15): no maximize button, no resize edges. The
+    /// kit hit test honors these flags, but kit install still ORs
+    /// WS_OVERLAPPEDWINDOW into the style, so the caller also strips
+    /// WS_THICKFRAME/WS_MAXIMIZEBOX (win32_theme) - sysmenu Maximize
+    /// and Win+Up read the style bits, not the hit test.
+    pub fn fixed_dialog() -> Self {
+        Self {
+            caption_height: 32,
+            minimize: true,
+            maximize: false,
+            resizable: false,
+            exclusions: Vec::new(),
+        }
+    }
 }
 
 /// The generated Slint `WindowFrame` value for a spec before/without a

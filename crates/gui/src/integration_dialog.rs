@@ -156,8 +156,8 @@ pub fn appearance_pending(applied: bool, differs: bool) -> bool {
 /// uses the target monitor's scale; refresh never converts again.
 pub const INTEGRATION_DEFAULT_LOGICAL_W: f64 = 560.0;
 pub const INTEGRATION_DEFAULT_LOGICAL_H: f64 = 504.0;
-pub const INTEGRATION_MIN_LOGICAL_W: f64 = 460.0;
-pub const INTEGRATION_MIN_LOGICAL_H: f64 = 360.0;
+pub const INTEGRATION_MIN_LOGICAL_W: f64 = 560.0;
+pub const INTEGRATION_MIN_LOGICAL_H: f64 = 504.0;
 
 /// What one poll tick does with the dialog. A row that is already open
 /// is only repainted. Opening the next head is the only path that may
@@ -1133,7 +1133,7 @@ fn ensure_window(g: &Rc<Gui>) {
     created.on_browser_return(move || {
         return_to_browser(&gui);
     });
-    crate::wire_frameless_chrome_ops!(created, g);
+    crate::wire_fixed_dialog_chrome_ops!(created, g);
     g.integration_ui.borrow_mut().window = Some(Rc::new(created));
 }
 
@@ -3001,22 +3001,23 @@ mod tests {
     }
 
     #[test]
-    fn integration_window_declares_the_resizable_u1_geometry() {
+    fn integration_window_declares_the_fixed_dialog_geometry() {
         let source = include_str!("../ui/integration.slint");
         for line in [
             "preferred-width: 560px;",
             "preferred-height: 504px;",
-            "min-width: 460px;",
-            "min-height: 360px;",
-            "max-width: 100000px;",
-            "max-height: 100000px;",
+            "min-width: 560px;",
+            "min-height: 504px;",
+            "max-width: 560px;",
+            "max-height: 504px;",
         ] {
             assert!(source.contains(line), "missing {line}");
         }
-        // min < max is the resizable flag winit's window_is_resizable reads.
+        // min = max is the non-resizable flag winit's
+        // window_is_resizable reads (owner report 2026-12-15).
         assert!(
-            source.contains("Resizable:"),
-            "window definition must record why max above min is the resizable flag"
+            source.contains("Fixed size"),
+            "window definition must record the fixed-size contract"
         );
         let scroll = source.find("ScrollView").expect("scrolling body");
         let download = source.find("root.download()").expect("download button");
@@ -3030,8 +3031,8 @@ mod tests {
         );
         assert_eq!(INTEGRATION_DEFAULT_LOGICAL_W, 560.0);
         assert_eq!(INTEGRATION_DEFAULT_LOGICAL_H, 504.0);
-        assert_eq!(INTEGRATION_MIN_LOGICAL_W, 460.0);
-        assert_eq!(INTEGRATION_MIN_LOGICAL_H, 360.0);
+        assert_eq!(INTEGRATION_MIN_LOGICAL_W, 560.0);
+        assert_eq!(INTEGRATION_MIN_LOGICAL_H, 504.0);
     }
 
     #[test]
