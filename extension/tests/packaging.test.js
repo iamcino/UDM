@@ -140,4 +140,22 @@ test("Chromium declares webRequest host permissions and keeps the grant flow wir
   }
 });
 
+test("extension CSP keeps loopback capture on ws in Gecko/Zen", () => {
+  // Firefox/Zen MV3 default CSP includes upgrade-insecure-requests, which
+  // rewrites ws://127.0.0.1:<port>/capture to wss:// and breaks the local
+  // capture socket (the app serves plain ws on loopback only). Both
+  // manifests must declare an explicit policy without that directive and
+  // allow only the loopback capture socket (any port: busy-port fallback).
+  for (const name of ["manifest.json", "manifest.firefox.json"]) {
+    const manifest = JSON.parse(read(path.join(extDir, name)));
+    const csp = manifest.content_security_policy?.extension_pages;
+    assert.strictEqual(
+      csp,
+      "script-src 'self'; object-src 'self'; connect-src ws://127.0.0.1:*;",
+      `${name} CSP must opt out of upgrade-insecure-requests for loopback ws`,
+    );
+    assert.ok(!csp.includes("upgrade-insecure-requests"));
+  }
+});
+
 console.log(`\n${passed} tests passed`);
