@@ -79,6 +79,7 @@ Var InstallScope
 Var WasRunning
 Var CloseExit
 Var CloseDir
+Var CloseMode
 Var ExistingScope
 Var OtherScopeDir
 Var ScopeMachineRadio
@@ -303,6 +304,10 @@ FunctionEnd
 ; the script exit code. Restores SetOutPath to $INSTDIR.
 !macro CloseRunningUdmFunc UN STRUN
 Function ${UN}CloseRunningUdm
+    StrCpy $CloseMode ""
+    Call ${UN}RunImageHelper
+FunctionEnd
+Function ${UN}RunImageHelper
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File "close-running-udm.ps1"
@@ -310,7 +315,7 @@ Function ${UN}CloseRunningUdm
     StrCpy $R7 "powershell.exe"
     IfFileExists "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" 0 +2
     StrCpy $R7 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
-    nsExec::ExecToStack /TIMEOUT=20000 '"$R7" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-running-udm.ps1" -InstallDir "$CloseDir"'
+    nsExec::ExecToStack /TIMEOUT=20000 '"$R7" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-running-udm.ps1" -InstallDir "$CloseDir" $CloseMode'
     Pop $CloseExit
     Pop $R9
     DetailPrint $R9
@@ -324,6 +329,9 @@ Function ${UN}CloseRunningUdm
             MessageBox MB_ICONSTOP "Close UDM and retry. Files in $CloseDir are still in use or inaccessible."
         ${EndIf}
         SetErrorLevel 3
+        ${If} $CloseMode != ""
+            SetErrorLevel 5
+        ${EndIf}
         Abort
     ${EndIf}
 FunctionEnd
@@ -386,9 +394,11 @@ Section "UDM" SecMain
     Delete "$INSTDIR\UDM.portable"
     Delete "$INSTDIR\quget.portable"
 
+    ClearErrors
     File /oname=${EXE}        "..\..\dist\${EXE}"
     File /oname=${CLIEXE}     "..\..\dist\${CLIEXE}"
     File /oname=${HOSTEXE}    "..\..\dist\${HOSTEXE}"
+    IfErrors install_failed
     ; Verify the replace actually landed (I1): if the exe on disk is
     ; not the version being installed, the copy was skipped - abort
     ; before the uninstall entry is written, so the entry can never
@@ -402,6 +412,7 @@ Section "UDM" SecMain
         SetErrorLevel 4
         Abort "The installed ${EXE} could not be replaced; setup aborted."
     ${EndIf}
+    ClearErrors
     File /oname=LICENSE.txt   "..\..\LICENSE"
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
     File /oname=CINO-UI-LICENSE.txt "..\..\packaging\licenses\CINO-UI-LICENSE.txt"
@@ -422,6 +433,7 @@ Section "UDM" SecMain
     File "..\..\dist\extension\udm-extension-firefox-${VERSION}.zip"
     SetOutPath "$INSTDIR"
 
+    IfErrors install_failed
     ; First-trust record: the installer ships the same signing-key pin
     ; the binary was built with, so `UDM-cli update pin` output can be
     ; compared against the installed copy. The pin is public.
@@ -429,6 +441,7 @@ Section "UDM" SecMain
     FileWrite $0 "signing_key_pin_spki_sha256=${UDM_SPKI_PIN}$\r$\n"
     FileClose $0
 
+    IfErrors install_failed
     ; Durable per-copy scope. Data remains in each user's own profile.
     ClearErrors
     FileOpen $0 "$INSTDIR\UDM.install-scope" w
@@ -444,6 +457,7 @@ Section "UDM" SecMain
     CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe" "_?=$INSTDIR"
     CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 
+    ClearErrors
     ; Uninstall entry in the scope's hive, with the InstallScope
     ; marker. Registry value/key names and shortcut paths are
     ; case-insensitive on Windows, so an upgrade over a lowercase
@@ -461,15 +475,19 @@ Section "UDM" SecMain
         !insertmacro WriteArp HKCU "user"
     ${EndIf}
 
+    IfErrors install_failed
     WriteUninstaller "$INSTDIR\uninstall.exe"
 
+    IfErrors install_failed
     ; Per-machine only: re-register the recorded browser callers
     ; into HKLM now, from this elevated context (the host resolves
     ; the scope from the marker just written; zero recorded callers
     ; is a no-op). Per-user installs register from the app, as
     ; before.
     ${If} $InstallScope == "machine"
-        ExecWait '"$INSTDIR\${HOSTEXE}" --register-all'
+        ExecWait '"$INSTDIR\${HOSTEXE}" --register-all' $R0
+        IfErrors install_failed
+        StrCmp $R0 "0" 0 install_failed
     ${EndIf}
 
     ; If a copy was running when setup started, bring the new build
@@ -482,6 +500,11 @@ Section "UDM" SecMain
             Exec '"$INSTDIR\${EXE}"'
         ${EndIf}
     ${EndIf}
+    Goto install_done
+    install_failed:
+        SetErrorLevel 4
+        Abort
+    install_done:
 SectionEnd
 
 ; TC-16: the checked RemoveAllData path promises the machine-scope
@@ -693,25 +716,24 @@ Function un.onInit
     relaunch_done:
 FunctionEnd
 
+Function un.RemoveImages
+    StrCpy $CloseMode "-RemoveImages"
+    Call un.RunImageHelper
+    ; Helper emits ASIDE=<32 hex digits> first. Only retry the exact
+    ; names it used this run, never a wildcard over user files.
+    StrCpy $R8 $R9 6
+    ${If} $R8 == "ASIDE="
+        StrCpy $R8 $R9 32 6
+        Delete /REBOOTOK "$INSTDIR\${EXE}.$R8.old"
+        Delete /REBOOTOK "$INSTDIR\${CLIEXE}.$R8.old"
+        Delete /REBOOTOK "$INSTDIR\${HOSTEXE}.$R8.old"
+    ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
     StrCpy $WasRunning 0
     StrCpy $CloseDir "$INSTDIR"
     Call un.CloseRunningUdm
-    Delete "$DESKTOP\${APPNAME}.lnk"
-    Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
-    Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
-    RMDir "$SMPROGRAMS\${APPNAME}"
-
-    ; The uninstall entry lives in this install's scope hive. The
-    ; HKLM delete from an unelevated run fails silently - the
-    ; elevated /HKLMONLY pass below removes it for real (it is told
-    ; to via its INI whenever this uninstall is the machine one).
-    ${If} $UnScope == "machine"
-        DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
-    ${Else}
-        DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
-    ${EndIf}
-
     ; Browser host sweep: unregister both families through the
     ; installed host while it still exists. chromium/gecko are the
     ; family tokens; chrome/firefox remain accepted aliases and sweep
@@ -733,6 +755,22 @@ Section "Uninstall"
     ExecWait '"$INSTDIR\${HOSTEXE}" --unregister-local chrome'
     ExecWait '"$INSTDIR\${HOSTEXE}" --unregister-local firefox'
     host_missing:
+    Call un.RemoveImages
+    Delete "$DESKTOP\${APPNAME}.lnk"
+    Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+    Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
+    RMDir "$SMPROGRAMS\${APPNAME}"
+
+    ; The uninstall entry lives in this install's scope hive. The
+    ; HKLM delete from an unelevated run fails silently - the
+    ; elevated /HKLMONLY pass below removes it for real (it is told
+    ; to via its INI whenever this uninstall is the machine one).
+    ${If} $UnScope == "machine"
+        DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ${Else}
+        DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+    ${EndIf}
+
     SetRegView 64
     !insertmacro UdmSweepHostKeys HKCU
     SetRegView 32
@@ -784,9 +822,6 @@ Section "Uninstall"
         Call un.RemoveMachineHostKeys
     ${EndIf}
 
-    Delete "$INSTDIR\${EXE}"
-    Delete "$INSTDIR\${CLIEXE}"
-    Delete "$INSTDIR\${HOSTEXE}"
     Delete "$INSTDIR\udm-host.caller"
     Delete "$INSTDIR\LICENSE.txt"
     Delete "$INSTDIR\PRIVACY.md"

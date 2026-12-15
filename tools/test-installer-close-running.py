@@ -55,9 +55,12 @@ def contract():
           and '/TIMEOUT=90000' in install,
           "preflight both scopes before migration and marker removal")
     uninstall = nsi.split('Section "Uninstall"')[1].split('Delete ')[0]
-    shared = nsi.split('Function ${UN}CloseRunningUdm')[1].split('FunctionEnd')[0]
+    shared = nsi.split('!macro CloseRunningUdmFunc')[1].split('!macroend')[0]
     check('Call un.CloseRunningUdm' in uninstall and 'Abort' in shared
           and 'SetErrorLevel 3' in shared and '$CloseExit != "0"' in shared, "uninstall aborts before deletion")
+    check(0 < install.find("--register-all") < install.find("$WasRunning == 1")
+          and "IfErrors install_failed" in install and "StrCmp $R0" in install,
+          "copy and registration errors guard relaunch")
     check("close-running-udm.ps1" in nsi,
           "installer.nsi runs the shipped close-running script")
     check("WAS_RUNNING=1" in nsi,
@@ -72,13 +75,15 @@ def contract():
     ps1 = PS1.read_text(encoding="utf-8")
     check("Get-CimInstance" not in ps1,
           "close script uses no CIM enumeration")
-    check("AddSeconds" in ps1 and "Get-Date" in ps1,
+    check("Stopwatch" in ps1 and "$CloseCapMs" in ps1,
           "close script waits on wall-clock deadlines")
     for name in ("UDM", "UDM-host", "UDM-cli"):
         check(name in ps1, f"close script covers {name}.exe")
     check("[IO.FileShare]::None" in ps1 and "foreach ($name in $names)" in ps1
-          and ps1.count("Assert-Replaceable") == 3,
+          and "Test-Replaceable" in ps1 and "while (" in ps1,
           "check all image locks on both clear paths")
+    check("Call un.RemoveImages" in nsi and "SetErrorLevel 5" in nsi,
+          "uninstall verifies image removal and reports failure")
     check("GetDirectoryName" in ps1,
           "close script verifies the exact image directory")
 
@@ -139,12 +144,48 @@ def behaviour():
             check(run2.returncode == 0 and "WAS_RUNNING=0" in run2.stdout,
                   "already-clear run exits 0 with WAS_RUNNING=0")
 
+            # Pin the first probe until a replacement starts. A snapshot-only
+            # closer will report a residual lock or miss the new PID.
+            procs["first"] = spawn_sleeper(install / "UDM.exe")
+            with (install / "UDM-host.exe").open("rb"):
+                closer = subprocess.Popen(run2.args, stdout=subprocess.PIPE, text=True)
+                procs["closer"] = closer
+                procs["first"].wait(timeout=12)
+                procs["replacement"] = spawn_sleeper(install / "UDM.exe")
+                with (install / "UDM-cli.exe").open("rb"):
+                    time.sleep(.5)
+            output = closer.communicate(timeout=20)[0]
+            check(closer.returncode == 0 and procs["replacement"].poll() is not None
+                  and "WAS_RUNNING=1" in output, "respawn and recreated lock recover")
+            if procs["replacement"].poll() is None:
+                procs["replacement"].kill()
+                procs["replacement"].wait()
+
             # An open file without a matching process must also block setup.
             with (install / "UDM-host.exe").open("rb"):
+                start = time.monotonic()
                 locked = subprocess.run(run2.args, capture_output=True, text=True, timeout=20)
-            check(locked.returncode == 3 and "RESULT=locked" in locked.stdout,
+            print(f"persistent lock exit={locked.returncode} wall={time.monotonic()-start:.2f}s")
+            check(6.9 <= time.monotonic() - start < 20 and locked.returncode == 3 and "RESULT=locked" in locked.stdout,
                   "residual host lock fails closed")
 
+            # Simulate a new lock after unregister. The running image can
+            # move but cannot be overwritten while its section is mapped.
+            procs["late"] = spawn_sleeper(install / "UDM.exe")
+            time.sleep(.5)
+            removal = subprocess.run(run2.args + ["-RemoveImages"],
+                                     capture_output=True, text=True, timeout=20)
+            check(removal.returncode == 0 and "RENAMED" in removal.stdout
+                  and not any((install / n).exists() for n in
+                              ("UDM.exe", "UDM-host.exe", "UDM-cli.exe")),
+                  "uninstall moves late locked image and proves absence")
+            blocked = install / "UDM-cli.exe"
+            blocked.write_bytes(b"busy")
+            with blocked.open("rb"):
+                denied = subprocess.run(run2.args + ["-RemoveImages"],
+                                        capture_output=True, text=True, timeout=20)
+            check(denied.returncode == 5 and blocked.exists(),
+                  "uninstall cannot succeed with an immovable image")
             run3 = subprocess.run(
                 [str(ps_exe), "-NoProfile", "-ExecutionPolicy", "Bypass",
                  "-File", str(PS1), "-InstallDir", str(install),
