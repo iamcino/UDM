@@ -57,6 +57,25 @@ function Test-Alive([int]$Id) {
     return $null -ne (Get-Process -Id $Id)
 }
 
+# A missing process path or a separate file handle can hide a lock.
+# Probe without truncating or renaming any image, even on same-version installs.
+function Assert-Replaceable {
+    foreach ($name in $names) {
+        $image = [IO.Path]::Combine($dir, "$name.exe")
+        try {
+            [IO.File]::Open($image, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite,
+                [IO.FileShare]::None).Dispose()
+        } catch [IO.FileNotFoundException] {
+            continue
+        } catch [IO.DirectoryNotFoundException] {
+            continue
+        } catch {
+            [Console]::Out.WriteLine("RESULT=locked image=$image")
+            exit 3
+        }
+    }
+}
+
 $targets = @(Get-Targets)
 $guiWasRunning = @($targets | Where-Object { $_.ProcessName -eq 'UDM' }).Count -gt 0
 [Console]::Out.WriteLine("WAS_RUNNING=$(if ($guiWasRunning) { 1 } else { 0 })")
@@ -64,6 +83,7 @@ foreach ($proc in $targets) {
     [Console]::Out.WriteLine("FOUND pid=$($proc.Id) name=$($proc.ProcessName).exe")
 }
 if ($targets.Count -eq 0) {
+    Assert-Replaceable
     [Console]::Out.WriteLine('RESULT=clear')
     exit 0
 }
@@ -104,6 +124,7 @@ while ((Get-Date) -lt $deadline) {
 
 $remaining = @($targets | Where-Object { Test-Alive $_.Id })
 if ($remaining.Count -eq 0) {
+    Assert-Replaceable
     [Console]::Out.WriteLine('RESULT=clear')
     exit 0
 }

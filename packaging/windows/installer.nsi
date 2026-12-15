@@ -78,6 +78,7 @@ Var RemoveAllDataCheckbox
 Var InstallScope
 Var WasRunning
 Var CloseExit
+Var CloseDir
 Var ExistingScope
 Var OtherScopeDir
 Var ScopeMachineRadio
@@ -305,7 +306,11 @@ Function ${UN}CloseRunningUdm
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File "close-running-udm.ps1"
-    nsExec::ExecToStack '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-running-udm.ps1" -InstallDir "$INSTDIR"'
+    ; NSIS is x86. WOW64 PowerShell cannot read native process paths.
+    StrCpy $R7 "powershell.exe"
+    IfFileExists "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" 0 +2
+    StrCpy $R7 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    nsExec::ExecToStack /TIMEOUT=20000 '"$R7" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-running-udm.ps1" -InstallDir "$CloseDir"'
     Pop $CloseExit
     Pop $R9
     DetailPrint $R9
@@ -313,7 +318,14 @@ Function ${UN}CloseRunningUdm
     ${If} $R8 != ""
         StrCpy $WasRunning 1
     ${EndIf}
-    SetOutPath "$INSTDIR"
+    ${If} $CloseExit != "0"
+        DetailPrint "Could not close or unlock UDM in $CloseDir."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "Close UDM and retry. Files in $CloseDir are still in use or inaccessible."
+        ${EndIf}
+        SetErrorLevel 3
+        Abort
+    ${EndIf}
 FunctionEnd
 !macroend
 !insertmacro CloseRunningUdmFunc "" ""
@@ -321,6 +333,10 @@ FunctionEnd
 
 Section "UDM" SecMain
     SectionIn RO
+
+    StrCpy $WasRunning 0
+    StrCpy $CloseDir "$INSTDIR"
+    Call CloseRunningUdm
 
     ; Scope migration: the other scope's copy comes off first
     ; (silently, data kept - a default uninstall). Wait until its
@@ -331,7 +347,12 @@ Section "UDM" SecMain
     ${If} $OtherScopeDir != ""
     ${AndIf} $OtherScopeDir != $INSTDIR
         IfFileExists "$OtherScopeDir\uninstall.exe" 0 mig_done
-        ExecWait '"$OtherScopeDir\uninstall.exe" /S _?=$OtherScopeDir'
+        ; Older uninstallers may miss native processes.
+        StrCpy $CloseDir "$OtherScopeDir"
+        Call CloseRunningUdm
+        nsExec::Exec /TIMEOUT=90000 '"$OtherScopeDir\uninstall.exe" /S _?=$OtherScopeDir'
+        Pop $CloseExit
+        StrCmp $CloseExit "0" 0 mig_fail
         StrCpy $R1 0
         mig_poll:
             ${If} $InstallScope == "machine"
@@ -364,25 +385,6 @@ Section "UDM" SecMain
     Delete "$INSTDIR\udm.portable"
     Delete "$INSTDIR\UDM.portable"
     Delete "$INSTDIR\quget.portable"
-
-    ; Running instance (I1): an upgrade over a running copy used to
-    ; flip the uninstall entry to the new version while NSIS silently
-    ; skipped the locked exe, leaving the old binary in place. Now
-    ; one bounded close pass (see CloseRunningUdm above): graceful
-    ; window close, short wall-clock wait, force-terminate only the
-    ; verified install-dir GUI/host/cli processes - and if anything
-    ; is still held, abort loudly BEFORE anything is written, so the
-    ; uninstall entry and the old exe stay exactly as they were.
-    StrCpy $WasRunning 0
-    Call CloseRunningUdm
-    ${If} $CloseExit != 0
-        DetailPrint "${APPNAME} is running and could not be closed; setup aborted before changing anything."
-        ${IfNot} ${Silent}
-            MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
-        ${EndIf}
-        SetErrorLevel 3
-        Abort "${APPNAME} is running and could not be closed; setup aborted before changing anything."
-    ${EndIf}
 
     File /oname=${EXE}        "..\..\dist\${EXE}"
     File /oname=${CLIEXE}     "..\..\dist\${CLIEXE}"
@@ -589,7 +591,7 @@ Function un.RemoveMachineHostKeys
     rmhk_warn:
         Call un.MachineKeyPresent
         StrCmp $MachineKeysPresent 0 rmhk_done
-        MessageBox MB_ICONEXCLAMATION "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed."
+        MessageBox MB_ICONEXCLAMATION "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed." /SD IDOK
     rmhk_done:
     Delete "$TEMP\udm-hklm-uninstall.exe"
     Delete "$TEMP\udm-hklm-only.ini"
@@ -692,15 +694,9 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
-    ; Running copy: same bounded close pass as install, so a running
-    ; GUI/host never blocks uninstall or leaves locked images behind.
-    ; Uninstall never aborts on a close failure - it proceeds bounded
-    ; and the self-delete handoff at the section tail covers residue.
     StrCpy $WasRunning 0
+    StrCpy $CloseDir "$INSTDIR"
     Call un.CloseRunningUdm
-    ${If} $CloseExit != 0
-        DetailPrint "${APPNAME} is still running; uninstall continues and may leave files behind."
-    ${EndIf}
     Delete "$DESKTOP\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"

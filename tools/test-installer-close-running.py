@@ -40,14 +40,32 @@ def contract():
           "installer.nsi has no per-poll CIM enumeration")
     check("FindTargetPid" not in nsi,
           "installer.nsi has no spawn-per-poll FindTargetPid loop")
-    check(nsi.count("powershell.exe") == 1,
-          "installer.nsi spawns powershell exactly once for close handling")
+    calls = [line.strip() for line in nsi.splitlines()
+             if "-File" in line and "close-running-udm.ps1" in line]
+    native = r"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    check(len(calls) == 1 and '"$R7" -NoProfile' in calls[0]
+          and '/TIMEOUT=20000' in calls[0]
+          and f'IfFileExists "{native}" 0 +2\n    StrCpy $R7 "{native}"' in nsi
+          and 'StrCpy $R7 "powershell.exe"' in nsi,
+          "one bounded Sysnative invocation with fallback, no plain-only call")
+    install = nsi.split('!insertmacro CloseRunningUdmFunc "un."')[1]
+    check(0 <= install.find('Call CloseRunningUdm') < install.index('Delete ')
+          and 'StrCpy $CloseDir "$OtherScopeDir"' in install
+          and install.count('Call CloseRunningUdm') == 2
+          and '/TIMEOUT=90000' in install,
+          "preflight both scopes before migration and marker removal")
+    uninstall = nsi.split('Section "Uninstall"')[1].split('Delete ')[0]
+    shared = nsi.split('Function ${UN}CloseRunningUdm')[1].split('FunctionEnd')[0]
+    check('Call un.CloseRunningUdm' in uninstall and 'Abort' in shared
+          and 'SetErrorLevel 3' in shared and '$CloseExit != "0"' in shared, "uninstall aborts before deletion")
     check("close-running-udm.ps1" in nsi,
           "installer.nsi runs the shipped close-running script")
     check("WAS_RUNNING=1" in nsi,
           "installer.nsi reads WAS_RUNNING for the relaunch decision")
     check("SetErrorLevel 3" in nsi,
           "installer still aborts loudly (errorlevel 3) if close fails")
+    check('Everything stored per-user has been removed." /SD IDOK' in nsi,
+          "silent machine-key warning has a default")
     check(PS1.is_file(), "close-running-udm.ps1 exists")
     if not PS1.is_file():
         return
@@ -58,6 +76,9 @@ def contract():
           "close script waits on wall-clock deadlines")
     for name in ("UDM", "UDM-host", "UDM-cli"):
         check(name in ps1, f"close script covers {name}.exe")
+    check("[IO.FileShare]::None" in ps1 and "foreach ($name in $names)" in ps1
+          and ps1.count("Assert-Replaceable") == 3,
+          "check all image locks on both clear paths")
     check("GetDirectoryName" in ps1,
           "close script verifies the exact image directory")
 
@@ -117,6 +138,12 @@ def behaviour():
                 capture_output=True, text=True, timeout=60)
             check(run2.returncode == 0 and "WAS_RUNNING=0" in run2.stdout,
                   "already-clear run exits 0 with WAS_RUNNING=0")
+
+            # An open file without a matching process must also block setup.
+            with (install / "UDM-host.exe").open("rb"):
+                locked = subprocess.run(run2.args, capture_output=True, text=True, timeout=20)
+            check(locked.returncode == 3 and "RESULT=locked" in locked.stdout,
+                  "residual host lock fails closed")
 
             run3 = subprocess.run(
                 [str(ps_exe), "-NoProfile", "-ExecutionPolicy", "Bypass",
