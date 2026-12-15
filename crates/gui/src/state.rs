@@ -10347,6 +10347,43 @@ mod completion_open_tests {
 }
 
 #[cfg(test)]
+mod repaint_guard_tests {
+    use super::*;
+    use slint::ComponentHandle;
+
+    fn drain_repaint_guard(g: &Rc<Gui>) {
+        for _ in 0..10 {
+            repaint_guard(g);
+            if *g.repaint_pulses.borrow() == 0 {
+                break;
+            }
+        }
+    }
+
+    #[test]
+    fn restore_pulse_burst_ends_at_rest_on_every_arm() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        let fixture = behavior_support::engine_fixture("repaint-guard");
+        let g = gui_for_test_with_ui(fixture.engine.clone(), None, ui.as_weak());
+        ui.set_repaint_pulse(false);
+        arm_repaint(&g);
+        drain_repaint_guard(&g);
+        assert_eq!(*g.repaint_pulses.borrow(), 0);
+        assert!(
+            !ui.get_repaint_pulse(),
+            "first restore pulse burst must end on the rest brush"
+        );
+        arm_repaint(&g);
+        drain_repaint_guard(&g);
+        assert_eq!(*g.repaint_pulses.borrow(), 0);
+        assert!(
+            !ui.get_repaint_pulse(),
+            "second restore pulse burst must also end on the rest brush"
+        );
+    }
+}
+#[cfg(test)]
 mod tray_cycle_tests {
     use super::{WindowOp, MINIMIZE_TO_TRAY_OPS, SHOW_FROM_TRAY_OPS};
 

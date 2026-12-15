@@ -707,30 +707,33 @@ mod pulse_tests {
     }
 
     #[test]
-    fn restore_arms_three_and_counts_down() {
+    fn restore_arms_four_and_counts_down() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         assert_eq!(pulse.sample(false), Some(true));
-        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.pulses_remaining, 3);
         assert_eq!(pulse.sample(false), Some(false));
-        assert_eq!(pulse.pulses_remaining, 1);
+        assert_eq!(pulse.pulses_remaining, 2);
         assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.pulses_remaining, 1);
+        assert_eq!(pulse.sample(false), Some(false));
         assert_eq!(pulse.pulses_remaining, 0);
         assert_eq!(pulse.sample(false), None);
     }
 
     #[test]
-    fn regain_mid_burst_then_restore_rearms_to_three() {
+    fn regain_mid_burst_then_restore_rearms_to_four() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(true), None);
-        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.pulses_remaining, 3);
         // A restore re-arms rather than resuming the old burst.
         assert_eq!(pulse.sample(false), Some(false));
-        assert_eq!(pulse.pulses_remaining, 2);
+        assert_eq!(pulse.pulses_remaining, 3);
         assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(false), None);
     }
 
@@ -744,14 +747,15 @@ mod pulse_tests {
     }
 
     #[test]
-    fn three_flips_have_odd_parity_across_bursts() {
+    fn completed_bursts_end_at_rest_and_repeat() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         let first = burst(&mut pulse);
-        assert_eq!(first, vec![true, false, true]);
+        assert_eq!(first, vec![true, false, true, false]);
+        assert_eq!(first.last(), Some(&false));
         pulse.sample(true);
         let second = burst(&mut pulse);
-        assert_eq!(second, vec![false, true, false]);
-        assert_ne!(first.last(), second.last());
+        assert_eq!(second, first);
+        assert_eq!(second.last(), Some(&false));
     }
 }
