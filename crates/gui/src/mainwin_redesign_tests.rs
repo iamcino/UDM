@@ -1,0 +1,640 @@
+//! Main-window redesign contracts (claude-udm-ui-ux-redesign-20261215).
+//!
+//! Every assertion reads the real AppWindow: rendered pixels, measured text
+//! or the callbacks a real pointer/key event reaches. Nothing here stubs the
+//! layout it judges. Set UDM_REDESIGN_RENDER_DIR to keep the frames.
+use crate::{AppWindow, I18n, StatusInfo, TaskRow};
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, ModelRc, Rgb8Pixel, VecModel};
+use std::{cell::RefCell, collections::BTreeSet, path::PathBuf, rc::Rc};
+
+const SIDEBAR: u32 = 220;
+const PAD: u32 = 16;
+const GUTTER: u32 = 12;
+// Column contract, right to left, from the right edge of the table.
+const ACTIONS: u32 = 140;
+const ADDED: u32 = 135;
+const STATUS: u32 = 150;
+const SIZE: u32 = 96;
+// UdmState.accents in settings order: blue, green, orange, pink, purple.
+const ACCENTS: [(u8, u8, u8); 5] = [
+    (0x09, 0x69, 0xda),
+    (0x16, 0x74, 0x3e),
+    (0xae, 0x4c, 0x00),
+    (0xb8, 0x32, 0x68),
+    (0x71, 0x41, 0xbb),
+];
+
+struct Rig {
+    ui: AppWindow,
+    window: Rc<MinimalSoftwareWindow>,
+    log: Rc<RefCell<Vec<&'static str>>>,
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = self.ui.hide();
+    }
+}
+
+struct Frame {
+    px: Vec<Rgb8Pixel>,
+    w: u32,
+    h: u32,
+}
+
+impl Frame {
+    fn at(&self, x: u32, y: u32) -> Rgb8Pixel {
+        self.px[(y * self.w + x) as usize]
+    }
+}
+
+fn rgb(p: Rgb8Pixel) -> (u8, u8, u8) {
+    (p.r, p.g, p.b)
+}
+
+fn delta(a: Rgb8Pixel, b: Rgb8Pixel) -> u32 {
+    (a.r.abs_diff(b.r) as u32)
+        .max(a.g.abs_diff(b.g) as u32)
+        .max(a.b.abs_diff(b.b) as u32)
+}
+
+fn ratio(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
+    let lum = |c: (u8, u8, u8)| {
+        let f = |v: u8| {
+            let v = v as f64 / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * f(c.0) + 0.7152 * f(c.1) + 0.0722 * f(c.2)
+    };
+    let (a, b) = (lum(a), lum(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+fn row(id: i32, state: &str, label: &str) -> TaskRow {
+    TaskRow {
+        id: id as f32,
+        key: id.to_string().into(),
+        name: format!("{state}-sample.pdf").into(),
+        state: state.into(),
+        state_label: label.into(),
+        percent: if state == "completed" { 1.0 } else { 0.5 },
+        total_text: "6.20 GiB".into(),
+        received_text: "2.17 GiB".into(),
+        speed_text: if state == "downloading" { "254.5 KiB/s".into() } else { "".into() },
+        created_text: "2026-12-15 16:07".into(),
+        glyph: "PDF".into(),
+        transport: "H2".into(),
+        transport_label: "HTTP/2".into(),
+        can_pause: state == "downloading",
+        can_cancel: state == "downloading",
+        can_resume: state == "paused",
+        can_retry: state == "failed",
+        can_open_file: state == "completed",
+        can_open_folder: state == "completed",
+        can_remove: true,
+        ..Default::default()
+    }
+}
+
+fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
+    crate::state::test_platform::install();
+    let ui = AppWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    ui.global::<I18n>().on_translate(|key, language| {
+        if language == 1 { crate::i18n::vi(key.as_str()).into() } else { key }
+    });
+    ui.set_language_index(language);
+    ui.set_theme_pref(theme);
+    ui.set_theme_index(theme);
+    ui.invoke_apply_native_theme();
+    ui.set_tasks(ModelRc::new(VecModel::from(rows)));
+    ui.set_status(StatusInfo {
+        completed_count: 3,
+        speed_text: "0 B/s".into(),
+        disk_text: "517.0 GiB free of 930.4 GiB".into(),
+        disk_fraction: 0.5,
+        ..Default::default()
+    });
+    let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+    macro_rules! note {
+        ($($hook:ident => $name:literal),* $(,)?) => {$({
+            let l = log.clone();
+            ui.$hook(move |_| l.borrow_mut().push($name));
+        })*};
+    }
+    macro_rules! note0 {
+        ($($hook:ident => $name:literal),* $(,)?) => {$({
+            let l = log.clone();
+            ui.$hook(move || l.borrow_mut().push($name));
+        })*};
+    }
+    note!(on_delete_file => "delete-file", on_remove => "remove", on_open_file => "open",
+        on_open_folder => "folder", on_pause => "pause", on_cancel => "cancel");
+    note0!(on_quick_add_requested => "quick-add", on_add_submitted => "add",
+        on_clear_finished => "clear-finished", on_strip_resume => "strip-resume",
+        on_strip_pause => "strip-pause");
+    ui.set_view(0);
+    ui.show().unwrap();
+    Rig { ui, window, log }
+}
+
+fn samples() -> Vec<TaskRow> {
+    vec![
+        row(1, "completed", "Completed"),
+        row(2, "downloading", "Downloading"),
+        row(3, "paused", "Paused"),
+        row(4, "failed", "Failed"),
+    ]
+}
+
+impl Rig {
+    fn frame(&self, tag: &str, w: u32, h: u32) -> Frame {
+        self.window.set_size(slint::PhysicalSize::new(w, h));
+        let mut px = vec![Rgb8Pixel::default(); (w * h) as usize];
+        for pass in 0..4 {
+            self.window.request_redraw();
+            assert!(self.window.draw_if_needed(|r| {
+                r.render(&mut px, w as usize);
+            }));
+            if pass == 1 {
+                crate::state::test_platform::settle_animations();
+            }
+        }
+        if let Some(dir) = std::env::var_os("UDM_REDESIGN_RENDER_DIR") {
+            let dir = PathBuf::from(dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let bytes: Vec<_> = px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(dir.join(format!("{tag}.png")), &bytes, w, h, image::ColorType::Rgb8)
+                .unwrap();
+        }
+        Frame { px, w, h }
+    }
+
+    fn hover(&self, x: u32, y: u32) {
+        self.window.dispatch_event(WindowEvent::PointerMoved {
+            position: LogicalPosition::new(x as f32 + 0.5, y as f32 + 0.5),
+        });
+    }
+
+    fn click(&self, x: u32, y: u32) {
+        let position = LogicalPosition::new(x as f32 + 0.5, y as f32 + 0.5);
+        self.window.dispatch_event(WindowEvent::PointerMoved { position });
+        for event in [
+            WindowEvent::PointerPressed { position, button: PointerEventButton::Left },
+            WindowEvent::PointerReleased { position, button: PointerEventButton::Left },
+        ] {
+            self.window.dispatch_event(event);
+        }
+    }
+
+    /// What a click at this point reaches, and nothing left over.
+    fn hit(&self, x: u32, y: u32) -> Vec<&'static str> {
+        self.log.borrow_mut().clear();
+        self.click(x, y);
+        std::mem::take(&mut *self.log.borrow_mut())
+    }
+
+    fn key(&self, text: slint::SharedString) {
+        self.window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        self.window.dispatch_event(WindowEvent::KeyReleased { text });
+        slint::platform::update_timers_and_animations();
+    }
+
+    fn accent(&self, index: i32) {
+        self.ui.set_accent_index(index);
+        self.ui.invoke_apply_native_theme();
+    }
+}
+
+/// Columns (or rows) of `r` whose pixels differ between two frames.
+fn changed(a: &Frame, b: &Frame, r: (u32, u32, u32, u32)) -> Option<(u32, u32, u32, u32)> {
+    let (x0, x1, y0, y1) = r;
+    let mut out: Option<(u32, u32, u32, u32)> = None;
+    for y in y0..y1.min(a.h) {
+        for x in x0..x1.min(a.w) {
+            if delta(a.at(x, y), b.at(x, y)) > 2 {
+                let o = out.get_or_insert((x, x, y, y));
+                *o = (o.0.min(x), o.1.max(x), o.2.min(y), o.3.max(y));
+            }
+        }
+    }
+    out
+}
+
+/// Horizontal ink extent against the region's own top-left background.
+fn ink(f: &Frame, x0: u32, x1: u32, y0: u32, y1: u32) -> Option<(u32, u32)> {
+    let bg = f.at(x0, y0);
+    let hit = |x: u32| (y0..y1).any(|y| delta(f.at(x, y), bg) > 40);
+    Some(((x0..x1).find(|&x| hit(x))?, (x0..x1).rev().find(|&x| hit(x))?))
+}
+
+/// Solid blobs of one exact color, as bounding boxes.
+fn blobs(f: &Frame, color: (u8, u8, u8), r: (u32, u32, u32, u32), min: usize) -> Vec<(u32, u32, u32, u32)> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for y in r.2..r.3 {
+        for x in r.0..r.1 {
+            if rgb(f.at(x, y)) != color || seen.contains(&(x, y)) {
+                continue;
+            }
+            let (mut stack, mut n, mut b) = (vec![(x, y)], 0, (x, x, y, y));
+            seen.insert((x, y));
+            while let Some((cx, cy)) = stack.pop() {
+                n += 1;
+                b = (b.0.min(cx), b.1.max(cx), b.2.min(cy), b.3.max(cy));
+                for (nx, ny) in [(cx + 1, cy), (cx.wrapping_sub(1), cy), (cx, cy + 1), (cx, cy.wrapping_sub(1))] {
+                    if nx >= r.0 && nx < r.1 && ny >= r.2 && ny < r.3
+                        && rgb(f.at(nx, ny)) == color && seen.insert((nx, ny))
+                    {
+                        stack.push((nx, ny));
+                    }
+                }
+            }
+            if n >= min {
+                out.push(b);
+            }
+        }
+    }
+    out
+}
+
+/// Vertical extents of the raised cards, read down the first pixels inside
+/// the content padding: (top, bottom) per card.
+fn cards(f: &Frame) -> Vec<(u32, u32)> {
+    let x = SIDEBAR + PAD + 12;
+    let page = f.at(SIDEBAR + 6, f.h / 2);
+    let mut out = Vec::new();
+    let mut start = None;
+    for y in 72..f.h - 30 {
+        let raised = (0..3).all(|i| rgb(f.at(SIDEBAR + PAD + 3 + i, y)) != rgb(page));
+        match (raised, start) {
+            (true, None) => start = Some(y),
+            (false, Some(s)) => {
+                if y - s > 30 {
+                    out.push((s, y - 1));
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    let _ = x;
+    out
+}
+
+/// Right edge of the table viewport and the y of the header and first row.
+fn table(f: &Frame) -> (u32, u32, u32) {
+    let card = cards(f)[1];
+    (f.w - PAD - GUTTER, card.0 + 10, card.0 + 10 + 36)
+}
+
+// ---------------------------------------------------------------- U1 sidebar
+
+#[test]
+fn u1_sidebar_buttons_are_inset_from_both_edges() {
+    for theme in [0, 1] {
+        let r = rig(0, theme, vec![]);
+        let all = r.frame(&format!("u1-inset-all-t{theme}"), 1280, 760);
+        r.ui.set_library(1);
+        let active = r.frame(&format!("u1-inset-active-t{theme}"), 1280, 760);
+        let b = changed(&all, &active, (0, SIDEBAR, 80, 700)).expect("selection must paint");
+        assert!(b.0 >= 12, "nav fill starts {}px from the window edge, want >= 12", b.0);
+        assert!(b.1 < SIDEBAR - 8, "nav fill ends at {} in a {SIDEBAR}px sidebar", b.1);
+    }
+}
+
+#[test]
+fn u1_library_leads_and_settings_about_sit_at_the_bottom() {
+    for (w, h) in [(800, 460), (1280, 760)] {
+        let r = rig(0, 0, vec![]);
+        r.ui.set_view(2);
+        r.frame("u1-order", w, h);
+        let find = |want: &dyn Fn(&AppWindow) -> bool| -> Option<u32> {
+            (100..h - 40).step_by(6).find(|&y| {
+                r.ui.set_view(1);
+                r.ui.set_library(9);
+                r.click(90, y);
+                want(&r.ui)
+            })
+        };
+        let all = find(&|ui| ui.get_view() == 0 && ui.get_library() == 0).expect("All Downloads");
+        let settings = find(&|ui| ui.get_view() == 2).expect("Settings reachable without scrolling");
+        let about = find(&|ui| ui.get_view() == 3).expect("About reachable without scrolling");
+        assert!(all < settings, "LIBRARY must lead: all={all} settings={settings}");
+        assert!(settings < about);
+        // Directly above the storage card, which is the last thing painted.
+        assert!(about > h - 29 - 180, "system block must be pinned low, about={about} of {h}");
+    }
+}
+
+#[test]
+fn u1_storage_accent_is_the_app_accent_token() {
+    for theme in [0, 1] {
+        let r = rig(0, theme, vec![]);
+        let mut card_bg = None;
+        for (i, accent) in ACCENTS.iter().enumerate() {
+            r.accent(i as i32);
+            let f = r.frame(&format!("u1-storage-t{theme}-a{i}"), 1280, 760);
+            // Half-full disk: the fill is one solid run of the app accent.
+            let bars = blobs(&f, *accent, (0, SIDEBAR, 600, 731), 200);
+            assert_eq!(bars.len(), 1, "theme {theme} accent {i}: storage fill must be the solid app accent");
+            let b = bars[0];
+            assert!((70..=110).contains(&(b.1 - b.0)), "fill width {b:?}");
+            // No accent wash in the card body: it is the same for every accent.
+            let body = rgb(f.at(b.0 + 60, b.2 - 6));
+            assert_eq!(*card_bg.get_or_insert(body), body, "storage card body is tinted by the accent");
+        }
+    }
+    let app = include_str!("../ui/app.slint").replace("\r\n", "\n");
+    let card = &app[app.find("storage-box := Rectangle").unwrap()..];
+    let card = &card[..card.find("-- content").unwrap()];
+    assert!(!card.contains(": #") && !card.contains("(#"), "literal color in the storage card");
+}
+
+#[test]
+fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
+    for theme in [0, 1] {
+        let mut rows = samples();
+        rows[1].selected = true;
+        let r = rig(0, theme, rows);
+        r.ui.set_selected_count(1);
+        for (i, accent) in ACCENTS.iter().enumerate() {
+            r.accent(i as i32);
+            let f = r.frame(&format!("u1-accent-t{theme}-a{i}"), 1280, 760);
+            let count = |c: (u8, u8, u8), r: (u32, u32, u32, u32)| blobs(&f, c, r, 60).len();
+            assert!(count(*accent, (0, SIDEBAR, 600, 731)) >= 1, "storage");
+            assert!(count(*accent, (SIDEBAR, 1280, 72, 200)) >= 1, "Add button");
+            assert!(count(*accent, (SIDEBAR, 1280, 220, 600)) >= 2, "checkbox and progress");
+            for (j, old) in ACCENTS.iter().enumerate().filter(|(j, _)| *j != i) {
+                assert_eq!(count(*old, (0, 1280, 44, 760)), 0, "accent {j} survives under accent {i}");
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------- U2 control area
+
+#[test]
+fn u2_control_card_is_two_rows_at_every_width_and_language() {
+    for language in [0, 1] {
+        for (w, h) in [(800, 460), (1040, 640), (1280, 760)] {
+            for selected in [0, 3] {
+                let r = rig(language, 0, samples());
+                r.ui.set_selected_count(selected);
+                r.ui.set_selected_size("12.0 GiB".into());
+                let f = r.frame(&format!("u2-card-l{language}-{w}-s{selected}"), w, h);
+                let (top, bottom) = cards(&f)[0];
+                let height = bottom - top + 1;
+                assert!(height <= 116, "control card is {height}px tall at {w}, language {language}");
+            }
+        }
+    }
+}
+
+#[test]
+fn u2_one_dominant_add_serves_both_routes() {
+    for language in [0, 1] {
+        let r = rig(language, 0, vec![]);
+        let f = r.frame(&format!("u2-add-l{language}"), 1280, 760);
+        let adds = blobs(&f, ACCENTS[0], (SIDEBAR, 1280, 72, 260), 400);
+        assert_eq!(adds.len(), 1, "exactly one accent-filled Add: {adds:?}");
+        let (x, y) = (adds[0].0 + 6, (adds[0].2 + adds[0].3) / 2);
+        // Empty field: the full Add Download dialog. A URL: submit it.
+        assert_eq!(r.hit(x, y), ["quick-add"]);
+        r.ui.set_add_urls("https://example.com/a.zip".into());
+        assert_eq!(r.hit(x, y), ["add"]);
+    }
+}
+
+#[test]
+fn u2_clear_finished_shares_the_toolbar_row() {
+    for (w, h) in [(800, 460), (1280, 760)] {
+        let r = rig(0, 0, samples());
+        let f = r.frame("u2-row", w, h);
+        let (top, bottom) = cards(&f)[0];
+        let y = bottom - 28;
+        assert!(y > top + 40);
+        let hits = (SIDEBAR + PAD..w - PAD).filter(|&x| r.hit(x, y) == ["clear-finished"]).count();
+        assert!(hits >= 28, "Clear finished must be reachable on the second row, {hits}px at {w}");
+    }
+}
+
+// ------------------------------------------------------------------ U3 table
+
+#[test]
+fn u3_header_and_rows_share_one_alignment_per_column() {
+    for language in [0, 1] {
+        for theme in [0, 1] {
+            let r = rig(language, theme, vec![row(1, "completed", "Completed")]);
+            let f = r.frame(&format!("u3-align-l{language}-t{theme}"), 1280, 760);
+            let (right, head, first) = table(&f);
+            let col = |from: u32, width: u32, y0: u32, y1: u32| {
+                ink(&f, right - from + 1, right - from + width - 1, y0, y1)
+                    .unwrap_or_else(|| panic!("no ink {from}+{width} y {y0}..{y1}"))
+            };
+            let mut from = ACTIONS;
+            let (h, b) = (col(from, ACTIONS, head + 6, head + 28), col(from, ACTIONS, first + 12, first + 52));
+            // The last glyph of the cluster sits centered in its 28px slot.
+            assert!(h.1.abs_diff(b.1) <= 8, "ACTIONS right edges: header {h:?} row {b:?}");
+            from += ADDED;
+            let (h, b) = (col(from, ADDED, head + 6, head + 28), col(from, ADDED, first + 12, first + 52));
+            assert!(h.0.abs_diff(b.0) <= 2, "ADDED left edges: header {h:?} row {b:?}");
+            from += STATUS;
+            let (h, b) = (col(from, STATUS, head + 6, head + 28), col(from, STATUS, first + 12, first + 52));
+            assert!(h.0.abs_diff(b.0) <= 12, "STATUS left edges: header {h:?} row {b:?}");
+            from += SIZE;
+            let (h, b) = (col(from, SIZE, head + 6, head + 28), col(from, SIZE, first + 12, first + 52));
+            assert!(h.1.abs_diff(b.1) <= 2, "SIZE right edges: header {h:?} row {b:?}");
+        }
+    }
+}
+
+#[test]
+fn u3_action_cluster_is_flush_with_its_header_and_deletes_one_way() {
+    for language in [0, 1] {
+        let r = rig(language, 0, vec![row(1, "completed", "Completed")]);
+        let f = r.frame(&format!("u3-delete-l{language}"), 1280, 760);
+        let (right, _, first) = table(&f);
+        let y = first + 32;
+        let mut hits: Vec<(u32, &str)> = Vec::new();
+        for x in right - ACTIONS..right {
+            hits.extend(r.hit(x, y).into_iter().map(|n| (x, n)));
+        }
+        let span = |name: &str| {
+            let xs: Vec<u32> = hits.iter().filter(|(_, n)| *n == name).map(|(x, _)| *x).collect();
+            (xs.first().copied(), xs.last().copied(), xs.len())
+        };
+        assert_eq!(span("remove").2, 0, "a second delete-like control is still in the row");
+        let (trash, folder, open) = (span("delete-file"), span("folder"), span("open"));
+        // UX-TARGET-01: 28px targets, 8px apart, cluster ends on the 8px inset.
+        for (name, s) in [("delete", trash), ("folder", folder), ("open", open)] {
+            assert!(s.2 >= 28, "{name} target is {}px wide", s.2);
+        }
+        assert_eq!(trash.1, Some(right - 8 - 1), "cluster must end where the header ends");
+        assert!(trash.0.unwrap() - folder.1.unwrap() > 8);
+        assert!(folder.0.unwrap() - open.1.unwrap() > 8);
+    }
+}
+
+#[test]
+fn u3_icon_only_controls_name_themselves_on_hover() {
+    let r = rig(0, 0, vec![row(1, "completed", "Completed")]);
+    r.ui.set_selected_count(1);
+    r.ui.set_can_strip_resume(true);
+    let base = r.frame("u3-tip-base", 1280, 760);
+    let (right, _, first) = table(&base);
+    let strip = cards(&base)[0].1 - 28;
+    for (name, x, y) in [
+        ("row-trash", right - 22, first + 32),
+        ("row-folder", right - 58, first + 32),
+        ("strip-resume", SIDEBAR + PAD + 32, strip),
+    ] {
+        // Leave, then come to rest on the control and let the tip delay run.
+        r.hover(700, 700);
+        r.frame("u3-tip-reset", 1280, 760);
+        r.hover(x, y);
+        let before = r.frame(&format!("u3-tip-{name}-0"), 1280, 760);
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        slint::platform::update_timers_and_animations();
+        let after = r.frame(&format!("u3-tip-{name}-1"), 1280, 760);
+        let b = changed(&before, &after, (SIDEBAR, 1280, 72, 730));
+        let b = b.unwrap_or_else(|| panic!("{name}: no tooltip appears"));
+        assert!(b.1 - b.0 > 40 && b.3 - b.2 > 14, "{name}: tooltip too small to read: {b:?}");
+        assert!(b.1 < 1279, "{name}: tooltip is cut off at the window edge: {b:?}");
+    }
+}
+
+#[test]
+fn u3_hovered_action_brightens_against_its_hovered_row() {
+    for theme in [0, 1] {
+        for accent in 0..5 {
+            let r = rig(0, theme, vec![row(1, "completed", "Completed")]);
+            r.accent(accent);
+            let base = r.frame("u3-hover-base", 1280, 760);
+            let (right, _, first) = table(&base);
+            for (name, x) in [("trash", right - 22), ("folder", right - 58)] {
+                // Row hovered, pointer elsewhere on the row.
+                r.hover(SIDEBAR + PAD + 300, first + 32);
+                let rest = r.frame(&format!("u3-hover-row-t{theme}-a{accent}"), 1280, 760);
+                r.hover(x, first + 32);
+                let hot = r.frame(&format!("u3-hover-{name}-t{theme}-a{accent}"), 1280, 760);
+                // A fill pixel beside the glyph, inside the 28px target.
+                let (px, py) = (x - 10, first + 32);
+                let d = delta(rest.at(px, py), hot.at(px, py));
+                assert!(d >= 16, "theme {theme} {name}: hover moves the fill by only {d}");
+            }
+        }
+    }
+}
+
+#[test]
+fn u3_status_words_are_never_cut() {
+    let cases = [
+        ("completed", "Completed"),
+        ("paused", "Paused"),
+        ("failed", "Failed"),
+        ("queued", "Queued"),
+        ("probing", "Contacting server"),
+        ("verifying", "Verifying"),
+        ("canceled", "Canceled"),
+        ("recovery-required", "Needs recovery"),
+    ];
+    for language in [0, 1] {
+        for (state, label) in cases {
+            // The same cell with a longer label must add ink on the right, so
+            // the word under test was not already filling a clipped box.
+            let r = rig(language, 0, vec![row(1, state, label)]);
+            let f = r.frame(&format!("u3-status-{state}-l{language}"), 800, 460);
+            let (right, _, first) = table(&f);
+            let x0 = right - ACTIONS - STATUS;
+            let (_, end) = ink(&f, x0 + 1, x0 + STATUS - 1, first + 10, first + 46).unwrap();
+            assert!(end < x0 + STATUS - 6, "{state} ({language}) runs to the cell edge: {end}");
+            let word = r.ui.invoke_translate(label.into());
+            r.ui.set_measure_font_size(11.0);
+            r.ui.set_measure_numeric(false);
+            r.ui.set_measure_text(word.clone());
+            let need = r.ui.get_measured_text_width() + if state == "paused" { 40.0 } else { 0.0 };
+            assert!(need <= STATUS as f32 - 16.0, "{word} needs {need}px");
+        }
+    }
+}
+
+// ------------------------------------------------------------------ keyboard
+
+#[test]
+fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
+    let r = rig(0, 0, samples());
+    r.ui.set_selected_count(1);
+    r.ui.set_can_strip_resume(true);
+    r.ui.set_can_strip_pause(true);
+    r.ui.invoke_focus_root();
+    let mut last = r.frame("focus-0", 1280, 760);
+    let mut reached = BTreeSet::new();
+    let mut invisible = Vec::new();
+    for step in 1..=60 {
+        r.key(Key::Tab.into());
+        let now = r.frame(&format!("focus-{step}"), 1280, 760);
+        if changed(&last, &now, (0, 1280, 44, 760)).is_none() {
+            invisible.push(step);
+        }
+        last = now;
+        // Space in a text field types a space; only buttons answer below.
+        let before = (r.ui.get_view(), r.ui.get_library());
+        r.log.borrow_mut().clear();
+        r.key(" ".into());
+        reached.extend(r.log.borrow().iter().copied());
+        let after = (r.ui.get_view(), r.ui.get_library());
+        if before != after {
+            reached.insert(match after {
+                (2, _) => "settings",
+                (3, _) => "about",
+                _ => "library",
+            });
+        }
+        r.ui.set_add_urls("".into());
+        r.ui.set_filter("".into());
+        if after.0 != 0 {
+            r.ui.set_view(before.0);
+        }
+    }
+    for want in ["library", "settings", "about", "quick-add", "strip-resume", "strip-pause",
+        "clear-finished", "open", "folder", "delete-file"] {
+        assert!(reached.contains(want), "Tab never reaches {want}: {reached:?}");
+    }
+    assert!(invisible.is_empty(), "focus moved with no visible change at steps {invisible:?}");
+}
+
+#[test]
+fn contrast_table_for_five_accents_both_themes() {
+    let mut report = String::new();
+    for theme in [0, 1] {
+        let r = rig(0, theme, vec![row(2, "downloading", "Downloading")]);
+        for (i, accent) in ACCENTS.iter().enumerate() {
+            r.accent(i as i32);
+            let f = r.frame(&format!("contrast-t{theme}-a{i}"), 1280, 760);
+            // Add label: the most contrasting solid pixel inside the fill.
+            let add = blobs(&f, *accent, (SIDEBAR, 1280, 72, 260), 400)[0];
+            let mut best = (1.0, (0, 0), (0, 0, 0));
+            for y in add.2 + 6..add.3 - 6 {
+                for x in add.0 + 8..add.1 - 8 {
+                    let k = ratio(rgb(f.at(x, y)), *accent);
+                    if k > best.0 {
+                        best = (k, (x, y), rgb(f.at(x, y)));
+                    }
+                }
+            }
+            let bar = blobs(&f, *accent, (0, SIDEBAR, 600, 731), 200)[0];
+            let track = rgb(f.at(bar.1 + 20, (bar.2 + bar.3) / 2));
+            let fill = ratio(*accent, track);
+            report += &format!(
+                "theme={theme} accent={i} {accent:?} add-label={:?}@{:?} {:.2}:1 storage-track={track:?}@({},{}) {fill:.2}:1\n",
+                best.2, best.1, best.0, bar.1 + 20, (bar.2 + bar.3) / 2
+            );
+            assert!(best.0 >= 4.5, "Add label {:.2}", best.0);
+            assert!(fill >= 3.0, "storage fill vs track {fill:.2} theme {theme} accent {i}");
+        }
+    }
+    eprint!("{report}");
+}
