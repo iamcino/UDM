@@ -40,11 +40,11 @@ Universal Download Manager (UDM) is an open-source download manager built with R
 
 ### 2. Browser extension
 
-Install the Chromium extension from the official store (or sideload from the release assets):
+Install the extension from your browser’s official store or sideload it from the release assets.
 
 - <img src="crates/gui/assets/links/chrome-web-store.svg" alt="Chrome Web Store" width="16" height="16"> [**Chrome Web Store**](https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm) (Chromium - Chrome, Brave, Vivaldi, Opera): install directly from the Chrome Web Store, or extract `udm-extension-chrome-<version>.zip` (or use `extension\chrome`), open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
 - <img src="crates/gui/assets/links/edge-addons.svg" alt="Microsoft Edge Add-ons" width="16" height="16"> [**Microsoft Edge Add-ons**](https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh) (Microsoft Edge): install directly from Microsoft Edge Add-ons, or use the same **Load unpacked** flow on `edge://extensions`.
-- **Gecko** (Firefox, Zen Browser, LibreWolf, Floorp, Waterfox): open `about:debugging` > **This Firefox** > **Load Temporary Add-on** and select `udm-extension-firefox-<version>.zip` inside `extension` (temporary add-ons clear on browser restart).
+- <img src="crates/gui/assets/links/firefox-addons.svg" alt="Firefox Add-ons" width="16" height="16"> [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/udm-integration/) (Firefox). For Zen Browser, LibreWolf, Floorp or Waterfox, or to install temporarily in Firefox, open `about:debugging` > **This Firefox** > **Load Temporary Add-on** and select `udm-extension-firefox-<version>.zip` inside `extension` (temporary add-ons clear on browser restart).
 
 ## First download walkthrough
 

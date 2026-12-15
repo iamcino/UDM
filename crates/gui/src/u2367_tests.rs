@@ -465,6 +465,8 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
         "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh"
     );
 
+    let firefox_url = "https://addons.mozilla.org/en-US/firefox/addon/udm-integration/";
+    assert!(include_str!("state.rs").contains(firefox_url), "missing Firefox Add-ons URL");
     let settings = include_str!("../ui/views/settings.slint");
     let app = include_str!("../ui/app.slint");
     let widgets = include_str!("../ui/widgets.slint");
@@ -474,6 +476,7 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
     for (label, icon, cb) in [
         ("Chrome Web Store", "chrome-web-store.svg", "open-chrome-store"),
         ("Microsoft Edge Add-ons", "edge-addons.svg", "open-edge-store"),
+        ("Firefox Add-ons", "firefox-addons.svg", "open-firefox-store"),
     ] {
         assert!(settings.contains(label), "settings missing label {label}");
         assert!(settings.contains(icon), "settings missing icon {icon}");
@@ -505,24 +508,21 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
                 "crates/gui/assets/links/edge-addons.svg",
                 "alt=\"Microsoft Edge Add-ons\"",
             ),
+            (
+                firefox_url,
+                "crates/gui/assets/links/firefox-addons.svg",
+                "alt=\"Firefox Add-ons\"",
+            ),
         ] {
             assert!(readme.contains(url), "{name} missing {url}");
             assert!(readme.contains(icon), "{name} missing {icon}");
             assert!(readme.contains(alt), "{name} missing {alt}");
         }
-        assert!(
-            !readme.contains("addons.mozilla.org"),
-            "{name} must not carry an AMO placeholder link"
-        );
     }
-    assert!(
-        !settings.contains("addons.mozilla.org"),
-        "settings must not carry an AMO placeholder link"
-    );
 }
 
 #[test]
-fn settings_available_links_count_four_and_no_amo_placeholder() {
+fn settings_available_links_count_five() {
     let settings = include_str!("../ui/views/settings.slint");
     let app = include_str!("../ui/app.slint");
     let state_rs = include_str!("state.rs");
@@ -554,27 +554,23 @@ fn settings_available_links_count_four_and_no_amo_placeholder() {
 
     assert_eq!(
         labels.len(),
-        4,
-        "Settings must expose exactly 4 available links (Chrome, Edge, GitHub, GitLab), found: {labels:?}"
+        5,
+        "Settings must expose exactly 5 available links (Chrome, Edge, Firefox, GitHub, GitLab), found: {labels:?}"
     );
     assert_eq!(
         labels,
         vec![
             "Chrome Web Store",
             "Microsoft Edge Add-ons",
+            "Firefox Add-ons",
             "GitHub",
             "GitLab",
         ]
     );
 
-    // No Firefox AMO link or placeholder until AMO is public.
-    assert!(
-        !settings.contains("addons.mozilla.org")
-            && !settings.contains("Firefox Add-ons")
-            && !settings.contains("open-firefox-store")
-            && !settings.contains("open-amo"),
-        "Settings must not contain any Firefox AMO link or placeholder"
-    );
+    assert!(state_rs.contains("ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));"));
+    let firefox = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/links/firefox-addons.svg")).unwrap();
+    assert_eq!(firefox.as_slice(), include_bytes!("../assets/glyphs/sources/firefox.svg"));
 
     // Verify committed official SVG assets (dark + light for GitHub) and callbacks.
     for (icon_path, svg) in [
@@ -593,7 +589,7 @@ fn settings_available_links_count_four_and_no_amo_placeholder() {
     );
 
     // Verify full callback forwarding from SettingsView -> AppWindow -> state.rs URLs.
-    for cb in ["open-chrome-store", "open-edge-store", "open-github", "open-gitlab"] {
+    for cb in ["open-chrome-store", "open-edge-store", "open-firefox-store", "open-github", "open-gitlab"] {
         assert!(settings.contains(&format!("callback {cb};")), "settings.slint missing {cb}");
         assert!(app.contains(&format!("callback {cb};")), "app.slint missing {cb}");
         assert!(

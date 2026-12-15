@@ -37,6 +37,8 @@ pub const CHROME_WEB_STORE_URL: &str =
     "https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm";
 pub const EDGE_ADDONS_URL: &str =
     "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh";
+pub const FIREFOX_ADDONS_URL: &str =
+    "https://addons.mozilla.org/en-US/firefox/addon/udm-integration/";
 /// Expired-integration discovery is read on this cadence, not on every 150 ms tick.
 const NOTICE_POLL: Duration = Duration::from_secs(1);
 
@@ -818,6 +820,7 @@ pub fn setup(
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
     ui.on_open_chrome_store(move || shell_open_url(CHROME_WEB_STORE_URL));
     ui.on_open_edge_store(move || shell_open_url(EDGE_ADDONS_URL));
+    ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));
 
     // Debug-only evidence hook: auto-show the popover so a PrintWindow rig
     // can capture the real window without racing the shared tray icon. A
@@ -7321,16 +7324,15 @@ mod a1_render_tests {
         let _ = f.render("fb3-settings-bottom", (1040, 640));
         assert_eq!(f.ui.get_set_guide_open(), 0);
 
-        // PR58 appended the 70px PROJECT link row to the bottom of the settings
-        // scroll content, so the bottom-anchored viewport shows every row 70px
-        // higher (pixel-identical, verified by template match across renders).
-        f.click(495.0, 293.0);
+        // The Firefox link adds 28px plus 6px spacing below the guides.
+        // In the bottom-anchored render both Instruction buttons move up 34px.
+        f.click(495.0, 259.0);
         assert_eq!(f.ui.get_set_guide_open(), 1, "Chromium Instruction must open guide 1");
         test_platform::settle_animations();
         escape(&f);
         assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Chromium guide");
 
-        f.click(495.0, 453.0);
+        f.click(495.0, 419.0);
         assert_eq!(f.ui.get_set_guide_open(), 2, "Gecko Instruction must open guide 2");
         test_platform::settle_animations();
         escape(&f);
@@ -7338,7 +7340,7 @@ mod a1_render_tests {
 
         // The PROJECT row pushes the BROWSER INTEGRATION header above the
         // bottom-anchored viewport; scroll back up 120px to bring its
-        // Instruction button into view (measured 1:1, center lands at y=171).
+        // Instruction button into view (measured 1:1, center lands at y=137).
         f.window.dispatch_event(WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(500.0, 300.0),
             delta_x: 0.0,
@@ -7346,7 +7348,7 @@ mod a1_render_tests {
         });
         slint::platform::update_timers_and_animations();
         test_platform::settle_animations();
-        f.click(775.0, 171.0);
+        f.click(775.0, 137.0);
         assert_eq!(f.ui.get_set_guide_open(), 3, "section Instruction must open notes");
         test_platform::settle_animations();
         escape(&f);
@@ -7383,8 +7385,8 @@ mod a1_render_tests {
         );
 
         scroll_settings_to_bottom(&f);
-        // Same 70px PROJECT-row shift as above.
-        f.click(495.0, 293.0);
+        // Same bottom-anchored Chromium position as above.
+        f.click(495.0, 259.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);

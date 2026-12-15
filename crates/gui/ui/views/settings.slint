@@ -316,6 +316,7 @@ export component SettingsView inherits Rectangle {
     callback firefox-update-clicked;
     callback open-chrome-store;
     callback open-edge-store;
+    callback open-firefox-store;
     callback open-github;
     callback open-gitlab;
 
@@ -926,6 +927,26 @@ export component SettingsView inherits Rectangle {
                             color: UdmState.warn;
                             font-size: 11px;
                             wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            BrandButton {
+                                icon: @image-url("../../assets/links/firefox-addons.svg");
+                                label: "Firefox Add-ons";
+                                clicked => { root.open-firefox-store(); }
+                                border-width: firefox-focus.has-focus ? 1px : 0px;
+                                border-color: Theme.accent;
+                                firefox-focus := FocusScope {
+                                    key-pressed(event) => {
+                                        if (event.text == " " || event.text == Key.Return) {
+                                            root.open-firefox-store();
+                                            return accept;
+                                        }
+                                        return reject;
+                                    }
+                                }
+                            }
                         }
                     }
                     SectionTitle { label: I18n.tr("PROJECT"); }

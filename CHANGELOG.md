@@ -7,7 +7,7 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 ### Changed
 
 - Browser downloads still ask for confirmation by default. Turn off "Ask before capturing downloads" in Settings to start them with the dialog defaults.
-- Settings adds icons and outlines to action buttons and links directly to the Chrome Web Store, Microsoft Edge Add-ons, GitHub and GitLab through their icons.
+- Settings adds icons and outlines to action buttons and links directly to the Chrome Web Store, Microsoft Edge Add-ons, Firefox Add-ons, GitHub and GitLab through their icons.
 - The download list shows the combined size of selected files and counts files whose size is unknown.
 - You can now move completed files to the Windows Recycle Bin from UDM.
 - The title bar spans the window above the menu and sidebar. The footer shows the version and copyright on the right.
