@@ -168,8 +168,8 @@ def main():
     source = changelog_tool.read_source_sections(REPO, "0.7.0")
     _vi_text, _en_text, combined = changelog_tool.compose_notes(REPO, "0.7.0", decision(False, "0.7.0"))
     parsed = changelog_tool.parse_notes(combined)
-    check("real 0.7.0 legacy source is detected", source["legacy"])
-    check("real 0.7.0 legacy two-way exact", parsed["vi"] == source["vi"] and parsed["en"] == source["en"])
+    check("real 0.7.0 categorized source is detected", not source["legacy"])
+    check("real 0.7.0 categorized two-way exact", parsed["vi"] == source["vi"] and parsed["en"] == source["en"])
 
     with tempfile.TemporaryDirectory() as tmp:
         root = write_fixture(Path(tmp), CAT_EN, CAT_VI)

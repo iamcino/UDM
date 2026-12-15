@@ -2,39 +2,26 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
-## 0.7.0 (in development)
+## 0.7.0
 
-- Downloads that need your login now work in UDM: the browser
-  extension passes the request's cookies, headers and User-Agent to
-  UDM (on by default, with a switch to turn it off). UDM keeps them
-  in memory until you accept the download, then sealed with Windows
-  DPAPI for your account until the download completes. See
-  [PRIVACY](docs/PRIVACY.md).
-- The extension now asks UDM before it touches a browser download.
-  Only when UDM says it will take the file is the browser copy
-  cancelled; otherwise the browser keeps it untouched.
-- UDM decides which downloads to take from one set of capture rules
-  (file types, MIME types, minimum size, excluded and included
-  sites). Exclusions saved in an older extension are merged in once.
-- A faster local connection: the extension talks to UDM over a
-  WebSocket on 127.0.0.1 when it can, and falls back to the native
-  host when it cannot.
-- When the browser offers a download and UDM is not running, the
-  native host can start UDM minimized to the tray.
-- Settings now shows immediate switches for browser capture, sending
-  cookies/sign-in headers, and browser-started UDM. Chromium's Options
-  page can request the website-access permission used for request context.
-- A new Settings switch ("Ask before capturing downloads") controls the
-  confirmation dialog: on (the default), every browser capture asks
-  first; off, the download starts with the dialog's own defaults.
-- Downloads made by a small POST form or request (up to 256 KiB) can be
-  replayed once in UDM without a probe or automatic retry. Larger or
-  undecodable POST bodies stay in the browser.
-- Older extensions and older UDM builds keep working with each other
-  using the 0.6 flow.
-- A form-POST download is now offered to UDM as a POST even when browser
-  capture has to start UDM first; if UDM cannot answer, the browser keeps
-  the download instead of losing the file.
+### Changed
+
+- Browser downloads still ask for confirmation by default. Turn off "Ask before capturing downloads" in Settings to start them with the dialog defaults.
+- Settings adds icons and outlines to action buttons and links directly to the Chrome Web Store, Microsoft Edge Add-ons, GitHub and GitLab through their icons.
+- The download list shows the combined size of selected files and counts files whose size is unknown.
+- You can now move completed files to the Windows Recycle Bin from UDM.
+- The title bar spans the window above the menu and sidebar. The footer shows the version and copyright on the right.
+- Screen readers can identify navigation items, menu actions, text fields and drop-down lists by name.
+- Pop-ups fit their contents and keep the bottom controls on one row. The browser handoff dialog groups the return action and countdown in the footer.
+- The Usagi core library can parse HLS and DASH manifests and plan downloads of unencrypted media.
+- UDM now uses the [PolyForm Noncommercial 1.0.0 license](LICENSE) for noncommercial use.
+
+### Fixed
+
+- Chromium could miss request headers needed for downloads. The extension now requests access to all sites at installation instead of relying on optional permission.
+- Downloads no longer stop short when a server returns only part of the requested byte range. UDM requests the remaining bytes.
+- Restoring UDM after minimizing it or hiding it in the tray brings the window back on screen without shrinking it.
+- Copy buttons in the browser handoff dialog no longer extend beyond their intended area. Translated labels fit in the download details dialog.
 
 ## 0.6.3
 
