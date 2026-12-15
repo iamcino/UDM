@@ -266,4 +266,9 @@ jobs:
       - name: Compile the workspace for Windows
         shell: pwsh
         run: cargo check --workspace --locked
+      # The 2026-12-15 release first exposed a CRLF-sensitive GUI test on Windows.
+      - name: Test GUI on Windows
+        if: ${{ needs.changes.outputs.gui == 'true' }}
+        shell: pwsh
+        run: cargo test -p udm-gui --locked --no-default-features
 
