@@ -1,6 +1,6 @@
 # 0.7.0 capture privacy delta - UNPUBLISHED
 
-Separate draft, not the effective 0.6.2 policy. Owner ruling 2026-12-10: context default-on, wire v2 offer-verdict-release. Implementation and retention are UNVERIFIED here.
+Historical planning draft only. The [English](PRIVACY.en.md) and [Vietnamese](PRIVACY.vi.md) policies supersede this draft.
 
 ## English replacement draft
 
@@ -16,4 +16,4 @@ Khi bật tiếp nhận tải xuống, UDM có thể nhận ngữ cảnh cần c
 - Update public EN/VI policies, listings and store disclosures before submission. Add Authentication information, Website content and applicable browsing/activity categories. Edge's future-use answer must already acknowledge the plan.
 - Firefox: classify cookies/headers/authentication under current taxonomy; implement required consent/refusal behavior. Default-on intent does not waive store consent requirements.
 - Obtain independent QA for dangerous protocol/engine changes, credential scoping and redirects. Do not claim memory-only retention, encryption at rest or automatic deletion without evidence.
-- Bind final artifact hashes to policy revision; never reuse the 0.6.2 no-cookie statement for capture.
+- Bind final artifact hashes to the policy revision and verify credential disclosures.

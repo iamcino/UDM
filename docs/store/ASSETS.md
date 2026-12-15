@@ -1,6 +1,6 @@
-# Store asset plan - no final screenshots yet
+# Store asset plan
 
-Final shots are captured from the shipped 0.6.2 extension plus UDM build after hotfix close. Placeholder files prove canvas dimensions only; never upload them to a store. Use existing approved UDM artwork for promotional images, with no invented browser marks or ratings.
+Capture the actual store package with UDM. For 0.7.0, exclude the later repository footer links. Never upload placeholders. Use approved UDM artwork without invented browser marks or ratings.
 
 | Store | Icon/logo | Screenshots | Promotional tiles | Source |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Chrome documentation differs on whether small promo tiles are optional. Prepare 
 
 Chrome/Edge: capture each locale if text differs. AMO: one common set without marketing text baked into the image, localize captions. Firefox images must not show Chromium-only UI. No real cookies, credentials, private URLs, personal filenames or invented success states. Use the store's actual package and extension ID, not a different unpacked identity.
 
-## Evidence to collect at 0.6.2 submission
+## Evidence to collect for each submission
 
 Record extension/app SHA and artifact hashes, browser/version, theme, locale, logical surface size, image pixel size, DPI and text scale separately. Keep original lossless captures and exported final images with dimension readback. Capture both light/dark and EN/VI at supported minimum sizes for internal evidence; choose clear representative shots for the listing.
 

@@ -1,45 +1,41 @@
-# Store listing copy for 0.6.2
+# Store listing copy for 0.7.0
 
-Drafts bound to final hotfix verification. No cookie/session capture or guaranteed recovery claims. Windows UDM desktop app required. Homepage: https://github.com/iamcino/UDM ; support: https://github.com/iamcino/UDM/issues . Privacy URL is populated only after public hosting verification.
+Universal Download Manager - Chrome, Edge and Firefox | [Store status](COMPLIANCE.md)
 
-## Per-store fields
+- Privacy - https://github.com/iamcino/UDM/blob/main/docs/store/PRIVACY.en.md
+- Homepage - https://github.com/iamcino/UDM
+- Support - https://github.com/iamcino/UDM/issues
 
-| Store | Title EN / VI | Short description EN / VI | Category | Locales |
-|---|---|---|---|---|
-| Chrome | Universal Download Manager / Universal Download Manager | Send browser downloads to the local UDM app. / Chuyển tải xuống từ trình duyệt sang UDM trên máy. | Productivity; choose Workflow & Planning if dashboard uses subcategories | English, Vietnamese; manifest localization may be needed to enable dashboard locales |
-| Firefox AMO | Universal Download Manager / Universal Download Manager | Send browser downloads to the local UDM app. / Chuyển tải xuống từ trình duyệt sang UDM trên máy. | Download Management | en-US and vi; Windows desktop only, not Android |
-| Edge | Universal Download Manager / Universal Download Manager | Send browser downloads to the local UDM app. / Chuyển tải xuống từ trình duyệt sang UDM trên máy. | Productivity | en-US and vi; name/short text derive from manifest, requiring localized manifest for translated values |
+## English
 
-Both short strings fit Chrome's 132-character manifest description bound and AMO's 250-character summary bound. The present manifest description remains longer/different English copy; do not claim these drafts are already in the package. Preserve the product title consistently. Category labels can change; select the closest available productivity/download category without unrelated tags.
+### Summary
 
-## Long description EN - use for each store
+Send browser downloads to the local UDM app.
+
+### Description
 
 Universal Download Manager connects your browser downloads to the UDM desktop application on Windows. Install and start UDM separately, then enable browser integration in UDM. The extension needs the local UDM native host; it is not a standalone download engine.
 
-With capture enabled, eligible in-progress HTTP and HTTPS downloads are handed to UDM, where you choose how to proceed. You can also use the right-click menu to send a link, image or current page URL to UDM. Turn capture off or add exclusions by URL, host or file extension when you want the browser to handle a download.
+Capture can automatically offer eligible HTTP(S) downloads to UDM. Right-click a link, image or page to start a download. Use the popup to turn capture off or review transfers that need attention. Options include exclusions and, on Chromium, a setting to hide duplicate download UI.
 
-The toolbar popup shows outcomes that need attention. Options let you change capture and exclusions. Chromium builds also offer a preference to hide duplicate browser download UI while capture is enabled; Firefox does not use that API.
+The extension observes requests across sites. Before you decide whether to proceed, it can send URLs, headers, form data and file details to local UDM. Cookies and Authorization can help download files that require sign-in. You can turn off sending these two fields in UDM's browser integration settings. Private browsing is disabled. See the [privacy policy](PRIVACY.en.md).
 
-Download metadata is passed to the app on your own computer through Native Messaging. The extension has no telemetry or advertising and makes no external HTTP requests of its own. UDM contacts the requested download destinations to obtain files. Local storage includes settings, pending handoff records and attention outcomes; see the privacy policy for details.
+## Tiếng Việt
 
-The browser copy is cancelled and its browser history entry removed during handoff. If the app is unavailable before accepting the handoff, the extension attempts to restart the download in the browser. Some interruptions require manual attention. This version does not forward browser cookies or Authorization headers, so downloads requiring the browser's login session may not work in UDM. Requires Windows and the separately installed UDM desktop app; no UDM account is needed.
+### Tóm tắt
 
-## Mô tả dài VI - dùng cho từng cửa hàng
+Chuyển tải xuống từ trình duyệt sang UDM trên máy.
+
+### Mô tả
 
 Universal Download Manager kết nối chức năng tải của trình duyệt với ứng dụng UDM trên Windows. Cài và chạy UDM riêng, sau đó bật tích hợp trình duyệt trong UDM. Tiện ích cần chương trình native của UDM trên máy; đây không phải bộ máy tải độc lập.
 
-Khi bật tiếp nhận, các lượt tải HTTP và HTTPS đủ điều kiện đang diễn ra được chuyển sang UDM để bạn quyết định cách xử lý. Bạn cũng có thể dùng menu chuột phải để gửi URL liên kết, ảnh hoặc trang hiện tại đến UDM. Tắt tiếp nhận hoặc thêm loại trừ theo URL, tên miền hoặc đuôi tệp khi muốn trình duyệt tự tải.
+Tiện ích có thể tự động đề nghị chuyển lượt tải HTTP(S) đủ điều kiện sang UDM. Nhấp chuột phải vào liên kết, ảnh hoặc trang để bắt đầu tải. Trong bảng tiện ích, bạn có thể tắt tính năng bắt lượt tải hoặc xem các lượt chuyển giao cần chú ý. Trang Tùy chọn có danh sách loại trừ và trên Chromium còn có tùy chọn ẩn giao diện tải trùng lặp.
 
-Bảng tiện ích hiển thị các kết quả cần chú ý. Trang Tùy chọn cho phép thay đổi tiếp nhận và danh sách loại trừ. Bản Chromium còn có tùy chọn ẩn giao diện tải trùng lặp của trình duyệt khi bật tiếp nhận; Firefox không dùng API này.
+Tiện ích theo dõi yêu cầu trên nhiều trang web. Trước khi bạn quyết định có tiếp tục hay không, tiện ích có thể gửi URL, tiêu đề yêu cầu, dữ liệu biểu mẫu và thông tin tệp đến UDM trên máy. Cookie và tiêu đề Authorization giúp tải tệp cần đăng nhập. Bạn có thể tắt việc gửi hai trường này trong phần tích hợp trình duyệt của UDM. Tiện ích không hoạt động khi duyệt web riêng tư. Xem [chính sách quyền riêng tư](PRIVACY.vi.md).
 
-Thông tin lượt tải được gửi đến ứng dụng trên chính máy của bạn qua Native Messaging. Tiện ích không có đo lường từ xa hoặc quảng cáo và không tự gửi yêu cầu HTTP ra ngoài. UDM kết nối với máy chủ tải mà bạn yêu cầu để lấy tệp. Dữ liệu cục bộ gồm thiết lập, bản ghi chuyển giao đang chờ và kết quả cần chú ý; xem chính sách quyền riêng tư để biết chi tiết.
+## Next submission / Lần gửi tiếp theo
 
-Bản tải của trình duyệt bị hủy và mục lịch sử tải tương ứng bị xóa khi chuyển giao. Nếu ứng dụng không khả dụng trước khi chấp nhận, tiện ích thử khởi tạo lại lượt tải trong trình duyệt. Một số sự cố cần xử lý thủ công. Phiên bản này không chuyển cookie trình duyệt hoặc tiêu đề Authorization, nên tệp cần phiên đăng nhập của trình duyệt có thể không tải được trong UDM. Cần Windows và ứng dụng UDM cài riêng; không cần tài khoản UDM.
+At the next submission, add English and Vietnamese patch notes to each store listing. Cover extension changes only. The GitHub and GitLab footer links are on main for the next extension version and are absent from the 0.7.0 store packages.
 
-## Store-specific additions
-
-- Chrome: append "Chromium download UI can be hidden while capture is on." / "Có thể ẩn giao diện tải Chromium khi bật tiếp nhận."
-- AMO: append "Firefox desktop on Windows only. Data is sent to the local UDM application; see the install-time disclosure." / "Chỉ dành cho Firefox máy tính trên Windows. Dữ liệu được gửi đến UDM trên cùng máy; xem thông báo khi cài đặt." Do not submit this promise until FF-CONSENT is implemented.
-- Edge: append "Enable browser integration for this Edge store extension ID in UDM." / "Bật tích hợp trình duyệt trong UDM cho đúng mã tiện ích từ cửa hàng Edge."
-
-Final submitter must replace the policy draft banner with the verified version/date and link the actual approved installer. Release notes are outside this file and require changelog_discipline; no release-note draft is supplied here.
+Ở lần gửi tiếp theo, hãy thêm ghi chú bản vá bằng tiếng Anh và tiếng Việt vào trang giới thiệu trên từng cửa hàng. Chỉ nêu thay đổi của tiện ích. Các liên kết GitHub và GitLab ở chân trang đã có trên nhánh main cho phiên bản tiện ích kế tiếp và chưa có trong các gói 0.7.0 trên cửa hàng.
