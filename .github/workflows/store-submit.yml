@@ -7,8 +7,9 @@ name: Extension store submit
 # (CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN, CWS_PUBLISHER_ID,
 # CWS_EXTENSION_ID, EDGE_CLIENT_ID, EDGE_API_KEY, EDGE_PRODUCT_ID,
 # AMO_API_KEY, AMO_API_SECRET, AMO_ADDON_ID_OR_SLUG) and Cino as required
-# reviewer, so a submit=true dispatch cannot run without Cino's approval;
-# the environment does not exist yet and creating it is an owner action.
+# reviewer, so a submit=true dispatch cannot run without Cino's approval.
+# The stores input defaults to chrome,edge: amo runs only when explicitly
+# named, so a dispatch can never supersede a pending AMO review by default.
 on:
   workflow_dispatch:
     inputs:
@@ -24,6 +25,10 @@ on:
         description: Upload and publish to the stores
         type: boolean
         default: false
+      stores:
+        description: Comma-separated stores to run (chrome, edge, amo)
+        type: string
+        default: chrome,edge
 
 permissions:
   contents: read
@@ -45,6 +50,7 @@ jobs:
           HEAD_INPUT: ${{ inputs.head }}
           BASE_INPUT: ${{ inputs.base }}
           SUBMIT_INPUT: ${{ inputs.submit }}
+          STORES_INPUT: ${{ inputs.stores }}
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
@@ -58,7 +64,18 @@ jobs:
           AMO_ADDON_ID_OR_SLUG: ${{ secrets.AMO_ADDON_ID_OR_SLUG }}
         run: |
           set -euo pipefail
-          args=(-Head "$HEAD_INPUT" -Out target/store-submit)
+          IFS=',' read -ra store_list <<< "$STORES_INPUT"
+          if [ "${#store_list[@]}" -eq 0 ]; then
+            echo "stores input is empty; name at least one of chrome,edge,amo" >&2
+            exit 1
+          fi
+          for store in "${store_list[@]}"; do
+            case "$store" in
+              chrome|edge|amo) ;;
+              *) echo "unknown store '$store'; expected chrome, edge or amo" >&2; exit 1 ;;
+            esac
+          done
+          args=(-Head "$HEAD_INPUT" -Stores "$STORES_INPUT" -Out target/store-submit)
           if [ -n "$BASE_INPUT" ]; then
             args+=( -Base "$BASE_INPUT" )
           fi
