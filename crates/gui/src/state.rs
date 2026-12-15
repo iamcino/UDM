@@ -37,6 +37,8 @@ pub const CHROME_WEB_STORE_URL: &str =
     "https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm";
 pub const EDGE_ADDONS_URL: &str =
     "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh";
+pub const FIREFOX_ADDONS_URL: &str =
+    "https://addons.mozilla.org/en-US/firefox/addon/udm-integration/";
 /// Expired-integration discovery is read on this cadence, not on every 150 ms tick.
 const NOTICE_POLL: Duration = Duration::from_secs(1);
 
@@ -818,6 +820,7 @@ pub fn setup(
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
     ui.on_open_chrome_store(move || shell_open_url(CHROME_WEB_STORE_URL));
     ui.on_open_edge_store(move || shell_open_url(EDGE_ADDONS_URL));
+    ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));
 
     // Debug-only evidence hook: auto-show the popover so a PrintWindow rig
     // can capture the real window without racing the shared tray icon. A

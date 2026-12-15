@@ -515,6 +515,7 @@ export component AppWindow inherits Window {
     callback open-gitlab;
     callback open-chrome-store;
     callback open-edge-store;
+    callback open-firefox-store;
     callback clear-finished;
     callback add-from-clipboard;
     callback dismiss-notice(string);
@@ -969,6 +970,7 @@ export component AppWindow inherits Window {
                             firefox-update-clicked => { root.set-firefox-update-clicked(); }
                             open-chrome-store => { root.open-chrome-store(); }
                             open-edge-store => { root.open-edge-store(); }
+                            open-firefox-store => { root.open-firefox-store(); }
                             open-github => { root.open-github(); }
                             open-gitlab => { root.open-gitlab(); }
                         }
