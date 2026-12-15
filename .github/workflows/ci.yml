@@ -45,6 +45,8 @@ jobs:
         run: python3 tools/test-store-submit.py
       - name: Changelog tooling tests
         run: python3 tools/test-changelog-tool.py
+      - name: Installer running-process mechanism tests
+        run: python3 tools/test-installer-running-process.py
       - name: Extension decoupling tests
         run: python3 tools/test-extension-decoupling.py
 

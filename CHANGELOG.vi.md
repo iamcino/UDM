@@ -22,6 +22,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Lượt tải không còn dừng giữa chừng khi máy chủ chỉ trả về một phần dải byte yêu cầu. UDM tiếp tục yêu cầu các byte còn lại.
 - Khi bạn mở lại UDM sau khi thu nhỏ hoặc ẩn xuống khay hệ thống, cửa sổ hiện lại trên màn hình và giữ nguyên kích thước.
 - Các nút sao chép trong hộp thoại nhận lượt tải từ trình duyệt không còn lấn sang vùng bên cạnh. Nhãn sau khi dịch hiển thị vừa vặn trong hộp thoại chi tiết lượt tải.
+- Cập nhật hoặc gỡ cài đặt UDM không còn bị treo hay để lại tệp chương trình cũ khi UDM, UDM-host hoặc UDM-cli đang chạy. Trình cài đặt dừng các chương trình đang chạy từ thư mục cài đặt trong vài giây, thay mới mọi tệp chương trình và trình gỡ cài đặt xóa sạch chúng.
 
 ## 0.6.3
 

@@ -22,6 +22,7 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - Downloads no longer stop short when a server returns only part of the requested byte range. UDM requests the remaining bytes.
 - Restoring UDM after minimizing it or hiding it in the tray brings the window back on screen without shrinking it.
 - Copy buttons in the browser handoff dialog no longer extend beyond their intended area. Translated labels fit in the download details dialog.
+- Updating or uninstalling UDM no longer hangs or leaves old program files behind while UDM, UDM-host or UDM-cli is running. Setup stops the running programs from the install folder within seconds, replaces every program file, and the uninstaller removes them cleanly.
 
 ## 0.6.3
 

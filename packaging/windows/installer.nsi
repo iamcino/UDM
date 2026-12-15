@@ -75,7 +75,8 @@ Var MachineKeysPresent
 Var RemoveAllDataCheckbox
 ; Install-scope state (Unit 3), resolved in .onInit.
 Var InstallScope
-Var TargetPid
+Var StopResult
+Var PsExe
 Var WasRunning
 Var ExistingScope
 Var OtherScopeDir
@@ -280,22 +281,101 @@ FunctionEnd
         "EstimatedSize" 12000
 !macroend
 
-; Running-instance handling (I1): find the process whose image is
-; $INSTDIR\${EXE}. The GUI has no quit IPC an installer can speak
-; (single-instance is a database lock; the only named pipe is the
-; browser-integration channel, which needs the pairing secret), so
-; the graceful path is a window close, then a bounded wait, then -
-; and only for this verified target-dir process - a force kill.
-; Output: $TargetPid = the PID as a string, "" when none is running.
-Function FindTargetPid
-    StrCpy $TargetPid ""
-    nsExec::ExecToStack `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$p = Get-CimInstance Win32_Process | Where-Object { $$_.Name -eq '${EXE}' -and $$_.ExecutablePath -eq '$INSTDIR\${EXE}' } | Select-Object -First 1; if ($$p) { [Console]::Out.Write($$p.ProcessId) }"`
+; Running-instance handling (I1): close/kill every UDM binary running
+; from $INSTDIR - UDM.exe, UDM-host.exe and UDM-cli.exe - before any
+; file is written (install) or deleted (uninstall). Product rule: a
+; running UDM, UDM-host or UDM-cli must never block update, reinstall
+; or uninstall. The GUI has no quit IPC an installer can speak, so the
+; graceful path is CloseMainWindow for the GUI, a short bounded wait,
+; then a force kill ONLY for pids verified to run from $INSTDIR.
+;
+; Budget arithmetic (worst case, hard-bounded wall clock):
+;   one powershell start + one Get-Process -Name lookup (the ONLY
+;   process enumeration; no CIM query and no re-enumeration inside a
+;   wait) + graceful close wait <= 6 s (24 polls x 250 ms, also
+;   stopwatch-capped at 6000 ms) + force-kill wait <= 2 s (8 polls x
+;   250 ms, stopwatch-capped at 2000 ms) = 8 s of waits inside one
+;   process; well under the 30 s hard bound with margin for startup on
+;   a loaded machine. Every wait poll checks pid existence only with
+;   Get-Process -Id. A surviving target process yields STUCK:<pids>.
+; The installer is 32-bit, so use the native 64-bit powershell through
+; Sysnative when present: a 32-bit powershell hides Path of 64-bit
+; processes and the path match would silently see nothing.
+;
+; Output in $StopResult:
+;   NONE    no process from $INSTDIR was running
+;   CLOSED  the GUI accepted the close request and all target pids exited
+;   KILLED  force kill was used and all target pids exited
+;   STUCK:<pids> / ERROR:<detail>  a target process survived or lookup failed
+!macro UDM_STOP_RUNNING PREFIX
+Function ${PREFIX}StopRunningUdm
+    ; The helper script is written into the per-run plugins dir
+    ; ($PLUGINSDIR, removed on exit) because nsExec's command line is
+    ; too short to carry it inline. It takes the install dir as argv[0],
+    ; so paths with spaces or apostrophes reach it intact.
+    InitPluginsDir
+    FileOpen $9 "$PLUGINSDIR\udm-stop.ps1" w
+    FileWrite $9 "$$ErrorActionPreference = 'SilentlyContinue'$\r$\n"
+    FileWrite $9 "$$dir = $$args[0]$\r$\n"
+    FileWrite $9 "$$names = @('${EXE}','${CLIEXE}','${HOSTEXE}')$\r$\n"
+    FileWrite $9 "$$gui = [IO.Path]::GetFileNameWithoutExtension('${EXE}')$\r$\n"
+    FileWrite $9 "$$procs = @()$\r$\n"
+    FileWrite $9 "foreach ($$n in $$names) {$\r$\n"
+    FileWrite $9 "  $$full = Join-Path $$dir $$n$\r$\n"
+    FileWrite $9 "  $$stem = [IO.Path]::GetFileNameWithoutExtension($$n)$\r$\n"
+    FileWrite $9 "  foreach ($$p in @(Get-Process -Name $$stem -ErrorAction SilentlyContinue)) {$\r$\n"
+    FileWrite $9 "    $$path = $$null$\r$\n"
+    FileWrite $9 "    try { $$path = $$p.Path } catch {}$\r$\n"
+    FileWrite $9 "    if ($$path -and ($$path -ieq $$full)) { $$procs += $$p }$\r$\n"
+    FileWrite $9 "  }$\r$\n"
+    FileWrite $9 "}$\r$\n"
+    FileWrite $9 "if ($$procs.Count -eq 0) { [Console]::Out.Write('NONE'); exit 0 }$\r$\n"
+    FileWrite $9 "$$ids = @($$procs | ForEach-Object { $$_.Id } | Sort-Object -Unique)$\r$\n"
+    FileWrite $9 "$$asked = $$false$\r$\n"
+    FileWrite $9 "foreach ($$p in $$procs) {$\r$\n"
+    FileWrite $9 "  if ($$p.ProcessName -ieq $$gui) {$\r$\n"
+    FileWrite $9 "    try { if ($$p.MainWindowHandle -ne 0) { if ($$p.CloseMainWindow()) { $$asked = $$true } } } catch {}$\r$\n"
+    FileWrite $9 "  }$\r$\n"
+    FileWrite $9 "}$\r$\n"
+    FileWrite $9 "$$alive = $$ids$\r$\n"
+    FileWrite $9 "if ($$asked) {$\r$\n"
+    FileWrite $9 "  $$sw = [System.Diagnostics.Stopwatch]::StartNew()$\r$\n"
+    FileWrite $9 "  for ($$i = 0; $$i -lt 24; $$i++) {$\r$\n"
+    FileWrite $9 "    if ($$sw.ElapsedMilliseconds -ge 6000) { break }$\r$\n"
+    FileWrite $9 "    $$alive = @($$alive | Where-Object { Get-Process -Id $$_ -ErrorAction SilentlyContinue })$\r$\n"
+    FileWrite $9 "    if ($$alive.Count -eq 0) { break }$\r$\n"
+    FileWrite $9 "    Start-Sleep -Milliseconds 250$\r$\n"
+    FileWrite $9 "  }$\r$\n"
+    FileWrite $9 "}$\r$\n"
+    FileWrite $9 "if ($$alive.Count -eq 0) { [Console]::Out.Write('CLOSED'); exit 0 }$\r$\n"
+    FileWrite $9 "foreach ($$id in $$alive) { try { Stop-Process -Id $$id -Force -ErrorAction SilentlyContinue } catch {} }$\r$\n"
+    FileWrite $9 "$$sw = [System.Diagnostics.Stopwatch]::StartNew()$\r$\n"
+    FileWrite $9 "for ($$i = 0; $$i -lt 8; $$i++) {$\r$\n"
+    FileWrite $9 "  if ($$sw.ElapsedMilliseconds -ge 2000) { break }$\r$\n"
+    FileWrite $9 "  $$alive = @($$alive | Where-Object { Get-Process -Id $$_ -ErrorAction SilentlyContinue })$\r$\n"
+    FileWrite $9 "  if ($$alive.Count -eq 0) { break }$\r$\n"
+    FileWrite $9 "  Start-Sleep -Milliseconds 250$\r$\n"
+    FileWrite $9 "}$\r$\n"
+    FileWrite $9 "if ($$alive.Count -eq 0) { [Console]::Out.Write('KILLED'); exit 0 }$\r$\n"
+    FileWrite $9 "[Console]::Out.Write(('STUCK:' + ($$alive -join ',')))$\r$\n"
+    FileWrite $9 "exit 0$\r$\n"
+    FileClose $9
+    StrCpy $PsExe "powershell.exe"
+    IfFileExists "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" 0 +2
+    StrCpy $PsExe "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    nsExec::ExecToStack `"$PsExe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\udm-stop.ps1" "$INSTDIR"`
     Pop $0
     Pop $1
-    ${If} $0 == 0
-        StrCpy $TargetPid $1
+    Delete "$PLUGINSDIR\udm-stop.ps1"
+    ${If} $0 != "0"
+        StrCpy $StopResult "ERROR:$0 $1"
+    ${Else}
+        StrCpy $StopResult "$1"
     ${EndIf}
 FunctionEnd
+!macroend
+!insertmacro UDM_STOP_RUNNING ""
+!insertmacro UDM_STOP_RUNNING "un."
 
 Section "UDM" SecMain
     SectionIn RO
@@ -343,53 +423,76 @@ Section "UDM" SecMain
     Delete "$INSTDIR\UDM.portable"
     Delete "$INSTDIR\quget.portable"
 
-    ; Running instance (I1): an upgrade over a running copy used to
+    ; Running instances (I1): an upgrade over a running copy used to
     ; flip the uninstall entry to the new version while NSIS silently
     ; skipped the locked exe, leaving the old binary in place. Now:
-    ; ask the window to close, wait a bounded 6 s, force-kill ONLY the
-    ; verified target-dir process, wait 2 s more - and if the exe is
-    ; still held, abort loudly BEFORE anything is written, so the
-    ; uninstall entry and the old exe stay exactly as they were.
+    ; StopRunningUdm closes the GUI window gracefully, waits a bounded
+    ; time, then force-kills ONLY pids verified from $INSTDIR among all
+    ; three binaries (macro budget: 8 s of waits, one enumeration, 30 s
+    ; hard bound). If any verified target process survives, abort
+    ; loudly BEFORE anything is written, so the uninstall entry and
+    ; the old binaries stay exactly as they were.
     StrCpy $WasRunning 0
-    Call FindTargetPid
-    ${If} $TargetPid != ""
+    Call StopRunningUdm
+    ${If} $StopResult != "NONE"
         StrCpy $WasRunning 1
-        DetailPrint "${APPNAME} is running (pid $TargetPid); asking it to close."
-        nsExec::ExecToLog `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$p = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue; if ($$p) { $$p.CloseMainWindow() | Out-Null }"`
-        StrCpy $R1 0
-        i1_close_poll:
-            Call FindTargetPid
-            ${If} $TargetPid == ""
-                Goto i1_close_done
-            ${EndIf}
-            Sleep 500
-            IntOp $R1 $R1 + 1
-            IntCmp $R1 12 i1_close_force i1_close_poll i1_close_force
-        i1_close_force:
-            DetailPrint "${APPNAME} (pid $TargetPid) did not close; stopping that process."
-            nsExec::ExecToLog `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "Stop-Process -Id $TargetPid -Force -ErrorAction SilentlyContinue"`
-            StrCpy $R1 0
-            i1_kill_poll:
-                Call FindTargetPid
-                ${If} $TargetPid == ""
-                    Goto i1_close_done
-                ${EndIf}
-                Sleep 500
-                IntOp $R1 $R1 + 1
-                IntCmp $R1 4 i1_close_fail i1_kill_poll i1_close_fail
-        i1_close_fail:
-            DetailPrint "${APPNAME} is running and could not be closed; setup aborted before changing anything."
-            ${IfNot} ${Silent}
-                MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
-            ${EndIf}
-            SetErrorLevel 3
-            Abort "${APPNAME} is running and could not be closed; setup aborted before changing anything."
-        i1_close_done:
     ${EndIf}
+    ${If} $StopResult == "NONE"
+        ; nothing was running from $INSTDIR
+    ${ElseIf} $StopResult == "CLOSED"
+        DetailPrint "${APPNAME} was running from $INSTDIR and closed gracefully."
+    ${ElseIf} $StopResult == "KILLED"
+        DetailPrint "${APPNAME} was running from $INSTDIR and was stopped."
+    ${Else}
+        DetailPrint "${APPNAME} is running from $INSTDIR and could not be closed ($StopResult); setup aborted before changing anything."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
+        ${EndIf}
+        SetErrorLevel 3
+        Abort "${APPNAME} is running and could not be closed; setup aborted before changing anything."
+    ${EndIf}
+
+    ; Rename-aside guard (I1): move any existing target binary out of
+    ; the way before File extracts. Renaming a loaded image is allowed
+    ; on Windows, so a residual lock on the old file cannot make a
+    ; silent NSIS File step skip the copy or sit on an overwrite
+    ; prompt. If a rename is blocked, the old path still exists:
+    ; restore whatever was moved aside and abort loudly before writing
+    ; new content, so the old install is left intact.
+    Rename "$INSTDIR\${EXE}" "$INSTDIR\${EXE}.old"
+    Rename "$INSTDIR\${CLIEXE}" "$INSTDIR\${CLIEXE}.old"
+    Rename "$INSTDIR\${HOSTEXE}" "$INSTDIR\${HOSTEXE}.old"
+    IfFileExists "$INSTDIR\${EXE}" i1_aside_fail
+    IfFileExists "$INSTDIR\${CLIEXE}" i1_aside_fail
+    IfFileExists "$INSTDIR\${HOSTEXE}" i1_aside_fail
+    Goto i1_aside_done
+    i1_aside_fail:
+        IfFileExists "$INSTDIR\${EXE}" i1_restore_cli 0
+        Rename "$INSTDIR\${EXE}.old" "$INSTDIR\${EXE}"
+        i1_restore_cli:
+        IfFileExists "$INSTDIR\${CLIEXE}" i1_restore_host 0
+        Rename "$INSTDIR\${CLIEXE}.old" "$INSTDIR\${CLIEXE}"
+        i1_restore_host:
+        IfFileExists "$INSTDIR\${HOSTEXE}" i1_aside_abort 0
+        Rename "$INSTDIR\${HOSTEXE}.old" "$INSTDIR\${HOSTEXE}"
+        i1_aside_abort:
+        DetailPrint "An existing ${APPNAME} program file could not be moved aside; setup aborted before writing anything."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "An existing ${APPNAME} program file could not be replaced because it is locked, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
+        ${EndIf}
+        SetErrorLevel 5
+        Abort "An existing ${APPNAME} program file could not be replaced; setup aborted before writing anything."
+    i1_aside_done:
 
     File /oname=${EXE}        "..\..\dist\${EXE}"
     File /oname=${CLIEXE}     "..\..\dist\${CLIEXE}"
     File /oname=${HOSTEXE}    "..\..\dist\${HOSTEXE}"
+    ; Drop the renamed-aside old images when they are no longer held;
+    ; a still-held .old is harmless and is cleaned by the next launch
+    ; or by uninstall (which deletes the .old names too).
+    Delete "$INSTDIR\${EXE}.old"
+    Delete "$INSTDIR\${CLIEXE}.old"
+    Delete "$INSTDIR\${HOSTEXE}.old"
     ; Verify the replace actually landed (I1): if the exe on disk is
     ; not the version being installed, the copy was skipped - abort
     ; before the uninstall entry is written, so the entry can never
@@ -402,6 +505,15 @@ Section "UDM" SecMain
         ${EndIf}
         SetErrorLevel 4
         Abort "The installed ${EXE} could not be replaced; setup aborted."
+    ${EndIf}
+    ${IfNot} ${FileExists} "$INSTDIR\${CLIEXE}"
+    ${OrIfNot} ${FileExists} "$INSTDIR\${HOSTEXE}"
+        DetailPrint "The installed ${APPNAME} binaries are incomplete; setup aborted."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "The installed ${APPNAME} binaries could not be replaced. Setup cannot continue; close ${APPNAME} and run setup again."
+        ${EndIf}
+        SetErrorLevel 4
+        Abort "The installed ${APPNAME} binaries could not be replaced; setup aborted."
     ${EndIf}
     File /oname=LICENSE.txt   "..\..\LICENSE"
     File /oname=PRIVACY.md    "..\..\docs\PRIVACY.md"
@@ -592,7 +704,9 @@ Function un.RemoveMachineHostKeys
     rmhk_warn:
         Call un.MachineKeyPresent
         StrCmp $MachineKeysPresent 0 rmhk_done
-        MessageBox MB_ICONEXCLAMATION "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONEXCLAMATION "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed."
+        ${EndIf}
     rmhk_done:
     Delete "$TEMP\udm-hklm-uninstall.exe"
     Delete "$TEMP\udm-hklm-only.ini"
@@ -695,6 +809,26 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
+    ; Running instances (I1): uninstall over a running GUI, host or CLI
+    ; used to leave locked binaries and the install dir behind. Use the
+    ; same bounded close/kill mechanism as install (macro
+    ; UDM_STOP_RUNNING: 8 s of waits, one enumeration, 30 s hard bound;
+    ; only pids verified from $INSTDIR) BEFORE any delete. Silent
+    ; uninstall never waits on a dialog; data is kept by default below,
+    ; unchanged.
+    Call un.StopRunningUdm
+    ${If} $StopResult == "NONE"
+    ${OrIf} $StopResult == "CLOSED"
+    ${OrIf} $StopResult == "KILLED"
+        ; no verified target-dir process remains
+    ${Else}
+        DetailPrint "${APPNAME} is running from $INSTDIR and could not be closed ($StopResult); uninstall aborted before deleting anything."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so uninstall cannot continue. Close ${APPNAME} and run uninstall again. Nothing was changed."
+        ${EndIf}
+        SetErrorLevel 5
+        Abort "${APPNAME} is running and could not be closed; uninstall aborted before deleting anything."
+    ${EndIf}
     Delete "$DESKTOP\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
