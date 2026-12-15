@@ -1220,13 +1220,11 @@ fn pause_resume_ids(g: &Rc<Gui>, ids: &[u64], pause: bool) -> (usize, usize) {
 
 /// Arm enough full-repaint flips to return the live pulse bool to rest.
 fn arm_repaint(g: &Rc<Gui>) {
-    let pulsing = g
-        .ui
-        .upgrade()
-        .map(|ui| ui.get_repaint_pulse())
-        .unwrap_or(false);
-    *g.repaint_pulses.borrow_mut() =
-        crate::detail_window::RESTORE_PULSES + u8::from(pulsing);
+    let pulsing =
+        g.ui.upgrade()
+            .map(|ui| ui.get_repaint_pulse())
+            .unwrap_or(false);
+    *g.repaint_pulses.borrow_mut() = crate::detail_window::RESTORE_PULSES + u8::from(pulsing);
 }
 
 /// Restore-repaint guard, run on every 150 ms poll tick. The winit

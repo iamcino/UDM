@@ -130,7 +130,12 @@ fn restore_pulse_renders_identical_pixels_detail() {
         let rest = render_frame(&window, 620, 416);
         ui.set_repaint_pulse(true);
         let pulse = render_frame(&window, 620, 416);
-        assert_pixel_identical(&rest, &pulse, 620, &format!("DetailWindow theme {theme} accent 0"));
+        assert_pixel_identical(
+            &rest,
+            &pulse,
+            620,
+            &format!("DetailWindow theme {theme} accent 0"),
+        );
     }
 }
 
@@ -148,7 +153,12 @@ fn restore_pulse_renders_identical_pixels_quickadd() {
         let rest = render_frame(&window, 560, 584);
         ui.set_repaint_pulse(true);
         let pulse = render_frame(&window, 560, 584);
-        assert_pixel_identical(&rest, &pulse, 560, &format!("QuickAddWindow theme {theme} accent 0"));
+        assert_pixel_identical(
+            &rest,
+            &pulse,
+            560,
+            &format!("QuickAddWindow theme {theme} accent 0"),
+        );
     }
 }
 
@@ -166,12 +176,21 @@ fn restore_pulse_renders_identical_pixels_batch() {
         let rest = render_frame(&window, 680, 660);
         ui.set_repaint_pulse(true);
         let pulse = render_frame(&window, 680, 660);
-        assert_pixel_identical(&rest, &pulse, 680, &format!("BatchWindow theme {theme} accent 0"));
+        assert_pixel_identical(
+            &rest,
+            &pulse,
+            680,
+            &format!("BatchWindow theme {theme} accent 0"),
+        );
     }
 }
 
 fn sentinel_stats(pixels: &[slint::Rgb8Pixel], width: u32) -> (usize, Option<(u32, u32)>) {
-    let sentinel = slint::Rgb8Pixel { r: 255, g: 0, b: 255 };
+    let sentinel = slint::Rgb8Pixel {
+        r: 255,
+        g: 0,
+        b: 255,
+    };
     let mut count = 0usize;
     let mut first = None;
     for (index, pixel) in pixels.iter().enumerate() {
@@ -186,10 +205,17 @@ fn sentinel_stats(pixels: &[slint::Rgb8Pixel], width: u32) -> (usize, Option<(u3
 }
 
 fn paint_sentinel(pixels: &mut [slint::Rgb8Pixel]) {
-    pixels.fill(slint::Rgb8Pixel { r: 255, g: 0, b: 255 });
+    pixels.fill(slint::Rgb8Pixel {
+        r: 255,
+        g: 0,
+        b: 255,
+    });
 }
 
-fn prepare_reused_app() -> (AppWindow, std::rc::Rc<slint::platform::software_renderer::MinimalSoftwareWindow>) {
+fn prepare_reused_app() -> (
+    AppWindow,
+    std::rc::Rc<slint::platform::software_renderer::MinimalSoftwareWindow>,
+) {
     install();
     crate::state::test_platform::next_window_reuses_buffer();
     let ui = AppWindow::new().unwrap();
@@ -211,7 +237,11 @@ fn assert_content_surface_repainted(
 ) {
     let top = cino_ui::layout::CAPTION_STRIP_HEIGHT as u32;
     let height = rest.len() as u32 / width;
-    let sentinel = slint::Rgb8Pixel { r: 255, g: 0, b: 255 };
+    let sentinel = slint::Rgb8Pixel {
+        r: 255,
+        g: 0,
+        b: 255,
+    };
     let mut sentinel_count = 0usize;
     let mut sentinel_first = None;
     let mut diff_count = 0usize;
