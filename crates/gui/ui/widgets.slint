@@ -262,8 +262,12 @@ export component ContextMenuItem inherits Rectangle {
 export component SectionTitle inherits Text {
     text: root.label;
     in property <string> label;
-    color: UdmState.text-faint;
-    font-size: 11px;
+    // Owner report 2026-12-15: 11px text-faint read small and washed
+    // out (dark on group card 4.48:1, under UX-CONTRAST-01). 13px
+    // dialog body size in Theme.label2: dark/group 5.90, light/group
+    // 5.62, dark/window-bg 6.79, light/window-bg 5.06.
+    color: Theme.label2;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.8px;
 }

@@ -3,9 +3,11 @@
 // again. The first presentation (center, raise, keyboard focus) is done
 // once per queue head from Rust, through winit focus_window.
 //
-// Resizable: min is strictly below max on both axes, which is the flag
-// winit reads (window_is_resizable). 100000px is the same explicit cap
-// as the main window. The layout is zoned (B11.2): a fixed header band,
+// Fixed size (owner report 2026-12-15): min = max = preferred on both
+// axes, which is the flag winit reads (window_is_resizable = false);
+// the native frame spec also drops maximize/resize and the style bits
+// are stripped after kit install (kit_frame::fixed_dialog). The layout
+// is zoned (B11.2): a fixed header band,
 // Zone A (file card) and Zone B (save card) inside the scrolling body,
 // and Zone C, a fixed 61px action bar, under it. The scrolling body
 // absorbs extra height; the header and the action bar never scroll.
@@ -135,10 +137,10 @@ export component IntegrationWindow inherits Window {
     default-font-size: 13px;
     preferred-width: 560px;
     preferred-height: 504px;
-    min-width: 460px;
-    min-height: 360px;
-    max-width: 100000px;
-    max-height: 100000px;
+    min-width: 560px;
+    min-height: 504px;
+    max-width: 560px;
+    max-height: 504px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -449,14 +451,16 @@ export component IntegrationWindow inherits Window {
                                     }
                                 }
 
-                                // Category row (Q2=A): full-width dropdown
-                                // directly under Save to, "+" pinned at end.
+                                // Category row (Q2=A): proportionate
+                                // dropdown under Save to, "+" after it.
+                                // 200px: longest built-in label (VI
+                                // 12 chars) + padding + chevron, custom
+                                // names to ~24 chars; not full-row.
                                 HorizontalLayout {
                                     spacing: 8px;
                                     height: UdmState.control-height;
                                     ComboBox {
-                                        horizontal-stretch: 1;
-                                        min-width: 240px;
+                                        width: 200px;
                                         height: UdmState.control-height;
                                         enabled: !root.expired;
                                         model: root.category-labels;
@@ -561,6 +565,7 @@ export component IntegrationWindow inherits Window {
     }
     ChromeOverlay {
         frame: root.frame;
+        show-maximize: false;
         title: root.title;
         icon: @image-url("../assets/icon.png");
         maximized: root.window-maximized;

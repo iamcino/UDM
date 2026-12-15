@@ -84,3 +84,50 @@ macro_rules! wire_frameless_chrome_ops {
         });
     }};
 }
+
+/// Fixed-size form dialog wiring (Browser download, QuickAdd): same
+/// chrome callbacks as `wire_frameless_chrome_ops!` except maximize
+/// and resize are no-ops, the frame spec drops both affordances, and
+/// a poll timer strips WS_THICKFRAME/WS_MAXIMIZEBOX after kit install
+/// ORs WS_OVERLAPPEDWINDOW in (the timer then only reads the style).
+#[macro_export]
+macro_rules! wire_fixed_dialog_chrome_ops {
+    ($window:expr, $gui:expr) => {{
+        let frame_timer = $crate::kit_frame::bind(
+            &$window,
+            $crate::kit_frame::FrameSpec::fixed_dialog(),
+            |window, frame| {
+                window.set_window_maximized(frame.maximized);
+                window.set_frame(frame);
+            },
+        );
+        $gui.frame_timers.borrow_mut().push(frame_timer);
+        let weak = $window.as_weak();
+        let style_timer = slint::Timer::default();
+        style_timer.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_millis(100),
+            move || {
+                if let Some(window) = weak.upgrade() {
+                    let hwnd = $crate::win32_theme::hwnd_of(window.window());
+                    $crate::win32_theme::enforce_fixed_dialog_style(hwnd);
+                }
+            },
+        );
+        $gui.frame_timers.borrow_mut().push(style_timer);
+        let weak = $window.as_weak();
+        $window.on_chrome_minimize(move || {
+            if let Some(window) = weak.upgrade() {
+                $crate::window_ops::minimize(window.window());
+            }
+        });
+        $window.on_chrome_toggle_maximize(|| {});
+        let weak = $window.as_weak();
+        $window.on_chrome_drag(move || {
+            if let Some(window) = weak.upgrade() {
+                $crate::window_ops::drag(window.window());
+            }
+        });
+        $window.on_chrome_resize(|_| {});
+    }};
+}
