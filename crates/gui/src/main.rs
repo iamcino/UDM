@@ -73,6 +73,8 @@ mod popup_u3_tests;
 #[cfg(test)]
 mod popup_u4_tests;
 mod quick_add;
+#[cfg(all(test, windows))]
+mod real_window_tests;
 mod recycle;
 #[cfg(test)]
 mod section2_tests;

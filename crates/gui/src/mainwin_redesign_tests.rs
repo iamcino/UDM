@@ -18,7 +18,7 @@ const ADDED: u32 = 135;
 const STATUS: u32 = 150;
 const SIZE: u32 = 96;
 // UdmState.accents in settings order: blue, green, orange, pink, purple.
-const ACCENTS: [(u8, u8, u8); 5] = [
+pub(crate) const ACCENTS: [(u8, u8, u8); 5] = [
     (0x09, 0x69, 0xda),
     (0x16, 0x74, 0x3e),
     (0xae, 0x4c, 0x00),
@@ -106,10 +106,8 @@ fn row(id: i32, state: &str, label: &str) -> TaskRow {
     }
 }
 
-fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
-    crate::state::test_platform::install();
-    let ui = AppWindow::new().unwrap();
-    let window = crate::state::test_platform::latest_window();
+/// Text, theme and sample state for a window, whichever platform draws it.
+pub(crate) fn fill(ui: &AppWindow, language: i32, theme: i32, rows: Vec<TaskRow>) {
     ui.global::<I18n>().on_translate(|key, language| {
         if language == 1 {
             crate::i18n::vi(key.as_str()).into()
@@ -136,6 +134,13 @@ fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
         disk_fraction: 0.5,
         ..Default::default()
     });
+}
+
+fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
+    crate::state::test_platform::install();
+    let ui = AppWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    fill(&ui, language, theme, rows);
     let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     macro_rules! note {
         ($($hook:ident => $name:literal),* $(,)?) => {$({
@@ -159,7 +164,7 @@ fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
     Rig { ui, window, log }
 }
 
-fn samples() -> Vec<TaskRow> {
+pub(crate) fn samples() -> Vec<TaskRow> {
     vec![
         row(1, "completed", "Completed"),
         row(2, "downloading", "Downloading"),
