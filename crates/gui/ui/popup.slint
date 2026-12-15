@@ -168,11 +168,9 @@ export component PopupWindow inherits Window {
     // is >= 360px. Slint rejects width + min-width together, and
     // the fixed width binding already guarantees the floor.
     width: min(460px, root.available-width);
-    // U3 size: the fixed part is derived from the layout below -
-    // vertical padding 16+16, header 34 (TrayButton height), action bar
-    // 34, footer 34, and 12px spacing between the five blocks = 162px,
-    // less the 8px trailing row spacing the 90px pitch (82 + 8)
-    // over-counts. The more-line adds 12px spacing + 20px text height.
+    // Padding (32), header and actions (34 each), two gaps (24), minus
+    // the last row gap (8) = 116. Row pitch is 82 + 8, more is 12 + 20.
+    // Keep in sync with tray::popup_height (popup_height_matches_surface_layout).
     height: min(root.available-height, 116px + max(1, root.rows.length) * 90px + (root.more-text != "" ? 32px : 0px));
     in property <length> available-height: 800px;
     in property <length> available-width: 460px;
