@@ -935,6 +935,17 @@ export component SettingsView inherits Rectangle {
                                 icon: @image-url("../../assets/links/firefox-addons.svg");
                                 label: "Firefox Add-ons";
                                 clicked => { root.open-firefox-store(); }
+                                border-width: firefox-focus.has-focus ? 1px : 0px;
+                                border-color: Theme.accent;
+                                firefox-focus := FocusScope {
+                                    key-pressed(event) => {
+                                        if (event.text == " " || event.text == Key.Return) {
+                                            root.open-firefox-store();
+                                            return accept;
+                                        }
+                                        return reject;
+                                    }
+                                }
                             }
                         }
                     }
