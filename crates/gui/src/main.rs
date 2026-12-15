@@ -34,65 +34,65 @@
 // The slint 1.6 code generator still emits `core::usize::MAX`; silence that.
 #![allow(deprecated)]
 
-mod batch;
-mod recycle;
-mod browser;
-mod detail_assoc;
-mod detail_manual;
-mod detail_window;
-mod drop_target;
-mod integration_boot;
-mod integration_dialog;
-mod i18n;
-mod kit_frame;
-mod list_state;
-mod parity;
-#[cfg(test)]
-mod flicker_tests;
 #[cfg(test)]
 mod b112_render_tests;
-#[cfg(test)]
-mod dlg1_unit5_u9_tests;
 #[cfg(test)]
 mod b113_keyboard_tests;
 #[cfg(test)]
 mod b114_behavior_tests;
 #[cfg(test)]
 mod b114_render_tests;
+mod batch;
+mod browser;
+mod detail_assoc;
+mod detail_manual;
+mod detail_window;
 #[cfg(test)]
-mod section2_tests;
+mod dialog_fixed_tests;
 #[cfg(test)]
-mod u9_field_labels_tests;
+mod dlg1_unit5_u9_tests;
+mod drop_target;
 #[cfg(test)]
-mod grow_render_tests;
+mod flicker_tests;
 #[cfg(test)]
 mod footer_tests;
 #[cfg(test)]
-mod sidebar_hover_tests;
+mod grow_render_tests;
+mod i18n;
+mod integration_boot;
+mod integration_dialog;
+mod kit_frame;
+mod list_state;
+#[cfg(test)]
+mod mainwin_redesign_tests;
+mod parity;
 #[cfg(test)]
 mod popup_tests;
 #[cfg(test)]
 mod popup_u3_tests;
 #[cfg(test)]
 mod popup_u4_tests;
-#[cfg(test)]
-mod unit1_rigs;
-#[cfg(test)]
-mod u2367_tests;
-#[cfg(test)]
-mod dialog_fixed_tests;
-#[cfg(test)]
-mod mainwin_redesign_tests;
 mod quick_add;
+mod recycle;
+#[cfg(test)]
+mod section2_tests;
 mod selection;
+#[cfg(test)]
+mod sidebar_hover_tests;
 mod startup;
 mod state;
 mod task_actions;
 mod tray;
-mod win32_theme;
-mod window_ops;
+#[cfg(test)]
+mod u2367_tests;
+#[cfg(test)]
+mod u9_field_labels_tests;
 #[cfg(all(test, windows))]
 mod ui2027_tests;
+#[cfg(test)]
+mod unit1_rigs;
+mod win32_theme;
+mod window_ops;
 
 use std::sync::Arc;
 

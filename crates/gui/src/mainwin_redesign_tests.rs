@@ -64,7 +64,11 @@ fn ratio(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
     let lum = |c: (u8, u8, u8)| {
         let f = |v: u8| {
             let v = v as f64 / 255.0;
-            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
         };
         0.2126 * f(c.0) + 0.7152 * f(c.1) + 0.0722 * f(c.2)
     };
@@ -82,7 +86,11 @@ fn row(id: i32, state: &str, label: &str) -> TaskRow {
         percent: if state == "completed" { 1.0 } else { 0.5 },
         total_text: "6.20 GiB".into(),
         received_text: "2.17 GiB".into(),
-        speed_text: if state == "downloading" { "254.5 KiB/s".into() } else { "".into() },
+        speed_text: if state == "downloading" {
+            "254.5 KiB/s".into()
+        } else {
+            "".into()
+        },
         created_text: "2026-12-15 16:07".into(),
         glyph: "PDF".into(),
         transport: "H2".into(),
@@ -103,7 +111,11 @@ fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
     let ui = AppWindow::new().unwrap();
     let window = crate::state::test_platform::latest_window();
     ui.global::<I18n>().on_translate(|key, language| {
-        if language == 1 { crate::i18n::vi(key.as_str()).into() } else { key }
+        if language == 1 {
+            crate::i18n::vi(key.as_str()).into()
+        } else {
+            key
+        }
     });
     ui.set_language_index(language);
     ui.set_theme_pref(theme);
@@ -115,7 +127,12 @@ fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
         speed_text: "0 B/s".into(),
         disk_text: "517.0 GiB free of 930.4 GiB".into(),
         disk_free_text: "517.0 GiB".into(),
-        disk_note_text: if language == 1 { "trống trên 930.4 GiB" } else { "free of 930.4 GiB" }.into(),
+        disk_note_text: if language == 1 {
+            "trống trên 930.4 GiB"
+        } else {
+            "free of 930.4 GiB"
+        }
+        .into(),
         disk_fraction: 0.5,
         ..Default::default()
     });
@@ -168,8 +185,14 @@ impl Rig {
             let dir = PathBuf::from(dir);
             std::fs::create_dir_all(&dir).unwrap();
             let bytes: Vec<_> = px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-            image::save_buffer(dir.join(format!("{tag}.png")), &bytes, w, h, image::ColorType::Rgb8)
-                .unwrap();
+            image::save_buffer(
+                dir.join(format!("{tag}.png")),
+                &bytes,
+                w,
+                h,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
         }
         Frame { px, w, h }
     }
@@ -182,10 +205,17 @@ impl Rig {
 
     fn click(&self, x: u32, y: u32) {
         let position = LogicalPosition::new(x as f32 + 0.5, y as f32 + 0.5);
-        self.window.dispatch_event(WindowEvent::PointerMoved { position });
+        self.window
+            .dispatch_event(WindowEvent::PointerMoved { position });
         for event in [
-            WindowEvent::PointerPressed { position, button: PointerEventButton::Left },
-            WindowEvent::PointerReleased { position, button: PointerEventButton::Left },
+            WindowEvent::PointerPressed {
+                position,
+                button: PointerEventButton::Left,
+            },
+            WindowEvent::PointerReleased {
+                position,
+                button: PointerEventButton::Left,
+            },
         ] {
             self.window.dispatch_event(event);
         }
@@ -199,8 +229,10 @@ impl Rig {
     }
 
     fn key(&self, text: slint::SharedString) {
-        self.window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
-        self.window.dispatch_event(WindowEvent::KeyReleased { text });
+        self.window
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        self.window
+            .dispatch_event(WindowEvent::KeyReleased { text });
         slint::platform::update_timers_and_animations();
     }
 
@@ -229,11 +261,19 @@ fn changed(a: &Frame, b: &Frame, r: (u32, u32, u32, u32)) -> Option<(u32, u32, u
 fn ink(f: &Frame, x0: u32, x1: u32, y0: u32, y1: u32) -> Option<(u32, u32)> {
     let bg = f.at(x0, y0);
     let hit = |x: u32| (y0..y1).any(|y| delta(f.at(x, y), bg) > 40);
-    Some(((x0..x1).find(|&x| hit(x))?, (x0..x1).rev().find(|&x| hit(x))?))
+    Some((
+        (x0..x1).find(|&x| hit(x))?,
+        (x0..x1).rev().find(|&x| hit(x))?,
+    ))
 }
 
 /// Solid blobs of one exact color, as bounding boxes.
-fn blobs(f: &Frame, color: (u8, u8, u8), r: (u32, u32, u32, u32), min: usize) -> Vec<(u32, u32, u32, u32)> {
+fn blobs(
+    f: &Frame,
+    color: (u8, u8, u8),
+    r: (u32, u32, u32, u32),
+    min: usize,
+) -> Vec<(u32, u32, u32, u32)> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
     for y in r.2..r.3 {
@@ -246,9 +286,18 @@ fn blobs(f: &Frame, color: (u8, u8, u8), r: (u32, u32, u32, u32), min: usize) ->
             while let Some((cx, cy)) = stack.pop() {
                 n += 1;
                 b = (b.0.min(cx), b.1.max(cx), b.2.min(cy), b.3.max(cy));
-                for (nx, ny) in [(cx + 1, cy), (cx.wrapping_sub(1), cy), (cx, cy + 1), (cx, cy.wrapping_sub(1))] {
-                    if nx >= r.0 && nx < r.1 && ny >= r.2 && ny < r.3
-                        && rgb(f.at(nx, ny)) == color && seen.insert((nx, ny))
+                for (nx, ny) in [
+                    (cx + 1, cy),
+                    (cx.wrapping_sub(1), cy),
+                    (cx, cy + 1),
+                    (cx, cy.wrapping_sub(1)),
+                ] {
+                    if nx >= r.0
+                        && nx < r.1
+                        && ny >= r.2
+                        && ny < r.3
+                        && rgb(f.at(nx, ny)) == color
+                        && seen.insert((nx, ny))
                     {
                         stack.push((nx, ny));
                     }
@@ -302,8 +351,16 @@ fn u1_sidebar_buttons_are_inset_from_both_edges() {
         r.ui.set_library(1);
         let active = r.frame(&format!("u1-inset-active-t{theme}"), 1280, 760);
         let b = changed(&all, &active, (0, SIDEBAR, 80, 700)).expect("selection must paint");
-        assert!(b.0 >= 12, "nav fill starts {}px from the window edge, want >= 12", b.0);
-        assert!(b.1 < SIDEBAR - 8, "nav fill ends at {} in a {SIDEBAR}px sidebar", b.1);
+        assert!(
+            b.0 >= 12,
+            "nav fill starts {}px from the window edge, want >= 12",
+            b.0
+        );
+        assert!(
+            b.1 < SIDEBAR - 8,
+            "nav fill ends at {} in a {SIDEBAR}px sidebar",
+            b.1
+        );
     }
 }
 
@@ -322,12 +379,19 @@ fn u1_library_leads_and_settings_about_sit_at_the_bottom() {
             })
         };
         let all = find(&|ui| ui.get_view() == 0 && ui.get_library() == 0).expect("All Downloads");
-        let settings = find(&|ui| ui.get_view() == 2).expect("Settings reachable without scrolling");
+        let settings =
+            find(&|ui| ui.get_view() == 2).expect("Settings reachable without scrolling");
         let about = find(&|ui| ui.get_view() == 3).expect("About reachable without scrolling");
-        assert!(all < settings, "LIBRARY must lead: all={all} settings={settings}");
+        assert!(
+            all < settings,
+            "LIBRARY must lead: all={all} settings={settings}"
+        );
         assert!(settings < about);
         // Directly above the storage card, which is the last thing painted.
-        assert!(about > h - 29 - 180, "system block must be pinned low, about={about} of {h}");
+        assert!(
+            about > h - 29 - 180,
+            "system block must be pinned low, about={about} of {h}"
+        );
     }
 }
 
@@ -341,18 +405,29 @@ fn u1_storage_accent_is_the_app_accent_token() {
             let f = r.frame(&format!("u1-storage-t{theme}-a{i}"), 1280, 760);
             // Half-full disk: the fill is one solid run of the app accent.
             let bars = blobs(&f, *accent, (0, SIDEBAR, 600, 731), 200);
-            assert_eq!(bars.len(), 1, "theme {theme} accent {i}: storage fill must be the solid app accent");
+            assert_eq!(
+                bars.len(),
+                1,
+                "theme {theme} accent {i}: storage fill must be the solid app accent"
+            );
             let b = bars[0];
             assert!((70..=110).contains(&(b.1 - b.0)), "fill width {b:?}");
             // No accent wash in the card body: it is the same for every accent.
             let body = rgb(f.at(b.0 + 60, b.2 - 6));
-            assert_eq!(*card_bg.get_or_insert(body), body, "storage card body is tinted by the accent");
+            assert_eq!(
+                *card_bg.get_or_insert(body),
+                body,
+                "storage card body is tinted by the accent"
+            );
         }
     }
     let app = include_str!("../ui/app.slint").replace("\r\n", "\n");
     let card = &app[app.find("storage-box := Rectangle").unwrap()..];
     let card = &card[..card.find("-- content").unwrap()];
-    assert!(!card.contains(": #") && !card.contains("(#"), "literal color in the storage card");
+    assert!(
+        !card.contains(": #") && !card.contains("(#"),
+        "literal color in the storage card"
+    );
 }
 
 #[test]
@@ -368,9 +443,16 @@ fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
             let count = |c: (u8, u8, u8), r: (u32, u32, u32, u32)| blobs(&f, c, r, 60).len();
             assert!(count(*accent, (0, SIDEBAR, 600, 731)) >= 1, "storage");
             assert!(count(*accent, (SIDEBAR, 1280, 72, 200)) >= 1, "Add button");
-            assert!(count(*accent, (SIDEBAR, 1280, 220, 600)) >= 2, "checkbox and progress");
+            assert!(
+                count(*accent, (SIDEBAR, 1280, 220, 600)) >= 2,
+                "checkbox and progress"
+            );
             for (j, old) in ACCENTS.iter().enumerate().filter(|(j, _)| *j != i) {
-                assert_eq!(count(*old, (0, 1280, 44, 760)), 0, "accent {j} survives under accent {i}");
+                assert_eq!(
+                    count(*old, (0, 1280, 44, 760)),
+                    0,
+                    "accent {j} survives under accent {i}"
+                );
             }
         }
     }
@@ -389,7 +471,10 @@ fn u2_control_card_is_two_rows_at_every_width_and_language() {
                 let f = r.frame(&format!("u2-card-l{language}-{w}-s{selected}"), w, h);
                 let (top, bottom) = cards(&f)[0];
                 let height = bottom - top + 1;
-                assert!(height <= 116, "control card is {height}px tall at {w}, language {language}");
+                assert!(
+                    height <= 116,
+                    "control card is {height}px tall at {w}, language {language}"
+                );
             }
         }
     }
@@ -418,8 +503,13 @@ fn u2_clear_finished_shares_the_toolbar_row() {
         let (top, bottom) = cards(&f)[0];
         let y = bottom - 28;
         assert!(y > top + 40);
-        let hits = (SIDEBAR + PAD..w - PAD).filter(|&x| r.hit(x, y) == ["clear-finished"]).count();
-        assert!(hits >= 28, "Clear finished must be reachable on the second row, {hits}px at {w}");
+        let hits = (SIDEBAR + PAD..w - PAD)
+            .filter(|&x| r.hit(x, y) == ["clear-finished"])
+            .count();
+        assert!(
+            hits >= 28,
+            "Clear finished must be reachable on the second row, {hits}px at {w}"
+        );
     }
 }
 
@@ -437,18 +527,42 @@ fn u3_header_and_rows_share_one_alignment_per_column() {
                     .unwrap_or_else(|| panic!("no ink {from}+{width} y {y0}..{y1}"))
             };
             let mut from = ACTIONS;
-            let (h, b) = (col(from, ACTIONS, head + 6, head + 28), col(from, ACTIONS, first + 12, first + 52));
+            let (h, b) = (
+                col(from, ACTIONS, head + 6, head + 28),
+                col(from, ACTIONS, first + 12, first + 52),
+            );
             // The last glyph of the cluster sits centered in its 28px slot.
-            assert!(h.1.abs_diff(b.1) <= 8, "ACTIONS right edges: header {h:?} row {b:?}");
+            assert!(
+                h.1.abs_diff(b.1) <= 8,
+                "ACTIONS right edges: header {h:?} row {b:?}"
+            );
             from += ADDED;
-            let (h, b) = (col(from, ADDED, head + 6, head + 28), col(from, ADDED, first + 12, first + 52));
-            assert!(h.0.abs_diff(b.0) <= 2, "ADDED left edges: header {h:?} row {b:?}");
+            let (h, b) = (
+                col(from, ADDED, head + 6, head + 28),
+                col(from, ADDED, first + 12, first + 52),
+            );
+            assert!(
+                h.0.abs_diff(b.0) <= 2,
+                "ADDED left edges: header {h:?} row {b:?}"
+            );
             from += STATUS;
-            let (h, b) = (col(from, STATUS, head + 6, head + 28), col(from, STATUS, first + 12, first + 52));
-            assert!(h.0.abs_diff(b.0) <= 12, "STATUS left edges: header {h:?} row {b:?}");
+            let (h, b) = (
+                col(from, STATUS, head + 6, head + 28),
+                col(from, STATUS, first + 12, first + 52),
+            );
+            assert!(
+                h.0.abs_diff(b.0) <= 12,
+                "STATUS left edges: header {h:?} row {b:?}"
+            );
             from += SIZE;
-            let (h, b) = (col(from, SIZE, head + 6, head + 28), col(from, SIZE, first + 12, first + 52));
-            assert!(h.1.abs_diff(b.1) <= 2, "SIZE right edges: header {h:?} row {b:?}");
+            let (h, b) = (
+                col(from, SIZE, head + 6, head + 28),
+                col(from, SIZE, first + 12, first + 52),
+            );
+            assert!(
+                h.1.abs_diff(b.1) <= 2,
+                "SIZE right edges: header {h:?} row {b:?}"
+            );
         }
     }
 }
@@ -467,17 +581,32 @@ fn u3_action_cluster_is_flush_with_its_header_and_deletes_one_way() {
         let span = |name: &str| {
             // The longest unbroken run: two clicks in a gap double-click the
             // row itself, which also opens the file.
-            let xs: Vec<u32> = hits.iter().filter(|(_, n)| *n == name).map(|(x, _)| *x).collect();
-            let run = xs.chunk_by(|a, b| b - a <= 1).max_by_key(|run| run.len()).unwrap_or(&[]);
+            let xs: Vec<u32> = hits
+                .iter()
+                .filter(|(_, n)| *n == name)
+                .map(|(x, _)| *x)
+                .collect();
+            let run = xs
+                .chunk_by(|a, b| b - a <= 1)
+                .max_by_key(|run| run.len())
+                .unwrap_or(&[]);
             (run.first().copied(), run.last().copied(), run.len())
         };
-        assert_eq!(span("remove").2, 0, "a second delete-like control is still in the row");
+        assert_eq!(
+            span("remove").2,
+            0,
+            "a second delete-like control is still in the row"
+        );
         let (trash, folder, open) = (span("delete-file"), span("folder"), span("open"));
         // UX-TARGET-01: 28px targets, 8px apart, cluster ends on the 8px inset.
         for (name, s) in [("delete", trash), ("folder", folder), ("open", open)] {
             assert!(s.2 >= 28, "{name} target is {}px wide", s.2);
         }
-        assert_eq!(trash.1, Some(right - 8 - 1), "cluster must end where the header ends");
+        assert_eq!(
+            trash.1,
+            Some(right - 8 - 1),
+            "cluster must end where the header ends"
+        );
         assert!(trash.0.unwrap() - folder.1.unwrap() > 8);
         assert!(folder.0.unwrap() - open.1.unwrap() > 8);
     }
@@ -506,10 +635,16 @@ fn u3_icon_only_controls_name_themselves_on_hover() {
         let after = r.frame(&format!("u3-tip-{name}-1"), 1280, 760);
         let b = changed(&before, &after, (SIDEBAR, 1280, 72, 730));
         let b = b.unwrap_or_else(|| panic!("{name}: no tooltip appears"));
-        assert!(b.1 - b.0 > 40 && b.3 - b.2 > 14, "{name}: tooltip too small to read: {b:?}");
+        assert!(
+            b.1 - b.0 > 40 && b.3 - b.2 > 14,
+            "{name}: tooltip too small to read: {b:?}"
+        );
         // The tip may rest against the window edge, its text may not.
         let (_, end) = ink(&after, b.0 + 3, b.1 - 2, b.2 + 8, b.3 - 6).unwrap();
-        assert!(end + 4 <= b.1 - 2, "{name}: tooltip text is cut off at the window edge: {b:?}, ink ends {end}");
+        assert!(
+            end + 4 <= b.1 - 2,
+            "{name}: tooltip text is cut off at the window edge: {b:?}, ink ends {end}"
+        );
     }
 }
 
@@ -530,7 +665,10 @@ fn u3_hovered_action_brightens_against_its_hovered_row() {
                 // A fill pixel beside the glyph, inside the 28px target.
                 let (px, py) = (x - 10, first + 32);
                 let d = delta(rest.at(px, py), hot.at(px, py));
-                assert!(d >= 16, "theme {theme} {name}: hover moves the fill by only {d}");
+                assert!(
+                    d >= 16,
+                    "theme {theme} {name}: hover moves the fill by only {d}"
+                );
             }
         }
     }
@@ -557,7 +695,10 @@ fn u3_status_words_are_never_cut() {
             let (right, _, first) = table(&f);
             let x0 = right - ACTIONS - STATUS;
             let (_, end) = ink(&f, x0 + 1, x0 + STATUS - 1, first + 10, first + 46).unwrap();
-            assert!(end < x0 + STATUS - 6, "{state} ({language}) runs to the cell edge: {end}");
+            assert!(
+                end < x0 + STATUS - 6,
+                "{state} ({language}) runs to the cell edge: {end}"
+            );
             let word = r.ui.invoke_translate(label.into());
             r.ui.set_measure_font_size(11.0);
             r.ui.set_measure_numeric(false);
@@ -608,11 +749,27 @@ fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
             r.ui.set_view(before.0);
         }
     }
-    for want in ["library", "settings", "about", "quick-add", "strip-resume", "strip-pause",
-        "clear-finished", "open", "folder", "delete-file"] {
-        assert!(reached.contains(want), "Tab never reaches {want}: {reached:?}");
+    for want in [
+        "library",
+        "settings",
+        "about",
+        "quick-add",
+        "strip-resume",
+        "strip-pause",
+        "clear-finished",
+        "open",
+        "folder",
+        "delete-file",
+    ] {
+        assert!(
+            reached.contains(want),
+            "Tab never reaches {want}: {reached:?}"
+        );
     }
-    assert!(invisible.is_empty(), "focus moved with no visible change at steps {invisible:?}");
+    assert!(
+        invisible.is_empty(),
+        "focus moved with no visible change at steps {invisible:?}"
+    );
 }
 
 #[test]
@@ -621,7 +778,10 @@ fn ux_focus_menus_open_and_run_from_the_keyboard() {
     let commands: Rc<RefCell<Vec<String>>> = Rc::default();
     let seen = commands.clone();
     r.ui.on_menu_command(move |id| seen.borrow_mut().push(id.to_string()));
-    r.ui.set_menu_state(crate::MenuState { add_url: true, ..Default::default() });
+    r.ui.set_menu_state(crate::MenuState {
+        add_url: true,
+        ..Default::default()
+    });
     r.ui.set_selected_count(1);
     r.ui.set_can_strip_remove(true);
     let removed = Rc::new(std::cell::Cell::new(0));
@@ -643,7 +803,11 @@ fn ux_focus_menus_open_and_run_from_the_keyboard() {
             return;
         }
     }
-    panic!("keyboard never ran: menu {:?}, remove-from-list {}", commands.borrow(), removed.get());
+    panic!(
+        "keyboard never ran: menu {:?}, remove-from-list {}",
+        commands.borrow(),
+        removed.get()
+    );
 }
 
 #[test]
@@ -673,7 +837,10 @@ fn contrast_table_for_five_accents_both_themes() {
                 best.2, best.1, best.0, bar.1 + 20, (bar.2 + bar.3) / 2
             );
             assert!(best.0 >= 4.5, "Add label {:.2}", best.0);
-            assert!(fill >= 3.0, "storage fill vs track {fill:.2} theme {theme} accent {i}");
+            assert!(
+                fill >= 3.0,
+                "storage fill vs track {fill:.2} theme {theme} accent {i}"
+            );
         }
     }
     eprint!("{report}");
@@ -700,13 +867,46 @@ fn contrast_of_tinted_text_glyphs_and_field_outlines() {
         let (right, _, first) = table(&f);
         let status = right - ACTIONS - ADDED - STATUS + 8;
         for (name, need, area) in [
-            ("completed pill", 4.5, (status + 22, status + 80, first + 26, first + 40)),
-            ("failed pill", 4.5, (status + 22, status + 54, first + 218, first + 232)),
-            ("paused word", 4.5, (status, status + 40, first + 146, first + 164)),
-            ("speed", 4.5, (status + 64, status + 134, first + 82, first + 98)),
-            ("file tile", 4.5, (SIDEBAR + PAD + 48, SIDEBAR + PAD + 68, first + 24, first + 42)),
-            ("row bin", 3.0, (right - 31, right - 13, first + 22, first + 42)),
-            ("row stop", 3.0, (right - 67, right - 49, first + 86, first + 106)),
+            (
+                "completed pill",
+                4.5,
+                (status + 22, status + 80, first + 26, first + 40),
+            ),
+            (
+                "failed pill",
+                4.5,
+                (status + 22, status + 54, first + 218, first + 232),
+            ),
+            (
+                "paused word",
+                4.5,
+                (status, status + 40, first + 146, first + 164),
+            ),
+            (
+                "speed",
+                4.5,
+                (status + 64, status + 134, first + 82, first + 98),
+            ),
+            (
+                "file tile",
+                4.5,
+                (
+                    SIDEBAR + PAD + 48,
+                    SIDEBAR + PAD + 68,
+                    first + 24,
+                    first + 42,
+                ),
+            ),
+            (
+                "row bin",
+                3.0,
+                (right - 31, right - 13, first + 22, first + 42),
+            ),
+            (
+                "row stop",
+                3.0,
+                (right - 67, right - 49, first + 86, first + 106),
+            ),
             ("URL field outline", 3.0, (320, 420, 84, 94)),
         ] {
             let k = region_ratio(&f, area);

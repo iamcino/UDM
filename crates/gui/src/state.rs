@@ -2545,7 +2545,10 @@ fn recycle_many(engine: &usagi::Engine, ids: &[u64]) -> (usize, Vec<String>) {
     let mut moved = 0;
     let mut errors = Vec::new();
     for &id in ids {
-        if !engine.task(id).is_some_and(|t| caps_for_state(t.state).can_open_file) {
+        if !engine
+            .task(id)
+            .is_some_and(|t| caps_for_state(t.state).can_open_file)
+        {
             continue;
         }
         match recycle_completed(engine, id, |_| true) {
