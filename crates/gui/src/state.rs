@@ -17,8 +17,8 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 use usagi::category::{classify, CategoryRule};
 use usagi::config::{ConflictPolicy, Settings, TransportPref};
 use usagi::engine::{AddRequest, Engine, Event, TaskSnapshot};
-use usagi::integration::{Coordinator, DiscoveryEntry, RecoveryEntry};
 use usagi::hash::ExpectedHash;
+use usagi::integration::{Coordinator, DiscoveryEntry, RecoveryEntry};
 use usagi::store::records::TaskState;
 use usagi::store::UiPreferences;
 use usagi::updater::{CheckKind, InstallLayout};
@@ -931,7 +931,10 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
             iconic,
             crate::win32_theme::is_window_visible(hwnd),
         ) {
-            tracing::warn!(hwnd, "main window intended visible but WS_VISIBLE lost; re-showing");
+            tracing::warn!(
+                hwnd,
+                "main window intended visible but WS_VISIBLE lost; re-showing"
+            );
             crate::win32_theme::show_window_no_activate(hwnd);
             ui.window().set_minimized(false);
         }
@@ -952,7 +955,10 @@ pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
             iconic,
             crate::win32_theme::at_iconic_rect(hwnd),
         ) {
-            tracing::warn!(hwnd, "main window at iconic rect while intended visible; restoring stored rect");
+            tracing::warn!(
+                hwnd,
+                "main window at iconic rect while intended visible; restoring stored rect"
+            );
             crate::win32_theme::restore_window_to(hwnd, *g.last_normal_rect.borrow());
             ui.window().set_minimized(false);
         }
@@ -1364,11 +1370,7 @@ fn tray_poll(g: &Rc<Gui>) {
                         snapshot_normal_rect(g, &ui);
                         let _ = ui.window().hide();
                     } else {
-                        apply_window_ops(
-                            &ui,
-                            &SHOW_FROM_TRAY_OPS,
-                            *g.last_normal_rect.borrow(),
-                        );
+                        apply_window_ops(&ui, &SHOW_FROM_TRAY_OPS, *g.last_normal_rect.borrow());
                         focus_native_window(ui.window());
                         resolve_auto_theme(&ui, &g.engine.settings());
                     }
@@ -1745,7 +1747,12 @@ pub(crate) fn popup_update_label(vi: bool, state: &PopupUpdate) -> (String, bool
         ),
         PopupUpdate::Available(_) => (if vi { "Cập nhật" } else { "Update" }.to_string(), true),
         PopupUpdate::Failed => (
-            if vi { "Kiểm tra lỗi" } else { "Check failed" }.to_string(),
+            if vi {
+                "Kiểm tra lỗi"
+            } else {
+                "Check failed"
+            }
+            .to_string(),
             true,
         ),
     }
@@ -1903,10 +1910,8 @@ fn place_popup(pop: &crate::PopupWindow, g: &Rc<Gui>) {
     // Re-apply the logical design size at the window's current monitor DPI.
     // A move to another monitor may settle asynchronously; the next refresh
     // repeats this with its new scale without scaling desktop coordinates.
-    let height = crate::tray::popup_height(
-        pop.get_rows().row_count(),
-        !pop.get_more_text().is_empty(),
-    );
+    let height =
+        crate::tray::popup_height(pop.get_rows().row_count(), !pop.get_more_text().is_empty());
     let (w, h) = crate::tray::physical_size((460.0, height), scale);
     let (w, h) = (
         w.min((right - left - 16).max(1)),
@@ -2537,7 +2542,10 @@ fn recycle_many(engine: &usagi::Engine, ids: &[u64]) -> (usize, Vec<String>) {
     let mut moved = 0;
     let mut errors = Vec::new();
     for &id in ids {
-        if !engine.task(id).is_some_and(|t| caps_for_state(t.state).can_open_file) {
+        if !engine
+            .task(id)
+            .is_some_and(|t| caps_for_state(t.state).can_open_file)
+        {
             continue;
         }
         match recycle_completed(engine, id, |_| true) {
@@ -2661,8 +2669,12 @@ fn refresh(g: &Rc<Gui>) {
         .prune(&visible_order, &all_snapshot_ids);
     let selected = g.selection.borrow().selected.clone();
     ui.set_selected_count(selected.len() as i32);
-    let (bytes, unknown) = selection_size(visible.iter()
-        .filter(|task| selected.contains(&task.id)).map(|task| task.total_size));
+    let (bytes, unknown) = selection_size(
+        visible
+            .iter()
+            .filter(|task| selected.contains(&task.id))
+            .map(|task| task.total_size),
+    );
     ui.set_selected_size(util::human_bytes(bytes as f64).into());
     ui.set_selected_unknown(unknown);
     publish_strip(&ui, &snapshots, &selected);
@@ -3181,8 +3193,14 @@ fn selection_size(sizes: impl Iterator<Item = Option<u64>>) -> (u128, i32) {
 
 #[test]
 fn selection_totals_preserve_unknown_and_large_sizes() {
-    assert_eq!(selection_size([Some(20), None, Some(30)].into_iter()), (50, 1));
-    assert_eq!(selection_size([Some(u64::MAX), Some(1)].into_iter()), (1u128 << 64, 0));
+    assert_eq!(
+        selection_size([Some(20), None, Some(30)].into_iter()),
+        (50, 1)
+    );
+    assert_eq!(
+        selection_size([Some(u64::MAX), Some(1)].into_iter()),
+        (1u128 << 64, 0)
+    );
     assert_eq!(selection_size(std::iter::empty()), (0, 0));
 }
 
@@ -3863,7 +3881,8 @@ fn open_category_editor(g: &Rc<Gui>, id: Option<&str>) {
 /// the picked folder's leaf name - never the absolute path, which
 /// validation would refuse. A root pick has no leaf name.
 pub(crate) fn category_folder_leaf(path: &std::path::Path) -> Option<String> {
-    path.file_name().map(|name| name.to_string_lossy().to_string())
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_string())
 }
 
 /// DLG1 Unit 3: Browse... in CategoryEditDialog. Reuses the rfd folder
@@ -4002,7 +4021,11 @@ fn set_capture_toggle(g: &Rc<Gui>, which: &str, enabled: bool) {
     if which == "auto-start" {
         let dir = usagi::integration::data_dir(g.engine.paths());
         if let Err(error) = usagi::capture_rules::write_host_settings(&dir, &settings.capture) {
-            toast(g, format!("capture host settings not written: {error}"), true);
+            toast(
+                g,
+                format!("capture host settings not written: {error}"),
+                true,
+            );
             return;
         }
     }
@@ -4186,7 +4209,8 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
     // Family rows: each subtitle names the members the detection
     // tables find on this machine.
     let roots = crate::browser::Roots::from_env();
-    let chromium_detected = crate::browser::detect_members(crate::browser::CHROMIUM_MEMBERS, &roots);
+    let chromium_detected =
+        crate::browser::detect_members(crate::browser::CHROMIUM_MEMBERS, &roots);
     let gecko_detected = crate::browser::detect_members(crate::browser::GECKO_MEMBERS, &roots);
     let member_names = |detected: &[crate::browser::DetectedMember]| {
         detected
@@ -4748,12 +4772,14 @@ fn wire_list_key_action(ui: &AppWindow, gui: &Rc<Gui>) {
             .iter()
             .filter_map(|row| parse_key(row.key.as_str()))
             .collect();
-        let page_rows = g
-            .ui
-            .upgrade()
-            .map(|ui| ui.get_table_visible_row_count().max(1) as usize)
-            .unwrap_or(1);
-        let effect = g.selection.borrow_mut().apply_key(action, &order, page_rows);
+        let page_rows =
+            g.ui.upgrade()
+                .map(|ui| ui.get_table_visible_row_count().max(1) as usize)
+                .unwrap_or(1);
+        let effect = g
+            .selection
+            .borrow_mut()
+            .apply_key(action, &order, page_rows);
         match effect {
             crate::selection::KeyEffect::None => {}
             crate::selection::KeyEffect::Activate(id) => {
@@ -5656,7 +5682,9 @@ mod recycle_completed_tests {
 
 #[cfg(test)]
 mod selection_totals_tests {
-    use super::behavior_support::{completed_download, engine_fixture, settle_engine, EngineFixture};
+    use super::behavior_support::{
+        completed_download, engine_fixture, settle_engine, EngineFixture,
+    };
     use super::*;
 
     struct GuiFixture {
@@ -5721,10 +5749,7 @@ mod selection_totals_tests {
         f.ui.invoke_toggle_selection(beta.to_string().into());
         assert_eq!(f.ui.get_selected_count(), 2);
         assert_eq!(f.ui.get_selected_unknown(), 2);
-        assert_eq!(
-            f.ui.get_selected_size().to_string(),
-            util::human_bytes(0.0)
-        );
+        assert_eq!(f.ui.get_selected_size().to_string(), util::human_bytes(0.0));
 
         f.ui.invoke_clear_selection();
         let payload = vec![0x42u8; 4097];
@@ -5752,19 +5777,13 @@ mod selection_totals_tests {
         refresh_ui(&f.g);
         assert_eq!(f.ui.get_selected_count(), 1);
         assert_eq!(f.ui.get_selected_unknown(), 1);
-        assert_eq!(
-            f.ui.get_selected_size().to_string(),
-            util::human_bytes(0.0)
-        );
+        assert_eq!(f.ui.get_selected_size().to_string(), util::human_bytes(0.0));
         assert_eq!(f.g.selection.borrow().selected, BTreeSet::from([alpha]));
         f.ui.set_filter("".into());
         refresh_ui(&f.g);
         assert_eq!(f.ui.get_selected_count(), 1);
         assert_eq!(f.ui.get_selected_unknown(), 1);
-        assert_eq!(
-            f.ui.get_selected_size().to_string(),
-            util::human_bytes(0.0)
-        );
+        assert_eq!(f.ui.get_selected_size().to_string(), util::human_bytes(0.0));
     }
 }
 
@@ -6993,10 +7012,7 @@ mod a1_render_tests {
             // for the current language), not one language's wording.
             // The catalog pins Settings to Settings (standard R9:
             // Settings is never "Cài đặt").
-            assert_eq!(
-                pop.get_settings_label(),
-                crate::i18n::vi("Settings")
-            );
+            assert_eq!(pop.get_settings_label(), crate::i18n::vi("Settings"));
             ui.set_language_index(0);
 
             // The gear fires open-settings, not open-main: the window shows
@@ -7070,10 +7086,7 @@ mod a1_render_tests {
         // install layout, so the check path toasts the layout error and
         // starts no worker.
         pop.invoke_update_clicked();
-        assert_eq!(
-            f.ui.get_toast(),
-            "cannot locate the install directory"
-        );
+        assert_eq!(f.ui.get_toast(), "cannot locate the install directory");
         assert!(!g.update_check_running.load(Ordering::SeqCst));
         assert!(!g.update_apply_running.load(Ordering::SeqCst));
     }
@@ -7085,7 +7098,10 @@ mod a1_render_tests {
         f.ui.set_set_chrome_extension_id("hemfeeakmjofmpkbjfpdimmabgjohncm".into());
         *f.g.browser_refresh_at.borrow_mut() = Instant::now() - Duration::from_secs(3);
         poll_browser_rows(&f.g);
-        assert_eq!(f.ui.get_set_chrome_extension_id(), "hemfeeakmjofmpkbjfpdimmabgjohncm");
+        assert_eq!(
+            f.ui.get_set_chrome_extension_id(),
+            "hemfeeakmjofmpkbjfpdimmabgjohncm"
+        );
     }
 
     #[test]
@@ -7129,13 +7145,15 @@ mod a1_render_tests {
         // The fixture installs only the menu/find wirings; drive the real
         // Slint callback through the same handler setup() uses.
         let gc = g.clone();
-        f.ui
-            .on_set_firefox_update_clicked(move || open_firefox_extension_update(&gc));
+        f.ui.on_set_firefox_update_clicked(move || open_firefox_extension_update(&gc));
 
         // The fixture's exe_dir is its data dir; with no staged manifest
         // the update action toasts and spawns nothing.
         f.ui.invoke_set_firefox_update_clicked();
-        assert_eq!(f.ui.get_toast(), "cannot read the bundled extension version");
+        assert_eq!(
+            f.ui.get_toast(),
+            "cannot read the bundled extension version"
+        );
 
         // Stage a bundled Firefox manifest in the fake install tree.
         let exe_dir = g.paths.exe_dir.clone().expect("fixture exe_dir");
@@ -7359,9 +7377,8 @@ mod a1_render_tests {
     }
 
     fn key_press(f: &Fixture, text: slint::SharedString) {
-        f.window.dispatch_event(WindowEvent::KeyPressed {
-            text: text.clone(),
-        });
+        f.window
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
         f.window.dispatch_event(WindowEvent::KeyReleased { text });
         slint::platform::update_timers_and_animations();
     }
@@ -7384,16 +7401,32 @@ mod a1_render_tests {
         // The Firefox link adds 28px plus 6px spacing below the guides.
         // In the bottom-anchored render both Instruction buttons move up 34px.
         f.click(495.0, 259.0);
-        assert_eq!(f.ui.get_set_guide_open(), 1, "Chromium Instruction must open guide 1");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            1,
+            "Chromium Instruction must open guide 1"
+        );
         test_platform::settle_animations();
         escape(&f);
-        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Chromium guide");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            0,
+            "Esc must close the Chromium guide"
+        );
 
         f.click(495.0, 419.0);
-        assert_eq!(f.ui.get_set_guide_open(), 2, "Gecko Instruction must open guide 2");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            2,
+            "Gecko Instruction must open guide 2"
+        );
         test_platform::settle_animations();
         escape(&f);
-        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the Gecko guide");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            0,
+            "Esc must close the Gecko guide"
+        );
 
         // The PROJECT row pushes the BROWSER INTEGRATION header above the
         // bottom-anchored viewport; scroll back up 120px to bring its
@@ -7406,10 +7439,18 @@ mod a1_render_tests {
         slint::platform::update_timers_and_animations();
         test_platform::settle_animations();
         f.click(775.0, 137.0);
-        assert_eq!(f.ui.get_set_guide_open(), 3, "section Instruction must open notes");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            3,
+            "section Instruction must open notes"
+        );
         test_platform::settle_animations();
         escape(&f);
-        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the notes dialog");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            0,
+            "Esc must close the notes dialog"
+        );
     }
 
     #[test]
@@ -7419,12 +7460,20 @@ mod a1_render_tests {
         f.ui.set_set_guide_open(1);
         let _ = f.render("fb3-close-button-layout", (1040, 640));
         f.click(835.0, 440.0);
-        assert_eq!(f.ui.get_set_guide_open(), 0, "primary Close must close the dialog");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            0,
+            "primary Close must close the dialog"
+        );
 
         f.ui.set_set_guide_open(2);
         let _ = f.render("fb3-x-button-layout", (1040, 640));
         f.click(850.0, 216.0);
-        assert_eq!(f.ui.get_set_guide_open(), 0, "header X must close the dialog");
+        assert_eq!(
+            f.ui.get_set_guide_open(),
+            0,
+            "header X must close the dialog"
+        );
     }
 
     #[test]
@@ -7516,18 +7565,34 @@ mod a1_render_tests {
             "notes-instruction.take-focus();",
             "wrap: word-wrap;",
         ] {
-            assert!(source.contains(required), "missing dialog contract snippet: {required}");
+            assert!(
+                source.contains(required),
+                "missing dialog contract snippet: {required}"
+            );
         }
     }
 
     #[test]
     fn settings_070_buttons_wired_to_pack_icons() {
         let source = include_str!("../ui/views/settings.slint");
-        assert!(source.contains("icon: Icons.check-updates;"), "Check for Updates must carry the 0.4.8 pack icon");
-        assert!(source.contains("icon: Icons.drop-target;"), "Open Drop Target must carry the 0.4.8 pack icon");
-        assert_eq!(source.matches("icon: Icons.instruction;").count(), 3, "all three Instruction buttons carry the 0.4.8 pack icon");
+        assert!(
+            source.contains("icon: Icons.check-updates;"),
+            "Check for Updates must carry the 0.4.8 pack icon"
+        );
+        assert!(
+            source.contains("icon: Icons.drop-target;"),
+            "Open Drop Target must carry the 0.4.8 pack icon"
+        );
+        assert_eq!(
+            source.matches("icon: Icons.instruction;").count(),
+            3,
+            "all three Instruction buttons carry the 0.4.8 pack icon"
+        );
         for label in ["Check for Updates", "Open Drop Target", "Instruction"] {
-            assert!(source.contains(&format!("I18n.tr(\"{label}\")")), "buttons keep their labels: {label}");
+            assert!(
+                source.contains(&format!("I18n.tr(\"{label}\")")),
+                "buttons keep their labels: {label}"
+            );
         }
     }
 
@@ -7596,7 +7661,10 @@ mod a1_render_tests {
         f.ui.set_theme_index(0);
         f.ui.invoke_apply_native_theme();
         let dark = f.render("capture-settings-bottom-dark", (1040, 640));
-        assert_ne!(light, dark, "capture settings must repaint for the dark theme");
+        assert_ne!(
+            light, dark,
+            "capture settings must repaint for the dark theme"
+        );
 
         // A31 evidence is language-specific too: the Vietnamese labels are
         // longer and must render in both themes, not just exist in the catalog.
@@ -7607,8 +7675,14 @@ mod a1_render_tests {
         f.ui.set_theme_index(1);
         f.ui.invoke_apply_native_theme();
         let light_vi = f.render("capture-settings-bottom-vi-light", (1040, 640));
-        assert_ne!(dark_vi, light_vi, "Vietnamese capture settings must repaint by theme");
-        assert_ne!(dark, dark_vi, "Vietnamese labels must change the dark render");
+        assert_ne!(
+            dark_vi, light_vi,
+            "Vietnamese capture settings must repaint by theme"
+        );
+        assert_ne!(
+            dark, dark_vi,
+            "Vietnamese labels must change the dark render"
+        );
         assert_ne!(light, light_vi, "Vietnamese labels must change the render");
         assert!(!crate::i18n::vi("Capture downloads in the browser").is_empty());
         assert!(!crate::i18n::vi("Send cookies and sign-in headers to UDM").is_empty());
@@ -7632,9 +7706,11 @@ mod a1_render_tests {
         f.ui.set_language_index(1);
         f.ui.invoke_apply_native_theme();
         let vi = f.render("fb3-settings-bottom-vi", (1040, 640));
-        assert!(en != vi, "Vietnamese Settings must re-render the Instruction labels");
+        assert!(
+            en != vi,
+            "Vietnamese Settings must re-render the Instruction labels"
+        );
     }
-
 }
 
 /// The automatic-check due rule and window clock, as pure logic. These run
@@ -7820,8 +7896,9 @@ mod category_view_tests {
     use super::{
         badge_text, category_bucket, category_item_label, collect_expired_notices, notice_row,
         notice_row_key, notices_in_view, parse_key, parse_notice_row_key, pass_task_list,
-        status_matches, CategoryCache, CategoryRule, ExpiredNotice, ViewTask, EXPIRED_INTEGRATION_TEXT,
-        LIBRARY_ACTIVE, LIBRARY_ALL, LIBRARY_FAILED, LIBRARY_FINISHED, LIBRARY_UNFINISHED,
+        status_matches, CategoryCache, CategoryRule, ExpiredNotice, ViewTask,
+        EXPIRED_INTEGRATION_TEXT, LIBRARY_ACTIVE, LIBRARY_ALL, LIBRARY_FAILED, LIBRARY_FINISHED,
+        LIBRARY_UNFINISHED,
     };
 
     fn view<'a>(filename: &'a str, url: &'a str, state: TaskState) -> ViewTask<'a> {
@@ -8056,7 +8133,10 @@ mod category_view_tests {
         assert_eq!(category_item_label("disk-images", true), "Ảnh đĩa");
         assert_eq!(category_item_label("Invoices", true), "Invoices");
         assert_eq!(crate::i18n::vi("Invoices"), "Invoices");
-        assert_ne!(crate::i18n::vi(EXPIRED_INTEGRATION_TEXT), EXPIRED_INTEGRATION_TEXT);
+        assert_ne!(
+            crate::i18n::vi(EXPIRED_INTEGRATION_TEXT),
+            EXPIRED_INTEGRATION_TEXT
+        );
         assert_eq!(badge_text(0), "");
         assert_eq!(badge_text(4), "4");
     }
@@ -9704,12 +9784,11 @@ mod completion_open_tests {
         let f = a1_render_tests::fixture();
         wire_selection_callbacks(&f.ui, &f.g);
 
-        let order: Vec<u64> = f
-            .g
-            .tasks
-            .iter()
-            .filter_map(|r| parse_key(r.key.as_str()))
-            .collect();
+        let order: Vec<u64> =
+            f.g.tasks
+                .iter()
+                .filter_map(|r| parse_key(r.key.as_str()))
+                .collect();
         assert_eq!(order.len(), 3);
 
         // Select row -> detail populates; deselecting that last selected row hides it.
@@ -9733,14 +9812,13 @@ mod completion_open_tests {
         // Negative case: while a selected task is actively transferring, deselecting
         // it must remain authoritative across subsequent refresh/progress ticks.
         let srv = hold_server();
-        let active_id = f
-            .g
-            .engine
-            .add(
-                AddRequest::new(&format!("http://127.0.0.1:{}/active.bin", srv.port))
-                    .start_paused(true),
-            )
-            .unwrap();
+        let active_id =
+            f.g.engine
+                .add(
+                    AddRequest::new(&format!("http://127.0.0.1:{}/active.bin", srv.port))
+                        .start_paused(true),
+                )
+                .unwrap();
         refresh_ui(&f.g);
         f.ui.invoke_toggle_selection(active_id.to_string().into());
         assert!(f.ui.get_detail_visible());
@@ -9751,7 +9829,10 @@ mod completion_open_tests {
             if matches!(state, TaskState::Probing | TaskState::Downloading) {
                 break;
             }
-            assert!(Instant::now() < deadline, "active task never started: {state:?}");
+            assert!(
+                Instant::now() < deadline,
+                "active task never started: {state:?}"
+            );
             std::thread::sleep(Duration::from_millis(10));
         }
         f.ui.invoke_toggle_selection(active_id.to_string().into());
@@ -9773,12 +9854,11 @@ mod completion_open_tests {
         window.set_size(slint::PhysicalSize::new(1040, 640));
         f.ui.set_view(0);
 
-        let order: Vec<u64> = f
-            .g
-            .tasks
-            .iter()
-            .filter_map(|r| parse_key(r.key.as_str()))
-            .collect();
+        let order: Vec<u64> =
+            f.g.tasks
+                .iter()
+                .filter_map(|r| parse_key(r.key.as_str()))
+                .collect();
         f.ui.invoke_toggle_selection(order[0].to_string().into());
         assert!(f.ui.get_detail_visible());
         let selected = settled_pixels(&window);
@@ -9794,7 +9874,10 @@ mod completion_open_tests {
         if let Some(root) = std::env::var_os("UDM_ITEM20_RENDER_DIR") {
             let root = std::path::PathBuf::from(root);
             std::fs::create_dir_all(&root).unwrap();
-            for (tag, pixels) in [("item20-selected", &selected), ("item20-deselected", &deselected)] {
+            for (tag, pixels) in [
+                ("item20-selected", &selected),
+                ("item20-deselected", &deselected),
+            ] {
                 let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
                 image::save_buffer(
                     root.join(format!("{tag}.png")),
@@ -9813,12 +9896,11 @@ mod completion_open_tests {
         let f = a1_render_tests::fixture();
         wire_selection_callbacks(&f.ui, &f.g);
 
-        let order: Vec<u64> = f
-            .g
-            .tasks
-            .iter()
-            .filter_map(|r| parse_key(r.key.as_str()))
-            .collect();
+        let order: Vec<u64> =
+            f.g.tasks
+                .iter()
+                .filter_map(|r| parse_key(r.key.as_str()))
+                .collect();
         assert_eq!(order.len(), 3);
 
         // Down selects first row and updates detail focus.
@@ -9934,7 +10016,10 @@ mod completion_open_tests {
             delta_y: -300.0,
         });
         let px_scrolled = settled_pixels(&window);
-        assert_ne!(px_top, px_scrolled, "settings-scroll should scroll before view switch");
+        assert_ne!(
+            px_top, px_scrolled,
+            "settings-scroll should scroll before view switch"
+        );
 
         // Switching away and back triggers changed view -> settings-view.reset-scroll().
         f.ui.set_view(0);
@@ -9948,7 +10033,10 @@ mod completion_open_tests {
             position: slint::LogicalPosition::new(0.0, 0.0),
         });
         let px_reset = settled_pixels(&window);
-        assert!(px_top == px_reset, "changed view must reset settings-scroll to top");
+        assert!(
+            px_top == px_reset,
+            "changed view must reset settings-scroll to top"
+        );
     }
 
     fn wait_for_settings_theme(engine: &Engine, expected: &str) {
@@ -9975,8 +10063,16 @@ mod completion_open_tests {
 
         // Click the Dark mode Switch in AppearanceGroup (fails if control/wire is inert).
         f.click(767.0, 141.0);
-        assert_eq!(f.ui.get_theme_index(), 0, "Dark toggle must switch theme-index to 0");
-        assert_eq!(f.ui.get_theme_pref(), 0, "Dark toggle must set manual dark pref (0)");
+        assert_eq!(
+            f.ui.get_theme_index(),
+            0,
+            "Dark toggle must switch theme-index to 0"
+        );
+        assert_eq!(
+            f.ui.get_theme_pref(),
+            0,
+            "Dark toggle must set manual dark pref (0)"
+        );
         wait_for_settings_theme(&f.g.engine, "dark");
 
         let mut px_dark = vec![slint::Rgb8Pixel::default(); 1040 * 640];
@@ -9988,8 +10084,16 @@ mod completion_open_tests {
 
         // Click again to toggle back to Light manual mode.
         f.click(767.0, 141.0);
-        assert_eq!(f.ui.get_theme_index(), 1, "Dark toggle off must switch theme-index to 1");
-        assert_eq!(f.ui.get_theme_pref(), 1, "Dark toggle off must set manual light pref (1)");
+        assert_eq!(
+            f.ui.get_theme_index(),
+            1,
+            "Dark toggle off must switch theme-index to 1"
+        );
+        assert_eq!(
+            f.ui.get_theme_pref(),
+            1,
+            "Dark toggle off must set manual light pref (1)"
+        );
         wait_for_settings_theme(&f.g.engine, "light");
     }
 
@@ -10012,7 +10116,11 @@ mod completion_open_tests {
 
         // Click Follow Windows CheckBox ON (fails if checkbox/wire is inert).
         f.click(255.0, 294.0);
-        assert_eq!(f.ui.get_theme_pref(), 2, "Follow Windows ON must set theme-pref to 2");
+        assert_eq!(
+            f.ui.get_theme_pref(),
+            2,
+            "Follow Windows ON must set theme-pref to 2"
+        );
         wait_for_settings_theme(&f.g.engine, "auto");
 
         // Click Follow Windows CheckBox OFF -> returns to manual (theme-pref == theme-index).
@@ -10099,7 +10207,11 @@ mod completion_open_tests {
 
         // Simulate OS Dark signal from win32_theme::install_theme_refresh.
         let _ = resolve_auto_theme_with(&f.ui, &settings, true);
-        assert_eq!(f.ui.get_theme_index(), 0, "Auto + OS Dark must resolve to Dark (0)");
+        assert_eq!(
+            f.ui.get_theme_index(),
+            0,
+            "Auto + OS Dark must resolve to Dark (0)"
+        );
         assert_eq!(f.ui.get_theme_pref(), 2);
     }
 
@@ -10127,7 +10239,11 @@ mod completion_open_tests {
 
         // Simulate OS Light signal from win32_theme::install_theme_refresh.
         let _ = resolve_auto_theme_with(&f.ui, &settings, false);
-        assert_eq!(f.ui.get_theme_index(), 1, "Auto + OS Light must resolve to Light (1)");
+        assert_eq!(
+            f.ui.get_theme_index(),
+            1,
+            "Auto + OS Light must resolve to Light (1)"
+        );
         assert_eq!(f.ui.get_theme_pref(), 2);
     }
 
@@ -10159,7 +10275,10 @@ mod completion_open_tests {
         assert!(window.draw_if_needed(|r| {
             r.render(&mut px_light, 1040);
         }));
-        assert_ne!(px_dark, px_light, "OS flip while Follow Windows is on must repaint");
+        assert_ne!(
+            px_dark, px_light,
+            "OS flip while Follow Windows is on must repaint"
+        );
 
         // Switch to Custom (Follow Windows off: manual dark) -> OS flip is ignored.
         let mut custom_settings = f.g.engine.settings();
@@ -10227,7 +10346,10 @@ mod completion_open_tests {
 
         for i in 0..16 {
             f.g.engine
-                .add(AddRequest::new(&format!("http://127.0.0.1:9/u7b-{i:02}.bin")).start_paused(true))
+                .add(
+                    AddRequest::new(&format!("http://127.0.0.1:9/u7b-{i:02}.bin"))
+                        .start_paused(true),
+                )
                 .unwrap();
         }
         refresh_ui(&f.g);
@@ -10260,7 +10382,10 @@ mod completion_open_tests {
         );
         // Header-excluded whole-row count at 1040x640 (72px row height) is < 10.
         let vrows = f.ui.get_table_visible_row_count();
-        assert!(vrows >= 1 && vrows < 10, "unexpected visible_row_count={vrows}");
+        assert!(
+            vrows >= 1 && vrows < 10,
+            "unexpected visible_row_count={vrows}"
+        );
     }
 
     #[test]
@@ -10286,7 +10411,10 @@ mod completion_open_tests {
 
         for i in 0..17 {
             f.g.engine
-                .add(AddRequest::new(&format!("http://127.0.0.1:9/pg-{i:02}.bin")).start_paused(true))
+                .add(
+                    AddRequest::new(&format!("http://127.0.0.1:9/pg-{i:02}.bin"))
+                        .start_paused(true),
+                )
                 .unwrap();
         }
         refresh_ui(&f.g);
@@ -10305,14 +10433,16 @@ mod completion_open_tests {
             r.render(&mut px_selected, 1040);
         });
         let vrows = f.ui.get_table_visible_row_count() as usize;
-        assert!(vrows >= 1 && vrows < 10, "visible_row_count={vrows} should be < 10");
+        assert!(
+            vrows >= 1 && vrows < 10,
+            "visible_row_count={vrows} should be < 10"
+        );
 
-        let order: Vec<u64> = f
-            .g
-            .tasks
-            .iter()
-            .filter_map(|row| parse_key(row.key.as_str()))
-            .collect();
+        let order: Vec<u64> =
+            f.g.tasks
+                .iter()
+                .filter_map(|row| parse_key(row.key.as_str()))
+                .collect();
         assert_eq!(f.g.selection.borrow().focused, Some(order[0]));
 
         // Press PageDown: selection cursor moves by visible_row_count, AND list scrolls.
@@ -10396,7 +10526,10 @@ mod completion_open_tests {
                     "Empty DownloadsView failed to render at {w}x{h} theme={theme}"
                 );
                 if theme == 1 && w == 1040 && h == 640 {
-                    assert_ne!(px, px_nonempty, "Empty state hint must differ from populated list");
+                    assert_ne!(
+                        px, px_nonempty,
+                        "Empty state hint must differ from populated list"
+                    );
                 }
             }
         }
@@ -10453,7 +10586,10 @@ mod tray_cycle_tests {
         // Window open, minimise-to-tray on. Each round: user
         // minimises (taskbar/tray click), the poll converts it to a
         // tray hide, then the user clicks again to show.
-        let mut w = Model { visible: true, minimized: false };
+        let mut w = Model {
+            visible: true,
+            minimized: false,
+        };
         for round in 0..3 {
             w.minimized = true; // user minimise
             w.apply(&MINIMIZE_TO_TRAY_OPS);

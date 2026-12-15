@@ -389,7 +389,10 @@ mod tests {
         };
         assert_eq!(with_sort(RATE), None);
         assert_eq!(with_sort(SIZE).as_deref(), Some(SIZE));
-        assert_eq!(with_sort("from-a-newer-build").as_deref(), Some("from-a-newer-build"));
+        assert_eq!(
+            with_sort("from-a-newer-build").as_deref(),
+            Some("from-a-newer-build")
+        );
     }
 
     #[test]
