@@ -24,6 +24,8 @@ component MenuEntry inherits Rectangle {
     width: label-m.preferred-width + 18px;
     background: touch.has-hover ? Theme.sidebar-sel : transparent;
     border-radius: Theme.r-control;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: UdmState.accent-ring;
     label-m := Text {
         visible: false;
         font-size: 12px;
@@ -58,6 +60,15 @@ component MenuEntry inherits Rectangle {
                 spacing: 2px;
                 @children
             }
+        }
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return || event.text == Key.DownArrow) {
+                popup.show();
+                return accept;
+            }
+            return reject;
         }
     }
     touch := TouchArea {

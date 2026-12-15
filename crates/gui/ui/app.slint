@@ -2,59 +2,58 @@ import { I18n } from "i18n.slint";
 import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowFrame, AppLayout } from "@cino-ui";
 export { WindowFrame } from "@cino-ui";
 export { I18n }
-// Sidebar navigation item (Apple HIG "source list" style): quiet until
-// hovered, accent-tinted fill when selected, no left bar, no divider.
-// The glyph is a colored udm icon. `color` is required by Icon and does
-// not tint parts-based glyphs.
+// Sidebar navigation item: quiet until hovered; selected gets the soft accent
+// fill, an accent bar and bold text. The glyph is a colored kit icon; `color`
+// is required by Icon and does not tint pack glyphs.
 component NavItem inherits Rectangle {
     in property <string> label;
     in property <IconData> icon;
     in property <string> badge;
     in property <bool> active: false;
+    out property <bool> has-focus: fs.has-focus;
     callback clicked;
     accessible-role: button;
-    accessible-label: root.label;
+    accessible-label: root.badge != "" ? root.label + ", " + root.badge : root.label;
     accessible-action-default => { root.clicked(); }
-    height: 30px;
-    background: root.active ? UdmState.accent-soft : transparent;
-    border-radius: UdmState.radius-pill;
-    border-width: root.active || fs.has-focus ? 1px : 0px;
-    border-color: fs.has-focus ? Theme.focus-ring : UdmState.glow-edge;
-    // Layered-fill glass and inset-edge substitutes; no desktop blur.
-    if root.active: Rectangle {
-        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: UdmState.radius-pill - 1px;
-        background: @linear-gradient(180deg, UdmState.glow-wash 0%, transparent 100%);
-    }
+    height: 32px;
+    border-radius: UdmState.radius-control;
     clip: true;
-    // Explicit geometry keeps numeric counts on the right edge even when
-    // translated labels have very different natural widths.
-    Rectangle {
-        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: UdmState.radius-pill - 1px;
-        background: touch.pressed ? UdmState.nav-selected-hover : root.active ? UdmState.nav-hover-wash : Theme.sidebar-sel;
-        opacity: touch.has-hover || touch.pressed ? 1 : 0;
-        animate opacity { duration: 120ms; easing: ease-out; }
+    background: root.active
+        ? (touch.pressed || touch.has-hover ? UdmState.nav-selected-hover : UdmState.accent-soft)
+        : touch.pressed ? UdmState.nav-selected-hover
+        : touch.has-hover ? Theme.sidebar-sel : transparent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: UdmState.accent-ring;
+    animate background { duration: 120ms; easing: ease-out; }
+    if root.active: Rectangle {
+        x: 3px;
+        y: 8px;
+        width: 3px;
+        height: parent.height - 16px;
+        border-radius: 1.5px;
+        background: UdmState.accent-ring;
     }
     Icon {
-        x: 8px; y: (parent.height - self.height) / 2;
+        x: 12px; y: (parent.height - self.height) / 2;
         icon: root.icon; color: Theme.label2; width: 18px; height: 18px;
     }
+    // Explicit geometry keeps numeric counts on the right edge even when
+    // translated labels have very different natural widths.
     Text {
-        x: 34px; y: 0px; height: parent.height;
-        width: max(0px, parent.width - 42px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
+        x: 40px; y: 0px; height: parent.height;
+        width: max(0px, parent.width - 52px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
         text: root.label;
         color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
         font-size: 13px; font-weight: root.active ? 600 : 400;
         vertical-alignment: center; overflow: elide;
     }
     badge-text := Text {
-        x: parent.width - 8px - self.preferred-width;
+        x: parent.width - 12px - self.preferred-width;
         y: 0px; height: parent.height; width: self.preferred-width;
         visible: root.badge != "";
         text: root.badge; font-family: UdmState.numeric-family;
-        color: root.active || touch.has-hover || touch.pressed ? Theme.label : UdmState.text-faint;
-        font-size: 11px; vertical-alignment: center;
+        color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
+        font-size: 12px; vertical-alignment: center;
     }
     // Keyboard focus (house ActionButton pattern): the inner FocusScope
     // makes the row a tab stop; Space and Return activate it. The root
@@ -84,13 +83,13 @@ component SidebarBrandRow inherits Rectangle {
     accessible-label: "UDM";
     accessible-action-default => { root.clicked(); }
     height: 40px;
-    border-radius: UdmState.radius-pill;
-    border-width: fs.has-focus ? 1px : 0px;
-    border-color: Theme.focus-ring;
+    border-radius: UdmState.radius-control;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: UdmState.accent-ring;
     clip: true;
     Rectangle {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: UdmState.radius-pill - 1px;
+        border-radius: UdmState.radius-control - 1px;
         background: touch.pressed ? UdmState.nav-selected-hover : Theme.sidebar-sel;
         opacity: touch.has-hover || touch.pressed ? 1 : 0;
         animate opacity { duration: 120ms; easing: ease-out; }
@@ -98,6 +97,7 @@ component SidebarBrandRow inherits Rectangle {
     HorizontalLayout {
         width: 100%;
         height: 100%;
+        padding-left: 8px;
         spacing: 8px;
         alignment: start;
         Image {
@@ -156,15 +156,15 @@ component SidebarSectionToggle inherits FocusScope {
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: Theme.r-control;
+        border-radius: UdmState.radius-control;
         background: touch.pressed ? UdmState.nav-selected-hover : touch.has-hover ? Theme.sidebar-sel : transparent;
         animate background { duration: 120ms; easing: ease-out; }
-        border-width: root.has-focus ? 1px : 0px;
-        border-color: Theme.focus-ring;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: UdmState.accent-ring;
         HorizontalLayout {
-            padding-left: 4px;
-            padding-right: 4px;
-            spacing: 4px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 6px;
             alignment: start;
             VerticalLayout {
                 width: 16px;
@@ -189,10 +189,10 @@ component SidebarSectionToggle inherits FocusScope {
             Text {
                 horizontal-stretch: 1;
                 text: root.label;
-                color: touch.pressed ? Theme.label : touch.has-hover || root.has-focus ? Theme.label2 : UdmState.text-faint;
-                font-size: 10px;
+                color: Theme.label2;
+                font-size: 11px;
                 font-weight: 600;
-                letter-spacing: 1px;
+                letter-spacing: 0.9px;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -202,18 +202,6 @@ component SidebarSectionToggle inherits FocusScope {
             clicked => { root.toggled(); }
         }
     }
-}
-
-// Small caption above a sidebar group ("LIBRARY", "GENERAL").
-component SidebarCaption inherits Text {
-    in property <string> label;
-    text: root.label;
-    color: UdmState.text-faint;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    height: 26px;
-    vertical-alignment: bottom;
 }
 
 // udm main window.
@@ -271,6 +259,11 @@ export component AppWindow inherits Window {
     // during a redraw; Windows still maximizes to the monitor work area.
     max-width: 100000px;
     max-height: 100000px;
+
+    // Fixed sidebar bands below the scrolling nav: divider plus two items,
+    // then the storage card.
+    property <length> system-height: 82px;
+    property <length> storage-height: 100px;
 
     // 0 = downloads, 1 = add, 2 = settings, 3 = about
     in-out property <int> view: 0;
@@ -380,6 +373,7 @@ export component AppWindow inherits Window {
     callback strip-pause();
     callback strip-cancel();
     callback strip-remove();
+    callback strip-recycle();
     callback strip-open-file();
     callback strip-open-folder();
     callback strip-copy-url();
@@ -410,8 +404,10 @@ export component AppWindow inherits Window {
     // filter field, the table scope), and an orphaned focus item routes no key
     // events at all. Re-grab the shell so Ctrl-F still works without a click.
     // Returning to the list is left alone: focus-filter owns that direction.
+    // Settings and About outlive the switch, so a keyboard user who opened one
+    // stays on it instead of starting over at the title bar.
     changed view => {
-        if (root.view != 0) { shell-scope.focus(); }
+        if (root.view != 0 && !settings-nav.has-focus && !about-nav.has-focus) { shell-scope.focus(); }
         downloads.reset-scroll();
         settings-view.reset-scroll();
     }
@@ -423,6 +419,9 @@ export component AppWindow inherits Window {
     in property <string> selected-size;
     in property <int> selected-unknown;
     in property <int> selected-count: 0;
+    // Selected rows that have a finished file, i.e. what Move to Recycle Bin
+    // will act on.
+    in property <int> recyclable-count: 0;
     in-out property <bool> bulk-remove-armed: false;
     callback fit-column(int) -> length;
     // A3: persisted column layout + sort projection (presentation only).
@@ -433,17 +432,14 @@ export component AppWindow inherits Window {
     in property <length> col-name-override: -1px;
     in property <length> col-size-override: -1px;
     in property <length> col-status-override: -1px;
-    in property <length> col-speed-override: -1px;
     in property <length> col-added-override: -1px;
     in property <bool> col-name-visible: true;
     in property <bool> col-size-visible: true;
     in property <bool> col-status-visible: true;
-    in property <bool> col-speed-visible: true;
     in property <bool> col-added-visible: true;
     in property <int> col-name-sort: 0;
     in property <int> col-size-sort: 0;
     in property <int> col-status-sort: 0;
-    in property <int> col-speed-sort: 0;
     in property <int> col-added-sort: 0;
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
@@ -453,6 +449,7 @@ export component AppWindow inherits Window {
     callback bulk-pause;
     callback bulk-resume;
     callback bulk-remove;
+    callback bulk-recycle;
     out property <bool> table-needs-scroll-clamp: downloads.needs-scroll-clamp;
     out property <int> table-visible-row-count: downloads.visible-row-count;
     public function clamp-table-scroll() { downloads.clamp-scroll(); }
@@ -669,36 +666,21 @@ export component AppWindow inherits Window {
                 // the storage card so extra rows scroll.
                 Rectangle {
                     clip: true;
-                    x: 8px;
+                    // 12px inset on the left; on the right the 12px scroll
+                    // gutter is the inset, so both edges match.
+                    x: 12px;
                     y: 60px;
-                    width: parent.width - 16px;
-                    // Leave the brand and the storage card outside this
-                    // clip. Reading the card's own height here collapses
+                    width: parent.width - 12px;
+                    // Leave the brand and the fixed bands outside this
+                    // clip. Reading a band's own height here collapses
                     // to 0 and the nav paints through the card.
-                    height: max(parent.height - 178px, 0px);
+                    height: max(parent.height - 60px - root.system-height - root.storage-height - 16px, 0px);
                     nav-scroll := CinoScrollView {
                         width: 100%;
                         height: 100%;
                         VerticalLayout {
                             spacing: 2px;
-                            padding-right: 4px;
                             width: nav-scroll.visible-width;
-
-                            // GENERAL is above LIBRARY so Settings stays on
-                            // screen when the category list is long.
-                            SidebarCaption { label: I18n.tr("GENERAL"); }
-                            NavItem {
-                                icon: Icons.settings;
-                                label: I18n.tr("Settings");
-                                active: root.view == 2;
-                                clicked => { root.view = 2; }
-                            }
-                            NavItem {
-                                icon: Icons.info-filled;
-                                label: I18n.tr("About & Privacy");
-                                active: root.view == 3;
-                                clicked => { root.view = 3; }
-                            }
 
                             SidebarSectionToggle {
                                 label: I18n.tr("LIBRARY");
@@ -788,36 +770,85 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Fixed storage card; the navigation scroll band ends above it.
+                // Settings and About are pinned under the scrolling nav, so a
+                // long category list never pushes them off screen.
+                Rectangle {
+                    x: 12px;
+                    y: parent.height - root.storage-height - 12px - root.system-height;
+                    width: parent.width - 24px;
+                    height: root.system-height;
+                    Rectangle {
+                        y: 0px;
+                        width: 100%;
+                        height: 1px;
+                        background: Theme.separator;
+                    }
+                    settings-nav := NavItem {
+                        x: 0px;
+                        y: 8px;
+                        width: parent.width;
+                        icon: Icons.settings;
+                        label: I18n.tr("Settings");
+                        active: root.view == 2;
+                        clicked => { root.view = 2; }
+                    }
+                    about-nav := NavItem {
+                        x: 0px;
+                        y: 42px;
+                        width: parent.width;
+                        icon: Icons.info-filled;
+                        label: I18n.tr("About & Privacy");
+                        active: root.view == 3;
+                        clicked => { root.view = 3; }
+                    }
+                }
+
+                // Storage card: neutral surface, one accent. The fill is the
+                // app accent token itself, the same one the Add button uses. A
+                // nearly full disk is flagged on the number, so the bar never
+                // leaves the accent.
                 storage-box := Rectangle {
                         x: 12px;
-                        y: parent.height - self.height - 12px;
+                        y: parent.height - root.storage-height - 12px;
                         width: parent.width - 24px;
-                        height: 94px;
+                        height: root.storage-height;
                         clip: true;
-                        background: @linear-gradient(180deg, UdmState.glow-wash 0%, Theme.group 100%);
-                        border-radius: Theme.r-group;
+                        background: Theme.group;
+                        border-radius: UdmState.radius-card;
                         border-width: 1px;
                         border-color: Theme.separator;
-                        storage-col := VerticalLayout {
+                        accessible-role: groupbox;
+                        accessible-label: I18n.tr("STORAGE") + ", " + root.status.disk-text;
+                        VerticalLayout {
                             padding: 12px;
-                            spacing: 6px;
+                            spacing: 4px;
+                            alignment: space-between;
                             Text {
                                 text: I18n.tr("STORAGE");
-                                color: UdmState.text-faint;
-                                font-size: 10px;
+                                color: Theme.label2;
+                                font-size: 11px;
                                 font-weight: 600;
-                                letter-spacing: 1px;
+                                letter-spacing: 0.9px;
                             }
                             Text {
-                                text: root.status.disk-text != "" ? root.status.disk-text : "measuring…";
-                                color: Theme.label;
+                                text: root.status.disk-free-text != "" ? root.status.disk-free-text
+                                    : root.status.disk-text != "" ? root.status.disk-text
+                                    : I18n.tr("measuring…");
+                                color: root.status.disk-fraction > 0.9 ? UdmState.warn : Theme.label;
+                                font-family: root.status.disk-free-text != "" ? UdmState.numeric-family : Theme.font;
+                                font-size: root.status.disk-free-text != "" ? 14px : 12px;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            if root.status.disk-note-text != "": Text {
+                                text: root.status.disk-note-text;
+                                color: Theme.label2;
                                 font-size: 12px;
                                 overflow: elide;
                             }
                             ProgressBar {
                                 fraction: min(max(root.status.disk-fraction, 0), 1);
-                                tint: root.status.disk-fraction > 0.9 ? UdmState.warn : Theme.accent;
+                                track: UdmState.progress-track;
                                 bar-height: 6px;
                             }
                         }
@@ -856,9 +887,8 @@ export component AppWindow inherits Window {
                             height: 100%;
                             visible: root.view == 0;
                             tasks: root.tasks;
-                            selected-size: root.selected-size;
-                            selected-unknown: root.selected-unknown;
                             selected-count: root.selected-count;
+                            recyclable-count: root.recyclable-count;
                             add-urls <=> root.add-urls;
                             filter <=> root.filter;
                             filter-focus-token: root.filter-focus-token;
@@ -877,12 +907,14 @@ export component AppWindow inherits Window {
                             strip-pause => { root.strip-pause(); }
                             strip-cancel => { root.strip-cancel(); }
                             strip-remove => { root.strip-remove(); }
+                            strip-recycle => { root.strip-recycle(); }
                             strip-open-file => { root.strip-open-file(); }
                             strip-open-folder => { root.strip-open-folder(); }
                             strip-copy-url => { root.strip-copy-url(); }
                             bulk-resume => { root.bulk-resume(); }
                             bulk-pause => { root.bulk-pause(); }
                             bulk-remove => { root.bulk-remove(); }
+                            bulk-recycle => { root.bulk-recycle(); }
                             clear-finished => { root.clear-finished(); }
                             fit-column(index) => { root.fit-column(index) }
                             sort-column(id) => { root.sort-column(id); }
@@ -892,17 +924,14 @@ export component AppWindow inherits Window {
                             name-override: root.col-name-override;
                             size-override: root.col-size-override;
                             status-override: root.col-status-override;
-                            speed-override: root.col-speed-override;
                             added-override: root.col-added-override;
                             name-visible: root.col-name-visible;
                             size-visible: root.col-size-visible;
                             status-visible: root.col-status-visible;
-                            speed-visible: root.col-speed-visible;
                             added-visible: root.col-added-visible;
                             name-sort: root.col-name-sort;
                             size-sort: root.col-size-sort;
                             status-sort: root.col-status-sort;
-                            speed-sort: root.col-speed-sort;
                             added-sort: root.col-added-sort;
                             toggle-selection(key) => { root.toggle-selection(key); }
                             row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
@@ -1104,10 +1133,12 @@ export component AppWindow inherits Window {
                                     icon-only: true;
                                     description: I18n.tr("Close");
                                     tint: Theme.label2;
+                                    tooltip: true;
                                     clicked => { root.close-detail(); }
                                 }
                             }
                             ProgressBar {
+                                track: UdmState.progress-track;
                                 fraction: root.detail.percent;
                                 failed: root.detail.state == "failed";
                                 done: root.detail.state == "completed";
@@ -1203,7 +1234,7 @@ export component AppWindow inherits Window {
                 Text {
                     vertical-alignment: center;
                     text: root.toast;
-                    color: root.toast-error ? UdmState.err : UdmState.accent-hi;
+                    color: root.toast-error ? UdmState.err : Theme.label;
                     font-size: 12px;
                     font-weight: 500;
                     overflow: elide;
@@ -1247,6 +1278,16 @@ export component AppWindow inherits Window {
                     text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
                     color: Theme.label2;
                     font-size: 11px;
+                }
+                // Selection summary, where Windows file lists keep it. The
+                // toolbar stays at two rows whether or not rows are selected.
+                if root.view == 0 && root.selected-count > 0: Text {
+                    vertical-alignment: center;
+                    text: root.selected-count + " " + I18n.tr("selected") + " · " + root.selected-size
+                        + (root.selected-unknown > 0 ? " + " + root.selected-unknown + " " + I18n.tr("unknown") : "");
+                    color: Theme.label;
+                    font-size: 11px;
+                    font-weight: 600;
                 }
                 HorizontalLayout { horizontal-stretch: 1; }
                 Text {

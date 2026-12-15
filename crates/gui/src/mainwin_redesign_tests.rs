@@ -114,6 +114,8 @@ fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
         completed_count: 3,
         speed_text: "0 B/s".into(),
         disk_text: "517.0 GiB free of 930.4 GiB".into(),
+        disk_free_text: "517.0 GiB".into(),
+        disk_note_text: if language == 1 { "trống trên 930.4 GiB" } else { "free of 930.4 GiB" }.into(),
         disk_fraction: 0.5,
         ..Default::default()
     });
@@ -463,8 +465,11 @@ fn u3_action_cluster_is_flush_with_its_header_and_deletes_one_way() {
             hits.extend(r.hit(x, y).into_iter().map(|n| (x, n)));
         }
         let span = |name: &str| {
+            // The longest unbroken run: two clicks in a gap double-click the
+            // row itself, which also opens the file.
             let xs: Vec<u32> = hits.iter().filter(|(_, n)| *n == name).map(|(x, _)| *x).collect();
-            (xs.first().copied(), xs.last().copied(), xs.len())
+            let run = xs.chunk_by(|a, b| b - a <= 1).max_by_key(|run| run.len()).unwrap_or(&[]);
+            (run.first().copied(), run.last().copied(), run.len())
         };
         assert_eq!(span("remove").2, 0, "a second delete-like control is still in the row");
         let (trash, folder, open) = (span("delete-file"), span("folder"), span("open"));
@@ -502,7 +507,9 @@ fn u3_icon_only_controls_name_themselves_on_hover() {
         let b = changed(&before, &after, (SIDEBAR, 1280, 72, 730));
         let b = b.unwrap_or_else(|| panic!("{name}: no tooltip appears"));
         assert!(b.1 - b.0 > 40 && b.3 - b.2 > 14, "{name}: tooltip too small to read: {b:?}");
-        assert!(b.1 < 1279, "{name}: tooltip is cut off at the window edge: {b:?}");
+        // The tip may rest against the window edge, its text may not.
+        let (_, end) = ink(&after, b.0 + 3, b.1 - 2, b.2 + 8, b.3 - 6).unwrap();
+        assert!(end + 4 <= b.1 - 2, "{name}: tooltip text is cut off at the window edge: {b:?}, ink ends {end}");
     }
 }
 
@@ -576,7 +583,7 @@ fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
     for step in 1..=60 {
         r.key(Key::Tab.into());
         let now = r.frame(&format!("focus-{step}"), 1280, 760);
-        if changed(&last, &now, (0, 1280, 44, 760)).is_none() {
+        if changed(&last, &now, (0, 1280, 0, 760)).is_none() {
             invisible.push(step);
         }
         last = now;
@@ -593,6 +600,8 @@ fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
                 _ => "library",
             });
         }
+        // Space opens a menu on a menu button; Escape is the way back out.
+        r.key(Key::Escape.into());
         r.ui.set_add_urls("".into());
         r.ui.set_filter("".into());
         if after.0 != 0 {
@@ -604,6 +613,37 @@ fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
         assert!(reached.contains(want), "Tab never reaches {want}: {reached:?}");
     }
     assert!(invisible.is_empty(), "focus moved with no visible change at steps {invisible:?}");
+}
+
+#[test]
+fn ux_focus_menus_open_and_run_from_the_keyboard() {
+    let r = rig(0, 0, samples());
+    let commands: Rc<RefCell<Vec<String>>> = Rc::default();
+    let seen = commands.clone();
+    r.ui.on_menu_command(move |id| seen.borrow_mut().push(id.to_string()));
+    r.ui.set_menu_state(crate::MenuState { add_url: true, ..Default::default() });
+    r.ui.set_selected_count(1);
+    r.ui.set_can_strip_remove(true);
+    let removed = Rc::new(std::cell::Cell::new(0));
+    let n = removed.clone();
+    r.ui.on_strip_remove(move || n.set(n.get() + 1));
+    r.ui.invoke_focus_root();
+    for step in 0..60 {
+        r.key(Key::Tab.into());
+        // Open whatever this is, take the first item, run it.
+        r.key(" ".into());
+        r.key(Key::Tab.into());
+        r.frame(&format!("menu-keys-{step}"), 1280, 760);
+        r.key(Key::Return.into());
+        r.key(Key::Escape.into());
+        r.ui.set_add_urls("".into());
+        r.ui.set_filter("".into());
+        r.ui.set_view(0);
+        if !commands.borrow().is_empty() && removed.get() > 0 {
+            return;
+        }
+    }
+    panic!("keyboard never ran: menu {:?}, remove-from-list {}", commands.borrow(), removed.get());
 }
 
 #[test]
@@ -637,4 +677,92 @@ fn contrast_table_for_five_accents_both_themes() {
         }
     }
     eprint!("{report}");
+}
+
+/// Ink against its ground in one region: the most contrasting pixel against
+/// the most common one. Antialiasing can only lower the figure.
+fn region_ratio(f: &Frame, (x0, x1, y0, y1): (u32, u32, u32, u32)) -> f64 {
+    let mut count = std::collections::BTreeMap::new();
+    for y in y0..y1 {
+        for x in x0..x1 {
+            *count.entry(rgb(f.at(x, y))).or_insert(0) += 1;
+        }
+    }
+    let ground = *count.iter().max_by_key(|(_, n)| **n).unwrap().0;
+    count.keys().map(|c| ratio(*c, ground)).fold(1.0, f64::max)
+}
+
+#[test]
+fn contrast_of_tinted_text_glyphs_and_field_outlines() {
+    for theme in [0, 1] {
+        let r = rig(0, theme, samples());
+        let f = r.frame(&format!("contrast-samples-t{theme}"), 1280, 760);
+        let (right, _, first) = table(&f);
+        let status = right - ACTIONS - ADDED - STATUS + 8;
+        for (name, need, area) in [
+            ("completed pill", 4.5, (status + 22, status + 80, first + 26, first + 40)),
+            ("failed pill", 4.5, (status + 22, status + 54, first + 218, first + 232)),
+            ("paused word", 4.5, (status, status + 40, first + 146, first + 164)),
+            ("speed", 4.5, (status + 64, status + 134, first + 82, first + 98)),
+            ("file tile", 4.5, (SIDEBAR + PAD + 48, SIDEBAR + PAD + 68, first + 24, first + 42)),
+            ("row bin", 3.0, (right - 31, right - 13, first + 22, first + 42)),
+            ("row stop", 3.0, (right - 67, right - 49, first + 86, first + 106)),
+            ("URL field outline", 3.0, (320, 420, 84, 94)),
+        ] {
+            let k = region_ratio(&f, area);
+            assert!(k >= need, "theme {theme} {name}: {k:.2}:1, want {need}");
+        }
+    }
+}
+
+/// Frames for the review, not a check: `--ignored` with UDM_REDESIGN_RENDER_DIR.
+#[test]
+#[ignore = "writes the review frames"]
+fn evidence_frames() {
+    for (theme, t) in [(0, "dark"), (1, "light")] {
+        for (language, l) in [(0, "en"), (1, "vi")] {
+            let mut rows = samples();
+            rows[1].selected = true;
+            let r = rig(language, theme, rows);
+            r.ui.set_selected_count(1);
+            r.ui.set_selected_size("6.2 GiB".into());
+            r.ui.set_can_strip_pause(true);
+            r.ui.set_can_strip_cancel(true);
+            r.ui.set_can_strip_copy(true);
+            r.ui.set_can_strip_remove(true);
+            r.ui.set_recyclable_count(1);
+            for (w, h) in [(1280, 760), (1040, 640), (800, 460)] {
+                r.frame(&format!("main-{t}-{l}-{w}"), w, h);
+            }
+            let f = r.frame("scratch", 1280, 760);
+            let (right, _, first) = table(&f);
+            for (name, x, y) in [
+                ("action-open", right - 110, first + 32),
+                ("action-folder", right - 58, first + 32),
+                ("action-recycle", right - 22, first + 32),
+                ("action-pause", right - 110, first + 96),
+                ("action-more", right - 22, first + 96),
+                ("sidebar-active", 80, 186),
+                ("sidebar-settings", 80, 561),
+                ("toolbar-pause", SIDEBAR + PAD + 72, 156),
+            ] {
+                r.hover(700, 700);
+                r.frame("scratch", 1280, 760);
+                r.hover(x, y);
+                r.frame("scratch", 1280, 760);
+                std::thread::sleep(std::time::Duration::from_millis(900));
+                slint::platform::update_timers_and_animations();
+                r.frame(&format!("hover-{name}-{t}-{l}"), 1280, 760);
+            }
+            r.click(right - 22, first + 96);
+            r.frame(&format!("menu-more-{t}-{l}"), 1280, 760);
+            r.key(Key::Escape.into());
+            r.ui.set_selected_count(2);
+            r.ui.set_recyclable_count(2);
+            r.frame("scratch", 1280, 760);
+            r.click(SIDEBAR + PAD + 161, 156);
+            r.hover(700, 700);
+            r.frame(&format!("confirm-{t}-{l}"), 1280, 760);
+        }
+    }
 }
