@@ -390,10 +390,16 @@ def case_submit_timeout():
         root = fixture_root(tmp)
         transport = FakeTransport(ext_version(root))
         transport.never_finish.add("edge")
-        started = __import__("time").time()
-        code, statuses, lines, _out = run_submit(root, transport, submit=True, poll_minutes=1)
+        real_time = __import__("time")
+        real_sleeps = []
+        original_sleep = real_time.sleep
+        real_time.sleep = real_sleeps.append
+        try:
+            code, statuses, lines, _out = run_submit(root, transport, submit=True, poll_minutes=1)
+        finally:
+            real_time.sleep = original_sleep
         assert_true(code == 1 and statuses["edge"].startswith("refused [review]") and "timed out after 1 min" in statuses["edge"], f"Edge did not time out as review: {statuses}")
-        assert_true(__import__("time").time() - started < 5, "fake clock did not prevent real sleeping")
+        assert_true(not real_sleeps, f"fake clock did not prevent real sleeping: {real_sleeps}")
 
 
 def case_missing_keys_no_secret_leak():
