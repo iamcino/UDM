@@ -76,6 +76,7 @@ component DialogPathPicker inherits VerticalLayout {
             Tooltip { text: @markdown("\{root.path}"); }
         }
         if root.recents.length > 0: ActionButton {
+            width: UdmState.compact-height;
             icon-only: true;
             compact: true;
             icon-size: 18px;
@@ -340,6 +341,7 @@ export component IntegrationWindow inherits Window {
                                         Tooltip { text: @markdown("\{root.url-text}"); }
                                     }
                                     ActionButton {
+                                        width: UdmState.compact-height;
                                         icon-only: true;
                                         compact: true;
                                         icon-size: 18px;

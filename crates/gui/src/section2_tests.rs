@@ -536,3 +536,111 @@ fn section2_render_dump() {
         ui.hide().unwrap();
     }
 }
+
+// Probe the live TouchArea through its callback. The icon pixels alone
+// cannot distinguish a compact button from a stretched transparent one.
+#[test]
+fn handoff_geometry_copy() {
+    install();
+    let ui = build_integration(0, 1, false, false);
+    ui.set_url_text("https://example.com/file.zip".into());
+    let window = crate::state::test_platform::latest_window();
+    render_frame(&window, 560, 504);
+    let copied = Rc::new(std::cell::Cell::new(false));
+    let flag = copied.clone();
+    ui.on_copy_url(move || flag.set(true));
+    let hits = |x: u32, y: u32| {
+        click(
+            ui.window(),
+            slint::LogicalPosition::new(x as f32 + 0.5, y as f32 + 0.5),
+        );
+        copied.replace(false)
+    };
+    // Search the file card below the header, then sweep through the hit.
+    let (x, y) = (66..160)
+        .step_by(8)
+        .find_map(|y| {
+            (340..550)
+                .rev()
+                .step_by(8)
+                .find(|&x| hits(x, y))
+                .map(|x| (x, y))
+        })
+        .expect("Copy URL must be reachable");
+    let xs: Vec<_> = (0..560).filter(|&i| hits(i, y)).collect();
+    let height = (50..180).filter(|&i| hits(x, i)).count();
+    ui.hide().unwrap();
+    eprintln!(
+        "Add Download copy x={:?}..={:?}, {}x{height}",
+        xs.first(),
+        xs.last(),
+        xs.len()
+    );
+    assert_eq!(xs.last().unwrap() - xs[0] + 1, xs.len() as u32);
+    assert!((28..=31).contains(&xs.len()) && height >= 28);
+}
+
+#[test]
+fn handoff_geometry_labels() {
+    install();
+    for language in [0, 1] {
+        for theme in [0, 1] {
+            for (width, height) in [(620, 416), (520, 406)] {
+                let ui = build_detail(language, theme);
+                let window = crate::state::test_platform::latest_window();
+                // Subtract otherwise identical frames to locate the first
+                // ink of each value independently of its font and color.
+                let values = |s: &str| {
+                    ui.set_status_text(s.into());
+                    ui.set_downloaded_text(s.into());
+                    ui.set_speed_text(s.into());
+                    ui.set_resume_text(s.into());
+                    ui.set_size_text(s.into());
+                    ui.set_percent_text(s.into());
+                    ui.set_eta_text(s.into());
+                    ui.set_category_text(s.into());
+                    ui.set_url_text(s.into());
+                    ui.set_destination_text(s.into());
+                    render_frame(&window, width, height)
+                };
+                let blank = values("");
+                let marked = values("MMM");
+                ui.hide().unwrap();
+                let mut spans = Vec::new();
+                for (left, right) in [(20, width / 2), (width / 2, width - 20)] {
+                    let mut rows = Vec::new();
+                    for y in 60..height - 48 {
+                        if let Some(x) = (left..right).find(|&x| {
+                            channel_delta(pixel(&blank, width, x, y), pixel(&marked, width, x, y))
+                                > 24
+                        }) {
+                            rows.push((x, y));
+                        }
+                    }
+                    for band in rows.chunk_by(|a, b| b.1 <= a.1 + 2) {
+                        let start = band.iter().map(|p| p.0).min().unwrap();
+                        let ink: Vec<_> = (left..start)
+                            .filter(|&x| {
+                                band.iter().any(|&(_, y)| {
+                                    channel_delta(
+                                        pixel(&blank, width, x, y),
+                                        pixel(&blank, width, start, y),
+                                    ) > 24
+                                })
+                            })
+                            .collect();
+                        assert!(!ink.is_empty(), "missing label before {start} at {band:?}");
+                        assert!(
+                            start - ink.last().unwrap() >= 6,
+                            "label crowds value at {start}"
+                        );
+                        spans.push(start - ink[0]);
+                    }
+                }
+                eprintln!("Detail {width} language={language} theme={theme} spans={spans:?}");
+                assert_eq!(spans.len(), 10);
+                assert!(spans.iter().all(|&span| span <= 84));
+            }
+        }
+    }
+}
