@@ -18,6 +18,7 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 
 ### Fixed
 
+- Updating or uninstalling while UDM is running no longer stalls: setup closes the running copy within a bounded wait before replacing files.
 - Chromium could miss request headers needed for downloads. The extension now requests access to all sites at installation instead of relying on optional permission.
 - Downloads no longer stop short when a server returns only part of the requested byte range. UDM requests the remaining bytes.
 - Restoring UDM after minimizing it or hiding it in the tray brings the window back on screen without shrinking it.

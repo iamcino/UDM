@@ -67,6 +67,7 @@ ShowUninstDetails show
 !include "nsDialogs.nsh"
 !include "StrFunc.nsh"
 !include "FileFunc.nsh"
+${StrStr}
 ${UnStrStr}
 
 ; State for the uninstall full-removal opt-in (see un.DataPageCreate).
@@ -75,8 +76,8 @@ Var MachineKeysPresent
 Var RemoveAllDataCheckbox
 ; Install-scope state (Unit 3), resolved in .onInit.
 Var InstallScope
-Var TargetPid
 Var WasRunning
+Var CloseExit
 Var ExistingScope
 Var OtherScopeDir
 Var ScopeMachineRadio
@@ -280,22 +281,43 @@ FunctionEnd
         "EstimatedSize" 12000
 !macroend
 
-; Running-instance handling (I1): find the process whose image is
-; $INSTDIR\${EXE}. The GUI has no quit IPC an installer can speak
-; (single-instance is a database lock; the only named pipe is the
-; browser-integration channel, which needs the pairing secret), so
-; the graceful path is a window close, then a bounded wait, then -
-; and only for this verified target-dir process - a force kill.
-; Output: $TargetPid = the PID as a string, "" when none is running.
-Function FindTargetPid
-    StrCpy $TargetPid ""
-    nsExec::ExecToStack `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$p = Get-CimInstance Win32_Process | Where-Object { $$_.Name -eq '${EXE}' -and $$_.ExecutablePath -eq '$INSTDIR\${EXE}' } | Select-Object -First 1; if ($$p) { [Console]::Out.Write($$p.ProcessId) }"`
-    Pop $0
-    Pop $1
-    ${If} $0 == 0
-        StrCpy $TargetPid $1
+; Running-instance handling (I1, bounded-wall fix 2026-12-15): the
+; GUI has no quit IPC an installer can speak (single-instance is a
+; database lock; the only named pipe is the browser-integration
+; channel, which needs the pairing secret), and since 0.7.0 closing
+; the window hides it to the tray instead of exiting. The old shape
+; polled with a fresh powershell + full Win32_Process CIM enumeration
+; per poll (16 spawns worst case at 5-8 s each on a loaded machine),
+; so an upgrade over a running copy took 201-285 s and blew the
+; 180 s journey timeout; UDM-host/cli were not closed at all and
+; their locked images were silently skipped by the overwrite.
+; Now ONE powershell invocation runs close-running-udm.ps1, which
+; finds UDM.exe / UDM-host.exe / UDM-cli.exe processes whose image
+; directory is exactly $INSTDIR, asks the GUI window to close, waits
+; to a wall-clock deadline, force-terminates only those verified
+; install-dir pids (identity re-verified before terminate), and
+; reports WAS_RUNNING + exit 0 (clear) / 3 (still running). A UDM
+; copy outside $INSTDIR and unrelated processes are never touched.
+; Output: $WasRunning = 1 when the GUI was running, $CloseExit =
+; the script exit code. Restores SetOutPath to $INSTDIR.
+!macro CloseRunningUdmFunc UN STRUN
+Function ${UN}CloseRunningUdm
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "close-running-udm.ps1"
+    nsExec::ExecToStack '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-running-udm.ps1" -InstallDir "$INSTDIR"'
+    Pop $CloseExit
+    Pop $R9
+    DetailPrint $R9
+    ${${STRUN}StrStr} $R8 $R9 "WAS_RUNNING=1"
+    ${If} $R8 != ""
+        StrCpy $WasRunning 1
     ${EndIf}
+    SetOutPath "$INSTDIR"
 FunctionEnd
+!macroend
+!insertmacro CloseRunningUdmFunc "" ""
+!insertmacro CloseRunningUdmFunc "un." "Un"
 
 Section "UDM" SecMain
     SectionIn RO
@@ -345,46 +367,21 @@ Section "UDM" SecMain
 
     ; Running instance (I1): an upgrade over a running copy used to
     ; flip the uninstall entry to the new version while NSIS silently
-    ; skipped the locked exe, leaving the old binary in place. Now:
-    ; ask the window to close, wait a bounded 6 s, force-kill ONLY the
-    ; verified target-dir process, wait 2 s more - and if the exe is
-    ; still held, abort loudly BEFORE anything is written, so the
+    ; skipped the locked exe, leaving the old binary in place. Now
+    ; one bounded close pass (see CloseRunningUdm above): graceful
+    ; window close, short wall-clock wait, force-terminate only the
+    ; verified install-dir GUI/host/cli processes - and if anything
+    ; is still held, abort loudly BEFORE anything is written, so the
     ; uninstall entry and the old exe stay exactly as they were.
     StrCpy $WasRunning 0
-    Call FindTargetPid
-    ${If} $TargetPid != ""
-        StrCpy $WasRunning 1
-        DetailPrint "${APPNAME} is running (pid $TargetPid); asking it to close."
-        nsExec::ExecToLog `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$p = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue; if ($$p) { $$p.CloseMainWindow() | Out-Null }"`
-        StrCpy $R1 0
-        i1_close_poll:
-            Call FindTargetPid
-            ${If} $TargetPid == ""
-                Goto i1_close_done
-            ${EndIf}
-            Sleep 500
-            IntOp $R1 $R1 + 1
-            IntCmp $R1 12 i1_close_force i1_close_poll i1_close_force
-        i1_close_force:
-            DetailPrint "${APPNAME} (pid $TargetPid) did not close; stopping that process."
-            nsExec::ExecToLog `"powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "Stop-Process -Id $TargetPid -Force -ErrorAction SilentlyContinue"`
-            StrCpy $R1 0
-            i1_kill_poll:
-                Call FindTargetPid
-                ${If} $TargetPid == ""
-                    Goto i1_close_done
-                ${EndIf}
-                Sleep 500
-                IntOp $R1 $R1 + 1
-                IntCmp $R1 4 i1_close_fail i1_kill_poll i1_close_fail
-        i1_close_fail:
-            DetailPrint "${APPNAME} is running and could not be closed; setup aborted before changing anything."
-            ${IfNot} ${Silent}
-                MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
-            ${EndIf}
-            SetErrorLevel 3
-            Abort "${APPNAME} is running and could not be closed; setup aborted before changing anything."
-        i1_close_done:
+    Call CloseRunningUdm
+    ${If} $CloseExit != 0
+        DetailPrint "${APPNAME} is running and could not be closed; setup aborted before changing anything."
+        ${IfNot} ${Silent}
+            MessageBox MB_ICONSTOP "${APPNAME} is running and could not be closed, so setup cannot continue. Close ${APPNAME} and run setup again. Nothing was changed."
+        ${EndIf}
+        SetErrorLevel 3
+        Abort "${APPNAME} is running and could not be closed; setup aborted before changing anything."
     ${EndIf}
 
     File /oname=${EXE}        "..\..\dist\${EXE}"
@@ -695,6 +692,15 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
+    ; Running copy: same bounded close pass as install, so a running
+    ; GUI/host never blocks uninstall or leaves locked images behind.
+    ; Uninstall never aborts on a close failure - it proceeds bounded
+    ; and the self-delete handoff at the section tail covers residue.
+    StrCpy $WasRunning 0
+    Call un.CloseRunningUdm
+    ${If} $CloseExit != 0
+        DetailPrint "${APPNAME} is still running; uninstall continues and may leave files behind."
+    ${EndIf}
     Delete "$DESKTOP\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
