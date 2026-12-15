@@ -141,7 +141,20 @@ function createContextCache(now) {
 
   function preservesOriginalNonGet(e, details) {
     const method = String((details && details.method) || "").toUpperCase();
-    return !!(e && e.method && e.method !== "GET" && method === "GET");
+    return !!(e && e.method && e.method !== "GET" && method === "GET" && !redirectConverted(e, details));
+  }
+
+  // A 301/302/303 redirect turns the browser's POST into a body-less GET
+  // at the new URL (field case 2026-12-16: form POST -> 302 -> GET-only
+  // file host). That GET is the real final request, not a download
+  // handoff retry: keeping POST+body replays POST at final_url -> 405.
+  // The same-URL GET with no converting redirect is the Chromium
+  // handoff retry and still preserves the original POST above.
+  function redirectConverted(e, details) {
+    const method = String((details && details.method) || "").toUpperCase();
+    if (!e || !e.method || e.method === "GET" || method !== "GET") return false;
+    if ([301, 302, 303].includes(e.redirectStatus)) return true;
+    return !!(details.url && details.url !== e.url && e.finalUrl === details.url);
   }
 
   function downloadLikeEntry(e) {
@@ -161,6 +174,13 @@ function createContextCache(now) {
       const preserve = preservesOriginalNonGet(e, details);
       if (preserve) {
         e.downloadRetry = true;
+      } else if (redirectConverted(e, details)) {
+        e.method = "GET";
+        e.body = null;
+        e.bodyTruncated = false;
+        e.downloadRetry = false;
+        e.requestHeaders = undefined;
+        e.redirectStatus = undefined;
       } else {
         e.method = method;
         const body = details.requestBody;
@@ -189,6 +209,7 @@ function createContextCache(now) {
     onBeforeRedirect(details) {
       const e = entry(details);
       e.redirects.push(details.url);
+      if (typeof details.statusCode === "number") e.redirectStatus = details.statusCode;
       if (details.redirectUrl) e.finalUrl = details.redirectUrl;
     },
     onHeadersReceived(details) {
@@ -497,9 +518,11 @@ function normalizeTimers(timers) {
  */
 function reissueDownloadOptions(offer) {
   const request = (offer && offer.request) || {};
-  const url = request.final_url || request.url;
-  const options = { url };
   const method = String(request.method || "GET").toUpperCase();
+  // A POST body belongs to the original URL; final_url is where the
+  // redirect landed and may accept GET only (405 field case 2026-12-16).
+  const url = method === "POST" ? request.url : request.final_url || request.url;
+  const options = { url };
   if (method !== "GET") options.method = method;
   const headers = (Array.isArray(request.headers) ? request.headers : [])
     .filter(([name]) => {

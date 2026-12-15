@@ -254,6 +254,41 @@ function recorder() {
     assert.strictEqual(ctx.method, "POST");
   });
 
+  await test("Gecko POST redirected 302 to a GET download offers GET without the body", () => {
+    // Field case 2026-12-16: form POST -> 302 -> fs2 file host (GET only).
+    // Keeping POST+body against final_url replayed POST at the file host: 405.
+    let now = 3000;
+    const cache = C.createContextCache(() => now);
+    const postUrl = "https://filekeeper.example/download";
+    const finalUrl = "https://fs2.example:8443/d/token";
+    cache.onBeforeRequest({ requestId: "f", url: postUrl, method: "POST", type: "main_frame", requestBody: { formData: { id: ["1"] } } });
+    cache.onSendHeaders({ requestId: "f", url: postUrl, method: "POST", type: "main_frame", requestHeaders: [{ name: "Content-Type", value: "application/x-www-form-urlencoded" }] });
+    cache.onBeforeRedirect({ requestId: "f", url: postUrl, method: "POST", statusCode: 302, redirectUrl: finalUrl });
+    cache.onBeforeRequest({ requestId: "f", url: finalUrl, method: "GET", type: "main_frame" });
+    cache.onSendHeaders({ requestId: "f", url: finalUrl, method: "GET", type: "main_frame", requestHeaders: [{ name: "Accept", value: "*/*" }] });
+    cache.onHeadersReceived({ requestId: "f", url: finalUrl, statusCode: 200, responseHeaders: [{ name: "Content-Disposition", value: "attachment; filename=movie.mkv" }, { name: "Content-Type", value: "video/x-matroska" }] });
+    const ctx = cache.match([finalUrl], now + 100);
+    assert.strictEqual(ctx.method, "GET");
+    assert.strictEqual(ctx.body, null);
+    const offer = C.buildOffer({ tx: "ff-302", id: 1, engine: "gecko", trigger: "navigation", hold: "headers", item: null, ctx, sendContext: true });
+    assert.strictEqual(offer.request.method, "GET");
+    assert.strictEqual(offer.request.body, null);
+    assert.strictEqual(offer.request.final_url, finalUrl);
+  });
+
+  await test("POST redirected 307 keeps POST and body for the new URL", () => {
+    let now = 4000;
+    const cache = C.createContextCache(() => now);
+    const postUrl = "https://e.test/start";
+    const finalUrl = "https://cdn.example/post.bin";
+    cache.onBeforeRequest({ requestId: "s", url: postUrl, method: "POST", type: "main_frame", requestBody: { formData: { a: ["1"] } } });
+    cache.onBeforeRedirect({ requestId: "s", url: postUrl, method: "POST", statusCode: 307, redirectUrl: finalUrl });
+    cache.onBeforeRequest({ requestId: "s", url: finalUrl, method: "POST", type: "main_frame", requestBody: { formData: { a: ["1"] } } });
+    const ctx = cache.match([finalUrl], now + 100);
+    assert.strictEqual(ctx.method, "POST");
+    assert.deepStrictEqual(ctx.body, { encoding: "form", data: JSON.stringify({ a: ["1"] }) });
+  });
+
   await test("browser-native timer functions stay bound inside the chromium hold", async () => {
     const browserSetTimeout = function (fn, ms) {
       if (this !== globalThis) throw new TypeError("Illegal invocation");
@@ -360,8 +395,10 @@ function recorder() {
         body: { encoding: "form", data: JSON.stringify({ a: ["1"], b: ["hello world"] }) },
       },
     };
+    // POST re-issues at the original URL: the body belongs there, and
+    // the browser follows the redirect again (final_url may be GET-only).
     assert.deepStrictEqual(C.reissueDownloadOptions(offer), {
-      url: "https://cdn.example/export.bin",
+      url: "https://x.example/export",
       method: "POST",
       headers: [
         { name: "X-Debug", value: "yes" },

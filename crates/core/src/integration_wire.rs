@@ -411,7 +411,18 @@ impl Offer {
             })
             .unwrap_or_else(|| format!("tx:{tx}"));
         IntegrationIntent {
-            url: self.effective_url().to_string(),
+            // A POST body belongs to the original request URL. When the
+            // browser was redirected (form POST -> 302 -> GET-only file
+            // host, field case 2026-12-16), replaying POST against
+            // `final_url` earns HTTP 405; replaying at the original URL
+            // lets the engine follow the redirect and convert to GET on
+            // 301/302/303 exactly as the browser did. GET captures keep
+            // the post-redirect URL.
+            url: if self.method() == "POST" {
+                self.request.url.clone()
+            } else {
+                self.effective_url().to_string()
+            },
             method: self.method(),
             filename_hint: self
                 .hints

@@ -122,6 +122,24 @@ fn offer(tx: &str, id: u64) -> Value {
     })
 }
 
+/// Field case 2026-12-16 (Firefox): form POST 302-redirects to a GET-only
+/// file host. The POST body belongs to the original URL; replaying it
+/// against `final_url` earns HTTP 405. A POST intent therefore targets
+/// the original request URL and lets the engine follow the redirect
+/// (301/302/303 convert to GET there). GET intents keep `final_url`.
+#[test]
+fn post_intent_targets_original_url_not_redirect_final() {
+    let mut post = offer("t-post-302", 1);
+    post["request"]["method"] = json!("POST");
+    let parsed = Offer::parse(&post).expect("offer parses");
+    let intent = parsed.intent("t-post-302");
+    assert_eq!(intent.url, "https://h.example/x?sig=1");
+    assert_eq!(intent.method, "POST");
+
+    let get = Offer::parse(&offer("t-get", 2)).expect("offer parses");
+    assert_eq!(get.intent("t-get").url, "https://cdn.example/x.zip");
+}
+
 /// A1: a v0.6.x extension's v1 requests produce exactly the 0.6.x reply
 /// shapes (golden objects; `v:1`, no `id`, no v2 fields).
 #[test]
