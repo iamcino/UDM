@@ -170,6 +170,116 @@ fn restore_pulse_renders_identical_pixels_batch() {
     }
 }
 
+fn sentinel_stats(pixels: &[slint::Rgb8Pixel], width: u32) -> (usize, Option<(u32, u32)>) {
+    let sentinel = slint::Rgb8Pixel { r: 255, g: 0, b: 255 };
+    let mut count = 0usize;
+    let mut first = None;
+    for (index, pixel) in pixels.iter().enumerate() {
+        if *pixel == sentinel {
+            count += 1;
+            if first.is_none() {
+                first = Some((index as u32 % width, index as u32 / width));
+            }
+        }
+    }
+    (count, first)
+}
+
+fn paint_sentinel(pixels: &mut [slint::Rgb8Pixel]) {
+    pixels.fill(slint::Rgb8Pixel { r: 255, g: 0, b: 255 });
+}
+
+fn prepare_reused_app() -> (AppWindow, std::rc::Rc<slint::platform::software_renderer::MinimalSoftwareWindow>) {
+    install();
+    crate::state::test_platform::next_window_reuses_buffer();
+    let ui = AppWindow::new().unwrap();
+    let window = crate::state::test_platform::latest_window();
+    populate_app(&ui);
+    ui.show().unwrap();
+    ui.set_theme_pref(0);
+    ui.set_theme_index(0);
+    ui.set_accent_index(0);
+    ui.invoke_apply_native_theme();
+    ui.set_repaint_pulse(false);
+    (ui, window)
+}
+
+fn assert_content_surface_repainted(
+    rest: &[slint::Rgb8Pixel],
+    pulse: &[slint::Rgb8Pixel],
+    width: u32,
+) {
+    let top = cino_ui::layout::CAPTION_STRIP_HEIGHT as u32;
+    let height = rest.len() as u32 / width;
+    let sentinel = slint::Rgb8Pixel { r: 255, g: 0, b: 255 };
+    let mut sentinel_count = 0usize;
+    let mut sentinel_first = None;
+    let mut diff_count = 0usize;
+    let mut diff_first = None;
+    for y in top..height {
+        for x in 0..width {
+            let index = (y * width + x) as usize;
+            if pulse[index] == sentinel {
+                sentinel_count += 1;
+                if sentinel_first.is_none() {
+                    sentinel_first = Some((x, y));
+                }
+            }
+            if pulse[index] != rest[index] {
+                diff_count += 1;
+                if diff_first.is_none() {
+                    diff_first = Some((x, y, rest[index], pulse[index]));
+                }
+            }
+        }
+    }
+    assert_eq!(
+        sentinel_count, 0,
+        "restore pulse left {sentinel_count} content sentinel pixels; first at {sentinel_first:?}"
+    );
+    assert_eq!(
+        diff_count, 0,
+        "restore pulse content surface differs in {diff_count} pixels; first at {diff_first:?}"
+    );
+}
+
+// The caption strip above is outside the pulse surface (pre-existing, tracked as a gap).
+#[test]
+fn restore_pulse_dirties_whole_content_surface_main() {
+    let (ui, window) = prepare_reused_app();
+    let rest = render_frame(&window, 1040, 640);
+    let mut pixels = rest.clone();
+    paint_sentinel(&mut pixels);
+    ui.set_repaint_pulse(true);
+    assert!(
+        window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, 1040);
+        }),
+        "pulse flip must dirty the reused buffer"
+    );
+    assert_content_surface_repainted(&rest, &pixels, 1040);
+}
+
+#[test]
+fn sentinel_survives_without_a_pulse_flip() {
+    let (_ui, window) = prepare_reused_app();
+    let rest = render_frame(&window, 1040, 640);
+    let mut pixels = rest.clone();
+    paint_sentinel(&mut pixels);
+    window.request_redraw();
+    assert!(
+        window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, 1040);
+        }),
+        "request_redraw must still draw the reused buffer"
+    );
+    let (count, first) = sentinel_stats(&pixels, 1040);
+    assert!(
+        count > 0,
+        "request_redraw without a pulse flip must leave sentinel pixels in the reused buffer; first was {first:?}"
+    );
+}
+
 #[test]
 fn pixel_identity_check_detects_real_change() {
     install();

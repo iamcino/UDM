@@ -56,12 +56,12 @@ struct LiveWindow {
     pulse: RestorePulse,
 }
 
-/// Even count: every burst ends on the rest brush.
+/// Base flip count for a burst that starts on the rest brush.
 pub(crate) const RESTORE_PULSES: u8 = 4;
 const _: () = assert!(RESTORE_PULSES % 2 == 0);
 
-/// Per-window restore-repaint state. Bursts use an even flip count, so a
-/// completed burst always returns the pulse bool to the rest brush.
+/// Per-window restore-repaint state. Arming adds one flip when already
+/// pulsing, so every completed burst ends on the rest brush.
 #[derive(Default)]
 pub(crate) struct RestorePulse {
     was_minimized: bool,
@@ -74,7 +74,7 @@ impl RestorePulse {
     /// pulse bool should flip and a redraw requested on this tick.
     pub(crate) fn sample(&mut self, minimized: bool) -> Option<bool> {
         if self.was_minimized && !minimized {
-            self.pulses_remaining = RESTORE_PULSES;
+            self.pulses_remaining = RESTORE_PULSES + u8::from(self.pulse);
         }
         self.was_minimized = minimized;
         if minimized {
@@ -725,19 +725,22 @@ mod pulse_tests {
     }
 
     #[test]
-    fn regain_mid_burst_then_restore_rearms_to_four() {
+    fn regain_mid_burst_then_restore_rearms_to_rest() {
         let mut pulse = RestorePulse::default();
         pulse.sample(true);
         assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(true), None);
         assert_eq!(pulse.pulses_remaining, 3);
-        // A restore re-arms rather than resuming the old burst.
+        // Re-arming on the pulse brush owes one extra flip back to rest.
         assert_eq!(pulse.sample(false), Some(false));
-        assert_eq!(pulse.pulses_remaining, 3);
+        assert_eq!(pulse.pulses_remaining, 4);
         assert_eq!(pulse.sample(false), Some(true));
         assert_eq!(pulse.sample(false), Some(false));
         assert_eq!(pulse.sample(false), Some(true));
+        assert_eq!(pulse.sample(false), Some(false));
+        assert_eq!(pulse.pulses_remaining, 0);
         assert_eq!(pulse.sample(false), None);
+        assert!(!pulse.pulse);
     }
 
     #[test]
