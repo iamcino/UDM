@@ -408,9 +408,14 @@ fn compact_enlarged_copy_icons() {
 
 #[test]
 fn open_udm_button_shows_text() {
-    // Normalize CRLF: Windows checkouts (release runner) rewrite line endings,
-    // and the "\n}\n\n" component-end marker below must match either form.
-    let detail = include_str!("../ui/detail.slint").replace("\r\n", "\n");
+    let lf = include_str!("../ui/detail.slint").replace("\r\n", "\n");
+    assert_open_udm_button_text(&lf);
+    // Exercise Windows line endings even when .gitattributes forces LF.
+    assert_open_udm_button_text(&lf.replace("\n", "\r\n"));
+}
+
+fn assert_open_udm_button_text(detail: &str) {
+    let detail = detail.replace("\r\n", "\n");
     let start = detail.find("component OpenUdmButton").expect("OpenUdmButton");
     let end = detail[start..].find("\n}\n\n// DLG1 Unit 4 composed row").map(|n| start + n).expect("OpenUdmButton end");
     let component = &detail[start..end];
