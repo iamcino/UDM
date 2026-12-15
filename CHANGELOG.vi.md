@@ -18,6 +18,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 
 ### Sửa lỗi
 
+- Trên Windows 64 bit, trình cài đặt và trình gỡ cài đặt nay đóng các tiến trình UDM đang chạy từ thư mục đã chọn và dừng lại nếu tệp vẫn bị khóa.
 - Cập nhật hoặc gỡ cài đặt khi UDM đang chạy không còn bị treo: trình cài đặt đóng bản đang chạy trong thời gian chờ có giới hạn trước khi thay thế tệp.
 - Trên Chromium, tiện ích có thể bỏ sót các header cần thiết để tải tệp. Tiện ích nay yêu cầu quyền truy cập tất cả các trang web khi cài đặt thay vì dùng quyền tùy chọn.
 - Lượt tải không còn dừng giữa chừng khi máy chủ chỉ trả về một phần dải byte yêu cầu. UDM tiếp tục yêu cầu các byte còn lại.
