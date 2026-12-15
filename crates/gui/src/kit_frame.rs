@@ -74,7 +74,14 @@ impl FrameSpec {
 
 /// The generated Slint `WindowFrame` value for a spec before/without a
 /// native binding (non-Windows, or the first paint on Windows).
-fn frame_value(spec: &FrameSpec, native: bool, active: bool, maximized: bool, hover: i32, pressed: i32) -> crate::WindowFrame {
+fn frame_value(
+    spec: &FrameSpec,
+    native: bool,
+    active: bool,
+    maximized: bool,
+    hover: i32,
+    pressed: i32,
+) -> crate::WindowFrame {
     crate::WindowFrame {
         native,
         active,

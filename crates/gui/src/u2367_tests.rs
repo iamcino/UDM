@@ -4,11 +4,7 @@ use slint::{ComponentHandle, Rgb8Pixel};
 use std::cell::Cell;
 use std::rc::Rc;
 
-fn render(
-    window: &Rc<MinimalSoftwareWindow>,
-    width: u32,
-    height: u32,
-) -> Vec<Rgb8Pixel> {
+fn render(window: &Rc<MinimalSoftwareWindow>, width: u32, height: u32) -> Vec<Rgb8Pixel> {
     window.set_size(slint::PhysicalSize::new(width, height));
     let mut pixels = vec![Rgb8Pixel::default(); (width * height) as usize];
     for pass in 0..4 {
@@ -124,12 +120,20 @@ fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
     let detail = include_str!("../ui/detail.slint");
     let error = detail.find("if root.error-text !=").unwrap();
     let url = detail.find("ComposedRow {").unwrap();
-    assert!(error < url, "detail error must sit directly under the status grid");
+    assert!(
+        error < url,
+        "detail error must sit directly under the status grid"
+    );
 
     let app = include_str!("../ui/app.slint");
-    let error = app.find("if root.detail.error-text != \"\": HorizontalLayout").unwrap();
+    let error = app
+        .find("if root.detail.error-text != \"\": HorizontalLayout")
+        .unwrap();
     let wrap = app[error..error + 1400].find("wrap: word-wrap");
-    assert!(wrap.is_some(), "bottom detail panel error must wrap instead of eliding");
+    assert!(
+        wrap.is_some(),
+        "bottom detail panel error must wrap instead of eliding"
+    );
 }
 
 #[test]
@@ -183,15 +187,26 @@ fn confirm_bar_hides_clear_finished_and_row_remove_is_icon_only() {
         "Clear finished must be absent while the remove confirmation is armed"
     );
     assert_eq!(
-        source.matches("cancel-armed => { root.bulk-remove-armed = false; }").count(),
+        source
+            .matches("cancel-armed => { root.bulk-remove-armed = false; }")
+            .count(),
         2,
         "both normal and wrapped utility clusters must wire Cancel"
     );
     let remove = source.find("remove-b := ActionButton {").unwrap();
     let block = &source[remove..remove + 700];
-    assert!(block.contains("icon: Icons.close;"), "row remove must use the kit close icon");
-    assert!(block.contains("icon-only: true;"), "row remove must use the 28x28 icon-only layout");
-    assert!(!block.contains("label: \"×\";"), "row remove must not paint a duplicate text glyph");
+    assert!(
+        block.contains("icon: Icons.close;"),
+        "row remove must use the kit close icon"
+    );
+    assert!(
+        block.contains("icon-only: true;"),
+        "row remove must use the 28x28 icon-only layout"
+    );
+    assert!(
+        !block.contains("label: \"×\";"),
+        "row remove must not paint a duplicate text glyph"
+    );
 }
 
 #[test]
@@ -201,7 +216,10 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
 
     fn hex_color(text: &str) -> Rgba {
         let raw = text.trim().trim_end_matches(';').trim_start_matches('#');
-        assert!(raw.len() == 6 || raw.len() == 8, "unexpected colour literal {text}");
+        assert!(
+            raw.len() == 6 || raw.len() == 8,
+            "unexpected colour literal {text}"
+        );
         let channel = |at: usize| u8::from_str_radix(&raw[at..at + 2], 16).unwrap();
         (
             channel(0),
@@ -222,7 +240,10 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
 
     fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
         let marker = format!("{name}: dark ? ");
-        let start = source.find(&marker).unwrap_or_else(|| panic!("missing Theme.{name}")) + marker.len();
+        let start = source
+            .find(&marker)
+            .unwrap_or_else(|| panic!("missing Theme.{name}"))
+            + marker.len();
         let rest = &source[start..];
         let (dark_part, light_part) = rest.split_once(':').unwrap();
         (first_colour(dark_part), first_colour(light_part))
@@ -263,13 +284,20 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     fn luminance(rgb: Rgb) -> f64 {
         let channel = |v: u8| {
             let x = v as f64 / 255.0;
-            if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+            if x <= 0.04045 {
+                x / 12.92
+            } else {
+                ((x + 0.055) / 1.055).powf(2.4)
+            }
         };
         0.2126 * channel(rgb.0) + 0.7152 * channel(rgb.1) + 0.0722 * channel(rgb.2)
     }
 
     fn ratio(a: Rgb, b: Rgb) -> f64 {
-        let (hi, lo) = (luminance(a).max(luminance(b)), luminance(a).min(luminance(b)));
+        let (hi, lo) = (
+            luminance(a).max(luminance(b)),
+            luminance(a).min(luminance(b)),
+        );
         (hi + 0.05) / (lo + 0.05)
     }
 
@@ -322,7 +350,10 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
                     ("download/popup row hover", hover),
                     ("download/popup row selected", selected),
                     ("download/popup row selected+hover", selected_hover),
-                    ("bottom detail panel / DetailWindow / integration dialog error", grp),
+                    (
+                        "bottom detail panel / DetailWindow / integration dialog error",
+                        grp,
+                    ),
                     ("detail status pill", hover),
                     ("bulk-remove confirm bar", confirm_bg),
                     ("error toast", toast_bg),
@@ -350,13 +381,24 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
         .map(|row| {
             format!(
                 "{} {} #{:02x}{:02x}{:02x} {} bg={:?} err={:?} ratio={:.3}",
-                row.theme, row.accent_source, row.accent.0, row.accent.1, row.accent.2,
-                row.surface, row.bg, row.err, row.ratio
+                row.theme,
+                row.accent_source,
+                row.accent.0,
+                row.accent.1,
+                row.accent.2,
+                row.surface,
+                row.bg,
+                row.err,
+                row.ratio
             )
         })
         .collect::<Vec<_>>();
     let worst = rows.iter().map(|row| row.ratio).fold(f64::MAX, f64::min);
-    assert!(failures.is_empty(), "error contrast failures (worst {worst:.3}):\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "error contrast failures (worst {worst:.3}):\n{}",
+        failures.join("\n")
+    );
 
     // Negative case: the previous #ff8a80 dark token fails the accent-dependent
     // selected-row surface before this test can pass.
@@ -369,7 +411,10 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
         let selected_hover = over(sidebar.0, selected, None);
         worst_old = worst_old.min(ratio(old_dark, selected_hover));
     }
-    assert!(worst_old < 4.5, "negative control #ff8a80 unexpectedly passes: {worst_old:.3}");
+    assert!(
+        worst_old < 4.5,
+        "negative control #ff8a80 unexpectedly passes: {worst_old:.3}"
+    );
 }
 
 #[test]
@@ -415,7 +460,10 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     ] {
         assert!(detail.contains(needle), "detail.slint missing {needle}");
     }
-    assert!(!detail.contains("ScrollView"), "no scrollbar at default size");
+    assert!(
+        !detail.contains("ScrollView"),
+        "no scrollbar at default size"
+    );
     assert_eq!(
         detail.matches("alignment: space-between;").count(),
         1,
@@ -484,7 +532,10 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
     );
 
     let firefox_url = "https://addons.mozilla.org/en-US/firefox/addon/udm-integration/";
-    assert!(include_str!("state.rs").contains(firefox_url), "missing Firefox Add-ons URL");
+    assert!(
+        include_str!("state.rs").contains(firefox_url),
+        "missing Firefox Add-ons URL"
+    );
     let settings = include_str!("../ui/views/settings.slint");
     let app = include_str!("../ui/app.slint");
     let widgets = include_str!("../ui/widgets.slint");
@@ -492,13 +543,28 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
     assert!(widgets.contains("accessible-label: root.label;"));
 
     for (label, icon, cb) in [
-        ("Chrome Web Store", "chrome-web-store.svg", "open-chrome-store"),
-        ("Microsoft Edge Add-ons", "edge-addons.svg", "open-edge-store"),
-        ("Firefox Add-ons", "firefox-addons.svg", "open-firefox-store"),
+        (
+            "Chrome Web Store",
+            "chrome-web-store.svg",
+            "open-chrome-store",
+        ),
+        (
+            "Microsoft Edge Add-ons",
+            "edge-addons.svg",
+            "open-edge-store",
+        ),
+        (
+            "Firefox Add-ons",
+            "firefox-addons.svg",
+            "open-firefox-store",
+        ),
     ] {
         assert!(settings.contains(label), "settings missing label {label}");
         assert!(settings.contains(icon), "settings missing icon {icon}");
-        assert!(settings.contains(&format!("callback {cb};")), "settings missing {cb}");
+        assert!(
+            settings.contains(&format!("callback {cb};")),
+            "settings missing {cb}"
+        );
         assert!(app.contains(&format!("callback {cb};")), "app missing {cb}");
         assert!(
             app.contains(&format!("{cb} => {{ root.{cb}(); }}")),
@@ -508,8 +574,14 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
 
     let cws_svg = include_str!("../assets/links/chrome-web-store.svg");
     let edge_svg = include_str!("../assets/links/edge-addons.svg");
-    assert!(cws_svg.contains("<svg"), "chrome-web-store.svg must be valid SVG");
-    assert!(edge_svg.contains("<svg"), "edge-addons.svg must be valid SVG");
+    assert!(
+        cws_svg.contains("<svg"),
+        "chrome-web-store.svg must be valid SVG"
+    );
+    assert!(
+        edge_svg.contains("<svg"),
+        "edge-addons.svg must be valid SVG"
+    );
 
     for (name, readme) in [
         ("README.md", include_str!("../../../README.md")),
@@ -586,19 +658,40 @@ fn settings_available_links_count_five() {
         ]
     );
 
-    assert!(state_rs.contains("ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));"));
-    let firefox = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/links/firefox-addons.svg")).unwrap();
-    assert_eq!(firefox.as_slice(), include_bytes!("../assets/glyphs/sources/firefox.svg"));
+    assert!(
+        state_rs.contains("ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));")
+    );
+    let firefox = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/links/firefox-addons.svg"
+    ))
+    .unwrap();
+    assert_eq!(
+        firefox.as_slice(),
+        include_bytes!("../assets/glyphs/sources/firefox.svg")
+    );
 
     // Verify committed official SVG assets (dark + light for GitHub) and callbacks.
     for (icon_path, svg) in [
-        ("chrome-web-store.svg", include_str!("../assets/links/chrome-web-store.svg")),
-        ("edge-addons.svg", include_str!("../assets/links/edge-addons.svg")),
+        (
+            "chrome-web-store.svg",
+            include_str!("../assets/links/chrome-web-store.svg"),
+        ),
+        (
+            "edge-addons.svg",
+            include_str!("../assets/links/edge-addons.svg"),
+        ),
         ("github.svg", include_str!("../assets/links/github.svg")),
-        ("github-dark.svg", include_str!("../assets/links/github-dark.svg")),
+        (
+            "github-dark.svg",
+            include_str!("../assets/links/github-dark.svg"),
+        ),
         ("gitlab.svg", include_str!("../assets/links/gitlab.svg")),
     ] {
-        assert!(settings.contains(icon_path), "settings.slint missing {icon_path}");
+        assert!(
+            settings.contains(icon_path),
+            "settings.slint missing {icon_path}"
+        );
         assert!(svg.contains("<svg"), "{icon_path} must be valid SVG");
     }
     assert!(
@@ -607,28 +700,47 @@ fn settings_available_links_count_five() {
     );
 
     // Verify full callback forwarding from SettingsView -> AppWindow -> state.rs URLs.
-    for cb in ["open-chrome-store", "open-edge-store", "open-firefox-store", "open-github", "open-gitlab"] {
-        assert!(settings.contains(&format!("callback {cb};")), "settings.slint missing {cb}");
-        assert!(app.contains(&format!("callback {cb};")), "app.slint missing {cb}");
+    for cb in [
+        "open-chrome-store",
+        "open-edge-store",
+        "open-firefox-store",
+        "open-github",
+        "open-gitlab",
+    ] {
+        assert!(
+            settings.contains(&format!("callback {cb};")),
+            "settings.slint missing {cb}"
+        );
+        assert!(
+            app.contains(&format!("callback {cb};")),
+            "app.slint missing {cb}"
+        );
         assert!(
             app.contains(&format!("{cb} => {{ root.{cb}(); }}")),
             "app.slint missing SettingsView forwarding for {cb}"
         );
     }
     assert!(
-        state_rs.contains("https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm"),
+        state_rs
+            .contains("https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm"),
         "state.rs missing Chrome Web Store URL"
     );
     assert!(
-        state_rs.contains("https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh"),
+        state_rs.contains(
+            "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh"
+        ),
         "state.rs missing Edge Add-ons URL"
     );
     assert!(
-        state_rs.contains("ui.on_open_github(move || shell_open_url(\"https://github.com/iamcino/udm\"));"),
+        state_rs.contains(
+            "ui.on_open_github(move || shell_open_url(\"https://github.com/iamcino/udm\"));"
+        ),
         "state.rs missing GitHub repo URL"
     );
     assert!(
-        state_rs.contains("ui.on_open_gitlab(move || shell_open_url(\"https://gitlab.com/cino-group/udm\"));"),
+        state_rs.contains(
+            "ui.on_open_gitlab(move || shell_open_url(\"https://gitlab.com/cino-group/udm\"));"
+        ),
         "state.rs missing GitLab repo URL"
     );
 
