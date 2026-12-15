@@ -69,6 +69,122 @@ fn quickadd_sibling_dialog_is_fixed_size_no_maximize() {
     assert_fixed_geometry("quickadd", include_str!("../ui/quickadd.slint"));
 }
 
+fn source_block<'a>(source: &'a str, needle: &str, open: &str, span: usize) -> &'a str {
+    let at = source
+        .find(needle)
+        .unwrap_or_else(|| panic!("missing {needle}"));
+    let start = source[..at + open.len()]
+        .rfind(open)
+        .unwrap_or_else(|| panic!("missing {open} before {needle}"));
+    &source[start..(at + span).min(source.len())]
+}
+
+#[test]
+fn drop_target_dialog_is_fixed_size_no_maximize() {
+    let drop = include_str!("../ui/droptarget.slint");
+    assert_fixed_geometry("droptarget", drop);
+
+    let frame_at = drop
+        .find("in-out property <WindowFrame> frame:")
+        .expect("drop target WindowFrame property");
+    let frame_block = &drop[frame_at..frame_at + 220];
+    assert!(
+        frame_block.contains("resizable: false"),
+        "drop target frame must start non-resizable: {frame_block}"
+    );
+    assert!(
+        frame_block.contains("maximize: false"),
+        "drop target frame must start without maximize: {frame_block}"
+    );
+
+    let chrome_at = drop
+        .find("ChromeOverlay {")
+        .expect("drop target ChromeOverlay");
+    let chrome_block = &drop[chrome_at..(chrome_at + 400).min(drop.len())];
+    assert!(
+        chrome_block.contains("show-maximize: false;"),
+        "drop target caption must not paint the maximize button: {chrome_block}"
+    );
+    assert!(
+        !drop.contains("FramelessSurface"),
+        "drop target must use the caption dialog surface, not the popup FramelessSurface"
+    );
+}
+
+#[test]
+fn drop_target_content_label_placeholder_and_actions() {
+    let drop = include_str!("../ui/droptarget.slint");
+    let label_at = drop
+        .find("label: I18n.tr(\"URLs\");")
+        .expect("visible URLs section label");
+    let label_block = source_block(drop, "label: I18n.tr(\"URLs\");", "SectionTitle {", 180);
+    assert!(
+        label_block.contains("SectionTitle {"),
+        "URLs must be a visible SectionTitle label: {label_block}"
+    );
+    let field_at = drop.find("field := TextEdit").expect("URL text area");
+    assert!(
+        label_at < field_at,
+        "the URLs label must appear before the text area"
+    );
+
+    let field_block = source_block(drop, "field := TextEdit", "field := TextEdit", 700);
+    assert!(
+        field_block.contains("placeholder-text:"),
+        "the URL text area must carry placeholder text: {field_block}"
+    );
+    assert!(
+        field_block.contains("accessible-label:"),
+        "the URL text area must carry an accessible label: {field_block}"
+    );
+
+    let description = source_block(
+        drop,
+        "Paste URL text here. One URL opens the review draft;",
+        "Text {",
+        500,
+    );
+    assert!(
+        description.contains("color: Theme.label2;"),
+        "description must use readable Theme.label2: {description}"
+    );
+    assert!(
+        !description.contains("UdmState.text-faint"),
+        "description must not use the washed text-faint token: {description}"
+    );
+    assert!(
+        px(description, "font-size") >= 12.0,
+        "description must be at least 12px"
+    );
+
+    let paste = source_block(drop, "label: I18n.tr(\"Paste\");", "ActionButton {", 300);
+    assert!(
+        paste.contains("secondary: true;"),
+        "Paste must be a secondary action: {paste}"
+    );
+
+    let cancel = source_block(drop, "label: I18n.tr(\"Cancel\");", "ActionButton {", 350);
+    assert!(
+        cancel.contains("root.dismiss()"),
+        "Cancel must close the drop target: {cancel}"
+    );
+
+    let review = source_block(
+        drop,
+        "label: I18n.tr(\"Review URLs\");",
+        "ActionButton {",
+        400,
+    );
+    assert!(
+        review.contains("primary: true;"),
+        "Review URLs must be the primary action: {review}"
+    );
+    assert!(
+        review.contains("is-enabled: root.review-enabled;"),
+        "Review URLs must bind the review-enabled gate: {review}"
+    );
+}
+
 #[test]
 fn download_detail_dialog_is_fixed_size_no_maximize() {
     // Owner report 2026-12-15 23:07 +07: the download detail dialog
@@ -153,6 +269,7 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
     for (name, source) in [
         ("integration_dialog", include_str!("integration_dialog.rs")),
         ("quick_add", include_str!("quick_add.rs")),
+        ("drop_target", include_str!("drop_target.rs")),
         // Both DetailWindow creators (browser association + manual):
         // the detail dialog has no resize/maximize at any entry point.
         ("detail_window", include_str!("detail_window.rs")),
@@ -167,6 +284,10 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
             "{name} must not keep the resizable chrome ops"
         );
     }
+    assert!(
+        !include_str!("drop_target.rs").contains("apply_surface_chrome"),
+        "drop target must bind fixed dialog chrome, not popup surface chrome"
+    );
     // Resizable sibling keeps the resizable spec.
     for (name, source) in [("batch", include_str!("batch.rs"))] {
         assert!(

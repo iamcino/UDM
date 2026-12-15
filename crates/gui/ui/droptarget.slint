@@ -1,6 +1,6 @@
 // A4 floating drop target. A small always-on-top window opened ONLY by the
-// explicit Settings button (or its close/Escape). It accepts URL text —
-// pasted or dropped as text — and routes it to the same reviewed intake as
+// explicit Settings button (or its close/Escape). It accepts URL text -
+// pasted or dropped as text - and routes it to the same reviewed intake as
 // everything else: one URL opens the quick-add draft, a list opens the batch
 // preview. File or executable content is classified and rejected, never run
 // and never turned into a task. Nothing here touches the network (GA4).
@@ -9,12 +9,11 @@
 // not-verified at the headless seat; the text intake path (paste + classify)
 // is what ships and is tested.
 
-import { Theme, Lang, Icons } from "@cino-ui";
-import { FramelessSurface } from "frameless.slint";
+import { Theme, Lang, Icons, WindowFrame, FocusRing } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton } from "widgets.slint";
-import { TextEdit } from "std-widgets.slint";
+import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
+import { Palette, TextEdit } from "std-widgets.slint";
 
 export component DropTargetWindow inherits Window {
     out property <string> title-text: I18n.tr("Drop Target");
@@ -22,56 +21,58 @@ export component DropTargetWindow inherits Window {
     icon: @image-url("../assets/icon.png");
     no-frame: true;
     always-on-top: true;
-    width: 420px;
-    height: 300px;
-    // Unit 3: transparent root per the Unit 0 spike rule; the
-    // FramelessSurface below paints the fill.
-    background: transparent;
+    background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
+    // Fixed size, same form-dialog class as QuickAddWindow: min = max =
+    // preferred, and the native frame drops maximize/resize.
+    preferred-width: 560px;
+    preferred-height: 400px;
+    min-width: 560px;
+    min-height: 400px;
+    max-width: 560px;
+    max-height: 400px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> accent-index: 0;
+    in-out property <bool> repaint-pulse: false;
+    in-out property <bool> window-maximized: false;
+    // W4 kit frame state, written by bind_frame's changed callback.
+    in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
 
     in-out property <string> drop-text;
     in property <string> status-text;
     in property <bool> status-error: false;
+    in property <bool> review-enabled: false;
 
     callback paste-requested;
     callback review-requested;
     callback dismiss;
-    callback drag;
+    callback text-edited;
+    callback chrome-minimize;
+    callback chrome-toggle-maximize;
+    callback chrome-drag;
+    callback chrome-resize(int);
 
     public function apply-appearance() {
         Theme.dark = root.theme-index == 0;
         Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
+        Palette.color-scheme = root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
     }
 
     public function grab-focus() {
-        fs.focus();
+        field.focus();
     }
 
-    FramelessSurface {
-        shadow: false;
-        radius: 8px;
-        surface: Theme.window-bg;
-    }
+    changed drop-text => { root.text-edited(); }
+
     Rectangle {
         width: 100%;
-        height: 100%;
-        border-radius: 8px;
-        border-width: 1px;
-        border-color: Theme.separator;
-        background: transparent;
-    }
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: 8px;
-        background: transparent;
-        clip: true;
+        y: 32px;
+        height: root.height - 32px;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
 
         fs := FocusScope {
             width: 100%;
@@ -84,83 +85,113 @@ export component DropTargetWindow inherits Window {
                 return reject;
             }
 
-            TouchArea {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
                 width: 100%;
                 height: 100%;
-                pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                        root.drag();
+
+                VerticalLayout {
+                    padding-bottom: 8px;
+                    Text {
+                        text: I18n.tr("Paste URL text here. One URL opens the review draft; a list opens the batch preview. Files and programs are never accepted or run, and nothing downloads until you press Start.");
+                        color: Theme.label2;
+                        font-size: 12px;
+                        wrap: word-wrap;
                     }
                 }
-            }
-
-            VerticalLayout {
-                padding: 12px;
-                spacing: 8px;
 
                 HorizontalLayout {
                     spacing: 8px;
-                    Text {
+                    height: UdmState.control-height;
+                    SectionTitle {
+                        label: I18n.tr("URLs");
                         horizontal-stretch: 1;
-                        text: I18n.tr("Drop Target");
-                        color: Theme.label;
-                        font-size: 13px;
-                        font-weight: 600;
                         vertical-alignment: center;
-                        overflow: elide;
                     }
                     ActionButton {
-                        label: I18n.tr("Close");
-                        description: I18n.tr("Close");
-                        icon: Icons.close;
-                        icon-only: true;
-                        clicked => { root.dismiss(); }
+                        label: I18n.tr("Paste");
+                        secondary: true;
+                        height: UdmState.control-height;
+                        clicked => { root.paste-requested(); }
+                    }
+                }
+
+                Rectangle {
+                    height: 120px;
+                    background: UdmState.input-bg;
+                    border-radius: Theme.r-control;
+                    border-width: field.has-focus ? 2px : 1px;
+                    border-color: field.has-focus ? Theme.accent : Theme.separator;
+                    field := TextEdit {
+                        x: 2px;
+                        y: 2px;
+                        width: parent.width - 4px;
+                        height: parent.height - 4px;
+                        text <=> root.drop-text;
+                        placeholder-text: I18n.tr("Paste or type URL text, one URL per line");
+                        accessible-label: I18n.tr("URLs");
+                        wrap: word-wrap;
+                        font-size: 13px;
+                    }
+                    FocusRing {
+                        focused: field.has-focus;
+                        x: -4px;
+                        y: -4px;
+                        width: parent.width + 8px;
+                        height: parent.height + 8px;
                     }
                 }
 
                 Text {
-                    text: I18n.tr("Paste URL text here. One URL opens the review draft; a list opens the batch preview. Files and programs are never accepted or run, and nothing downloads until you press Start.");
-                    color: UdmState.text-faint;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-
-                Rectangle {
-                    vertical-stretch: 1;
-                    min-height: 80px;
-                    background: UdmState.input-bg;
-                    border-radius: Theme.r-control;
-                    border-width: 1px;
-                    border-color: Theme.separator;
-                    clip: true;
-                    TextEdit {
-                        width: 100%;
-                        height: 100%;
-                        text <=> root.drop-text;
-                    }
-                }
-
-                if root.status-text != "": Text {
                     text: root.status-text;
                     color: root.status-error ? UdmState.err : Theme.label2;
-                    font-size: 11px;
+                    font-size: 12px;
                     wrap: word-wrap;
+                    min-height: 30px;
                 }
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    ActionButton {
-                        label: I18n.tr("Paste");
-                        clicked => { root.paste-requested(); }
-                    }
-                    HorizontalLayout { horizontal-stretch: 1; }
-                    ActionButton {
-                        label: I18n.tr("Review URLs");
-                        primary: true;
-                        clicked => { root.review-requested(); }
+                // Cancel left, spacer, Review primary right: the 61px band
+                // matches the sibling form dialogs.
+                Rectangle {
+                    height: 61px;
+                    HorizontalLayout {
+                        y: (parent.height - UdmState.control-height) / 2;
+                        width: parent.width;
+                        height: UdmState.control-height;
+                        spacing: 8px;
+                        ActionButton {
+                            label: I18n.tr("Cancel");
+                            icon: Icons.close;
+                            horizontal-stretch: 0;
+                            height: UdmState.control-height;
+                            clicked => { root.dismiss(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        ActionButton {
+                            label: I18n.tr("Review URLs");
+                            primary: true;
+                            horizontal-stretch: 0;
+                            is-enabled: root.review-enabled;
+                            height: UdmState.control-height;
+                            clicked => { root.review-requested(); }
+                        }
                     }
                 }
             }
         }
+    }
+
+    ChromeOverlay {
+        frame: root.frame;
+        show-maximize: false;
+        title: root.title-text;
+        icon: @image-url("../assets/icon.png");
+        maximized: root.window-maximized;
+        close => { root.dismiss(); }
+        minimize => { root.chrome-minimize(); }
+        toggle-maximize => { root.chrome-toggle-maximize(); }
+        drag => { root.chrome-drag(); }
+        resize(edge) => { root.chrome-resize(edge); }
     }
 }

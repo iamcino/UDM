@@ -10,7 +10,7 @@
 //! paints; its hover/pressed/maximized/active state arrives through
 //! the generated `WindowFrame` property this module writes.
 //!
-//! Non-caption surfaces (tray popup, drop target) take
+//! Non-caption surfaces (tray popup) take
 //! `apply_chrome_when_ready`: the same region/backdrop/border
 //! treatment without caption semantics or a style change.
 //!
@@ -74,7 +74,14 @@ impl FrameSpec {
 
 /// The generated Slint `WindowFrame` value for a spec before/without a
 /// native binding (non-Windows, or the first paint on Windows).
-fn frame_value(spec: &FrameSpec, native: bool, active: bool, maximized: bool, hover: i32, pressed: i32) -> crate::WindowFrame {
+fn frame_value(
+    spec: &FrameSpec,
+    native: bool,
+    active: bool,
+    maximized: bool,
+    hover: i32,
+    pressed: i32,
+) -> crate::WindowFrame {
     crate::WindowFrame {
         native,
         active,
@@ -135,8 +142,8 @@ where
     }
 }
 
-/// Region/backdrop/border chrome for a non-caption surface (popup,
-/// drop target). Call after `show()`; the kit retries until the HWND
+/// Region/backdrop/border chrome for a non-caption surface (popup).
+/// Call after `show()`; the kit retries until the HWND
 /// exists. No DWM shadow: backdrop none, border color none, blur off,
 /// corners cut by the kit region.
 pub fn apply_surface_chrome<C>(ui: &C)
