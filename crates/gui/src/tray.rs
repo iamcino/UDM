@@ -92,16 +92,12 @@ pub fn popup_position(
     (x.clamp(l, (r - w).max(l)), y.clamp(t, (b - h).max(t)))
 }
 
-/// Popup content height in logical pixels (U2): the fixed part is
-/// derived from the popup.slint layout - vertical padding 16+16,
-/// header 32 (TrayButton height), action row 32, and 12px spacing on
-/// both sides of the rows block = 120px, less the 8px trailing row
-/// spacing the 90px pitch (82 row + 8 spacing) over-counts. The
-/// more-line adds its 12px spacing + 20px text height when present.
-/// The caller caps the result at the work area; on short areas the
-/// rows scroll while the header and action row stay fixed.
+/// Logical height before the work-area cap. Padding (2 x 16), header
+/// and actions (34 each), and two 12px gaps total 124. Each 82px row
+/// has an 8px gap except the last. Empty state occupies one row.
+/// The optional more line reserves 20px plus another section gap.
 pub fn popup_height(row_count: usize, has_more: bool) -> f32 {
-    162.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
+    116.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
 }
 
 pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
@@ -957,14 +953,36 @@ mod tests {
     }
 
     #[test]
-    fn popup_height_shows_three_rows_at_800px() {
-        // P-AC3: header + 3 full rows + action row fit an 800px area
-        // with room to spare; the empty state still reserves one row.
-        assert_eq!(popup_height(3, false), 432.0);
-        assert!(popup_height(3, false) < 800.0);
-        assert_eq!(popup_height(1, false), 252.0);
-        assert_eq!(popup_height(0, false), 252.0);
-        assert_eq!(popup_height(3, true), 464.0);
+    fn popup_height_matches_surface_layout() {
+        let padding = 2 * 16;
+        let header = 34;
+        let actions = 34;
+        let section_gap = 12;
+        let row = 82;
+        let row_gap = 8;
+        let more_line = section_gap + 20;
+        let chrome = padding + header + actions + 2 * section_gap;
+
+        for count in [0usize, 1, 3] {
+            let slots = count.max(1);
+            for more in [false, true] {
+                let expected = chrome + slots * row + (slots - 1) * row_gap
+                    + if more { more_line } else { 0 };
+                let height = popup_height(count, more);
+                assert_eq!(height, expected as f32, "rows={count}, more={more}");
+                for scale in [1.0, 1.25, 1.5] {
+                    let pixels = physical_size((460.0, height), scale).1;
+                    assert_eq!(pixels, (expected as f32 * scale).round() as i32);
+                }
+            }
+        }
+
+        // Pin the Slint binding to the same independently counted blocks.
+        let binding = format!(
+            r#"height: min(root.available-height, {}px + max(1, root.rows.length) * {}px + (root.more-text != "" ? {}px : 0px));"#,
+            chrome - row_gap, row + row_gap, more_line
+        );
+        assert!(include_str!("../ui/popup.slint").contains(&binding));
     }
 
     #[test]
