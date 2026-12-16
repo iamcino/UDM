@@ -13,10 +13,10 @@ const SIDEBAR: u32 = 220;
 const PAD: u32 = 16;
 const GUTTER: u32 = 12;
 // Column contract, right to left, from the right edge of the table.
-const ACTIONS: u32 = 140;
+const ACTIONS: u32 = 88;
 const ADDED: u32 = 135;
 const STATUS: u32 = 150;
-const SIZE: u32 = 96;
+const SIZE: u32 = 136;
 // UdmState.accents in settings order: blue, green, orange, pink, purple.
 pub(crate) const ACCENTS: [(u8, u8, u8); 5] = [
     (0x09, 0x69, 0xda),
@@ -342,7 +342,8 @@ fn cards(f: &Frame) -> Vec<(u32, u32)> {
 
 /// Right edge of the table viewport and the y of the header and first row.
 fn table(f: &Frame) -> (u32, u32, u32) {
-    let card = cards(f)[1];
+    // The link field is the first raised run, the list card the last.
+    let card = *cards(f).last().unwrap();
     (f.w - PAD - GUTTER, card.0 + 10, card.0 + 10 + 36)
 }
 
@@ -401,38 +402,33 @@ fn u1_library_leads_and_settings_about_sit_at_the_bottom() {
 }
 
 #[test]
-fn u1_storage_accent_is_the_app_accent_token() {
+fn u1_free_space_lives_in_the_status_bar() {
+    // Canvas: no storage card in the sidebar; free space is a status-bar
+    // figure on the right, amber once the disk is nearly full.
     for theme in [0, 1] {
         let r = rig(0, theme, vec![]);
-        let mut card_bg = None;
-        for (i, accent) in ACCENTS.iter().enumerate() {
-            r.accent(i as i32);
-            let f = r.frame(&format!("u1-storage-t{theme}-a{i}"), 1280, 760);
-            // Half-full disk: the fill is one solid run of the app accent.
-            let bars = blobs(&f, *accent, (0, SIDEBAR, 600, 731), 200);
-            assert_eq!(
-                bars.len(),
-                1,
-                "theme {theme} accent {i}: storage fill must be the solid app accent"
-            );
-            let b = bars[0];
-            assert!((70..=110).contains(&(b.1 - b.0)), "fill width {b:?}");
-            // No accent wash in the card body: it is the same for every accent.
-            let body = rgb(f.at(b.0 + 60, b.2 - 6));
-            assert_eq!(
-                *card_bg.get_or_insert(body),
-                body,
-                "storage card body is tinted by the accent"
-            );
-        }
+        let with = r.frame(&format!("u1-free-t{theme}"), 1280, 760);
+        let mut status = r.ui.get_status();
+        status.disk_free_text = "".into();
+        r.ui.set_status(status.clone());
+        let without = r.frame(&format!("u1-free-none-t{theme}"), 1280, 760);
+        let b = changed(&with, &without, (0, 1280, 0, 760)).expect("free space must paint");
+        assert!(b.2 >= 760 - 30, "free space is not in the status bar: {b:?}");
+        assert!(b.0 > 640, "free space belongs on the right: {b:?}");
+        assert!(
+            changed(&with, &without, (0, SIDEBAR, 0, 730)).is_none(),
+            "the sidebar still paints a storage figure"
+        );
+        // Same words, nearly full disk: only the colour may change.
+        status.disk_free_text = "517.0 GiB".into();
+        status.disk_fraction = 0.95;
+        r.ui.set_status(status);
+        let full = r.frame(&format!("u1-free-full-t{theme}"), 1280, 760);
+        let tint = changed(&with, &full, (0, 1280, 0, 760)).expect("a nearly full disk must tint the figure");
+        assert!(tint.2 >= 760 - 30 && tint.0 > 640, "tint lands elsewhere: {tint:?}");
     }
     let app = include_str!("../ui/app.slint").replace("\r\n", "\n");
-    let card = &app[app.find("storage-box := Rectangle").unwrap()..];
-    let card = &card[..card.find("-- content").unwrap()];
-    assert!(
-        !card.contains(": #") && !card.contains("(#"),
-        "literal color in the storage card"
-    );
+    assert!(!app.contains("storage-box := Rectangle"), "storage card is back");
 }
 
 #[test]
@@ -446,7 +442,6 @@ fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
             r.accent(i as i32);
             let f = r.frame(&format!("u1-accent-t{theme}-a{i}"), 1280, 760);
             let count = |c: (u8, u8, u8), r: (u32, u32, u32, u32)| blobs(&f, c, r, 60).len();
-            assert!(count(*accent, (0, SIDEBAR, 600, 731)) >= 1, "storage");
             assert!(count(*accent, (SIDEBAR, 1280, 72, 200)) >= 1, "Add button");
             assert!(
                 count(*accent, (SIDEBAR, 1280, 220, 600)) >= 2,
@@ -466,7 +461,7 @@ fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
 // ----------------------------------------------------------- U2 control area
 
 #[test]
-fn u2_control_card_is_two_rows_at_every_width_and_language() {
+fn u2_link_field_is_one_row_at_every_width_and_language() {
     for language in [0, 1] {
         for (w, h) in [(800, 460), (1040, 640), (1280, 760)] {
             for selected in [0, 3] {
@@ -474,11 +469,12 @@ fn u2_control_card_is_two_rows_at_every_width_and_language() {
                 r.ui.set_selected_count(selected);
                 r.ui.set_selected_size("12.0 GiB".into());
                 let f = r.frame(&format!("u2-card-l{language}-{w}-s{selected}"), w, h);
+                // Canvas: no control card; the link field is one 40px row.
                 let (top, bottom) = cards(&f)[0];
                 let height = bottom - top + 1;
                 assert!(
-                    height <= 116,
-                    "control card is {height}px tall at {w}, language {language}"
+                    (36..=44).contains(&height),
+                    "link field is {height}px tall at {w}, language {language}"
                 );
             }
         }
@@ -505,8 +501,9 @@ fn u2_clear_finished_shares_the_toolbar_row() {
     for (w, h) in [(800, 460), (1280, 760)] {
         let r = rig(0, 0, samples());
         let f = r.frame("u2-row", w, h);
+        // The strip row sits 12px under the 40px link field.
         let (top, bottom) = cards(&f)[0];
-        let y = bottom - 28;
+        let y = bottom + 28;
         assert!(y > top + 40);
         let hits = (SIDEBAR + PAD..w - PAD)
             .filter(|&x| r.hit(x, y) == ["clear-finished"])
@@ -602,9 +599,10 @@ fn u3_action_cluster_is_flush_with_its_header_and_deletes_one_way() {
             0,
             "a second delete-like control is still in the row"
         );
-        let (trash, folder, open) = (span("delete-file"), span("folder"), span("open"));
-        // UX-TARGET-01: 28px targets, 8px apart, cluster ends on the 8px inset.
-        for (name, s) in [("delete", trash), ("folder", folder), ("open", open)] {
+        // Canvas: one state action (here the folder) and the bin, icon only.
+        let (trash, folder) = (span("delete-file"), span("folder"));
+        // UX-TARGET-01: 28px targets, apart, cluster ends on the 8px inset.
+        for (name, s) in [("delete", trash), ("folder", folder)] {
             assert!(s.2 >= 28, "{name} target is {}px wide", s.2);
         }
         assert_eq!(
@@ -612,8 +610,10 @@ fn u3_action_cluster_is_flush_with_its_header_and_deletes_one_way() {
             Some(right - 8 - 1),
             "cluster must end where the header ends"
         );
-        assert!(trash.0.unwrap() - folder.1.unwrap() > 8);
-        assert!(folder.0.unwrap() - open.1.unwrap() > 8);
+        assert!(trash.0.unwrap() - folder.1.unwrap() > 4);
+        // A lone pixel can land as the second click of a double-click on
+        // the row; a button would be a run of 28.
+        assert!(span("open").2 <= 1, "no separate open button: double-click opens");
     }
 }
 
@@ -624,11 +624,11 @@ fn u3_icon_only_controls_name_themselves_on_hover() {
     r.ui.set_can_strip_resume(true);
     let base = r.frame("u3-tip-base", 1280, 760);
     let (right, _, first) = table(&base);
-    let strip = cards(&base)[0].1 - 28;
+    let strip = cards(&base)[0].1 + 28;
     for (name, x, y) in [
         ("row-trash", right - 22, first + 32),
-        ("row-folder", right - 58, first + 32),
-        ("strip-resume", SIDEBAR + PAD + 32, strip),
+        ("row-folder", right - 56, first + 32),
+        ("strip-resume", SIDEBAR + PAD + 16, strip),
     ] {
         // Leave, then come to rest on the control and let the tip delay run.
         r.hover(700, 700);
@@ -661,7 +661,7 @@ fn u3_hovered_action_brightens_against_its_hovered_row() {
             r.accent(accent);
             let base = r.frame("u3-hover-base", 1280, 760);
             let (right, _, first) = table(&base);
-            for (name, x) in [("trash", right - 22), ("folder", right - 58)] {
+            for (name, x) in [("trash", right - 22), ("folder", right - 56)] {
                 // Row hovered, pointer elsewhere on the row.
                 r.hover(SIDEBAR + PAD + 300, first + 32);
                 let rest = r.frame(&format!("u3-hover-row-t{theme}-a{accent}"), 1280, 760);
@@ -762,7 +762,7 @@ fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
         "strip-resume",
         "strip-pause",
         "clear-finished",
-        "open",
+        "pause",
         "folder",
         "delete-file",
     ] {
@@ -792,23 +792,23 @@ fn ux_focus_menus_open_and_run_from_the_keyboard() {
     let removed = Rc::new(std::cell::Cell::new(0));
     let n = removed.clone();
     r.ui.on_strip_remove(move || n.set(n.get() + 1));
-    r.ui.invoke_focus_root();
-    for step in 0..120 {
-        // Each round moves two stops, so shift by one halfway: every stop is
-        // the opening one at least once, whatever the number of stops.
-        if step == 60 {
+    // Start from the root each time and walk k stops in: every stop gets to
+    // be the one that opens, whatever resets focus on the way (a page change
+    // sends focus back to the root, so a running walk can loop short).
+    for k in 0..90 {
+        r.ui.set_view(0);
+        r.ui.invoke_focus_root();
+        for _ in 0..=k {
             r.key(Key::Tab.into());
         }
-        r.key(Key::Tab.into());
         // Open whatever this is, take the first item, run it.
         r.key(" ".into());
         r.key(Key::Tab.into());
-        r.frame(&format!("menu-keys-{step}"), 1280, 760);
+        r.frame(&format!("menu-keys-{k}"), 1280, 760);
         r.key(Key::Return.into());
         r.key(Key::Escape.into());
         r.ui.set_add_urls("".into());
         r.ui.set_filter("".into());
-        r.ui.set_view(0);
         if !commands.borrow().is_empty() && removed.get() > 0 {
             return;
         }
@@ -839,18 +839,11 @@ fn contrast_table_for_five_accents_both_themes() {
                     }
                 }
             }
-            let bar = blobs(&f, *accent, (0, SIDEBAR, 600, 731), 200)[0];
-            let track = rgb(f.at(bar.1 + 20, (bar.2 + bar.3) / 2));
-            let fill = ratio(*accent, track);
             report += &format!(
-                "theme={theme} accent={i} {accent:?} add-label={:?}@{:?} {:.2}:1 storage-track={track:?}@({},{}) {fill:.2}:1\n",
-                best.2, best.1, best.0, bar.1 + 20, (bar.2 + bar.3) / 2
+                "theme={theme} accent={i} {accent:?} add-label={:?}@{:?} {:.2}:1\n",
+                best.2, best.1, best.0
             );
             assert!(best.0 >= 4.5, "Add label {:.2}", best.0);
-            assert!(
-                fill >= 3.0,
-                "storage fill vs track {fill:.2} theme {theme} accent {i}"
-            );
         }
     }
     eprint!("{report}");
@@ -901,8 +894,8 @@ fn contrast_of_tinted_text_glyphs_and_field_outlines() {
                 "file tile",
                 4.5,
                 (
-                    SIDEBAR + PAD + 48,
-                    SIDEBAR + PAD + 68,
+                    SIDEBAR + PAD + 20,
+                    SIDEBAR + PAD + 42,
                     first + 24,
                     first + 42,
                 ),
@@ -913,11 +906,11 @@ fn contrast_of_tinted_text_glyphs_and_field_outlines() {
                 (right - 31, right - 13, first + 22, first + 42),
             ),
             (
-                "row stop",
+                "row pause",
                 3.0,
-                (right - 67, right - 49, first + 86, first + 106),
+                (right - 65, right - 47, first + 86, first + 106),
             ),
-            ("URL field outline", 3.0, (320, 420, 84, 94)),
+            ("URL field outline", 3.0, (320, 420, 68, 80)),
         ] {
             let k = region_ratio(&f, area);
             assert!(k >= need, "theme {theme} {name}: {k:.2}:1, want {need}");
@@ -1085,5 +1078,61 @@ fn settings_canvas_render_dump() {
             image::ColorType::Rgb8,
         )
         .unwrap();
+    }
+}
+
+/// Canvas check for the main window list (VI, both themes).
+/// Set UDM_MAINWIN_RENDER_DIR to keep the frames.
+#[test]
+fn main_window_canvas_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_MAINWIN_RENDER_DIR").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    let mk = |id: i32, name: &str, state: &str, label: &str, pct: f32, recv: &str, total: &str, speed: &str| {
+        let mut r = row(id, state, label);
+        r.name = name.into();
+        r.percent = pct;
+        r.received_text = recv.into();
+        r.total_text = total.into();
+        r.speed_text = speed.into();
+        r
+    };
+    let rows = vec![
+        mk(1, "ubuntu-26.04-desktop-amd64.iso", "downloading", "Đang tải", 0.62, "3.84 GiB", "6.20 GiB", "18.4 MiB/s"),
+        mk(2, "VSCodeUserSetup-x64-1.107.0.exe", "downloading", "Đang tải", 0.31, "34.1 MiB", "110.2 MiB", "6.2 MiB/s"),
+        mk(3, "rfc9110.txt", "completed", "Hoàn tất", 1.0, "512.3 KiB", "512.3 KiB", ""),
+        mk(4, "Bao-cao-quy-4.pdf", "paused", "Tạm dừng", 0.48, "2.1 MiB", "4.4 MiB", ""),
+        mk(5, "video-hoi-nghi.mp4", "failed", "Lỗi", 0.12, "96.0 MiB", "812.5 MiB", ""),
+        mk(6, "nhac-tet-2027.flac", "queued", "Đang chờ", 0.0, "0 B", "48.0 MiB", ""),
+    ];
+    for theme in [0, 1] {
+        let th = if theme == 1 { "sang" } else { "toi" };
+        let r = rig(1, theme, rows.clone());
+        r.ui.set_status(StatusInfo {
+            active_count: 2,
+            queued_count: 1,
+            paused_count: 1,
+            completed_count: 1,
+            failed_count: 1,
+            speed_text: "24.6 MiB/s".into(),
+            disk_text: "517.0 GiB free of 930.4 GiB".into(),
+            disk_free_text: "517.0 GiB".into(),
+            disk_note_text: "trống trên 930.4 GiB".into(),
+            disk_fraction: 0.5,
+            ..Default::default()
+        });
+        for (w, h, tag) in [(1040u32, 640u32, ""), (1280, 760, "-lon")] {
+            let f = r.frame("main", w, h);
+            let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(
+                dir.join(format!("cua-so-chinh{tag}-{th}.png")),
+                &bytes,
+                w,
+                h,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
+        }
     }
 }

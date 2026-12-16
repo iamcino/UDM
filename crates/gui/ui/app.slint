@@ -169,29 +169,8 @@ component SidebarSectionToggle inherits FocusScope {
         border-color: UdmState.accent-ring;
         HorizontalLayout {
             padding-left: 12px;
-            padding-right: 12px;
+            padding-right: 10px;
             spacing: 6px;
-            alignment: start;
-            VerticalLayout {
-                width: 16px;
-                alignment: center;
-                Icon {
-                    icon: root.collapsed ? Glyphs.chevron-right : Glyphs.chevron-down;
-                    color: Theme.label2;
-                    width: 16px;
-                    height: 16px;
-                }
-            }
-            VerticalLayout {
-                width: 16px;
-                alignment: center;
-                Icon {
-                    icon: root.mark;
-                    color: Theme.label2;
-                    width: 16px;
-                    height: 16px;
-                }
-            }
             Text {
                 horizontal-stretch: 1;
                 text: root.label;
@@ -200,6 +179,19 @@ component SidebarSectionToggle inherits FocusScope {
                 font-weight: 600;
                 vertical-alignment: center;
                 overflow: elide;
+            }
+            // Canvas: a plain section label. The chevron shows on hover,
+            // or while the section is folded, so the fold stays findable.
+            VerticalLayout {
+                width: 14px;
+                alignment: center;
+                Icon {
+                    icon: root.collapsed ? Glyphs.chevron-right : Glyphs.chevron-down;
+                    color: Theme.label2;
+                    width: 14px;
+                    height: 14px;
+                    opacity: root.collapsed || touch.has-hover || root.has-focus ? 1 : 0;
+                }
             }
         }
         touch := TouchArea {
@@ -268,7 +260,8 @@ export component AppWindow inherits Window {
     // Fixed sidebar bands below the scrolling nav: divider plus two items,
     // then the storage card.
     property <length> system-height: 82px;
-    property <length> storage-height: 100px;
+    // Free space moved to the status bar (canvas), so no storage band.
+    property <length> storage-height: 0px;
 
     // 0 = downloads, 1 = add, 2 = settings, 3 = about
     in-out property <int> view: 0;
@@ -779,13 +772,6 @@ export component AppWindow inherits Window {
                                     active: root.view == 0 && root.library == 3;
                                     clicked => { root.view = 0; root.library = 3; }
                                 }
-                                NavItem {
-                                    icon: Glyphs.active;
-                                    label: I18n.tr("Active downloads…");
-                                    badge: "";
-                                    active: false;
-                                    clicked => { root.show-popup(); }
-                                }
                             }
 
                             SidebarSectionToggle {
@@ -854,56 +840,6 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Storage card: neutral surface, one accent. The fill is the
-                // app accent token itself, the same one the Add button uses. A
-                // nearly full disk is flagged on the number, so the bar never
-                // leaves the accent.
-                storage-box := Rectangle {
-                        x: 12px;
-                        y: parent.height - root.storage-height - 12px;
-                        width: parent.width - 24px;
-                        height: root.storage-height;
-                        clip: true;
-                        background: Theme.group;
-                        border-radius: UdmState.radius-card;
-                        border-width: 1px;
-                        border-color: Theme.separator;
-                        accessible-role: groupbox;
-                        accessible-label: I18n.tr("Storage") + ", " + root.status.disk-text;
-                        VerticalLayout {
-                            padding: 12px;
-                            spacing: 4px;
-                            alignment: space-between;
-                            Text {
-                                text: I18n.tr("Storage");
-                                color: Theme.label2;
-                                font-size: 12px;
-                                font-weight: 600;
-                            }
-                            Text {
-                                text: root.status.disk-free-text != "" ? root.status.disk-free-text
-                                    : root.status.disk-text != "" ? root.status.disk-text
-                                    : I18n.tr("measuring…");
-                                color: root.status.disk-fraction > 0.9 ? UdmState.warn : Theme.label;
-                                font-family: root.status.disk-free-text != "" ? UdmState.numeric-family : Theme.font;
-                                font-size: root.status.disk-free-text != "" ? 14px : 12px;
-                                font-weight: 600;
-                                overflow: elide;
-                            }
-                            if root.status.disk-note-text != "": Text {
-                                text: root.status.disk-note-text;
-                                color: Theme.label2;
-                                font-size: 12px;
-                                overflow: elide;
-                            }
-                            ProgressBar {
-                                fraction: min(max(root.status.disk-fraction, 0), 1);
-                                track: UdmState.progress-track;
-                                bar-height: 6px;
-                            }
-                        }
-                    }
-
             }
 
             // ------------------------------------------------------- content
@@ -952,6 +888,7 @@ export component AppWindow inherits Window {
                             can-strip-copy: root.can-strip-copy;
                             can-strip-retry: root.can-strip-retry;
                             quick-add-requested => { root.quick-add-requested(); }
+                            batch-requested => { root.batch-requested(); }
                             add-submitted => { root.add-submitted(); }
                             strip-resume => { root.strip-resume(); }
                             strip-pause => { root.strip-pause(); }
@@ -1328,6 +1265,7 @@ export component AppWindow inherits Window {
                     font-weight: 600;
                 }
                 Text {
+                    horizontal-stretch: 0;
                     vertical-alignment: center;
                     text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
                     color: Theme.label2;
@@ -1336,6 +1274,7 @@ export component AppWindow inherits Window {
                 // Selection summary, where Windows file lists keep it. The
                 // toolbar stays at two rows whether or not rows are selected.
                 if root.view == 0 && root.selected-count > 0: Text {
+                    horizontal-stretch: 0;
                     vertical-alignment: center;
                     text: root.selected-count + " " + I18n.tr("selected") + " · " + root.selected-size
                         + (root.selected-unknown > 0 ? " + " + root.selected-unknown + " " + I18n.tr("unknown") : "");
@@ -1343,10 +1282,23 @@ export component AppWindow inherits Window {
                     font-size: 11px;
                     font-weight: 600;
                 }
-                HorizontalLayout { horizontal-stretch: 1; }
-                Text {
+                Rectangle { horizontal-stretch: 1; }
+                // Free space, moved here from the sidebar card (canvas). A
+                // nearly full disk turns the figure amber.
+                if root.status.disk-free-text != "": Text {
+                    horizontal-stretch: 0;
                     vertical-alignment: center;
-                    horizontal-stretch: 1; horizontal-alignment: right;
+                    font-family: UdmState.numeric-family;
+                    text: I18n.tr("Free space") + ": " + root.status.disk-free-text;
+                    color: root.status.disk-fraction > 0.9 ? UdmState.warn : Theme.label2;
+                    font-size: 11px;
+                    accessible-role: text;
+                    accessible-label: I18n.tr("Storage") + ", " + root.status.disk-text;
+                }
+                Text {
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
                     text: "v" + root.version-text + " · Copyright © Cino";
                     color: Theme.label2;
                     font-size: 11px;
