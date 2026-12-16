@@ -18,7 +18,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from pscli import parse_ps_args
 
-USAGE = "Usage: build.py [-Profile <release|debug>] [-SkipInstaller] [-NoSlintCompile] [-Sign] [-PfxPath <file>]"
+USAGE = "Usage: build.py [-Profile <release|debug>] [-SkipInstaller] [-NoSlintCompile] [-Sign] [-PfxPath <file>] [-InstallerLang <default|en-US|vi-VN>]"
 STEP = "startup"
 
 
@@ -122,10 +122,19 @@ def main(argv=None):
     try:
         args = parse_ps_args(argv, {
             "Profile": "release", "SkipInstaller": False, "NoSlintCompile": False,
-            "Sign": False, "PfxPath": "",
+            "Sign": False, "PfxPath": "", "InstallerLang": "",
         }, usage=USAGE)
         if args["Profile"] not in ("release", "debug"):
             raise RuntimeError('Profile must be "release" or "debug"')
+        installer_lang = args["InstallerLang"]
+        if not installer_lang:
+            installer_lang = os.environ.get("UDM_INSTALLER_LANG", "")
+        if not installer_lang:
+            installer_lang = "default"
+        if installer_lang not in ("default", "en-US", "vi-VN"):
+            raise RuntimeError(
+                f"unknown installer language '{installer_lang}' (expected default|en-US|vi-VN)"
+            )
         root = Path(__file__).resolve().parents[2]
         dist = root / "dist"
         cargo_text = (root / "Cargo.toml").read_text(encoding="utf-8")
@@ -218,7 +227,7 @@ def main(argv=None):
             if not shutil.which("makensis"):
                 raise RuntimeError("makensis not found on PATH or in the standard NSIS install dirs")
             step("makensis")
-            result = subprocess.run(["makensis", f"/V2", "/INPUTCHARSET", "UTF8", f"/DVERSION={version}", f"/DUDM_SPKI_PIN={update_pin}", "installer.nsi"], cwd=root / "packaging" / "windows")
+            result = subprocess.run(["makensis", f"/V2", "/INPUTCHARSET", "UTF8", f"/DVERSION={version}", f"/DUDM_SPKI_PIN={update_pin}", f"/DUDM_INSTALLER_LANG={installer_lang}", "installer.nsi"], cwd=root / "packaging" / "windows")
             if result.returncode != 0:
                 raise RuntimeError("makensis failed")
             if args["Sign"]:
