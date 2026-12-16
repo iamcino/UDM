@@ -10,3 +10,6 @@ mod tests {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Appearance { pub theme_name: &'static str, pub frosted: bool }
 impl Default for Appearance { fn default() -> Self { Self { theme_name: "cinder", frosted: false } } }
+pub fn appearance_wire(a: Appearance, theme: &str) -> String {
+    format!("{{\"theme\":\"{}\",\"theme_name\":\"{}\",\"frosted\":{}}}", theme, a.theme_name, a.frosted)
+}
