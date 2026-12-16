@@ -259,24 +259,36 @@ mod platform {
     }
 
     pub fn show(xml: &str) -> Result<(), Fallback> {
-        let api = |e: windows::core::Error| Fallback::Api(format!("{e}"));
-        let doc = XmlDocument::new().map_err(api)?;
-        doc.LoadXml(&HSTRING::from(xml)).map_err(api)?;
-        let toast = ToastNotification::CreateToastNotification(&doc).map_err(api)?;
+        let api = |step: &str| {
+            let step = step.to_string();
+            move |e: windows::core::Error| Fallback::Api(format!("{step}: {e}"))
+        };
+        let doc = XmlDocument::new().map_err(api("XmlDocument"))?;
+        doc.LoadXml(&HSTRING::from(xml)).map_err(api("LoadXml"))?;
+        let toast = ToastNotification::CreateToastNotification(&doc)
+            .map_err(api("CreateToastNotification"))?;
         let notifier =
             ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(super::AUMID))
-                .map_err(api)?;
-        let setting = notifier.Setting().map_err(api)?;
-        if setting != NotificationSetting::Enabled {
-            return Err(Fallback::Disabled(match setting {
-                NotificationSetting::DisabledForApplication => "notifications-disabled-for-app",
-                NotificationSetting::DisabledForUser => "notifications-disabled-for-user",
-                NotificationSetting::DisabledByGroupPolicy => "notifications-disabled-by-policy",
-                NotificationSetting::DisabledByManifest => "notifications-disabled-by-manifest",
-                _ => "notifications-disabled",
-            }));
+                .map_err(api("CreateToastNotifierWithId"))?;
+        // Setting() fails with "Element not found" for an AUMID Windows has
+        // no notification settings entry for yet (before its first toast).
+        // That is not a refusal; only an explicit Disabled* value is.
+        match notifier.Setting() {
+            Ok(NotificationSetting::Enabled) => {}
+            Ok(setting) => {
+                return Err(Fallback::Disabled(match setting {
+                    NotificationSetting::DisabledForApplication => "notifications-disabled-for-app",
+                    NotificationSetting::DisabledForUser => "notifications-disabled-for-user",
+                    NotificationSetting::DisabledByGroupPolicy => {
+                        "notifications-disabled-by-policy"
+                    }
+                    NotificationSetting::DisabledByManifest => "notifications-disabled-by-manifest",
+                    _ => "notifications-disabled",
+                }))
+            }
+            Err(e) => tracing::debug!(error = %e, "toast setting unreadable; showing anyway"),
         }
-        notifier.Show(&toast).map_err(api)
+        notifier.Show(&toast).map_err(api("Show"))
     }
 }
 
