@@ -327,10 +327,9 @@ fn category_control_is_proportionate_not_full_row() {
     // 200px covers custom names up to ~24 chars and stays well under
     // the 488px inner row (560 - 32 page padding - 24 card padding -
     // 8 spacing - 28 "+" button).
-    for (name, source) in [
-        ("integration", include_str!("../ui/integration.slint")),
-        ("quickadd", include_str!("../ui/quickadd.slint")),
-    ] {
+    // The browser dialog picks categories with chips (redesign), so
+    // only Quick add keeps a category ComboBox.
+    for (name, source) in [("quickadd", include_str!("../ui/quickadd.slint"))] {
         let block = category_combo_block(source);
         assert!(
             !block.contains("horizontal-stretch"),

@@ -163,7 +163,7 @@ fn grab_focus_lands_in_filename_and_enter_downloads() {
 fn enter_inside_dir_field_downloads() {
     let f = build();
     focus_body(&f.ui);
-    // Stops: Copy URL, file name, Save-to path field.
+    // Stops: file name, Copy URL, Save-to path field.
     for _ in 0..3 {
         tab(&f.ui);
     }
@@ -187,26 +187,27 @@ fn enter_inside_filename_when_expired_does_not_download() {
     assert_eq!(f.download.get(), 0, "expired locks Enter in fields too");
 }
 
-/// Tab walk in zone order: 1 Copy URL, 2 file name, 3 path field,
-/// 4 recents chevron, 5 Browse, 6 category ComboBox, 7 "+",
-/// 8 remember CheckBox, 9 Cancel, 10 Via browser (browser-return),
-/// 11 Download. Section 2 footer: Cancel - Via browser - Download.
+/// Tab walk in reading order (redesign), with the fixture's 1 recent
+/// folder and 3 categories: 1 file name, 2 Copy URL, 3 path field,
+/// 4 Browse, 5 recent-folder chip, 6-8 category chips, 9 "+",
+/// 10 remember switch, 11 Via browser (browser-return), 12 Cancel,
+/// 13 Download.
 #[test]
 fn tab_walk_zone_order_to_cancel() {
     let f = build();
     focus_body(&f.ui);
     tab(&f.ui);
-    enter(&f.ui);
-    assert_eq!(f.copy.get(), 1, "first tab stop is Copy URL");
-    assert_eq!(f.download.get(), 0, "a focused button consumes Return");
-
-    tab(&f.ui);
     type_text(&f.ui, "x");
     assert!(
         f.ui.get_filename_text().ends_with('x'),
-        "second stop is the file name field, got {:?}",
+        "first stop is the file name field, got {:?}",
         f.ui.get_filename_text()
     );
+
+    tab(&f.ui);
+    enter(&f.ui);
+    assert_eq!(f.copy.get(), 1, "second tab stop is Copy URL");
+    assert_eq!(f.download.get(), 0, "a focused button consumes Return");
 
     tab(&f.ui);
     type_text(&f.ui, "y");
@@ -216,22 +217,19 @@ fn tab_walk_zone_order_to_cancel() {
         f.ui.get_dir_text()
     );
 
-    // Stop 4: recents chevron (opens the list; no callback). Its
-    // presence in the chain is proven by Browse landing next.
-    tab(&f.ui);
-    space(&f.ui);
-
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(f.browse.get(), 1, "Browse follows the recents chevron");
+    assert_eq!(f.browse.get(), 1, "Browse follows the path field");
     assert_eq!(f.download.get(), 0);
 
-    // Stop 6: category ComboBox. Tab past it; "+" landing next
-    // proves it holds a stop in the chain.
-    tab(&f.ui);
+    // Stop 5: the recent-folder chip; 6-8: category chips. "+" landing
+    // after them proves each chip holds one stop in the chain.
+    for _ in 0..4 {
+        tab(&f.ui);
+    }
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(f.new_category.get(), 1, "the + button fires new-category");
+    assert_eq!(f.new_category.get(), 1, "the + chip fires new-category");
     assert_eq!(f.download.get(), 0);
 
     let before = f.ui.get_remember_dir();
@@ -240,18 +238,18 @@ fn tab_walk_zone_order_to_cancel() {
     assert_ne!(
         f.ui.get_remember_dir(),
         before,
-        "Space toggles the remember CheckBox"
+        "Space toggles the remember switch"
     );
 
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(f.dismiss.get(), 1, "Cancel is the first action-bar stop");
-    assert_eq!(f.browser_return.get(), 0, "Cancel is not Via browser");
+    assert_eq!(f.browser_return.get(), 1, "Via browser is the first action-bar stop");
+    assert_eq!(f.dismiss.get(), 0, "Via browser is not Cancel");
     assert_eq!(f.download.get(), 0);
 
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(f.browser_return.get(), 1, "Via browser follows Cancel in the footer");
+    assert_eq!(f.dismiss.get(), 1, "Cancel follows Via browser in the footer");
     assert_eq!(f.download.get(), 0);
 }
 
@@ -259,7 +257,7 @@ fn tab_walk_zone_order_to_cancel() {
 fn tab_walk_download_is_final_stop() {
     let f = build();
     focus_body(&f.ui);
-    for _ in 0..11 {
+    for _ in 0..13 {
         tab(&f.ui);
     }
     enter(&f.ui);

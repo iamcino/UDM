@@ -191,9 +191,13 @@ fn integration_header_is_only_cancel_sentence() {
     let window = crate::state::test_platform::latest_window();
     let _ = render_frame(&window, 560, 504);
     let keys = keys.borrow();
+    // The cancel sentence now rides on the Cancel button (description and
+    // tooltip) instead of a visible header line.
+    let source = include_str!("../ui/integration.slint");
+    let cancel_at = source.find("label: I18n.tr(\"Cancel\");").expect("Cancel button");
     assert!(
-        keys.iter().any(|k| k == "Cancel discards this file."),
-        "missing cancel-only header key: {keys:?}"
+        source[cancel_at..cancel_at + 400].contains("I18n.tr(\"Cancel discards this file.\")"),
+        "Cancel button must carry the cancel-only sentence"
     );
     assert!(
         keys.iter().any(|k| k == "Via browser"),
@@ -210,25 +214,19 @@ fn integration_header_is_only_cancel_sentence() {
 }
 
 #[test]
-fn integration_footer_group_centered() {
+fn integration_footer_via_browser_left_actions_right() {
     install();
     let ui = build_integration(0, 1, false, false);
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (560u32, 504u32);
-    // Transparent secondary buttons expose their full slot only through
-    // the focus ring; glyph ink is inset by design. Focus the body, then
-    // walk to Cancel (the ninth integration tab stop) before measuring.
-    let _initial_layout = render_frame(&window, width, height);
-    click(ui.window(), slint::LogicalPosition::new(6.0, 200.0));
-    for _ in 0..9 {
-        key(ui.window(), Key::Tab.into());
-    }
+    // Redesign: Via browser is a quiet text action on the left; Cancel
+    // and the primary Download trail on the right. No button stretches.
     let pixels = render_frame(&window, width, height);
-    // Zone C is 61px tall. The top hairline is not part of the centering
+    // Zone C is 64px tall. The top hairline is not part of the centering
     // box; the scan itself excludes the outer 4px noise margin.
-    let scan_top = height - 61 + 4;
+    let scan_top = height - 64 + 4;
     let scan_bottom = height - 4;
-    let content_top = height - 61 + 1;
+    let content_top = height - 64 + 1;
     let content_bottom = height;
     let bg = pixel(&pixels, width, 2, (scan_top + scan_bottom) / 2);
     let mut left = None;
@@ -258,9 +256,10 @@ fn integration_footer_group_centered() {
     let measured_center = y_sum as f32 / y_count.max(1) as f32;
     let band_center = (content_top + content_bottom - 1) as f32 / 2.0;
     let vertical_delta = (measured_center - band_center).abs();
+    let _ = asymmetry;
     assert!(
-        left_margin >= 64 && asymmetry <= 3 && vertical_delta <= 3.0,
-        "footer centering failed: left_margin={left_margin}, right_margin={right_margin}, asymmetry={asymmetry}, measured_center={measured_center:.2}, band_center={band_center:.2}, vertical_delta={vertical_delta:.2}, y_count={y_count}"
+        (14..=30).contains(&left_margin) && (18..=22).contains(&right_margin) && vertical_delta <= 3.0,
+        "footer layout failed: left_margin={left_margin}, right_margin={right_margin}, measured_center={measured_center:.2}, band_center={band_center:.2}, vertical_delta={vertical_delta:.2}, y_count={y_count}"
     );
 }
 
@@ -384,7 +383,7 @@ fn detail_labels_fitted_and_never_clip() {
 #[test]
 fn compact_enlarged_copy_icons() {
     let integration = include_str!("../ui/integration.slint");
-    for icon in ["icon: Glyphs.chevron-down;", "icon: Glyphs.link;"] {
+    for icon in ["icon: Glyphs.link;"] {
         let icon_at = integration.find(icon).unwrap_or_else(|| panic!("{icon} missing"));
         let button_at = integration[..icon_at]
             .rfind("ActionButton {")
@@ -481,10 +480,10 @@ fn browse_is_a_visible_button() {
     let integration_count = count_secondary_browse_fill(
         &pixels,
         width,
-        width - 130,
-        width - 23,
-        329,
-        361,
+        width - 90,
+        width - 8,
+        170,
+        208,
     );
     assert!(
         integration_count >= fill_target,

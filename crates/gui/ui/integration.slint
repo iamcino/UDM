@@ -10,7 +10,7 @@ import { Glyphs } from "glyphs.slint";
 // are stripped after kit install (kit_frame::fixed_dialog). The layout
 // is zoned (B11.2): a fixed header band,
 // Zone A (file card) and Zone B (save card) inside the scrolling body,
-// and Zone C, a fixed 61px action bar, under it. The scrolling body
+// and Zone C, a fixed 64px action bar, under it. The scrolling body
 // absorbs extra height; the header and the action bar never scroll.
 // Strings that are static go through I18n.tr. The Rust side registers the
 // translator on this window and sets language-index. Dynamic lines (URL,
@@ -298,6 +298,7 @@ export component IntegrationWindow inherits Window {
                                             width: 100%;
                                             height: 100%;
                                             text <=> root.filename-text;
+                                            placeholder: I18n.tr("File name");
                                             enabled: !root.expired;
                                             accepted(value) => {
                                                 if (!root.expired) { root.download(); }
@@ -306,7 +307,7 @@ export component IntegrationWindow inherits Window {
                                     }
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        height: 20px;
+                                        height: 28px;
                                         Text {
                                             horizontal-stretch: 1;
                                             min-width: 120px;
@@ -335,12 +336,20 @@ export component IntegrationWindow inherits Window {
                                                     : Theme.sidebar-sel;
                                             }
                                         }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            countdown-pill := Pill {
+                                                text: root.countdown-text;
+                                                fg: root.expired || root.countdown-low ? UdmState.warn : Theme.label2;
+                                                bg: root.expired || root.countdown-low ? UdmState.warn.with-alpha(0.12) : Theme.sidebar-sel;
+                                            }
+                                        }
                                         ActionButton {
-                                            width: 26px;
-                                            height: 20px;
+                                            width: 28px;
+                                            height: 28px;
                                             icon-only: true;
                                             compact: true;
-                                            icon-size: 16px;
+                                            icon-size: 18px;
                                             icon: Glyphs.link;
                                             label: root.copy-url-label;
                                             description: root.copy-url-label;
@@ -483,12 +492,13 @@ export component IntegrationWindow inherits Window {
                     }
                 }
 
-                // Action bar: the countdown on the left (it reads as the
-                // window's own deadline), then Cancel, Via browser and the
-                // one primary Download on the right. Via browser is the A26
-                // browser-return action, never conflated with Cancel.
+                // Action bar: Via browser as a quiet text action on the
+                // left (the A26 browser-return, never conflated with
+                // Cancel), then Cancel and the one primary Download on the
+                // right. No button stretches; the countdown lives in the
+                // file card's meta row.
                 Rectangle {
-                    height: 61px;
+                    height: 64px;
                     background: Theme.group;
                     Rectangle {
                         y: 0px;
@@ -499,32 +509,30 @@ export component IntegrationWindow inherits Window {
                     HorizontalLayout {
                         y: 1px + (parent.height - 1px - UdmState.control-height) / 2;
                         height: UdmState.control-height;
-                        padding-left: 20px;
-                        padding-right: 16px;
+                        padding-left: 14px;
+                        padding-right: 20px;
                         spacing: 8px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            countdown-pill := Pill {
-                                text: root.countdown-text;
-                                fg: root.expired || root.countdown-low ? UdmState.warn : Theme.label2;
-                                bg: root.expired || root.countdown-low ? UdmState.warn.with-alpha(0.12) : Theme.sidebar-sel;
-                            }
-                        }
                         ActionButton {
-                            label: I18n.tr("Cancel");
-                            height: UdmState.control-height;
-                            clicked => { root.dismiss(); }
-                        }
-                        ActionButton {
+                            horizontal-stretch: 0;
                             label: I18n.tr("Via browser");
                             icon: Glyphs.browser;
-                            secondary: true;
                             height: UdmState.control-height;
                             is-enabled: !root.expired;
                             clicked => { root.browser-return(); }
                         }
+                        Rectangle { horizontal-stretch: 1; }
                         ActionButton {
+                            horizontal-stretch: 0;
+                            label: I18n.tr("Cancel");
+                            description: I18n.tr("Cancel discards this file.");
+                            secondary: true;
+                            height: UdmState.control-height;
+                            clicked => { root.dismiss(); }
+                            Tooltip { text: @markdown("\{I18n.tr("Cancel discards this file.")}"); }
+                        }
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            min-width: 116px;
                             label: I18n.tr("Download");
                             primary: true;
                             height: UdmState.control-height;
