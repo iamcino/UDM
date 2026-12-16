@@ -34,7 +34,7 @@ Trước khi bàn giao, request context chỉ nằm trong bộ nhớ tạm (RAM)
 
   * Trong UDM **Settings > Browser integration**, bỏ chọn **"Capture downloads in the browser"**, hoặc
 
-  * Trong trang **Options** của tiện ích mở rộng, bỏ chọn **"Auto-capture downloads"** rồi bấm **Save** (bạn cũng có thể thêm tên miền hoặc đuôi tệp vào mục **Exclusions**).
+  * Trong popup hoặc trang **Tùy chọn** của tiện ích, tắt **"Chuyển lượt tải sang UDM"**. Thay đổi được lưu ngay (bạn cũng có thể thêm tên miền hoặc đuôi tệp vào mục **Không chuyển sang UDM với**).
 
 ### Cửa sổ Incognito và Private
 

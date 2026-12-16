@@ -96,8 +96,8 @@ fn u9_quickadd_text_inputs_named_by_visible_label() {
         "quickadd.slint",
         &input_blocks(QUICKADD),
         &[
-            "I18n.tr(\"File name\")",
             "I18n.tr(\"URL\")",
+            "I18n.tr(\"File name\")",
             "I18n.tr(\"Save to\")",
             "I18n.tr(\"Description (optional)\")",
             "I18n.tr(\"Segments\")",
@@ -129,9 +129,9 @@ fn u9_addview_text_inputs_named_by_visible_label() {
         "views/add.slint",
         &input_blocks(ADDVIEW),
         &[
-            "I18n.tr(\"URLS - ONE PER LINE\")",
-            "I18n.tr(\"SAVE TO\")",
-            "I18n.tr(\"EXPECTED CHECKSUM (OPTIONAL)\")",
+            "I18n.tr(\"URLs, one per line\")",
+            "I18n.tr(\"Save to\")",
+            "I18n.tr(\"Expected checksum (optional)\")",
         ],
     );
 }
@@ -173,7 +173,7 @@ fn u9_no_generic_text_field_label() {
         (
             "views/add.slint",
             ADDVIEW,
-            vec!["URLS - ONE PER LINE", "SAVE TO", "EXPECTED CHECKSUM (OPTIONAL)"],
+            vec!["URLs, one per line", "Save to", "Expected checksum (optional)"],
         ),
     ] {
         for key in keys {

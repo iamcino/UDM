@@ -138,10 +138,11 @@ fn focus_body(ui: &IntegrationWindow) {
     slint::platform::update_timers_and_animations();
 }
 
-/// Tab from the body to the stop numbered `n` (b113's DLG1 walk):
-/// 1 Copy URL, 2 file name, 3 path field, 4 recents chevron,
-/// 5 Browse, 6 category ComboBox, 7 "+", 8 remember CheckBox,
-/// 9 browser-return, 10 Cancel, 11 Download.
+/// Tab from the body to the stop numbered `n` (b113's redesigned walk,
+/// with this fixture's 2 recent folders and 3 categories):
+/// 1 file name, 2 Copy URL, 3 path field, 4 Browse, 5-6 recent-folder
+/// chips, 7-9 category chips, 10 "+", 11 remember switch, 12 Via
+/// browser (browser-return), 13 Cancel, 14 Download.
 fn tab_to(ui: &IntegrationWindow, n: usize) {
     for _ in 0..n {
         tab(ui);
@@ -152,7 +153,7 @@ fn tab_to(ui: &IntegrationWindow, n: usize) {
 fn copy_button_activation_fires_copy_url() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 1);
+    tab_to(&f.ui, 2);
     space(&f.ui);
     assert_eq!(f.copy.get(), 1, "Copy URL button must fire copy-url");
 }
@@ -161,7 +162,7 @@ fn copy_button_activation_fires_copy_url() {
 fn filename_field_typing_fires_filename_edited() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 2);
+    tab_to(&f.ui, 1);
     type_text(&f.ui, "x");
     assert!(
         f.filename_edited.get() >= 1,
@@ -191,9 +192,32 @@ fn folder_field_typing_fires_dir_edited() {
 fn browse_button_activation_fires_browse() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 5);
+    tab_to(&f.ui, 4);
     space(&f.ui);
     assert_eq!(f.browse.get(), 1, "Browse button must fire browse");
+}
+
+/// A category chip, activated by Space, selects its category.
+#[test]
+fn category_chip_activation_picks_the_category() {
+    let f = build();
+    f.category_picked.borrow_mut().clear();
+    focus_body(&f.ui);
+    tab_to(&f.ui, 9);
+    space(&f.ui);
+    assert_eq!(f.ui.get_category_index(), 2, "the third chip selects category 2");
+    assert_eq!(*f.category_picked.borrow(), vec![2]);
+}
+
+/// A recent-folder chip, activated by Space, fills Save to.
+#[test]
+fn recent_chip_activation_fills_save_to() {
+    let f = build();
+    focus_body(&f.ui);
+    tab_to(&f.ui, 6);
+    space(&f.ui);
+    assert_eq!(f.ui.get_dir_text().as_str(), "D:\\Archive");
+    assert_eq!(*f.recent_picked.borrow(), vec!["D:\\Archive".to_string()]);
 }
 
 #[test]
@@ -213,7 +237,7 @@ fn category_index_change_fires_category_picked() {
 fn plus_button_activation_fires_new_category() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 7);
+    tab_to(&f.ui, 10);
     space(&f.ui);
     assert_eq!(f.new_category.get(), 1, "the + button must fire new-category");
 }
@@ -225,20 +249,20 @@ fn plus_button_activation_fires_new_category() {
 #[test]
 fn remember_opens_unchecked_and_survives_category_switch() {
     let f = build();
-    assert!(!f.ui.get_remember_dir(), "checkbox opens unchecked");
+    assert!(!f.ui.get_remember_dir(), "switch opens unchecked");
     focus_body(&f.ui);
-    tab_to(&f.ui, 8);
+    tab_to(&f.ui, 11);
     space(&f.ui);
     assert_eq!(
         *f.remember.borrow(),
         vec![true],
-        "ticking the remember checkbox must report true"
+        "turning the remember switch on must report true"
     );
     f.ui.set_category_index(1);
     slint::platform::update_timers_and_animations();
     assert!(
         f.ui.get_remember_dir(),
-        "switching category must not clear the checkbox"
+        "switching category must not clear the switch"
     );
 }
 
@@ -246,8 +270,8 @@ fn remember_opens_unchecked_and_survives_category_switch() {
 fn browser_return_activation_is_distinct_from_dismiss_and_download() {
     let f = build();
     focus_body(&f.ui);
-    // Section 2 footer order: Cancel (9) - Via browser (10) - Download (11).
-    tab_to(&f.ui, 10);
+    // Footer order: Via browser (12) - Cancel (13) - Download (14).
+    tab_to(&f.ui, 12);
     space(&f.ui);
     assert_eq!(f.browser_return.get(), 1, "the browser-return button must fire browser-return");
     assert_eq!(f.dismiss.get(), 0, "browser-return is not Discard");
@@ -258,7 +282,7 @@ fn browser_return_activation_is_distinct_from_dismiss_and_download() {
 fn cancel_button_activation_dismisses() {
     let f = build();
     focus_body(&f.ui);
-    tab_to(&f.ui, 9);
+    tab_to(&f.ui, 13);
     space(&f.ui);
     assert_eq!(f.dismiss.get(), 1, "the Cancel button must fire dismiss");
     assert_eq!(f.download.get(), 0);
@@ -272,7 +296,7 @@ fn empty_category_folder_keeps_download_enabled() {
     f.ui.set_empty_category_folder(true);
     slint::platform::update_timers_and_animations();
     focus_body(&f.ui);
-    tab_to(&f.ui, 11);
+    tab_to(&f.ui, 14);
     space(&f.ui);
     assert_eq!(f.download.get(), 1, "Download must stay enabled");
 }

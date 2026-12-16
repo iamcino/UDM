@@ -589,30 +589,22 @@ mod tests {
         w.set_drop_text(SharedString::from("https://a.test/x.bin"));
         slint::platform::update_timers_and_animations();
 
-        let before_text = w.get_drop_text();
-        key(&w, Key::Backtab.into());
-        key(&w, " ".into());
-        assert!(
-            w.get_drop_text() != before_text || w.get_status_error(),
-            "Shift+Tab from the field must activate Paste first: text {:?}, status {:?}",
-            w.get_drop_text(),
-            w.get_status_text()
-        );
-
+        // Canvas order once text is in: the list, then Close, then Review.
+        // (Paste lives in the empty zone, where Ctrl V does the same.)
         let len = w.get_drop_text().len();
-        key(&w, Key::Tab.into());
+        w.invoke_grab_focus();
         key(&w, " ".into());
         assert_eq!(
             w.get_drop_text().len(),
             len + 1,
-            "Tab after Paste must land in the URL text area"
+            "grab-focus with text must land in the URL text area"
         );
 
         key(&w, Key::Tab.into());
         key(&w, " ".into());
         assert!(
             !f.g.drop_target.borrow().open,
-            "the next stop after the text area must be Cancel"
+            "the next stop after the text area must be Close"
         );
 
         open(&f.g);
@@ -623,7 +615,7 @@ mod tests {
         ));
         slint::platform::update_timers_and_animations();
         click_body(&w);
-        for _ in 0..4 {
+        for _ in 0..3 {
             key(&w, Key::Tab.into());
         }
         key(&w, " ".into());
@@ -907,10 +899,10 @@ mod a4_render_tests {
         f.drop_window
             .dispatch_event(WindowEvent::KeyReleased { text });
         slint::platform::update_timers_and_animations();
-        let paste_focus = render(&f.drop_window, "a4-drop-focus-paste", DROP);
+        let paste_focus = render(&f.drop_window, "a4-drop-focus-back", DROP);
         assert!(
             diff(&urls, &paste_focus) > 20,
-            "keyboard focus on Paste did not repaint"
+            "Shift+Tab out of the field did not repaint"
         );
         let pos = slint::LogicalPosition::new(4.0, 40.0);
         f.drop_window
@@ -972,11 +964,17 @@ mod a4_render_tests {
     fn a4_settings_clipboard_section_renders() {
         let f = fixture();
         f.ui.set_view(2);
+        // Settings is split into pages; the clipboard switch is on page 5.
+        f.ui.set_settings_page(5);
         refresh_ui(&f.g);
         let off = render(&f.main_window, "a4-settings-clipboard-off", SETTINGS);
         assert!(content(&off) > 1000, "settings frame is blank");
 
         f.ui.set_set_clipboard_monitor(true);
+        // The switch animates its knob and fill; let the animation finish.
+        let _ = render(&f.main_window, "a4-settings-clipboard-moving", SETTINGS);
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        slint::platform::update_timers_and_animations();
         let on = render(&f.main_window, "a4-settings-clipboard-on", SETTINGS);
         assert!(diff(&off, &on) > 20, "checkbox state did not repaint");
 

@@ -92,12 +92,11 @@ pub fn popup_position(
     (x.clamp(l, (r - w).max(l)), y.clamp(t, (b - h).max(t)))
 }
 
-/// Logical height before the work-area cap. Padding (2 x 16), header
-/// and actions (34 each), and two 12px gaps total 124. Each 82px row
-/// has an 8px gap except the last. Empty state occupies one row.
-/// The optional more line reserves 20px plus another section gap.
+/// Logical height before the work-area cap. Header (54), the gap under
+/// the row card (10) and the bottom bar (70) total 134. Each row is
+/// 62px; the empty state occupies one row. The optional more line adds 24.
 pub fn popup_height(row_count: usize, has_more: bool) -> f32 {
-    116.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
+    134.0 + row_count.max(1) as f32 * 62.0 + if has_more { 24.0 } else { 0.0 }
 }
 
 pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
@@ -377,14 +376,16 @@ mod imp {
         frame_size: u32,
         update_badge: bool,
         icon_events: std::cell::RefCell<super::IconEventMapper>,
+        /// The notification-area id of our icon, once a notification found
+        /// it (see [`Tray::notify`]).
+        notify_id: Option<u32>,
     }
 
     struct BroadcastListener {
         hwnd: isize,
     }
 
-    static TASKBAR_CREATED_MSG: std::sync::atomic::AtomicU32 =
-        std::sync::atomic::AtomicU32::new(0);
+    static TASKBAR_CREATED_MSG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     static TASKBAR_CREATED_FLAG: std::sync::atomic::AtomicBool =
         std::sync::atomic::AtomicBool::new(false);
     static DPI_OR_SETTING_FLAG: std::sync::atomic::AtomicBool =
@@ -570,9 +571,7 @@ mod imp {
                 // would steal focus before its click event is drained.
                 // Existing commands remain available in the main window.
                 .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
-                .with_tooltip(&rig_tooltip(
-                    "UDM - Universal Download Manager".to_string(),
-                ))
+                .with_tooltip(&rig_tooltip("UDM - Universal Download Manager".to_string()))
                 .with_icon(icon)
                 .build()
                 .ok()?;
@@ -596,6 +595,7 @@ mod imp {
                 frame_size,
                 update_badge: false,
                 icon_events: Default::default(),
+                notify_id: None,
             })
         }
 
@@ -684,10 +684,7 @@ mod imp {
             }
             if TASKBAR_CREATED_FLAG.swap(false, Ordering::Relaxed) {
                 if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.update_badge) {
-                    let tip = self
-                        .tooltip_cache
-                        .as_deref()
-                        .unwrap_or(DEFAULT_TOOLTIP);
+                    let tip = self.tooltip_cache.as_deref().unwrap_or(DEFAULT_TOOLTIP);
                     if let Ok(rebuilt) = TrayIconBuilder::new()
                         .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
                         .with_tooltip(tip)
@@ -696,6 +693,7 @@ mod imp {
                     {
                         let _ = &self.menu;
                         self._icon = rebuilt;
+                        self.notify_id = None;
                         self.frame_size = frame_size;
                         tracing::info!(frame_size, "tray icon re-registered on TaskbarCreated");
                     }
@@ -713,6 +711,52 @@ mod imp {
                     }
                 }
             }
+        }
+
+        /// Show a notification from the tray icon. It is a notification-area
+        /// balloon, which Windows 10 and 11 show as a regular notification
+        /// with UDM's name and icon, in the Notification Center too, and which
+        /// respects Focus Assist. It needs no app registration, so the
+        /// installer is not involved. Returns false when the icon did not take
+        /// it (the icon is gone, or Explorer is restarting).
+        pub fn notify(&mut self, note: &crate::notify::Note) -> bool {
+            use windows_sys::Win32::UI::Shell::{
+                Shell_NotifyIconW, NIF_INFO, NIIF_NONE, NIIF_RESPECT_QUIET_TIME, NIIF_WARNING,
+                NIM_MODIFY, NOTIFYICONDATAW,
+            };
+            fn copy_wide(dst: &mut [u16], text: &str) {
+                let room = dst.len().saturating_sub(1);
+                for (slot, unit) in dst.iter_mut().zip(text.encode_utf16().take(room)) {
+                    *slot = unit;
+                }
+            }
+            // SAFETY: NOTIFYICONDATAW is a plain C struct; all-zero is a valid
+            // empty value for every field, including the union.
+            let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+            nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+            nid.hWnd = self._icon.window_handle() as isize;
+            nid.uFlags = NIF_INFO;
+            nid.dwInfoFlags = if note.warning { NIIF_WARNING } else { NIIF_NONE }
+                | NIIF_RESPECT_QUIET_TIME;
+            copy_wide(&mut nid.szInfoTitle, &note.title);
+            copy_wide(&mut nid.szInfo, &note.body);
+            // tray-icon numbers its icons in creation order and does not
+            // expose the number. Every icon has its own hidden window, so the
+            // one id that window accepts is ours; it is kept once found and
+            // looked up again after the icon is rebuilt.
+            let mut candidates: Vec<u32> = self.notify_id.into_iter().collect();
+            candidates.extend((1..=64).filter(|id| Some(*id) != self.notify_id));
+            for id in candidates {
+                nid.uID = id;
+                // SAFETY: `nid` is initialised above and outlives the call.
+                if unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) } != 0 {
+                    self.notify_id = Some(id);
+                    return true;
+                }
+            }
+            self.notify_id = None;
+            tracing::warn!("tray notification not shown: the icon did not accept it");
+            false
         }
 
         pub fn is_visible(&self) -> bool {
@@ -899,6 +943,10 @@ mod imp {
         pub fn set_update_badge(&mut self, _on: bool) {}
 
         pub fn refresh_icon_if_needed(&mut self) {}
+
+        pub fn notify(&mut self, _note: &crate::notify::Note) -> bool {
+            false
+        }
     }
 
     pub fn work_area_at(point: Option<(i32, i32)>) -> (i32, i32, i32, i32) {
@@ -918,8 +966,8 @@ pub fn cursor_work_area() -> (i32, i32, i32, i32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        after_show, click_is_tray_activation, physical_size, point_in_rect_expanded,
-        popup_height, popup_position, ClickAnchor, ShownWindow, TrayAction,
+        after_show, click_is_tray_activation, physical_size, point_in_rect_expanded, popup_height,
+        popup_position, ClickAnchor, ShownWindow, TrayAction,
     };
 
     #[test]
@@ -954,20 +1002,17 @@ mod tests {
 
     #[test]
     fn popup_height_matches_surface_layout() {
-        let padding = 2 * 16;
-        let header = 34;
-        let actions = 34;
-        let section_gap = 12;
-        let row = 82;
-        let row_gap = 8;
-        let more_line = section_gap + 20;
-        let chrome = padding + header + actions + 2 * section_gap;
+        let header = 54;
+        let card_gap = 10;
+        let bar = 70;
+        let row = 62;
+        let more_line = 24;
+        let chrome = header + card_gap + bar;
 
         for count in [0usize, 1, 3] {
             let slots = count.max(1);
             for more in [false, true] {
-                let expected = chrome + slots * row + (slots - 1) * row_gap
-                    + if more { more_line } else { 0 };
+                let expected = chrome + slots * row + if more { more_line } else { 0 };
                 let height = popup_height(count, more);
                 assert_eq!(height, expected as f32, "rows={count}, more={more}");
                 for scale in [1.0, 1.25, 1.5] {
@@ -979,8 +1024,7 @@ mod tests {
 
         // Pin the Slint binding to the same independently counted blocks.
         let binding = format!(
-            r#"height: min(root.available-height, {}px + max(1, root.rows.length) * {}px + (root.more-text != "" ? {}px : 0px));"#,
-            chrome - row_gap, row + row_gap, more_line
+            r#"height: min(root.available-height, {chrome}px + max(1, root.rows.length) * {row}px + (root.more-text != "" ? {more_line}px : 0px));"#
         );
         assert!(include_str!("../ui/popup.slint").contains(&binding));
     }
@@ -1272,7 +1316,11 @@ mod paired_release_tests {
         assert_eq!(count, super::TRAY_SIZES.len());
         for (i, &expected) in super::TRAY_SIZES.iter().enumerate() {
             let off = 6 + i * 16;
-            let w = if bytes[off] == 0 { 256 } else { u32::from(bytes[off]) };
+            let w = if bytes[off] == 0 {
+                256
+            } else {
+                u32::from(bytes[off])
+            };
             let h = if bytes[off + 1] == 0 {
                 256
             } else {
@@ -1284,10 +1332,22 @@ mod paired_release_tests {
 
     #[test]
     fn dpi_selects_exact_frame_and_renders_crisp_badge_at_150_percent() {
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(96)), 16);
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(120)), 20);
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(144)), 24);
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(192)), 32);
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(96)),
+            16
+        );
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(120)),
+            20
+        );
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(144)),
+            24
+        );
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(192)),
+            32
+        );
 
         let (plain, pw, ph) = super::build_tray_rgba(24, false).unwrap();
         let (badged, bw, bh) = super::build_tray_rgba(24, true).unwrap();

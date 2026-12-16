@@ -219,6 +219,16 @@ pub struct Settings {
     /// Open a task's file with the desktop shell when it completes fresh.
     /// Off by default; never retroactive.
     pub open_file_on_complete: bool,
+    /// Show a Windows notification when a download finishes or fails.
+    /// Several finishing in the same moment share one notification.
+    /// Absent from 0.7.x settings JSON, which loads it on.
+    pub notify_on_finish: bool,
+    /// Try a download again by itself after a network failure: at most
+    /// [`crate::engine::auto_retry::MAX_AUTO_RETRIES`] times, waiting
+    /// [`crate::engine::auto_retry::AUTO_RETRY_DELAY`] each time. Server
+    /// refusals, checksum and disk errors are never retried this way.
+    /// Absent from 0.7.x settings JSON, which loads it on.
+    pub auto_retry: bool,
     /// Library group in the sidebar is collapsed. Absent from 0.3.0
     /// settings JSON, which loads expanded (false). The sidebar UI
     /// reads this later; Save must keep the stored value.
@@ -269,6 +279,8 @@ impl Default for Settings {
             start_minimized: false,
             start_with_windows: false,
             open_file_on_complete: false,
+            notify_on_finish: true,
+            auto_retry: true,
             sidebar_library_collapsed: false,
             sidebar_categories_collapsed: false,
         }
@@ -433,7 +445,9 @@ impl Settings {
             | "close_to_tray"
             | "minimize_to_tray"
             | "start_minimized"
-            | "start_with_windows" => {
+            | "start_with_windows"
+            | "notify_on_finish"
+            | "auto_retry" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
                 match key {
@@ -447,6 +461,8 @@ impl Settings {
                     "start_minimized" => self.start_minimized = b,
                     "start_with_windows" => self.start_with_windows = b,
                     "auto_categorize" => self.auto_categorize = b,
+                    "notify_on_finish" => self.notify_on_finish = b,
+                    "auto_retry" => self.auto_retry = b,
                     _ => unreachable!(),
                 }
             }

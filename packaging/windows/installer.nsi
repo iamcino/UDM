@@ -90,13 +90,66 @@ Var UnScope
 !define MUI_ICON "..\..\crates\gui\assets\icon.ico"
 !define MUI_UNICON "..\..\crates\gui\assets\icon.ico"
 !define MUI_ABORTWARNING
+; Brand art (light theme only), rendered by make-installer-art.py from the
+; app icon: welcome/finish side image and the logo in the page header.
+!define MUI_WELCOMEFINISHPAGE_BITMAP "art\welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "art\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "art\header.bmp"
+BrandingText "UDM · Cino"
+
+!define MUI_PAGE_CUSTOMFUNCTION_PRE WelcomePre
+!insertmacro MUI_PAGE_WELCOME
 Page custom ScopePageCreate ScopePageLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
+; Finish page: "Open UDM", ticked unless setup already brought back a
+; copy that was running when it started (see the WasRunning relaunch).
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_TEXT "$(UdmOpen)"
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchUdm
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
+!insertmacro MUI_PAGE_FINISH
 UninstPage custom un.DataPageCreate un.DataPageLeave
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; English and Vietnamese; setup follows the Windows display language
+; (anything other than Vietnamese gets English). Deep error paths that
+; tools/test-installer-replace.py lifts into its rig stay English-only.
 !insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Vietnamese"
+
+LangString UdmOpen ${LANG_ENGLISH} "Open UDM"
+LangString UdmOpen ${LANG_VIETNAMESE} "Mở UDM"
+LangString UdmScopeTitle ${LANG_ENGLISH} "Install for"
+LangString UdmScopeTitle ${LANG_VIETNAMESE} "Cài cho ai"
+LangString UdmScopeSub ${LANG_ENGLISH} "Choose who can use UDM on this computer."
+LangString UdmScopeSub ${LANG_VIETNAMESE} "Chọn ai được dùng UDM trên máy này."
+LangString UdmScopeIntro ${LANG_ENGLISH} "Choose who UDM is installed for. You can change this later by reinstalling and picking the other choice."
+LangString UdmScopeIntro ${LANG_VIETNAMESE} "Chọn cài UDM cho ai dùng. Sau này bạn có thể đổi bằng cách cài lại và chọn mục còn lại."
+LangString UdmScopeMachine ${LANG_ENGLISH} "All users on this computer (requires administrator approval)"
+LangString UdmScopeMachine ${LANG_VIETNAMESE} "Mọi người dùng trên máy này (cần quyền quản trị)"
+LangString UdmScopeUser ${LANG_ENGLISH} "Only for me"
+LangString UdmScopeUser ${LANG_VIETNAMESE} "Chỉ mình tôi"
+LangString UdmScopeOther ${LANG_ENGLISH} "UDM is currently installed with the other choice. Installing with a different choice removes that copy first; your downloads and settings are kept."
+LangString UdmScopeOther ${LANG_VIETNAMESE} "UDM đang được cài theo lựa chọn còn lại. Cài theo lựa chọn khác sẽ gỡ bản đó trước; lượt tải và cài đặt của bạn vẫn được giữ."
+LangString UdmNeedsAdmin ${LANG_ENGLISH} "UDM needs administrator approval to install for all users. Run this setup as an administrator, or install with /PERUSER."
+LangString UdmNeedsAdmin ${LANG_VIETNAMESE} "UDM cần quyền quản trị để cài cho mọi người dùng. Hãy chạy trình cài đặt với quyền quản trị, hoặc cài với /PERUSER."
+LangString UdmOldNotRemoved ${LANG_ENGLISH} "The previous UDM install could not be removed, so this install cannot continue."
+LangString UdmOldNotRemoved ${LANG_VIETNAMESE} "Không gỡ được bản UDM cũ nên không thể cài tiếp."
+LangString UdmScopeNotRecorded ${LANG_ENGLISH} "Cannot record installation scope."
+LangString UdmScopeNotRecorded ${LANG_VIETNAMESE} "Không ghi được phạm vi cài đặt."
+LangString UdmDataTitle ${LANG_ENGLISH} "Your data"
+LangString UdmDataTitle ${LANG_VIETNAMESE} "Dữ liệu của bạn"
+LangString UdmDataSub ${LANG_ENGLISH} "Keep or remove your downloads, database and settings."
+LangString UdmDataSub ${LANG_VIETNAMESE} "Giữ hoặc xóa lượt tải, cơ sở dữ liệu và cài đặt."
+LangString UdmDataIntro ${LANG_ENGLISH} "UDM normally keeps your data (downloads, database, settings) when you uninstall, in case you reinstall. You can remove all of it now."
+LangString UdmDataIntro ${LANG_VIETNAMESE} "Khi gỡ cài đặt, UDM thường giữ lại dữ liệu của bạn (lượt tải, cơ sở dữ liệu, cài đặt) phòng khi bạn cài lại. Bạn có thể xóa hết ngay bây giờ."
+LangString UdmDataRemoveAll ${LANG_ENGLISH} "Remove all UDM data from this computer"
+LangString UdmDataRemoveAll ${LANG_VIETNAMESE} "Xóa toàn bộ dữ liệu UDM khỏi máy này"
+LangString UdmMachineKeysLeft ${LANG_ENGLISH} "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed."
+LangString UdmMachineKeysLeft ${LANG_VIETNAMESE} "Không xóa được khóa tích hợp trình duyệt dùng chung cho cả máy (chưa được cấp quyền quản trị). Mọi dữ liệu lưu riêng cho tài khoản của bạn đã được xóa."
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
@@ -105,13 +158,14 @@ VIAddVersionKey "FileDescription" "${APPNAME} installer"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Cino - PolyForm Noncommercial 1.0.0"
 
 Function un.DataPageCreate
+    !insertmacro MUI_HEADER_TEXT "$(UdmDataTitle)" "$(UdmDataSub)"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
         Abort
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 24u "UDM normally keeps your data (downloads, database, settings) when you uninstall, in case you reinstall. You can remove all of it now."
-    ${NSD_CreateCheckbox} 0 28u 100% 12u "Remove all UDM data from this computer"
+    ${NSD_CreateLabel} 0 0 100% 24u "$(UdmDataIntro)"
+    ${NSD_CreateCheckbox} 0 28u 100% 12u "$(UdmDataRemoveAll)"
     Pop $RemoveAllDataCheckbox
     ${NSD_SetState} $RemoveAllDataCheckbox ${BST_UNCHECKED}
     nsDialogs::Show
@@ -144,6 +198,38 @@ Function RefreshOtherScope
     ${ElseIf} $InstallScope == "user"
     ${AndIf} $ExistingScope == "machine"
         ReadRegStr $OtherScopeDir HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
+    ${EndIf}
+FunctionEnd
+
+; The welcome page shows once: an instance relaunched elevated from the
+; scope page (/ELEVATED /PERMACHINE) goes straight back to that page.
+Function WelcomePre
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "/ELEVATED" $R1
+    ${IfNot} ${Errors}
+        ClearErrors
+        ${GetOptions} $R0 "/PERMACHINE" $R1
+        ${IfNot} ${Errors}
+            Abort
+        ${EndIf}
+    ${EndIf}
+FunctionEnd
+
+; Untick "Open UDM" when setup already relaunched a running copy.
+Function FinishShow
+    ${If} $WasRunning == 1
+        ${NSD_Uncheck} $mui.FinishPage.Run
+    ${EndIf}
+FunctionEnd
+
+; A per-machine install runs elevated: open through explorer so UDM runs
+; as the signed-in user, the same way the WasRunning relaunch does.
+Function LaunchUdm
+    ${If} $InstallScope == "machine"
+        Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+    ${Else}
+        Exec '"$INSTDIR\${EXE}"'
     ${EndIf}
 FunctionEnd
 
@@ -197,7 +283,7 @@ Function .onInit
             ${GetOptions} $R0 "/ELEVATED" $R2
             ${IfNot} ${Errors}
                 ${IfNot} ${Silent}
-                    MessageBox MB_ICONSTOP "UDM needs administrator approval to install for all users. Run this setup as an administrator, or install with /PERUSER."
+                    MessageBox MB_ICONSTOP "$(UdmNeedsAdmin)"
                 ${EndIf}
                 StrCpy $FailureStage "elevation"
                 Call LogSetupFailure
@@ -215,15 +301,16 @@ Function ScopePageCreate
     ${If} ${Silent}
         Abort
     ${EndIf}
+    !insertmacro MUI_HEADER_TEXT "$(UdmScopeTitle)" "$(UdmScopeSub)"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
         Abort
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 24u "Choose who UDM is installed for. You can change this later by reinstalling and picking the other choice."
-    ${NSD_CreateRadioButton} 0 30u 100% 12u "All users on this computer (requires administrator approval)"
+    ${NSD_CreateLabel} 0 0 100% 24u "$(UdmScopeIntro)"
+    ${NSD_CreateRadioButton} 0 30u 100% 12u "$(UdmScopeMachine)"
     Pop $ScopeMachineRadio
-    ${NSD_CreateRadioButton} 0 46u 100% 12u "Only for me"
+    ${NSD_CreateRadioButton} 0 46u 100% 12u "$(UdmScopeUser)"
     Pop $ScopeUserRadio
     ${If} $InstallScope == "machine"
         ${NSD_SetState} $ScopeMachineRadio ${BST_CHECKED}
@@ -231,7 +318,7 @@ Function ScopePageCreate
         ${NSD_SetState} $ScopeUserRadio ${BST_CHECKED}
     ${EndIf}
     ${If} $OtherScopeDir != ""
-        ${NSD_CreateLabel} 0 66u 100% 24u "UDM is currently installed with the other choice. Installing with a different choice removes that copy first; your downloads and settings are kept."
+        ${NSD_CreateLabel} 0 66u 100% 24u "$(UdmScopeOther)"
     ${EndIf}
     nsDialogs::Show
 FunctionEnd
@@ -404,7 +491,7 @@ Section "UDM" SecMain
             StrCpy $FailureStage "migration"
             Call LogSetupFailure
             ${IfNot} ${Silent}
-                MessageBox MB_ICONSTOP "The previous UDM install could not be removed, so this install cannot continue."
+                MessageBox MB_ICONSTOP "$(UdmOldNotRemoved)"
             ${EndIf}
             Abort
         mig_done:
@@ -502,7 +589,7 @@ Section "UDM" SecMain
     FileClose $0
     ${If} ${Errors}
         Call LogSetupFailure
-        Abort "Cannot record installation scope."
+        Abort "$(UdmScopeNotRecorded)"
     ${EndIf}
 
     ; Per-user start menu + desktop shortcut (user profile, not all users).
@@ -673,7 +760,7 @@ Function un.RemoveMachineHostKeys
     rmhk_warn:
         Call un.MachineKeyPresent
         StrCmp $MachineKeysPresent 0 rmhk_done
-        MessageBox MB_ICONEXCLAMATION "The machine-wide browser integration keys could not be removed (administrator approval was not granted). Everything stored per-user has been removed." /SD IDOK
+        MessageBox MB_ICONEXCLAMATION "$(UdmMachineKeysLeft)" /SD IDOK
     rmhk_done:
     Delete "$TEMP\udm-hklm-uninstall.exe"
     Delete "$TEMP\udm-hklm-only.ini"

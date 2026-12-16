@@ -1,3 +1,4 @@
+import { Glyphs } from "../glyphs.slint";
 import { Icons, Icon, IconData } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // Downloads view: a two-row control card over the task table. Header and rows
@@ -7,7 +8,7 @@ import { I18n } from "../i18n.slint";
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
-import { TaskRow } from "../model.slint";
+import { TaskRow, MenuState } from "../model.slint";
 import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, LocalIcons, CheckMark } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -48,20 +49,35 @@ component ToolbarField inherits Rectangle {
     // real change (never at init), which keeps a view switch from stealing
     // focus on its own.
     in property <int> focus-token: 0;
+    // Canvas: a lead glyph and a key hint (e.g. "Ctrl V") on the right while
+    // the field is empty. Both optional, so the filter field stays bare.
+    in property <bool> has-lead: false;
+    in property <IconData> lead;
+    in property <string> hint: "";
+    in property <length> font-px: 12px;
+    property <length> inset: root.has-lead ? 36px : 12px;
     changed focus-token => { input.focus(); }
     background: UdmState.input-bg;
     border-radius: UdmState.radius-control;
     border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? UdmState.accent-ring : UdmState.field-border;
     clip: true;
-    input := TextInput {
+    if root.has-lead: Icon {
         x: 12px;
-        width: parent.width - 24px;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        icon: root.lead;
+        color: Theme.label2;
+    }
+    input := TextInput {
+        x: root.inset;
+        width: parent.width - root.inset - 12px - (root.hint != "" && root.text == "" ? hint-chip.width + 8px : 0px);
         height: parent.height;
         vertical-alignment: center;
         text <=> root.text;
         color: Theme.label;
-        font-size: 12px;
+        font-size: root.font-px;
         accessible-role: text-input;
         accessible-label: root.placeholder;
         accepted => { root.submit(); }
@@ -69,14 +85,32 @@ component ToolbarField inherits Rectangle {
     // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
     Text {
         visible: root.text == "" && !input.has-focus;
-        x: 12px;
-        width: parent.width - 24px;
+        x: root.inset;
+        width: input.width;
         height: parent.height;
         vertical-alignment: center;
         text: root.placeholder;
         color: Theme.label2;
-        font-size: 12px;
+        font-size: root.font-px;
         overflow: elide;
+    }
+    hint-chip := Rectangle {
+        visible: root.hint != "" && root.text == "";
+        x: parent.width - self.width - 12px;
+        y: (parent.height - 18px) / 2;
+        width: hint-t.preferred-width + 10px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Theme.label2.with-alpha(0.5);
+        hint-t := Text {
+            text: root.hint;
+            color: Theme.label2;
+            font-size: 11px;
+            font-weight: 500;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
     }
 }
 
@@ -94,9 +128,9 @@ component LabeledIconButton inherits Rectangle {
     border-radius: UdmState.radius-control;
     background: root.primary
         ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
-        : touch.pressed ? UdmState.hue-purple.with-alpha(0.42)
-        : touch.has-hover ? UdmState.hue-purple.with-alpha(0.30)
-        : UdmState.hue-purple.with-alpha(0.10);
+        : touch.pressed ? Theme.label2.with-alpha(0.30)
+        : touch.has-hover ? Theme.label2.with-alpha(0.20)
+        : Theme.label2.with-alpha(0.10);
     border-width: fs.has-focus ? 2px : 0px;
     border-color: root.primary ? UdmState.accent-fg : UdmState.accent-ring;
     animate background { duration: 120ms; easing: ease-out; }
@@ -241,6 +275,10 @@ component RowCard inherits Rectangle {
     in property <Columns> cols;
     in property <length> row-width;
     in property <bool> compact: false;
+    // Any row selected: every checkbox shows, so a second pick is one click.
+    in property <bool> any-selected: false;
+    // The last row draws no separator under it.
+    in property <bool> last: false;
     callback pause(float);
     callback resume(float);
     callback cancel(float);
@@ -257,8 +295,12 @@ component RowCard inherits Rectangle {
 
     // a row stays "hot" while the pointer is on it OR on one of its buttons
     out property <bool> row-hot: hover.has-hover || pause-b.hovered || resume-b.hovered
-        || retry-b.hovered || open-b.hovered || folder-b.hovered || cancel-b.hovered
+        || retry-b.hovered || open-b.hovered || start-b.hovered
         || delete-b.hovered || more-b.hovered || dismiss-b.hovered || check-touch.has-hover;
+    // Canvas: the file tile leads the row; its checkbox takes the tile's
+    // place while the row is hovered or anything is selected.
+    property <bool> show-check: !root.data.can-dismiss
+        && (root.row-hot || root.data.selected || root.any-selected);
 
     property <bool> moving: root.data.state == "downloading" || root.data.state == "probing"
         || root.data.state == "verifying";
@@ -282,8 +324,9 @@ component RowCard inherits Rectangle {
         return a == "" ? b : b == "" ? a : a + " · " + b;
     }
     // Everything the row says under the name, folded columns first.
-    property <string> meta: root.join(root.join(root.join(
-        root.cols.size-folded ? root.data.total-text : "",
+    property <string> meta: root.join(root.join(root.join(root.join(
+        root.data.transport != "?" ? root.data.transport-label : "",
+        root.cols.size-folded ? root.data.total-text : ""),
         root.cols.added-folded ? root.data.created-text : ""),
         root.join(root.moving ? root.data.segments-text : "",
             root.data.state == "downloading" ? root.data.eta-text : root.data.speed-text)),
@@ -292,19 +335,31 @@ component RowCard inherits Rectangle {
     width: root.row-width;
     height: root.compact ? UdmState.row-height-compact : UdmState.row-height;
     background: transparent;
+    // Flat list: rows share the table card and are parted by a hairline.
+    // Selection is a soft fill with a short inset accent bar (the sidebar's
+    // treatment), not a bordered card.
     Rectangle {
-        x: 1px; y: 2px; width: parent.width - 2px; height: parent.height - 4px;
+        x: 12px; y: parent.height - 1px; width: max(0px, parent.width - 24px); height: 1px;
+        background: Theme.separator;
+        visible: !root.last && !root.data.selected && !root.row-hot;
+    }
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
         border-radius: UdmState.radius-row;
+        clip: true;
         background: root.data.selected ? UdmState.row-selected : transparent;
-        border-width: root.data.selected ? 1px : 0px;
-        border-color: UdmState.accent-border;
         // Quieter than any button's hover fill, so a hovered action still
         // stands out on a hovered row.
         Rectangle {
-            width: 100%; height: 100%; border-radius: UdmState.radius-row;
+            width: 100%; height: 100%;
             background: Theme.label.with-alpha(0.05);
             opacity: root.row-hot ? 1 : 0;
             animate opacity { duration: 120ms; easing: ease-out; }
+        }
+        if root.data.selected: Rectangle {
+            x: 3px; y: 14px; width: 3px; height: max(0px, parent.height - 28px);
+            border-radius: 1.5px;
+            background: UdmState.accent-ring;
         }
     }
     clip: true;
@@ -346,6 +401,10 @@ component RowCard inherits Rectangle {
                 if root.data.can-retry: ContextMenuItem {
                     label: I18n.tr("Retry");
                     clicked => { root.retry(root.data.id); }
+                }
+                if root.data.can-cancel: ContextMenuItem {
+                    label: I18n.tr("Cancel download");
+                    clicked => { root.cancel(root.data.id); }
                 }
                 if !root.data.can-dismiss: ContextMenuItem {
                     label: I18n.tr("Copy URL");
@@ -392,9 +451,9 @@ component RowCard inherits Rectangle {
     // Selection checkbox. Notices are not tasks, so theirs stays hidden. The
     // whole lead band is the target, not just the 16px box.
     CheckMark {
-        x: 12px;
+        x: 22px;
         y: (parent.height - self.height) / 2;
-        visible: !root.data.can-dismiss;
+        visible: root.show-check;
         checked: root.data.selected;
         accessible-role: checkbox;
         accessible-label: root.data.name;
@@ -403,7 +462,7 @@ component RowCard inherits Rectangle {
     }
     check-touch := TouchArea {
         x: 0px;
-        width: 40px;
+        width: 60px;
         height: 100%;
         enabled: !root.data.can-dismiss;
         mouse-cursor: pointer;
@@ -415,7 +474,8 @@ component RowCard inherits Rectangle {
 
     // File-type tile.
     Rectangle {
-        x: 40px;
+        visible: !root.show-check;
+        x: 12px;
         y: (parent.height - self.height) / 2;
         width: 36px;
         height: 36px;
@@ -462,21 +522,6 @@ component RowCard inherits Rectangle {
                 width: 100%;
                 height: 18px;
                 spacing: 8px;
-                if root.data.transport-label != "" && root.data.transport != "?": Rectangle {
-                    width: protocol.preferred-width + 12px;
-                    border-radius: UdmState.radius-badge;
-                    background: Theme.sidebar-sel;
-                    protocol := Text {
-                        width: 100%;
-                        height: 100%;
-                        text: root.data.transport-label;
-                        color: Theme.label2;
-                        font-size: 10px;
-                        font-weight: 600;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                }
                 if root.data.error-text == "": Rectangle {
                     horizontal-stretch: 1;
                     meta-text := Text {
@@ -520,22 +565,17 @@ component RowCard inherits Rectangle {
             height: 100%;
             alignment: center;
             spacing: 2px;
+            // Canvas: "2.17 / 6.20 GiB" while bytes are still coming.
             Text {
                 width: 100%;
                 horizontal-alignment: ColumnAlign.size;
-                text: root.data.total-text;
+                text: root.data.state != "completed" && root.data.received-text != ""
+                    && root.data.total-text != "" && root.data.received-text != root.data.total-text
+                    ? root.data.received-text + " / " + root.data.total-text
+                    : root.data.total-text != "" ? root.data.total-text : root.data.received-text;
                 font-family: UdmState.numeric-family;
                 color: Theme.label;
                 font-size: 12px;
-                overflow: elide;
-            }
-            if root.data.state != "completed" && root.data.received-text != "": Text {
-                width: 100%;
-                horizontal-alignment: ColumnAlign.size;
-                text: root.data.received-text;
-                font-family: UdmState.numeric-family;
-                color: Theme.label2;
-                font-size: 11px;
                 overflow: elide;
             }
         }
@@ -569,9 +609,8 @@ component RowCard inherits Rectangle {
                 if root.data.state == "downloading" && root.data.percent >= 0: Text {
                     text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
                     font-family: UdmState.numeric-family;
-                    color: Theme.label;
+                    color: Theme.label2;
                     font-size: 12px;
-                    font-weight: 600;
                     vertical-alignment: center;
                 }
                 if root.data.state != "downloading" || root.data.percent < 0: Text {
@@ -590,8 +629,9 @@ component RowCard inherits Rectangle {
                     horizontal-alignment: right;
                     text: root.data.speed-text;
                     font-family: UdmState.numeric-family;
-                    color: UdmState.accent-hi;
+                    color: UdmState.speed;
                     font-size: 12px;
+                    font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -632,10 +672,9 @@ component RowCard inherits Rectangle {
         }
     }
 
-    // ACTIONS: three fixed slots packed against the right inset, the same
-    // edge the header label ends on. Slot A is the labelled verb, slot B
-    // Folder or Cancel, slot C the one delete (finished files) or More
-    // (everything else, whose only removal is the labelled list-only one).
+    // ACTIONS (canvas): one icon for the row's main verb, then the delete
+    // (finished files) or More. Cancel, Open Folder and the rest live in
+    // More and the right-click menu, with the same callbacks.
     Rectangle {
         x: root.cols.actions-x;
         y: (parent.height - self.height) / 2;
@@ -643,61 +682,54 @@ component RowCard inherits Rectangle {
         height: UdmState.compact-height;
         property <length> slot: UdmState.compact-height;
         property <length> c-x: self.width - self.slot;
-        property <length> b-x: self.c-x - 8px - self.slot;
-        property <length> a-w: self.b-x - 8px;
-        open-b := TintedPill {
-            x: 0px; width: parent.a-w;
-            label: I18n.tr("Open");
-            shown: root.data.can-open-file;
-            clicked => { root.open-file(root.data.id); }
+        property <length> a-x: self.c-x - 6px - self.slot;
+        open-b := SquircleButton {
+            x: parent.a-x; extent: parent.slot;
+            icon: Glyphs.folder;
+            tip: I18n.tr("Open Folder");
+            shown: root.data.can-open-folder && !root.data.can-pause && !root.data.can-resume
+                && !root.data.can-retry;
+            clicked => { root.open-folder(root.data.id); }
         }
-        pause-b := TintedPill {
-            x: 0px; width: parent.a-w;
-            label: I18n.tr("Pause");
-            hue: UdmState.hue-amber;
+        pause-b := SquircleButton {
+            x: parent.a-x; extent: parent.slot;
+            icon: Glyphs.pause;
+            tip: I18n.tr("Pause");
             shown: root.data.can-pause;
             clicked => { root.pause(root.data.id); }
         }
-        resume-b := TintedPill {
-            x: 0px; width: parent.a-w;
-            label: I18n.tr("Resume");
-            hue: UdmState.hue-green;
-            shown: root.data.can-resume;
+        resume-b := SquircleButton {
+            x: parent.a-x; extent: parent.slot;
+            icon: Glyphs.play;
+            tip: I18n.tr("Resume");
+            shown: root.data.can-resume && !root.data.can-pause;
             clicked => { root.resume(root.data.id); }
         }
-        retry-b := TintedPill {
-            x: 0px; width: parent.a-w;
-            label: I18n.tr("Retry");
-            hue: UdmState.hue-green;
+        retry-b := SquircleButton {
+            x: parent.a-x; extent: parent.slot;
+            icon: Glyphs.retry;
+            tip: I18n.tr("Retry");
             shown: root.data.can-retry;
             clicked => { root.retry(root.data.id); }
         }
+        // Queued and probing rows only stop; their verb is Cancel.
+        start-b := SquircleButton {
+            x: parent.a-x; extent: parent.slot;
+            icon: Glyphs.stop;
+            tip: I18n.tr("Cancel download");
+            shown: root.data.can-cancel && !root.data.can-pause && !root.data.can-resume;
+            clicked => { root.cancel(root.data.id); }
+        }
         dismiss-b := TintedPill {
-            x: parent.b-x - 24px; width: parent.width - self.x;
+            x: parent.a-x - 40px; width: parent.width - self.x;
             label: I18n.tr("Dismiss");
             hue: UdmState.hue-blue;
             shown: root.data.can-dismiss;
             clicked => { root.dismiss(root.data.key); }
         }
-        folder-b := SquircleButton {
-            x: parent.b-x; extent: parent.slot;
-            icon: Icons.folder;
-            hue: UdmState.hue-amber;
-            tip: I18n.tr("Open Folder");
-            shown: root.data.can-open-folder && !root.data.can-cancel;
-            clicked => { root.open-folder(root.data.id); }
-        }
-        cancel-b := SquircleButton {
-            x: parent.b-x; extent: parent.slot;
-            icon: Icons.stop;
-            hue: UdmState.hue-red;
-            tip: I18n.tr("Cancel");
-            shown: root.data.can-cancel;
-            clicked => { root.cancel(root.data.id); }
-        }
         delete-b := SquircleButton {
             x: parent.c-x; extent: parent.slot;
-            icon: Icons.trash;
+            icon: Glyphs.trash;
             hue: UdmState.hue-red;
             tip: I18n.tr("Move to Recycle Bin");
             shown: root.data.can-open-file;
@@ -705,8 +737,7 @@ component RowCard inherits Rectangle {
         }
         more-b := SquircleButton {
             x: parent.c-x; extent: parent.slot;
-            icon: LocalIcons.more;
-            hue: Theme.label2;
+            icon: Glyphs.more;
             tip: I18n.tr("More actions");
             shown: !root.data.can-open-file && !root.data.can-dismiss;
             clicked => { root.open-menu(root.width, root.height / 2 + 16px); }
@@ -734,6 +765,7 @@ export component DownloadsView inherits Rectangle {
     in property <bool> can-strip-copy: false;
     in property <bool> can-strip-retry: false;
     callback quick-add-requested();
+    callback batch-requested();
     callback add-submitted();
     callback strip-resume();
     callback strip-pause();
@@ -748,6 +780,8 @@ export component DownloadsView inherits Rectangle {
     callback bulk-remove();
     callback bulk-recycle();
     callback clear-finished();
+    in property <MenuState> menu-state;
+    callback menu-command(string);
     changed filter => { scroll.viewport-y = 0px; }
     public function reset-scroll() {
         scroll.viewport-y = 0px;
@@ -803,17 +837,17 @@ export component DownloadsView inherits Rectangle {
     in property <int> status-sort: 0;
     in property <int> added-sort: 0;
 
-    // Column contract (logical px): lead 76 (checkbox 40 + file tile 36),
-    // NAME the rest with 280 as its floor, SIZE 96, STATUS 150, ADDED 135,
-    // ACTIONS 140. When the viewport cannot hold that, ADDED and then SIZE
+    // Column contract (logical px): lead 60 (file tile 36, its checkbox on top),
+    // NAME the rest with 280 as its floor, SIZE 136, STATUS 150, ADDED 135,
+    // ACTIONS 88. When the viewport cannot hold that, ADDED and then SIZE
     // fold into the line under the name; nothing is dropped and nothing
     // scrolls sideways. Under about 910px of window even that leaves less
     // than 280 for the name, and it gives way so ACTIONS stays on screen. A
     // column the user resized keeps that width and is never folded.
-    property <length> lead-w: 76px;
+    property <length> lead-w: 60px;
     property <length> name-min: 280px;
-    property <length> actions-w: 140px;
-    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 96px;
+    property <length> actions-w: 88px;
+    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 136px;
     property <length> status-want: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : 150px;
     property <length> added-want: !root.added-visible ? 0px : root.added-override >= 0px ? root.added-override : 135px;
     property <length> base-want: root.lead-w + (root.name-visible ? root.name-min : 0px) + root.status-want + root.actions-w;
@@ -865,19 +899,13 @@ export component DownloadsView inherits Rectangle {
 
         // Control card: two rows, always. Row 1 adds, row 2 acts and filters.
         // A pending bulk removal takes over row 2 instead of adding a third.
+        // Canvas: no card around the controls. The link field and its two
+        // buttons, then one row of actions and the filter.
         Rectangle {
             width: 100%;
-            height: 112px;
+            height: 84px;
             vertical-stretch: 0;
-            background: Theme.group;
-            border-radius: UdmState.radius-card;
-            border-width: 1px;
-            border-color: Theme.separator;
             VerticalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 14px;
-                padding-bottom: 14px;
                 spacing: 12px;
                 HorizontalLayout {
                     height: 40px;
@@ -886,25 +914,37 @@ export component DownloadsView inherits Rectangle {
                         horizontal-stretch: 1;
                         text <=> root.add-urls;
                         placeholder: I18n.tr("Paste a URL and press Enter to download");
+                        has-lead: true;
+                        lead: Glyphs.link;
+                        hint: "Ctrl V";
+                        font-px: 13px;
+                        background: Theme.group;
                         submit => { root.add-submitted(); }
                     }
                     // The one Add. With a URL it starts the download; with the
                     // field empty it opens the full Add Download dialog.
                     LabeledIconButton {
                         primary: true;
-                        icon: Icons.plus;
+                        icon: Glyphs.add;
                         label: I18n.tr("Add");
                         clicked => {
                             if (root.add-urls == "") { root.quick-add-requested(); }
                             else { root.add-submitted(); }
                         }
                     }
+                    // Canvas: batch sits beside Add, so several links have
+                    // their own door instead of hiding in the Add page.
+                    LabeledIconButton {
+                        icon: Glyphs.batch;
+                        label: I18n.tr("Batch");
+                        clicked => { root.batch-requested(); }
+                    }
                 }
                 if !root.bulk-remove-armed: HorizontalLayout {
                     height: 32px;
                     spacing: 8px;
                     SquircleButton {
-                        icon: root.can-strip-retry ? Icons.sync : Icons.play;
+                        icon: root.can-strip-retry ? Glyphs.retry : Glyphs.play;
                         hue: UdmState.hue-green;
                         tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
                         is-enabled: root.can-strip-resume;
@@ -914,7 +954,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
-                        icon: Icons.pause;
+                        icon: Glyphs.pause;
                         hue: UdmState.hue-amber;
                         tip: I18n.tr("Pause");
                         is-enabled: root.can-strip-pause;
@@ -924,7 +964,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
-                        icon: Icons.stop;
+                        icon: Glyphs.stop;
                         hue: UdmState.hue-red;
                         tip: I18n.tr("Cancel");
                         is-enabled: root.can-strip-cancel;
@@ -936,7 +976,7 @@ export component DownloadsView inherits Rectangle {
                         Rectangle { width: 1px; height: 18px; background: UdmState.border-strong; }
                     }
                     SquircleButton {
-                        icon: Icons.trash;
+                        icon: Glyphs.trash;
                         hue: UdmState.hue-red;
                         tip: I18n.tr("Move to Recycle Bin");
                         is-enabled: root.recyclable-count > 0;
@@ -950,29 +990,30 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
-                        icon: Icons.folder;
+                        icon: Glyphs.folder;
                         hue: UdmState.hue-amber;
                         tip: I18n.tr("Open Folder");
                         is-enabled: root.can-strip-folder;
                         clicked => { root.strip-open-folder(); }
                     }
                     SquircleButton {
-                        icon: Icons.link;
+                        icon: Glyphs.link;
                         hue: UdmState.hue-cyan;
                         tip: I18n.tr("Copy URL");
                         is-enabled: root.can-strip-copy;
                         clicked => { root.strip-copy-url(); }
                     }
+                    // The menu bar is gone (Cino 16/12): its list-wide
+                    // commands live here, after the selection's own items.
                     more-b := SquircleButton {
-                        icon: LocalIcons.more;
+                        icon: Glyphs.more;
                         hue: Theme.label2;
                         tip: I18n.tr("More actions");
-                        is-enabled: root.can-strip-open || root.can-strip-remove;
                         clicked => { strip-menu.show(); }
                         strip-menu := PopupWindow {
                             x: 0px;
                             y: parent.height + 4px;
-                            width: 190px;
+                            width: 220px;
                             Rectangle {
                                 background: Theme.group;
                                 border-width: 1px;
@@ -1001,6 +1042,38 @@ export component DownloadsView inherits Rectangle {
                                             }
                                         }
                                     }
+                                    Rectangle { height: 1px; background: Theme.separator; }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Pause all");
+                                        is-enabled: root.menu-state.pause-all;
+                                        clicked => { root.menu-command("pause-all"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Resume all");
+                                        is-enabled: root.menu-state.resume-all;
+                                        clicked => { root.menu-command("resume-all"); }
+                                    }
+                                    Rectangle { height: 1px; background: Theme.separator; }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Import");
+                                        is-enabled: root.menu-state.import;
+                                        clicked => { root.menu-command("import"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Speed limit");
+                                        is-enabled: root.menu-state.speed-limit;
+                                        clicked => { root.menu-command("speed-limit"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Scheduler");
+                                        is-enabled: root.menu-state.scheduler;
+                                        clicked => { root.menu-command("scheduler"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Show details");
+                                        is-enabled: root.menu-state.show-details;
+                                        clicked => { root.menu-command("show-details"); }
+                                    }
                                 }
                             }
                         }
@@ -1014,23 +1087,22 @@ export component DownloadsView inherits Rectangle {
                         placeholder: I18n.tr("Filter downloads");
                     }
                     if root.selected-count > 0 && !root.tight: LabeledIconButton {
-                        icon: Icons.close;
+                        icon: Glyphs.close;
                         label: I18n.tr("Clear selected");
                         clicked => { root.clear-selection(); }
                     }
                     if root.selected-count > 0 && root.tight: SquircleButton {
-                        icon: Icons.close;
+                        icon: Glyphs.close;
                         tip: I18n.tr("Clear selected");
                         clicked => { root.clear-selection(); }
                     }
                     if !root.tight: LabeledIconButton {
-                        icon: Icons.clear;
+                        icon: Glyphs.checklist;
                         label: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }
                     }
                     if root.tight: SquircleButton {
-                        icon: Icons.clear;
-                        hue: UdmState.hue-purple;
+                        icon: Glyphs.checklist;
                         tip: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }
                     }
@@ -1159,7 +1231,7 @@ export component DownloadsView inherits Rectangle {
                 // Select all. Space toggles it from the keyboard.
                 select-all-box := FocusScope {
                     x: 0px; y: 0px;
-                    width: 40px; height: 100%;
+                    width: 60px; height: 100%;
                     property <bool> full: root.tasks.length > 0 && root.selected-count == root.tasks.length;
                     function flip() {
                         if (self.full) { root.clear-selection(); } else { root.select-all(); }
@@ -1177,7 +1249,7 @@ export component DownloadsView inherits Rectangle {
                         return reject;
                     }
                     CheckMark {
-                        x: 12px;
+                        x: 22px;
                         y: (parent.height - self.height) / 2;
                         checked: select-all-box.full;
                         partial: root.selected-count > 0 && !select-all-box.full;
@@ -1193,7 +1265,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.name-x; y: 0px;
                     text-align: ColumnAlign.name;
-                    label: I18n.tr("NAME");
+                    label: I18n.tr("Name");
                     minimum: 120px;
                     sort-dir: root.name-sort;
                     column-width: root.cols.name-w;
@@ -1207,7 +1279,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.size-x; y: 0px;
                     text-align: ColumnAlign.size;
-                    label: I18n.tr("SIZE");
+                    label: I18n.tr("Size");
                     minimum: 72px;
                     sort-dir: root.size-sort;
                     column-width: root.cols.size-w;
@@ -1221,7 +1293,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.status-x; y: 0px;
                     text-align: ColumnAlign.status;
-                    label: I18n.tr("STATUS");
+                    label: I18n.tr("Status");
                     minimum: 120px;
                     sort-dir: root.status-sort;
                     column-width: root.cols.status-w;
@@ -1235,7 +1307,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.added-x; y: 0px;
                     text-align: ColumnAlign.added;
-                    label: I18n.tr("ADDED");
+                    label: I18n.tr("Added");
                     minimum: 110px;
                     sort-dir: root.added-sort;
                     column-width: root.cols.added-w;
@@ -1250,7 +1322,7 @@ export component DownloadsView inherits Rectangle {
                     x: root.cols.actions-x + UdmState.cell-inset;
                     width: root.cols.actions-w - 2 * UdmState.cell-inset;
                     height: 100%;
-                    text: I18n.tr("ACTIONS");
+                    text: I18n.tr("Actions");
                     color: Theme.label2;
                     font-size: 11px;
                     font-weight: 600;
@@ -1271,8 +1343,10 @@ export component DownloadsView inherits Rectangle {
                 x: 0px; y: 36px;
                 width: parent.width;
                 height: max(parent.height - 36px, root.active-row-height);
-                for row in root.tasks: RowCard {
+                for row[i] in root.tasks: RowCard {
                     data: row;
+                    last: i == root.tasks.length - 1;
+                    any-selected: root.selected-count > 0;
                     compact: root.height < 300px;
                     row-width: max(list.width, root.table-width);
                     cols: root.cols;
@@ -1324,19 +1398,19 @@ export component DownloadsView inherits Rectangle {
                 padding: 4px;
                 spacing: 2px;
                 ContextMenuItem {
-                    label: (root.name-visible ? "✓ " : "     ") + I18n.tr("NAME");
+                    label: (root.name-visible ? "✓ " : "     ") + I18n.tr("Name");
                     clicked => { root.toggle-column("name"); }
                 }
                 ContextMenuItem {
-                    label: (root.size-visible ? "✓ " : "     ") + I18n.tr("SIZE");
+                    label: (root.size-visible ? "✓ " : "     ") + I18n.tr("Size");
                     clicked => { root.toggle-column("size"); }
                 }
                 ContextMenuItem {
-                    label: (root.status-visible ? "✓ " : "     ") + I18n.tr("STATUS");
+                    label: (root.status-visible ? "✓ " : "     ") + I18n.tr("Status");
                     clicked => { root.toggle-column("state"); }
                 }
                 ContextMenuItem {
-                    label: (root.added-visible ? "✓ " : "     ") + I18n.tr("ADDED");
+                    label: (root.added-visible ? "✓ " : "     ") + I18n.tr("Added");
                     clicked => { root.toggle-column("created"); }
                 }
                 Rectangle { height: 1px; background: Theme.separator; }

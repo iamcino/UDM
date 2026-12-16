@@ -1,15 +1,15 @@
-// A6 batch download builder. An explicit generator window opened from the
-// Add view: one `*` wildcard over an integer range (with zero-pad width) or
-// a same-case letter range. The preview (first/second/last, total, capped
-// rows with per-item name/destination and duplicate flags) is computed
-// locally — nothing here touches the network before Start/Later (GA4).
-// The literal multi-URL Add form is unchanged and never interprets `*`.
+// A6 batch download builder, laid out to the approved canvas (Batch
+// board): one * wildcard, From / To / digits steppers, a numbered preview
+// card, one settings card (save to, skip duplicates) and the footer
+// Cancel / Download later / Start. Nothing here touches the network before
+// Start or Later (GA4). The literal multi-URL Add form never interprets *.
 
-import { Theme, Lang, WindowFrame } from "@cino-ui";
+import { Theme, Lang, WindowFrame, Icon, IconData, Switch } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
-import { LineEdit, CheckBox, ListView } from "std-widgets.slint";
+import { Glyphs } from "glyphs.slint";
+import { ActionButton, ChromeOverlay } from "widgets.slint";
+import { ListView } from "std-widgets.slint";
 
 export struct BatchRow {
     url: string,
@@ -18,9 +18,127 @@ export struct BatchRow {
     flag: string,
 }
 
+// Pattern field: link glyph inside, monospace text.
+component PatternField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    height: 38px;
+    background: Theme.group-alt;
+    border-radius: Theme.r-control;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 8px;
+        VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 16px; height: 16px; icon: Glyphs.link; color: Theme.label; } }
+        Rectangle {
+            horizontal-stretch: 1;
+            if root.text == "": Text {
+                width: 100%; height: 100%;
+                text: root.placeholder;
+                color: Theme.label2;
+                font-family: UdmState.numeric-family;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: 100%; height: 100%;
+                text <=> root.text;
+                color: Theme.label;
+                font-family: UdmState.numeric-family;
+                font-size: 13px;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-role: text-input;
+                accessible-label: root.placeholder;
+            }
+        }
+    }
+}
+
+// Stepper: minus, an editable value, plus. The buttons step whole
+// numbers; anything else (a letter range end) is typed.
+component Stepper inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <int> minimum: 0;
+    in property <string> description;
+    height: 32px;
+    width: 96px;
+    background: Theme.group-alt;
+    border-radius: Theme.r-control;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    function step(delta: int) {
+        if (root.text == "") {
+            root.text = max(root.minimum, (root.placeholder.is-float() ? root.placeholder.to-float() : 0) + delta);
+        } else if (root.text.is-float()) {
+            root.text = max(root.minimum, root.text.to-float() + delta);
+        }
+    }
+    HorizontalLayout {
+        Rectangle {
+            width: 30px;
+            background: minus.has-hover ? Theme.label.with-alpha(0.08) : transparent;
+            border-radius: Theme.r-control;
+            Text { text: "\u{2212}"; color: Theme.label2; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+            minus := TouchArea { clicked => { root.step(-1); } }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if root.text == "": Text {
+                width: 100%; height: 100%;
+                text: root.placeholder;
+                color: Theme.label2;
+                font-size: 13px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            input := TextInput {
+                width: 100%; height: 100%;
+                text <=> root.text;
+                color: Theme.label;
+                font-size: 13px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-role: text-input;
+                accessible-label: root.description;
+            }
+        }
+        Rectangle {
+            width: 30px;
+            background: plus.has-hover ? Theme.label.with-alpha(0.08) : transparent;
+            border-radius: Theme.r-control;
+            Text { text: "+"; color: Theme.label2; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+            plus := TouchArea { clicked => { root.step(1); } }
+        }
+    }
+}
+
+// One row of a settings card: glyph, content, trailing control.
+component CardRow inherits Rectangle {
+    in property <IconData> icon;
+    in property <bool> last;
+    min-height: 46px;
+    if !root.last: Rectangle {
+        x: 14px; y: parent.height - 1px;
+        width: parent.width - 28px; height: 1px;
+        background: Theme.separator;
+    }
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 14px; spacing: 12px;
+        VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 18px; height: 18px; icon: root.icon; color: Theme.label; } }
+        @children
+    }
+}
+
 export component BatchWindow inherits Window {
     out property <string> title-text: I18n.tr("Batch Download");
-    out property <string> start-label-text: I18n.tr("Start Download");
+    out property <string> start-label-text: root.total <= 0 ? I18n.tr("Start Download")
+        : I18n.tr("Start downloading") + " " + root.total + " " + I18n.tr("files");
     title: root.title-text;
     icon: @image-url("../assets/icon.png");
     no-frame: true;
@@ -30,7 +148,7 @@ export component BatchWindow inherits Window {
     preferred-width: 680px;
     preferred-height: 660px;
     min-width: 560px;
-    min-height: 480px;
+    min-height: 520px;
     max-width: 100000px;
     max-height: 100000px;
 
@@ -43,6 +161,10 @@ export component BatchWindow inherits Window {
     in-out property <WindowFrame> frame;
 
     in-out property <string> pattern-text;
+    // The steppers write from/to; range-text is what Rust parses
+    // ("1..50", or a letter range typed into the fields).
+    in-out property <string> from-text;
+    in-out property <string> to-text;
     in-out property <string> range-text;
     in-out property <string> width-text;
     in-out property <string> dest-text;
@@ -50,6 +172,9 @@ export component BatchWindow inherits Window {
     in-out property <bool> ack-large: false;
 
     in property <string> preview-text;
+    in property <int> total;
+    in property <string> count-text;
+    in property <string> more-text;
     in property <[BatchRow]> rows;
     in property <bool> needs-ack: false;
     in property <bool> can-submit: false;
@@ -63,6 +188,7 @@ export component BatchWindow inherits Window {
     callback later;
     callback retry;
     callback dismiss;
+    callback browse;
     callback chrome-minimize;
     callback chrome-toggle-maximize;
     callback chrome-drag;
@@ -78,7 +204,20 @@ export component BatchWindow inherits Window {
         fs.focus();
     }
 
+    function sync-range() {
+        root.range-text = root.from-text == "" && root.to-text == "" ? "" : root.from-text + ".." + root.to-text;
+    }
+    // Sample of the zero padding, shown beside the digits stepper.
+    property <int> pad: root.width-text.is-float() ? root.width-text.to-float() : 0;
+    property <string> pad-sample: root.pad >= 5 ? "00001, 00002…"
+        : root.pad == 4 ? "0001, 0002…"
+        : root.pad == 3 ? "001, 002, 003…"
+        : root.pad == 2 ? "01, 02, 03…"
+        : "1, 2, 3…";
+
     changed pattern-text => { root.edited(); }
+    changed from-text => { root.sync-range(); }
+    changed to-text => { root.sync-range(); }
     changed range-text => { root.edited(); }
     changed width-text => { root.edited(); }
     changed dest-text => { root.edited(); }
@@ -103,152 +242,252 @@ export component BatchWindow inherits Window {
             }
 
             VerticalLayout {
-                padding: 16px;
-                spacing: 10px;
+                spacing: 0px;
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: root.title-text;
-                        color: Theme.label;
-                        font-size: 15px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                    }
-                }
-
-                Text {
-                    text: I18n.tr("One * wildcard, expanded over a range. Nothing is probed or downloaded until you press Start or Later.");
-                    color: UdmState.text-faint;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-
-                SectionTitle { label: I18n.tr("URL PATTERN"); }
-                LineEdit {
-                    text <=> root.pattern-text;
-                    placeholder-text: "https://example.com/file*.bin";
-                }
-
-                HorizontalLayout {
-                    spacing: 10px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 4px;
-                        SectionTitle { label: I18n.tr("RANGE (INCLUSIVE)"); }
-                        LineEdit {
-                            text <=> root.range-text;
-                            placeholder-text: "1..100 " + I18n.tr("or") + " A..Z";
-                        }
-                    }
-                    VerticalLayout {
-                        spacing: 4px;
-                        SectionTitle { label: I18n.tr("ZERO-PAD WIDTH"); }
-                        LineEdit {
-                            width: 110px;
-                            text <=> root.width-text;
-                            placeholder-text: "0";
-                        }
-                    }
-                }
-
-                if root.preview-text != "": Text {
-                    text: root.preview-text;
-                    color: Theme.label2;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-                if root.error-text != "": Text {
-                    text: root.error-text;
-                    color: UdmState.err;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-
-                Rectangle {
+                VerticalLayout {
                     vertical-stretch: 1;
-                    min-height: 90px;
-                    background: UdmState.input-bg;
-                    border-radius: Theme.r-control;
-                    border-width: 1px;
-                    border-color: Theme.separator;
-                    clip: true;
-                    ListView {
-                        width: 100%;
-                        height: 100%;
-                        for row in root.rows: VerticalLayout {
-                            padding: 6px;
-                            spacing: 2px;
+                    padding-left: 22px;
+                    padding-right: 22px;
+                    padding-top: 10px;
+                    padding-bottom: 14px;
+                    spacing: 14px;
+
+                    Text {
+                        vertical-stretch: 0;
+                        text: I18n.tr("Use one * for the number. Nothing downloads until you press Start.");
+                        color: Theme.label2;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+
+                    VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: 8px;
+                        Text { text: I18n.tr("URL pattern"); color: Theme.label; font-size: 12.5px; font-weight: 600; }
+                        PatternField {
+                            text <=> root.pattern-text;
+                            placeholder: "https://example.com/file-*.mp4";
+                        }
+                    }
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 12px;
+                        Text { text: I18n.tr("From"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; }
+                        Stepper { text <=> root.from-text; placeholder: "1"; description: I18n.tr("From"); }
+                        Text { text: I18n.tr("to"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; }
+                        Stepper { text <=> root.to-text; placeholder: "10"; description: I18n.tr("to"); }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: I18n.tr("Digits"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; }
+                        Stepper { text <=> root.width-text; placeholder: "0"; description: I18n.tr("Digits"); }
+                        Text { width: 108px; text: root.pad-sample; color: Theme.label2; font-size: 12.5px; vertical-alignment: center; overflow: elide; }
+                    }
+
+                    // Preview card: count badge, numbered links, remainder.
+                    Rectangle {
+                        vertical-stretch: 1;
+                        min-height: 120px;
+                        background: Theme.group;
+                        border-radius: 12px;
+                        clip: true;
+                        VerticalLayout {
+                            padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 10px;
+                            spacing: 4px;
                             HorizontalLayout {
-                                spacing: 6px;
+                                vertical-stretch: 0;
+                                spacing: 8px;
+                                VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 16px; height: 16px; icon: Glyphs.eye; color: Theme.label; } }
+                                Text { text: I18n.tr("Preview"); color: Theme.label; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                                if root.count-text != "": VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        height: 20px;
+                                        width: count-label.preferred-width + 18px;
+                                        border-radius: 10px;
+                                        background: Theme.accent.with-alpha(0.16);
+                                        count-label := Text {
+                                            text: root.count-text;
+                                            color: UdmState.accent-hi;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                            if root.error-text != "": Text {
+                                vertical-stretch: 0;
+                                text: root.error-text;
+                                color: UdmState.err;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            Rectangle {
+                                vertical-stretch: 1;
+                                if root.rows.length == 0 && root.error-text == "": Text {
+                                    width: 100%;
+                                    text: I18n.tr("Type a pattern with * and a range to see the links here.");
+                                    color: Theme.label2;
+                                    font-size: 12px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                ListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for row[i] in root.rows: Rectangle {
+                                        height: 30px;
+                                        if i < root.rows.length - 1: Rectangle {
+                                            y: parent.height - 1px;
+                                            width: parent.width; height: 1px;
+                                            background: Theme.separator;
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 10px;
+                                            Text {
+                                                width: 28px;
+                                                text: i + 1;
+                                                color: Theme.label2;
+                                                font-family: UdmState.numeric-family;
+                                                font-size: 12.5px;
+                                                horizontal-alignment: right;
+                                                vertical-alignment: center;
+                                            }
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                preferred-width: 0px;
+                                                text: row.url;
+                                                color: Theme.label;
+                                                font-family: UdmState.numeric-family;
+                                                font-size: 12.5px;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                            if row.flag != "": Text {
+                                                text: row.flag;
+                                                color: UdmState.warn;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if root.more-text != "": Text {
+                                vertical-stretch: 0;
+                                text: root.more-text;
+                                color: Theme.label2;
+                                font-size: 12px;
+                            }
+                        }
+                    }
+
+                    // Settings card: where files go, and the duplicate rule.
+                    Rectangle {
+                        vertical-stretch: 0;
+                        background: Theme.group;
+                        border-radius: 12px;
+                        VerticalLayout {
+                            CardRow {
+                                icon: Glyphs.folder;
+                                Text { width: 80px; text: I18n.tr("Save to"); color: Theme.label2; font-size: 12.5px; vertical-alignment: center; }
                                 Text {
                                     horizontal-stretch: 1;
-                                    text: row.url;
-                                    color: Theme.label;
-                                    font-size: 11px;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    text: root.dest-text != "" ? root.dest-text : I18n.tr("Default download folder");
+                                    color: root.dest-text != "" ? Theme.label : Theme.label2;
+                                    font-size: 12.5px;
+                                    vertical-alignment: center;
                                     overflow: elide;
                                 }
-                                if row.flag != "": Text {
-                                    text: row.flag;
-                                    color: UdmState.warn;
-                                    font-size: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    ActionButton {
+                                        label: I18n.tr("Choose…");
+                                        secondary: true;
+                                        clicked => { root.browse(); }
+                                    }
                                 }
                             }
-                            Text {
-                                text: row.name + "  →  " + row.dest;
-                                color: UdmState.text-faint;
-                                font-size: 10px;
-                                overflow: elide;
+                            CardRow {
+                                icon: Glyphs.filter;
+                                last: !root.needs-ack;
+                                Text { horizontal-stretch: 1; text: I18n.tr("Skip URLs that are already in the task list"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; wrap: word-wrap; }
+                                VerticalLayout { horizontal-stretch: 0; alignment: center; Switch { checked <=> root.skip-duplicates; } }
+                            }
+                            if root.needs-ack: CardRow {
+                                icon: Glyphs.warning;
+                                last: true;
+                                Text { horizontal-stretch: 1; text: I18n.tr("This is a large batch. I reviewed the total and want to create all these tasks."); color: UdmState.warn; font-size: 12.5px; vertical-alignment: center; wrap: word-wrap; }
+                                VerticalLayout { horizontal-stretch: 0; alignment: center; Switch { checked <=> root.ack-large; } }
                             }
                         }
                     }
-                }
 
-                if root.needs-ack: CheckBox {
-                    text: I18n.tr("This is a large batch. I reviewed the total and want to create all these tasks.");
-                    checked <=> root.ack-large;
-                }
-                CheckBox {
-                    text: I18n.tr("Skip URLs that are already in the task list");
-                    checked <=> root.skip-duplicates;
-                }
-
-                SectionTitle { label: I18n.tr("SAVE TO (EMPTY = DEFAULT)"); }
-                LineEdit {
-                    text <=> root.dest-text;
-                    placeholder-text: I18n.tr("Default download folder");
-                }
-
-                if root.result-text != "": Text {
-                    text: root.result-text;
-                    color: root.result-error ? UdmState.err : Theme.label2;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-
-                HorizontalLayout {
-                    spacing: 8px;
-                    ActionButton {
-                        label: root.start-label-text;
-                        primary: true;
-                        is-enabled: root.can-submit;
-                        clicked => { root.start(); }
+                    if root.result-text != "": Text {
+                        vertical-stretch: 0;
+                        text: root.result-text;
+                        color: root.result-error ? UdmState.err : Theme.label2;
+                        font-size: 12px;
+                        wrap: word-wrap;
                     }
-                    ActionButton {
-                        label: I18n.tr("Download Later");
-                        is-enabled: root.can-submit;
-                        clicked => { root.later(); }
+                }
+
+                // Footer: Retry failed on the left when it applies; Cancel
+                // as a quiet text button, Download later, the one primary
+                // Start that names the file count.
+                Rectangle {
+                    vertical-stretch: 0;
+                    height: 64px;
+                    Rectangle {
+                        y: 0px;
+                        width: 100%;
+                        height: 1px;
+                        background: Theme.separator;
                     }
-                    ActionButton {
-                        label: I18n.tr("Retry failed");
-                        shown: root.can-retry;
-                        clicked => { root.retry(); }
-                    }
-                    HorizontalLayout { horizontal-stretch: 1; }
-                    ActionButton {
-                        label: I18n.tr("Cancel");
-                        clicked => { root.dismiss(); }
+                    HorizontalLayout {
+                        y: 1px + (parent.height - 1px - UdmState.control-height) / 2;
+                        height: UdmState.control-height;
+                        padding-left: 22px;
+                        padding-right: 22px;
+                        spacing: 8px;
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            label: I18n.tr("Retry failed");
+                            icon: Glyphs.retry;
+                            shown: root.can-retry;
+                            secondary: true;
+                            clicked => { root.retry(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            label: I18n.tr("Cancel");
+                            clicked => { root.dismiss(); }
+                        }
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            label: I18n.tr("Download Later");
+                            icon: Glyphs.queued;
+                            secondary: true;
+                            is-enabled: root.can-submit;
+                            clicked => { root.later(); }
+                        }
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            min-width: 116px;
+                            label: root.start-label-text;
+                            icon: Glyphs.all-downloads;
+                            primary: true;
+                            is-enabled: root.can-submit;
+                            clicked => { root.start(); }
+                        }
                     }
                 }
             }
@@ -264,5 +503,4 @@ export component BatchWindow inherits Window {
         drag => { root.chrome-drag(); }
         resize(edge) => { root.chrome-resize(edge); }
     }
-
 }

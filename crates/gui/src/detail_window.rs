@@ -671,6 +671,13 @@ pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_can_open_folder(model.can_open_folder);
     window.set_can_open_file(model.can_open_file);
     window.set_can_open_udm(model.can_open_udm);
+    window.set_kind_id(SharedString::from(model.kind));
+    window.set_tone(model.tone);
+    window.set_resumable(model.resumable);
+    window.set_connections_text(SharedString::from(model.connections_text.as_str()));
+    window.set_transport_text(SharedString::from(model.transport_text.as_str()));
+    window.set_started_text(SharedString::from(model.started_text.as_str()));
+    window.set_average_text(SharedString::from(model.average_text.as_str()));
 }
 
 #[cfg(test)]

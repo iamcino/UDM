@@ -139,8 +139,16 @@ export component ActionButton inherits Rectangle {
         if root.icon.uses-asset: VerticalLayout {
             width: root.icon-size;
             alignment: center;
-            Icon {
-                width: root.icon-size; height: root.icon-size; icon: root.icon; color: !root.is-enabled && root.primary ? Theme.label : root.primary ? UdmState.accent-fg : root.tint;
+            // The glyph assets carry their own colours, which vanish on the
+            // accent fill; a primary button draws the glyph in its label
+            // colour instead.
+            if root.primary && root.is-enabled: Image {
+                width: root.icon-size; height: root.icon-size;
+                source: root.icon.asset; image-fit: contain;
+                colorize: UdmState.accent-fg;
+            }
+            if !(root.primary && root.is-enabled): Icon {
+                width: root.icon-size; height: root.icon-size; icon: root.icon; color: !root.is-enabled && root.primary ? Theme.label : root.tint;
             }
         }
         label-text := Text {
@@ -427,7 +435,7 @@ export component SectionTitle inherits Text {
     color: Theme.label2;
     font-size: 13px;
     font-weight: 600;
-    letter-spacing: 0.8px;
+    letter-spacing: 0px;
 }
 
 // Key/value line for the About view.
@@ -610,5 +618,120 @@ export component BrandButton inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// Choice chip (UI 2027 redesign): a rounded, focusable token for one-tap
+// picks such as a category or a recent folder. Selected chips take the
+// soft accent fill and an accent border; the glyph is a colored pack icon.
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <IconData> icon;
+    in property <bool> selected: false;
+    in property <bool> is-enabled: true;
+    in property <string> tip;
+    in property <length> max-label-width: 200px;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+    height: 28px;
+    width: min(chip-text.preferred-width, root.max-label-width) + (root.icon.uses-asset ? 46px : 24px);
+    border-radius: 14px;
+    background: root.selected ? UdmState.accent-soft
+        : touch.pressed || touch.has-hover ? Theme.group-alt : Theme.group;
+    border-width: chip-fs.has-focus ? 2px : 1px;
+    border-color: chip-fs.has-focus || root.selected ? UdmState.accent-ring : Theme.separator;
+    opacity: root.is-enabled ? 1 : 0.45;
+    animate background { duration: 120ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: root.icon.uses-asset ? 9px : 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: start;
+        if root.icon.uses-asset: VerticalLayout {
+            alignment: center;
+            Icon { width: 16px; height: 16px; icon: root.icon; color: Theme.label2; }
+        }
+        chip-text := Text {
+            width: min(self.preferred-width, root.max-label-width);
+            vertical-alignment: center;
+            text: root.label;
+            overflow: elide;
+            font-size: 12px;
+            font-weight: root.selected ? 600 : 400;
+            color: root.selected ? Theme.label : Theme.label2;
+        }
+    }
+    chip-fs := FocusScope {
+        enabled: root.is-enabled;
+        key-pressed(event) => {
+            if ((event.text == " " || event.text == Key.Return) && root.is-enabled) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    public function take-focus() { chip-fs.focus(); }
+    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Field with a glyph inside (link, folder), as on the approved canvas:
+// group-alt fill, hairline border that turns accent on focus.
+export component GlyphTextField inherits Rectangle {
+    in property <IconData> glyph;
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+    public function focus-input() { input.focus(); }
+    height: 38px;
+    min-width: 160px;
+    background: Theme.group-alt;
+    border-radius: Theme.r-control;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 16px; height: 16px; icon: root.glyph; color: Theme.label; } }
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            clip: true;
+            if root.text == "": Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.label2;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                text <=> root.text;
+                color: Theme.label;
+                font-size: 13px;
+                vertical-alignment: center;
+                single-line: true;
+                enabled: root.enabled;
+                accessible-label: root.accessible-label;
+                accepted => { root.accepted(self.text); }
+                edited => { root.edited(self.text); }
+            }
+        }
     }
 }

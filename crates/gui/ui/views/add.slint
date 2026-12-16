@@ -1,11 +1,64 @@
 import { TextField } from "@cino-ui";
 import { I18n } from "../i18n.slint";
-// "Add" form: paste URLs, pick a destination, tune the task.
+// "Add" page of the main window, laid out to the approved canvas (Add
+// board) plus the decisions agreed with Cino: a heading with one line of
+// help, a links card (count badge, Paste, Batch generator, the list), one
+// options card of flat rows with hairlines (Save to, Connections,
+// Transport, Checksum, Add paused), and one primary action at the bottom.
 
-import { Theme } from "@cino-ui";
+import { Theme, Icon, IconData, Switch, Segmented } from "@cino-ui";
+import { Glyphs } from "../glyphs.slint";
 import { UdmState } from "../state.slint";
-import { ActionButton, SectionTitle } from "../widgets.slint";
-import { LineEdit, TextEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
+import { ActionButton, GlyphTextField, SectionTitle } from "../widgets.slint";
+import { TextEdit, SpinBox } from "std-widgets.slint";
+
+// One row of the options card: glyph, label (with an optional second
+// line), the control on the right, a hairline under it unless last.
+component FormRow inherits Rectangle {
+    in property <IconData> glyph;
+    in property <string> label;
+    in property <string> note;
+    in property <bool> last: false;
+    min-height: root.note == "" ? 46px : 54px;
+    if !root.last: Rectangle {
+        x: 16px;
+        y: parent.height - 1px;
+        width: parent.width - 32px;
+        height: 1px;
+        background: Theme.separator;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            Icon { width: 20px; height: 20px; icon: root.glyph; color: Theme.label; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 140px;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.label;
+                color: Theme.label;
+                font-size: 13px;
+                overflow: elide;
+            }
+            if root.note != "": Text {
+                text: root.note;
+                color: Theme.label2;
+                font-size: 11.5px;
+                overflow: elide;
+            }
+        }
+        @children
+    }
+}
 
 export component AddView inherits Rectangle {
     in-out property <string> urls;
@@ -15,11 +68,15 @@ export component AddView inherits Rectangle {
     in-out property <int> transport-index;
     in-out property <bool> paused;
     in property <string> preview;
+    // Links in the list that will be added (non-empty, not # comments);
+    // counted on the Rust side on every edit.
+    in property <int> url-count;
     callback pick-dir;
     callback submitted;
     callback dir-edited;
     callback urls-edited;
     callback batch-clicked;
+    callback paste-clicked;
 
     // TextField/TextEdit have no `edited` callback in this Slint version:
     // a changed-handler on the bound property is the change signal. Program
@@ -38,149 +95,219 @@ export component AddView inherits Rectangle {
         width: 100%;
         height: 100%;
         vertical-stretch: 1;
-        padding: UdmState.pad;
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 4px;
+        padding-bottom: 16px;
         spacing: 12px;
 
-        HorizontalLayout {
-            spacing: 8px;
-            SectionTitle {
-                horizontal-stretch: 1;
-                label: I18n.tr("URLS - ONE PER LINE");
+        // Heading and one line of help.
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: I18n.tr("Add Download");
+                color: Theme.label;
+                font-size: 20px;
+                font-weight: 600;
             }
-            ActionButton {
-                label: I18n.tr("Batch generator...");
-                compact: true;
-                clicked => { root.batch-clicked(); }
+            Text {
+                text: I18n.tr("One link per line. UDM verifies the file before it is renamed.");
+                color: Theme.label2;
+                font-size: 12.5px;
+                overflow: elide;
             }
         }
 
+        // Links card: title, count badge, Paste and Batch, then the list.
         Rectangle {
             vertical-stretch: 1;
-            min-height: 120px;
-            background: UdmState.input-bg;
-            border-radius: Theme.r-control;
-            border-width: 1px;
-            border-color: Theme.separator;
-            TextEdit {
-                width: 100%;
-                height: 100%;
-                accessible-role: text-input;
-                accessible-label: I18n.tr("URLS - ONE PER LINE");
-                text <=> root.urls;
-            }
-            if root.urls == "": Text {
-                x: 8px;
-                y: 6px;
-                text: "https://example.com/ubuntu-24.04-desktop-amd64.iso";
-                color: Theme.label2;
-                font-size: 12px;
+            background: Theme.group;
+            border-radius: 12px;
+            VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 10px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    SectionTitle {
+                        horizontal-stretch: 0;
+                        label: I18n.tr("URLs, one per line");
+                        color: Theme.label;
+                        vertical-alignment: center;
+                    }
+                    if root.url-count > 0: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Rectangle {
+                            height: 20px;
+                            border-radius: 10px;
+                            background: UdmState.accent-soft;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                Text {
+                                    text: root.url-count + " URL";
+                                    color: UdmState.accent-hi;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                    font-family: UdmState.numeric-family;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    ActionButton {
+                        horizontal-stretch: 0;
+                        label: I18n.tr("Paste");
+                        icon: Glyphs.clipboard;
+                        secondary: true;
+                        clicked => { root.paste-clicked(); }
+                    }
+                    ActionButton {
+                        horizontal-stretch: 0;
+                        label: I18n.tr("Batch generator...");
+                        icon: Glyphs.batch;
+                        secondary: true;
+                        clicked => { root.batch-clicked(); }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    min-height: 72px;
+                    background: Theme.group-alt;
+                    border-radius: Theme.r-control;
+                    border-width: 1px;
+                    border-color: urls-field.has-focus ? Theme.accent : Theme.separator;
+                    clip: true;
+                    urls-field := TextEdit {
+                        width: 100%;
+                        height: 100%;
+                        font-size: 13px;
+                        accessible-role: text-input;
+                        accessible-label: I18n.tr("URLs, one per line");
+                        text <=> root.urls;
+                    }
+                    if root.urls == "": Text {
+                        x: 12px;
+                        y: 9px;
+                        text: "https://example.com/ubuntu-26.04-desktop-amd64.iso";
+                        color: Theme.label2;
+                        font-size: 13px;
+                    }
+                }
             }
         }
 
-        HorizontalLayout {
-            spacing: 10px;
+        // Options card: flat rows with hairlines.
+        Rectangle {
+            vertical-stretch: 0;
+            background: Theme.group;
+            border-radius: 12px;
+            clip: true;
             VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 6px;
-                SectionTitle { label: I18n.tr("SAVE TO"); }
-                HorizontalLayout {
-                    spacing: 6px;
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        height: 30px;
-                        background: UdmState.input-bg;
-                        border-radius: Theme.r-control;
-                        border-width: 1px;
-                        border-color: Theme.separator;
-                        TextField {
-                            x: 0px;
-                            y: 0px;
-                            width: 100%;
-                            height: 100%;
-                            accessible-role: text-input;
-                            accessible-label: I18n.tr("SAVE TO");
-                            text <=> root.dir;
-                            placeholder: I18n.tr("default (system Downloads folder)");
-                        }
+                FormRow {
+                    glyph: Glyphs.folder;
+                    label: I18n.tr("Save to");
+                    note: root.preview;
+                    GlyphTextField {
+                        horizontal-stretch: 2;
+                        min-width: 240px;
+                        glyph: Glyphs.folder;
+                        accessible-role: text-input;
+                        accessible-label: I18n.tr("Save to");
+                        text <=> root.dir;
+                        placeholder: I18n.tr("Default download folder");
                     }
                     ActionButton {
-                        label: I18n.tr("Browse...");
+                        horizontal-stretch: 0;
+                        height: 38px;
+                        label: I18n.tr("Choose…");
+                        secondary: true;
                         clicked => { root.pick-dir(); }
                     }
                 }
-            }
-            VerticalLayout {
-                width: 220px;
-                spacing: 6px;
-                SectionTitle { label: I18n.tr("CONNECTIONS"); }
-                HorizontalLayout {
-                    height: 30px;
-                    SpinBox {
-                        value <=> root.segments;
-                        minimum: 1;
-                        maximum: 64;
+                FormRow {
+                    glyph: Glyphs.connections;
+                    label: I18n.tr("Connections");
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        SpinBox {
+                            width: 132px;
+                            height: 32px;
+                            value <=> root.segments;
+                            minimum: 1;
+                            maximum: 64;
+                        }
+                    }
+                }
+                FormRow {
+                    glyph: Glyphs.bolt;
+                    label: I18n.tr("Transport");
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Segmented {
+                            options: [I18n.tr("Auto"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
+                            current <=> root.transport-index;
+                        }
+                    }
+                }
+                FormRow {
+                    glyph: Glyphs.verified;
+                    label: I18n.tr("Expected checksum (optional)");
+                    note: I18n.tr("sha256, sha1, md5, sha512 or blake3");
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Rectangle {
+                            width: 260px;
+                            height: 38px;
+                            background: Theme.group-alt;
+                            border-radius: Theme.r-control;
+                            border-width: 1px;
+                            border-color: Theme.separator;
+                            TextField {
+                                x: 0px;
+                                y: 0px;
+                                width: 100%;
+                                height: 100%;
+                                accessible-role: text-input;
+                                accessible-label: I18n.tr("Expected checksum (optional)");
+                                text <=> root.hash;
+                                placeholder: "sha256:9f86d081…";
+                            }
+                        }
+                    }
+                }
+                FormRow {
+                    last: true;
+                    glyph: Glyphs.paused;
+                    label: I18n.tr("Add paused (do not start now)");
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Switch {
+                            checked <=> root.paused;
+                        }
                     }
                 }
             }
         }
 
-        if root.preview != "": Text {
-            text: root.preview;
-            color: UdmState.text-faint;
-            font-size: 11px;
-        }
-
+        // One primary action, bottom right.
         HorizontalLayout {
-            spacing: 10px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 6px;
-                SectionTitle { label: I18n.tr("EXPECTED CHECKSUM (OPTIONAL)"); }
-                Rectangle {
-                    height: 30px;
-                    background: UdmState.input-bg;
-                    border-radius: Theme.r-control;
-                    border-width: 1px;
-                    border-color: Theme.separator;
-                    TextField {
-                        x: 0px;
-                        y: 0px;
-                        width: 100%;
-                        height: 100%;
-                        accessible-role: text-input;
-                        accessible-label: I18n.tr("EXPECTED CHECKSUM (OPTIONAL)");
-                        text <=> root.hash;
-                        placeholder: I18n.tr("sha256:9f86d081... or bare hex (md5/sha1/sha256/sha512/blake3)");
-                    }
-                }
-            }
-            VerticalLayout {
-                width: 260px;
-                spacing: 6px;
-                SectionTitle { label: I18n.tr("TRANSPORT"); }
-                ComboBox {
-                    height: 30px;
-                    model: [I18n.tr("Auto - HTTP/3 when offered"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
-                    current-index <=> root.transport-index;
-                }
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 16px;
-            CheckBox {
-                text: I18n.tr("Add paused (do not start now)");
-                checked <=> root.paused;
-            }
-            HorizontalLayout { horizontal-stretch: 1; }
-            hint := Text {
-                text: I18n.tr("Ctrl+V works in the URL box; the file is verified before it is renamed.");
-                color: UdmState.text-faint;
-                font-size: 11px;
-                vertical-alignment: center;
-            }
+            alignment: end;
             ActionButton {
-                label: I18n.tr("Add to queue");
+                horizontal-stretch: 0;
+                min-width: 160px;
+                label: root.url-count > 1
+                    ? I18n.tr("Add to queue") + " (" + root.url-count + ")"
+                    : I18n.tr("Add to queue");
+                icon: Glyphs.all-downloads;
                 primary: true;
                 clicked => { root.submitted(); }
             }

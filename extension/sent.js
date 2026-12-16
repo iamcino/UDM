@@ -12,13 +12,12 @@ const hostEl = document.getElementById("host");
 const errorEl = document.getElementById("error");
 const showButton = document.getElementById("show");
 const returnButton = document.getElementById("returnBrowser");
+const page = document.getElementById("page");
 
 document.documentElement.lang = globalThis.UdmStrings.udmLang();
 document.title = T.sent_title;
 title.textContent = T.sent_title;
-document.getElementById("fileLabel").textContent = T.sent_file;
-document.getElementById("sourceLabel").textContent = T.sent_source;
-showButton.textContent = T.sent_show;
+document.getElementById("showText").textContent = T.sent_show;
 returnButton.textContent = T.sent_return_browser;
 statusEl.textContent = T.sent_waiting;
 filenameEl.textContent = T.sent_unknown_file;
@@ -51,7 +50,12 @@ function render(data) {
   hostEl.textContent = row.host || "—";
   const unreachable = !!(data && (data.error || data.transport === "none"));
   statusEl.textContent = statusText(status, data && data.transport, data && data.error);
-  statusEl.classList.toggle("error-state", unreachable || status === "expired" || status === "not-found");
+  const failed = unreachable || status === "expired" || status === "not-found";
+  statusEl.classList.toggle("error-state", failed);
+  // The icon over the title: waiting spins, a taken download is done.
+  page.dataset.state = failed || status === "recovery-required" ? "error"
+    : status === "committed" || status === "returned" ? "done"
+    : terminal(status) ? "idle" : "waiting";
   const caps = data && Array.isArray(data.caps) ? data.caps : ["show"];
   const showSupported = caps.includes("show");
   const downloadable = status === "committed" || status === "recovery-required";

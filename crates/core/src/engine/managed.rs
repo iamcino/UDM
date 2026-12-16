@@ -505,6 +505,45 @@ impl Managed {
         Ok(())
     }
 
+    /// Replace only the app-wide speed cap, keeping every other stored cap,
+    /// at the next revision. `None` turns the cap off.
+    pub fn set_app_speed(&self, store: &Store, bytes_per_sec: Option<u64>) -> Result<()> {
+        let app = match bytes_per_sec {
+            None => StoredCap::Disabled,
+            Some(rate) => StoredCap::Capped(std::num::NonZeroU64::new(rate).ok_or_else(|| {
+                Error::Other("a speed limit of 0 is invalid; turn the limit off instead".into())
+            })?),
+        };
+        let current = self.speed.lock().clone();
+        let next = match current {
+            Some(mut record) => {
+                if record.app == app {
+                    return Ok(());
+                }
+                record.app = app;
+                record.revision = record.revision.saturating_add(1);
+                record
+            }
+            None if app == StoredCap::Disabled => return Ok(()),
+            None => SpeedPolicyRecord {
+                revision: 1,
+                default_file: StoredCap::Disabled,
+                app,
+                queue: Default::default(),
+                file: Default::default(),
+            },
+        };
+        self.replace_speed(store, next)
+    }
+
+    /// The app-wide speed cap in bytes per second, if one is set.
+    pub fn app_speed(&self) -> Option<u64> {
+        match self.speed.lock().as_ref().map(|s| s.app) {
+            Some(StoredCap::Capped(rate)) => Some(rate.get()),
+            _ => None,
+        }
+    }
+
     /// Drop in-memory membership for a task the store has already purged.
     /// Does not write, so a file override the store removed cannot be saved back.
     pub fn forget(&self, id: u64) {

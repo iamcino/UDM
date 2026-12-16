@@ -1,35 +1,50 @@
-// A5 quick-add draft dialog. A separate top-level window opened by the
-// Tasks > Add URL command and the toolbar Add Download button. One draft
-// at a time; a second open focuses this window instead of stacking.
-// Rust places it once; the poll repaints but never moves or focuses it.
+// A5 quick-add draft dialog, laid out to the approved canvas (QuickAdd
+// board) plus the decisions agreed with Cino: link field on top with
+// Paste, a file card (kind tile, name with a pencil to rename, host and
+// size), Save to, category chips, one card with two switches and the
+// Advanced row that opens in place, and a footer with only Cancel and
+// Download. One draft at a time; a second open focuses this window.
 //
 // The duplicate review is part of this window: Download with an
 // existing task for the same URL switches the action row into review
 // (Show existing / Add another / Start fresh / Cancel). Nothing is
 // admitted until the user answers. Ids travel as decimal strings.
 //
-// DLG1 Unit 1: mirrors IntegrationWindow Zone B + Zone C - file name,
-// URL + Paste, Save to + Browse, category row with "+" (settings
-// category-add), remember checkbox (Q3: opens unchecked, non-sticky,
-// persists only on checked + Download), Cancel | Download footer.
-// Size/type chips stay hidden until Preview (HEAD) resolves; the file
-// name is prefilled from the last non-empty URL segment and Preview
-// only overwrites it while the user has not edited it.
-//
-// GA4: the Preview button reads metadata only (NetStack::probe); the
-// caption says so and no payload is ever fetched here.
+// GA4: the metadata read stays an explicit tap ("Read size" in the file
+// card) and reads name and size only (NetStack::probe); no payload is
+// ever fetched here.
 
-import { Theme, Lang, Icons, WindowFrame } from "@cino-ui";
+import { Glyphs } from "glyphs.slint";
+import { Theme, Lang, Icon, IconData, Switch, WindowFrame } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, Pill, SectionTitle } from "widgets.slint";
-import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { ActionButton, Chip, ChromeOverlay, GlyphTextField, SectionTitle } from "widgets.slint";
+import { ComboBox, ScrollView } from "std-widgets.slint";
 
 export struct DuplicateRow {
     id: string,
     state-label: string,
     filename: string,
+}
+
+// One row of the options card: content, hairline under it unless last.
+component OptionRow inherits Rectangle {
+    in property <bool> last: false;
+    min-height: 46px;
+    if !root.last: Rectangle {
+        x: 14px;
+        y: parent.height - 1px;
+        width: parent.width - 28px;
+        height: 1px;
+        background: Theme.separator;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        @children
+    }
 }
 
 export component QuickAddWindow inherits Window {
@@ -62,6 +77,8 @@ export component QuickAddWindow inherits Window {
     in-out property <string> filename-text;
     in-out property <string> dir-text;
     in property <[string]> category-labels;
+    // Category ids, same order as the labels ("" for Auto): chip glyphs.
+    in property <[string]> category-ids;
     in-out property <int> category-index: 0;
     in-out property <string> note-text;
 
@@ -78,6 +95,20 @@ export component QuickAddWindow inherits Window {
     in property <bool> preview-resolved: false;
     in property <string> preview-size-text;
     in property <string> preview-type-text;
+    // File card: host of the link, category id of the file kind (from
+    // its name) and whether the server takes byte ranges (resume).
+    in property <string> host-text;
+    in property <string> file-kind;
+    in property <bool> preview-resumable: false;
+    in-out property <bool> renaming: false;
+    out property <string> meta-line: root.preview-resolved
+        ? (root.host-text != "" ? root.host-text + " \u{b7} " : "") + root.preview-size-text
+        : root.preview-busy ? (root.host-text != "" ? root.host-text + " \u{b7} " : "") + I18n.tr("Reading metadata...")
+        : root.host-text;
+    out property <string> advanced-summary: (root.segments-text != "" && root.segments-text != "0"
+        ? root.segments-text + " " + I18n.tr("connections") : I18n.tr("Automatic connections"))
+        + (root.transport-index >= 0 && root.transport-index < root.transport-labels.length
+            ? " \u{b7} " + root.transport-labels[root.transport-index] : "");
 
     in-out property <bool> remember-dir: false;
     in property <bool> empty-category-folder: false;
@@ -117,10 +148,34 @@ export component QuickAddWindow inherits Window {
     }
 
     public function grab-focus() {
-        filename-field.focus-input();
+        url-field.focus-input();
     }
 
     property <string> new-category-label: I18n.tr("New category");
+
+    function file-glyph(id: string) -> IconData {
+        if (id == "documents") { return Glyphs.documents; }
+        if (id == "images") { return Glyphs.images; }
+        if (id == "videos") { return Glyphs.videos; }
+        if (id == "music") { return Glyphs.music; }
+        if (id == "archives") { return Glyphs.archives; }
+        if (id == "programs") { return Glyphs.programs; }
+        if (id == "disk-images") { return Glyphs.disk-images; }
+        return Glyphs.other;
+    }
+
+    function kind-glyph(id: string) -> IconData {
+        if (id == "") { return Glyphs.bolt; }
+        if (id == "documents") { return Glyphs.documents; }
+        if (id == "images") { return Glyphs.images; }
+        if (id == "videos") { return Glyphs.videos; }
+        if (id == "music") { return Glyphs.music; }
+        if (id == "archives") { return Glyphs.archives; }
+        if (id == "programs") { return Glyphs.programs; }
+        if (id == "disk-images") { return Glyphs.disk-images; }
+        if (id == "other") { return Glyphs.other; }
+        return Glyphs.tag;
+    }
 
     changed url-text => { root.url-edited(); }
     changed filename-text => { root.filename-edited(); }
@@ -139,6 +194,10 @@ export component QuickAddWindow inherits Window {
             height: 100%;
             key-pressed(event) => {
                 if (event.text == Key.Escape) {
+                    if (root.renaming) {
+                        root.renaming = false;
+                        return accept;
+                    }
                     root.dismiss();
                     return accept;
                 }
@@ -152,272 +211,392 @@ export component QuickAddWindow inherits Window {
             }
 
             VerticalLayout {
-                padding: 16px;
-                spacing: 8px;
                 width: 100%;
                 height: 100%;
+                spacing: 0px;
 
                 body := ScrollView {
                     vertical-stretch: 1;
                     horizontal-stretch: 1;
 
                     VerticalLayout {
-                        width: root.width - 32px;
-                        spacing: 8px;
-                        padding-right: 8px;
+                        width: root.width - 8px;
+                        padding-left: 20px;
+                        padding-right: 12px;
+                        padding-top: 2px;
+                        padding-bottom: 14px;
+                        spacing: 14px;
+                        alignment: LayoutAlignment.start;
 
-                        SectionTitle { label: I18n.tr("File name"); }
-                        Rectangle {
-                            height: 30px;
-                            background: UdmState.input-bg;
-                            border-radius: Theme.r-control;
-                            border-width: 1px;
-                            border-color: Theme.separator;
-                            filename-field := TextField {
+                        // Link first: the field with its glyph, Paste beside it.
+                        HorizontalLayout {
+                            spacing: 8px;
+                            height: 38px;
+                            url-field := GlyphTextField {
                                 accessible-role: text-input;
-                                accessible-label: I18n.tr("File name");
-                                x: 0px;
-                                y: 0px;
-                                width: 100%;
-                                height: 100%;
-                                text <=> root.filename-text;
+                                accessible-label: I18n.tr("URL");
+                                horizontal-stretch: 1;
+                                glyph: Glyphs.link;
+                                text <=> root.url-text;
+                                placeholder: "https://";
                                 accepted(value) => {
                                     if (!root.review-open) { root.start(); }
                                 }
                             }
-                        }
-                        Text {
-                            text: I18n.tr("Suggested from the URL. Leave empty to let the server name the file.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-
-                        SectionTitle { label: I18n.tr("URL"); }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            height: UdmState.control-height;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                min-width: 240px;
-                                height: 100%;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                url-field := TextField {
-                                    accessible-role: text-input;
-                                    accessible-label: I18n.tr("URL");
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
-                                    text <=> root.url-text;
-                                    placeholder: "https://";
-                                    accepted(value) => {
-                                        if (!root.review-open) { root.start(); }
-                                    }
-                                }
-                            }
                             ActionButton {
+                                horizontal-stretch: 0;
                                 label: I18n.tr("Paste");
-                                height: UdmState.control-height;
+                                icon: Glyphs.clipboard;
+                                secondary: true;
+                                height: 38px;
                                 clicked => { root.paste-url(); }
                             }
                         }
 
-                        SectionTitle { label: I18n.tr("Save to"); }
-                        HorizontalLayout {
+                        // The file card: kind tile, name (pencil to rename),
+                        // host and size once the metadata read lands. The
+                        // read stays an explicit tap (GA4): nothing is
+                        // fetched until "Read size" is pressed.
+                        file-card := Rectangle {
+                            min-height: 68px;
+                            background: Theme.group;
+                            border-radius: 12px;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 10px;
+                                padding-top: 12px;
+                                padding-bottom: 12px;
+                                spacing: 12px;
+                                Rectangle {
+                                    horizontal-stretch: 0;
+                                    width: 44px;
+                                    height: 44px;
+                                    border-radius: 11px;
+                                    background: Theme.label.with-alpha(0.05);
+                                    Icon { width: 28px; height: 28px; icon: root.file-glyph(root.file-kind); color: Theme.label; }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 4px;
+                                    if !root.renaming: Text {
+                                        text: root.filename-text != "" ? root.filename-text : I18n.tr("The server picks the name");
+                                        color: root.filename-text != "" ? Theme.label : Theme.label2;
+                                        font-size: 13.5px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    if root.renaming: filename-field := TextField {
+                                        accessible-role: text-input;
+                                        accessible-label: I18n.tr("File name");
+                                        height: 28px;
+                                        text <=> root.filename-text;
+                                        placeholder: I18n.tr("File name");
+                                        init => { self.focus-input(); }
+                                        accepted(value) => {
+                                            root.renaming = false;
+                                            fs.focus();
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: LayoutAlignment.start;
+                                        height: 18px;
+                                        if root.host-text != "": VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+                                            Icon { width: 12px; height: 12px; icon: Glyphs.browser; color: Theme.label2; }
+                                        }
+                                        Text {
+                                            horizontal-stretch: 0;
+                                            min-width: 0px;
+                                            text: root.meta-line;
+                                            color: Theme.label2;
+                                            font-size: 11.5px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        if root.preview-resolved && root.preview-resumable: Rectangle {
+                                            horizontal-stretch: 0;
+                                            height: 18px;
+                                            width: badge-row.preferred-width;
+                                            border-radius: 9px;
+                                            background: UdmState.ok.with-alpha(0.16);
+                                            badge-row := HorizontalLayout {
+                                                padding-left: 6px;
+                                                padding-right: 8px;
+                                                spacing: 4px;
+                                                VerticalLayout { alignment: center; Icon { width: 12px; height: 12px; icon: Glyphs.verified; color: UdmState.ok; } }
+                                                Text { text: I18n.tr("Resumable"); color: UdmState.ok; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                                            }
+                                        }
+                                        if !root.preview-resolved && !root.preview-busy && root.url-text != "": Rectangle {
+                                            horizontal-stretch: 0;
+                                            width: read-text.preferred-width + 8px;
+                                            border-radius: 4px;
+                                            background: read-touch.has-hover ? Theme.accent.with-alpha(0.12) : transparent;
+                                            accessible-role: button;
+                                            accessible-label: I18n.tr("Read size");
+                                            accessible-action-default => { root.preview(); }
+                                            read-text := Text {
+                                                width: 100%;
+                                                text: I18n.tr("Read size");
+                                                color: UdmState.accent-hi;
+                                                font-size: 11.5px;
+                                                font-weight: 600;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                            read-touch := TouchArea { clicked => { root.preview(); } }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    ActionButton {
+                                        icon-only: true;
+                                        icon: Glyphs.edit;
+                                        icon-size: 16px;
+                                        label: I18n.tr("Rename");
+                                        width: 32px;
+                                        height: 32px;
+                                        clicked => { root.renaming = !root.renaming; }
+                                    }
+                                }
+                            }
+                        }
+                        if !root.preview-resolved && root.preview-text != "": Text {
+                            text: root.preview-text;
+                            color: Theme.label2;
+                            font-size: 11.5px;
+                            wrap: word-wrap;
+                        }
+
+                        // Save to: folder field and Choose…
+                        VerticalLayout {
                             spacing: 8px;
-                            height: UdmState.control-height;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                min-width: 240px;
-                                height: 100%;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                dir-field := TextField {
+                            SectionTitle { label: I18n.tr("Save to"); }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                height: 38px;
+                                dir-field := GlyphTextField {
                                     accessible-role: text-input;
                                     accessible-label: I18n.tr("Save to");
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
+                                    horizontal-stretch: 1;
+                                    glyph: Glyphs.folder;
                                     text <=> root.dir-text;
+                                    placeholder: I18n.tr("Default download folder");
                                     accepted(value) => {
                                         if (!root.review-open) { root.start(); }
                                     }
+                                    Tooltip { text: @markdown("\{root.dir-text}"); }
                                 }
-                                Tooltip { text: @markdown("\{root.dir-text}"); }
+                                ActionButton {
+                                    horizontal-stretch: 0;
+                                    label: I18n.tr("Choose…");
+                                    secondary: true;
+                                    height: 38px;
+                                    clicked => { root.browse(); }
+                                }
                             }
-                            ActionButton {
-                                label: I18n.tr("Browse...");
-                                secondary: true;
-                                height: UdmState.control-height;
-                                clicked => { root.browse(); }
-                            }
-                        }
-
-                        // Category row (Q2=A): proportionate dropdown
-                        // on its own row under Save to, "+" after it.
-                        // 200px as in IntegrationWindow.
-                        HorizontalLayout {
-                            spacing: 8px;
-                            height: UdmState.control-height;
-                            ComboBox {
-                                width: 200px;
-                                height: UdmState.control-height;
-                                accessible-label: I18n.tr("Category");
-                                model: root.category-labels;
-                                current-index <=> root.category-index;
-                            }
-                            ActionButton {
-                                label: "+";
-                                description: root.new-category-label;
-                                height: UdmState.control-height;
-                                clicked => { root.new-category(); }
-                                Tooltip { text: @markdown("\{root.new-category-label}"); }
-                            }
-                        }
-                        if root.empty-category-folder: Text {
-                            text: I18n.tr("Using default download folder");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-
-                        CheckBox {
-                            text: I18n.tr("Remember folder for this category");
-                            checked <=> root.remember-dir;
-                        }
-
-                        Rectangle {
-                            height: 30px;
-                            background: UdmState.input-bg;
-                            border-radius: Theme.r-control;
-                            border-width: 1px;
-                            border-color: Theme.separator;
-                            TextField {
-                                accessible-role: text-input;
-                                accessible-label: I18n.tr("Description (optional)");
-                                x: 0px;
-                                y: 0px;
-                                width: 100%;
-                                height: 100%;
-                                text <=> root.note-text;
-                                placeholder: I18n.tr("Description (optional)");
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 8px;
-                            ActionButton {
-                                label: I18n.tr("Preview");
-                                height: UdmState.control-height;
-                                is-enabled: !root.preview-busy;
-                                clicked => { root.preview(); }
-                            }
-                            Text {
-                                text: root.preview-busy ? I18n.tr("Reading metadata...") : I18n.tr("Reads name and size only - never file data.");
-                                color: UdmState.text-faint;
-                                font-size: 11px;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
+                            if root.empty-category-folder: Text {
+                                text: I18n.tr("Using default download folder");
+                                color: Theme.label2;
+                                font-size: 11.5px;
                                 wrap: word-wrap;
                             }
                         }
-                        // Size/type chips: hidden before Preview (HEAD)
-                        // resolves, filled by it afterwards.
-                        if root.preview-resolved: HorizontalLayout {
-                            spacing: 8px;
-                            Pill {
-                                text: root.preview-size-text;
-                                fg: Theme.label2;
-                            }
-                            Pill {
-                                text: root.preview-type-text;
-                                fg: Theme.label2;
-                            }
-                            HorizontalLayout { horizontal-stretch: 1; }
-                        }
-                        if root.preview-text != "": Text {
-                            text: root.preview-text;
-                            color: Theme.label2;
-                            font-size: 12px;
-                            wrap: word-wrap;
-                        }
 
-                        CheckBox {
-                            text: I18n.tr("Advanced options");
-                            checked <=> root.advanced-open;
-                        }
-                        if root.advanced-open: VerticalLayout {
-                            width: 100%;
-                            spacing: 6px;
-                            HorizontalLayout {
-                                spacing: 8px;
-                                Text {
-                                    text: I18n.tr("Segments");
-                                    color: Theme.label2;
-                                    font-size: 12px;
-                                    vertical-alignment: center;
-                                }
-                                Rectangle {
-                                    width: 80px;
-                                    height: 30px;
-                                    background: UdmState.input-bg;
-                                    border-radius: Theme.r-control;
-                                    border-width: 1px;
-                                    border-color: Theme.separator;
-                                    TextField {
-                                        accessible-role: text-input;
-                                        accessible-label: I18n.tr("Segments");
-                                        x: 0px;
-                                        y: 0px;
-                                        width: 100%;
-                                        height: 100%;
-                                        text <=> root.segments-text;
-                                        placeholder: "0";
+                        // Category chips: one tap, "New" adds a category.
+                        VerticalLayout {
+                            spacing: 8px;
+                            SectionTitle { label: I18n.tr("Category"); }
+                            Flickable {
+                                min-height: 28px;
+                                max-height: 28px;
+                                vertical-stretch: 0;
+                                content-width: cat-row.preferred-width;
+                                interactive: true;
+                                cat-row := HorizontalLayout {
+                                    height: 28px;
+                                    spacing: 6px;
+                                    alignment: LayoutAlignment.start;
+                                    for label[i] in root.category-labels: Chip {
+                                        label: label;
+                                        icon: root.kind-glyph(i < root.category-ids.length ? root.category-ids[i] : "other");
+                                        selected: i == root.category-index;
+                                        clicked => { root.category-index = i; }
+                                    }
+                                    Chip {
+                                        label: I18n.tr("New");
+                                        icon: Glyphs.add;
+                                        tip: root.new-category-label;
+                                        clicked => { root.new-category(); }
                                     }
                                 }
-                                Text {
-                                    text: I18n.tr("Transport");
-                                    color: Theme.label2;
-                                    font-size: 12px;
-                                    vertical-alignment: center;
-                                }
-                                ComboBox {
-                                    horizontal-stretch: 1;
-                                    height: 30px;
-                                    accessible-label: I18n.tr("Transport");
-                                    model: root.transport-labels;
-                                    current-index <=> root.transport-index;
-                                }
-                            }
-                            Rectangle {
-                                height: 30px;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                TextField {
-                                    accessible-role: text-input;
-                                    accessible-label: I18n.tr("Checksum (sha256:..., optional)");
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
-                                    text <=> root.hash-text;
-                                    placeholder: I18n.tr("Checksum (sha256:..., optional)");
-                                }
                             }
                         }
 
-                        CheckBox {
-                            text: I18n.tr("Show details when the download starts");
-                            checked <=> root.show-details;
+                        // One card: the two switches and the Advanced row,
+                        // which opens in place.
+                        Rectangle {
+                            background: Theme.group;
+                            border-radius: 12px;
+                            clip: true;
+                            VerticalLayout {
+                                OptionRow {
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: I18n.tr("Remember folder for this category");
+                                        color: Theme.label;
+                                        font-size: 12.5px;
+                                        vertical-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                    VerticalLayout { horizontal-stretch: 0; alignment: center; Switch { checked <=> root.remember-dir; } }
+                                }
+                                OptionRow {
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: I18n.tr("Show details when the download starts");
+                                        color: Theme.label;
+                                        font-size: 12.5px;
+                                        vertical-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                    VerticalLayout { horizontal-stretch: 0; alignment: center; Switch { checked <=> root.show-details; } }
+                                }
+                                adv-row := Rectangle {
+                                    min-height: 46px;
+                                    background: adv-touch.has-hover ? Theme.label.with-alpha(0.04) : transparent;
+                                    border-width: adv-fs.has-focus ? 2px : 0px;
+                                    border-color: UdmState.accent-ring;
+                                    border-radius: 6px;
+                                    accessible-role: button;
+                                    accessible-label: I18n.tr("Advanced options");
+                                    accessible-expandable: true;
+                                    accessible-expanded: root.advanced-open;
+                                    accessible-action-default => { root.advanced-open = !root.advanced-open; }
+                                    if root.advanced-open: Rectangle {
+                                        x: 14px;
+                                        y: parent.height - 1px;
+                                        width: parent.width - 28px;
+                                        height: 1px;
+                                        background: Theme.separator;
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        spacing: 10px;
+                                        VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 18px; height: 18px; icon: Glyphs.settings; color: Theme.label; } }
+                                        Text {
+                                            horizontal-stretch: 0;
+                                            text: I18n.tr("Advanced");
+                                            color: Theme.label;
+                                            font-size: 12.5px;
+                                            font-weight: 600;
+                                            vertical-alignment: center;
+                                        }
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            text: root.advanced-summary;
+                                            color: Theme.label2;
+                                            font-size: 11.5px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+                                            Icon {
+                                                width: 14px;
+                                                height: 14px;
+                                                icon: root.advanced-open ? Glyphs.chevron-down : Glyphs.chevron-right;
+                                                color: Theme.label2;
+                                            }
+                                        }
+                                    }
+                                    adv-fs := FocusScope {
+                                        key-pressed(event) => {
+                                            if (event.text == " " || event.text == Key.Return) {
+                                                root.advanced-open = !root.advanced-open;
+                                                return accept;
+                                            }
+                                            return reject;
+                                        }
+                                    }
+                                    adv-touch := TouchArea {
+                                        clicked => {
+                                            adv-fs.focus();
+                                            root.advanced-open = !root.advanced-open;
+                                        }
+                                    }
+                                }
+                                if root.advanced-open: VerticalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    padding-top: 4px;
+                                    padding-bottom: 14px;
+                                    spacing: 10px;
+                                    TextField {
+                                        accessible-role: text-input;
+                                        accessible-label: I18n.tr("Description (optional)");
+                                        text <=> root.note-text;
+                                        placeholder: I18n.tr("Description (optional)");
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        height: 32px;
+                                        Text {
+                                            horizontal-stretch: 0;
+                                            text: I18n.tr("Segments");
+                                            color: Theme.label2;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                        }
+                                        TextField {
+                                            accessible-role: text-input;
+                                            accessible-label: I18n.tr("Segments");
+                                            horizontal-stretch: 0;
+                                            min-width: 64px;
+                                            max-width: 64px;
+                                            text <=> root.segments-text;
+                                            placeholder: "0";
+                                        }
+                                        Text {
+                                            horizontal-stretch: 0;
+                                            text: I18n.tr("Transport");
+                                            color: Theme.label2;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                        }
+                                        ComboBox {
+                                            horizontal-stretch: 1;
+                                            accessible-label: I18n.tr("Transport");
+                                            model: root.transport-labels;
+                                            current-index <=> root.transport-index;
+                                        }
+                                    }
+                                    TextField {
+                                        accessible-role: text-input;
+                                        accessible-label: I18n.tr("Checksum (sha256:..., optional)");
+                                        text <=> root.hash-text;
+                                        placeholder: I18n.tr("Checksum (sha256:..., optional)");
+                                    }
+                                    HorizontalLayout {
+                                        alignment: LayoutAlignment.start;
+                                        ActionButton {
+                                            label: I18n.tr("Add several links...");
+                                            icon: Glyphs.batch;
+                                            secondary: true;
+                                            clicked => { root.open-advanced(); }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         if root.error-text != "": Text {
@@ -440,6 +619,9 @@ export component QuickAddWindow inherits Window {
                 // without scrolling or the dialog looks dead (brief 5).
                 if root.review-open: VerticalLayout {
                     width: 100%;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    padding-bottom: 10px;
                     spacing: 6px;
                     SectionTitle { label: I18n.tr("Already in the list"); }
                     Text {
@@ -482,30 +664,35 @@ export component QuickAddWindow inherits Window {
                     }
                 }
 
-                // Zone C footer (DLG1 Q1=B): Cancel left, spacer,
-                // Download primary right, equal control-height. The
-                // 61px band matches IntegrationWindow; Advanced stays
-                // next to Cancel as the escape to the full Add form.
+                // Footer: Cancel as a quiet text button and the one primary
+                // Download on the right, nothing stretches.
                 Rectangle {
-                    height: 61px;
+                    vertical-stretch: 0;
+                    height: 64px;
+                    Rectangle {
+                        y: 0px;
+                        width: 100%;
+                        height: 1px;
+                        background: Theme.separator;
+                    }
                     HorizontalLayout {
+                        y: 1px + (parent.height - 1px - UdmState.control-height) / 2;
+                        height: UdmState.control-height;
+                        padding-left: 20px;
+                        padding-right: 20px;
                         spacing: 8px;
-                        alignment: center;
+                        Rectangle { horizontal-stretch: 1; }
                         ActionButton {
+                            horizontal-stretch: 0;
                             label: I18n.tr("Cancel");
-                            icon: Icons.close;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                         }
                         ActionButton {
-                            label: I18n.tr("Advanced...");
-                            height: UdmState.control-height;
-                            clicked => { root.open-advanced(); }
-                        }
-                        HorizontalLayout { horizontal-stretch: 1; }
-                        ActionButton {
+                            horizontal-stretch: 0;
+                            min-width: 116px;
                             label: I18n.tr("Download");
-                            icon: Icons.download;
+                            icon: Glyphs.all-downloads;
                             primary: true;
                             height: UdmState.control-height;
                             is-enabled: !root.review-open;

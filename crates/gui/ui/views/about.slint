@@ -60,12 +60,12 @@ export component AboutView inherits Rectangle {
             wrap: word-wrap;
         }
 
-        SectionTitle { label: I18n.tr("WHERE YOUR DATA LIVES"); }
+        SectionTitle { label: I18n.tr("Where your data lives"); }
         KeyValue { key: I18n.tr("mode"); value: I18n.tr(root.status.mode-text); }
         KeyValue { key: I18n.tr("data directory"); value: root.status.data-dir-text; }
         KeyValue { key: I18n.tr("database"); value: root.status.db-text; }
 
-        SectionTitle { label: I18n.tr("PROJECT"); }
+        SectionTitle { label: I18n.tr("Project"); }
         Text {
             text: "© 2026 Cino";
             color: Theme.label2;

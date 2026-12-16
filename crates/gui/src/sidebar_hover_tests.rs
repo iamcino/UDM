@@ -62,7 +62,13 @@ fn brand_row_uses_shared_nav_row_states() {
     let instance_at = app
         .find("SidebarBrandRow {")
         .expect("sidebar must instantiate SidebarBrandRow");
-    let instance = &app[instance_at..instance_at + 400];
+    // The instance now sits near the end of the file (in the caption
+    // strip, after AppLayout), so clamp the window to the file.
+    let mut end = (instance_at + 400).min(app.len());
+    while !app.is_char_boundary(end) {
+        end -= 1;
+    }
+    let instance = &app[instance_at..end];
     assert!(
         instance.contains("root.view = 0") && instance.contains("root.library = 0"),
         "brand row click must still go home (view 0, library 0): {instance}"
@@ -321,10 +327,10 @@ fn brand_row_hover_and_press_repaint_and_click_stays_home() {
     );
     pointer(&ui, PointerKind::Release, bx, by);
 
-    // One target across the row: logo end, middle and label end all go home.
-    for dx in [0.0_f32, 56.0, 120.0] {
+    // One target across the row: logo, gap and wordmark all go home.
+    for dx in [0.0_f32, 40.0, 80.0] {
         let x = bx + dx;
-        if x > 204.0 {
+        if x > 128.0 {
             break;
         }
         ui.set_view(2);

@@ -32,15 +32,17 @@ pub struct FrameSpec {
 impl FrameSpec {
     /// Main window: kit `CAPTION_STRIP_HEIGHT` (44px) strip across the
     /// full window width (`AppLayout` / `TitleBar`). The menu bar sits
-    /// below the strip, so the strip row holds title + caption only and
-    /// needs no menu exclusion.
+    /// below the strip. The one interactive rectangle in the strip is
+    /// the brand row (logo + "UDM", goes home) at the top of the
+    /// sidebar; it must match `SidebarBrandRow` in app.slint
+    /// (x 12, y 4, 120 x 36).
     pub fn main_window() -> Self {
         Self {
             caption_height: cino_ui::layout::CAPTION_STRIP_HEIGHT,
             minimize: true,
             maximize: true,
             resizable: true,
-            exclusions: Vec::new(),
+            exclusions: vec![[12, 4, 132, 40]],
         }
     }
 

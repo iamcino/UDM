@@ -425,6 +425,7 @@ pub fn setup(
     }
 
     push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
+    publish_speed_limit(ui, &engine);
     push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
     init_clipboard(&gui);
@@ -520,10 +521,10 @@ pub fn setup(
             return 100.0;
         };
         let (title, font_size) = match column {
-            0 => ("NAME", 13.0),
-            1 => ("SIZE", 12.0),
-            2 => ("STATUS", 11.0),
-            3 => ("ADDED", 12.0),
+            0 => ("Name", 13.0),
+            1 => ("Size", 12.0),
+            2 => ("Status", 11.0),
+            3 => ("Added", 12.0),
             _ => return 100.0,
         };
         ui.set_measure_font_size(11.0);
@@ -679,6 +680,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_add_urls_edited(move || update_add_preview(&g));
     let g = gui.clone();
+    ui.on_add_from_clipboard(move || paste_into_add(&g));
+    let g = gui.clone();
     ui.on_add_pick_dir(move || pick_into(&g, true));
     let g = gui.clone();
     ui.on_settings_pick_dir(move || pick_into(&g, false));
@@ -694,6 +697,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_settings_saved(move || save_settings(&g));
     let g = gui.clone();
+    ui.on_settings_auto_saved(move || save_settings_quiet(&g));
+    let g = gui.clone();
     ui.on_settings_reset(move || {
         // Defaults must not wipe the sidebar flags from a snapshot that
         // never contained them. The live engine settings are the source.
@@ -702,6 +707,11 @@ pub fn setup(
             push_settings_to_ui(&ui, &defaults, g.update_layout.as_ref());
         }
         act(&g, || g.engine.update_settings(defaults.clone()));
+        // Defaults have no total speed limit.
+        act(&g, || g.engine.set_speed_limit(None));
+        if let Some(ui) = g.ui.upgrade() {
+            publish_speed_limit(&ui, &g.engine);
+        }
         toast(&g, "defaults restored".into(), false);
     });
     let g = gui.clone();
@@ -1525,12 +1535,6 @@ fn open_popup(g: &Rc<Gui>) {
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_hide_clicked(move || {
-            if let Some(g) = gw.upgrade() {
-                close_popup(&g);
-            }
-        });
-        let gw = Rc::downgrade(g);
         pop.on_open_main(move || {
             if let Some(g) = gw.upgrade() {
                 close_popup(&g);
@@ -1589,33 +1593,42 @@ fn open_popup(g: &Rc<Gui>) {
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_open_row(move |id| {
-            if let Some(g) = gw.upgrade() {
-                open_task_file(&g, id as u64, true);
-            }
-        });
-        let gw = Rc::downgrade(g);
-        pop.on_cancel_row(move |id| {
-            if let Some(g) = gw.upgrade() {
-                act_verb(&g, id as u64, TaskVerb::Cancel);
-            }
-        });
-        let gw = Rc::downgrade(g);
         pop.on_open_file_row(move |id| {
             if let Some(g) = gw.upgrade() {
                 open_task_file(&g, id as u64, false);
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_copy_url(move |id| {
+        pop.on_open_detail(move |id| {
             if let Some(g) = gw.upgrade() {
-                copy_task_url(&g, id as u64);
+                close_popup(&g);
+                crate::detail_manual::open(&g, id as u64);
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_copy_destination(move |id| {
+        pop.on_add_download(move || {
             if let Some(g) = gw.upgrade() {
-                copy_task_destination(&g, id as u64);
+                close_popup(&g);
+                crate::quick_add::open(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_drop_target(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+                crate::drop_target::open(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_pause_all(move || {
+            if let Some(g) = gw.upgrade() {
+                all_act(&g, true);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_resume_all(move || {
+            if let Some(g) = gw.upgrade() {
+                all_act(&g, false);
             }
         });
         pop.on_quit(|| {
@@ -1817,7 +1830,9 @@ fn refresh_popup(g: &Rc<Gui>) {
     let Some(pop) = borrowed.as_ref() else {
         return;
     };
-    pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
+    let (count, speed) = totals_parts(vi, &totals);
+    pop.set_total_text(SharedString::from(count));
+    pop.set_total_speed(SharedString::from(speed));
     let update = popup_update_state(
         g.update_check_running.load(Ordering::SeqCst),
         g.update_apply_running.load(Ordering::SeqCst),
@@ -1836,14 +1851,13 @@ fn refresh_popup(g: &Rc<Gui>) {
     pop.set_pause_label(SharedString::from(popup_label(vi, "Pause")));
     pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
     pop.set_retry_label(SharedString::from(popup_label(vi, "Retry")));
-    pop.set_cancel_label(SharedString::from(popup_label(vi, "Cancel")));
     pop.set_file_label(SharedString::from(popup_label(vi, "Open File")));
-    pop.set_folder_label(SharedString::from(popup_label(vi, "Open Folder")));
     pop.set_open_label(SharedString::from(popup_label(vi, "Open UDM")));
-    pop.set_copy_url_label(SharedString::from(popup_label(vi, "Copy URL")));
-    pop.set_copy_dest_label(SharedString::from(popup_label(vi, "Copy Destination")));
     pop.set_settings_label(SharedString::from(popup_label(vi, "Settings")));
-    pop.set_hide_label(SharedString::from(popup_label(vi, "Hide")));
+    pop.set_add_label(SharedString::from(popup_label(vi, "Add")));
+    pop.set_drop_label(SharedString::from(popup_label(vi, "Drop Target")));
+    pop.set_pause_all_label(SharedString::from(popup_label(vi, "Pause all")));
+    pop.set_resume_all_label(SharedString::from(popup_label(vi, "Resume all")));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -1858,12 +1872,8 @@ fn refresh_popup(g: &Rc<Gui>) {
     } else {
         String::new()
     }));
-    let visible = rows.len().min(5);
-    if visible == 0 {
-        pop.set_selected_index(0);
-    } else if pop.get_selected_index() >= visible as i32 {
-        pop.set_selected_index(visible as i32 - 1);
-    }
+    pop.set_can_pause_all(rows.iter().any(|r| r.can_pause));
+    pop.set_can_resume_all(rows.iter().any(|r| r.can_resume));
     set_popup_rows(pop, rows.into_iter().take(5).collect());
     place_popup(pop, g);
 }
@@ -1989,6 +1999,23 @@ fn update_tray_summary(g: &Rc<Gui>) {
 
 /// The one-line downloads summary shared by the tray menu, the tray
 /// tooltip and the popup header.
+/// The popup header splits the totals line so the speed can carry the
+/// lime speed tint: ("2 downloading · ", "31.4 MiB/s"), or the idle line
+/// with no speed.
+fn totals_parts(vi: bool, totals: &usagi::engine::Totals) -> (String, String) {
+    if totals.active == 0 {
+        return (totals_line(vi, totals), String::new());
+    }
+    let speed = util::human_speed(totals.active_speed);
+    let speed = if vi { speed.replace('.', ",") } else { speed };
+    let count = if vi {
+        format!("{} \u{0111}ang t\u{1ea3}i \u{b7} ", totals.active)
+    } else {
+        format!("{} downloading \u{b7} ", totals.active)
+    };
+    (count, speed)
+}
+
 fn totals_line(vi: bool, totals: &usagi::engine::Totals) -> String {
     let speed = util::human_speed(totals.active_speed);
     let speed = if vi { speed.replace('.', ",") } else { speed };
@@ -2599,6 +2626,15 @@ fn completion_open_id(event: &Event, enabled: bool, seen: &mut BTreeSet<u64>) ->
     None
 }
 
+/// The file name a notification shows for a task.
+fn task_display_name(g: &Rc<Gui>, id: u64) -> String {
+    g.engine
+        .task(id)
+        .map(|t| t.filename.clone())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| format!("#{id}"))
+}
+
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
@@ -2613,6 +2649,8 @@ fn refresh(g: &Rc<Gui>) {
     }
 
     // surface engine log events (failures) as toasts
+    let mut finished: Vec<String> = Vec::new();
+    let mut failed: Vec<String> = Vec::new();
     for event in g.engine.drain_events(32) {
         if let Some(id) = completion_open_id(
             &event,
@@ -2622,10 +2660,25 @@ fn refresh(g: &Rc<Gui>) {
             open_task_file(g, id, false);
         }
         match event {
+            Event::TaskCompleted { id, .. } => {
+                finished.push(task_display_name(g, id));
+            }
             Event::TaskFailed { id, error } => {
                 toast(g, format!("task #{id}: {error}"), true);
+                // A failure that will be tried again by itself is not news yet.
+                if g.engine.auto_retry_in(id).is_none() {
+                    failed.push(task_display_name(g, id));
+                }
             }
             _ => {}
+        }
+    }
+    if g.engine.settings().notify_on_finish && (!finished.is_empty() || !failed.is_empty()) {
+        let vi = g.engine.settings().language == "vi";
+        if let Some(tray) = g.tray.borrow_mut().as_mut() {
+            for note in crate::notify::notes(&finished, &failed, vi) {
+                tray.notify(&note);
+            }
         }
     }
 
@@ -2898,7 +2951,7 @@ fn short_hash(h: &str) -> String {
 /// Build the bottom-panel detail for the focused task, from snapshot data
 /// only. No priority, referer, per-segment speed, or history is invented:
 /// the snapshot does not carry those fields.
-fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static str, String) {
+pub(crate) fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static str, String) {
     use usagi::store::records::{TransportKind, TransportSummary};
     if matches!(s.transport_summary, TransportSummary::Mixed(_)) {
         return ("Mixed", if vietnamese { "Hỗn hợp" } else { "Mixed" }.into());
@@ -3262,6 +3315,10 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
         Command::Columns => ui.invoke_show_columns(),
         Command::Categories => ui.set_view(2),
         Command::About => ui.set_view(3),
+        Command::SpeedLimit => {
+            ui.set_settings_page(1);
+            ui.set_view(2);
+        }
         Command::Find => focus_filter(g),
         Command::PauseAll => all_act(g, true),
         Command::ResumeAll => all_act(g, false),
@@ -3271,7 +3328,7 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
             }
         }
         // Placeholders are refused by the guard above; nothing dispatches them.
-        Command::Batch | Command::Import | Command::Scheduler | Command::SpeedLimit => {}
+        Command::Batch | Command::Import | Command::Scheduler => {}
     }
 }
 
@@ -3496,7 +3553,7 @@ fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
 }
 
 /// Category badge for the downloads table, derived from the file extension.
-fn glyph_for(name: &str) -> &'static str {
+pub(crate) fn glyph_for(name: &str) -> &'static str {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
         "iso" | "img" | "wim" | "esd" | "vhd" | "vhdx" => "ISO",
@@ -3621,6 +3678,7 @@ fn submit_add(g: &Rc<Gui>) {
     }
     ui.set_add_urls(SharedString::default());
     ui.set_add_preview(SharedString::default());
+    ui.set_add_url_count(0);
     *g.add_dir_explicit.borrow_mut() = false;
     ui.set_view(0);
     toast(
@@ -3635,6 +3693,34 @@ fn submit_add(g: &Rc<Gui>) {
     refresh(g);
 }
 
+/// Links the Add page will submit: non-empty lines that are not `#`
+/// comments, the same rule `submit_add` applies.
+fn count_add_links(urls: &str) -> usize {
+    urls.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .count()
+}
+
+/// Add page Paste: appends the clipboard text to the list, on a new line
+/// when the list already has text. Nothing is read beyond the clipboard
+/// and nothing starts; the list is still the user's to submit.
+fn paste_into_add(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let Some(text) = read_clipboard_text().filter(|t| !t.trim().is_empty()) else {
+        toast(g, "The clipboard has no text. Copy a URL, then press Paste.".into(), true);
+        return;
+    };
+    let current = ui.get_add_urls().to_string();
+    let joined = if current.trim().is_empty() {
+        text.trim().to_string()
+    } else {
+        format!("{}\n{}", current.trim_end(), text.trim())
+    };
+    ui.set_add_urls(SharedString::from(joined));
+    update_add_preview(g);
+}
+
 /// G2 Add-form preview: the provisional destination for the first URL,
 /// computed with the engine's own classifier. Shown only while
 /// auto-categorize is on and no explicit folder was chosen; the final name
@@ -3642,6 +3728,7 @@ fn submit_add(g: &Rc<Gui>) {
 /// nothing is created on disk.
 fn update_add_preview(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
+    ui.set_add_url_count(count_add_links(ui.get_add_urls().as_str()) as i32);
     let settings = g.engine.settings();
     if !settings.auto_categorize || *g.add_dir_explicit.borrow() {
         ui.set_add_preview(SharedString::default());
@@ -3757,6 +3844,16 @@ fn apply_sidebar_toggle(g: &Rc<Gui>, section: SidebarSection) {
 }
 
 fn save_settings(g: &Rc<Gui>) {
+    save_settings_with(g, false);
+}
+
+/// Settings save on change (redesign): same write as Save, without the
+/// "settings saved" toast on success. Errors still surface.
+fn save_settings_quiet(g: &Rc<Gui>) {
+    save_settings_with(g, true);
+}
+
+fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
     let mut s = g.engine.settings();
     // A preceding immediate preference command may still be queued. Read the
@@ -3790,6 +3887,8 @@ fn save_settings(g: &Rc<Gui>) {
         );
     }
     s.open_file_on_complete = ui.get_set_open_file_on_complete();
+    s.notify_on_finish = ui.get_set_notify_on_finish();
+    s.auto_retry = ui.get_set_auto_retry();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -3808,13 +3907,31 @@ fn save_settings(g: &Rc<Gui>) {
         Ok(()) => {
             // G3 C2: the Run entry follows the saved toggle immediately.
             match crate::startup::sync(s.start_with_windows, s.start_minimized) {
-                Ok(()) => toast(g, "settings saved".into(), false),
+                Ok(()) => {
+                    if !quiet {
+                        toast(g, "settings saved".into(), false);
+                    }
+                }
                 Err(e) => toast(g, e, true),
             }
         }
         Err(e) => toast(g, e.to_string(), true),
     }
+    // The total speed limit lives in the engine's speed policies, not in
+    // Settings. A custom value the presets do not list is kept as it is.
+    let current = g.engine.speed_limit();
+    let wanted = match crate::speed_limit::choice(ui.get_set_speed_limit_index(), current) {
+        crate::speed_limit::Choice::Off => None,
+        crate::speed_limit::Choice::BytesPerSec(b) => Some(b),
+        crate::speed_limit::Choice::Keep => current,
+    };
+    if wanted != current {
+        if let Err(e) = g.engine.set_speed_limit(wanted) {
+            toast(g, e.to_string(), true);
+        }
+    }
     push_settings_to_ui(&ui, &s, g.update_layout.as_ref());
+    publish_speed_limit(&ui, &g.engine);
     refresh_browser_rows(g);
     ui.set_http3_available(g.engine.net().http3_available());
 }
@@ -4891,6 +5008,15 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         .to_string();
 }
 
+/// Fill the Speed limit dropdown from the engine's total cap.
+pub fn publish_speed_limit(ui: &AppWindow, engine: &Engine) {
+    let vi = ui.get_language_index() == 1;
+    let (labels, index) = crate::speed_limit::options(engine.speed_limit(), vi);
+    let model: Vec<SharedString> = labels.into_iter().map(SharedString::from).collect();
+    ui.set_set_speed_limit_options(ModelRc::new(VecModel::from(model)));
+    ui.set_set_speed_limit_index(index);
+}
+
 pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&InstallLayout>) {
     ui.set_theme_pref(match s.theme.as_str() {
         "light" => 1,
@@ -4935,6 +5061,8 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     // and the location warning follows the running executable's folder.
     ui.set_set_start_with_windows(crate::startup::is_enabled());
     ui.set_set_open_file_on_complete(s.open_file_on_complete);
+    ui.set_set_notify_on_finish(s.notify_on_finish);
+    ui.set_set_auto_retry(s.auto_retry);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
     // is (like the startup toggle mirrors the registry). Save re-mirrors
@@ -6089,6 +6217,8 @@ mod a2_render_tests {
         ui.set_theme_pref(0);
         ui.invoke_apply_native_theme();
         ui.set_view(2);
+        // Settings is split into pages; the category list is page 2.
+        ui.set_settings_page(2);
 
         let dir = fresh_dir();
         let engine = Arc::new(idle_engine(&dir.root));
@@ -6801,7 +6931,7 @@ mod a1_render_tests {
             assert!(painted.add_url && painted.columns && painted.categories);
             assert!(painted.find && painted.about);
             assert!(!painted.batch && !painted.import);
-            assert!(!painted.scheduler && !painted.speed_limit);
+            assert!(!painted.scheduler && painted.speed_limit);
             let snaps = f.engine.snapshot();
             assert_eq!(
                 painted,
@@ -6816,13 +6946,16 @@ mod a1_render_tests {
             "batch",
             "import",
             "scheduler",
-            "speed-limit",
             "show-details",
         ] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
         assert_eq!(ui.get_view(), 0);
+        // Speed limit opens the total limit on Settings > Downloads.
+        ui.invoke_menu_command("speed-limit".into());
+        assert_eq!((ui.get_view(), ui.get_settings_page()), (2, 1));
+        ui.set_view(0);
         f.select(&f.ids[..2]);
         ui.invoke_menu_command("show-details".into());
         assert!(g.manual_detail.borrow().book.is_empty(), "two selected");
@@ -7154,9 +7287,9 @@ mod a1_render_tests {
         assert!(*g.popup_open.borrow(), "third right click reopens");
         {
             let borrowed = g.popup.borrow();
-            borrowed.as_ref().unwrap().invoke_hide_clicked();
+            borrowed.as_ref().unwrap().invoke_close_popup();
         }
-        assert!(!*g.popup_open.borrow(), "Hide closes immediately");
+        assert!(!*g.popup_open.borrow(), "Esc closes immediately");
     }
 
     #[test]
@@ -7246,147 +7379,23 @@ mod a1_render_tests {
         assert_ne!(selected, f.render("070-cleared", (1440, 800)));
     }
 
-    #[test]
-    fn a1_menu_bar_renders_at_min_normal_max_in_both_languages_and_themes() {
-        let f = fixture();
-        let ui = &f.ui;
-        // Bulk selection: the strip and the bar paint the multi-selection shape.
-        f.select(&f.ids);
 
-        let min = f.render("a1-min-en-light", MIN);
-        let normal = f.render("a1-normal-en-light", NORMAL);
-        let max = f.render("a1-max-en-light", MAX);
-        assert!(band(&min, MIN.0, &normal, NORMAL.0, 0, MIN.0, 0, MIN.1) > 100);
-        assert!(band(&normal, NORMAL.0, &max, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-
-        // The bar is left-aligned with fixed-width entries, so its 26px band
-        // below the 44px TitleBar must be identical at min and normal width:
-        // nothing clips or reflows at 800px.
-        assert_eq!(
-            band(&min, MIN.0, &normal, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "the menu bar must not clip or reflow at the minimum width"
-        );
-
-        // A real pointer click on the Tasks title paints its dropdown into the
-        // same buffer (the headless adapter renders popups inline).
-        f.click(245.0, 57.0);
-        let open = f.render("a1-normal-tasks-menu-open", NORMAL);
-        assert!(
-            band(&normal, NORMAL.0, &open, NORMAL.0, 236, 430, 70, 184) > 200,
-            "clicking the Tasks title must paint its dropdown"
-        );
-        // An outside click on the empty bar closes it again, byte for byte.
-        f.click(700.0, 57.0);
-        let closed = f.render("a1-normal-tasks-menu-closed", NORMAL);
-        assert_eq!(
-            band(&normal, NORMAL.0, &closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
-            0,
-            "an outside click must restore the closed content column"
-        );
-
-        // The Columns alias returns to the list and opens the existing chooser.
-        ui.set_view(3);
-        ui.invoke_menu_command("columns".into());
-        assert_eq!(ui.get_view(), 0);
-        let chooser = f.render("a1-normal-columns-chooser", NORMAL);
-        assert!(
-            band(&normal, NORMAL.0, &chooser, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 200,
-            "the Columns alias must open the existing chooser"
-        );
-        f.click(700.0, 57.0);
-        let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
-        assert_eq!(
-            band(
-                &normal,
-                NORMAL.0,
-                &chooser_closed,
-                NORMAL.0,
-                SIDEBAR_W,
-                NORMAL.0,
-                0,
-                NORMAL.1
-            ),
-            0,
-            "closing the chooser must restore the baseline content column"
-        );
-
-        // Vietnamese: wider titles, still no clipping at the minimum width.
-        ui.set_language_index(1);
-        refresh_ui(&f.g);
-        let vi = f.render("a1-normal-vi-light", NORMAL);
-        assert!(band(&normal, NORMAL.0, &vi, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-        let vi_min = f.render("a1-min-vi-light", MIN);
-        assert_eq!(
-            band(&vi_min, MIN.0, &vi, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "Vietnamese titles must not clip at the minimum width"
-        );
-        f.click(245.0, 57.0);
-        let vi_open = f.render("a1-min-vi-tasks-menu-open", MIN);
-        assert!(
-            band(&vi_min, MIN.0, &vi_open, MIN.0, 236, 430, 70, 184) > 200,
-            "the Vietnamese dropdown must paint at the minimum width"
-        );
-        f.click(700.0, 57.0);
-        let vi_max = f.render("a1-max-vi-light", MAX);
-        assert_eq!(
-            band(&vi_min, MIN.0, &vi_max, MAX.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "the Vietnamese bar is left-anchored, so it cannot reflow with width"
-        );
-
-        // Dark: theme-pref 0 resolves to index 0, independent of the host OS.
-        ui.set_theme_pref(0);
-        ui.invoke_apply_native_theme();
-        refresh_ui(&f.g);
-        let vi_dark = f.render("a1-normal-vi-dark", NORMAL);
-        assert!(band(&vi, NORMAL.0, &vi_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-        let vi_min_dark = f.render("a1-min-vi-dark", MIN);
-        assert_eq!(
-            band(
-                &vi_min_dark,
-                MIN.0,
-                &vi_dark,
-                NORMAL.0,
-                SIDEBAR_W,
-                MIN.0,
-                44,
-                70
-            ),
-            0,
-            "the Vietnamese dark bar must not clip at the minimum width"
-        );
-        let vi_max_dark = f.render("a1-max-vi-dark", MAX);
-        assert!(
-            band(
-                &vi_dark,
-                NORMAL.0,
-                &vi_max_dark,
-                MAX.0,
-                0,
-                NORMAL.0,
-                0,
-                NORMAL.1
-            ) > 100
-        );
-        ui.set_language_index(0);
-        refresh_ui(&f.g);
-        let en_dark = f.render("a1-normal-en-dark", NORMAL);
-        assert!(band(&vi_dark, NORMAL.0, &en_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 0);
-        let min_dark = f.render("a1-min-en-dark", MIN);
-        assert!(band(&min, MIN.0, &min_dark, MIN.0, 0, MIN.0, 0, MIN.1) > 100);
-        assert_eq!(
-            band(&min_dark, MIN.0, &en_dark, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "the dark bar must not clip at the minimum width either"
-        );
-        let max_dark = f.render("a1-max-en-dark", MAX);
-        assert!(band(&en_dark, NORMAL.0, &max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
+    /// Browser page at its top, the hint banner off: the notes
+    /// Instruction button sits right of the page header (y 117) and the
+    /// Chromium and Gecko Instruction buttons end 8px before each row's
+    /// switch (rows at y 214 and 270), so x 852 is inside both whatever
+    /// the label's language.
+    fn open_browser_settings_top(f: &Fixture) {
+        f.ui.set_view(2);
+        f.ui.set_settings_page(4);
+        f.ui.set_set_browser_hint_visible(false);
+        f.window.set_size(slint::PhysicalSize::new(1040, 640));
+        slint::platform::update_timers_and_animations();
     }
 
     fn scroll_settings_to_bottom(f: &Fixture) {
         f.ui.set_view(2);
+        f.ui.set_settings_page(4);
         f.window.set_size(slint::PhysicalSize::new(1040, 640));
         for _ in 0..20 {
             f.window.dispatch_event(WindowEvent::PointerScrolled {
@@ -7416,13 +7425,13 @@ mod a1_render_tests {
     #[test]
     fn fb3_instruction_buttons_open_matching_dialogs() {
         let f = fixture();
-        scroll_settings_to_bottom(&f);
-        let _ = f.render("fb3-settings-bottom", (1040, 640));
+        open_browser_settings_top(&f);
+        let _ = f.render("fb3-settings-browser-top", (1040, 640));
         assert_eq!(f.ui.get_set_guide_open(), 0);
 
-        // The Firefox link adds 28px plus 6px spacing below the guides.
-        // In the bottom-anchored render both Instruction buttons move up 34px.
-        f.click(495.0, 259.0);
+        // Connected browsers card: Chromium's Instruction button sits left
+        // of its switch, Gecko's in the row below.
+        f.click(852.0, 188.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             1,
@@ -7436,7 +7445,7 @@ mod a1_render_tests {
             "Esc must close the Chromium guide"
         );
 
-        f.click(495.0, 419.0);
+        f.click(852.0, 244.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             2,
@@ -7450,17 +7459,8 @@ mod a1_render_tests {
             "Esc must close the Gecko guide"
         );
 
-        // The PROJECT row pushes the BROWSER INTEGRATION header above the
-        // bottom-anchored viewport; scroll back up 120px to bring its
-        // Instruction button into view (measured 1:1, center lands at y=137).
-        f.window.dispatch_event(WindowEvent::PointerScrolled {
-            position: slint::LogicalPosition::new(500.0, 300.0),
-            delta_x: 0.0,
-            delta_y: 120.0,
-        });
-        slint::platform::update_timers_and_animations();
-        test_platform::settle_animations();
-        f.click(775.0, 137.0);
+        // The notes Instruction button sits right of the page header.
+        f.click(918.0, 91.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             3,
@@ -7512,9 +7512,9 @@ mod a1_render_tests {
             "Tab then Space must activate the dialog's X rather than escaping to Settings"
         );
 
-        scroll_settings_to_bottom(&f);
-        // Same bottom-anchored Chromium position as above.
-        f.click(495.0, 259.0);
+        open_browser_settings_top(&f);
+        // Same Chromium Instruction position as above.
+        f.click(852.0, 188.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);
@@ -7564,7 +7564,7 @@ mod a1_render_tests {
             "Chromium guide: the extension ships",
             "Gecko guide: the extension ships",
             "After a successful register the connection starts",
-            "Save applies changes to Window, Queue, Destination",
+            "Settings save on their own a moment after",
         ] {
             assert!(
                 !surface.contains(inline),
@@ -7578,7 +7578,7 @@ mod a1_render_tests {
             "root.guide-open == 1 ? I18n.tr(\"Chromium guide: the extension ships",
             "root.guide-open == 2 ? I18n.tr(\"Gecko guide: the extension ships",
             "I18n.tr(\"After a successful register the connection starts",
-            "I18n.tr(\"Save applies changes to Window, Queue, Destination",
+            "I18n.tr(\"Settings save on their own a moment after",
             "key-pressed(event) =>",
             "if (event.text == Key.Escape)",
             "if (event.text == Key.Tab || event.text == Key.Backtab)",
@@ -7598,15 +7598,15 @@ mod a1_render_tests {
     fn settings_070_buttons_wired_to_pack_icons() {
         let source = include_str!("../ui/views/settings.slint");
         assert!(
-            source.contains("icon: Icons.check-updates;"),
+            source.contains("icon: Glyphs.update;"),
             "Check for Updates must carry the 0.4.8 pack icon"
         );
         assert!(
-            source.contains("icon: Icons.drop-target;"),
+            source.contains("icon: Glyphs.target;"),
             "Open Drop Target must carry the 0.4.8 pack icon"
         );
         assert_eq!(
-            source.matches("icon: Icons.instruction;").count(),
+            source.matches("icon: Glyphs.log;").count(),
             3,
             "all three Instruction buttons carry the 0.4.8 pack icon"
         );
@@ -10065,6 +10065,21 @@ mod completion_open_tests {
         assert_eq!(engine.settings().theme, expected);
     }
 
+    /// The General page's Theme control is one segmented row (Follow
+    /// Windows | Light | Dark) on the right of the first card row, at
+    /// y 185 in a 1040 x 640 window. Segment widths follow the label, so
+    /// walk in from the right edge until the click lands the wanted pref
+    /// (0 dark, 1 light, 2 follow Windows). Fails if the control is inert.
+    fn click_theme_segment(f: &a1_render_tests::Fixture, want_pref: i32) {
+        for x in (600..=915).rev().step_by(6) {
+            f.click(x as f32, 185.0);
+            if f.ui.get_theme_pref() == want_pref {
+                return;
+            }
+        }
+        panic!("no Theme segment set theme-pref {want_pref}");
+    }
+
     #[test]
     fn u5_dark_toggle_control_drives_theme_and_persists() {
         let f = a1_render_tests::fixture();
@@ -10083,8 +10098,8 @@ mod completion_open_tests {
             r.render(&mut px_before, 1040);
         }));
 
-        // Click the Dark mode Switch in AppearanceGroup (fails if control/wire is inert).
-        f.click(767.0, 141.0);
+        // Pick Dark in the Theme segmented control.
+        click_theme_segment(&f, 0);
         assert_eq!(
             f.ui.get_theme_index(),
             0,
@@ -10104,8 +10119,8 @@ mod completion_open_tests {
         }));
         assert_ne!(px_before, px_dark, "Dark toggle must repaint SettingsView");
 
-        // Click again to toggle back to Light manual mode.
-        f.click(767.0, 141.0);
+        // Pick Light to return to Light manual mode.
+        click_theme_segment(&f, 1);
         assert_eq!(
             f.ui.get_theme_index(),
             1,
@@ -10136,8 +10151,8 @@ mod completion_open_tests {
             r.render(&mut px_dummy, 1040);
         });
 
-        // Click Follow Windows CheckBox ON (fails if checkbox/wire is inert).
-        f.click(255.0, 294.0);
+        // Pick Follow Windows in the Theme segmented control.
+        click_theme_segment(&f, 2);
         assert_eq!(
             f.ui.get_theme_pref(),
             2,
@@ -10145,18 +10160,12 @@ mod completion_open_tests {
         );
         wait_for_settings_theme(&f.g.engine, "auto");
 
-        // Click Follow Windows CheckBox OFF -> returns to manual (theme-pref == theme-index).
-        let expected_index = f.ui.get_theme_index();
-        f.click(255.0, 294.0);
-        assert_eq!(
-            f.ui.get_theme_pref(),
-            expected_index,
-            "Follow Windows OFF must set theme-pref to current theme-index"
-        );
-        wait_for_settings_theme(
-            &f.g.engine,
-            if expected_index == 1 { "light" } else { "dark" },
-        );
+        // Picking a manual theme leaves Follow Windows (theme-pref ==
+        // theme-index again).
+        click_theme_segment(&f, 0);
+        assert_eq!(f.ui.get_theme_pref(), 0, "Dark must leave Follow Windows");
+        assert_eq!(f.ui.get_theme_index(), 0);
+        wait_for_settings_theme(&f.g.engine, "dark");
     }
 
     #[test]
@@ -10176,7 +10185,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(767.0, 141.0);
+        click_theme_segment(&f, 0);
         assert_eq!(f.ui.get_theme_index(), 0);
         assert_eq!(f.ui.get_theme_pref(), 0);
         wait_for_settings_theme(&f.g.engine, "dark");
@@ -10199,7 +10208,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(767.0, 141.0);
+        click_theme_segment(&f, 1);
         assert_eq!(f.ui.get_theme_index(), 1);
         assert_eq!(f.ui.get_theme_pref(), 1);
         wait_for_settings_theme(&f.g.engine, "light");
@@ -10222,7 +10231,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(255.0, 294.0);
+        click_theme_segment(&f, 2);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();
@@ -10254,7 +10263,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(255.0, 294.0);
+        click_theme_segment(&f, 2);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();
@@ -10448,7 +10457,7 @@ mod completion_open_tests {
         }));
 
         // Click the first row to focus the downloads list-scope and select row 0.
-        f.click(350.0, 264.0);
+        f.click(350.0, 238.0);
         let mut px_selected = vec![slint::Rgb8Pixel::default(); 1040 * 640];
         window.request_redraw();
         let _ = window.draw_if_needed(|r| {

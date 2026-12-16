@@ -113,19 +113,17 @@ fn drop_target_dialog_is_fixed_size_no_maximize() {
 
 #[test]
 fn drop_target_content_label_placeholder_and_actions() {
+    // Canvas: one zone that names itself, a promise line under it, and a
+    // footer with Close and the primary Review.
     let drop = include_str!("../ui/droptarget.slint");
-    let label_at = drop
-        .find("label: I18n.tr(\"URLs\");")
-        .expect("visible URLs section label");
-    let label_block = source_block(drop, "label: I18n.tr(\"URLs\");", "SectionTitle {", 180);
+    let zone = source_block(drop, "zone-fs := FocusScope", "zone-fs := FocusScope", 600);
     assert!(
-        label_block.contains("SectionTitle {"),
-        "URLs must be a visible SectionTitle label: {label_block}"
+        zone.contains("accessible-label: I18n.tr(\"URLs\");"),
+        "the empty zone must name itself for screen readers: {zone}"
     );
-    let field_at = drop.find("field := TextEdit").expect("URL text area");
     assert!(
-        label_at < field_at,
-        "the URLs label must appear before the text area"
+        zone.contains("root.paste-requested();"),
+        "Ctrl V in the empty zone must paste: {zone}"
     );
 
     let field_block = source_block(drop, "field := TextEdit", "field := TextEdit", 700);
@@ -138,35 +136,40 @@ fn drop_target_content_label_placeholder_and_actions() {
         "the URL text area must carry an accessible label: {field_block}"
     );
 
-    let description = source_block(
+    let promise = source_block(
         drop,
-        "Paste URL text here. One URL opens the review draft;",
+        "Files and programs are never accepted.",
         "Text {",
-        500,
+        400,
     );
     assert!(
-        description.contains("color: Theme.label2;"),
-        "description must use readable Theme.label2: {description}"
+        promise.contains("Theme.label2"),
+        "the promise line must use readable Theme.label2: {promise}"
     );
     assert!(
-        !description.contains("UdmState.text-faint"),
-        "description must not use the washed text-faint token: {description}"
+        !promise.contains("UdmState.text-faint"),
+        "the promise line must not use the washed text-faint token: {promise}"
     );
     assert!(
-        px(description, "font-size") >= 12.0,
-        "description must be at least 12px"
-    );
-
-    let paste = source_block(drop, "label: I18n.tr(\"Paste\");", "ActionButton {", 300);
-    assert!(
-        paste.contains("secondary: true;"),
-        "Paste must be a secondary action: {paste}"
+        px(promise, "font-size") >= 12.0,
+        "the promise line must be at least 12px"
     );
 
-    let cancel = source_block(drop, "label: I18n.tr(\"Cancel\");", "ActionButton {", 350);
+    let paste = source_block(
+        drop,
+        "label: I18n.tr(\"Paste from clipboard\");",
+        "ActionButton {",
+        400,
+    );
     assert!(
-        cancel.contains("root.dismiss()"),
-        "Cancel must close the drop target: {cancel}"
+        paste.contains("secondary: true;") && paste.contains("root.paste-requested();"),
+        "Paste must be a secondary action that pastes: {paste}"
+    );
+
+    let close = source_block(drop, "label: I18n.tr(\"Close\");", "ActionButton {", 350);
+    assert!(
+        close.contains("root.dismiss()"),
+        "Close must close the drop target: {close}"
     );
 
     let review = source_block(
@@ -219,13 +222,13 @@ fn download_detail_dialog_is_fixed_size_no_maximize() {
 
     // UX-TEXT-02: the elided body filename discloses its full value.
     let title_at = detail
-        .find("font-size: 15px;")
+        .find("font-size: 16px;")
         .expect("detail filename text");
     let text_at = detail[..title_at]
         .rfind("Text {")
         .expect("filename Text open");
     let text_end = detail[title_at..]
-        .find("\n                }")
+        .find("\n                            }")
         .map(|n| title_at + n)
         .expect("filename Text close");
     let filename_block = &detail[text_at..text_end];
@@ -311,37 +314,32 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
     );
 }
 
-fn category_combo_block(source: &str) -> &str {
-    let start = source
-        .find("model: root.category-labels;")
-        .expect("category ComboBox");
-    let block_start = source[..start].rfind("ComboBox {").expect("ComboBox open");
-    &source[block_start..start]
-}
 
 #[test]
 fn category_control_is_proportionate_not_full_row() {
-    // Longest built-in label: EN "Disk images" / VI "Chu\u{1b0}\u{1a1}ng tr\u{00ec}nh"
-    // (12 chars). At the 13px dialog font that is ~90px of text; with
-    // field padding and the chevron slot the control needs ~150px.
-    // 200px covers custom names up to ~24 chars and stays well under
-    // the 488px inner row (560 - 32 page padding - 24 card padding -
-    // 8 spacing - 28 "+" button).
+    // Redesign: both dialogs pick the category with one-tap chips that
+    // size to their label (Chip caps the label at max-label-width), so
+    // no category control stretches across the row any more.
     for (name, source) in [
         ("integration", include_str!("../ui/integration.slint")),
         ("quickadd", include_str!("../ui/quickadd.slint")),
     ] {
-        let block = category_combo_block(source);
+        let at = source
+            .find("for label[i] in root.category-labels: Chip {")
+            .unwrap_or_else(|| panic!("{name}: category chips missing"));
+        let block = &source[at..at + 300];
         assert!(
             !block.contains("horizontal-stretch"),
-            "{name}: category ComboBox must not stretch the full row"
+            "{name}: category chips must not stretch the full row"
         );
-        let width = px(block, "width");
         assert!(
-            (160.0..=240.0).contains(&width),
-            "{name}: category width {width}px outside the proportionate 160..=240 bound"
+            !source.contains("accessible-label: I18n.tr(\"Category\");"),
+            "{name}: the category ComboBox should be gone"
         );
     }
+    let widgets = include_str!("../ui/widgets.slint");
+    let chip = &widgets[widgets.find("export component Chip").expect("Chip")..];
+    assert!(chip.contains("max-label-width"), "Chip must cap long category names");
 }
 
 #[test]

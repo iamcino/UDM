@@ -99,8 +99,9 @@ described by older versions of this guide.
 
 ## Capture and exclusions
 
-Auto-capture defaults on while the extension is enabled. You can turn it
-off in the popup or Options and enter exclusions, one per line:
+Sending downloads to UDM is on by default while the extension is enabled.
+You can turn it off in the popup or Options, and add exclusions there one
+at a time (a pasted list with one entry per line or comma also works):
 
 | Rule | Matching behaviour |
 |---|---|

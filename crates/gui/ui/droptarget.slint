@@ -1,3 +1,4 @@
+import { Glyphs } from "glyphs.slint";
 // A4 floating drop target. A small always-on-top window opened ONLY by the
 // explicit Settings button (or its close/Escape). It accepts URL text -
 // pasted or dropped as text - and routes it to the same reviewed intake as
@@ -9,10 +10,10 @@
 // not-verified at the headless seat; the text intake path (paste + classify)
 // is what ships and is tested.
 
-import { Theme, Lang, Icons, WindowFrame, FocusRing } from "@cino-ui";
+import { Theme, Lang, Icon, WindowFrame } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, SectionTitle } from "widgets.slint";
+import { ActionButton, ChromeOverlay } from "widgets.slint";
 import { Palette, TextEdit } from "std-widgets.slint";
 
 export component DropTargetWindow inherits Window {
@@ -63,10 +64,17 @@ export component DropTargetWindow inherits Window {
     }
 
     public function grab-focus() {
-        field.focus();
+        if (root.drop-text == "") { zone-fs.focus(); } else { field.focus(); }
     }
 
     changed drop-text => { root.text-edited(); }
+
+    // Canvas: one dashed zone that says what to do, a one-line promise
+    // under it, and a footer with a quiet Close and the primary Review.
+    // Once text is in, the zone becomes the editable list itself.
+    property <bool> empty: root.drop-text == "";
+    property <length> dash: 6px;
+    property <length> gap: 4px;
 
     Rectangle {
         width: 100%;
@@ -86,92 +94,210 @@ export component DropTargetWindow inherits Window {
             }
 
             VerticalLayout {
-                padding: 16px;
-                spacing: 8px;
                 width: 100%;
                 height: 100%;
 
                 VerticalLayout {
-                    padding-bottom: 8px;
-                    Text {
-                        text: I18n.tr("Paste URL text here. One URL opens the review draft; a list opens the batch preview. Files and programs are never accepted or run, and nothing downloads until you press Start.");
-                        color: Theme.label2;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
-                }
+                    vertical-stretch: 1;
+                    padding-top: 10px;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    padding-bottom: 12px;
+                    spacing: 12px;
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    height: UdmState.control-height;
-                    SectionTitle {
-                        label: I18n.tr("URLs");
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                    }
-                    ActionButton {
-                        label: I18n.tr("Paste");
-                        secondary: true;
-                        height: UdmState.control-height;
-                        clicked => { root.paste-requested(); }
-                    }
-                }
+                    zone := Rectangle {
+                        vertical-stretch: 1;
+                        border-radius: 12px;
+                        border-width: !root.empty && field.has-focus ? 2px : 1px;
+                        border-color: !root.empty && field.has-focus ? Theme.accent
+                            : zone-fs.has-focus ? UdmState.accent-ring : UdmState.field-border;
+                        background: root.empty ? Theme.window-bg : UdmState.input-bg;
 
-                Rectangle {
-                    height: 120px;
-                    background: UdmState.input-bg;
-                    border-radius: Theme.r-control;
-                    border-width: field.has-focus ? 2px : 1px;
-                    border-color: field.has-focus ? Theme.accent : Theme.separator;
-                    field := TextEdit {
-                        x: 2px;
-                        y: 2px;
-                        width: parent.width - 4px;
-                        height: parent.height - 4px;
-                        text <=> root.drop-text;
-                        placeholder-text: I18n.tr("Paste or type URL text, one URL per line");
-                        accessible-label: I18n.tr("URLs");
-                        wrap: word-wrap;
-                        font-size: 13px;
-                    }
-                    FocusRing {
-                        focused: field.has-focus;
-                        x: -4px;
-                        y: -4px;
-                        width: parent.width + 8px;
-                        height: parent.height + 8px;
-                    }
-                }
+                        // Dashes: gaps painted over the straight runs of the
+                        // outline (the software renderer has no dashed stroke).
+                        if root.empty && !zone-fs.has-focus: Rectangle {
+                            for i in floor((zone.width - 32px) / (root.dash + root.gap)): Rectangle {
+                                x: 16px + i * (root.dash + root.gap) + root.dash;
+                                y: 0px;
+                                width: root.gap;
+                                height: 1px;
+                                background: Theme.window-bg;
+                            }
+                            for i in floor((zone.width - 32px) / (root.dash + root.gap)): Rectangle {
+                                x: 16px + i * (root.dash + root.gap) + root.dash;
+                                y: zone.height - 1px;
+                                width: root.gap;
+                                height: 1px;
+                                background: Theme.window-bg;
+                            }
+                            for i in floor((zone.height - 32px) / (root.dash + root.gap)): Rectangle {
+                                x: 0px;
+                                y: 16px + i * (root.dash + root.gap) + root.dash;
+                                width: 1px;
+                                height: root.gap;
+                                background: Theme.window-bg;
+                            }
+                            for i in floor((zone.height - 32px) / (root.dash + root.gap)): Rectangle {
+                                x: zone.width - 1px;
+                                y: 16px + i * (root.dash + root.gap) + root.dash;
+                                width: 1px;
+                                height: root.gap;
+                                background: Theme.window-bg;
+                            }
+                        }
 
-                Text {
-                    text: root.status-text;
-                    color: root.status-error ? UdmState.err : Theme.label2;
-                    font-size: 12px;
-                    wrap: word-wrap;
-                    min-height: 30px;
-                }
+                        // Empty: a click anywhere focuses the zone, Ctrl V
+                        // pastes, and typing starts the list by hand.
+                        zone-fs := FocusScope {
+                            enabled: root.empty;
+                            accessible-role: text-input;
+                            accessible-label: I18n.tr("URLs");
+                            key-pressed(event) => {
+                                if (event.modifiers.control && (event.text == "v" || event.text == "V")) {
+                                    root.paste-requested();
+                                    if (!root.empty) { field.focus(); field.set-selection-offsets(999999, 999999); }
+                                    return accept;
+                                }
+                                if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta
+                                        && event.text.character-count == 1 && event.text >= " " && event.text != " "
+                                        && event.text != Key.Escape && event.text != Key.Tab && event.text != Key.Return) {
+                                    root.drop-text = event.text;
+                                    field.focus();
+                                    field.set-selection-offsets(1, 1);
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                            TouchArea {
+                                enabled: root.empty;
+                                clicked => { zone-fs.focus(); }
+                            }
+                        }
 
-                // Cancel left, spacer, Review primary right: the 61px band
-                // matches the sibling form dialogs.
-                Rectangle {
-                    height: 61px;
+                        if root.empty: VerticalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            padding: 16px;
+                            HorizontalLayout {
+                                alignment: center;
+                                Icon { width: 40px; height: 40px; icon: Glyphs.target; }
+                            }
+                            Text {
+                                text: I18n.tr("Paste links here");
+                                color: Theme.label;
+                                font-size: 14px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: I18n.tr("One link opens a preview, several open a batch download.");
+                                color: Theme.label2;
+                                font-size: 12.5px;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                padding-top: 4px;
+                                spacing: 8px;
+                                ActionButton {
+                                    label: I18n.tr("Paste from clipboard");
+                                    icon: Glyphs.clipboard;
+                                    secondary: true;
+                                    height: UdmState.control-height;
+                                    clicked => {
+                                        root.paste-requested();
+                                        if (!root.empty) { field.focus(); field.set-selection-offsets(999999, 999999); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: kbd.preferred-width + 10px;
+                                        height: 18px;
+                                        border-radius: 4px;
+                                        border-width: 1px;
+                                        border-color: Theme.label2.with-alpha(0.5);
+                                        kbd := Text {
+                                            text: "Ctrl V";
+                                            color: Theme.label2;
+                                            font-size: 11px;
+                                            font-weight: 500;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        field := TextEdit {
+                            visible: !root.empty;
+                            enabled: !root.empty;
+                            x: 4px;
+                            y: 4px;
+                            width: parent.width - 8px;
+                            height: parent.height - 8px;
+                            text <=> root.drop-text;
+                            placeholder-text: I18n.tr("Paste or type URL text, one URL per line");
+                            accessible-label: I18n.tr("URLs");
+                            wrap: word-wrap;
+                            font-size: 13px;
+                        }
+                    }
+
+                    // The promise, or what the text holds once there is some.
                     HorizontalLayout {
-                        y: (parent.height - UdmState.control-height) / 2;
-                        width: parent.width;
+                        spacing: 6px;
+                        height: 18px;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                width: 14px;
+                                height: 14px;
+                                icon: root.status-error ? Glyphs.warning : Glyphs.verified;
+                            }
+                        }
+                        Text {
+                            text: root.status-text != "" ? root.status-text
+                                : I18n.tr("Files and programs are never accepted. Nothing downloads until you press Download.");
+                            color: root.status-error ? UdmState.err : Theme.label2;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                // Footer: hairline, quiet Close and the primary Review on the
+                // right, the same band as the Add dialog.
+                Rectangle {
+                    vertical-stretch: 0;
+                    height: 64px;
+                    Rectangle {
+                        y: 0px;
+                        width: 100%;
+                        height: 1px;
+                        background: Theme.separator;
+                    }
+                    HorizontalLayout {
+                        y: 1px + (parent.height - 1px - UdmState.control-height) / 2;
                         height: UdmState.control-height;
+                        padding-left: 20px;
+                        padding-right: 20px;
                         spacing: 8px;
+                        Rectangle { horizontal-stretch: 1; }
                         ActionButton {
-                            label: I18n.tr("Cancel");
-                            icon: Icons.close;
+                            label: I18n.tr("Close");
                             horizontal-stretch: 0;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                         }
-                        Rectangle { horizontal-stretch: 1; }
                         ActionButton {
                             label: I18n.tr("Review URLs");
                             primary: true;
                             horizontal-stretch: 0;
+                            min-width: 116px;
                             is-enabled: root.review-enabled;
                             height: UdmState.control-height;
                             clicked => { root.review-requested(); }
