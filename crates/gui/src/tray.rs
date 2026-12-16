@@ -713,12 +713,11 @@ mod imp {
             }
         }
 
-        /// Show a notification from the tray icon. It is a notification-area
-        /// balloon, which Windows 10 and 11 show as a regular notification
-        /// with UDM's name and icon, in the Notification Center too, and which
-        /// respects Focus Assist. It needs no app registration, so the
-        /// installer is not involved. Returns false when the icon did not take
-        /// it (the icon is gone, or Explorer is restarting).
+        /// Show a notification from the tray icon as a notification-area
+        /// balloon. Windows shows it on screen but does not keep it in the
+        /// Notification Center, so it is only the fallback for the toast
+        /// ([`crate::toast`]). Returns false when the icon did not take it
+        /// (the icon is gone, or Explorer is restarting).
         pub fn notify(&mut self, note: &crate::notify::Note) -> bool {
             use windows_sys::Win32::UI::Shell::{
                 Shell_NotifyIconW, NIF_INFO, NIIF_NONE, NIIF_RESPECT_QUIET_TIME, NIIF_WARNING,
@@ -736,8 +735,11 @@ mod imp {
             nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
             nid.hWnd = self._icon.window_handle() as isize;
             nid.uFlags = NIF_INFO;
-            nid.dwInfoFlags = if note.warning { NIIF_WARNING } else { NIIF_NONE }
-                | NIIF_RESPECT_QUIET_TIME;
+            nid.dwInfoFlags = if note.warning {
+                NIIF_WARNING
+            } else {
+                NIIF_NONE
+            } | NIIF_RESPECT_QUIET_TIME;
             copy_wide(&mut nid.szInfoTitle, &note.title);
             copy_wide(&mut nid.szInfo, &note.body);
             // tray-icon numbers its icons in creation order and does not

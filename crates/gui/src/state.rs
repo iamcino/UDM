@@ -114,6 +114,9 @@ pub struct Gui {
     /// System tray handle (Phase 2). `None` when tray creation failed or
     /// on platforms without a tray implementation yet.
     pub tray: RefCell<Option<crate::tray::Tray>>,
+    /// Download-finished toasts (Action Center); the tray balloon is the
+    /// fallback when a toast cannot be shown.
+    pub toaster: RefCell<Box<dyn crate::toast::Toaster>>,
     pub endpoints: Rc<VecModel<EndpointRow>>,
     pub ui: Weak<AppWindow>,
     slow: RefCell<Instant>,
@@ -355,6 +358,9 @@ pub fn setup(
         tasks: tasks.clone(),
         selection: RefCell::new(crate::selection::SelectionState::default()),
         tray: RefCell::new(crate::tray::Tray::new(engine.settings().language == "vi")),
+        toaster: RefCell::new(Box::new(crate::toast::SystemToaster::new(
+            engine.paths().root.clone(),
+        ))),
         endpoints: endpoints.clone(),
         ui: ui.as_weak(),
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
@@ -2675,10 +2681,12 @@ fn refresh(g: &Rc<Gui>) {
     }
     if g.engine.settings().notify_on_finish && (!finished.is_empty() || !failed.is_empty()) {
         let vi = g.engine.settings().language == "vi";
-        if let Some(tray) = g.tray.borrow_mut().as_mut() {
-            for note in crate::notify::notes(&finished, &failed, vi) {
-                tray.notify(&note);
-            }
+        let mut tray = g.tray.borrow_mut();
+        let mut toaster = g.toaster.borrow_mut();
+        for note in crate::notify::notes(&finished, &failed, vi) {
+            crate::toast::deliver(&note, toaster.as_mut(), &mut |n| {
+                tray.as_mut().is_some_and(|t| t.notify(n))
+            });
         }
     }
 
@@ -3708,7 +3716,11 @@ fn count_add_links(urls: &str) -> usize {
 fn paste_into_add(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let Some(text) = read_clipboard_text().filter(|t| !t.trim().is_empty()) else {
-        toast(g, "The clipboard has no text. Copy a URL, then press Paste.".into(), true);
+        toast(
+            g,
+            "The clipboard has no text. Copy a URL, then press Paste.".into(),
+            true,
+        );
         return;
     };
     let current = ui.get_add_urls().to_string();
@@ -5505,6 +5517,7 @@ pub(crate) fn gui_for_test_with_ui(
         tasks,
         selection: RefCell::new(crate::selection::SelectionState::default()),
         tray: RefCell::new(None),
+        toaster: RefCell::new(Box::new(crate::toast::NoToaster)),
         endpoints,
         ui,
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
@@ -6952,12 +6965,7 @@ mod a1_render_tests {
 
         // Disabled ids are refused before dispatch, whatever the alias.
         f.select(&[]);
-        for id in [
-            "batch",
-            "import",
-            "scheduler",
-            "show-details",
-        ] {
+        for id in ["batch", "import", "scheduler", "show-details"] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
@@ -7388,7 +7396,6 @@ mod a1_render_tests {
         assert_eq!(f.ui.get_selected_count(), 0);
         assert_ne!(selected, f.render("070-cleared", (1440, 800)));
     }
-
 
     /// Browser page at its top, the hint banner off: the notes
     /// Instruction button sits right of the page header (y 117) and the

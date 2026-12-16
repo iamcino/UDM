@@ -63,10 +63,10 @@ mod i18n;
 mod integration_boot;
 mod integration_dialog;
 mod kit_frame;
-mod notify;
 mod list_state;
 #[cfg(test)]
 mod mainwin_redesign_tests;
+mod notify;
 mod parity;
 #[cfg(test)]
 mod popup_canvas_tests;
@@ -79,12 +79,13 @@ mod recycle;
 #[cfg(test)]
 mod section2_tests;
 mod selection;
-mod speed_limit;
 #[cfg(test)]
 mod sidebar_hover_tests;
+mod speed_limit;
 mod startup;
 mod state;
 mod task_actions;
+mod toast;
 mod tray;
 #[cfg(test)]
 mod u2367_tests;
