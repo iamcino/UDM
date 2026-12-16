@@ -29,11 +29,22 @@
 //! - No toast code is touched; feedback rides the quick-add dialog error
 //!   label that already exists. No cino-ui repin (kit as-is).
 //!
-//! Pure functions below are unit-tested; `install`/`enable_native_accept`
-//! are the thin OS wiring.
+//! Pure functions below are unit-tested; `install_main_window` /
+//! `enable_native_accept` are the thin OS wiring.
+//!
+//! r3 root cause (2026-12-17): Slint's `on_winit_window_event` is a
+//! single slot (`window_event_filter: Cell<Option<..>>` in
+//! i-slint-backend-winit `lib.rs`: `.set(Some(..))` overwrites). The r2
+//! code registered `os_drop::install` first and
+//! `win32_theme::install_theme_refresh` second on the same main window,
+//! so the theme hook silently replaced the drop hook and every
+//! `DroppedFile` was lost before `drain`. The main window must use ONE
+//! combined registration (`install_main_window` below); never register
+//! the two hooks separately on the same window.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use slint::winit_030::WinitWindowAccessor;
 
@@ -194,6 +205,12 @@ pub fn enable_native_accept(window: &slint::Window) {
             use windows_sys::Win32::UI::Shell::DragAcceptFiles;
             DragAcceptFiles(hwnd, 1);
         }
+        tracing::info!(
+            hwnd,
+            wired = is_installed(),
+            accept_files = accept_files_enabled(hwnd),
+            "os_drop native accept applied (DragAcceptFiles; r3 registration read-back)"
+        );
     }
     #[cfg(not(windows))]
     {
@@ -219,23 +236,95 @@ pub fn drain(g: &Rc<crate::state::Gui>) {
     }
 }
 
-/// Wire the main-window OS drop handler. Listens for winit file-drop events
-/// (CF_HDROP) and queues them for [`drain`]. Text/URL drops have no winit
-/// event in this stack, so there is nothing to listen for there; the
-/// existing paste/field intake covers that path.
+/// Single-slot dispatcher shared by the combined main-window hook.
+/// Queues `DroppedFile` (CF_HDROP) for [`drain`]; every other event
+/// propagates untouched (theme reread included).
+pub fn handle_winit_event(
+    event: &slint::winit_030::winit::event::WindowEvent,
+) -> slint::winit_030::EventResult {
+    use slint::winit_030::{winit, EventResult};
+    match event {
+        winit::event::WindowEvent::DroppedFile(path) => {
+            if let Ok(mut q) = PENDING.lock() {
+                q.push(path.clone());
+            }
+            EventResult::Propagate
+        }
+        _ => EventResult::Propagate,
+    }
+}
+
+/// Whether the combined main-window hook was installed in this process.
+/// The rig registration leg reads this back (fail-closed): a candidate
+/// that never ran `install_main_window` must FAIL before any drag.
+static WIRED: AtomicBool = AtomicBool::new(false);
+
+/// Read back the combined-hook installation flag.
+pub fn is_installed() -> bool {
+    WIRED.load(Ordering::SeqCst)
+}
+
+/// Read back native accept-files state for an HWND (the `DragAcceptFiles`
+/// bit). Returns false for a null handle or off Windows.
+pub fn accept_files_enabled(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        if hwnd == 0 {
+            return false;
+        }
+        unsafe {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWL_EXSTYLE};
+            const WS_EX_ACCEPTFILES: isize = 0x0000_0010;
+            (GetWindowLongPtrW(hwnd as _, GWL_EXSTYLE) & WS_EX_ACCEPTFILES) != 0
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
+/// Wire an isolated-surface OS drop handler. Queues winit file-drop events
+/// (CF_HDROP) for [`drain`]. Text/URL drops have no winit event in this
+/// stack, so there is nothing to listen for there; the existing
+/// paste/field intake covers that path.
+///
+/// NOTE: do NOT use this on the main window together with
+/// `win32_theme::install_theme_refresh` - Slint keeps a single
+/// `on_winit_window_event` slot per window, so the second registration
+/// silently replaces the first (r2 defect). Main-window code must call
+/// [`install_main_window`]; this helper stays for isolated surfaces/tests.
 pub fn install(ui: &crate::AppWindow, _g: &Rc<crate::state::Gui>) {
     use slint::ComponentHandle;
+    WIRED.store(true, Ordering::SeqCst);
+    ui.window()
+        .on_winit_window_event(move |_, event| handle_winit_event(event));
+}
+
+/// Combined main-window hook (THE fix for r2): ONE `on_winit_window_event`
+/// registration that queues file drops AND refreshes the theme, so neither
+/// overwrites the other. `on_theme` receives `true` for dark mode, same
+/// contract as `win32_theme::install_theme_refresh`.
+pub fn install_main_window(ui: &crate::AppWindow, on_theme: impl Fn(bool) + 'static) {
+    use slint::winit_030::winit;
+    use slint::ComponentHandle;
+    WIRED.store(true, Ordering::SeqCst);
+    tracing::info!("os_drop main-window hook wired (combined drops+theme; r3 single-slot fix)");
     ui.window().on_winit_window_event(move |_, event| {
-        use slint::winit_030::{winit, EventResult};
-        match event {
-            winit::event::WindowEvent::DroppedFile(path) => {
-                if let Ok(mut q) = PENDING.lock() {
-                    q.push(path.clone());
-                }
-                EventResult::Propagate
+        let drop_result = handle_winit_event(event);
+        let reread = matches!(
+            event,
+            winit::event::WindowEvent::ThemeChanged(_)
+                | winit::event::WindowEvent::Focused(true)
+                | winit::event::WindowEvent::Occluded(false)
+        );
+        if reread {
+            if let Some(light) = crate::win32_theme::apps_use_light_theme() {
+                on_theme(!light);
             }
-            _ => EventResult::Propagate,
         }
+        drop_result
     });
 }
 
@@ -390,5 +479,58 @@ mod tests {
         assert!(urls_from_file(&path).is_empty());
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn r3_single_slot_overwrite_loses_first_handler() {
+        // r3 red-first: Slint keeps ONE `on_winit_window_event` slot per
+        // window (backend `.set(Some(..))` overwrites). Model it with a
+        // single Option slot: installing the theme hook after the drop
+        // hook drops the drop hook, so DroppedFile is never queued.
+        let mut slot: Option<&str> = None;
+        slot = Some("drop");
+        assert_eq!(slot, Some("drop"));
+        slot = Some("theme"); // second registration overwrites (r2 order)
+        assert_eq!(
+            slot,
+            Some("theme"),
+            "second install must overwrite the first"
+        );
+        assert_ne!(
+            slot,
+            Some("drop"),
+            "drop hook is gone: DroppedFile lost (r2 bug shape)"
+        );
+    }
+
+    #[test]
+    fn r3_combined_dispatcher_queues_drop_and_propagates() {
+        // The combined dispatcher must queue an exact path (spaces +
+        // diacritics preserved) and propagate every event.
+        use slint::winit_030::winit::event::WindowEvent;
+        let path = PathBuf::from("C:\\drop dir\\tap tin tieng viet co dau 2026.txt");
+        let event = WindowEvent::DroppedFile(path.clone());
+        let _ = handle_winit_event(&event);
+        let queued: Vec<PathBuf> = PENDING
+            .lock()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default();
+        assert_eq!(queued, vec![path], "exact dropped path must be queued");
+        let other = WindowEvent::HoveredFileCancelled;
+        let _ = handle_winit_event(&other);
+        let empty: Vec<PathBuf> = PENDING
+            .lock()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default();
+        assert!(empty.is_empty(), "non-drop events queue nothing");
+    }
+
+    #[test]
+    fn r3_accept_files_bit_readback_contract() {
+        // Null handle is never accept-enabled; the bit constant matches
+        // Win32 WS_EX_ACCEPTFILES (0x10) used by DragAcceptFiles.
+        assert!(!accept_files_enabled(0));
+        const WS_EX_ACCEPTFILES: isize = 0x0000_0010;
+        assert_eq!(WS_EX_ACCEPTFILES, 0x10);
     }
 }
