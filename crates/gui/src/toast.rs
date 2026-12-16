@@ -73,9 +73,9 @@ pub fn registration_values(icon: &std::path::Path) -> Vec<(&'static str, String)
 /// `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<AUMID>`
 /// and the global `ToastEnabled` value under
 /// `HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications`.
-/// Used when `ToastNotifier.Setting()` cannot answer (it fails before the
-/// AUMID's first toast), so a switched-off toast is never shown into the
-/// void.
+/// Read before `ToastNotifier.Setting()`, which lags a change and fails
+/// before the AUMID's first toast, so a switched-off toast is never shown
+/// into the void.
 pub fn disabled_by_settings(
     app_enabled: Option<u32>,
     toasts_enabled: Option<u32>,
@@ -317,9 +317,16 @@ mod platform {
         let notifier =
             ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(super::AUMID))
                 .map_err(api("CreateToastNotifierWithId"))?;
-        // Setting() fails with "Element not found" for an AUMID Windows has
-        // no notification settings entry for yet (before its first toast).
-        // That is not a refusal; only an explicit Disabled* value is.
+        // The Settings switches are read first: Windows writes them at once,
+        // while Setting() picks a change up later and fails outright
+        // ("Element not found") before the AUMID's first toast.
+        let app = format!(r"{NOTIFY_SETTINGS}\{}", super::AUMID);
+        if let Some(reason) = super::disabled_by_settings(
+            read_dword(&app, "Enabled"),
+            read_dword(PUSH_SETTINGS, "ToastEnabled"),
+        ) {
+            return Err(Fallback::Disabled(reason));
+        }
         match notifier.Setting() {
             Ok(NotificationSetting::Enabled) => {}
             Ok(setting) => {
@@ -333,16 +340,7 @@ mod platform {
                     _ => "notifications-disabled",
                 }))
             }
-            Err(e) => {
-                tracing::debug!(error = %e, "toast setting unreadable; reading the Settings values");
-                let app = format!(r"{NOTIFY_SETTINGS}\{}", super::AUMID);
-                if let Some(reason) = super::disabled_by_settings(
-                    read_dword(&app, "Enabled"),
-                    read_dword(PUSH_SETTINGS, "ToastEnabled"),
-                ) {
-                    return Err(Fallback::Disabled(reason));
-                }
-            }
+            Err(e) => tracing::debug!(error = %e, "toast setting unreadable; showing"),
         }
         notifier.Show(&toast).map_err(api("Show"))
     }
