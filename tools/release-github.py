@@ -129,8 +129,21 @@ def main(argv=None):
             cosign = os.environ.get("COSIGN_PATH") or shutil.which("cosign")
             if not cosign:
                 raise RuntimeError("the GitLab release is Sigstore-signed but cosign is not available to verify it")
-            result = subprocess.run([cosign, "verify-blob", "--bundle", str(bundle_path), "--certificate-oidc-issuer", "https://gitlab.com", "--certificate-identity-regexp", r"^https://gitlab\.com/cino-group/udm//", str(sums_file)])
-            if result.returncode != 0:
+            # The mirrored listing keeps its GitHub-workflow signature; a
+            # directly built GitLab release carries the GitLab job identity.
+            # Accept exactly those two pinned identities, nothing else.
+            identities = [
+                ("https://token.actions.githubusercontent.com",
+                 sidecar.get_github_release_identity_regexp(args["GitHubRepo"], tag)),
+                ("https://gitlab.com", r"^https://gitlab\.com/cino-group/udm//"),
+            ]
+            verified = False
+            for issuer, identity in identities:
+                result = subprocess.run([cosign, "verify-blob", "--bundle", str(bundle_path), "--certificate-oidc-issuer", issuer, "--certificate-identity-regexp", identity, str(sums_file)])
+                if result.returncode == 0:
+                    verified = True
+                    break
+            if not verified:
                 raise RuntimeError("Sigstore verification of the GitLab SHA256SUMS.txt failed")
             print("  SHA256SUMS.txt Sigstore signature OK")
         else:

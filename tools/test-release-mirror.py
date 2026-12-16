@@ -303,6 +303,71 @@ def case_profiles(mirror):
     assert_true(not gitlab.uploads and not gitlab.releases, "draft left state")
 
 
+def case_compose_sums_byte_identical(mirror):
+    # The GitLab mirror must carry the GitHub SHA256SUMS.txt and its Sigstore
+    # bundle byte-for-byte: appending the lowercase alias line (the v0.7.0
+    # shape) made the two hosts publish different listings under different
+    # signing identities. The alias zip is covered by its own sidecar.
+    root = Path(tempfile.gettempdir()) / ("udm-mirror-compose-" + uuid.uuid4().hex)
+    root.mkdir(parents=True)
+    try:
+        zip_name = "UDM-9.9.9-portable.zip"
+        alias_name = "udm-9.9.9-portable.zip"
+        zip_bytes = b"portable fixture bytes\n"
+        (root / zip_name).write_bytes(zip_bytes)
+        sums_bytes = f"{sha256(zip_bytes)}  {zip_name}\n".encode("utf-8")
+        (root / "SHA256SUMS.txt").write_bytes(sums_bytes)
+        bundle_bytes = b'{"fixture":"github-signed bundle"}\n'
+        (root / "SHA256SUMS.txt.sigstore.json").write_bytes(bundle_bytes)
+        paths = {
+            zip_name: str(root / zip_name),
+            "SHA256SUMS.txt": str(root / "SHA256SUMS.txt"),
+            "SHA256SUMS.txt.sigstore.json": str(root / "SHA256SUMS.txt.sigstore.json"),
+        }
+        alias_sidecar_name = mirror.compose_release_assets(
+            paths, root, "9.9.9", zip_name, alias_name, out=lambda _line: None
+        )
+        assert_true(
+            (root / "SHA256SUMS.txt").read_bytes() == sums_bytes,
+            "compose mutated the GitHub SHA256SUMS.txt",
+        )
+        assert_true(
+            (root / "SHA256SUMS.txt.sigstore.json").read_bytes() == bundle_bytes,
+            "compose deleted or replaced the GitHub Sigstore bundle",
+        )
+        assert_true(alias_name not in (root / "SHA256SUMS.txt").read_text(encoding="utf-8"),
+                    "the alias line reappeared in the mirrored SHA256SUMS.txt")
+        assert_true(Path(paths[alias_name]).read_bytes() == zip_bytes,
+                    "the alias zip was not composed from the primary zip")
+        assert_true(alias_sidecar_name == alias_name + ".sha256",
+                    f"unexpected alias sidecar name {alias_sidecar_name}")
+        assert_true(Path(paths[alias_sidecar_name]).is_file(),
+                    "the alias sidecar was not composed")
+
+        # Negative: a GitHub listing that already carries the alias line is
+        # the divergent shape; compose refuses instead of mirroring it, and
+        # leaves the listing and bundle untouched.
+        divergent = sums_bytes + f"{sha256(zip_bytes)}  {alias_name}\n".encode("utf-8")
+        (root / "SHA256SUMS.txt").write_bytes(divergent)
+        expect_failure(
+            lambda: mirror.compose_release_assets(
+                paths, root, "9.9.9", zip_name, alias_name, out=lambda _line: None
+            ),
+            alias_name,
+            "a SHA256SUMS.txt already listing the alias was not refused by name",
+        )
+        assert_true(
+            (root / "SHA256SUMS.txt").read_bytes() == divergent,
+            "the refused compose still mutated SHA256SUMS.txt",
+        )
+        assert_true(
+            (root / "SHA256SUMS.txt.sigstore.json").read_bytes() == bundle_bytes,
+            "the refused compose deleted or replaced the Sigstore bundle",
+        )
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def case_cleanup_scratch(mirror):
     _, tag, _release, github, gitlab, root, lines = make_scratch(mirror)
     code = run_scratch(mirror, tag, github, gitlab, root, lines)
@@ -335,6 +400,7 @@ def main():
         ("missing link repaired without upload", case_missing_link_repaired_without_upload),
         ("existing different hash", case_existing_different_hash),
         ("profiles", case_profiles),
+        ("compose sums byte-identical", case_compose_sums_byte_identical),
         ("cleanup scratch", case_cleanup_scratch),
     ]
     passed = 0
