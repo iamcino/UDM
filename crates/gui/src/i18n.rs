@@ -172,6 +172,7 @@ pub fn vi(key: &str) -> &str {
         "Licensed under the PolyForm Noncommercial License 1.0.0." => "Phát hành theo PolyForm Noncommercial License 1.0.0.",
         "APPEARANCE & LANGUAGE" => "APPEARANCE & LANGUAGE",
         "Theme" => "Chủ đề",
+        "Color mode" => "Chế độ màu",
         "Dark" => "Tối",
         "Light" => "Sáng",
         "Accent" => "Màu nhấn",

@@ -5006,6 +5006,10 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         .get(ui.get_accent_index() as usize)
         .unwrap_or(&"blue")
         .to_string();
+    settings.theme_name = usagi::config::THEME_NAMES
+        .get(ui.get_theme_family() as usize)
+        .unwrap_or(&usagi::config::THEME_NAMES[0])
+        .to_string();
 }
 
 /// Fill the Speed limit dropdown from the engine's total cap.
@@ -5032,6 +5036,12 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
         ["blue", "green", "orange", "pink", "purple"]
             .iter()
             .position(|a| *a == s.accent)
+            .unwrap_or(0) as i32,
+    );
+    ui.set_theme_family(
+        usagi::config::THEME_NAMES
+            .iter()
+            .position(|t| *t == s.theme_name)
             .unwrap_or(0) as i32,
     );
     ui.invoke_apply_native_theme();
@@ -10065,19 +10075,20 @@ mod completion_open_tests {
         assert_eq!(engine.settings().theme, expected);
     }
 
-    /// The General page's Theme control is one segmented row (Follow
-    /// Windows | Light | Dark) on the right of the first card row, at
-    /// y 185 in a 1040 x 640 window. Segment widths follow the label, so
+    /// The General page's Color mode control is one segmented row (Follow
+    /// Windows | Light | Dark) on the right of the second card row (the
+    /// Theme picker is the first, 48 px tall), at y 233 in a 1040 x 640
+    /// window. Segment widths follow the label, so
     /// walk in from the right edge until the click lands the wanted pref
     /// (0 dark, 1 light, 2 follow Windows). Fails if the control is inert.
     fn click_theme_segment(f: &a1_render_tests::Fixture, want_pref: i32) {
         for x in (600..=915).rev().step_by(6) {
-            f.click(x as f32, 185.0);
+            f.click(x as f32, 233.0);
             if f.ui.get_theme_pref() == want_pref {
                 return;
             }
         }
-        panic!("no Theme segment set theme-pref {want_pref}");
+        panic!("no Color mode segment set theme-pref {want_pref}");
     }
 
     #[test]

@@ -338,6 +338,12 @@
       "fluent": "Key",
       "hue": "amber",
       "sha256": "f954a216171875adf6aab636a3ce5256e69cb109a09c27e7ac8ea2e396efd96b"
+    },
+    {
+      "key": "theme",
+      "fluent": "Color",
+      "hue": "orange",
+      "sha256": "74b94db37bfe7fc10018cfe84158ff284ff04fc59f9515b8525d78cc0a111889"
     }
   ]
 }

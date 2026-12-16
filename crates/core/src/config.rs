@@ -90,6 +90,11 @@ impl ConflictPolicy {
     }
 }
 
+/// Theme families the desktop app knows, in picker order (the GUI's
+/// `UdmState.theme-families` lists the same names). Saved by name so a new
+/// theme can be inserted anywhere without changing anyone's choice.
+pub const THEME_NAMES: &[&str] = &["cinder"];
+
 /// All tunables. Serialised as JSON into the `settings` table.
 ///
 /// There is deliberately **no** field for analytics, telemetry, update
@@ -154,8 +159,11 @@ pub struct Settings {
     pub keep_history_days: u32,
 
     // --- ui ------------------------------------------------------------------
-    /// "dark", "light" or "auto".
+    /// "dark", "light" or "auto" (the color mode).
     pub theme: String,
+    /// Theme family by name, lowercase: one of [`THEME_NAMES`]. "cinder" is
+    /// the cino-ui palette and the only one so far.
+    pub theme_name: String,
     /// Desktop language: "en" or "vi". Protocol/error diagnostics stay verbatim.
     pub language: String,
     /// Curated desktop accent: blue, green, orange, pink, or purple.
@@ -265,6 +273,7 @@ impl Default for Settings {
             delete_part_on_remove: true,
             keep_history_days: 0,
             theme: "dark".to_string(),
+            theme_name: THEME_NAMES[0].to_string(),
             language: "en".to_string(),
             accent: "blue".to_string(),
             log_level: "info".to_string(),
@@ -336,6 +345,9 @@ impl Settings {
         }
         if !matches!(self.theme.as_str(), "dark" | "light" | "auto") {
             self.theme = "dark".to_string();
+        }
+        if !THEME_NAMES.contains(&self.theme_name.as_str()) {
+            self.theme_name = THEME_NAMES[0].to_string();
         }
         if !matches!(
             self.log_level.as_str(),
@@ -489,6 +501,7 @@ impl Settings {
             }
             "user_agent" => self.user_agent = value.to_string(),
             "theme" => self.theme = value.to_string(),
+            "theme_name" => self.theme_name = value.to_string(),
             "language" => self.language = value.to_string(),
             "accent" => self.accent = value.to_string(),
             "log_level" => self.log_level = value.to_string(),
@@ -833,6 +846,25 @@ mod tests {
         assert_eq!(s.segments_per_task, 16);
         assert!(!s.http3_enabled);
         assert!(s.apply_pair("nope", "1").is_err());
+    }
+
+    #[test]
+    fn theme_name_defaults_to_cinder_and_rejects_unknown_names() {
+        // Configs saved before the theme picker have no theme_name.
+        let legacy = Settings::from_json(br#"{"theme":"light"}"#).unwrap();
+        assert_eq!(legacy.theme_name, "cinder");
+        assert_eq!(legacy.theme, "light");
+        // A name this build does not know (a theme from a newer build, or a
+        // typo) falls back to Cinder instead of failing the load.
+        let mut s = Settings::default();
+        s.theme_name = "lagoon".into();
+        s.sanitize();
+        assert_eq!(s.theme_name, "cinder");
+        s.apply_pair("theme_name", "cinder").unwrap();
+        assert_eq!(s.theme_name, "cinder");
+        // Saved by name, and the name survives a round trip.
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(json.contains(r#""theme_name":"cinder""#));
     }
 
     #[test]

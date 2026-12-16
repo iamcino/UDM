@@ -420,6 +420,7 @@ export component SettingsView inherits Rectangle {
     in-out property <int> speed-limit-index;
     in property <bool> startup-location-warn;
     in-out property <int> accent-index;
+    in-out property <int> theme-family;
     in-out property <int> language-index;
     callback appearance-changed;
     // Updater surface: flag-file bound. Checks resolve on by default and run
@@ -612,8 +613,19 @@ export component SettingsView inherits Rectangle {
                         GroupTitle { text: I18n.tr("Appearance"); }
                         SetCard {
                             SetRow {
-                                glyph: Glyphs.appearance;
+                                glyph: Glyphs.theme;
                                 title: I18n.tr("Theme");
+                                ComboBox {
+                                    width: 150px;
+                                    height: 30px;
+                                    model: UdmState.theme-families;
+                                    current-index: root.theme-family;
+                                    selected => { root.theme-family = self.current-index; root.appearance-changed(); }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.appearance;
+                                title: I18n.tr("Color mode");
                                 Segmented {
                                     options: [I18n.tr("Follow Windows"), I18n.tr("Light"), I18n.tr("Dark")];
                                     current: root.theme-pref == 2 ? 0 : root.theme-pref == 1 ? 1 : 2;
