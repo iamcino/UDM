@@ -68,6 +68,27 @@ pub fn registration_values(icon: &std::path::Path) -> Vec<(&'static str, String)
     ]
 }
 
+/// The switch-off Windows Settings records, as a fallback reason: the
+/// per-app `Enabled` value under
+/// `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<AUMID>`
+/// and the global `ToastEnabled` value under
+/// `HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications`.
+/// Used when `ToastNotifier.Setting()` cannot answer (it fails before the
+/// AUMID's first toast), so a switched-off toast is never shown into the
+/// void.
+pub fn disabled_by_settings(
+    app_enabled: Option<u32>,
+    toasts_enabled: Option<u32>,
+) -> Option<&'static str> {
+    if toasts_enabled == Some(0) {
+        Some("notifications-disabled-for-user")
+    } else if app_enabled == Some(0) {
+        Some("notifications-disabled-for-app")
+    } else {
+        None
+    }
+}
+
 /// Why a notification went to the tray balloon instead of a toast.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fallback {
@@ -202,9 +223,35 @@ mod platform {
     };
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegCreateKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_WRITE,
-        REG_OPTION_NON_VOLATILE, REG_SZ,
+        RegCloseKey, RegCreateKeyExW, RegGetValueW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+        KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_DWORD,
     };
+
+    const NOTIFY_SETTINGS: &str =
+        r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
+    const PUSH_SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\PushNotifications";
+
+    /// A REG_DWORD under HKCU, or None when the key or value is absent.
+    fn read_dword(key: &str, name: &str) -> Option<u32> {
+        let key_w = wide(key);
+        let name_w = wide(name);
+        let mut value: u32 = 0;
+        let mut len = std::mem::size_of::<u32>() as u32;
+        // SAFETY: NUL-terminated inputs; `value`/`len` describe a writable
+        // 4-byte buffer that outlives the call.
+        let rc = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key_w.as_ptr(),
+                name_w.as_ptr(),
+                RRF_RT_REG_DWORD,
+                std::ptr::null_mut(),
+                &mut value as *mut u32 as *mut _,
+                &mut len,
+            )
+        };
+        (rc == ERROR_SUCCESS).then_some(value)
+    }
 
     pub(super) fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -286,7 +333,16 @@ mod platform {
                     _ => "notifications-disabled",
                 }))
             }
-            Err(e) => tracing::debug!(error = %e, "toast setting unreadable; showing anyway"),
+            Err(e) => {
+                tracing::debug!(error = %e, "toast setting unreadable; reading the Settings values");
+                let app = format!(r"{NOTIFY_SETTINGS}\{}", super::AUMID);
+                if let Some(reason) = super::disabled_by_settings(
+                    read_dword(&app, "Enabled"),
+                    read_dword(PUSH_SETTINGS, "ToastEnabled"),
+                ) {
+                    return Err(Fallback::Disabled(reason));
+                }
+            }
         }
         notifier.Show(&toast).map_err(api("Show"))
     }
@@ -349,6 +405,24 @@ mod tests {
         );
         let clsid = STUB_ACTIVATOR_CLSID;
         assert!(clsid.len() == 38 && clsid.starts_with('{') && clsid.ends_with('}'));
+    }
+
+    #[test]
+    fn switched_off_toasts_are_detected_from_the_settings_values() {
+        assert_eq!(disabled_by_settings(None, None), None);
+        assert_eq!(disabled_by_settings(Some(1), Some(1)), None);
+        assert_eq!(
+            disabled_by_settings(Some(0), None),
+            Some("notifications-disabled-for-app")
+        );
+        assert_eq!(
+            disabled_by_settings(None, Some(0)),
+            Some("notifications-disabled-for-user")
+        );
+        assert_eq!(
+            disabled_by_settings(Some(0), Some(0)),
+            Some("notifications-disabled-for-user")
+        );
     }
 
     struct Fake(Result<(), Fallback>, usize);
