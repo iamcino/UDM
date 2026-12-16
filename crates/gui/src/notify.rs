@@ -97,8 +97,14 @@ mod tests {
         let n = notes(&names(50), &[], true);
         assert_eq!(n.len(), 1);
         assert_eq!(n[0].title, "Đã tải xong 50 tệp");
-        assert_eq!(n[0].body, "file-1.zip\nfile-2.zip\nfile-3.zip\nvà 47 tệp khác");
-        assert_eq!(notes(&names(4), &[], false)[0].body.lines().last(), Some("and 1 more"));
+        assert_eq!(
+            n[0].body,
+            "file-1.zip\nfile-2.zip\nfile-3.zip\nvà 47 tệp khác"
+        );
+        assert_eq!(
+            notes(&names(4), &[], false)[0].body.lines().last(),
+            Some("and 1 more")
+        );
     }
 
     #[test]

@@ -3716,7 +3716,11 @@ fn count_add_links(urls: &str) -> usize {
 fn paste_into_add(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let Some(text) = read_clipboard_text().filter(|t| !t.trim().is_empty()) else {
-        toast(g, "The clipboard has no text. Copy a URL, then press Paste.".into(), true);
+        toast(
+            g,
+            "The clipboard has no text. Copy a URL, then press Paste.".into(),
+            true,
+        );
         return;
     };
     let current = ui.get_add_urls().to_string();
@@ -6961,12 +6965,7 @@ mod a1_render_tests {
 
         // Disabled ids are refused before dispatch, whatever the alias.
         f.select(&[]);
-        for id in [
-            "batch",
-            "import",
-            "scheduler",
-            "show-details",
-        ] {
+        for id in ["batch", "import", "scheduler", "show-details"] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
@@ -7397,7 +7396,6 @@ mod a1_render_tests {
         assert_eq!(f.ui.get_selected_count(), 0);
         assert_ne!(selected, f.render("070-cleared", (1440, 800)));
     }
-
 
     /// Browser page at its top, the hint banner off: the notes
     /// Instruction button sits right of the page header (y 117) and the

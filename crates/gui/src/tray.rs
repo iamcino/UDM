@@ -735,8 +735,11 @@ mod imp {
             nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
             nid.hWnd = self._icon.window_handle() as isize;
             nid.uFlags = NIF_INFO;
-            nid.dwInfoFlags = if note.warning { NIIF_WARNING } else { NIIF_NONE }
-                | NIIF_RESPECT_QUIET_TIME;
+            nid.dwInfoFlags = if note.warning {
+                NIIF_WARNING
+            } else {
+                NIIF_NONE
+            } | NIIF_RESPECT_QUIET_TIME;
             copy_wide(&mut nid.szInfoTitle, &note.title);
             copy_wide(&mut nid.szInfo, &note.body);
             // tray-icon numbers its icons in creation order and does not
