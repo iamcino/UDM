@@ -4,7 +4,8 @@
 #
 # Second-opinion lane for the GitLab mirror leg: after
 # tools/release-gitlab-mirror.py composes the GitLab asset set (GitHub
-# binaries plus the lowercase zip twin and the re-signed SHA256SUMS.txt),
+# binaries, SHA256SUMS.txt and its bundle byte-for-byte, plus the
+# lowercase zip twin covered by its own sidecar),
 # this tool re-checks that every file listed in the manifest is present
 # and byte-identical (sha256), and fails loud otherwise. Also used
 # standalone to prove the verification against scratch fixtures.

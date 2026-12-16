@@ -28,7 +28,6 @@ def load_module(name, filename):
 
 release_core = load_module("release_core", "release-core.py")
 sidecar = release_core.sidecar
-sign_sums = load_module("sign_sums", "sign-sums.py")
 USAGE = "Usage: release-gitlab-mirror.py -Tag <tag> [-GitHubRepo <owner/repo>] [-Project <group/project>] [-GitLab <url>] [-WaitMinutes <n>] [-DryRun] [-CleanupScratch]"
 
 
@@ -155,32 +154,32 @@ def verify_release_trust(tag, version, release, paths, out, github_repo):
     return setup_name, zip_name, zip_names["Alias"]
 
 
-def compose_release_assets(paths, out_dir, version, zip_name, alias_zip_name, dry_run, out):
+def compose_release_assets(paths, out_dir, version, zip_name, alias_zip_name, out):
+    # SHA256SUMS.txt and its Sigstore bundle mirror byte-for-byte from
+    # GitHub: appending the lowercase alias line here (the v0.7.0 shape)
+    # made GitLab publish a different listing re-signed under the GitLab
+    # job identity, so the two hosts' checksums and bundles never matched.
+    # The alias zip is a byte copy of the primary zip and is covered by its
+    # own .sha256 sidecar, composed below.
+    sums_file = Path(paths["SHA256SUMS.txt"])
+    for line in sums_file.read_text(encoding="utf-8").splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2 and parts[1].strip() == alias_zip_name:
+            raise MirrorRefused(
+                f"SHA256SUMS.txt already lists {alias_zip_name}: refusing to mirror a "
+                "listing that diverges from the GitHub asset set"
+            )
     alias_dir = out_dir / "alias"
     alias_dir.mkdir(exist_ok=True)
-    sums_file = Path(paths["SHA256SUMS.txt"])
     zip_path = paths[zip_name]
     alias_zip = alias_dir / alias_zip_name
     shutil.copyfile(zip_path, alias_zip)
     alias_sidecar = sidecar.new_portable_sidecar(alias_zip, alias_dir)
     alias_sidecar_name = Path(alias_sidecar).name
     sidecar.test_portable_sidecar(alias_zip, alias_sidecar, alias_zip_name)
-    original_bundle = Path(paths.get("SHA256SUMS.txt.sigstore.json", str(sums_file) + ".sigstore.json"))
-    original_bundle.unlink(missing_ok=True)
-    paths.pop("SHA256SUMS.txt.sigstore.json", None)
-    lines = [x for x in sums_file.read_text(encoding="utf-8").splitlines() if x.strip()]
-    lines.append(f"{sidecar.sha256_file(alias_zip)}  {alias_zip_name}")
-    sums_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     paths[alias_zip_name] = str(alias_zip)
     paths[alias_sidecar_name] = alias_sidecar
-    signed = False
-    if not dry_run:
-        signed = bool(sign_sums.sign_sha256_sums(sums_file))
-        if os.environ.get("CI") and not signed:
-            raise RuntimeError("the GitLab SHA256SUMS.txt could not be signed with Sigstore")
-        if signed:
-            paths["SHA256SUMS.txt.sigstore.json"] = str(sums_file) + ".sigstore.json"
-    return signed, alias_sidecar_name
+    return alias_sidecar_name
 
 
 def make_link(api_base, version, name, setup_name):
@@ -200,10 +199,9 @@ def expected_gitlab_files(digests, profile, paths, zip_name, alias_zip_name, ali
     expected = dict(digests)
     if profile != "release":
         return expected
-    expected["SHA256SUMS.txt"] = None
-    expected.pop("SHA256SUMS.txt.sigstore.json", None)
-    if "SHA256SUMS.txt.sigstore.json" in paths:
-        expected["SHA256SUMS.txt.sigstore.json"] = None
+    # SHA256SUMS.txt and its bundle keep their GitHub digests: the mirror
+    # never recomposes them, so a differing GitLab copy is refused by
+    # plan_existing instead of silently accepted.
     expected[alias_zip_name] = digests[zip_name]
     expected[alias_sidecar_name] = None
     return expected
@@ -305,22 +303,18 @@ def mirror(tag, github, gitlab, workdir, wait_minutes, dry_run, out=print):
         zip_name = None
         alias_zip_name = None
         alias_sidecar_name = None
-        signed = False
         composed_names = set()
         if profile == "release":
             step("Checking the files", out)
             github_repo = getattr(github, "repo", "iamcino/udm")
             setup_name, zip_name, alias_zip_name = verify_release_trust(tag, version, release, paths, out, github_repo)
             step("Composing the GitLab asset set", out)
-            signed, alias_sidecar_name = compose_release_assets(paths, workdir, version, zip_name, alias_zip_name, dry_run, out)
-            composed_names = {"SHA256SUMS.txt", alias_zip_name, alias_sidecar_name, "SHA256SUMS.txt.sigstore.json"}
+            alias_sidecar_name = compose_release_assets(paths, workdir, version, zip_name, alias_zip_name, out)
+            composed_names = {alias_zip_name, alias_sidecar_name}
         else:
             step("Scratch profile: uploading the GitHub asset set as-is", out)
 
         notes = f"{release.get('body','')}\n\nThe same files are published on GitHub: https://github.com/{getattr(github, 'repo', 'iamcino/udm')}/releases/tag/{tag}"
-        if signed:
-            project = getattr(gitlab, "project", "cino-group/udm")
-            notes += f"\n\nOn GitLab, `SHA256SUMS.txt` also lists `{alias_zip_name}` and is signed under the GitLab job identity: `cosign verify-blob --bundle SHA256SUMS.txt.sigstore.json --certificate-oidc-issuer https://gitlab.com --certificate-identity-regexp '^https://gitlab.com/{project}//' SHA256SUMS.txt`."
         notes += "\n"
         if dry_run:
             step("Dry run: nothing uploaded", out)
