@@ -7,8 +7,8 @@
 //! which the software renderer does not (i-slint-backend-winit 1.19.1
 //! `winitwindowadapter.rs:183-269`). So at ShowWindow nothing paints the
 //! client area: DWM composes an unpainted (black) surface until Slint's
-//! first present lands on the later WM_PAINT. Dark theme (#1c1c1e) hides
-//! it; light theme (#ececf0) flashes.
+//! first present lands on the later WM_PAINT. Dark theme (#202020) hides
+//! it; light theme (#f3f3f3) flashes.
 //!
 //! One mechanism for every UDM window: [`install`] (UI thread, before
 //! the first window exists) puts a thread CBT hook in place that
@@ -299,8 +299,8 @@ mod tests {
         let udm = register(super::WINDOW_CLASS);
         let other = register("UDM.FirstFrame.Foreign");
         for (theme, color) in [
-            ("light", slint::Color::from_rgb_u8(0xec, 0xec, 0xf0)),
-            ("dark", slint::Color::from_rgb_u8(0x1c, 0x1c, 0x1e)),
+            ("light", slint::Color::from_rgb_u8(0xf3, 0xf3, 0xf3)),
+            ("dark", slint::Color::from_rgb_u8(0x20, 0x20, 0x20)),
         ] {
             super::set_background(color);
             let want = rgb(color.red(), color.green(), color.blue());
