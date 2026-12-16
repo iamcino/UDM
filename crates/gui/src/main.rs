@@ -52,6 +52,7 @@ mod dialog_fixed_tests;
 #[cfg(test)]
 mod dlg1_unit5_u9_tests;
 mod drop_target;
+mod first_frame;
 #[cfg(test)]
 mod flicker_tests;
 #[cfg(test)]
