@@ -229,11 +229,10 @@ fn reassert_registered_manifests(paths: &Paths) {
         // reads. Keep an existing copy in sync so it can never be
         // the stale one; never create a second copy.
         if machine {
-            let identity = usagi::integration::data_dir(paths)
-                .join(format!("host-manifest-{family}.json"));
+            let identity =
+                usagi::integration::data_dir(paths).join(format!("host-manifest-{family}.json"));
             if identity.exists() && identity != target {
-                if let Ok(ManifestReassert::Rewritten) =
-                    reassert_manifest_at(&identity, &expected)
+                if let Ok(ManifestReassert::Rewritten) = reassert_manifest_at(&identity, &expected)
                 {
                     tracing::info!(
                         family,

@@ -443,8 +443,14 @@ fn v2_return_to_browser() {
     );
     let show = dispatch(c, ALICE, &json!({"v":2,"op":"show","tx":"t-ret-prep"}));
     assert_eq!(show["status"], "prepared");
-    assert_eq!(c.take_show_requests(), vec![(ALICE.to_string(), "t-ret-prep".to_string())]);
-    assert!(c.take_show_requests().is_empty(), "the GUI drain consumes the request");
+    assert_eq!(
+        c.take_show_requests(),
+        vec![(ALICE.to_string(), "t-ret-prep".to_string())]
+    );
+    assert!(
+        c.take_show_requests().is_empty(),
+        "the GUI drain consumes the request"
+    );
     let ret = dispatch(c, ALICE, &json!({"v":2,"op":"return","tx":"t-ret-prep"}));
     assert_eq!(ret["status"], "returned");
     assert_eq!(ret["state"], "discarded");
