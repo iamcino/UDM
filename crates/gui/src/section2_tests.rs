@@ -673,3 +673,32 @@ fn quickadd_canvas_render_dump() {
         }
     }
 }
+
+/// Canvas check render of the browser dialog in Vietnamese
+/// (UDM_INTEGRATION_RENDER_DIR, dark and light).
+#[test]
+fn integration_canvas_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_INTEGRATION_RENDER_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    install();
+    for theme in [0, 1] {
+        let th = if theme == 1 { "sang" } else { "toi" };
+        let ui = build_integration(1, theme, false, false);
+        ui.set_filename_text("rfc9110.txt".into());
+        ui.set_url_text("https://www.ietf.org/rfc/rfc9110.txt".into());
+        ui.set_host_text("ietf.org".into());
+        ui.set_size_text("1,91 MiB".into());
+        ui.set_size_state(2);
+        ui.set_countdown_text("Đóng sau 9:59".into());
+        ui.set_dir_text("C:\\Users\\Cino\\Downloads\\Tài liệu".into());
+        ui.set_category_labels(labels(&["Tài liệu", "Hình ảnh", "Video", "Tệp nén"]));
+        ui.set_category_ids(labels(&["documents", "images", "videos", "archives"]));
+        ui.set_category_index(0);
+        ui.set_remember_dir(true);
+        let window = crate::state::test_platform::latest_window();
+        let pixels = render_frame(&window, 560, 504);
+        save(&dir, &format!("tai-tu-trinh-duyet-{th}.png"), &pixels, 560, 504);
+        ui.hide().unwrap();
+    }
+}

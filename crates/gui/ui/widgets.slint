@@ -675,3 +675,55 @@ export component Chip inherits Rectangle {
         clicked => { root.clicked(); }
     }
 }
+
+// Field with a glyph inside (link, folder), as on the approved canvas:
+// group-alt fill, hairline border that turns accent on focus.
+export component GlyphTextField inherits Rectangle {
+    in property <IconData> glyph;
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+    public function focus-input() { input.focus(); }
+    height: 38px;
+    min-width: 160px;
+    background: Theme.group-alt;
+    border-radius: Theme.r-control;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 16px; height: 16px; icon: root.glyph; color: Theme.label; } }
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            clip: true;
+            if root.text == "": Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.label2;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                text <=> root.text;
+                color: Theme.label;
+                font-size: 13px;
+                vertical-alignment: center;
+                single-line: true;
+                enabled: root.enabled;
+                accessible-label: root.accessible-label;
+                accepted => { root.accepted(self.text); }
+                edited => { root.edited(self.text); }
+            }
+        }
+    }
+}

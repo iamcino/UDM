@@ -94,7 +94,7 @@ pub fn vi(key: &str) -> &str {
         "Probed" => "đã dò",
         "Probed, differs from the browser" => "đã dò, khác với trình duyệt",
         "Size unknown" => "Chưa rõ dung lượng",
-        "Time left" => "Thời gian còn",
+        "Time left" => "Đóng sau",
         "Will save as" => "Sẽ lưu với tên",
         "URL copied" => "Đã sao chép URL",
         "Browse..." => "Browse…",

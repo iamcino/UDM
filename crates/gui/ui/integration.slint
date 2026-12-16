@@ -26,7 +26,7 @@ import { Theme, Lang, Icon, IconData, Switch, WindowFrame } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, Chip, ChromeOverlay, Pill, SectionTitle } from "widgets.slint";
+import { ActionButton, Chip, ChromeOverlay, GlyphTextField, Pill, SectionTitle } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 
 
@@ -46,36 +46,69 @@ component DialogPathPicker inherits HorizontalLayout {
     callback path-edited(string);
     callback accepted;
     spacing: 8px;
-    height: UdmState.control-height;
-    Rectangle {
+    height: 38px;
+    field := GlyphTextField {
+        accessible-role: text-input;
+        accessible-label: root.field-label;
         horizontal-stretch: 1;
         min-width: 240px;
-        height: 100%;
-        background: UdmState.input-bg;
-        border-radius: Theme.r-control;
-        border-width: 1px;
-        border-color: Theme.separator;
-        field := TextField {
-            x: 0px;
-            y: 0px;
-            width: 100%;
-            height: 100%;
-            accessible-role: text-input;
-            accessible-label: root.field-label;
-            text <=> root.path;
-            placeholder: root.placeholder;
-            enabled: root.enabled;
-            edited(value) => { root.path-edited(value); }
-            accepted(value) => { root.accepted(); }
-        }
+        height: 38px;
+        glyph: Glyphs.folder;
+        text <=> root.path;
+        placeholder: root.placeholder;
+        enabled: root.enabled;
+        edited(value) => { root.path-edited(value); }
+        accepted(value) => { root.accepted(); }
         Tooltip { text: @markdown("\{root.path}"); }
     }
     ActionButton {
         label: root.browse-label;
         secondary: true;
-        height: UdmState.control-height;
+        height: 38px;
         is-enabled: root.enabled;
         clicked => { root.browse(); }
+    }
+}
+
+// The file name as the file card's title: 16px semibold on the card,
+// a field look (fill and border) only on hover and focus, so the name
+// reads as text but stays editable in place (initial focus).
+component NameTextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    callback accepted(string);
+    public function focus-input() { input.focus(); }
+    height: 32px;
+    border-radius: Theme.r-control;
+    background: input.has-focus || hover.has-hover ? Theme.group-alt : transparent;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : hover.has-hover ? Theme.separator : transparent;
+    hover := TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    if root.text == "": Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: 100%;
+        text: root.placeholder;
+        color: Theme.label2;
+        font-size: 16px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: 100%;
+        text <=> root.text;
+        color: Theme.label;
+        font-size: 16px;
+        font-weight: 600;
+        vertical-alignment: center;
+        single-line: true;
+        enabled: root.enabled;
+        accessible-label: root.accessible-label;
+        accepted => { root.accepted(self.text); }
     }
 }
 
@@ -235,7 +268,7 @@ export component IntegrationWindow inherits Window {
                         width: root.width - 16px;
                         padding-left: 20px;
                         padding-right: 4px;
-                        padding-top: 14px;
+                        padding-top: 8px;
                         padding-bottom: 10px;
                         spacing: 14px;
                         alignment: start;
@@ -260,19 +293,21 @@ export component IntegrationWindow inherits Window {
                         // 2 verified, 3 differs, 4 unknown, 5 probe failed.
                         Rectangle {
                             background: Theme.group;
-                            border-radius: Theme.r-group;
-                            border-width: 1px;
-                            border-color: Theme.separator;
+                            border-radius: 12px;
                             HorizontalLayout {
-                                padding: 12px;
+                                padding-left: 14px;
+                                padding-right: 10px;
+                                padding-top: 12px;
+                                padding-bottom: 12px;
                                 spacing: 12px;
                                 VerticalLayout {
-                                    alignment: start;
+                                    horizontal-stretch: 0;
+                                    alignment: center;
                                     Rectangle {
                                         width: 48px;
                                         height: 48px;
                                         border-radius: 12px;
-                                        background: Theme.group-alt;
+                                        background: Theme.label.with-alpha(0.05);
                                         Icon {
                                             width: 30px;
                                             height: 30px;
@@ -283,20 +318,15 @@ export component IntegrationWindow inherits Window {
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
-                                    spacing: 6px;
-                                    Rectangle {
+                                    min-width: 0px;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 2px;
                                         height: 32px;
-                                        background: UdmState.input-bg;
-                                        border-radius: Theme.r-control;
-                                        border-width: 1px;
-                                        border-color: Theme.separator;
-                                        filename-field := TextField {
+                                        filename-field := NameTextField {
                                             accessible-role: text-input;
                                             accessible-label: I18n.tr("File name");
-                                            x: 0px;
-                                            y: 0px;
-                                            width: 100%;
-                                            height: 100%;
+                                            horizontal-stretch: 1;
                                             text <=> root.filename-text;
                                             placeholder: I18n.tr("File name");
                                             enabled: !root.expired;
@@ -304,14 +334,32 @@ export component IntegrationWindow inherits Window {
                                                 if (!root.expired) { root.download(); }
                                             }
                                         }
+                                        // The pencil only points the caret at
+                                        // the name; it is no extra Tab stop.
+                                        Rectangle {
+                                            horizontal-stretch: 0;
+                                            width: 28px;
+                                            border-radius: 6px;
+                                            background: pencil.has-hover ? Theme.label.with-alpha(0.08) : transparent;
+                                            Icon { width: 16px; height: 16px; icon: Glyphs.edit; color: Theme.label2; }
+                                            pencil := TouchArea { clicked => { filename-field.focus-input(); } }
+                                        }
                                     }
+                                    // One meta line: host, size, the size
+                                    // state, the countdown and Copy URL.
                                     HorizontalLayout {
-                                        spacing: 8px;
+                                        padding-left: 8px;
+                                        spacing: 6px;
                                         height: 28px;
+                                        if root.host-text != "": VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+                                            Icon { width: 13px; height: 13px; icon: Glyphs.browser; color: Theme.label2; }
+                                        }
                                         Text {
                                             horizontal-stretch: 1;
-                                            min-width: 120px;
-                                            text: root.host-text != "" ? root.host-text + "  \u{00b7}  " + root.size-text : root.size-text;
+                                            min-width: 60px;
+                                            text: root.host-text != "" ? root.host-text + " \u{00b7} " + root.size-text : root.size-text;
                                             color: Theme.label2;
                                             font-size: 12px;
                                             vertical-alignment: center;
@@ -319,6 +367,7 @@ export component IntegrationWindow inherits Window {
                                             Tooltip { text: @markdown("\{root.url-text}"); }
                                         }
                                         VerticalLayout {
+                                            horizontal-stretch: 0;
                                             alignment: center;
                                             Pill {
                                                 text: root.size-state == 0 ? I18n.tr("Probing")
@@ -331,20 +380,30 @@ export component IntegrationWindow inherits Window {
                                                     : root.size-state == 3 ? UdmState.warn
                                                     : root.size-state == 5 ? UdmState.err
                                                     : Theme.label2;
-                                                bg: root.size-state == 2 ? UdmState.ok.with-alpha(0.12)
-                                                    : root.size-state == 5 ? UdmState.err.with-alpha(0.12)
-                                                    : Theme.sidebar-sel;
+                                                bg: root.size-state == 2 ? UdmState.ok.with-alpha(0.14)
+                                                    : root.size-state == 3 ? UdmState.warn.with-alpha(0.14)
+                                                    : root.size-state == 5 ? UdmState.err.with-alpha(0.14)
+                                                    : Theme.label.with-alpha(0.07);
                                             }
                                         }
-                                        VerticalLayout {
-                                            alignment: center;
-                                            countdown-pill := Pill {
+                                        if root.countdown-text != "": HorizontalLayout {
+                                            horizontal-stretch: 0;
+                                            spacing: 4px;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                Icon { width: 13px; height: 13px; icon: Glyphs.queued; color: Theme.label2; }
+                                            }
+                                            Text {
                                                 text: root.countdown-text;
-                                                fg: root.expired || root.countdown-low ? UdmState.warn : Theme.label2;
-                                                bg: root.expired || root.countdown-low ? UdmState.warn.with-alpha(0.12) : Theme.sidebar-sel;
+                                                color: root.expired || root.countdown-low ? UdmState.warn : Theme.label2;
+                                                font-size: 12px;
+                                                font-weight: root.expired || root.countdown-low ? 600 : 400;
+                                                font-family: UdmState.numeric-family;
+                                                vertical-alignment: center;
                                             }
                                         }
                                         ActionButton {
+                                            horizontal-stretch: 0;
                                             width: 28px;
                                             height: 28px;
                                             icon-only: true;
@@ -358,8 +417,9 @@ export component IntegrationWindow inherits Window {
                                         }
                                     }
                                     if root.sanitized-text != "": Text {
+                                        x: 8px;
                                         text: root.sanitized-text;
-                                        color: UdmState.text-faint;
+                                        color: Theme.label2;
                                         font-size: 11px;
                                         overflow: elide;
                                     }
@@ -378,7 +438,7 @@ export component IntegrationWindow inherits Window {
                                 path <=> root.dir-text;
                                 placeholder: I18n.tr("Download folder");
                                 enabled: !root.expired;
-                                browse-label: I18n.tr("Browse...");
+                                browse-label: I18n.tr("Choose…");
                                 browse => { root.browse(); }
                                 path-edited(value) => { root.dir-text = value; root.dir-edited(); }
                                 accepted => {
@@ -442,7 +502,8 @@ export component IntegrationWindow inherits Window {
                                         clicked => { root.category-index = i; }
                                     }
                                     Chip {
-                                        label: "+";
+                                        label: I18n.tr("New");
+                                        icon: Glyphs.add;
                                         tip: root.new-category-label;
                                         is-enabled: !root.expired;
                                         clicked => { root.new-category(); }
@@ -462,19 +523,30 @@ export component IntegrationWindow inherits Window {
                             }
                         }
 
-                        HorizontalLayout {
-                            spacing: 12px;
-                            Text {
-                                horizontal-stretch: 1;
-                                text: I18n.tr("Remember folder for this category");
-                                color: Theme.label;
-                                font-size: 13px;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
-                            }
-                            Switch {
-                                checked <=> root.remember-dir;
-                                enabled: !root.expired;
+                        Rectangle {
+                            background: Theme.group;
+                            border-radius: 12px;
+                            min-height: 46px;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: I18n.tr("Remember folder for this category");
+                                    color: Theme.label;
+                                    font-size: 12.5px;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    Switch {
+                                        checked <=> root.remember-dir;
+                                        enabled: !root.expired;
+                                    }
+                                }
                             }
                         }
 
@@ -498,8 +570,8 @@ export component IntegrationWindow inherits Window {
                 // right. No button stretches; the countdown lives in the
                 // file card's meta row.
                 Rectangle {
+                    vertical-stretch: 0;
                     height: 64px;
-                    background: Theme.group;
                     Rectangle {
                         y: 0px;
                         width: 100%;
@@ -525,7 +597,6 @@ export component IntegrationWindow inherits Window {
                             horizontal-stretch: 0;
                             label: I18n.tr("Cancel");
                             description: I18n.tr("Cancel discards this file.");
-                            secondary: true;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                             Tooltip { text: @markdown("\{I18n.tr("Cancel discards this file.")}"); }
@@ -534,6 +605,7 @@ export component IntegrationWindow inherits Window {
                             horizontal-stretch: 0;
                             min-width: 116px;
                             label: I18n.tr("Download");
+                            icon: Glyphs.all-downloads;
                             primary: true;
                             height: UdmState.control-height;
                             is-enabled: !root.expired;
