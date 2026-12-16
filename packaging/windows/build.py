@@ -203,6 +203,13 @@ def main(argv=None):
             sign_file(dist / "UDM-host.exe")
 
         if not args["SkipInstaller"]:
+            step("installer encoding check")
+            check_result = subprocess.run(
+                [sys.executable, str(root / "tools" / "check-installer-encoding.py")],
+                cwd=root,
+            )
+            if check_result.returncode != 0:
+                raise RuntimeError("installer encoding check failed")
             if not shutil.which("makensis"):
                 for nsis_dir in (r"C:\Program Files (x86)\NSIS", r"C:\Program Files\NSIS"):
                     if (Path(nsis_dir) / "makensis.exe").exists():
@@ -211,7 +218,7 @@ def main(argv=None):
             if not shutil.which("makensis"):
                 raise RuntimeError("makensis not found on PATH or in the standard NSIS install dirs")
             step("makensis")
-            result = subprocess.run(["makensis", f"/V2", f"/DVERSION={version}", f"/DUDM_SPKI_PIN={update_pin}", "installer.nsi"], cwd=root / "packaging" / "windows")
+            result = subprocess.run(["makensis", f"/V2", "/INPUTCHARSET", "UTF8", f"/DVERSION={version}", f"/DUDM_SPKI_PIN={update_pin}", "installer.nsi"], cwd=root / "packaging" / "windows")
             if result.returncode != 0:
                 raise RuntimeError("makensis failed")
             if args["Sign"]:

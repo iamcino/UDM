@@ -209,6 +209,10 @@ jobs:
       # compiled constant; the check needs only Python 3, no toolchain.
       - name: Update-pin consistency
         run: python3 tools/check-update-pin.py
+      # Installer VI UTF-8 contract (2026-12-16): BOM + strict UTF-8 + real
+      # VI strings + build.py /INPUTCHARSET UTF8. Cheap, Python 3 only.
+      - name: Installer encoding contract
+        run: python3 tools/check-installer-encoding.py
       - name: Install GUI system libraries
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
       # --no-default-features: use the checked-in crates/gui/src/slint_generated.rs
