@@ -1009,3 +1009,81 @@ fn add_page_canvas_render_dump() {
         }
     }
 }
+
+/// Canvas check for the Settings pages (VI, both themes).
+/// Set UDM_SETTINGS_RENDER_DIR to keep the frames.
+#[test]
+fn settings_canvas_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_SETTINGS_RENDER_DIR").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    for theme in [0, 1] {
+        let th = if theme == 1 { "sang" } else { "toi" };
+        let r = rig(1, theme, vec![]);
+        r.ui.set_view(2);
+        r.ui.set_set_download_dir("C:\\Users\\Cino\\Downloads".into());
+        r.ui.set_set_max_tasks(3);
+        r.ui.set_set_segments(8);
+        r.ui.set_set_user_agent("UDM/0.7.1".into());
+        r.ui.set_set_chromium_members("Chrome, Edge, Cốc Cốc".into());
+        r.ui.set_set_chrome_status(3);
+        r.ui.set_set_chrome_last_connected("14:02 16/12".into());
+        r.ui.set_set_gecko_members("Firefox".into());
+        r.ui.set_set_firefox_status(2);
+        let rule = |id: &str, label: &str, folder: &str, suffixes: &str, removable: bool| {
+            crate::CategoryRuleRow {
+                id: id.into(),
+                label: label.into(),
+                folder: folder.into(),
+                suffixes: suffixes.into(),
+                removable,
+                fallthrough: !removable,
+            }
+        };
+        let rules = vec![
+            rule("documents", "Tài liệu", "Tài liệu", "pdf, docx, xlsx, pptx, txt", true),
+            rule("videos", "Video", "Video", "mp4, mkv, webm, mov", true),
+            rule("music", "Nhạc", "Nhạc", "mp3, flac, m4a, wav", true),
+            rule("archives", "Tệp nén", "Tệp nén", "zip, 7z, rar, tar.gz", true),
+            rule("programs", "Chương trình", "Chương trình", "exe, msi, msix", true),
+            rule("other", "Khác", "Khác", "", false),
+        ];
+        r.ui.set_set_category_rules(slint::ModelRc::new(slint::VecModel::from(rules)));
+        for page in 0..7 {
+            r.ui.set_settings_page(page);
+            let (w, h) = (1040u32, 640u32);
+            let f = r.frame("settings", w, h);
+            let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(
+                dir.join(format!("cai-dat-{page}-{th}.png")),
+                &bytes,
+                w,
+                h,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
+        }
+        // Browser page scrolled to its end.
+        r.ui.set_settings_page(4);
+        let _ = r.frame("settings", 1040, 640);
+        for _ in 0..20 {
+            r.window.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(500.0, 300.0),
+                delta_x: 0.0,
+                delta_y: -600.0,
+            });
+        }
+        slint::platform::update_timers_and_animations();
+        let f = r.frame("settings", 1040, 640);
+        let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        image::save_buffer(
+            dir.join(format!("cai-dat-4-cuoi-{th}.png")),
+            &bytes,
+            1040,
+            640,
+            image::ColorType::Rgb8,
+        )
+        .unwrap();
+    }
+}

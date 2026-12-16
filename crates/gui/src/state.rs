@@ -7450,6 +7450,19 @@ mod a1_render_tests {
         assert!(band(&en_dark, NORMAL.0, &max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
     }
 
+    /// Browser page at its top, the hint banner off: the notes
+    /// Instruction button sits right of the page header (y 117) and the
+    /// Chromium and Gecko Instruction buttons end 8px before each row's
+    /// switch (rows at y 214 and 270), so x 852 is inside both whatever
+    /// the label's language.
+    fn open_browser_settings_top(f: &Fixture) {
+        f.ui.set_view(2);
+        f.ui.set_settings_page(4);
+        f.ui.set_set_browser_hint_visible(false);
+        f.window.set_size(slint::PhysicalSize::new(1040, 640));
+        slint::platform::update_timers_and_animations();
+    }
+
     fn scroll_settings_to_bottom(f: &Fixture) {
         f.ui.set_view(2);
         f.ui.set_settings_page(4);
@@ -7482,13 +7495,13 @@ mod a1_render_tests {
     #[test]
     fn fb3_instruction_buttons_open_matching_dialogs() {
         let f = fixture();
-        scroll_settings_to_bottom(&f);
-        let _ = f.render("fb3-settings-bottom", (1040, 640));
+        open_browser_settings_top(&f);
+        let _ = f.render("fb3-settings-browser-top", (1040, 640));
         assert_eq!(f.ui.get_set_guide_open(), 0);
 
-        // Browser page, scrolled to the bottom: Chromium's Instruction
-        // button sits beside its status pill, Gecko's below it.
-        f.click(728.0, 336.0);
+        // Connected browsers card: Chromium's Instruction button sits left
+        // of its switch, Gecko's in the row below.
+        f.click(852.0, 214.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             1,
@@ -7502,7 +7515,7 @@ mod a1_render_tests {
             "Esc must close the Chromium guide"
         );
 
-        f.click(705.0, 511.0);
+        f.click(852.0, 270.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             2,
@@ -7516,18 +7529,8 @@ mod a1_render_tests {
             "Esc must close the Gecko guide"
         );
 
-        // Scroll back to the top of the Browser page, where the notes
-        // Instruction button sits under the page description.
-        for _ in 0..5 {
-            f.window.dispatch_event(WindowEvent::PointerScrolled {
-                position: slint::LogicalPosition::new(700.0, 300.0),
-                delta_x: 0.0,
-                delta_y: 600.0,
-            });
-        }
-        slint::platform::update_timers_and_animations();
-        test_platform::settle_animations();
-        f.click(947.0, 164.0);
+        // The notes Instruction button sits right of the page header.
+        f.click(918.0, 117.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             3,
@@ -7579,9 +7582,9 @@ mod a1_render_tests {
             "Tab then Space must activate the dialog's X rather than escaping to Settings"
         );
 
-        scroll_settings_to_bottom(&f);
-        // Same bottom-anchored Chromium position as above.
-        f.click(728.0, 336.0);
+        open_browser_settings_top(&f);
+        // Same Chromium Instruction position as above.
+        f.click(852.0, 214.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);
@@ -10132,6 +10135,21 @@ mod completion_open_tests {
         assert_eq!(engine.settings().theme, expected);
     }
 
+    /// The General page's Theme control is one segmented row (Follow
+    /// Windows | Light | Dark) on the right of the first card row, at
+    /// y 211 in a 1040 x 640 window. Segment widths follow the label, so
+    /// walk in from the right edge until the click lands the wanted pref
+    /// (0 dark, 1 light, 2 follow Windows). Fails if the control is inert.
+    fn click_theme_segment(f: &a1_render_tests::Fixture, want_pref: i32) {
+        for x in (600..=915).rev().step_by(6) {
+            f.click(x as f32, 211.0);
+            if f.ui.get_theme_pref() == want_pref {
+                return;
+            }
+        }
+        panic!("no Theme segment set theme-pref {want_pref}");
+    }
+
     #[test]
     fn u5_dark_toggle_control_drives_theme_and_persists() {
         let f = a1_render_tests::fixture();
@@ -10150,8 +10168,8 @@ mod completion_open_tests {
             r.render(&mut px_before, 1040);
         }));
 
-        // Click the Dark mode Switch in AppearanceGroup (fails if control/wire is inert).
-        f.click(954.0, 201.0);
+        // Pick Dark in the Theme segmented control.
+        click_theme_segment(&f, 0);
         assert_eq!(
             f.ui.get_theme_index(),
             0,
@@ -10171,8 +10189,8 @@ mod completion_open_tests {
         }));
         assert_ne!(px_before, px_dark, "Dark toggle must repaint SettingsView");
 
-        // Click again to toggle back to Light manual mode.
-        f.click(954.0, 201.0);
+        // Pick Light to return to Light manual mode.
+        click_theme_segment(&f, 1);
         assert_eq!(
             f.ui.get_theme_index(),
             1,
@@ -10203,8 +10221,8 @@ mod completion_open_tests {
             r.render(&mut px_dummy, 1040);
         });
 
-        // Click Follow Windows switch ON (fails if checkbox/wire is inert).
-        f.click(972.0, 357.0);
+        // Pick Follow Windows in the Theme segmented control.
+        click_theme_segment(&f, 2);
         assert_eq!(
             f.ui.get_theme_pref(),
             2,
@@ -10212,18 +10230,12 @@ mod completion_open_tests {
         );
         wait_for_settings_theme(&f.g.engine, "auto");
 
-        // Click Follow Windows switch OFF -> returns to manual (theme-pref == theme-index).
-        let expected_index = f.ui.get_theme_index();
-        f.click(972.0, 357.0);
-        assert_eq!(
-            f.ui.get_theme_pref(),
-            expected_index,
-            "Follow Windows OFF must set theme-pref to current theme-index"
-        );
-        wait_for_settings_theme(
-            &f.g.engine,
-            if expected_index == 1 { "light" } else { "dark" },
-        );
+        // Picking a manual theme leaves Follow Windows (theme-pref ==
+        // theme-index again).
+        click_theme_segment(&f, 0);
+        assert_eq!(f.ui.get_theme_pref(), 0, "Dark must leave Follow Windows");
+        assert_eq!(f.ui.get_theme_index(), 0);
+        wait_for_settings_theme(&f.g.engine, "dark");
     }
 
     #[test]
@@ -10243,7 +10255,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(954.0, 201.0);
+        click_theme_segment(&f, 0);
         assert_eq!(f.ui.get_theme_index(), 0);
         assert_eq!(f.ui.get_theme_pref(), 0);
         wait_for_settings_theme(&f.g.engine, "dark");
@@ -10266,7 +10278,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(954.0, 201.0);
+        click_theme_segment(&f, 1);
         assert_eq!(f.ui.get_theme_index(), 1);
         assert_eq!(f.ui.get_theme_pref(), 1);
         wait_for_settings_theme(&f.g.engine, "light");
@@ -10289,7 +10301,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(972.0, 357.0);
+        click_theme_segment(&f, 2);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();
@@ -10321,7 +10333,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(972.0, 357.0);
+        click_theme_segment(&f, 2);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();

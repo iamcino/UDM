@@ -5,7 +5,7 @@ import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
 // engine, which persists them into the redb file.
 
-import { Theme } from "@cino-ui";
+import { Theme, Segmented } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { ActionButton, BrandButton, SectionTitle, CinoScrollView } from "../widgets.slint";
 import { LineEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
@@ -256,67 +256,69 @@ component PageHeader inherits VerticalLayout {
     }
 }
 
-// One setting: title, optional hint under it, the kit Switch on the right.
-component SwitchRow inherits HorizontalLayout {
-    in property <string> title;
-    in property <string> hint;
-    in property <bool> enabled: true;
-    in-out property <bool> checked;
-    callback toggled(bool);
-    spacing: 16px;
-    VerticalLayout {
-        horizontal-stretch: 1;
-        alignment: LayoutAlignment.center;
-        spacing: 2px;
-        Text {
-            text: root.title;
-            color: root.enabled ? Theme.label : Theme.label2;
-            font-size: 13px;
-            wrap: word-wrap;
-        }
-        if root.hint != "": Text {
-            text: root.hint;
-            color: UdmState.text-faint;
-            font-size: 11px;
-            wrap: word-wrap;
-        }
-    }
-    VerticalLayout {
-        alignment: LayoutAlignment.center;
-        Switch {
-            checked <=> root.checked;
-            enabled: root.enabled;
-            toggled(on) => { root.toggled(on); }
-        }
-    }
+// Group heading above a card, in sentence case.
+component GroupTitle inherits Text {
+    color: Theme.label2;
+    font-size: 13px;
+    font-weight: 600;
 }
 
-// One setting with a fixed list of choices: title left, dropdown right.
-component ChoiceRow inherits HorizontalLayout {
+// Rounded card that stacks SetRows; each row draws its own hairline.
+component SetCard inherits Rectangle {
+    background: Theme.group;
+    border-radius: 12px;
+    border-width: Theme.dark ? 0px : 1px;
+    border-color: Theme.separator;
+    clip: true;
+    VerticalLayout { @children }
+}
+
+// One setting: glyph, title, optional short note, controls on the right.
+// `indent` lines a dependent row up under its parent's title.
+component SetRow inherits Rectangle {
+    in property <IconData> glyph;
+    in property <bool> has-glyph: true;
+    in property <bool> indent;
     in property <string> title;
-    in property <[string]> model;
-    in property <int> current-index;
-    callback picked(int);
-    spacing: 16px;
-    Text {
-        horizontal-stretch: 1;
-        text: root.title;
-        color: Theme.label;
-        font-size: 13px;
-        vertical-alignment: center;
-        wrap: word-wrap;
+    in property <string> note;
+    in property <color> note-color: Theme.label2;
+    in property <bool> last;
+    min-height: root.note != "" ? 56px : 48px;
+    if !root.last: Rectangle {
+        x: root.has-glyph || root.indent ? 48px : 16px;
+        y: parent.height - 1px;
+        width: parent.width - self.x;
+        height: 1px;
+        background: Theme.separator;
     }
-    ComboBox {
-        width: 260px;
-        height: 30px;
-        model: root.model;
-        current-index: root.current-index;
-        selected => { root.picked(self.current-index); }
+    HorizontalLayout {
+        padding-left: root.indent ? 48px : 16px;
+        padding-right: 14px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 12px;
+        if root.has-glyph: VerticalLayout {
+            alignment: center;
+            Icon { icon: root.glyph; width: 20px; height: 20px; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.title; color: Theme.label; font-size: 13px; wrap: word-wrap; }
+            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 11.5px; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout { spacing: 8px; @children }
+        }
     }
 }
 
 // Page rail entry: glyph and label, accent tint when selected.
-component SettingsNavItem inherits Rectangle {
+export component SettingsNavItem inherits Rectangle {
     in property <string> label;
     in property <IconData> icon;
     in property <bool> selected;
@@ -370,6 +372,21 @@ component SettingsNavItem inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
+    }
+}
+
+// The seven Settings pages. The main sidebar lists them while the
+// Settings view is open; SettingsView shows the page it is given.
+export global SettingsPages {
+    out property <[string]> names: [I18n.tr("General"), I18n.tr("Downloads"), I18n.tr("Categories"), I18n.tr("Connection"), I18n.tr("Browser"), I18n.tr("Clipboard"), I18n.tr("Updates & data")];
+    public pure function icon(i: int) -> IconData {
+        if (i == 0) { return Glyphs.appearance; }
+        if (i == 1) { return Glyphs.all-downloads; }
+        if (i == 2) { return Glyphs.tag; }
+        if (i == 3) { return Glyphs.network; }
+        if (i == 4) { return Glyphs.browser; }
+        if (i == 5) { return Glyphs.clipboard; }
+        return Glyphs.update;
     }
 }
 
@@ -472,18 +489,8 @@ export component SettingsView inherits Rectangle {
     callback category-cancel;
     callback category-browse;
 
-    // Seven pages (redesign); the rail picks one.
+    // Seven pages (redesign); the main sidebar picks one.
     in-out property <int> page: 0;
-    property <[string]> pages: [I18n.tr("General"), I18n.tr("Downloads"), I18n.tr("Categories"), I18n.tr("Connection"), I18n.tr("Browser"), I18n.tr("Clipboard"), I18n.tr("Updates & data")];
-    pure function page-icon(i: int) -> IconData {
-        if (i == 0) { return Glyphs.appearance; }
-        if (i == 1) { return Glyphs.all-downloads; }
-        if (i == 2) { return Glyphs.tag; }
-        if (i == 3) { return Glyphs.network; }
-        if (i == 4) { return Glyphs.browser; }
-        if (i == 5) { return Glyphs.clipboard; }
-        return Glyphs.update;
-    }
 
     // Save on change: every form value restarts one short timer, and the
     // timer saves once. Text fields therefore save after typing pauses.
@@ -557,7 +564,9 @@ export component SettingsView inherits Rectangle {
         font-size: 13px;
         text: "00000000000000000000000000000000";
     }
-    property <length> form-w: min(root.width - 2 * UdmState.pad - 238px, 620px);
+    // Content column: the page rail moved into the main sidebar, so the
+    // form spans the content area up to a readable maximum.
+    property <length> form-w: min(root.width - 56px - 12px, 680px);
     property <length> ua-w: min(root.form-w, max(180px, min(420px, ua-measure.preferred-width + 24px)));
     property <length> id-w: min(root.form-w, min(360px, id-measure.preferred-width + 24px));
 
@@ -569,265 +578,329 @@ export component SettingsView inherits Rectangle {
     public function reset-scroll() {
         settings-scroll.viewport-y = 0px;
     }
+    changed page => { root.reset-scroll(); }
 
-    VerticalLayout {
+    settings-scroll := CinoScrollView {
         width: 100%;
         height: 100%;
-        vertical-stretch: 1;
-        padding: UdmState.pad;
-        spacing: 14px;
-
         HorizontalLayout {
-            spacing: 18px;
-            vertical-stretch: 1;
-            // Page rail: seven pages instead of one long form. Every
-            // control saves on change (debounced), so there is no Save.
+            alignment: start;
+            padding-left: 28px;
             VerticalLayout {
-                width: 196px;
-                spacing: 2px;
+                width: root.form-w;
+                spacing: 0px;
+                padding-top: 22px;
+                padding-bottom: 28px;
                 alignment: LayoutAlignment.start;
-                for item[i] in root.pages: SettingsNavItem {
-                    label: item;
-                    icon: root.page-icon(i);
-                    selected: root.page == i;
-                    clicked => { root.page = i; root.reset-scroll(); }
-                }
-            }
-            settings-scroll := CinoScrollView {
-                horizontal-stretch: 1;
-                vertical-stretch: 1;
-                HorizontalLayout {
-                    alignment: start;
+
+                // ------------------------------------------------ General
+                if root.page == 0: VerticalLayout {
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    PageHeader { title: I18n.tr("General"); description: I18n.tr("Appearance, startup and how the window behaves."); }
                     VerticalLayout {
-                        width: root.form-w;
-                        spacing: 0px;
-                        padding-right: 6px;
-                        padding-bottom: 24px;
-                        alignment: LayoutAlignment.start;
-                    if root.page == 0: VerticalLayout {
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("General"); description: I18n.tr("Appearance, language and how the window behaves."); }
-                        AppearanceGroup {
-                            accents: UdmState.accents;
-                            dark-changed(on) => {
-                                root.theme-index = on ? 0 : 1;
-                                root.theme-pref = on ? 0 : 1;
-                                root.appearance-changed();
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Appearance"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.appearance;
+                                title: I18n.tr("Theme");
+                                Segmented {
+                                    options: [I18n.tr("Follow Windows"), I18n.tr("Light"), I18n.tr("Dark")];
+                                    current: root.theme-pref == 2 ? 0 : root.theme-pref == 1 ? 1 : 2;
+                                    selected(i) => {
+                                        root.theme-pref = i == 0 ? 2 : i == 1 ? 1 : 0;
+                                        if (i != 0) { root.theme-index = i == 1 ? 1 : 0; }
+                                        root.appearance-changed();
+                                    }
+                                }
                             }
-                            accent-picked(c) => {
-                                root.accent-index = c == UdmState.accents[0] ? 0 : c == UdmState.accents[1] ? 1
-                                    : c == UdmState.accents[2] ? 2 : c == UdmState.accents[3] ? 3 : 4;
-                                root.appearance-changed();
+                            SetRow {
+                                glyph: Glyphs.edit;
+                                title: I18n.tr("Accent color");
+                                note: I18n.tr("Used for main buttons, progress bars and the selection.");
+                                for c[i] in UdmState.accents: Rectangle {
+                                    width: 24px;
+                                    height: 24px;
+                                    border-radius: 12px;
+                                    border-width: root.accent-index == i ? 2px : 0px;
+                                    border-color: Theme.label;
+                                    accessible-role: button;
+                                    accessible-label: I18n.tr("Accent color") + " " + (i + 1);
+                                    accessible-action-default => { root.accent-index = i; root.appearance-changed(); }
+                                    Rectangle {
+                                        width: root.accent-index == i ? 16px : 20px;
+                                        height: self.width;
+                                        border-radius: self.width / 2;
+                                        background: c;
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.accent-index = i; root.appearance-changed(); }
+                                    }
+                                }
                             }
-                            language-changed(english) => { root.language-index = english ? 0 : 1; root.appearance-changed(); }
-                        }
-                        SwitchRow {
-                            title: I18n.tr("Follow Windows");
-                            hint: root.theme-pref == 2
-                                ? (root.theme-index == 0 ? I18n.tr("Current theme: Dark (from Windows)") : I18n.tr("Current theme: Light (from Windows)"))
-                                : (root.theme-index == 0 ? I18n.tr("Current theme: Dark (manual)") : I18n.tr("Current theme: Light (manual)"));
-                            checked: root.theme-pref == 2;
-                            toggled(on) => {
-                                root.theme-pref = on ? 2 : root.theme-index;
-                                root.appearance-changed();
+                            SetRow {
+                                glyph: Glyphs.browser;
+                                title: I18n.tr("Language");
+                                last: true;
+                                ComboBox {
+                                    width: 150px;
+                                    height: 30px;
+                                    model: ["English", "Tiếng Việt"];
+                                    current-index: root.language-index;
+                                    selected => { root.language-index = self.current-index; root.appearance-changed(); }
+                                }
                             }
-                        }
-                        SectionTitle { label: I18n.tr("Window"); }
-                        ChoiceRow {
-                            title: I18n.tr("When you close the window");
-                            model: [I18n.tr("Keep UDM in the tray"), I18n.tr("Keep UDM in the tray, also when minimized"), I18n.tr("Quit UDM")];
-                            current-index: root.close-to-tray ? (root.minimize-to-tray ? 1 : 0) : (root.minimize-to-tray ? 1 : 2);
-                            picked(i) => {
-                                root.close-to-tray = i != 2;
-                                root.minimize-to-tray = i == 1;
-                            }
-                        }
-                        SwitchRow { title: I18n.tr("Start with Windows"); hint: I18n.tr("Runs UDM when you sign in to Windows. Stored only in your user account (HKCU Run); no administrator rights, no service. Remove it here or in Windows Settings > Apps > Startup."); checked <=> root.start-with-windows; }
-                        SwitchRow { title: I18n.tr("Start minimized in the tray"); checked <=> root.start-minimized; }
-                        if root.start-with-windows && root.startup-location-warn: Text {
-                            width: root.form-w;
-                            text: I18n.tr("UDM is running from Temp or Downloads. Startup will break if that folder is cleaned - consider a permanent folder.");
-                            color: UdmState.warn;
-                            font-size: 11px;
-                            wrap: word-wrap;
                         }
                     }
-                    if root.page == 1: VerticalLayout {
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("Downloads"); description: I18n.tr("Queue, save location and what happens to finished files."); }
-                        SectionTitle { label: I18n.tr("Queue"); }
-                        HorizontalLayout {
-                            spacing: 14px;
-                            VerticalLayout {
-                                width: 220px;
-                                spacing: 6px;
-                                Text { text: I18n.tr("Parallel tasks"); color: Theme.label2; font-size: 12px; }
-                                HorizontalLayout {
-                                    height: 30px;
-                                    SpinBox { value <=> root.max-tasks; minimum: 1; maximum: 32; }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Startup and window"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.power;
+                                title: I18n.tr("Start with Windows");
+                                note: root.startup-location-warn && root.start-with-windows
+                                    ? I18n.tr("UDM is running from Temp or Downloads. Startup will break if that folder is cleaned - consider a permanent folder.")
+                                    : I18n.tr("Runs when you sign in to Windows. No administrator rights needed.");
+                                note-color: root.startup-location-warn && root.start-with-windows ? UdmState.warn : Theme.label2;
+                                Switch { checked <=> root.start-with-windows; }
+                            }
+                            if root.start-with-windows: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: I18n.tr("Open hidden in the tray");
+                                Switch { checked <=> root.start-minimized; }
+                            }
+                            SetRow {
+                                glyph: Glyphs.programs;
+                                title: I18n.tr("When you close the window");
+                                note: root.close-to-tray ? I18n.tr("UDM keeps downloading in the tray.") : "";
+                                last: !root.close-to-tray;
+                                Segmented {
+                                    options: [I18n.tr("Keep in tray"), I18n.tr("Quit")];
+                                    current: root.close-to-tray ? 0 : 1;
+                                    selected(i) => {
+                                        root.close-to-tray = i == 0;
+                                        if (i == 1) { root.minimize-to-tray = false; }
+                                    }
                                 }
                             }
-                            VerticalLayout {
-                                width: 220px;
-                                spacing: 6px;
-                                Text { text: I18n.tr("Connections per task"); color: Theme.label2; font-size: 12px; }
-                                HorizontalLayout {
-                                    height: 30px;
-                                    SpinBox { value <=> root.segments; minimum: 1; maximum: 64; }
-                                }
+                            if root.close-to-tray: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: I18n.tr("Minimizing also goes to the tray");
+                                last: true;
+                                Switch { checked <=> root.minimize-to-tray; }
                             }
                         }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("When a download finishes"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.open;
+                                title: I18n.tr("Open the file");
+                                note: I18n.tr("Opens it with its default app.");
+                                last: true;
+                                Switch { checked <=> root.open-file-on-complete; }
+                            }
+                        }
+                    }
+                }
 
-                        SectionTitle { label: I18n.tr("Destination"); }
-                        HorizontalLayout {
-                            spacing: 6px;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                height: 30px;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                TextField {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: 100%;
-                                    height: 100%;
-                                    text <=> root.download-dir;
-                                    placeholder: I18n.tr("default (system Downloads folder)");
+                // ---------------------------------------------- Downloads
+                if root.page == 1: VerticalLayout {
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    PageHeader { title: I18n.tr("Downloads"); description: I18n.tr("Where files go, how many run at once and what happens when a file exists."); }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Save location"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.folder;
+                                title: I18n.tr("Default folder");
+                                Rectangle {
+                                    width: min(280px, root.form-w - 300px);
+                                    height: 32px;
+                                    background: UdmState.input-bg;
+                                    border-radius: Theme.r-control;
+                                    border-width: 1px;
+                                    border-color: Theme.separator;
+                                    clip: true;
+                                    TextField {
+                                        x: 0px;
+                                        y: 0px;
+                                        width: 100%;
+                                        height: 100%;
+                                        text <=> root.download-dir;
+                                        placeholder: I18n.tr("Windows Downloads folder");
+                                    }
                                 }
+                                ActionButton { label: I18n.tr("Choose…"); secondary: true; clicked => { root.pick-dir(); } }
                             }
-                            ActionButton { label: I18n.tr("Browse..."); clicked => { root.pick-dir(); } }
-                        }
-                        SwitchRow { title: I18n.tr("Sort downloads into category subfolders"); checked <=> root.auto-categorize; }
-                        SwitchRow { title: I18n.tr("Open file when a download completes"); checked <=> root.open-file-on-complete; }
-                        SwitchRow { title: I18n.tr("Verify checksums before renaming .part files"); checked <=> root.verify; }
-                        HorizontalLayout {
-                            spacing: 14px;
-                            VerticalLayout {
-                                width: 280px;
-                                spacing: 6px;
-                                Text { text: I18n.tr("Existing destination file"); color: Theme.label2; font-size: 12px; }
+                            SetRow {
+                                glyph: Glyphs.tag;
+                                title: I18n.tr("Sort into category subfolders");
+                                note: I18n.tr("For example Downloads\\Documents, Downloads\\Videos");
+                                Switch { checked <=> root.auto-categorize; }
+                            }
+                            SetRow {
+                                glyph: Glyphs.copy;
+                                title: I18n.tr("When the file already exists");
                                 ComboBox {
+                                    width: 180px;
                                     height: 30px;
-                                    model: [I18n.tr("Rename to a unique name"), I18n.tr("Overwrite"), I18n.tr("Refuse to start")];
+                                    model: [I18n.tr("Rename the new file"), I18n.tr("Replace it"), I18n.tr("Do not download")];
                                     current-index <=> root.conflict-index;
                                 }
                             }
+                            SetRow {
+                                glyph: Glyphs.verified;
+                                title: I18n.tr("Check the checksum before finishing");
+                                note: I18n.tr("When the link or the dialog gives one.");
+                                last: true;
+                                Switch { checked <=> root.verify; }
+                            }
                         }
-
                     }
-                    if root.page == 2: VerticalLayout {
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("Categories"); description: I18n.tr("Each category routes matching files into one child folder of the download root."); }
-                        Text {
-                            width: root.form-w;
-                            text: I18n.tr("Each category routes matching files into one child folder of the download root. Editing a category changes future downloads only; tasks already added keep their folder.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Queue"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.queued;
+                                title: I18n.tr("Downloads at once");
+                                SpinBox { width: 132px; height: 32px; value <=> root.max-tasks; minimum: 1; maximum: 32; }
+                            }
+                            SetRow {
+                                glyph: Glyphs.connections;
+                                title: I18n.tr("Connections per download");
+                                note: I18n.tr("More connections are usually faster; some servers limit them.");
+                                last: true;
+                                SpinBox { width: 132px; height: 32px; value <=> root.segments; minimum: 1; maximum: 64; }
+                            }
                         }
-                        VerticalLayout {
-                            spacing: 8px;
-                            for rule in root.category-rules: Rectangle {
-                                background: Theme.group;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                border-radius: Theme.r-control;
-                                HorizontalLayout {
-                                    padding: 10px;
-                                    spacing: 10px;
-                                    Rectangle {
-                                        width: 3px;
-                                        border-radius: 2px;
-                                        background: root.category-color(rule.id);
-                                    }
-                                    VerticalLayout {
-                                        alignment: center;
-                                        Icon {
-                                            icon: root.category-icon(rule.id);
-                                            width: 22px;
-                                            height: 22px;
-                                        }
-                                    }
-                                    VerticalLayout {
-                                        horizontal-stretch: 1;
-                                        min-width: 0px;
-                                        spacing: 2px;
-                                        HorizontalLayout {
-                                            spacing: 6px;
-                                            Text { text: rule.label; color: Theme.label; font-size: 13px; font-weight: 600; }
-                                            Text { text: rule.id; color: UdmState.text-faint; font-size: 11px; font-family: "Consolas"; vertical-alignment: center; }
-                                            if rule.fallthrough: Text { text: I18n.tr("fallthrough"); color: Theme.label2; font-size: 10px; vertical-alignment: center; }
-                                        }
-                                        Rectangle {
-                                            height: folder-text.preferred-height;
-                                            Tooltip { text: @markdown("\{rule.folder}"); }
-                                            folder-text := Text { width: 100%; text: rule.folder; color: Theme.label2; font-size: 11px; overflow: elide; }
-                                        }
-                                        Rectangle {
-                                            height: suffix-text.preferred-height;
-                                            Tooltip { text: @markdown("\{rule.suffixes}"); }
-                                            suffix-text := Text { width: 100%; text: rule.suffixes; color: UdmState.text-faint; font-size: 11px; overflow: elide; }
-                                        }
-                                    }
-                                    VerticalLayout {
-                                        alignment: center;
-                                        spacing: 4px;
-                                        ActionButton { label: I18n.tr("Edit"); compact: true; clicked => { root.category-edit(rule.id); } }
-                                        if rule.removable: ActionButton { label: I18n.tr("Remove"); compact: true; clicked => { root.category-remove(rule.id); } }
+                    }
+                }
+
+                // --------------------------------------------- Categories
+                if root.page == 2: VerticalLayout {
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    PageHeader { title: I18n.tr("Categories"); description: I18n.tr("Each category puts matching files into its own subfolder. Changes apply to new downloads."); }
+                    VerticalLayout {
+                        spacing: 8px;
+                        SetCard {
+                            for rule[ri] in root.category-rules: SetRow {
+                                glyph: root.category-icon(rule.id);
+                                title: rule.label;
+                                note: rule.fallthrough ? rule.folder + "  ·  " + I18n.tr("Files that match no other category")
+                                    : rule.suffixes == "" ? rule.folder : rule.folder + "  ·  " + rule.suffixes;
+                                last: ri == root.category-rules.length - 1;
+                                ActionButton { label: I18n.tr("Edit"); compact: true; secondary: true; clicked => { root.category-edit(rule.id); } }
+                                if rule.removable: ActionButton { label: I18n.tr("Remove"); compact: true; secondary: true; clicked => { root.category-remove(rule.id); } }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        ActionButton { label: I18n.tr("New category"); icon: Glyphs.add; secondary: true; clicked => { root.category-new(); } }
+                    }
+                }
+
+                // --------------------------------------------- Connection
+                if root.page == 3: VerticalLayout {
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    PageHeader { title: I18n.tr("Connection"); description: I18n.tr("Protocol, proxy and how UDM introduces itself to servers."); }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Protocol"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.bolt;
+                                title: "HTTP/3";
+                                note: I18n.tr("Auto uses HTTP/3 when the server offers it.");
+                                ComboBox {
+                                    width: 180px;
+                                    height: 30px;
+                                    model: [I18n.tr("Auto"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
+                                    current-index: root.transport-index;
+                                    selected => {
+                                        root.transport-index = self.current-index;
+                                        root.http3 = self.current-index != 3;
                                     }
                                 }
                             }
-                        }
-                        HorizontalLayout {
-                            alignment: start;
-                            ActionButton { label: I18n.tr("New category"); clicked => { root.category-new(); } }
-                        }
-                    }
-                    if root.page == 3: VerticalLayout {
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("Connection"); description: I18n.tr("HTTP/3, proxy and the User-Agent UDM sends."); }
-                        ChoiceRow {
-                            title: "HTTP/3 (QUIC)";
-                            model: [I18n.tr("Auto - use Alt-Svc advertisements"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
-                            current-index: root.transport-index;
-                            picked(i) => {
-                                root.transport-index = i;
-                                root.http3 = i != 3;
-                            }
-                        }
-                        SwitchRow { title: I18n.tr("Use the system proxy for HTTP/1.1-2"); checked <=> root.proxy; }
-                        VerticalLayout {
-                            spacing: 6px;
-                            Text { text: I18n.tr("User-Agent header"); color: Theme.label2; font-size: 12px; }
-                            Rectangle {
-                                width: root.ua-w;
-                                horizontal-stretch: 0;
-                                height: 30px;
-                                background: UdmState.input-bg;
-                                border-radius: Theme.r-control;
-                                border-width: 1px;
-                                border-color: Theme.separator;
-                                clip: true;
-                                TextField { x: 0px; y: 0px; width: 100%; height: 100%; horizontal-stretch: 0; text <=> root.user-agent; }
+                            SetRow {
+                                glyph: Glyphs.network;
+                                title: I18n.tr("Use the system proxy");
+                                note: I18n.tr("Applies to HTTP/1.1 and HTTP/2.");
+                                last: true;
+                                Switch { checked <=> root.proxy; }
                             }
                         }
                     }
-                    // Kept built (not `if`) so the guide dialog can hand
-                    // focus back to the Instruction button that opened it.
                     VerticalLayout {
-                        visible: root.page == 4;
-                        max-height: root.page == 4 ? 100000px : 0px;
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("Browser"); description: I18n.tr("Capture downloads from Chromium and Gecko browsers."); }
-                        HorizontalLayout {
-                            Rectangle { horizontal-stretch: 1; }
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Advanced"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.person;
+                                title: "User-Agent";
+                                note: I18n.tr("The browser name UDM sends to servers.");
+                                Rectangle {
+                                    width: min(root.ua-w, root.form-w - 300px);
+                                    horizontal-stretch: 0;
+                                    height: 32px;
+                                    background: UdmState.input-bg;
+                                    border-radius: Theme.r-control;
+                                    border-width: 1px;
+                                    border-color: Theme.separator;
+                                    clip: true;
+                                    TextField { x: 0px; y: 0px; width: 100%; height: 100%; horizontal-stretch: 0; text <=> root.user-agent; }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.log;
+                                title: I18n.tr("Log level");
+                                note: I18n.tr("Logs stay on this computer.");
+                                last: true;
+                                ComboBox {
+                                    width: 150px;
+                                    height: 30px;
+                                    model: ["off", "error", "warn", "info", "debug", "trace"];
+                                    current-index <=> root.log-index;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ------------------------------------------------ Browser
+                // Kept built (not `if`) so the guide dialog can hand
+                // focus back to the Instruction button that opened it.
+                // A plain max-height cap does not hold here: the rows' own
+                // minimum heights win over it, so a zero-height clip
+                // carries the hidden page instead.
+                Rectangle {
+                    visible: root.page == 4;
+                    height: root.page == 4 ? browser-page.preferred-height : 0px;
+                    clip: true;
+                browser-page := VerticalLayout {
+                    y: 0px;
+                    width: parent.width;
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        PageHeader { horizontal-stretch: 1; title: I18n.tr("Browser"); description: I18n.tr("Receive downloads from your browser through the UDM extension."); }
+                        VerticalLayout {
+                            alignment: center;
                             notes-instruction := ActionButton {
                                 horizontal-stretch: 0;
                                 outlined: true;
@@ -837,108 +910,151 @@ export component SettingsView inherits Rectangle {
                                 clicked => { root.guide-open = 3; }
                             }
                         }
-                        CheckBox {
-                            text: I18n.tr("Capture downloads in the browser");
-                            checked <=> root.capture-enabled;
-                            toggled => { root.capture-toggled("capture", root.capture-enabled); }
-                        }
-                        CheckBox {
-                            text: I18n.tr("Send cookies and sign-in headers to UDM");
-                            checked <=> root.capture-send-context;
-                            toggled => { root.capture-toggled("send-context", root.capture-send-context); }
-                        }
-                        CheckBox {
-                            text: I18n.tr("Let the browser start UDM minimized");
-                            checked <=> root.capture-auto-start;
-                            toggled => { root.capture-toggled("auto-start", root.capture-auto-start); }
-                        }
-                        CheckBox {
-                            text: I18n.tr("Ask before capturing downloads");
-                            checked <=> root.capture-ask;
-                            toggled => { root.capture-toggled("ask", root.capture-ask); }
-                        }
-                        Text {
-                            width: root.form-w;
-                            text: I18n.tr("Capture applies immediately. Ask shows each browser capture as a dialog; with it off captures start with the dialog's defaults. Context sending lets UDM replay the browser request on sites that require sign-in; cookies are kept only in memory before handoff and encrypted at rest after it. Browser start is limited to one minimized start every 30 seconds.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        if root.browser-hint-visible: HorizontalLayout {
+                    }
+                    if root.browser-hint-visible: Rectangle {
+                        background: UdmState.accent-soft;
+                        border-radius: 10px;
+                        HorizontalLayout {
+                            padding: 12px;
                             spacing: 10px;
                             Text {
                                 horizontal-stretch: 1;
                                 text: I18n.tr("Connect a Chromium or Gecko browser to UDM. Per-user and portable registration writes HKCU. All-users registration requests administrator approval and writes HKLM.");
-                                color: UdmState.text-faint;
-                                font-size: 11px;
+                                color: Theme.label;
+                                font-size: 12px;
                                 wrap: word-wrap;
+                                vertical-alignment: center;
                             }
-                            ActionButton { label: I18n.tr("Dismiss"); compact: true; clicked => { root.browser-hint-dismissed(); } }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton { label: I18n.tr("Dismiss"); compact: true; secondary: true; clicked => { root.browser-hint-dismissed(); } }
+                            }
                         }
-                        VerticalLayout {
-                            spacing: 6px;
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                VerticalLayout {
-                                    alignment: center;
-                                    width: 18px;
-                                    Icon { icon: Glyphs.chrome; color: Theme.label; width: 18px; height: 18px; }
-                                }
-                                CheckBox {
-                                    text: I18n.tr("Chromium");
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Connected browsers"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.chrome;
+                                title: root.chromium-members != "" ? root.chromium-members : I18n.tr("Chromium");
+                                note: root.chrome-broken ? I18n.tr("Registration broken — toggle off and on again to repair.")
+                                    : root.chrome-status == 3 ? I18n.tr("Last connected: ") + root.chrome-last-connected
+                                    : root.chrome-status == 2 ? I18n.tr("Registered — waiting for the first connection")
+                                    : I18n.tr("Not registered");
+                                note-color: root.chrome-broken ? Theme.danger : root.chrome-status == 3 ? UdmState.ok : root.chrome-status == 2 ? UdmState.warn : Theme.label2;
+                                chromium-instruction := ActionButton { outlined: true; icon: Glyphs.log; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
+                                Switch {
                                     checked <=> root.chrome-enabled;
-                                    toggled => { root.browser-toggled("chromium", root.chrome-enabled); }
+                                    toggled(on) => { root.browser-toggled("chromium", on); }
                                 }
-                                // The 10 px dot sat at the row's top instead of
-                                // on the text's midline (field report
-                                // 2026-11-17); centre it in a full-height slot.
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: 10px;
-                                        height: 10px;
-                                        border-radius: 5px;
-                                        background: root.chrome-broken ? #c0392b : root.chrome-status == 3 ? UdmState.ok : root.chrome-status == 2 ? UdmState.warn : UdmState.text-faint;
+                            }
+                            SetRow {
+                                glyph: Glyphs.firefox;
+                                title: root.gecko-members != "" ? root.gecko-members : I18n.tr("Gecko");
+                                note: root.firefox-broken ? I18n.tr("Registration broken — toggle off and on again to repair.")
+                                    : root.gecko-notice != "" ? root.gecko-notice
+                                    : root.firefox-status == 3 ? I18n.tr("Last connected: ") + root.firefox-last-connected
+                                    : root.firefox-status == 2 ? I18n.tr("Registered — waiting for the first connection")
+                                    : I18n.tr("Not registered");
+                                note-color: root.firefox-broken ? Theme.danger : root.gecko-notice != "" ? UdmState.warn
+                                    : root.firefox-status == 3 ? UdmState.ok : root.firefox-status == 2 ? UdmState.warn : Theme.label2;
+                                if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; primary: true; clicked => { root.firefox-update-clicked(); } }
+                                gecko-instruction := ActionButton { outlined: true; icon: Glyphs.log; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
+                                Switch {
+                                    checked <=> root.firefox-enabled;
+                                    toggled(on) => { root.browser-toggled("gecko", on); }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.extension;
+                                title: I18n.tr("Get the extension");
+                                last: true;
+                                BrandButton {
+                                    icon: @image-url("../../assets/links/chrome-web-store.svg");
+                                    label: "Chrome Web Store";
+                                    clicked => { root.open-chrome-store(); }
+                                }
+                                BrandButton {
+                                    icon: @image-url("../../assets/links/edge-addons.svg");
+                                    label: "Microsoft Edge Add-ons";
+                                    clicked => { root.open-edge-store(); }
+                                }
+                                BrandButton {
+                                    icon: @image-url("../../assets/links/firefox-addons.svg");
+                                    label: "Firefox Add-ons";
+                                    clicked => { root.open-firefox-store(); }
+                                    border-width: firefox-focus.has-focus ? 1px : 0px;
+                                    border-color: Theme.accent;
+                                    firefox-focus := FocusScope {
+                                        key-pressed(event) => {
+                                            if (event.text == " " || event.text == Key.Return) {
+                                                root.open-firefox-store();
+                                                return accept;
+                                            }
+                                            return reject;
+                                        }
                                     }
                                 }
-                                Text {
-                                    horizontal-stretch: 1;
-                                    min-width: 0px;
-                                    wrap: word-wrap;
-                                    text: root.chrome-broken ? I18n.tr("Registration broken — toggle off and on again to repair.")
-                                        : root.chrome-status == 3 ? I18n.tr("Last connected: ") + root.chrome-last-connected
-                                        : root.chrome-status == 2 ? I18n.tr("Registered — waiting for the first connection")
-                                        : I18n.tr("Not registered");
-                                    color: Theme.label2;
-                                    font-size: 11px;
-                                    vertical-alignment: center;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("When the browser starts a download"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.browser;
+                                title: I18n.tr("Send downloads to UDM");
+                                note: I18n.tr("UDM takes the download over from the browser.");
+                                Switch {
+                                    checked <=> root.capture-enabled;
+                                    toggled(on) => { root.capture-toggled("capture", on); }
                                 }
-                                chromium-instruction := ActionButton { outlined: true; icon: Glyphs.log; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
                             }
-                            if root.chromium-members != "": Text {
-                                text: root.chromium-members;
-                                color: UdmState.text-faint;
-                                font-size: 11px;
-                                wrap: word-wrap;
-                            }
-                            Text {
-                                text: I18n.tr("If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting.");
-                                color: UdmState.text-faint;
-                                font-size: 11px;
-                                wrap: word-wrap;
-                            }
-                            HorizontalLayout {
-                                spacing: 6px;
-                                alignment: start;
-                                VerticalLayout {
-                                    alignment: center;
-                                    Text { text: I18n.tr("Extension ID"); color: Theme.label2; font-size: 12px; vertical-alignment: center; }
+                            SetRow {
+                                glyph: Glyphs.info;
+                                title: I18n.tr("Ask before downloading");
+                                note: I18n.tr("Shows the download dialog for each file.");
+                                Switch {
+                                    checked <=> root.capture-ask;
+                                    toggled(on) => { root.capture-toggled("ask", on); }
                                 }
+                            }
+                            SetRow {
+                                glyph: Glyphs.cookie;
+                                title: I18n.tr("Send sign-in cookies to UDM");
+                                note: I18n.tr("For sites that need you signed in. Cookies are encrypted on this computer.");
+                                Switch {
+                                    checked <=> root.capture-send-context;
+                                    toggled(on) => { root.capture-toggled("send-context", on); }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.power;
+                                title: I18n.tr("Let the browser open UDM");
+                                note: I18n.tr("Opens UDM minimized, at most once every 30 seconds.");
+                                last: true;
+                                Switch {
+                                    checked <=> root.capture-auto-start;
+                                    toggled(on) => { root.capture-toggled("auto-start", on); }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Advanced"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.key;
+                                title: I18n.tr("Extension ID");
+                                note: I18n.tr("Copy it from the extension's options page.");
+                                last: true;
                                 Rectangle {
-                                    width: root.id-w;
+                                    width: min(root.id-w, root.form-w - 300px);
                                     horizontal-stretch: 0;
-                                    height: 30px;
+                                    height: 32px;
                                     background: UdmState.input-bg;
                                     border-radius: Theme.r-control;
                                     border-width: 1px;
@@ -968,207 +1084,121 @@ export component SettingsView inherits Rectangle {
                                     }
                                 }
                             }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                alignment: start;
-                                BrandButton {
-                                    icon: @image-url("../../assets/links/chrome-web-store.svg");
-                                    label: "Chrome Web Store";
-                                    clicked => { root.open-chrome-store(); }
-                                }
-                                BrandButton {
-                                    icon: @image-url("../../assets/links/edge-addons.svg");
-                                    label: "Microsoft Edge Add-ons";
-                                    clicked => { root.open-edge-store(); }
-                                }
-                            }
                         }
-                        Rectangle { height: 1px; background: Theme.separator; }
-                        VerticalLayout {
-                            spacing: 6px;
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                VerticalLayout {
-                                    alignment: center;
-                                    width: 18px;
-                                    Icon { icon: Glyphs.firefox; color: Theme.label; width: 18px; height: 18px; }
-                                }
-                                CheckBox {
-                                    text: I18n.tr("Gecko");
-                                    checked <=> root.firefox-enabled;
-                                    toggled => { root.browser-toggled("gecko", root.firefox-enabled); }
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: 10px;
-                                        height: 10px;
-                                        border-radius: 5px;
-                                        background: root.firefox-broken ? #c0392b : root.firefox-status == 3 ? UdmState.ok : root.firefox-status == 2 ? UdmState.warn : UdmState.text-faint;
-                                    }
-                                }
-                                Text {
-                                    horizontal-stretch: 1;
-                                    min-width: 0px;
-                                    wrap: word-wrap;
-                                    text: root.firefox-broken ? I18n.tr("Registration broken — toggle off and on again to repair.")
-                                        : root.firefox-status == 3 ? I18n.tr("Last connected: ") + root.firefox-last-connected
-                                        : root.firefox-status == 2 ? I18n.tr("Registered — waiting for the first connection")
-                                        : I18n.tr("Not registered");
-                                    color: Theme.label2;
-                                    font-size: 11px;
-                                    vertical-alignment: center;
-                                }
-                                gecko-instruction := ActionButton { outlined: true; icon: Glyphs.log; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
-                                if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; clicked => { root.firefox-update-clicked(); } }
-                            }
-                            if root.gecko-members != "": Text {
-                                text: root.gecko-members;
-                                color: UdmState.text-faint;
-                                font-size: 11px;
-                                wrap: word-wrap;
-                            }
-                            if root.gecko-notice != "": Text {
-                                text: root.gecko-notice;
-                                color: UdmState.warn;
-                                font-size: 11px;
-                                wrap: word-wrap;
-                            }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                alignment: start;
-                                BrandButton {
-                                    icon: @image-url("../../assets/links/firefox-addons.svg");
-                                    label: "Firefox Add-ons";
-                                    clicked => { root.open-firefox-store(); }
-                                    border-width: firefox-focus.has-focus ? 1px : 0px;
-                                    border-color: Theme.accent;
-                                    firefox-focus := FocusScope {
-                                        key-pressed(event) => {
-                                            if (event.text == " " || event.text == Key.Return) {
-                                                root.open-firefox-store();
-                                                return accept;
-                                            }
-                                            return reject;
-                                        }
-                                    }
-                                }
-                            }
+                        Text {
+                            text: I18n.tr("If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting.");
+                            color: Theme.label2;
+                            font-size: 11.5px;
+                            wrap: word-wrap;
                         }
                     }
-                    if root.page == 5: VerticalLayout {
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("Clipboard"); description: I18n.tr("Pick up download links you copy."); }
-                        CheckBox {
-                            text: I18n.tr("Watch the clipboard for download URLs");
-                            checked <=> root.clipboard-monitor;
-                            toggled => { root.clipboard-monitor-toggled(root.clipboard-monitor); }
-                        }
-                        Text {
-                            width: root.form-w;
-                            text: I18n.tr("Off by default. When on, UDM reads clipboard text only to find HTTP(S) URLs: one URL opens the review draft, a list opens the batch preview. Nothing downloads until you press Start. Copies made from UDM itself are ignored, rejected text is never stored or logged, and turning this off stops the watch immediately.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        ActionButton {
-                            outlined: true;
-                            icon: Glyphs.target;
-                            label: I18n.tr("Open Drop Target");
-                            clicked => { root.drop-target-clicked(); }
-                        }
-                        Text {
-                            width: root.form-w;
-                            text: I18n.tr("A small floating window for URL text. Files and programs are never accepted or run.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
+                }
 
-                    }
-                    if root.page == 6: VerticalLayout {
-                        spacing: 14px;
-                        alignment: LayoutAlignment.start;
-                        PageHeader { title: I18n.tr("Updates & data"); description: I18n.tr("Update checks, local logs and defaults."); }
-                        SectionTitle { label: I18n.tr("Updates"); }
-                        CheckBox {
-                            text: I18n.tr("Enable update checks");
-                            checked <=> root.checks-enabled;
-                            toggled => { root.checks-toggled(root.checks-enabled); }
+                }
+                // ---------------------------------------------- Clipboard
+                if root.page == 5: VerticalLayout {
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    PageHeader { title: I18n.tr("Clipboard"); description: I18n.tr("Pick up download links you copy."); }
+                    SetCard {
+                        SetRow {
+                            glyph: Glyphs.clipboard;
+                            title: I18n.tr("Watch the clipboard");
+                            note: I18n.tr("Reads only HTTP(S) links. Nothing downloads until you press Start.");
+                            Switch {
+                                checked <=> root.clipboard-monitor;
+                                toggled(on) => { root.clipboard-monitor-toggled(on); }
+                            }
                         }
-                        Text {
-                            width: root.form-w;
-                            text: I18n.tr("On by default. UDM checks for updates at startup and every 6 hours while it runs, and when you press Check for Updates. Applying an update is always manual - nothing is installed until you press Apply. Turn this off to stop new checks from starting; a check already running finishes.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
+                        SetRow {
+                            glyph: Glyphs.target;
+                            title: I18n.tr("Drop target");
+                            note: I18n.tr("A small window you drop links on. It never takes files or programs.");
+                            last: true;
                             ActionButton {
                                 outlined: true;
-                                icon: Glyphs.update;
-                                label: root.update-check-busy ? I18n.tr("Checking...") : I18n.tr("Check for Updates");
-                                is-enabled: !root.update-check-busy;
-                                clicked => { root.check-clicked(); }
-                            }
-                            if root.update-available: ActionButton {
-                                label: I18n.tr("Apply Update");
-                                primary: true;
-                                clicked => { root.apply-clicked(); }
-                            }
-                        }
-                        if root.update-result != "": Text {
-                            width: root.form-w;
-                            text: root.update-result;
-                            color: Theme.label2;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-
-                        SectionTitle { label: I18n.tr("Data"); }
-                        HorizontalLayout {
-                            spacing: 14px;
-                            VerticalLayout {
-                                width: 280px;
-                                spacing: 6px;
-                                Text { text: I18n.tr("Local log level"); color: Theme.label2; font-size: 12px; }
-                                ComboBox {
-                                    height: 30px;
-                                    model: ["off", "error", "warn", "info", "debug", "trace"];
-                                    current-index <=> root.log-index;
-                                }
-                            }
-                        }
-
-                        Text {
-                            text: I18n.tr("Settings are stored locally in the redb database. Nothing is ever uploaded.");
-                            color: UdmState.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            alignment: start;
-                            ActionButton { label: I18n.tr("Restore defaults"); secondary: true; clicked => { root.reset(); } }
-                        }
-                        SectionTitle { label: I18n.tr("Project"); }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: start;
-                            BrandButton {
-                                icon: Theme.dark ? @image-url("../../assets/links/github-dark.svg") : @image-url("../../assets/links/github.svg");
-                                label: "GitHub";
-                                clicked => { root.open-github(); }
-                            }
-                            BrandButton {
-                                icon: @image-url("../../assets/links/gitlab.svg");
-                                label: "GitLab";
-                                clicked => { root.open-gitlab(); }
+                                icon: Glyphs.target;
+                                label: I18n.tr("Open Drop Target");
+                                compact: true;
+                                clicked => { root.drop-target-clicked(); }
                             }
                         }
                     }
+                }
+
+                // ----------------------------------------- Updates & data
+                if root.page == 6: VerticalLayout {
+                    spacing: 20px;
+                    alignment: LayoutAlignment.start;
+                    PageHeader { title: I18n.tr("Updates & data"); description: I18n.tr("New versions, your settings and the project."); }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Updates"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.schedule;
+                                title: I18n.tr("Check for updates automatically");
+                                note: I18n.tr("At startup and every 6 hours. Nothing installs until you press Apply Update.");
+                                Switch {
+                                    checked <=> root.checks-enabled;
+                                    toggled(on) => { root.checks-toggled(on); }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.update;
+                                title: I18n.tr("Check now");
+                                note: root.update-result;
+                                last: true;
+                                if root.update-available: ActionButton {
+                                    label: I18n.tr("Apply Update");
+                                    primary: true;
+                                    compact: true;
+                                    clicked => { root.apply-clicked(); }
+                                }
+                                ActionButton {
+                                    outlined: true;
+                                    icon: Glyphs.update;
+                                    label: root.update-check-busy ? I18n.tr("Checking...") : I18n.tr("Check for Updates");
+                                    is-enabled: !root.update-check-busy;
+                                    compact: true;
+                                    clicked => { root.check-clicked(); }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Data"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.retry;
+                                title: I18n.tr("All settings");
+                                note: I18n.tr("Settings are stored only on this computer.");
+                                last: true;
+                                ActionButton { label: I18n.tr("Restore defaults"); secondary: true; compact: true; clicked => { root.reset(); } }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Project"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.info;
+                                title: I18n.tr("Source code");
+                                last: true;
+                                BrandButton {
+                                    icon: Theme.dark ? @image-url("../../assets/links/github-dark.svg") : @image-url("../../assets/links/github.svg");
+                                    label: "GitHub";
+                                    clicked => { root.open-github(); }
+                                }
+                                BrandButton {
+                                    icon: @image-url("../../assets/links/gitlab.svg");
+                                    label: "GitLab";
+                                    clicked => { root.open-gitlab(); }
+                                }
+                            }
+                        }
                     }
                 }
             }

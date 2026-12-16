@@ -221,7 +221,7 @@ import { ActionButton, Pill, ProgressBar, KeyValue, CinoScrollView } from "widge
 import { AppMenuBar } from "menubar.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
-import { SettingsView } from "views/settings.slint";
+import { SettingsView, SettingsNavItem, SettingsPages } from "views/settings.slint";
 import { AboutView } from "views/about.slint";
 import { PopupWindow } from "popup.slint";
 export { PopupWindow }
@@ -690,7 +690,43 @@ export component AppWindow inherits Window {
                     // clip. Reading a band's own height here collapses
                     // to 0 and the nav paints through the card.
                     height: max(parent.height - 8px - root.system-height - root.storage-height - 16px, 0px);
+                    // Settings swaps the library nav for its own pages, so
+                    // the window has one rail, not two side by side.
+                    if root.view == 2: VerticalLayout {
+                        width: parent.width - 12px;
+                        spacing: 2px;
+                        alignment: start;
+                        NavItem {
+                            icon: Glyphs.all-downloads;
+                            label: I18n.tr("All Downloads");
+                            clicked => { root.view = 0; root.library = 0; }
+                        }
+                        Text {
+                            height: 40px;
+                            text: I18n.tr("Settings");
+                            color: Theme.label;
+                            font-size: 17px;
+                            font-weight: 700;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle { height: 6px; }
+                        for item[i] in SettingsPages.names: SettingsNavItem {
+                            label: item;
+                            icon: SettingsPages.icon(i);
+                            selected: root.settings-page == i;
+                            clicked => { root.settings-page = i; }
+                        }
+                        Text {
+                            height: 44px;
+                            text: I18n.tr("Changes save right away on this computer.");
+                            color: Theme.label2;
+                            font-size: 11.5px;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                    }
                     nav-scroll := CinoScrollView {
+                        visible: root.view != 2;
                         width: 100%;
                         height: 100%;
                         VerticalLayout {
