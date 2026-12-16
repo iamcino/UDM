@@ -83,7 +83,7 @@ component SidebarBrandRow inherits Rectangle {
     accessible-role: button;
     accessible-label: "UDM";
     accessible-action-default => { root.clicked(); }
-    height: 40px;
+    height: 36px;
     border-radius: UdmState.radius-control;
     border-width: fs.has-focus ? 2px : 0px;
     border-color: UdmState.accent-ring;
@@ -101,17 +101,22 @@ component SidebarBrandRow inherits Rectangle {
         padding-left: 8px;
         spacing: 8px;
         alignment: start;
-        Image {
-            source: @image-url("../assets/icon-256.png");
-            width: 26px;
-            height: 26px;
-            y: 7px;
+        // 28px logo centred on the row; a 64px pre-filtered source,
+        // because the software renderer's own 256 -> 28px downscale
+        // aliases the outline.
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("../assets/icon-64.png");
+                width: 28px;
+                height: 28px;
+                image-fit: contain;
+            }
         }
         Text {
             text: "UDM";
-            height: 40px;
             color: Theme.label;
-            font-size: 15px;
+            font-size: 16px;
             font-weight: 700;
             vertical-alignment: center;
         }
@@ -671,15 +676,6 @@ export component AppWindow inherits Window {
                 vertical-stretch: 1;
                 background: Theme.sidebar-bg;
 
-                // brand row: the logo goes home, the same two assignments
-                // as All Downloads.
-                SidebarBrandRow {
-                    x: 12px;
-                    y: 12px;
-                    width: parent.width - 24px;
-                    clicked => { root.view = 0; root.library = 0; }
-                }
-
                 // The category list grows with the effective rules.
                 // The nav is clipped in the band between the brand and
                 // the storage card so extra rows scroll.
@@ -688,12 +684,12 @@ export component AppWindow inherits Window {
                     // 12px inset on the left; on the right the 12px scroll
                     // gutter is the inset, so both edges match.
                     x: 12px;
-                    y: 60px;
+                    y: 8px;
                     width: parent.width - 12px;
                     // Leave the brand and the fixed bands outside this
                     // clip. Reading a band's own height here collapses
                     // to 0 and the nav paints through the card.
-                    height: max(parent.height - 60px - root.system-height - root.storage-height - 16px, 0px);
+                    height: max(parent.height - 8px - root.system-height - root.storage-height - 16px, 0px);
                     nav-scroll := CinoScrollView {
                         width: 100%;
                         height: 100%;
@@ -1323,6 +1319,18 @@ export component AppWindow inherits Window {
         }
         }
     }
+    }
+    // Brand row in the caption strip, where the sidebar colour already
+    // runs to the top edge: logo and wordmark, centred in the 44px strip
+    // and lined up with the nav icons below. It goes home, the same two
+    // assignments as All Downloads. kit_frame excludes this rectangle
+    // from the native caption hit test so the click lands here; the rest
+    // of the strip still drags the window.
+    SidebarBrandRow {
+        x: 12px;
+        y: 4px;
+        width: 120px;
+        clicked => { root.view = 0; root.library = 0; }
     }
         ResizeFrame {
             frame: root.frame;
