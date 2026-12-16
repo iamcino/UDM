@@ -1,3 +1,4 @@
+import { Glyphs } from "glyphs.slint";
 import { Icon, Icons, PillButton, Badge, Theme, Theme as CinoTheme } from "@cino-ui";
 import { FramelessSurface } from "frameless.slint";
 import { TaskRow } from "model.slint";
@@ -42,20 +43,20 @@ component TrayButton inherits Rectangle {
                 width: 20px; height: 20px; color: root.foreground;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                icon: root.icon == "pause" ? Icons.pause
-                    : root.icon == "play" ? Icons.play
-                    : root.icon == "open" ? Icons.folder
-                    : root.icon == "gear" ? Icons.settings
-                    : root.icon == "file" ? Icons.file
-                    : root.icon == "refresh" ? Icons.refresh
-                    : root.icon == "grid" ? Icons.grid
-                    : root.icon == "copy" ? Icons.documents
+                icon: root.icon == "pause" ? Glyphs.pause
+                    : root.icon == "play" ? Glyphs.play
+                    : root.icon == "open" ? Glyphs.folder
+                    : root.icon == "gear" ? Glyphs.settings
+                    : root.icon == "file" ? Glyphs.other
+                    : root.icon == "refresh" ? Glyphs.update
+                    : root.icon == "grid" ? Glyphs.tag
+                    : root.icon == "copy" ? Glyphs.documents
                     : root.icon == "check" ? Icons.check
-                    : root.icon == "power" ? Icons.power
+                    : root.icon == "power" ? Glyphs.power
                     : root.icon == "minus" ? Icons.minus
-                    : root.icon == "update" ? Icons.refresh
-                    : root.icon == "stop" ? Icons.stop
-                    : Icons.close;
+                    : root.icon == "update" ? Glyphs.update
+                    : root.icon == "stop" ? Glyphs.stop
+                    : Glyphs.close;
             }
         }
         if root.label != "": Text { text: root.label; color: root.foreground; font-size: 12px; vertical-alignment: center; }
@@ -84,8 +85,8 @@ component PopupIconButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         icon: root.icon == "check" ? Icons.check
-            : root.icon == "link" ? Icons.link
-            : Icons.documents;
+            : root.icon == "link" ? Glyphs.link
+            : Glyphs.documents;
     }
     hit := TouchArea { clicked => { root.clicked(); } }
     Tooltip { text: @markdown("\{root.description}"); }

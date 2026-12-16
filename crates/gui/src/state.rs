@@ -7598,15 +7598,15 @@ mod a1_render_tests {
     fn settings_070_buttons_wired_to_pack_icons() {
         let source = include_str!("../ui/views/settings.slint");
         assert!(
-            source.contains("icon: Icons.check-updates;"),
+            source.contains("icon: Glyphs.update;"),
             "Check for Updates must carry the 0.4.8 pack icon"
         );
         assert!(
-            source.contains("icon: Icons.drop-target;"),
+            source.contains("icon: Glyphs.target;"),
             "Open Drop Target must carry the 0.4.8 pack icon"
         );
         assert_eq!(
-            source.matches("icon: Icons.instruction;").count(),
+            source.matches("icon: Glyphs.log;").count(),
             3,
             "all three Instruction buttons carry the 0.4.8 pack icon"
         );

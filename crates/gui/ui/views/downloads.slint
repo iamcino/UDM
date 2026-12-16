@@ -1,3 +1,4 @@
+import { Glyphs } from "../glyphs.slint";
 import { Icons, Icon, IconData } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // Downloads view: a two-row control card over the task table. Header and rows
@@ -681,7 +682,7 @@ component RowCard inherits Rectangle {
         }
         folder-b := SquircleButton {
             x: parent.b-x; extent: parent.slot;
-            icon: Icons.folder;
+            icon: Glyphs.folder;
             hue: UdmState.hue-amber;
             tip: I18n.tr("Open Folder");
             shown: root.data.can-open-folder && !root.data.can-cancel;
@@ -689,7 +690,7 @@ component RowCard inherits Rectangle {
         }
         cancel-b := SquircleButton {
             x: parent.b-x; extent: parent.slot;
-            icon: Icons.stop;
+            icon: Glyphs.stop;
             hue: UdmState.hue-red;
             tip: I18n.tr("Cancel");
             shown: root.data.can-cancel;
@@ -697,7 +698,7 @@ component RowCard inherits Rectangle {
         }
         delete-b := SquircleButton {
             x: parent.c-x; extent: parent.slot;
-            icon: Icons.trash;
+            icon: Glyphs.trash;
             hue: UdmState.hue-red;
             tip: I18n.tr("Move to Recycle Bin");
             shown: root.data.can-open-file;
@@ -705,7 +706,7 @@ component RowCard inherits Rectangle {
         }
         more-b := SquircleButton {
             x: parent.c-x; extent: parent.slot;
-            icon: LocalIcons.more;
+            icon: Glyphs.more;
             hue: Theme.label2;
             tip: I18n.tr("More actions");
             shown: !root.data.can-open-file && !root.data.can-dismiss;
@@ -892,7 +893,7 @@ export component DownloadsView inherits Rectangle {
                     // field empty it opens the full Add Download dialog.
                     LabeledIconButton {
                         primary: true;
-                        icon: Icons.plus;
+                        icon: Glyphs.add;
                         label: I18n.tr("Add");
                         clicked => {
                             if (root.add-urls == "") { root.quick-add-requested(); }
@@ -904,7 +905,7 @@ export component DownloadsView inherits Rectangle {
                     height: 32px;
                     spacing: 8px;
                     SquircleButton {
-                        icon: root.can-strip-retry ? Icons.sync : Icons.play;
+                        icon: root.can-strip-retry ? Glyphs.retry : Glyphs.play;
                         hue: UdmState.hue-green;
                         tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
                         is-enabled: root.can-strip-resume;
@@ -914,7 +915,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
-                        icon: Icons.pause;
+                        icon: Glyphs.pause;
                         hue: UdmState.hue-amber;
                         tip: I18n.tr("Pause");
                         is-enabled: root.can-strip-pause;
@@ -924,7 +925,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
-                        icon: Icons.stop;
+                        icon: Glyphs.stop;
                         hue: UdmState.hue-red;
                         tip: I18n.tr("Cancel");
                         is-enabled: root.can-strip-cancel;
@@ -936,7 +937,7 @@ export component DownloadsView inherits Rectangle {
                         Rectangle { width: 1px; height: 18px; background: UdmState.border-strong; }
                     }
                     SquircleButton {
-                        icon: Icons.trash;
+                        icon: Glyphs.trash;
                         hue: UdmState.hue-red;
                         tip: I18n.tr("Move to Recycle Bin");
                         is-enabled: root.recyclable-count > 0;
@@ -950,21 +951,21 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
-                        icon: Icons.folder;
+                        icon: Glyphs.folder;
                         hue: UdmState.hue-amber;
                         tip: I18n.tr("Open Folder");
                         is-enabled: root.can-strip-folder;
                         clicked => { root.strip-open-folder(); }
                     }
                     SquircleButton {
-                        icon: Icons.link;
+                        icon: Glyphs.link;
                         hue: UdmState.hue-cyan;
                         tip: I18n.tr("Copy URL");
                         is-enabled: root.can-strip-copy;
                         clicked => { root.strip-copy-url(); }
                     }
                     more-b := SquircleButton {
-                        icon: LocalIcons.more;
+                        icon: Glyphs.more;
                         hue: Theme.label2;
                         tip: I18n.tr("More actions");
                         is-enabled: root.can-strip-open || root.can-strip-remove;
@@ -1014,22 +1015,22 @@ export component DownloadsView inherits Rectangle {
                         placeholder: I18n.tr("Filter downloads");
                     }
                     if root.selected-count > 0 && !root.tight: LabeledIconButton {
-                        icon: Icons.close;
+                        icon: Glyphs.close;
                         label: I18n.tr("Clear selected");
                         clicked => { root.clear-selection(); }
                     }
                     if root.selected-count > 0 && root.tight: SquircleButton {
-                        icon: Icons.close;
+                        icon: Glyphs.close;
                         tip: I18n.tr("Clear selected");
                         clicked => { root.clear-selection(); }
                     }
                     if !root.tight: LabeledIconButton {
-                        icon: Icons.clear;
+                        icon: Glyphs.broom;
                         label: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }
                     }
                     if root.tight: SquircleButton {
-                        icon: Icons.clear;
+                        icon: Glyphs.broom;
                         hue: UdmState.hue-purple;
                         tip: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }

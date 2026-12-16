@@ -1,3 +1,4 @@
+import { Glyphs } from "glyphs.slint";
 // Browser integration confirmation. A separate top-level window: the main
 // window is not its parent, and a refresh must not focus this window
 // again. The first presentation (center, raise, keyboard focus) is done
@@ -82,7 +83,7 @@ component DialogPathPicker inherits VerticalLayout {
             icon-only: true;
             compact: true;
             icon-size: 18px;
-            icon: Icons.chevron-down;
+            icon: Glyphs.chevron-down;
             label: root.recents-label;
             description: root.recents-label;
             height: UdmState.control-height;
@@ -327,7 +328,7 @@ export component IntegrationWindow inherits Window {
 
                                 // DLG1 Zone A composed URL row: elided text
                                 // (min-width 240px, full URL in Tooltip) plus
-                                // icon-only copy action (Icons.link).
+                                // icon-only copy action (Glyphs.link).
                                 HorizontalLayout {
                                     spacing: 8px;
                                     height: UdmState.control-height;
@@ -347,7 +348,7 @@ export component IntegrationWindow inherits Window {
                                         icon-only: true;
                                         compact: true;
                                         icon-size: 18px;
-                                        icon: Icons.link;
+                                        icon: Glyphs.link;
                                         label: root.copy-url-label;
                                         description: root.copy-url-label;
                                         height: UdmState.control-height;
@@ -533,20 +534,20 @@ export component IntegrationWindow inherits Window {
                         HorizontalLayout { horizontal-stretch: 1; }
                         ActionButton {
                             label: I18n.tr("Cancel");
-                            icon: Icons.close;
+                            icon: Glyphs.close;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                         }
                         ActionButton {
                             label: I18n.tr("Via browser");
-                            icon: Icons.globe;
+                            icon: Glyphs.browser;
                             height: UdmState.control-height;
                             is-enabled: !root.expired;
                             clicked => { root.browser-return(); }
                         }
                         ActionButton {
                             label: I18n.tr("Download");
-                            icon: Icons.download;
+                            icon: Glyphs.all-downloads;
                             primary: true;
                             height: UdmState.control-height;
                             is-enabled: !root.expired;

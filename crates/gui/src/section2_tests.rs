@@ -384,7 +384,7 @@ fn detail_labels_fitted_and_never_clip() {
 #[test]
 fn compact_enlarged_copy_icons() {
     let integration = include_str!("../ui/integration.slint");
-    for icon in ["icon: Icons.chevron-down;", "icon: Icons.link;"] {
+    for icon in ["icon: Glyphs.chevron-down;", "icon: Glyphs.link;"] {
         let icon_at = integration.find(icon).unwrap_or_else(|| panic!("{icon} missing"));
         let button_at = integration[..icon_at]
             .rfind("ActionButton {")

@@ -1,3 +1,4 @@
+import { Glyphs } from "glyphs.slint";
 // A5 quick-add draft dialog. A separate top-level window opened by the
 // Tasks > Add URL command and the toolbar Add Download button. One draft
 // at a time; a second open focuses this window instead of stacking.
@@ -493,7 +494,7 @@ export component QuickAddWindow inherits Window {
                         alignment: center;
                         ActionButton {
                             label: I18n.tr("Cancel");
-                            icon: Icons.close;
+                            icon: Glyphs.close;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }
                         }
@@ -505,7 +506,7 @@ export component QuickAddWindow inherits Window {
                         HorizontalLayout { horizontal-stretch: 1; }
                         ActionButton {
                             label: I18n.tr("Download");
-                            icon: Icons.download;
+                            icon: Glyphs.all-downloads;
                             primary: true;
                             height: UdmState.control-height;
                             is-enabled: !root.review-open;

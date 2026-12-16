@@ -3658,7 +3658,7 @@ mod tests {
         for present in [
             "preferred-height: 504px;",
             "min-width: 240px;",
-            "Icons.link",
+            "Glyphs.link",
             "empty-category-folder",
             "filename-field.focus-input()",
             r#"label: I18n.tr("Download");"#,

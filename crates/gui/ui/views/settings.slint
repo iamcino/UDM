@@ -1,3 +1,4 @@
+import { Glyphs } from "../glyphs.slint";
 import { AppearanceGroup, TextField, Icon, Icons, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { CategoryRuleRow } from "../model.slint";
@@ -70,7 +71,7 @@ component IntegrationGuideDialog inherits Rectangle {
                         height: UdmState.compact-height;
                         compact: true;
                         label: "×";
-                        icon: Icons.close;
+                        icon: Glyphs.close;
                         icon-only: true;
                         description: I18n.tr("Close");
                         clicked => { root.close(); }
@@ -341,15 +342,15 @@ export component SettingsView inherits Rectangle {
     // The accent bar is the color that follows the category. Icon
     // parts paint their own ink, so there is no color binding on Icon.
     pure function category-icon(id: string) -> IconData {
-        if (id == "documents") { return Icons.documents; }
-        if (id == "music") { return Icons.music; }
-        if (id == "videos") { return Icons.videos; }
-        if (id == "images") { return Icons.images; }
-        if (id == "archives") { return Icons.archives; }
-        if (id == "programs") { return Icons.programs; }
-        if (id == "disk-images") { return Icons.disk-images; }
-        if (id == "other") { return Icons.other; }
-        return Icons.custom-category;
+        if (id == "documents") { return Glyphs.documents; }
+        if (id == "music") { return Glyphs.music; }
+        if (id == "videos") { return Glyphs.videos; }
+        if (id == "images") { return Glyphs.images; }
+        if (id == "archives") { return Glyphs.archives; }
+        if (id == "programs") { return Glyphs.programs; }
+        if (id == "disk-images") { return Glyphs.disk-images; }
+        if (id == "other") { return Glyphs.other; }
+        return Glyphs.tag;
     }
     pure function category-color(id: string) -> color {
         if (id == "documents") { return #4da3ff; }
@@ -673,7 +674,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 10px;
                         ActionButton {
                             outlined: true;
-                            icon: Icons.check-updates;
+                            icon: Glyphs.update;
                             label: root.update-check-busy ? I18n.tr("Checking...") : I18n.tr("Check for Updates");
                             is-enabled: !root.update-check-busy;
                             clicked => { root.check-clicked(); }
@@ -707,7 +708,7 @@ export component SettingsView inherits Rectangle {
                     }
                     ActionButton {
                         outlined: true;
-                        icon: Icons.drop-target;
+                        icon: Glyphs.target;
                         label: I18n.tr("Open Drop Target");
                         clicked => { root.drop-target-clicked(); }
                     }
@@ -724,7 +725,7 @@ export component SettingsView inherits Rectangle {
                         Rectangle { horizontal-stretch: 1; }
                         notes-instruction := ActionButton {
                             outlined: true;
-                            icon: Icons.instruction;
+                            icon: Glyphs.log;
                             label: I18n.tr("Instruction");
                             compact: true;
                             clicked => { root.guide-open = 3; }
@@ -776,7 +777,7 @@ export component SettingsView inherits Rectangle {
                             VerticalLayout {
                                 alignment: center;
                                 width: 18px;
-                                Icon { icon: Icons.chrome; color: Theme.label; width: 18px; height: 18px; }
+                                Icon { icon: Glyphs.chrome; color: Theme.label; width: 18px; height: 18px; }
                             }
                             CheckBox {
                                 text: I18n.tr("Chromium");
@@ -807,7 +808,7 @@ export component SettingsView inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            chromium-instruction := ActionButton { outlined: true; icon: Icons.instruction; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
+                            chromium-instruction := ActionButton { outlined: true; icon: Glyphs.log; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 1; } }
                         }
                         if root.chromium-members != "": Text {
                             text: root.chromium-members;
@@ -885,7 +886,7 @@ export component SettingsView inherits Rectangle {
                             VerticalLayout {
                                 alignment: center;
                                 width: 18px;
-                                Icon { icon: Icons.firefox; color: Theme.label; width: 18px; height: 18px; }
+                                Icon { icon: Glyphs.firefox; color: Theme.label; width: 18px; height: 18px; }
                             }
                             CheckBox {
                                 text: I18n.tr("Gecko");
@@ -913,7 +914,7 @@ export component SettingsView inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            gecko-instruction := ActionButton { outlined: true; icon: Icons.instruction; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
+                            gecko-instruction := ActionButton { outlined: true; icon: Glyphs.log; label: I18n.tr("Instruction"); compact: true; clicked => { root.guide-open = 2; } }
                             if root.firefox-outdated: ActionButton { label: I18n.tr("Update extension"); compact: true; clicked => { root.firefox-update-clicked(); } }
                         }
                         if root.gecko-members != "": Text {

@@ -1,3 +1,4 @@
+import { Glyphs } from "glyphs.slint";
 // A4 floating drop target. A small always-on-top window opened ONLY by the
 // explicit Settings button (or its close/Escape). It accepts URL text -
 // pasted or dropped as text - and routes it to the same reviewed intake as
@@ -162,7 +163,7 @@ export component DropTargetWindow inherits Window {
                         spacing: 8px;
                         ActionButton {
                             label: I18n.tr("Cancel");
-                            icon: Icons.close;
+                            icon: Glyphs.close;
                             horizontal-stretch: 0;
                             height: UdmState.control-height;
                             clicked => { root.dismiss(); }

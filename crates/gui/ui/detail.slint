@@ -1,3 +1,4 @@
+import { Glyphs } from "glyphs.slint";
 // Per-download detail window. A separate top-level window, not the tray
 // popup and not the bottom panel. Rust places it once. Refresh only
 // replaces the text. The task id stays in Rust; this file has no id property.
@@ -261,14 +262,14 @@ export component DetailWindow inherits Window {
                     ComposedRow {
                         key: I18n.tr("URL");
                         value: root.url-text;
-                        copy-icon: Icons.link;
+                        copy-icon: Glyphs.link;
                         copy-description: I18n.tr("Copy URL");
                         copy => { root.copy-url(); }
                     }
                     ComposedRow {
                         key: I18n.tr("Save to");
                         value: root.destination-text;
-                        copy-icon: Icons.documents;
+                        copy-icon: Glyphs.documents;
                         copy-description: I18n.tr("Copy Destination");
                         copy => { root.copy-destination(); }
                     }
@@ -293,27 +294,27 @@ export component DetailWindow inherits Window {
                     alignment: space-between;
                     ActionButton {
                         label: root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
-                        icon: root.can-retry ? Icons.sync : Icons.play;
+                        icon: root.can-retry ? Glyphs.retry : Glyphs.play;
                         is-enabled: root.can-resume || root.can-retry;
                         primary: root.can-resume || root.can-retry;
                         clicked => { root.resume-or-retry(); }
                     }
                     ActionButton {
                         label: I18n.tr("Pause");
-                        icon: Icons.pause;
+                        icon: Glyphs.pause;
                         is-enabled: root.can-pause;
                         primary: root.can-pause;
                         clicked => { root.pause(); }
                     }
                     ActionButton {
                         label: I18n.tr("Cancel");
-                        icon: Icons.stop;
+                        icon: Glyphs.stop;
                         is-enabled: root.can-cancel;
                         clicked => { root.cancel(); }
                     }
                     ActionButton {
                         label: root.done ? I18n.tr("Open File") : I18n.tr("Open Folder");
-                        icon: root.done ? Icons.file : Icons.folder;
+                        icon: root.done ? Glyphs.other : Glyphs.folder;
                         is-enabled: root.done ? root.can-open-file : root.can-open-folder;
                         primary: root.done && root.can-open-file;
                         clicked => {
@@ -327,7 +328,7 @@ export component DetailWindow inherits Window {
                     }
                     ActionButton {
                         label: I18n.tr("Close");
-                        icon: Icons.close;
+                        icon: Glyphs.close;
                         clicked => { root.close-window(); }
                     }
                 }

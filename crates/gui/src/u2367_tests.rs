@@ -201,7 +201,7 @@ fn confirm_bar_replaces_the_toolbar_and_row_delete_is_icon_only() {
     let delete = source.find("delete-b := SquircleButton {").unwrap();
     let block = &source[delete..delete + 400];
     assert!(
-        block.contains("icon: Icons.trash;"),
+        block.contains("icon: Glyphs.trash;"),
         "row delete must use the kit bin icon"
     );
     assert!(
@@ -458,8 +458,8 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
         "min-height: 416px",
         "max-width: 620px",
         "max-height: 416px",
-        "copy-icon: Icons.link",
-        "copy-icon: Icons.documents",
+        "copy-icon: Glyphs.link",
+        "copy-icon: Glyphs.documents",
         "callback copy-url;",
         "callback copy-destination;",
     ] {
