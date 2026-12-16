@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Extension unit tests
-        run: node --test extension/tests/
+        run: node --test "extension/tests/*.test.js"
 
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
