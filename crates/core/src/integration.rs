@@ -642,6 +642,9 @@ struct Inner {
     /// engine's Settings), so a Settings save needs no push. When unset,
     /// `capture_rules` above is authoritative.
     rules_source: Option<RulesSource>,
+    /// Reads the current appearance snapshot from its owner (the GUI passes
+    /// the engine's Settings), so a Settings save needs no push.
+    appearance_source: Option<AppearanceSource>,
     /// Gecko extension origins (`moz-extension://<uuid>`, per profile),
     /// learned from a v2 `hello` (D2.3). Chromium origins derive from
     /// the caller id and need no entry.
@@ -675,6 +678,8 @@ pub struct OfferedRecord {
 pub type RulesSink = Box<dyn Fn(&crate::capture_rules::CaptureRules) + Send>;
 /// Reader of the authoritative capture rule set.
 pub type RulesSource = Box<dyn Fn() -> crate::capture_rules::CaptureRules + Send>;
+/// Reader of the authoritative appearance snapshot.
+pub type AppearanceSource = Box<dyn Fn() -> serde_json::Value + Send>;
 
 /// Default offer lease (D4.2): how long a `take` waits for `release`.
 pub const DEFAULT_OFFER_LEASE: Duration = Duration::from_secs(10);
@@ -716,6 +721,7 @@ impl Coordinator {
                 capture_rules: crate::capture_rules::CaptureRules::default(),
                 rules_sink: None,
                 rules_source: None,
+                appearance_source: None,
                 gecko_origins: HashMap::new(),
                 ws_bootstrap: None,
                 contexts: HashMap::new(),
@@ -1603,6 +1609,18 @@ impl Coordinator {
     pub fn set_rules_source(&self, source: RulesSource) {
         let mut inner = self.inner.lock().expect("integration lock poisoned");
         inner.rules_source = Some(source);
+    }
+
+    /// Read appearance from its owner on every use (the GUI: Settings).
+    pub fn set_appearance_source(&self, source: AppearanceSource) {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.appearance_source = Some(source);
+    }
+
+    /// The current appearance snapshot, when an owner is installed.
+    pub fn appearance(&self) -> Option<serde_json::Value> {
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        inner.appearance_source.as_ref().map(|source| source())
     }
 
     /// Install the persistence hook for coordinator-made rule changes.
