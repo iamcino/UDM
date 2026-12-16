@@ -16,6 +16,7 @@ import traceback
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import installer_encoding
 from pscli import parse_ps_args
 
 USAGE = "Usage: build.py [-Profile <release|debug>] [-SkipInstaller] [-NoSlintCompile] [-Sign] [-PfxPath <file>]"
@@ -210,10 +211,23 @@ def main(argv=None):
                         break
             if not shutil.which("makensis"):
                 raise RuntimeError("makensis not found on PATH or in the standard NSIS install dirs")
+            nsi = root / "packaging" / "windows" / "installer.nsi"
+            step("installer.nsi encoding")
+            nsi_bytes = nsi.read_bytes()
+            failures = installer_encoding.source_failures(nsi_bytes)
+            if failures:
+                raise RuntimeError("installer.nsi encoding check failed: " + "; ".join(failures))
+            nsi_text = nsi_bytes.decode("utf-8-sig")
             step("makensis")
             result = subprocess.run(["makensis", f"/V2", f"/DVERSION={version}", f"/DUDM_SPKI_PIN={update_pin}", "installer.nsi"], cwd=root / "packaging" / "windows")
             if result.returncode != 0:
                 raise RuntimeError("makensis failed")
+            step("installer string check")
+            setup = dist / f"UDM-{version}-setup.exe"
+            failures = installer_encoding.installer_failures(setup.read_bytes(), nsi_text)
+            if failures:
+                raise RuntimeError("built installer string check failed: " + "; ".join(failures))
+            print(f"  {len(installer_encoding.visible_strings(nsi_text))} visible non-ASCII strings present in UTF-16LE, no mojibake")
             if args["Sign"]:
                 step("signing installer")
                 sign_file(dist / f"UDM-{version}-setup.exe")

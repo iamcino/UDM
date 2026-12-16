@@ -49,6 +49,8 @@ jobs:
         run: python3 tools/test-extension-decoupling.py
       - name: Installer close-running tests
         run: python3 tools/test-installer-close-running.py
+      - name: Installer encoding tests
+        run: python3 tools/test-installer-encoding.py
 
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened

@@ -45,8 +45,10 @@ python .\packaging\windows\build.py -NoSlintCompile
 
 Omit `-NoSlintCompile` for a normal source-compiled UI build. Use
 `-SkipInstaller` if NSIS is unavailable, or `-Profile debug` for a debug
-package. The script reads the version from the workspace manifest and
-stages these outputs under `dist\`:
+package. `installer.nsi` must stay UTF-8 with a BOM because makensis reads
+a BOM-less script in the ANSI code page; `build.py` and
+`tools/test-installer-encoding.py` enforce it. The script reads the version
+from the workspace manifest and stages these outputs under `dist\`:
 
 - `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe` (signed with `-Sign`);
 - `UDM-0.7.0-setup.exe` unless the installer is skipped;

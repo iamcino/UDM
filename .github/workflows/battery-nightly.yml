@@ -108,6 +108,9 @@ jobs:
         id: nsis
         shell: pwsh
         run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+      - name: Installer encoding (NSIS artifact)
+        shell: pwsh
+        run: python ./tools/test-installer-encoding.py --artifact
       - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
         if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
         shell: pwsh
