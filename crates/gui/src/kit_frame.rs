@@ -158,7 +158,23 @@ where
 
 /// Select the winit backend with the round corner preference at HWND
 /// creation. Must run before the first Slint component is created.
+///
+/// Same hook as `cino_ui::windows::select_backend` plus the UDM window
+/// class, which `first_frame` (installed here, on the UI thread, before
+/// any window exists) paints in the theme color at the first show.
 pub fn select_backend() {
     #[cfg(windows)]
-    cino_ui::windows::select_backend();
+    {
+        use slint::winit_030::winit::platform::windows::{
+            CornerPreference, WindowAttributesExtWindows,
+        };
+        crate::first_frame::install();
+        let _ = slint::BackendSelector::new()
+            .with_winit_window_attributes_hook(|attrs| {
+                attrs
+                    .with_corner_preference(CornerPreference::Round)
+                    .with_class_name(crate::first_frame::WINDOW_CLASS)
+            })
+            .select();
+    }
 }

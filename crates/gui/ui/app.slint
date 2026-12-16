@@ -312,6 +312,9 @@ export component AppWindow inherits Window {
     in-out property <int> accent-index <=> UdmState.accent-index;
     in-out property <int> language-index <=> I18n.language;
     in-out property <ColorScheme> native-color-scheme <=> Palette.color-scheme;
+    // First-frame paint color (state::follow_native_theme): the native
+    // show-time erase uses the scene's own window background.
+    out property <color> first-frame-bg: Theme.window-bg;
     public function apply-native-theme() {
         // theme-index is the resolved dark/light value; for the Auto
         // preference the Rust side resolves it from the OS scheme (see
