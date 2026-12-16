@@ -976,3 +976,36 @@ fn evidence_frames() {
         }
     }
 }
+
+/// Canvas check for the main window's Add page (VI, both themes).
+/// Set UDM_ADDPAGE_RENDER_DIR to keep the frames.
+#[test]
+fn add_page_canvas_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_ADDPAGE_RENDER_DIR").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    for theme in [0, 1] {
+        let th = if theme == 1 { "sang" } else { "toi" };
+        let r = rig(1, theme, vec![]);
+        r.ui.set_view(1);
+        r.ui.set_add_urls(
+            "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso\nhttps://www.ietf.org/rfc/rfc9110.txt\nhttps://code.visualstudio.com/sha/download?os=win32-x64".into(),
+        );
+        r.ui.set_add_url_count(3);
+        r.ui.set_add_segments(8);
+        r.ui.set_add_preview("Đích dự kiến: C:\\Users\\Cino\\Downloads\\Chương trình".into());
+        for (w, h, tag) in [(1040u32, 640u32, ""), (1280, 760, "-lon")] {
+            let f = r.frame("add-page", w, h);
+            let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(
+                dir.join(format!("trang-them-luot-tai{tag}-{th}.png")),
+                &bytes,
+                w,
+                h,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
+        }
+    }
+}

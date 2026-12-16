@@ -482,6 +482,7 @@ export component AppWindow inherits Window {
     in-out property <int> add-transport-index: 0;
     in-out property <bool> add-paused: false;
     in-out property <string> add-preview;
+    in-out property <int> add-url-count;
 
     // settings form
     in-out property <string> set-download-dir;
@@ -977,6 +978,8 @@ export component AppWindow inherits Window {
                             transport-index <=> root.add-transport-index;
                             paused <=> root.add-paused;
                             preview: root.add-preview;
+                            url-count: root.add-url-count;
+                            paste-clicked => { root.add-from-clipboard(); }
                             dir-edited => { root.add-dir-edited(); }
                             urls-edited => { root.add-urls-edited(); }
                             pick-dir => { root.add-pick-dir(); }

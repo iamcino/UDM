@@ -679,6 +679,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_add_urls_edited(move || update_add_preview(&g));
     let g = gui.clone();
+    ui.on_add_from_clipboard(move || paste_into_add(&g));
+    let g = gui.clone();
     ui.on_add_pick_dir(move || pick_into(&g, true));
     let g = gui.clone();
     ui.on_settings_pick_dir(move || pick_into(&g, false));
@@ -3640,6 +3642,7 @@ fn submit_add(g: &Rc<Gui>) {
     }
     ui.set_add_urls(SharedString::default());
     ui.set_add_preview(SharedString::default());
+    ui.set_add_url_count(0);
     *g.add_dir_explicit.borrow_mut() = false;
     ui.set_view(0);
     toast(
@@ -3654,6 +3657,34 @@ fn submit_add(g: &Rc<Gui>) {
     refresh(g);
 }
 
+/// Links the Add page will submit: non-empty lines that are not `#`
+/// comments, the same rule `submit_add` applies.
+fn count_add_links(urls: &str) -> usize {
+    urls.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .count()
+}
+
+/// Add page Paste: appends the clipboard text to the list, on a new line
+/// when the list already has text. Nothing is read beyond the clipboard
+/// and nothing starts; the list is still the user's to submit.
+fn paste_into_add(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let Some(text) = read_clipboard_text().filter(|t| !t.trim().is_empty()) else {
+        toast(g, "The clipboard has no text. Copy a URL, then press Paste.".into(), true);
+        return;
+    };
+    let current = ui.get_add_urls().to_string();
+    let joined = if current.trim().is_empty() {
+        text.trim().to_string()
+    } else {
+        format!("{}\n{}", current.trim_end(), text.trim())
+    };
+    ui.set_add_urls(SharedString::from(joined));
+    update_add_preview(g);
+}
+
 /// G2 Add-form preview: the provisional destination for the first URL,
 /// computed with the engine's own classifier. Shown only while
 /// auto-categorize is on and no explicit folder was chosen; the final name
@@ -3661,6 +3692,7 @@ fn submit_add(g: &Rc<Gui>) {
 /// nothing is created on disk.
 fn update_add_preview(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
+    ui.set_add_url_count(count_add_links(ui.get_add_urls().as_str()) as i32);
     let settings = g.engine.settings();
     if !settings.auto_categorize || *g.add_dir_explicit.borrow() {
         ui.set_add_preview(SharedString::default());
