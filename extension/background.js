@@ -784,6 +784,21 @@ if (captureTransport && !IS_FIREFOX && api.downloads.onDeterminingFilename) {
 // worker owns every wire request and every browser download re-issue.
 if (api.runtime && api.runtime.onMessage && api.runtime.onMessage.addListener) {
   api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    // The popup's connection badge. Loopback only, and only while the
+    // popup is open; a build without the capture transport answers nothing.
+    if (msg && msg.type === "udm-popup-status" && typeof msg.tx === "undefined") {
+      if (!captureTransport) {
+        sendResponse({});
+        return undefined;
+      }
+      captureConnectWithin(800).then(() => {
+        const hello = captureTransport.hello();
+        sendResponse({
+          connected: captureTransport.mode() !== "none" || !!(hello && hello.status === "ok"),
+        });
+      });
+      return true;
+    }
     if (!msg || typeof msg.tx !== "string") return undefined;
     const respond = (promise) => {
       promise.then(

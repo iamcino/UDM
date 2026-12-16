@@ -5,11 +5,42 @@ const SETTINGS_KEY = "udmSettings";
 const LOG_KEY = "udmIntegrationLog";
 const PENDING_KEY = "udmIntegrationPending";
 
-document.getElementById("title").textContent = T.title;
-document.getElementById("enabledLabel").textContent = T.enabled;
-document.getElementById("recentLabel").textContent = T.recent;
-document.getElementById("clearLog").textContent = T.clear;
-document.getElementById("optionsLink").textContent = T.options;
+// Elements the test fakes leave out come back undefined; touch them only
+// when present.
+const el = (id) => document.getElementById(id);
+
+el("title").textContent = T.brand;
+el("enabledLabel").textContent = T.enabled;
+el("recentLabel").textContent = T.recent;
+el("clearLog").textContent = T.clear;
+// The options link is a gear icon: its name goes to the tooltip and the
+// accessible label, never over the icon.
+const optionsLink = el("optionsLink");
+optionsLink.title = T.options;
+if (typeof optionsLink.setAttribute === "function") optionsLink.setAttribute("aria-label", T.options);
+if (el("enabledSub")) el("enabledSub").textContent = T.enabledSub;
+if (el("version")) {
+  const manifest =
+    api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() || {} : {};
+  el("version").textContent = manifest.version ? `${T.extension} ${manifest.version}` : T.extension;
+}
+
+// Connection badge: asks the worker which way UDM answers. No network work
+// happens here; the worker owns the loopback socket. Hidden when unknown.
+async function showConnection() {
+  const badge = el("conn");
+  if (!badge || !api.runtime || typeof api.runtime.sendMessage !== "function") return;
+  let reply = null;
+  try {
+    reply = await api.runtime.sendMessage({ type: "udm-popup-status" });
+  } catch {
+    reply = null;
+  }
+  if (!reply || typeof reply.connected !== "boolean") return;
+  badge.textContent = reply.connected ? T.connected : T.notRunning;
+  badge.classList.toggle("on", reply.connected);
+  badge.hidden = false;
+}
 
 const enabledBox = document.getElementById("enabled");
 
@@ -104,9 +135,10 @@ document.getElementById("clearLog").addEventListener("click", async () => {
   await load();
 });
 
-document.getElementById("optionsLink").addEventListener("click", (e) => {
+optionsLink.addEventListener("click", (e) => {
   e.preventDefault();
   api.runtime.openOptionsPage();
 });
 
 load();
+showConnection();

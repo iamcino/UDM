@@ -26,7 +26,7 @@ Before handoff, request context stays only in a short-lived in-memory cache in t
 - **Stop sending cookies and sign-in headers (keep capture ON)**: Open UDM **Settings > Browser integration** and uncheck **"Send cookies and sign-in headers to UDM"**. The extension strips `Cookie` and `Authorization` at the source before sending any offer.
 - **Turn off download capture completely**:
   - In UDM **Settings > Browser integration**, uncheck **"Capture downloads in the browser"**, or
-  - In the extension's **Options** page, uncheck **"Auto-capture downloads"** and click **Save** (you can also add domains or extensions under **Exclusions**).
+  - In the extension's popup or **Options** page, turn off **"Send downloads to UDM"**. Changes save right away (you can also add domains or extensions under **Don't send to UDM**).
 
 ### Incognito and Private windows
 
