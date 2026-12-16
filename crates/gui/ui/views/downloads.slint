@@ -242,6 +242,8 @@ component RowCard inherits Rectangle {
     in property <Columns> cols;
     in property <length> row-width;
     in property <bool> compact: false;
+    // The last row draws no separator under it.
+    in property <bool> last: false;
     callback pause(float);
     callback resume(float);
     callback cancel(float);
@@ -293,19 +295,31 @@ component RowCard inherits Rectangle {
     width: root.row-width;
     height: root.compact ? UdmState.row-height-compact : UdmState.row-height;
     background: transparent;
+    // Flat list: rows share the table card and are parted by a hairline.
+    // Selection is a soft fill with a short inset accent bar (the sidebar's
+    // treatment), not a bordered card.
     Rectangle {
-        x: 1px; y: 2px; width: parent.width - 2px; height: parent.height - 4px;
+        x: 12px; y: parent.height - 1px; width: max(0px, parent.width - 24px); height: 1px;
+        background: Theme.separator;
+        visible: !root.last && !root.data.selected && !root.row-hot;
+    }
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
         border-radius: UdmState.radius-row;
+        clip: true;
         background: root.data.selected ? UdmState.row-selected : transparent;
-        border-width: root.data.selected ? 1px : 0px;
-        border-color: UdmState.accent-border;
         // Quieter than any button's hover fill, so a hovered action still
         // stands out on a hovered row.
         Rectangle {
-            width: 100%; height: 100%; border-radius: UdmState.radius-row;
+            width: 100%; height: 100%;
             background: Theme.label.with-alpha(0.05);
             opacity: root.row-hot ? 1 : 0;
             animate opacity { duration: 120ms; easing: ease-out; }
+        }
+        if root.data.selected: Rectangle {
+            x: 3px; y: 14px; width: 3px; height: max(0px, parent.height - 28px);
+            border-radius: 1.5px;
+            background: UdmState.accent-ring;
         }
     }
     clip: true;
@@ -1271,8 +1285,9 @@ export component DownloadsView inherits Rectangle {
                 x: 0px; y: 36px;
                 width: parent.width;
                 height: max(parent.height - 36px, root.active-row-height);
-                for row in root.tasks: RowCard {
+                for row[i] in root.tasks: RowCard {
                     data: row;
+                    last: i == root.tasks.length - 1;
                     compact: root.height < 300px;
                     row-width: max(list.width, root.table-width);
                     cols: root.cols;

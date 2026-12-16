@@ -620,11 +620,23 @@ export component AppWindow inherits Window {
                 reject
             }
         }
+    // The sidebar's colour runs up through the caption strip, so the
+    // sidebar reads as one column from the window's top edge and has no
+    // square corner beside the menu bar. Paint only: the strip stays the
+    // caption (drag and caption buttons), and the brand row below it stays
+    // the clickable home entry, so the caption carries no second "UDM".
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 220px;
+        height: root.frame.caption-height;
+        background: Theme.sidebar-bg;
+    }
     AppLayout {
         width: 100%;
         height: 100%;
         frame: root.frame;
-        title: "UDM";
+        title: "";
         show-maximize: true;
         maximized: root.window-maximized;
         close => { root.chrome-close(); }
