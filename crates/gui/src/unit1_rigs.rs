@@ -76,8 +76,9 @@ fn render_popup_frame(dark: bool) -> (Vec<slint::Rgb8Pixel>, u32, u32) {
 
 /// Opaque kit surface, both themes: a padding pixel (inside the clipped
 /// content layer, over the FramelessSurface shell) must equal the kit
-/// `Theme.window-bg` - dark `#1c1c1e`, light `#ececf0`. The 0.6.0
-/// hard-coded `#0B0E14` surface fails both arms.
+/// `Theme.window-bg` - dark `#202020`, light `#f3f3f3` (the Windows 11
+/// surfaces of cino-ui 0.6.0). The UDM 0.6.0 hard-coded `#0B0E14`
+/// surface fails both arms.
 #[test]
 fn popup_body_is_opaque_kit_surface_dark_and_light() {
     for dark in [true, false] {
@@ -88,9 +89,9 @@ fn popup_body_is_opaque_kit_surface_dark_and_light() {
         assert!(x < width as usize && y < height as usize);
         let p = pixels[y * width as usize + x];
         let expected = if dark {
-            (0x1c, 0x1c, 0x1e)
+            (0x20, 0x20, 0x20)
         } else {
-            (0xec, 0xec, 0xf0)
+            (0xf3, 0xf3, 0xf3)
         };
         assert_eq!(
             (p.r, p.g, p.b),

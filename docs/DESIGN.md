@@ -35,7 +35,7 @@ for every element.
 
 `crates/gui/ui/theme.slint` adapts UDM token names to
 the kit `ui/theme.slint` in the pinned package. The shared theme owns surfaces, text,
-spacing-related shapes and the **Be Vietnam Pro** font. UDM owns table
+spacing-related shapes and the **Inter** font. UDM owns table
 geometry and supplies five accent choices with light-mode contrast
 adjustments: blue, green, orange, pink and purple.
 

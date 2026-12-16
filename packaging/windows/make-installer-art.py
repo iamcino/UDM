@@ -5,7 +5,7 @@ Outputs 24-bit BMPs, the format MUI2 expects:
   art/welcome.bmp  164x314  welcome and finish pages (install and uninstall)
   art/header.bmp   150x57   page header, right side
 
-Inputs: crates/gui/assets/icon-256.png and Be Vietnam Pro from the pinned
+Inputs: crates/gui/assets/icon-256.png and Inter (the app font) from the pinned
 cino-ui crate (pass --font to point elsewhere). Needs Pillow.
 Run:  python3 packaging/windows/make-installer-art.py [--font path.ttf]
 """
@@ -29,7 +29,7 @@ LABEL2 = (96, 96, 96)
 
 def find_font():
     pattern = os.path.expanduser(
-        "~/.cargo/registry/src/*/cino-ui-*/ui/fonts/BeVietnamPro-SemiBold.ttf"
+        "~/.cargo/registry/src/*/cino-ui-0.6.0/ui/fonts/Inter-SemiBold.ttf"
     )
     hits = sorted(glob.glob(pattern))
     return hits[-1] if hits else None

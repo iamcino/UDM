@@ -336,6 +336,7 @@ pub fn vi(key: &str) -> &str {
         "Files and programs are not accepted. Only HTTP(S) URL text." => "Không nhận tệp hay chương trình, chỉ nhận đường dẫn HTTP(S).",
         "Batch generator..." => "Tạo hàng loạt…",
         "Batch Download" => "Tải hàng loạt",
+        "Use one * for the number. Nothing downloads until you press Start." => "Dùng một dấu * để đánh số. Không tải gì cho đến khi bạn bấm Bắt đầu tải.",
         "One * wildcard, expanded over a range. Nothing is probed or downloaded until you press Start or Later." => "Một ký tự đại diện *, mở rộng theo một khoảng. Không dò tìm hay tải gì cho tới khi bạn bấm Bắt đầu tải hoặc Tải sau.",
         "URL pattern" => "Mẫu URL",
         "Range (inclusive)" => "Khoảng (bao gồm hai đầu)",

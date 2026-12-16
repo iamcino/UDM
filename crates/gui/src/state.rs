@@ -10694,16 +10694,17 @@ mod first_frame_theme_tests {
     use super::*;
 
     /// The production theme funnel hands the scene's own Theme.window-bg
-    /// (light #ececf0, dark #1c1c1e) to the first-frame paint, so the
-    /// next window shown starts in the theme color, never black.
+    /// (light #f3f3f3, dark #202020: the Windows 11 surfaces of cino-ui
+    /// 0.6.0) to the first-frame paint, so the next window shown starts
+    /// in the theme color, never black.
     #[test]
     fn theme_funnel_sets_the_first_frame_color_from_the_scene() {
         test_platform::install();
         let ui = AppWindow::new().unwrap();
         for (theme, want) in [
-            ("light", 0x00f0_ecec),
-            ("dark", 0x001e_1c1c),
-            ("light", 0x00f0_ecec),
+            ("light", 0x00f3_f3f3),
+            ("dark", 0x0020_2020),
+            ("light", 0x00f3_f3f3),
         ] {
             let settings = Settings {
                 theme: theme.into(),

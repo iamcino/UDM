@@ -1,14 +1,16 @@
 //! W4: every UDM window runs on the kit-defined window frame
-//! (cino-ui 0.4.2 from crates.io, O-2).
+//! (cino-ui 0.6.0 from crates.io, O-2).
 //!
 //! Caption windows (main + dialogs) bind through
 //! `cino_ui::windows::bind_frame`: WS_OVERLAPPEDWINDOW is retained, a
 //! subclass answers WM_NCHITTEST with real HT codes (HTCAPTION drag,
-//! HTMAXBUTTON Snap Layouts, resize edges/corners), the round-rect
-//! window region cuts the 8 DIP corners, and backdrop/border/blur are
-//! off so no DWM shadow is drawn (O-1). The painted caption strip only
-//! paints; its hover/pressed/maximized/active state arrives through
-//! the generated `WindowFrame` property this module writes.
+//! HTMAXBUTTON Snap Layouts, resize edges/corners), and backdrop/border/
+//! blur are off. Corners use `CornerMode::Auto`: on Windows 11 with a
+//! hardware GPU DWM rounds them smoothly (with its shadow); elsewhere
+//! the round-rect window region cuts the 8 DIP corners (O-1). The
+//! painted caption strip only paints; its hover/pressed/maximized/
+//! active state arrives through the generated `WindowFrame` property
+//! this module writes.
 //!
 //! Non-caption surfaces (tray popup) take
 //! `apply_chrome_when_ready`: the same region/backdrop/border
@@ -94,6 +96,8 @@ fn frame_value(
         radius: 8.0,
         caption_height: spec.caption_height as f32,
         button_width: 46.0,
+        // 0 = buttons span the whole caption strip (the 0.4 behavior).
+        button_height: 0.0,
         hover_hit: hover,
         pressed_hit: pressed,
     }
@@ -122,6 +126,11 @@ where
             maximize: spec.maximize,
             resizable: spec.resizable,
             exclusions: spec.exclusions.clone(),
+            // Smooth DWM corners (anti-aliased, Windows 11 shadow) on
+            // Windows 11 with a hardware GPU; the GDI region elsewhere
+            // (Windows 10, VMs, the basic display driver).
+            corners: cino_ui::windows::CornerMode::Auto,
+            ..Default::default()
         };
         cino_ui::windows::bind_frame(ui, config, move |ui, _config, state| {
             apply(
