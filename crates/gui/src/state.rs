@@ -6217,6 +6217,8 @@ mod a2_render_tests {
         ui.set_theme_pref(0);
         ui.invoke_apply_native_theme();
         ui.set_view(2);
+        // Settings is split into pages; the category list is page 2.
+        ui.set_settings_page(2);
 
         let dir = fresh_dir();
         let engine = Arc::new(idle_engine(&dir.root));
