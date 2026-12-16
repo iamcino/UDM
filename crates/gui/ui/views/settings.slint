@@ -1136,7 +1136,7 @@ export component SettingsView inherits Rectangle {
                         SetRow {
                             glyph: Glyphs.clipboard;
                             title: I18n.tr("Watch the clipboard");
-                            note: I18n.tr("Reads only HTTP(S) links. Nothing downloads until you press Start.");
+                            note: I18n.tr("Reads only HTTP(S) links. Nothing downloads until you press Download.");
                             Switch {
                                 checked <=> root.clipboard-monitor;
                                 toggled(on) => { root.clipboard-monitor-toggled(on); }
