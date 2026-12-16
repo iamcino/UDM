@@ -67,6 +67,7 @@ mod list_state;
 #[cfg(test)]
 mod mainwin_redesign_tests;
 mod notify;
+mod os_drop;
 mod parity;
 #[cfg(test)]
 mod popup_canvas_tests;

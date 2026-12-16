@@ -435,6 +435,8 @@ pub fn setup(
     push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
     init_clipboard(&gui);
+    // r3: main-window drop hook is installed COMBINED with the theme
+    // hook below (single Slint slot); see os_drop::install_main_window.
 
     // The update offer is session state in the Yeager model: a check
     // stores nothing and no candidate is held on disk between sessions,
@@ -513,8 +515,10 @@ pub fn setup(
 
     wire_appearance_changed(ui, &gui);
 
+    // r3 fix: ONE combined winit hook for drops + theme (Slint keeps a
+    // single `on_winit_window_event` slot; separate installs overwrote).
     let g = gui.clone();
-    crate::win32_theme::install_theme_refresh(ui.window(), move |os_dark| {
+    crate::os_drop::install_main_window(ui, move |os_dark| {
         let Some(ui) = g.ui.upgrade() else { return };
         if resolve_auto_theme_with(&ui, &g.engine.settings(), os_dark) {
             refresh(&g);
@@ -923,6 +927,8 @@ pub(crate) fn placement_rescue_needed(
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
+        crate::os_drop::enable_native_accept(ui.window());
+        crate::os_drop::drain(g);
         // W4 CP1 defect (Jayce, bbb36ec): main window creation
         // unreliable - process Responding, tray present, HWND exists,
         // but no visible top-level window and tray-restore never
