@@ -93,7 +93,7 @@ impl ConflictPolicy {
 /// Theme families the desktop app knows, in picker order (the GUI's
 /// `UdmState.theme-families` lists the same names). Saved by name so a new
 /// theme can be inserted anywhere without changing anyone's choice.
-pub const THEME_NAMES: &[&str] = &["cinder"];
+pub const THEME_NAMES: &[&str] = &["cinder", "liquid-glass"];
 
 /// All tunables. Serialised as JSON into the `settings` table.
 ///
@@ -164,6 +164,8 @@ pub struct Settings {
     /// Theme family by name, lowercase: one of [`THEME_NAMES`]. "cinder" is
     /// the cino-ui palette and the only one so far.
     pub theme_name: String,
+    /// Liquid Glass frosted option, persisted.
+    pub frosted: bool,
     /// Desktop language: "en" or "vi". Protocol/error diagnostics stay verbatim.
     pub language: String,
     /// Curated desktop accent: blue, green, orange, pink, or purple.
@@ -274,6 +276,7 @@ impl Default for Settings {
             keep_history_days: 0,
             theme: "dark".to_string(),
             theme_name: THEME_NAMES[0].to_string(),
+            frosted: false,
             language: "en".to_string(),
             accent: "blue".to_string(),
             log_level: "info".to_string(),
