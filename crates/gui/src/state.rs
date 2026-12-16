@@ -4820,7 +4820,7 @@ fn wire_appearance_changed(ui: &AppWindow, gui: &Rc<Gui>) {
         // The native tray menu follows the OS, not the app; keep it in
         // step with the effective theme (0.2.3, U9). Every theme funnel
         // in this file repeats this line after apply_native_theme.
-        crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+        follow_native_theme(&ui);
         let mut settings = g.engine.settings();
         read_appearance(&ui, &mut settings);
         if let Err(error) = g.engine.save_settings(settings.clone()) {
@@ -4851,11 +4851,19 @@ fn resolve_auto_theme_with(ui: &AppWindow, settings: &Settings, os_dark: bool) -
     let changed = ui.get_theme_index() != target;
     ui.set_theme_index(target);
     ui.invoke_apply_native_theme();
-    crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+    follow_native_theme(ui);
     if changed {
         ui.window().request_redraw();
     }
     changed
+}
+
+/// Native surfaces that follow the effective theme outside the Slint
+/// scene: the tray menu, and the first-frame paint of the next window
+/// shown (first_frame). Every theme funnel ends here.
+fn follow_native_theme(ui: &AppWindow) {
+    crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+    crate::first_frame::set_background(ui.get_first_frame_bg());
 }
 
 /// Resolve the Auto theme preference into theme-index from the OS scheme
@@ -4901,7 +4909,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
             .unwrap_or(0) as i32,
     );
     ui.invoke_apply_native_theme();
-    crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+    follow_native_theme(ui);
     ui.set_set_max_tasks(s.max_concurrent_tasks as i32);
     ui.set_set_segments(s.segments_per_task as i32);
     ui.set_set_download_dir(SharedString::from(s.default_download_dir.clone()));
@@ -10668,6 +10676,36 @@ mod tray_cycle_tests {
             assert!(!w.shown(), "round {round}: hidden after minimise");
             w.apply(&SHOW_FROM_TRAY_OPS);
             assert!(w.shown(), "round {round}: shown again after click");
+        }
+    }
+}
+
+#[cfg(test)]
+mod first_frame_theme_tests {
+    use super::*;
+
+    /// The production theme funnel hands the scene's own Theme.window-bg
+    /// (light #ececf0, dark #1c1c1e) to the first-frame paint, so the
+    /// next window shown starts in the theme color, never black.
+    #[test]
+    fn theme_funnel_sets_the_first_frame_color_from_the_scene() {
+        test_platform::install();
+        let ui = AppWindow::new().unwrap();
+        for (theme, want) in [
+            ("light", 0x00f0_ecec),
+            ("dark", 0x001e_1c1c),
+            ("light", 0x00f0_ecec),
+        ] {
+            let settings = Settings {
+                theme: theme.into(),
+                ..Settings::default()
+            };
+            push_settings_to_ui(&ui, &settings, None);
+            assert_eq!(
+                crate::first_frame::background(),
+                want,
+                "{theme}: first-frame color must be Theme.window-bg"
+            );
         }
     }
 }

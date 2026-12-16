@@ -1,15 +1,36 @@
-//! First visible frame in the theme color.
+//! First visible frame in the theme color (field defect 2026-12-16: in
+//! light theme the main window showed one black frame before settling).
 //!
-//! RED-FIRST STUB: records the color and installs nothing, which is the
-//! e8bdf4f behavior (no first-frame paint). The implementation replaces
-//! this body; the tests below are the contract.
+//! winit registers its window class with no background brush (winit
+//! 0.30.13 `platform_impl/windows/window.rs:1409-1423`) and Slint's
+//! erase subclass only paints for renderers that present with alpha,
+//! which the software renderer does not (i-slint-backend-winit 1.19.1
+//! `winitwindowadapter.rs:183-269`). So at ShowWindow nothing paints the
+//! client area: DWM composes an unpainted (black) surface until Slint's
+//! first present lands on the later WM_PAINT. Dark theme (#1c1c1e) hides
+//! it; light theme (#ececf0) flashes.
+//!
+//! One mechanism for every UDM window: [`install`] (UI thread, before
+//! the first window exists) puts a thread CBT hook in place that
+//! subclasses each window of [`WINDOW_CLASS`] at creation. A show of a
+//! hidden window (WM_WINDOWPOSCHANGING with SWP_SHOWWINDOW) arms it; the
+//! armed WM_ERASEBKGND fills the theme window background and answers 1;
+//! the first WM_PAINT disarms it before Slint draws. Later erases
+//! (resize) keep the default, so a partially damaged present is never
+//! painted over. The color follows the theme funnel
+//! (`state::follow_native_theme`) and is the scene's own
+//! `Theme.window-bg`, never a copied constant.
 
 use std::cell::Cell;
 
-/// Window class of every UDM Slint window (set by the backend hook).
+/// Window class of every UDM Slint window (set by the backend hook in
+/// `kit_frame::select_backend`). Only windows of this class are painted.
+#[cfg(windows)]
 pub const WINDOW_CLASS: &str = "UDM.Window";
 
 thread_local! {
+    // UI-thread state: windows, theme funnel and erase all run there.
+    // Product default dark until the funnel reports the real theme.
     static BACKGROUND: Cell<u32> = const { Cell::new(0x001e_1c1c) };
 }
 
@@ -22,8 +43,114 @@ pub fn set_background(color: slint::Color) {
     BACKGROUND.with(|c| c.set(colorref(color)));
 }
 
+/// The current first-frame color as a Win32 COLORREF (0x00BBGGRR).
+#[cfg(test)]
+pub fn background() -> u32 {
+    BACKGROUND.with(Cell::get)
+}
+
 /// Arm the first-frame paint for UDM windows created on this thread.
-pub fn install() {}
+/// Idempotent; call before the first Slint window is created.
+#[cfg(windows)]
+pub fn install() {
+    imp::install();
+}
+
+#[cfg(windows)]
+mod imp {
+    use super::{BACKGROUND, WINDOW_CLASS};
+    use std::cell::Cell;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, FillRect, HDC};
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, GetClassNameW, GetClientRect, IsWindowVisible, SetWindowsHookExW,
+        HCBT_CREATEWND, HHOOK, SWP_SHOWWINDOW, WH_CBT, WINDOWPOS, WM_ERASEBKGND, WM_NCDESTROY,
+        WM_PAINT, WM_WINDOWPOSCHANGING,
+    };
+
+    const SUBCLASS_ID: usize = 0x00f1_f7a3;
+    const ARMED: usize = 1;
+    const DISARMED: usize = 0;
+
+    thread_local! {
+        static HOOK: Cell<HHOOK> = const { Cell::new(0) };
+    }
+
+    pub fn install() {
+        HOOK.with(|hook| {
+            if hook.get() != 0 {
+                return;
+            }
+            // SAFETY: a thread hook on the calling thread with a
+            // procedure in this module; it lives for the process.
+            let h = unsafe { SetWindowsHookExW(WH_CBT, Some(cbt), 0, GetCurrentThreadId()) };
+            if h == 0 {
+                tracing::warn!("first-frame paint not installed (SetWindowsHookExW failed)");
+            }
+            hook.set(h);
+        });
+    }
+
+    fn is_udm_window(hwnd: HWND) -> bool {
+        let mut buf = [0u16; 64];
+        // SAFETY: buf outlives the call and its length is passed.
+        let n = unsafe { GetClassNameW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+        n > 0 && String::from_utf16_lossy(&buf[..n as usize]) == WINDOW_CLASS
+    }
+
+    fn arm(hwnd: HWND, state: usize) {
+        // SAFETY: re-setting an installed subclass only updates its
+        // reference data (the armed flag).
+        unsafe { SetWindowSubclass(hwnd, Some(first_frame_proc), SUBCLASS_ID, state) };
+    }
+
+    unsafe extern "system" fn cbt(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        let hwnd = wparam as HWND;
+        if code == HCBT_CREATEWND as i32 && is_udm_window(hwnd) {
+            // Armed from creation: the first show is the first frame.
+            arm(hwnd, ARMED);
+            tracing::debug!(hwnd, "first-frame paint armed");
+        }
+        CallNextHookEx(0, code, wparam, lparam)
+    }
+
+    unsafe extern "system" fn first_frame_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _id: usize,
+        state: usize,
+    ) -> LRESULT {
+        match msg {
+            WM_WINDOWPOSCHANGING if state == DISARMED => {
+                // SAFETY: lParam of WM_WINDOWPOSCHANGING is a WINDOWPOS.
+                let pos = &*(lparam as *const WINDOWPOS);
+                if pos.flags & SWP_SHOWWINDOW != 0 && IsWindowVisible(hwnd) == 0 {
+                    arm(hwnd, ARMED);
+                }
+            }
+            WM_ERASEBKGND if state == ARMED => {
+                let mut rect: RECT = std::mem::zeroed();
+                if GetClientRect(hwnd, &mut rect) != 0 {
+                    let brush = CreateSolidBrush(BACKGROUND.with(Cell::get));
+                    // SAFETY: wParam of WM_ERASEBKGND is the target DC.
+                    FillRect(wparam as HDC, &rect, brush);
+                    DeleteObject(brush);
+                }
+                return 1;
+            }
+            WM_PAINT if state == ARMED => arm(hwnd, DISARMED),
+            WM_NCDESTROY => {
+                RemoveWindowSubclass(hwnd, Some(first_frame_proc), SUBCLASS_ID);
+            }
+            _ => {}
+        }
+        DefSubclassProc(hwnd, msg, wparam, lparam)
+    }
+}
 
 #[cfg(all(test, windows))]
 mod tests {
@@ -31,14 +158,14 @@ mod tests {
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows_sys::Win32::Graphics::Gdi::{
         CreateCompatibleDC, CreateDIBSection, CreateSolidBrush, DeleteDC, DeleteObject, FillRect,
-        GetPixel, SelectObject, UpdateWindow, BITMAPINFO, BITMAPINFOHEADER, HDC,
+        GetPixel, SelectObject, BITMAPINFO, BITMAPINFOHEADER, HDC,
     };
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassExW, SendMessageW, ShowWindow,
-        CS_HREDRAW, CS_VREDRAW, SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND,
-        WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
+        CS_HREDRAW, CS_VREDRAW, SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_PAINT, WNDCLASSEXW,
+        WS_OVERLAPPEDWINDOW,
     };
 
     const MAGENTA: u32 = 0x00ff_00ff;
@@ -200,7 +327,9 @@ mod tests {
             );
 
             // The first WM_PAINT disarms: steady-state erase is the default.
-            unsafe { UpdateWindow(hwnd) };
+            // Sent, so it reaches the subclass on any desktop (a service
+            // session never paints a window it does not display).
+            unsafe { SendMessageW(hwnd, WM_PAINT, 0, 0) };
             assert_eq!(
                 erase_probe(hwnd),
                 (0, MAGENTA),
