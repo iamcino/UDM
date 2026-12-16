@@ -309,11 +309,12 @@ fn detail_footer_spreads_full_content_width() {
     let ui = build_detail(0, 1);
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (620u32, 416u32);
-    // Close is the seventh Detail tab stop (two composed-row copy
-    // buttons, then the five ActionButtons in the consolidated row).
+    // Close is the sixth Detail tab stop (two composed-row copy
+    // buttons, then the four ActionButtons in the consolidated row:
+    // Pause/Resume, Cancel, Open, Close).
     let _initial_layout = render_frame(&window, width, height);
     click(ui.window(), slint::LogicalPosition::new(6.0, 200.0));
-    for _ in 0..7 {
+    for _ in 0..6 {
         key(ui.window(), Key::Tab.into());
     }
     let pixels = render_frame(&window, width, height);

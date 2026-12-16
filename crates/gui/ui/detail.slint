@@ -214,6 +214,14 @@ export component DetailWindow inherits Window {
                     Tooltip { text: @markdown("\{root.filename-text}"); }
                 }
 
+                // The bar sits under the name, where the eye lands first.
+                if root.percent-value >= 0: ProgressBar {
+                    fraction: root.percent-value;
+                    failed: root.failed;
+                    done: root.done;
+                    bar-height: 6px;
+                }
+
                 if root.waiting: Text {
                     text: root.status-text;
                     color: UdmState.warn;
@@ -279,40 +287,34 @@ export component DetailWindow inherits Window {
                         font-size: 11px;
                         wrap: word-wrap;
                     }
-                    if root.percent-value >= 0: ProgressBar {
-                        fraction: root.percent-value;
-                        failed: root.failed;
-                        done: root.done;
-                        bar-height: 6px;
-                    }
                 }
 
-                // DLG1 Unit 4: single consolidated action row - transport,
-                // one contextual Open, Open UDM logo, Close.
+                // DLG1 Unit 4: single consolidated action row. One transport
+                // toggle (Pause while bytes move, else Resume or Retry) and
+                // Cancel on the left; Open, Open UDM and Close on the right.
+                Rectangle { height: 1px; background: Theme.separator; }
                 HorizontalLayout {
                     spacing: 8px;
-                    alignment: space-between;
                     ActionButton {
-                        label: root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
-                        icon: root.can-retry ? Glyphs.retry : Glyphs.play;
-                        is-enabled: root.can-resume || root.can-retry;
-                        primary: root.can-resume || root.can-retry;
-                        clicked => { root.resume-or-retry(); }
+                        horizontal-stretch: 0;
+                        label: root.can-pause ? I18n.tr("Pause") : root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
+                        icon: root.can-pause ? Glyphs.pause : root.can-retry ? Glyphs.retry : Glyphs.play;
+                        is-enabled: root.can-pause || root.can-resume || root.can-retry;
+                        primary: root.can-pause || root.can-resume || root.can-retry;
+                        clicked => {
+                            if (root.can-pause) { root.pause(); } else { root.resume-or-retry(); }
+                        }
                     }
                     ActionButton {
-                        label: I18n.tr("Pause");
-                        icon: Glyphs.pause;
-                        is-enabled: root.can-pause;
-                        primary: root.can-pause;
-                        clicked => { root.pause(); }
-                    }
-                    ActionButton {
+                        horizontal-stretch: 0;
                         label: I18n.tr("Cancel");
                         icon: Glyphs.stop;
                         is-enabled: root.can-cancel;
                         clicked => { root.cancel(); }
                     }
+                    Rectangle { horizontal-stretch: 1; }
                     ActionButton {
+                        horizontal-stretch: 0;
                         label: root.done ? I18n.tr("Open File") : I18n.tr("Open Folder");
                         icon: root.done ? Glyphs.other : Glyphs.folder;
                         is-enabled: root.done ? root.can-open-file : root.can-open-folder;
@@ -327,6 +329,7 @@ export component DetailWindow inherits Window {
                         clicked => { root.open-udm(); }
                     }
                     ActionButton {
+                        horizontal-stretch: 0;
                         label: I18n.tr("Close");
                         icon: Glyphs.close;
                         clicked => { root.close-window(); }

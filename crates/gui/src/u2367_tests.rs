@@ -470,9 +470,9 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
         "no scrollbar at default size"
     );
     assert_eq!(
-        detail.matches("alignment: space-between;").count(),
+        detail.matches("Rectangle { horizontal-stretch: 1; }").count(),
         1,
-        "single consolidated action row spread across the content width"
+        "single consolidated action row: one spacer parts transport from open/close"
     );
 }
 
