@@ -1822,7 +1822,9 @@ fn refresh_popup(g: &Rc<Gui>) {
     let Some(pop) = borrowed.as_ref() else {
         return;
     };
-    pop.set_total_text(SharedString::from(totals_line(vi, &totals)));
+    let (count, speed) = totals_parts(vi, &totals);
+    pop.set_total_text(SharedString::from(count));
+    pop.set_total_speed(SharedString::from(speed));
     let update = popup_update_state(
         g.update_check_running.load(Ordering::SeqCst),
         g.update_apply_running.load(Ordering::SeqCst),
@@ -1989,6 +1991,23 @@ fn update_tray_summary(g: &Rc<Gui>) {
 
 /// The one-line downloads summary shared by the tray menu, the tray
 /// tooltip and the popup header.
+/// The popup header splits the totals line so the speed can carry the
+/// lime speed tint: ("2 downloading · ", "31.4 MiB/s"), or the idle line
+/// with no speed.
+fn totals_parts(vi: bool, totals: &usagi::engine::Totals) -> (String, String) {
+    if totals.active == 0 {
+        return (totals_line(vi, totals), String::new());
+    }
+    let speed = util::human_speed(totals.active_speed);
+    let speed = if vi { speed.replace('.', ",") } else { speed };
+    let count = if vi {
+        format!("{} \u{0111}ang t\u{1ea3}i \u{b7} ", totals.active)
+    } else {
+        format!("{} downloading \u{b7} ", totals.active)
+    };
+    (count, speed)
+}
+
 fn totals_line(vi: bool, totals: &usagi::engine::Totals) -> String {
     let speed = util::human_speed(totals.active_speed);
     let speed = if vi { speed.replace('.', ",") } else { speed };

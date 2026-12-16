@@ -89,6 +89,8 @@ pub fn close(g: &Rc<Gui>) {
     let window = g.batch.borrow().window.clone();
     if let Some(window) = window {
         window.set_pattern_text(SharedString::new());
+        window.set_from_text(SharedString::new());
+        window.set_to_text(SharedString::new());
         window.set_range_text(SharedString::new());
         window.set_width_text(SharedString::new());
         window.set_dest_text(SharedString::new());
@@ -97,6 +99,7 @@ pub fn close(g: &Rc<Gui>) {
         window.set_error_text(SharedString::new());
         window.set_result_text(SharedString::new());
         window.set_rows(ModelRc::new(VecModel::<crate::BatchRow>::default()));
+        clear_counts(&window);
         window.set_can_submit(false);
         window.set_can_retry(false);
         window.set_needs_ack(false);
@@ -143,6 +146,12 @@ fn wire(created: &crate::BatchWindow, g: &Rc<Gui>) {
         }
     });
     let weak = Rc::downgrade(g);
+    created.on_browse(move || {
+        if let Some(g) = weak.upgrade() {
+            browse_dir(&g);
+        }
+    });
+    let weak = Rc::downgrade(g);
     created.on_dismiss(move || {
         if let Some(g) = weak.upgrade() {
             close(&g);
@@ -155,6 +164,17 @@ fn wire(created: &crate::BatchWindow, g: &Rc<Gui>) {
         }
         slint::CloseRequestResponse::HideWindow
     });
+}
+
+fn browse_dir(g: &Rc<Gui>) {
+    let title = tr(g, "Choose a download folder");
+    let Some(dir) = rfd::FileDialog::new().set_title(title).pick_folder() else {
+        return;
+    };
+    if let Some(window) = window(g) {
+        window.set_dest_text(SharedString::from(dir.to_string_lossy().to_string()));
+        revalidate(g);
+    }
 }
 
 /// Read the fields and validate the whole plan. Pure: expansion, URL
@@ -173,6 +193,7 @@ fn revalidate(g: &Rc<Gui>) {
         window.set_preview_text(SharedString::new());
         window.set_error_text(SharedString::new());
         window.set_rows(ModelRc::new(VecModel::<crate::BatchRow>::default()));
+        clear_counts(&window);
         window.set_needs_ack(false);
         window.set_can_submit(false);
         return;
@@ -226,6 +247,10 @@ fn revalidate(g: &Rc<Gui>) {
     }
 
     let rows = review_rows(g, &preview.rows, &dest, skip_dup);
+    let (count, more) = count_texts(g, preview.total, rows.len());
+    window.set_total(preview.total.min(i32::MAX as usize) as i32);
+    window.set_count_text(SharedString::from(count));
+    window.set_more_text(SharedString::from(more));
     window.set_preview_text(SharedString::from(summary));
     window.set_error_text(SharedString::new());
     window.set_rows(ModelRc::new(VecModel::from(rows)));
@@ -239,8 +264,36 @@ fn fail(g: &Rc<Gui>, window: &crate::BatchWindow, error: String) {
     window.set_error_text(SharedString::from(error));
     window.set_preview_text(SharedString::new());
     window.set_rows(ModelRc::new(VecModel::<crate::BatchRow>::default()));
+    clear_counts(window);
     window.set_needs_ack(false);
     window.set_can_submit(false);
+}
+
+fn clear_counts(window: &crate::BatchWindow) {
+    window.set_total(0);
+    window.set_count_text(SharedString::new());
+    window.set_more_text(SharedString::new());
+}
+
+/// Badge text and the remainder line under the capped preview list.
+fn count_texts(g: &Gui, total: usize, shown: usize) -> (String, String) {
+    let vi = g.ui.upgrade().map(|ui| ui.get_language_index() == 1).unwrap_or(false);
+    let count = if vi {
+        format!("{total} \u{111}\u{1b0}\u{1edd}ng d\u{1eab}n")
+    } else if total == 1 {
+        "1 link".to_string()
+    } else {
+        format!("{total} links")
+    };
+    let rest = total.saturating_sub(shown);
+    let more = if rest == 0 {
+        String::new()
+    } else if vi {
+        format!("\u{2026} v\u{e0} {rest} \u{111}\u{1b0}\u{1edd}ng d\u{1eab}n kh\u{e1}c")
+    } else {
+        format!("\u{2026} and {rest} more")
+    };
+    (count, more)
 }
 
 /// Per-item review: suggested name, provisional destination (explicit dir
@@ -754,5 +807,49 @@ mod tests {
             !source.contains("label: \"\\u{00d7}\""),
             "the in-body duplicate X must stay removed; footer Cancel is a separate action"
         );
+    }
+
+    #[test]
+    fn canvas_render_dump() {
+        let Some(dir) = std::env::var_os("UDM_BATCH_RENDER_DIR") else { return };
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = fixture();
+        for (vi, dark) in [(true, true), (true, false)] {
+            f.ui.set_language_index(if vi { 1 } else { 0 });
+            f.ui.set_theme_index(if dark { 0 } else { 1 });
+            open(&f.g);
+            let w = win(&f.g);
+            w.set_theme_index(if dark { 0 } else { 1 });
+            w.set_language_index(if vi { 1 } else { 0 });
+            w.invoke_apply_appearance();
+            w.set_from_text("1".into());
+            w.set_to_text("50".into());
+            w.set_range_text("1..50".into());
+            w.set_width_text("2".into());
+            w.set_pattern_text("https://cdn.example.vn/khoa-hoc/bai-*.mp4".into());
+            w.invoke_edited();
+            let window = crate::state::test_platform::latest_window();
+            let (width, height) = (680u32, 660u32);
+            window.set_size(slint::PhysicalSize::new(width, height));
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+            for _ in 0..2 {
+                slint::platform::update_timers_and_animations();
+                window.request_redraw();
+                window.draw_if_needed(|r| {
+                    r.render(&mut pixels, width as usize);
+                });
+            }
+            let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(
+                dir.join(format!("batch-{}.png", if dark { "dark" } else { "light" })),
+                &bytes,
+                width,
+                height,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
+            close(&f.g);
+        }
     }
 }

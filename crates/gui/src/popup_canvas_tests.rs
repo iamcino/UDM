@@ -193,6 +193,15 @@ fn download_speed_uses_the_lime_speed_tint() {
 }
 
 #[test]
+fn header_total_speed_uses_the_lime_speed_tint() {
+    let src = include_str!("../ui/popup.slint");
+    let at = src.find("text: root.total-speed;").unwrap();
+    let block = &src[at..at + 300];
+    assert!(block.contains("color: UdmState.speed;"));
+    assert!(block.contains("font-weight: 700;"));
+}
+
+#[test]
 fn render_dump() {
     let Some(dir) = std::env::var_os("UDM_TRAY_CANVAS_DIR") else {
         return;
@@ -220,7 +229,8 @@ fn render_dump() {
     d.percent = 0.08;
     d.state_label = "Lỗi kết nối".into();
     let f = build(vec![a, b, c, d]);
-    f.ui.set_total_text("2 đang tải · 31,4 MiB/s".into());
+    f.ui.set_total_text("2 đang tải · ".into());
+    f.ui.set_total_speed("31,4 MiB/s".into());
     f.ui.set_add_label("Thêm".into());
     f.ui.set_drop_label("Cửa sổ thả".into());
     f.ui.set_open_label("Mở UDM".into());
