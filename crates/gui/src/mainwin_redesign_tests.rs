@@ -323,7 +323,7 @@ fn cards(f: &Frame) -> Vec<(u32, u32)> {
     let page = f.at(SIDEBAR + 6, f.h / 2);
     let mut out = Vec::new();
     let mut start = None;
-    for y in 72..f.h - 30 {
+    for y in 40..f.h - 30 {
         let raised = (0..3).all(|i| rgb(f.at(SIDEBAR + PAD + 3 + i, y)) != rgb(page));
         match (raised, start) {
             (true, None) => start = Some(y),
@@ -486,7 +486,7 @@ fn u2_one_dominant_add_serves_both_routes() {
     for language in [0, 1] {
         let r = rig(language, 0, vec![]);
         let f = r.frame(&format!("u2-add-l{language}"), 1280, 760);
-        let adds = blobs(&f, ACCENTS[0], (SIDEBAR, 1280, 72, 260), 400);
+        let adds = blobs(&f, ACCENTS[0], (SIDEBAR, 1280, 40, 260), 400);
         assert_eq!(adds.len(), 1, "exactly one accent-filled Add: {adds:?}");
         let (x, y) = (adds[0].0 + 6, (adds[0].2 + adds[0].3) / 2);
         // Empty field: the full Add Download dialog. A URL: submit it.
@@ -638,7 +638,7 @@ fn u3_icon_only_controls_name_themselves_on_hover() {
         std::thread::sleep(std::time::Duration::from_millis(900));
         slint::platform::update_timers_and_animations();
         let after = r.frame(&format!("u3-tip-{name}-1"), 1280, 760);
-        let b = changed(&before, &after, (SIDEBAR, 1280, 72, 730));
+        let b = changed(&before, &after, (SIDEBAR, 1280, 40, 730));
         let b = b.unwrap_or_else(|| panic!("{name}: no tooltip appears"));
         assert!(
             b.1 - b.0 > 40 && b.3 - b.2 > 14,
@@ -779,44 +779,52 @@ fn ux_focus_tab_reaches_every_group_with_a_visible_ring() {
 
 #[test]
 fn ux_focus_menus_open_and_run_from_the_keyboard() {
+    // The menu bar is gone; More actions holds the selection's items first,
+    // then the list-wide commands. Both kinds must run from the keyboard.
     let r = rig(0, 0, samples());
     let commands: Rc<RefCell<Vec<String>>> = Rc::default();
     let seen = commands.clone();
     r.ui.on_menu_command(move |id| seen.borrow_mut().push(id.to_string()));
     r.ui.set_menu_state(crate::MenuState {
-        add_url: true,
+        pause_all: true,
         ..Default::default()
     });
-    r.ui.set_selected_count(1);
-    r.ui.set_can_strip_remove(true);
     let removed = Rc::new(std::cell::Cell::new(0));
     let n = removed.clone();
     r.ui.on_strip_remove(move || n.set(n.get() + 1));
-    // Start from the root each time and walk k stops in: every stop gets to
-    // be the one that opens, whatever resets focus on the way (a page change
-    // sends focus back to the root, so a running walk can loop short).
-    for k in 0..90 {
-        r.ui.set_view(0);
-        r.ui.invoke_focus_root();
-        for _ in 0..=k {
+    // Open whatever stop k is, take its first item, run it. Start from the
+    // root each time: a page change sends focus back to the root.
+    let walk = |done: &dyn Fn() -> bool| {
+        for k in 0..90 {
+            r.ui.set_view(0);
+            r.ui.invoke_focus_root();
+            for _ in 0..=k {
+                r.key(Key::Tab.into());
+            }
+            r.key(" ".into());
             r.key(Key::Tab.into());
+            r.frame(&format!("menu-keys-{k}"), 1280, 760);
+            r.key(Key::Return.into());
+            r.key(Key::Escape.into());
+            r.ui.set_add_urls("".into());
+            r.ui.set_filter("".into());
+            if done() {
+                return true;
+            }
         }
-        // Open whatever this is, take the first item, run it.
-        r.key(" ".into());
-        r.key(Key::Tab.into());
-        r.frame(&format!("menu-keys-{k}"), 1280, 760);
-        r.key(Key::Return.into());
-        r.key(Key::Escape.into());
-        r.ui.set_add_urls("".into());
-        r.ui.set_filter("".into());
-        if !commands.borrow().is_empty() && removed.get() > 0 {
-            return;
-        }
-    }
-    panic!(
-        "keyboard never ran: menu {:?}, remove-from-list {}",
-        commands.borrow(),
-        removed.get()
+        false
+    };
+    // With a selection, the first item that answers is Remove from List.
+    r.ui.set_selected_count(1);
+    r.ui.set_can_strip_remove(true);
+    assert!(walk(&|| removed.get() > 0), "keyboard never ran Remove from List");
+    // With none, the first item that answers is Pause all.
+    r.ui.set_selected_count(0);
+    r.ui.set_can_strip_remove(false);
+    assert!(
+        walk(&|| commands.borrow().iter().any(|c| c == "pause-all")),
+        "keyboard never ran Pause all: {:?}",
+        commands.borrow()
     );
 }
 
@@ -829,7 +837,7 @@ fn contrast_table_for_five_accents_both_themes() {
             r.accent(i as i32);
             let f = r.frame(&format!("contrast-t{theme}-a{i}"), 1280, 760);
             // Add label: the most contrasting solid pixel inside the fill.
-            let add = blobs(&f, *accent, (SIDEBAR, 1280, 72, 260), 400)[0];
+            let add = blobs(&f, *accent, (SIDEBAR, 1280, 40, 260), 400)[0];
             let mut best = (1.0, (0, 0), (0, 0, 0));
             for y in add.2 + 6..add.3 - 6 {
                 for x in add.0 + 8..add.1 - 8 {
@@ -947,7 +955,7 @@ fn evidence_frames() {
                 ("action-more", right - 22, first + 96),
                 ("sidebar-active", 80, 186),
                 ("sidebar-settings", 80, 561),
-                ("toolbar-pause", SIDEBAR + PAD + 72, 156),
+                ("toolbar-pause", SIDEBAR + PAD + 72, 130),
             ] {
                 r.hover(700, 700);
                 r.frame("scratch", 1280, 760);
@@ -963,7 +971,7 @@ fn evidence_frames() {
             r.ui.set_selected_count(2);
             r.ui.set_recyclable_count(2);
             r.frame("scratch", 1280, 760);
-            r.click(SIDEBAR + PAD + 161, 156);
+            r.click(SIDEBAR + PAD + 161, 130);
             r.hover(700, 700);
             r.frame(&format!("confirm-{t}-{l}"), 1280, 760);
         }
@@ -1096,6 +1104,7 @@ fn main_window_canvas_render_dump() {
         r.received_text = recv.into();
         r.total_text = total.into();
         r.speed_text = speed.into();
+        r.glyph = crate::state::glyph_for(name).into();
         r
     };
     let rows = vec![
@@ -1109,6 +1118,34 @@ fn main_window_canvas_render_dump() {
     for theme in [0, 1] {
         let th = if theme == 1 { "sang" } else { "toi" };
         let r = rig(1, theme, rows.clone());
+        // What the app publishes at start: every built-in category, then
+        // Finished and Unfinished (state.rs publish_category_nav).
+        let mut nav = vec![crate::CategoryNav {
+            id: "".into(),
+            label: crate::i18n::vi("All categories").into(),
+            badge: "6".into(),
+            glyph: "*".into(),
+            kind: 0,
+        }];
+        for (id, badge) in [
+            ("documents", "2"),
+            ("music", "1"),
+            ("videos", "1"),
+            ("images", ""),
+            ("archives", ""),
+            ("programs", "1"),
+            ("disk-images", "1"),
+        ] {
+            nav.push(crate::CategoryNav {
+                id: id.into(),
+                label: crate::state::category_item_label(id, true).into(),
+                badge: badge.into(),
+                glyph: "".into(),
+                kind: 0,
+            });
+        }
+        r.ui.set_category_nav(slint::ModelRc::new(slint::VecModel::from(nav)));
+        r.ui.set_version_text(env!("CARGO_PKG_VERSION").into());
         r.ui.set_status(StatusInfo {
             active_count: 2,
             queued_count: 1,
@@ -1134,6 +1171,28 @@ fn main_window_canvas_render_dump() {
             )
             .unwrap();
         }
+        // More actions open: the menu bar's list-wide commands live here.
+        r.ui.set_menu_state(crate::MenuState {
+            pause_all: true,
+            resume_all: true,
+            import: true,
+            speed_limit: true,
+            scheduler: true,
+            show_details: true,
+            ..Default::default()
+        });
+        r.frame("main", 1040, 640);
+        r.click(501, 115);
+        let f = r.frame("main", 1040, 640);
+        let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        image::save_buffer(
+            dir.join(format!("cua-so-chinh-menu-them-{th}.png")),
+            &bytes,
+            1040,
+            640,
+            image::ColorType::Rgb8,
+        )
+        .unwrap();
     }
 }
 

@@ -210,7 +210,6 @@ component SidebarSectionToggle inherits FocusScope {
 import { UdmState } from "state.slint";
 import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow, MenuState } from "model.slint";
 import { ActionButton, Pill, ProgressBar, KeyValue, CinoScrollView } from "widgets.slint";
-import { AppMenuBar } from "menubar.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView, SettingsNavItem, SettingsPages } from "views/settings.slint";
@@ -787,7 +786,9 @@ export component AppWindow inherits Window {
                                     icon: root.category-icon(item.id, item.kind);
                                     label: item.label;
                                     badge: item.badge;
-                                    active: root.view == 0 && (item.kind == 0 ? root.category == item.id
+                                    // "All categories" is the resting state, not a pick:
+                                    // it never shows a second selection under the library's.
+                                    active: root.view == 0 && (item.kind == 0 ? root.category == item.id && item.id != ""
                                         : item.kind == 1 ? root.library == 2
                                         : root.library == 4);
                                     clicked => {
@@ -857,13 +858,6 @@ export component AppWindow inherits Window {
                     width: 100%;
                     height: 100%;
                     vertical-stretch: 1;
-                    // A1 menu bar. In-content below the kit AppLayout TitleBar,
-                    // skinned like the rest of the shell and present on every view.
-                    AppMenuBar {
-                        width: 100%;
-                        state: root.menu-state;
-                        command(id) => { root.menu-command(id); }
-                    }
                     Rectangle {
                         vertical-stretch: 1;
                         min-height: 0px;
@@ -903,6 +897,8 @@ export component AppWindow inherits Window {
                             bulk-remove => { root.bulk-remove(); }
                             bulk-recycle => { root.bulk-recycle(); }
                             clear-finished => { root.clear-finished(); }
+                            menu-state: root.menu-state;
+                            menu-command(id) => { root.menu-command(id); }
                             fit-column(index) => { root.fit-column(index) }
                             sort-column(id) => { root.sort-column(id); }
                             resize-column(id, w) => { root.resize-column(id, w); }

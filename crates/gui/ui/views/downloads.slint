@@ -8,7 +8,7 @@ import { I18n } from "../i18n.slint";
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
-import { TaskRow } from "../model.slint";
+import { TaskRow, MenuState } from "../model.slint";
 import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, LocalIcons, CheckMark } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -780,6 +780,8 @@ export component DownloadsView inherits Rectangle {
     callback bulk-remove();
     callback bulk-recycle();
     callback clear-finished();
+    in property <MenuState> menu-state;
+    callback menu-command(string);
     changed filter => { scroll.viewport-y = 0px; }
     public function reset-scroll() {
         scroll.viewport-y = 0px;
@@ -1001,16 +1003,17 @@ export component DownloadsView inherits Rectangle {
                         is-enabled: root.can-strip-copy;
                         clicked => { root.strip-copy-url(); }
                     }
+                    // The menu bar is gone (Cino 16/12): its list-wide
+                    // commands live here, after the selection's own items.
                     more-b := SquircleButton {
                         icon: Glyphs.more;
                         hue: Theme.label2;
                         tip: I18n.tr("More actions");
-                        is-enabled: root.can-strip-open || root.can-strip-remove;
                         clicked => { strip-menu.show(); }
                         strip-menu := PopupWindow {
                             x: 0px;
                             y: parent.height + 4px;
-                            width: 190px;
+                            width: 220px;
                             Rectangle {
                                 background: Theme.group;
                                 border-width: 1px;
@@ -1038,6 +1041,38 @@ export component DownloadsView inherits Rectangle {
                                                 root.strip-remove();
                                             }
                                         }
+                                    }
+                                    Rectangle { height: 1px; background: Theme.separator; }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Pause all");
+                                        is-enabled: root.menu-state.pause-all;
+                                        clicked => { root.menu-command("pause-all"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Resume all");
+                                        is-enabled: root.menu-state.resume-all;
+                                        clicked => { root.menu-command("resume-all"); }
+                                    }
+                                    Rectangle { height: 1px; background: Theme.separator; }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Import");
+                                        is-enabled: root.menu-state.import;
+                                        clicked => { root.menu-command("import"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Speed limit");
+                                        is-enabled: root.menu-state.speed-limit;
+                                        clicked => { root.menu-command("speed-limit"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Scheduler");
+                                        is-enabled: root.menu-state.scheduler;
+                                        clicked => { root.menu-command("scheduler"); }
+                                    }
+                                    ContextMenuItem {
+                                        label: I18n.tr("Show details");
+                                        is-enabled: root.menu-state.show-details;
+                                        clicked => { root.menu-command("show-details"); }
                                     }
                                 }
                             }

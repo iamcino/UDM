@@ -7311,144 +7311,6 @@ mod a1_render_tests {
         assert_ne!(selected, f.render("070-cleared", (1440, 800)));
     }
 
-    #[test]
-    fn a1_menu_bar_renders_at_min_normal_max_in_both_languages_and_themes() {
-        let f = fixture();
-        let ui = &f.ui;
-        // Bulk selection: the strip and the bar paint the multi-selection shape.
-        f.select(&f.ids);
-
-        let min = f.render("a1-min-en-light", MIN);
-        let normal = f.render("a1-normal-en-light", NORMAL);
-        let max = f.render("a1-max-en-light", MAX);
-        assert!(band(&min, MIN.0, &normal, NORMAL.0, 0, MIN.0, 0, MIN.1) > 100);
-        assert!(band(&normal, NORMAL.0, &max, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-
-        // The bar is left-aligned with fixed-width entries, so its 26px band
-        // below the 44px TitleBar must be identical at min and normal width:
-        // nothing clips or reflows at 800px.
-        assert_eq!(
-            band(&min, MIN.0, &normal, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "the menu bar must not clip or reflow at the minimum width"
-        );
-
-        // A real pointer click on the Tasks title paints its dropdown into the
-        // same buffer (the headless adapter renders popups inline).
-        f.click(245.0, 57.0);
-        let open = f.render("a1-normal-tasks-menu-open", NORMAL);
-        assert!(
-            band(&normal, NORMAL.0, &open, NORMAL.0, 236, 430, 70, 184) > 200,
-            "clicking the Tasks title must paint its dropdown"
-        );
-        // An outside click on the empty bar closes it again, byte for byte.
-        f.click(700.0, 57.0);
-        let closed = f.render("a1-normal-tasks-menu-closed", NORMAL);
-        assert_eq!(
-            band(&normal, NORMAL.0, &closed, NORMAL.0, SIDEBAR_W, NORMAL.0, 0, NORMAL.1),
-            0,
-            "an outside click must restore the closed content column"
-        );
-
-        // The Columns alias returns to the list and opens the existing chooser.
-        ui.set_view(3);
-        ui.invoke_menu_command("columns".into());
-        assert_eq!(ui.get_view(), 0);
-        let chooser = f.render("a1-normal-columns-chooser", NORMAL);
-        assert!(
-            band(&normal, NORMAL.0, &chooser, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 200,
-            "the Columns alias must open the existing chooser"
-        );
-        f.click(700.0, 57.0);
-        let chooser_closed = f.render("a1-normal-columns-closed", NORMAL);
-        assert_eq!(
-            band(
-                &normal,
-                NORMAL.0,
-                &chooser_closed,
-                NORMAL.0,
-                SIDEBAR_W,
-                NORMAL.0,
-                0,
-                NORMAL.1
-            ),
-            0,
-            "closing the chooser must restore the baseline content column"
-        );
-
-        // Vietnamese: wider titles, still no clipping at the minimum width.
-        ui.set_language_index(1);
-        refresh_ui(&f.g);
-        let vi = f.render("a1-normal-vi-light", NORMAL);
-        assert!(band(&normal, NORMAL.0, &vi, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-        let vi_min = f.render("a1-min-vi-light", MIN);
-        assert_eq!(
-            band(&vi_min, MIN.0, &vi, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "Vietnamese titles must not clip at the minimum width"
-        );
-        f.click(245.0, 57.0);
-        let vi_open = f.render("a1-min-vi-tasks-menu-open", MIN);
-        assert!(
-            band(&vi_min, MIN.0, &vi_open, MIN.0, 236, 430, 70, 184) > 200,
-            "the Vietnamese dropdown must paint at the minimum width"
-        );
-        f.click(700.0, 57.0);
-        let vi_max = f.render("a1-max-vi-light", MAX);
-        assert_eq!(
-            band(&vi_min, MIN.0, &vi_max, MAX.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "the Vietnamese bar is left-anchored, so it cannot reflow with width"
-        );
-
-        // Dark: theme-pref 0 resolves to index 0, independent of the host OS.
-        ui.set_theme_pref(0);
-        ui.invoke_apply_native_theme();
-        refresh_ui(&f.g);
-        let vi_dark = f.render("a1-normal-vi-dark", NORMAL);
-        assert!(band(&vi, NORMAL.0, &vi_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-        let vi_min_dark = f.render("a1-min-vi-dark", MIN);
-        assert_eq!(
-            band(
-                &vi_min_dark,
-                MIN.0,
-                &vi_dark,
-                NORMAL.0,
-                SIDEBAR_W,
-                MIN.0,
-                44,
-                70
-            ),
-            0,
-            "the Vietnamese dark bar must not clip at the minimum width"
-        );
-        let vi_max_dark = f.render("a1-max-vi-dark", MAX);
-        assert!(
-            band(
-                &vi_dark,
-                NORMAL.0,
-                &vi_max_dark,
-                MAX.0,
-                0,
-                NORMAL.0,
-                0,
-                NORMAL.1
-            ) > 100
-        );
-        ui.set_language_index(0);
-        refresh_ui(&f.g);
-        let en_dark = f.render("a1-normal-en-dark", NORMAL);
-        assert!(band(&vi_dark, NORMAL.0, &en_dark, NORMAL.0, 0, NORMAL.0, 0, NORMAL.1) > 0);
-        let min_dark = f.render("a1-min-en-dark", MIN);
-        assert!(band(&min, MIN.0, &min_dark, MIN.0, 0, MIN.0, 0, MIN.1) > 100);
-        assert_eq!(
-            band(&min_dark, MIN.0, &en_dark, NORMAL.0, SIDEBAR_W, MIN.0, 44, 70),
-            0,
-            "the dark bar must not clip at the minimum width either"
-        );
-        let max_dark = f.render("a1-max-en-dark", MAX);
-        assert!(band(&en_dark, NORMAL.0, &max_dark, MAX.0, 0, NORMAL.0, 0, NORMAL.1) > 100);
-    }
 
     /// Browser page at its top, the hint banner off: the notes
     /// Instruction button sits right of the page header (y 117) and the
@@ -7501,7 +7363,7 @@ mod a1_render_tests {
 
         // Connected browsers card: Chromium's Instruction button sits left
         // of its switch, Gecko's in the row below.
-        f.click(852.0, 214.0);
+        f.click(852.0, 188.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             1,
@@ -7515,7 +7377,7 @@ mod a1_render_tests {
             "Esc must close the Chromium guide"
         );
 
-        f.click(852.0, 270.0);
+        f.click(852.0, 244.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             2,
@@ -7530,7 +7392,7 @@ mod a1_render_tests {
         );
 
         // The notes Instruction button sits right of the page header.
-        f.click(918.0, 117.0);
+        f.click(918.0, 91.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             3,
@@ -7584,7 +7446,7 @@ mod a1_render_tests {
 
         open_browser_settings_top(&f);
         // Same Chromium Instruction position as above.
-        f.click(852.0, 214.0);
+        f.click(852.0, 188.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);
@@ -10137,12 +9999,12 @@ mod completion_open_tests {
 
     /// The General page's Theme control is one segmented row (Follow
     /// Windows | Light | Dark) on the right of the first card row, at
-    /// y 211 in a 1040 x 640 window. Segment widths follow the label, so
+    /// y 185 in a 1040 x 640 window. Segment widths follow the label, so
     /// walk in from the right edge until the click lands the wanted pref
     /// (0 dark, 1 light, 2 follow Windows). Fails if the control is inert.
     fn click_theme_segment(f: &a1_render_tests::Fixture, want_pref: i32) {
         for x in (600..=915).rev().step_by(6) {
-            f.click(x as f32, 211.0);
+            f.click(x as f32, 185.0);
             if f.ui.get_theme_pref() == want_pref {
                 return;
             }
@@ -10527,7 +10389,7 @@ mod completion_open_tests {
         }));
 
         // Click the first row to focus the downloads list-scope and select row 0.
-        f.click(350.0, 264.0);
+        f.click(350.0, 238.0);
         let mut px_selected = vec![slint::Rgb8Pixel::default(); 1040 * 640];
         window.request_redraw();
         let _ = window.draw_if_needed(|r| {

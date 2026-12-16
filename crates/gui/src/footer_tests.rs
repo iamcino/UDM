@@ -13,16 +13,24 @@ fn footer_right_shows_dynamic_version_and_copyright() {
 }
 
 #[test]
-fn menu_bar_below_titlebar_no_caption_overlap() {
+fn no_menu_bar_list_commands_live_in_more_actions() {
+    // Cino 16/12: the menu bar is gone, as in the canvas. Its list-wide
+    // commands sit in the strip's More menu; the rest have their own place
+    // (Add and Batch buttons, the filter field, the sidebar).
     let app = include_str!("../ui/app.slint");
     assert!(app.contains("AppLayout {"), "main window uses kit AppLayout");
     assert!(
         !app.contains("WindowChrome {"),
         "local WindowChrome workaround retired from app.slint"
     );
-    let layout_pos = app.find("AppLayout {").expect("AppLayout");
-    let menu_pos = app.find("AppMenuBar {").expect("AppMenuBar");
-    assert!(layout_pos < menu_pos, "AppMenuBar sits inside AppLayout below TitleBar");
+    assert!(!app.contains("AppMenuBar"), "menu bar removed");
+    let list = include_str!("../ui/views/downloads.slint");
+    for id in ["pause-all", "resume-all", "import", "speed-limit", "scheduler", "show-details"] {
+        assert!(
+            list.contains(&format!("root.menu-command(\"{id}\")")),
+            "{id} missing from More actions"
+        );
+    }
     let kit = include_str!("kit_frame.rs");
     assert!(!kit.contains("[236, 0, 540, 26]"), "flush-top exclusion removed");
 }
