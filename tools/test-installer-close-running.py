@@ -67,7 +67,9 @@ def contract():
           "installer.nsi reads WAS_RUNNING for the relaunch decision")
     check("SetErrorLevel 3" in nsi,
           "installer still aborts loudly (errorlevel 3) if close fails")
-    check('Everything stored per-user has been removed." /SD IDOK' in nsi,
+    # The message text lives in the UdmMachineKeysLeft language string.
+    check('"$(UdmMachineKeysLeft)" /SD IDOK' in nsi
+          and 'Everything stored per-user has been removed."' in nsi,
           "silent machine-key warning has a default")
     check(PS1.is_file(), "close-running-udm.ps1 exists")
     if not PS1.is_file():
