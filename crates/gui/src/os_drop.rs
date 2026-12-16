@@ -130,6 +130,48 @@ pub fn classify_file_drop(paths: &[PathBuf]) -> OsDrop {
     OsDrop::Files(vec![path.clone()])
 }
 
+/// Extract URLs from dropped text, including Windows `.url` shortcut files.
+///
+/// `.url` files are INI-shaped (`[InternetShortcut]` + `URL=<target>` lines,
+/// usually CRLF); `clipboard::parse_urls` misses the `URL=` token because the
+/// `URL=` prefix fails URL validation, so the prefix is stripped here first.
+/// A leading UTF-8 BOM is stripped so the first token parses. CRLF line
+/// endings are treated as whitespace. Plain text falls through to
+/// `clipboard::parse_urls` unchanged (exact spellings preserved).
+pub fn extract_urls_from_text(text: &str) -> Vec<String> {
+    let stripped = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    let mut shortcut_urls: Vec<String> = Vec::new();
+    let mut seen_keys: Vec<String> = Vec::new();
+    for line in stripped.lines() {
+        let line = line.trim().trim_end_matches('\r');
+        let Some(rest) = line
+            .strip_prefix("URL=")
+            .or_else(|| line.strip_prefix("url="))
+        else {
+            continue;
+        };
+        let candidate = rest.trim();
+        if crate::parity::draft::validate_url(candidate).is_err() {
+            continue;
+        }
+        let Some(key) = crate::parity::draft::duplicate_key(candidate) else {
+            continue;
+        };
+        if seen_keys.iter().any(|k| k == &key) {
+            continue;
+        }
+        seen_keys.push(key);
+        shortcut_urls.push(candidate.to_string());
+    }
+    let mut urls = clipboard::parse_urls(stripped);
+    for extra in shortcut_urls {
+        if !urls.iter().any(|u| u == &extra) {
+            urls.push(extra);
+        }
+    }
+    urls
+}
+
 /// Best-effort URL extraction from a dropped text-ish file (`.url`, `.txt`,
 /// `.csv`, no extension check here; the caller decides). Reads at most
 /// 1 MiB as UTF-8; binary/unreadable content yields an empty vec and the
@@ -148,7 +190,7 @@ pub fn urls_from_file(path: &Path) -> Vec<String> {
     let Ok(text) = String::from_utf8(bytes) else {
         return Vec::new();
     };
-    clipboard::parse_urls(&text)
+    extract_urls_from_text(&text)
 }
 
 /// Display a dropped path exactly (no UNC normalisation, no lossy map).
@@ -194,6 +236,11 @@ pub fn route_os_drop(g: &Rc<crate::state::Gui>, drop: OsDrop) {
 /// already registers the drop target for `DroppedFile` events, this only
 /// makes the intent explicit at the Win32 layer). No-op before the HWND
 /// exists or off Windows.
+///
+/// Called from the main-window poll tick (`ensure_main_chrome`), so a bit
+/// cleared by a later style rewrite is re-applied on the next tick: the
+/// `DragAcceptFiles` call is unconditional and the WS_EX_ACCEPTFILES bit is
+/// read back right after (fail-closed rig leg).
 pub fn enable_native_accept(window: &slint::Window) {
     #[cfg(windows)]
     {
@@ -201,15 +248,25 @@ pub fn enable_native_accept(window: &slint::Window) {
         if hwnd == 0 {
             return;
         }
+        let had = accept_files_enabled(hwnd);
         unsafe {
             use windows_sys::Win32::UI::Shell::DragAcceptFiles;
             DragAcceptFiles(hwnd, 1);
+        }
+        // Re-apply once more if the read-back shows the bit still missing
+        // (a concurrent style rewrite can race the first call).
+        if !accept_files_enabled(hwnd) {
+            unsafe {
+                use windows_sys::Win32::UI::Shell::DragAcceptFiles;
+                DragAcceptFiles(hwnd, 1);
+            }
         }
         tracing::info!(
             hwnd,
             wired = is_installed(),
             accept_files = accept_files_enabled(hwnd),
-            "os_drop native accept applied (DragAcceptFiles; r3 registration read-back)"
+            had_accept_files = had,
+            "os_drop WIRED native accept applied (DragAcceptFiles; r3 registration read-back)"
         );
     }
     #[cfg(not(windows))]
@@ -310,7 +367,9 @@ pub fn install_main_window(ui: &crate::AppWindow, on_theme: impl Fn(bool) + 'sta
     use slint::winit_030::winit;
     use slint::ComponentHandle;
     WIRED.store(true, Ordering::SeqCst);
-    tracing::info!("os_drop main-window hook wired (combined drops+theme; r3 single-slot fix)");
+    tracing::info!(
+        "os_drop WIRED main-window hook installed (combined drops+theme; r3 single-slot fix)"
+    );
     ui.window().on_winit_window_event(move |_, event| {
         let drop_result = handle_winit_event(event);
         let reread = matches!(
@@ -532,5 +591,90 @@ mod tests {
         assert!(!accept_files_enabled(0));
         const WS_EX_ACCEPTFILES: isize = 0x0000_0010;
         assert_eq!(WS_EX_ACCEPTFILES, 0x10);
+    }
+
+    #[test]
+    fn r3_url_file_shortcut_target_extracted() {
+        // Windows `.url` shortcut: `[InternetShortcut]` + `URL=` line with
+        // CRLF. `clipboard::parse_urls` alone misses the `URL=` token, so
+        // `extract_urls_from_text` must return the exact target URL.
+        let body = "[InternetShortcut]\r\nURL=https://example.com/target-2026.bin\r\n";
+        assert!(clipboard::parse_urls(body).is_empty());
+        assert_eq!(
+            extract_urls_from_text(body),
+            vec!["https://example.com/target-2026.bin".to_string()]
+        );
+    }
+
+    #[test]
+    fn r3_url_file_bom_crlf_extracted() {
+        // BOM + CRLF variant must still yield the exact target URL.
+        let body = "\u{FEFF}[InternetShortcut]\r\nURL=https://example.com/bom-target.bin\r\n";
+        assert_eq!(
+            extract_urls_from_text(body),
+            vec!["https://example.com/bom-target.bin".to_string()]
+        );
+    }
+
+    #[test]
+    fn r3_url_file_on_disk_routes_to_target() {
+        // End to end: a `.url` file on disk yields the target URL so the
+        // drop routes to quick-add with the URL, not the file path.
+        let dir = std::env::temp_dir().join(format!("udm-osdrop-urlfile-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("shortcut.url");
+        let body = "[InternetShortcut]\r\nURL=https://example.com/disk-target.bin\r\n";
+        std::fs::write(&path, body.as_bytes()).unwrap();
+        assert_eq!(
+            urls_from_file(&path),
+            vec!["https://example.com/disk-target.bin".to_string()]
+        );
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn r3_vietnamese_unicode_path_preserved() {
+        // Vietnamese diacritics + spaces must survive classification exactly.
+        let path = PathBuf::from("C:\\Thư mục tải về\\tập tin tiếng việt có dấu 2026.txt");
+        let dir = std::env::temp_dir().join(format!("udm-osdrop-vi-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let real = dir.join("tập tin tiếng việt có dấu 2026.txt");
+        std::fs::write(&real, b"https://example.com/a").unwrap();
+        let drop = classify_file_drop(std::slice::from_ref(&real));
+        match drop {
+            OsDrop::Files(paths) => {
+                assert_eq!(paths[0], real);
+                assert!(display_dropped_path(&paths[0]).contains("tiếng việt có dấu"));
+            }
+            other => panic!("expected files, got {other:?}"),
+        }
+        let _ = path; // documents the absolute-shape expectation above
+        let _ = std::fs::remove_file(&real);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn r3_main_window_single_winit_hook_contract() {
+        // Contract: the main window must register exactly ONE
+        // `on_winit_window_event`, via `os_drop::install_main_window`.
+        // A second registration (e.g. `win32_theme::install_theme_refresh`
+        // on the same window) silently overwrites the first (r2 defect).
+        let src = include_str!("state.rs");
+        let main_hook = src
+            .find("crate::os_drop::install_main_window(ui,")
+            .expect("main window must use the combined install_main_window hook");
+        let after = &src[main_hook..];
+        // No direct second registration on the main `ui.window()`.
+        assert!(
+            !after.contains("install_theme_refresh(ui.window()"),
+            "main window must not register install_theme_refresh separately"
+        );
+        // The popup hook (`pop.window().on_winit_window_event`) is a
+        // different surface and stays allowed.
+        assert!(
+            src.contains("pop.window().on_winit_window_event"),
+            "popup hook expectation changed; update this contract deliberately"
+        );
     }
 }
