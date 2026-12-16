@@ -493,8 +493,8 @@ fn browse_is_a_visible_button() {
         width,
         width - 100,
         width - 8,
+        194,
         228,
-        278,
     );
     assert!(
         quickadd_count >= fill_target,
@@ -632,6 +632,44 @@ fn handoff_geometry_labels() {
                 "card-row values share one column: {starts:?}"
             );
             assert!(spans.iter().all(|&span| span <= 160));
+        }
+    }
+}
+
+/// Canvas check render of the quick-add dialog in Vietnamese, with a
+/// resolved metadata read (UDM_QUICKADD_RENDER_DIR, dark and light, and
+/// a second pair with Advanced open).
+#[test]
+fn quickadd_canvas_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_QUICKADD_RENDER_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    install();
+    for open in [false, true] {
+        for theme in [0, 1] {
+            let th = if theme == 1 { "sang" } else { "toi" };
+            let ui = build_quickadd(1, theme);
+            ui.set_url_text("https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso".into());
+            ui.set_filename_text("ubuntu-26.04-desktop-amd64.iso".into());
+            ui.set_dir_text("C:\\Users\\Cino\\Downloads\\Đĩa ảnh".into());
+            ui.set_category_labels(labels(&["Tự động (theo loại)", "Đĩa ảnh", "Tệp nén", "Chương trình"]));
+            ui.set_category_ids(labels(&["", "disk-images", "archives", "programs"]));
+            ui.set_category_index(1);
+            ui.set_host_text("releases.ubuntu.com".into());
+            ui.set_file_kind("disk-images".into());
+            ui.set_preview_resolved(true);
+            ui.set_preview_size_text("5,80 GiB".into());
+            ui.set_preview_resumable(true);
+            ui.set_remember_dir(true);
+            ui.set_segments_text("8".into());
+            ui.set_transport_labels(labels(&["Tự động - HTTP/3 khi có", "Ưu tiên HTTP/3"]));
+            ui.set_transport_index(0);
+            ui.set_advanced_open(open);
+            let window = crate::state::test_platform::latest_window();
+            let pixels = render_frame(&window, 560, 584);
+            let suffix = if open { "-nang-cao" } else { "" };
+            save(&dir, &format!("them-luot-tai{suffix}-{th}.png"), &pixels, 560, 584);
+            ui.hide().unwrap();
         }
     }
 }

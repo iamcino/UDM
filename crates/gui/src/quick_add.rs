@@ -58,6 +58,8 @@ pub struct QuickAddSession {
     preview_resolved: bool,
     preview_size_text: String,
     preview_type_text: String,
+    /// The server answered the metadata read with byte ranges (resume).
+    preview_resumable: bool,
     error: String,
     /// Guards the `changed` callbacks while Rust writes fields.
     suppress: bool,
@@ -85,6 +87,7 @@ impl Default for QuickAddSession {
             preview_resolved: false,
             preview_size_text: String::new(),
             preview_type_text: String::new(),
+            preview_resumable: false,
             error: String::new(),
             suppress: false,
         }
@@ -116,6 +119,7 @@ struct ProbeDone {
     landed: bool,
     filename: Option<String>,
     size: Option<u64>,
+    accept_ranges: bool,
     error: Option<String>,
 }
 
@@ -171,6 +175,7 @@ pub fn open(g: &Rc<Gui>) {
         session.preview_resolved = false;
         session.preview_size_text = String::new();
         session.preview_type_text = String::new();
+        session.preview_resumable = false;
         session.error = String::new();
         session.window = Some(Rc::clone(&window));
     }
@@ -371,6 +376,7 @@ fn url_edited(g: &Rc<Gui>) {
         session.preview_resolved = false;
         session.preview_size_text.clear();
         session.preview_type_text.clear();
+        session.preview_resumable = false;
         if let Some(name) = suggestion {
             session.draft.filename = name;
         } else if !session.filename_dirty {
@@ -540,6 +546,7 @@ fn start_preview(g: &Rc<Gui>) {
         session.preview_resolved = false;
         session.preview_size_text.clear();
         session.preview_type_text.clear();
+        session.preview_resumable = false;
         session.error.clear();
         session.probe_generation
     };
@@ -554,12 +561,12 @@ fn start_preview(g: &Rc<Gui>) {
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
                 probe_blocking(net, &url, pref, timeout)
             }));
-            let (landed, filename, size, error) = match result {
-                Ok(Ok((filename, size))) => (true, filename, size, None),
-                Ok(Err(error)) => (false, None, None, Some(error)),
+            let (landed, filename, size, accept_ranges, error) = match result {
+                Ok(Ok((filename, size, ranges))) => (true, filename, size, ranges, None),
+                Ok(Err(error)) => (false, None, None, false, Some(error)),
                 Err(_) => {
                     tracing::warn!("quick-add: probe thread panicked");
-                    (false, None, None, Some("probe thread panicked".to_string()))
+                    (false, None, None, false, Some("probe thread panicked".to_string()))
                 }
             };
             let _ = sender.send(ProbeDone {
@@ -567,6 +574,7 @@ fn start_preview(g: &Rc<Gui>) {
                 landed,
                 filename,
                 size,
+                accept_ranges,
                 error,
             });
         })
@@ -583,14 +591,14 @@ fn probe_blocking(
     url: &str,
     pref: usagi::config::TransportPref,
     timeout: Duration,
-) -> std::result::Result<(Option<String>, Option<u64>), String> {
+) -> std::result::Result<(Option<String>, Option<u64>, bool), String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| format!("probe runtime failed: {error}"))?;
     runtime.block_on(async {
         match tokio::time::timeout(timeout, net.probe(url, pref)).await {
-            Ok(Ok(info)) => Ok((info.filename_hint, info.size)),
+            Ok(Ok(info)) => Ok((info.filename_hint, info.size, info.accept_ranges)),
             Ok(Err(error)) => Err(error.to_string()),
             Err(_) => Err(format!("probe timed out after {}s", timeout.as_secs())),
         }
@@ -626,6 +634,7 @@ fn drain_probe(g: &Rc<Gui>) {
                 .clone()
                 .or_else(|| draft::suggest_filename(&session.draft.url));
             session.preview_resolved = true;
+            session.preview_resumable = item.accept_ranges;
             session.preview_size_text = util::human_bytes_opt(item.size);
             session.preview_type_text = preview_type_text(g, name.as_deref());
             session.preview_text = format!(
@@ -879,6 +888,7 @@ fn paint(g: &Rc<Gui>) {
         preview_resolved,
         preview_size_text,
         preview_type_text,
+        preview_resumable,
         remember_dir,
         empty_category_folder,
         error,
@@ -926,6 +936,7 @@ fn paint(g: &Rc<Gui>) {
             session.preview_resolved,
             session.preview_size_text.clone(),
             session.preview_type_text.clone(),
+            session.preview_resumable,
             session.remember_dir,
             session.empty_category_folder,
             session.error.clone(),
@@ -952,6 +963,21 @@ fn paint(g: &Rc<Gui>) {
     window.set_preview_resolved(preview_resolved);
     window.set_preview_size_text(SharedString::from(preview_size_text));
     window.set_preview_type_text(SharedString::from(preview_type_text));
+    window.set_preview_resumable(preview_resumable);
+    window.set_host_text(SharedString::from(host_of(&draft.url)));
+    let kind_name = if draft.filename.trim().is_empty() {
+        draft::suggest_filename(&draft.url).unwrap_or_default()
+    } else {
+        draft.filename.clone()
+    };
+    let file_kind = if kind_name.is_empty() {
+        String::new()
+    } else {
+        usagi::category::classify(&kind_name, &rules)
+            .map(|rule| rule.id.clone())
+            .unwrap_or_default()
+    };
+    window.set_file_kind(SharedString::from(file_kind));
     window.set_remember_dir(remember_dir);
     window.set_empty_category_folder(empty_category_folder);
     window.set_review_open(review_open);
@@ -966,6 +992,21 @@ fn paint(g: &Rc<Gui>) {
     if apply_appearance {
         g.quick_add.borrow_mut().appearance_applied = true;
     }
+}
+
+/// Host of a link for the file card ("releases.ubuntu.com"): scheme,
+/// user info, port and path dropped. Empty when the text has no host.
+fn host_of(url: &str) -> String {
+    let rest = url.trim();
+    let rest = rest.split_once("://").map(|(_, tail)| tail).unwrap_or("");
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = authority.rsplit_once('@').map(|(_, host)| host).unwrap_or(authority);
+    let host = if authority.starts_with('[') {
+        authority.split_once(']').map(|(h, _)| &h[1..]).unwrap_or(authority)
+    } else {
+        authority.split(':').next().unwrap_or(authority)
+    };
+    host.trim_start_matches("www.").to_string()
 }
 
 pub(crate) fn close(g: &Rc<Gui>, hide: bool) {
@@ -987,6 +1028,7 @@ pub(crate) fn close(g: &Rc<Gui>, hide: bool) {
         session.preview_resolved = false;
         session.preview_size_text.clear();
         session.preview_type_text.clear();
+        session.preview_resumable = false;
         session.error.clear();
         window
     };
@@ -1106,6 +1148,17 @@ fn place_window(g: &Gui) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn host_of_reads_the_link_host_for_the_file_card() {
+        assert_eq!(
+            super::host_of("https://releases.ubuntu.com/26.04/ubuntu.iso"),
+            "releases.ubuntu.com"
+        );
+        assert_eq!(super::host_of("http://user:pw@www.example.com:8080/a?b"), "example.com");
+        assert_eq!(super::host_of("https://[::1]:443/x"), "::1");
+        assert_eq!(super::host_of("not a link"), "");
+    }
+
     use super::*;
     use crate::state::{gui_for_test_with_ui, test_platform};
     use slint::platform::WindowEvent;
@@ -1475,6 +1528,7 @@ mod tests {
                 landed: true,
                 filename: Some("served.pdf".into()),
                 size: Some(2048),
+                accept_ranges: true,
                 error: None,
             })
             .unwrap();
@@ -1501,6 +1555,7 @@ mod tests {
                 landed: true,
                 filename: Some("served.pdf".into()),
                 size: Some(10),
+                accept_ranges: false,
                 error: None,
             })
             .unwrap();
