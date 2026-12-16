@@ -1051,6 +1051,10 @@ fn settings_canvas_render_dump() {
             rule("other", "Khác", "Khác", "", false),
         ];
         r.ui.set_set_category_rules(slint::ModelRc::new(slint::VecModel::from(rules)));
+        let (labels, index) = crate::speed_limit::options(None, true);
+        let labels: Vec<slint::SharedString> = labels.into_iter().map(Into::into).collect();
+        r.ui.set_set_speed_limit_options(slint::ModelRc::new(slint::VecModel::from(labels)));
+        r.ui.set_set_speed_limit_index(index);
         for page in 0..7 {
             r.ui.set_settings_page(page);
             let (w, h) = (1040u32, 640u32);
@@ -1086,6 +1090,29 @@ fn settings_canvas_render_dump() {
             image::ColorType::Rgb8,
         )
         .unwrap();
+        // General and Downloads scrolled to their end (new rows sit low).
+        for page in [0, 1] {
+            r.ui.set_settings_page(page);
+            let _ = r.frame("settings", 1040, 640);
+            for _ in 0..20 {
+                r.window.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                    position: slint::LogicalPosition::new(500.0, 300.0),
+                    delta_x: 0.0,
+                    delta_y: -600.0,
+                });
+            }
+            slint::platform::update_timers_and_animations();
+            let f = r.frame("settings", 1040, 640);
+            let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(
+                dir.join(format!("cai-dat-{page}-cuoi-{th}.png")),
+                &bytes,
+                1040,
+                640,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
+        }
     }
 }
 

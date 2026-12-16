@@ -425,6 +425,7 @@ pub fn setup(
     }
 
     push_settings_to_ui(ui, &engine.settings(), gui.update_layout.as_ref());
+    publish_speed_limit(ui, &engine);
     push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
     init_clipboard(&gui);
@@ -706,6 +707,11 @@ pub fn setup(
             push_settings_to_ui(&ui, &defaults, g.update_layout.as_ref());
         }
         act(&g, || g.engine.update_settings(defaults.clone()));
+        // Defaults have no total speed limit.
+        act(&g, || g.engine.set_speed_limit(None));
+        if let Some(ui) = g.ui.upgrade() {
+            publish_speed_limit(&ui, &g.engine);
+        }
         toast(&g, "defaults restored".into(), false);
     });
     let g = gui.clone();
@@ -2620,6 +2626,15 @@ fn completion_open_id(event: &Event, enabled: bool, seen: &mut BTreeSet<u64>) ->
     None
 }
 
+/// The file name a notification shows for a task.
+fn task_display_name(g: &Rc<Gui>, id: u64) -> String {
+    g.engine
+        .task(id)
+        .map(|t| t.filename.clone())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| format!("#{id}"))
+}
+
 fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
@@ -2634,6 +2649,8 @@ fn refresh(g: &Rc<Gui>) {
     }
 
     // surface engine log events (failures) as toasts
+    let mut finished: Vec<String> = Vec::new();
+    let mut failed: Vec<String> = Vec::new();
     for event in g.engine.drain_events(32) {
         if let Some(id) = completion_open_id(
             &event,
@@ -2643,10 +2660,25 @@ fn refresh(g: &Rc<Gui>) {
             open_task_file(g, id, false);
         }
         match event {
+            Event::TaskCompleted { id, .. } => {
+                finished.push(task_display_name(g, id));
+            }
             Event::TaskFailed { id, error } => {
                 toast(g, format!("task #{id}: {error}"), true);
+                // A failure that will be tried again by itself is not news yet.
+                if g.engine.auto_retry_in(id).is_none() {
+                    failed.push(task_display_name(g, id));
+                }
             }
             _ => {}
+        }
+    }
+    if g.engine.settings().notify_on_finish && (!finished.is_empty() || !failed.is_empty()) {
+        let vi = g.engine.settings().language == "vi";
+        if let Some(tray) = g.tray.borrow_mut().as_mut() {
+            for note in crate::notify::notes(&finished, &failed, vi) {
+                tray.notify(&note);
+            }
         }
     }
 
@@ -3283,6 +3315,10 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
         Command::Columns => ui.invoke_show_columns(),
         Command::Categories => ui.set_view(2),
         Command::About => ui.set_view(3),
+        Command::SpeedLimit => {
+            ui.set_settings_page(1);
+            ui.set_view(2);
+        }
         Command::Find => focus_filter(g),
         Command::PauseAll => all_act(g, true),
         Command::ResumeAll => all_act(g, false),
@@ -3292,7 +3328,7 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
             }
         }
         // Placeholders are refused by the guard above; nothing dispatches them.
-        Command::Batch | Command::Import | Command::Scheduler | Command::SpeedLimit => {}
+        Command::Batch | Command::Import | Command::Scheduler => {}
     }
 }
 
@@ -3851,6 +3887,8 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
         );
     }
     s.open_file_on_complete = ui.get_set_open_file_on_complete();
+    s.notify_on_finish = ui.get_set_notify_on_finish();
+    s.auto_retry = ui.get_set_auto_retry();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -3879,7 +3917,21 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
         }
         Err(e) => toast(g, e.to_string(), true),
     }
+    // The total speed limit lives in the engine's speed policies, not in
+    // Settings. A custom value the presets do not list is kept as it is.
+    let current = g.engine.speed_limit();
+    let wanted = match crate::speed_limit::choice(ui.get_set_speed_limit_index(), current) {
+        crate::speed_limit::Choice::Off => None,
+        crate::speed_limit::Choice::BytesPerSec(b) => Some(b),
+        crate::speed_limit::Choice::Keep => current,
+    };
+    if wanted != current {
+        if let Err(e) = g.engine.set_speed_limit(wanted) {
+            toast(g, e.to_string(), true);
+        }
+    }
     push_settings_to_ui(&ui, &s, g.update_layout.as_ref());
+    publish_speed_limit(&ui, &g.engine);
     refresh_browser_rows(g);
     ui.set_http3_available(g.engine.net().http3_available());
 }
@@ -4956,6 +5008,15 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         .to_string();
 }
 
+/// Fill the Speed limit dropdown from the engine's total cap.
+pub fn publish_speed_limit(ui: &AppWindow, engine: &Engine) {
+    let vi = ui.get_language_index() == 1;
+    let (labels, index) = crate::speed_limit::options(engine.speed_limit(), vi);
+    let model: Vec<SharedString> = labels.into_iter().map(SharedString::from).collect();
+    ui.set_set_speed_limit_options(ModelRc::new(VecModel::from(model)));
+    ui.set_set_speed_limit_index(index);
+}
+
 pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&InstallLayout>) {
     ui.set_theme_pref(match s.theme.as_str() {
         "light" => 1,
@@ -5000,6 +5061,8 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     // and the location warning follows the running executable's folder.
     ui.set_set_start_with_windows(crate::startup::is_enabled());
     ui.set_set_open_file_on_complete(s.open_file_on_complete);
+    ui.set_set_notify_on_finish(s.notify_on_finish);
+    ui.set_set_auto_retry(s.auto_retry);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
     // is (like the startup toggle mirrors the registry). Save re-mirrors
@@ -6866,7 +6929,7 @@ mod a1_render_tests {
             assert!(painted.add_url && painted.columns && painted.categories);
             assert!(painted.find && painted.about);
             assert!(!painted.batch && !painted.import);
-            assert!(!painted.scheduler && !painted.speed_limit);
+            assert!(!painted.scheduler && painted.speed_limit);
             let snaps = f.engine.snapshot();
             assert_eq!(
                 painted,
@@ -6881,13 +6944,16 @@ mod a1_render_tests {
             "batch",
             "import",
             "scheduler",
-            "speed-limit",
             "show-details",
         ] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
         assert_eq!(ui.get_view(), 0);
+        // Speed limit opens the total limit on Settings > Downloads.
+        ui.invoke_menu_command("speed-limit".into());
+        assert_eq!((ui.get_view(), ui.get_settings_page()), (2, 1));
+        ui.set_view(0);
         f.select(&f.ids[..2]);
         ui.invoke_menu_command("show-details".into());
         assert!(g.manual_detail.borrow().book.is_empty(), "two selected");

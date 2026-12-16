@@ -63,6 +63,7 @@ mod i18n;
 mod integration_boot;
 mod integration_dialog;
 mod kit_frame;
+mod notify;
 mod list_state;
 #[cfg(test)]
 mod mainwin_redesign_tests;
@@ -78,6 +79,7 @@ mod recycle;
 #[cfg(test)]
 mod section2_tests;
 mod selection;
+mod speed_limit;
 #[cfg(test)]
 mod sidebar_hover_tests;
 mod startup;

@@ -2987,6 +2987,7 @@ fn completed(
         id: cell.id,
         state: TaskState::Completed,
     });
+    ctx.state.auto_retry.lock().forget(cell.id);
     ctx.state.emit(Event::TaskCompleted {
         id: cell.id,
         path: util::display_path(&final_path),
@@ -3112,6 +3113,10 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
         ExitKind::Definitive(error) | ExitKind::Discarded(error) => Some(error.short()),
         ExitKind::Clean => None,
     };
+    let failure_class = match &kind {
+        ExitKind::Definitive(error) => Some(super::retry::FailureClass::of(error)),
+        ExitKind::Clean | ExitKind::Discarded(_) => None,
+    };
     let mut record = cell.record.write();
     // 1.
     if cell.generation.load(Ordering::Acquire) != ctx.generation {
@@ -3165,6 +3170,13 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
     };
     let final_state = record.state;
     drop(record);
+    // Armed before the failure is announced, so a listener that sees
+    // TaskFailed can already tell whether it will be tried again.
+    if final_state == TaskState::Failed {
+        if let Some(class) = failure_class {
+            ctx.state.arm_auto_retry(cell.id, class);
+        }
+    }
     announce_exit(ctx, cell, final_state, failed);
 }
 

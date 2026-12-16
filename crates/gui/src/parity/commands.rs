@@ -10,8 +10,9 @@
 //! a keyboard alias cannot reach an action its toolbar/tray alias shows as
 //! unavailable.
 //!
-//! "Later" entries (Batch, Import, Scheduler, Speed limit) are permanent
-//! placeholders in this unit: always disabled, no dispatch. Nothing here
+//! "Later" entries (Batch, Import, Scheduler) are permanent placeholders in
+//! this unit: always disabled, no dispatch. Speed limit opens the total limit
+//! on Settings > Downloads. Nothing here
 //! touches engine order, admission or routing.
 
 use std::collections::BTreeSet;
@@ -131,7 +132,7 @@ pub fn command_state(snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) -> Co
         batch: false,
         import: false,
         scheduler: false,
-        speed_limit: false,
+        speed_limit: true,
         columns: true,
         categories: true,
         find: true,
@@ -247,7 +248,6 @@ mod tests {
                 Command::Batch,
                 Command::Import,
                 Command::Scheduler,
-                Command::SpeedLimit,
             ] {
                 assert!(!state.enabled(command), "{command:?} must stay disabled");
             }
@@ -386,6 +386,7 @@ mod tests {
                     | Command::Categories
                     | Command::ShowDetails
                     | Command::Find
+                    | Command::SpeedLimit
                     | Command::About => true,
                     _ => false,
                 }

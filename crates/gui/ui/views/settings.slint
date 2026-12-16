@@ -412,6 +412,12 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> start-minimized;
     in-out property <bool> start-with-windows;
     in-out property <bool> open-file-on-complete;
+    in-out property <bool> notify-on-finish;
+    in-out property <bool> auto-retry;
+    // Total speed limit: "Off", the presets, and a stored custom value
+    // last when it is not a preset. Built in Rust (speed_limit.rs).
+    in property <[string]> speed-limit-options: ["Off"];
+    in-out property <int> speed-limit-index;
     in property <bool> startup-location-warn;
     in-out property <int> accent-index;
     in-out property <int> language-index;
@@ -523,6 +529,9 @@ export component SettingsView inherits Rectangle {
     changed start-minimized => { root.queue-save(); }
     changed start-with-windows => { root.queue-save(); }
     changed open-file-on-complete => { root.queue-save(); }
+    changed notify-on-finish => { root.queue-save(); }
+    changed auto-retry => { root.queue-save(); }
+    changed speed-limit-index => { root.queue-save(); }
     changed chrome-extension-id => { root.queue-save(); }
 
     // The accent bar is the color that follows the category. Icon
@@ -701,6 +710,12 @@ export component SettingsView inherits Rectangle {
                         GroupTitle { text: I18n.tr("When a download finishes"); }
                         SetCard {
                             SetRow {
+                                glyph: Glyphs.alert;
+                                title: I18n.tr("Show a Windows notification");
+                                note: I18n.tr("Also when a download fails for good.");
+                                Switch { checked <=> root.notify-on-finish; }
+                            }
+                            SetRow {
                                 glyph: Glyphs.open;
                                 title: I18n.tr("Open the file");
                                 note: I18n.tr("Opens it with its default app.");
@@ -715,7 +730,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 1: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("Downloads"); description: I18n.tr("Where files go, how many run at once and what happens when a file exists."); }
+                    PageHeader { title: I18n.tr("Downloads"); description: I18n.tr("Where files go, how many run at once and what happens on an error."); }
                     VerticalLayout {
                         spacing: 8px;
                         GroupTitle { text: I18n.tr("Save location"); }
@@ -780,8 +795,25 @@ export component SettingsView inherits Rectangle {
                                 glyph: Glyphs.connections;
                                 title: I18n.tr("Connections per download");
                                 note: I18n.tr("More connections are usually faster; some servers limit them.");
-                                last: true;
                                 SpinBox { width: 132px; height: 32px; value <=> root.segments; minimum: 1; maximum: 64; }
+                            }
+                            SetRow {
+                                glyph: Glyphs.speed;
+                                title: I18n.tr("Speed limit");
+                                note: I18n.tr("For all downloads together.");
+                                ComboBox {
+                                    width: 160px;
+                                    height: 30px;
+                                    model: root.speed-limit-options;
+                                    current-index <=> root.speed-limit-index;
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.retry;
+                                title: I18n.tr("Try again after an error");
+                                note: I18n.tr("Up to 3 times, 30 seconds apart, when the network fails.");
+                                last: true;
+                                Switch { checked <=> root.auto-retry; }
                             }
                         }
                     }

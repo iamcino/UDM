@@ -14,6 +14,7 @@
 
 pub mod admission;
 pub mod arming;
+pub mod auto_retry;
 pub mod budget;
 pub mod managed;
 pub mod proof;
@@ -327,6 +328,10 @@ pub(crate) enum Command {
     },
     SpeedReplace {
         policy: crate::store::managed::SpeedPolicyRecord,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    SpeedApp {
+        bytes_per_sec: Option<u64>,
         reply: std::sync::mpsc::Sender<Result<()>>,
     },
 }
@@ -705,6 +710,8 @@ pub(crate) struct SharedState {
     /// cannot write a record back after removal committed.
     persistence: Mutex<()>,
     pub(super) cleanup: Mutex<CleanupState>,
+    /// Automatic retries after a network failure (`Settings::auto_retry`).
+    pub(super) auto_retry: Mutex<auto_retry::AutoRetry>,
     managed: managed::Managed,
 }
 
@@ -717,6 +724,26 @@ impl std::fmt::Debug for SharedState {
 }
 
 impl SharedState {
+    /// A task was just published `Failed`: arm an automatic retry when the
+    /// failure is a network one and the setting is on.
+    pub(super) fn arm_auto_retry(&self, id: u64, class: retry::FailureClass) {
+        let enabled = self.settings.read().auto_retry;
+        let armed = self
+            .auto_retry
+            .lock()
+            .on_failure(id, class, enabled, util::now_mono());
+        if let Some(attempt) = armed {
+            self.log(
+                LogLevel::Info,
+                format!(
+                    "#{id} will try again in {}s ({attempt}/{})",
+                    auto_retry::AUTO_RETRY_DELAY.as_secs(),
+                    auto_retry::MAX_AUTO_RETRIES
+                ),
+            );
+        }
+    }
+
     fn open_partial(&self, id: u64, generation: u64, path: &Path, overwrite_unowned: bool) -> Result<(fs::File, u64)> {
         let key = partial_key(path);
         let mut owners = self.partial_owners.lock();
@@ -1581,6 +1608,7 @@ impl EngineBuilder {
             pending_removals: Mutex::new(HashMap::new()),
             persistence: Mutex::new(()),
             cleanup: Mutex::new(CleanupState::new()),
+            auto_retry: Mutex::new(auto_retry::AutoRetry::default()),
             worker_fault: Mutex::new(None),
             worker_faults_fired: AtomicU32::new(0),
             managed,
@@ -2042,6 +2070,29 @@ impl Engine {
         self.queue_call(|reply| Command::SpeedReplace { policy, reply })
     }
 
+    /// The total speed limit over every download, in bytes per second.
+    /// `None` means no limit.
+    pub fn speed_limit(&self) -> Option<u64> {
+        self.state.managed.app_speed()
+    }
+
+    /// Set or clear the total speed limit over every download. It is stored
+    /// with the other speed caps and applies to running downloads at once.
+    /// Zero is refused; pass `None` to turn the limit off.
+    pub fn set_speed_limit(&self, bytes_per_sec: Option<u64>) -> Result<()> {
+        self.queue_call(|reply| Command::SpeedApp {
+            bytes_per_sec,
+            reply,
+        })
+    }
+
+    /// Seconds until a pending automatic retry of `id` starts, if one is
+    /// armed (`Settings::auto_retry`).
+    pub fn auto_retry_in(&self, id: u64) -> Option<Duration> {
+        let at = self.state.auto_retry.lock().due_at(id)?;
+        Some(at.saturating_duration_since(util::now_mono()))
+    }
+
     fn queue_call<T>(
         &self,
         cmd: impl FnOnce(std::sync::mpsc::Sender<Result<T>>) -> Command,
@@ -2228,6 +2279,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
                 reap_removals(&state);
                 artifact_tick(&state, now);
                 if !idle {
+                    auto_retry_tick(&state, now);
                     admit_queued(&state);
                 }
                 // Flush progress once the configured interval has elapsed.
@@ -2276,6 +2328,36 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
     state.flush_all();
     state.emit(Event::Shutdown);
     tracing::info!("engine stopped");
+}
+
+/// Start the automatic retries that are due (`Settings::auto_retry`). A task
+/// that is no longer `Failed` when its retry comes due was handled by
+/// something else and is left alone.
+fn auto_retry_tick(state: &Arc<SharedState>, now: Instant) {
+    let due = {
+        let mut retry = state.auto_retry.lock();
+        if !state.settings.read().auto_retry {
+            retry.disarm_all();
+            return;
+        }
+        retry.take_due(now)
+    };
+    for (id, attempt) in due {
+        let failed = state
+            .cell(id)
+            .is_some_and(|cell| cell.state() == TaskState::Failed);
+        if !failed {
+            continue;
+        }
+        state.log(
+            LogLevel::Info,
+            format!(
+                "#{id} trying again by itself ({attempt}/{})",
+                auto_retry::MAX_AUTO_RETRIES
+            ),
+        );
+        resume_task(state, id, true);
+    }
 }
 
 fn artifact_tick(state: &Arc<SharedState>, now: Instant) {
@@ -2679,6 +2761,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             }
         }
         Command::Pause(id) => {
+            state.auto_retry.lock().forget(id);
             managed::user_veto(state, id);
             if let Some(cell) = state.cell(id) {
                 if cell.running.load(Ordering::Relaxed) {
@@ -2702,9 +2785,16 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 state.emit(Event::QueueChanged);
             }
         }
-        Command::Resume(id) => resume_task(state, id, false),
-        Command::Retry(id) => resume_task(state, id, true),
+        Command::Resume(id) => {
+            state.auto_retry.lock().forget(id);
+            resume_task(state, id, false);
+        }
+        Command::Retry(id) => {
+            state.auto_retry.lock().forget(id);
+            resume_task(state, id, true);
+        }
         Command::Cancel(id) => {
+            state.auto_retry.lock().forget(id);
             managed::user_veto(state, id);
             if let Some(cell) = state.cell(id) {
                 // Completed stays completed, and its files stay. Cancel of
@@ -2728,6 +2818,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             }
         }
         Command::Remove(id, delete_files) => {
+            state.auto_retry.lock().forget(id);
             let maybe_cell = state.cells.read().get(&id).cloned();
             if let Some(cell) = maybe_cell {
                 cell.stop_reason
@@ -2918,6 +3009,20 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                 state.managed.publish(&state.budget);
                 Ok(())
             })();
+            let _ = reply.send(result);
+        }
+        Command::SpeedApp {
+            bytes_per_sec,
+            reply,
+        } => {
+            let result = (|| {
+                state.managed.set_app_speed(&state.store, bytes_per_sec)?;
+                state.managed.publish(&state.budget);
+                Ok(())
+            })();
+            if result.is_ok() {
+                state.emit(Event::SettingsChanged);
+            }
             let _ = reply.send(result);
         }
     }
