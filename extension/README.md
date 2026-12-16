@@ -11,8 +11,9 @@ the extension itself in the `extension` folder (`extension\chrome`,
 `udm-extension-firefox-<version>.zip`, in that folder; each release also
 attaches the extension as standalone zips
 (`udm-extension-chrome-<version>.zip` and
-`udm-extension-firefox-<version>.zip`). There is no store listing yet, so
-the extension is still loaded manually, as described below: Chrome loads
+`udm-extension-firefox-<version>.zip`). Store rollout is tracked in [the
+0.7.0 store snapshot](../docs/store/COMPLIANCE.md#store-snapshot). For
+development the extension still loads manually, as described below: Chrome loads
 its folder (Load unpacked); Firefox loads the bundled zip file, because
 Firefox installs a file, not a folder. The extension passes the request context needed to reissue the download:
 URL, redirect chain, Referer, User-Agent, permitted request headers and
@@ -203,11 +204,21 @@ the Settings toggle does the same per browser.
 
 ## Privacy
 
-Chrome's manifest asks for `downloads`, `downloads.shelf`, `contextMenus`,
-`nativeMessaging` and `storage`. Firefox's manifest asks for `downloads`,
-`contextMenus`, `nativeMessaging` and `storage` (no shelf permission). It sends URL, GET method, filename/size hints and browser download ID locally;
-it does not read page content or forward cookies/authentication headers.
-Its own code makes no external HTTP requests. UDM's engine makes the actual
+Both manifests set `incognito` to `not_allowed` and request
+`host_permissions: ["<all_urls>"]`. Chrome's manifest asks for `downloads`,
+`downloads.shelf`, `contextMenus`, `nativeMessaging`, `storage`,
+`webRequest` and `tabs`. Firefox's manifest asks for `downloads`,
+`contextMenus`, `nativeMessaging`, `storage`, `webRequest`,
+`webRequestBlocking` and `tabs` (no shelf permission). A download offer sent
+to local UDM can carry URL, redirect chain, method, filtered request
+headers, user agent, referrer, request body when present, filename/size
+hints and browser/download/tab/frame/request IDs. Cookies and the
+Authorization header are included when context sending is on (the default);
+once the off setting arrives the extension omits both. Offers never include
+page titles, rendered page text or response bodies. Offers go only to UDM on
+this computer over a local WebSocket on 127.0.0.1 or Native Messaging. Its
+own code makes no external HTTP requests and has no telemetry or ads; it
+does not sell or share browsing data. UDM's engine makes the actual
 file requests after commitment.
 
 Capture settings/exclusions and pending or attention-worthy outcomes stay in
