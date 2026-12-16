@@ -12,6 +12,8 @@
   --hair: #00000017;
   --edge: #0000000d;
   --accent: #0a7aff;
+  /* Accent as TEXT (links, text buttons): #0a7aff is 3.6:1 on #f3f3f3, under UX-CONTRAST-01 4.5:1. */
+  --accent-text: #005fcc;
   --on-accent: #ffffff;
   --track: #00000038;
   --warn: #8d5000;
@@ -37,6 +39,7 @@
     --hair: #ffffff17;
     --edge: #ffffff0f;
     --accent: #4aa3ff;
+    --accent-text: #4aa3ff;
     --on-accent: #001a33;
     --track: #ffffff40;
     --warn: #ffcc66;
@@ -64,6 +67,7 @@
   --hair: #ffffff17;
   --edge: #ffffff0f;
   --accent: #4aa3ff;
+  --accent-text: #4aa3ff;
   --on-accent: #001a33;
   --track: #ffffff40;
   --warn: #ffcc66;
