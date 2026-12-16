@@ -7,3 +7,6 @@ mod tests {
     #[test]
     fn names() { assert!(valid_theme_name("cinder")); assert!(valid_theme_name("liquid-glass")); assert!(!valid_theme_name("x")); }
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Appearance { pub theme_name: &'static str, pub frosted: bool }
+impl Default for Appearance { fn default() -> Self { Self { theme_name: "cinder", frosted: false } } }
