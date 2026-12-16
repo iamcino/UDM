@@ -694,6 +694,8 @@ pub fn setup(
     let g = gui.clone();
     ui.on_settings_saved(move || save_settings(&g));
     let g = gui.clone();
+    ui.on_settings_auto_saved(move || save_settings_quiet(&g));
+    let g = gui.clone();
     ui.on_settings_reset(move || {
         // Defaults must not wipe the sidebar flags from a snapshot that
         // never contained them. The live engine settings are the source.
@@ -3757,6 +3759,16 @@ fn apply_sidebar_toggle(g: &Rc<Gui>, section: SidebarSection) {
 }
 
 fn save_settings(g: &Rc<Gui>) {
+    save_settings_with(g, false);
+}
+
+/// Settings save on change (redesign): same write as Save, without the
+/// "settings saved" toast on success. Errors still surface.
+fn save_settings_quiet(g: &Rc<Gui>) {
+    save_settings_with(g, true);
+}
+
+fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
     let mut s = g.engine.settings();
     // A preceding immediate preference command may still be queued. Read the
@@ -3808,7 +3820,11 @@ fn save_settings(g: &Rc<Gui>) {
         Ok(()) => {
             // G3 C2: the Run entry follows the saved toggle immediately.
             match crate::startup::sync(s.start_with_windows, s.start_minimized) {
-                Ok(()) => toast(g, "settings saved".into(), false),
+                Ok(()) => {
+                    if !quiet {
+                        toast(g, "settings saved".into(), false);
+                    }
+                }
                 Err(e) => toast(g, e, true),
             }
         }
@@ -7387,6 +7403,7 @@ mod a1_render_tests {
 
     fn scroll_settings_to_bottom(f: &Fixture) {
         f.ui.set_view(2);
+        f.ui.set_settings_page(4);
         f.window.set_size(slint::PhysicalSize::new(1040, 640));
         for _ in 0..20 {
             f.window.dispatch_event(WindowEvent::PointerScrolled {
@@ -7420,9 +7437,9 @@ mod a1_render_tests {
         let _ = f.render("fb3-settings-bottom", (1040, 640));
         assert_eq!(f.ui.get_set_guide_open(), 0);
 
-        // The Firefox link adds 28px plus 6px spacing below the guides.
-        // In the bottom-anchored render both Instruction buttons move up 34px.
-        f.click(495.0, 259.0);
+        // Browser page, scrolled to the bottom: Chromium's Instruction
+        // button sits beside its status pill, Gecko's below it.
+        f.click(728.0, 336.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             1,
@@ -7436,7 +7453,7 @@ mod a1_render_tests {
             "Esc must close the Chromium guide"
         );
 
-        f.click(495.0, 419.0);
+        f.click(705.0, 511.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             2,
@@ -7450,17 +7467,18 @@ mod a1_render_tests {
             "Esc must close the Gecko guide"
         );
 
-        // The PROJECT row pushes the BROWSER INTEGRATION header above the
-        // bottom-anchored viewport; scroll back up 120px to bring its
-        // Instruction button into view (measured 1:1, center lands at y=137).
-        f.window.dispatch_event(WindowEvent::PointerScrolled {
-            position: slint::LogicalPosition::new(500.0, 300.0),
-            delta_x: 0.0,
-            delta_y: 120.0,
-        });
+        // Scroll back to the top of the Browser page, where the notes
+        // Instruction button sits under the page description.
+        for _ in 0..5 {
+            f.window.dispatch_event(WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(700.0, 300.0),
+                delta_x: 0.0,
+                delta_y: 600.0,
+            });
+        }
         slint::platform::update_timers_and_animations();
         test_platform::settle_animations();
-        f.click(775.0, 137.0);
+        f.click(947.0, 164.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             3,
@@ -7514,7 +7532,7 @@ mod a1_render_tests {
 
         scroll_settings_to_bottom(&f);
         // Same bottom-anchored Chromium position as above.
-        f.click(495.0, 259.0);
+        f.click(728.0, 336.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);
@@ -7564,7 +7582,7 @@ mod a1_render_tests {
             "Chromium guide: the extension ships",
             "Gecko guide: the extension ships",
             "After a successful register the connection starts",
-            "Save applies changes to Window, Queue, Destination",
+            "Settings save on their own a moment after",
         ] {
             assert!(
                 !surface.contains(inline),
@@ -7578,7 +7596,7 @@ mod a1_render_tests {
             "root.guide-open == 1 ? I18n.tr(\"Chromium guide: the extension ships",
             "root.guide-open == 2 ? I18n.tr(\"Gecko guide: the extension ships",
             "I18n.tr(\"After a successful register the connection starts",
-            "I18n.tr(\"Save applies changes to Window, Queue, Destination",
+            "I18n.tr(\"Settings save on their own a moment after",
             "key-pressed(event) =>",
             "if (event.text == Key.Escape)",
             "if (event.text == Key.Tab || event.text == Key.Backtab)",
@@ -10084,7 +10102,7 @@ mod completion_open_tests {
         }));
 
         // Click the Dark mode Switch in AppearanceGroup (fails if control/wire is inert).
-        f.click(767.0, 141.0);
+        f.click(954.0, 201.0);
         assert_eq!(
             f.ui.get_theme_index(),
             0,
@@ -10105,7 +10123,7 @@ mod completion_open_tests {
         assert_ne!(px_before, px_dark, "Dark toggle must repaint SettingsView");
 
         // Click again to toggle back to Light manual mode.
-        f.click(767.0, 141.0);
+        f.click(954.0, 201.0);
         assert_eq!(
             f.ui.get_theme_index(),
             1,
@@ -10136,8 +10154,8 @@ mod completion_open_tests {
             r.render(&mut px_dummy, 1040);
         });
 
-        // Click Follow Windows CheckBox ON (fails if checkbox/wire is inert).
-        f.click(255.0, 294.0);
+        // Click Follow Windows switch ON (fails if checkbox/wire is inert).
+        f.click(972.0, 357.0);
         assert_eq!(
             f.ui.get_theme_pref(),
             2,
@@ -10145,9 +10163,9 @@ mod completion_open_tests {
         );
         wait_for_settings_theme(&f.g.engine, "auto");
 
-        // Click Follow Windows CheckBox OFF -> returns to manual (theme-pref == theme-index).
+        // Click Follow Windows switch OFF -> returns to manual (theme-pref == theme-index).
         let expected_index = f.ui.get_theme_index();
-        f.click(255.0, 294.0);
+        f.click(972.0, 357.0);
         assert_eq!(
             f.ui.get_theme_pref(),
             expected_index,
@@ -10176,7 +10194,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(767.0, 141.0);
+        f.click(954.0, 201.0);
         assert_eq!(f.ui.get_theme_index(), 0);
         assert_eq!(f.ui.get_theme_pref(), 0);
         wait_for_settings_theme(&f.g.engine, "dark");
@@ -10199,7 +10217,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(767.0, 141.0);
+        f.click(954.0, 201.0);
         assert_eq!(f.ui.get_theme_index(), 1);
         assert_eq!(f.ui.get_theme_pref(), 1);
         wait_for_settings_theme(&f.g.engine, "light");
@@ -10222,7 +10240,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(255.0, 294.0);
+        f.click(972.0, 357.0);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();
@@ -10254,7 +10272,7 @@ mod completion_open_tests {
             r.render(&mut px, 1040);
         });
 
-        f.click(255.0, 294.0);
+        f.click(972.0, 357.0);
         assert_eq!(f.ui.get_theme_pref(), 2);
         wait_for_settings_theme(&f.g.engine, "auto");
         let settings = f.g.engine.settings();

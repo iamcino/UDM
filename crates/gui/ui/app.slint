@@ -563,6 +563,9 @@ export component AppWindow inherits Window {
     callback add-urls-edited;
     callback settings-pick-dir;
     callback settings-saved;
+    callback settings-auto-saved;
+    // Settings page shown by the rail (0 General .. 6 Updates & data).
+    in-out property <int> settings-page: 0;
     callback settings-reset;
     callback set-category-new;
     callback set-category-edit(string);
@@ -1012,6 +1015,8 @@ export component AppWindow inherits Window {
                             log-index <=> root.set-log-index;
                             pick-dir => { root.settings-pick-dir(); }
                             saved => { root.settings-saved(); }
+                            auto-saved => { root.settings-auto-saved(); }
+                            page <=> root.settings-page;
                             reset => { root.settings-reset(); }
                             checks-enabled <=> root.set-checks-enabled;
                             update-available <=> root.update-available;

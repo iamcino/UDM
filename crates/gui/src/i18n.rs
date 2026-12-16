@@ -182,7 +182,7 @@ pub fn vi(key: &str) -> &str {
         "Current theme: Light (from Windows)" => "Theme hiện tại: Light (theo Windows)",
         "Current theme: Dark (manual)" => "Theme hiện tại: Dark (thủ công)",
         "Current theme: Light (manual)" => "Theme hiện tại: Light (thủ công)",
-        "Save applies changes to Window, Queue, Destination, Transport, Integrity, and Identity & Logging. Appearance, Updates, Clipboard, and Browser toggles apply immediately." => "Save áp dụng các thay đổi cho Window, Queue, Destination, Transport, Integrity và Identity & Logging. Appearance, Updates, Clipboard và Browser toggle áp dụng ngay.",
+        "Settings save on their own a moment after you change them; there is no Save button." => "Cài đặt tự lưu ngay sau khi bạn thay đổi, không cần nút Lưu.",
         "Auto - use Alt-Svc advertisements" => "Auto — dùng Alt-Svc advertisements",
         "Auto - HTTP/3 when offered" => "Tự động — HTTP/3 khi được hỗ trợ",
         "Prefer HTTP/3" => "Prefer HTTP/3",
