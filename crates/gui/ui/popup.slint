@@ -376,11 +376,14 @@ export component PopupWindow inherits Window {
             }
             VerticalLayout {
                 padding: 16px; spacing: 12px;
+                // Fixed 34px header so the row list keeps its full 82px
+                // (tray::popup_height counts this block as 34).
                 HorizontalLayout {
+                    height: 34px;
                     spacing: 10px;
-                    accent-bar := Rectangle { width: 4px; height: 35px; border-radius: 2px; background: Theme.accent; }
+                    accent-bar := Rectangle { width: 4px; height: 34px; border-radius: 2px; background: Theme.accent; }
                     title-block := VerticalLayout {
-                        horizontal-stretch: 1; spacing: 3px;
+                        horizontal-stretch: 1; spacing: 1px; alignment: LayoutAlignment.center;
                         Text { text: "UDM"; color: Theme.label; font-size: 15px; font-weight: 700; }
                         Text { text: root.total-text; color: Theme.label2; font-size: 11px; overflow: elide; }
                     }
@@ -406,15 +409,30 @@ export component PopupWindow inherits Window {
                     VerticalLayout {
                         width: parent.width;
                         spacing: 8px;
+                        // Flat rows like the main list: no card border; the
+                        // selected row is a soft fill with a short inset
+                        // accent bar, and a hairline parts the others.
                         for row[idx] in root.rows: Rectangle {
                             height: 82px;
-                            border-radius: 10px; border-width: 1px;
-                            border-color: idx == root.sel-index ? Theme.accent : Theme.separator;
-                            background: idx == root.sel-index ? UdmState.row-selected : (row-hit.has-hover ? Theme.group-alt : Theme.group);
-                            animate background { duration: 120ms; }
+                            if idx < root.rows.length - 1 && idx != root.sel-index && idx + 1 != root.sel-index: Rectangle {
+                                x: 12px; y: parent.height + 3px; width: max(0px, parent.width - 24px); height: 1px;
+                                background: Theme.separator;
+                            }
+                            Rectangle {
+                                border-radius: UdmState.radius-row;
+                                clip: true;
+                                background: idx == root.sel-index ? UdmState.row-selected
+                                    : row-hit.has-hover ? Theme.label.with-alpha(0.05) : transparent;
+                                animate background { duration: 120ms; }
+                                if idx == root.sel-index: Rectangle {
+                                    x: 3px; y: 14px; width: 3px; height: max(0px, parent.height - 28px);
+                                    border-radius: 1.5px;
+                                    background: UdmState.accent-ring;
+                                }
+                            }
                             row-hit := TouchArea { clicked => { root.selected-index = idx; } }
                             VerticalLayout {
-                                padding: 12px; spacing: 7px;
+                                padding: 12px; spacing: 7px; alignment: LayoutAlignment.center;
                                 HorizontalLayout {
                                     spacing: 8px;
                                     VerticalLayout {
@@ -422,7 +440,7 @@ export component PopupWindow inherits Window {
                                         Text { text: row.name; color: Theme.label; font-size: 12px; font-weight: 600; overflow: elide; }
                                         HorizontalLayout {
                                             spacing: 8px;
-                                            Rectangle { width: 118px; Text { text: row.speed-text; color: UdmState.speed; font-weight: 600; font-family: UdmState.numeric-family; font-size: 10px; } }
+                                            Rectangle { width: 118px; Text { text: row.speed-text; width: 100%; color: UdmState.speed; font-weight: 600; font-family: UdmState.numeric-family; font-size: 10px; horizontal-alignment: left; } }
                                             Rectangle { horizontal-stretch: 1; }
                                             Rectangle { width: 92px; Text { text: row.eta-text; width: 100%; color: Theme.label2; font-family: UdmState.numeric-family; font-size: 10px; horizontal-alignment: right; } }
                                         }
@@ -452,7 +470,7 @@ export component PopupWindow inherits Window {
                             }
                         }
                         if root.rows.length == 0: Rectangle {
-                            height: 82px; border-radius: 10px; background: Theme.group;
+                            height: 82px; border-radius: UdmState.radius-row; background: Theme.group;
                             Text { text: root.empty-text; color: Theme.label2; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                         }
                     }
