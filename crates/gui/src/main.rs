@@ -85,6 +85,7 @@ mod sidebar_hover_tests;
 mod startup;
 mod state;
 mod task_actions;
+mod toast;
 mod tray;
 #[cfg(test)]
 mod u2367_tests;

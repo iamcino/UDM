@@ -10,7 +10,9 @@
 use std::path::PathBuf;
 
 fn source(name: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(name);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join(name);
     std::fs::read_to_string(&path).unwrap_or_default()
 }
 

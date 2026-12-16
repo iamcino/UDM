@@ -6,8 +6,9 @@
 //! two notifications: one for the finished files, one for the failed ones.
 //! A batch of fifty files finishing together is one notification, not fifty.
 //!
-//! The text is built here and is platform-neutral; the tray shows it
-//! ([`crate::tray::Tray::notify`]), so a notification needs the tray icon.
+//! The text is built here and is platform-neutral. It is shown as a toast
+//! that stays in Action Center ([`crate::toast`]); the tray balloon
+//! ([`crate::tray::Tray::notify`]) is the fallback when the toast fails.
 
 /// One notification: a title line and a body.
 #[derive(Clone, Debug, PartialEq, Eq)]

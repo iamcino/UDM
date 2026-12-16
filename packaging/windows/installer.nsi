@@ -936,6 +936,9 @@ Section "Uninstall"
     Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
     Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
     RMDir "$SMPROGRAMS\${APPNAME}"
+    ; The toast AppUserModelID registration UDM writes for itself
+    ; (crates/gui/src/toast.rs). Per user, like the app writes it.
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\Cino.UDM"
 
     ; The uninstall entry lives in this install's scope hive. The
     ; HKLM delete from an unelevated run fails silently - the
