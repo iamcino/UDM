@@ -45,6 +45,8 @@ jobs:
         run: python3 tools/test-store-submit.py
       - name: Changelog tooling tests
         run: python3 tools/test-changelog-tool.py
+      - name: Chrome pairing tests
+        run: python3 tools/test-pair-chrome.py
       - name: Extension decoupling tests
         run: python3 tools/test-extension-decoupling.py
       - name: Installer close-running tests
