@@ -326,6 +326,8 @@ export component AppWindow inherits Window {
         }
         Theme.dark = root.theme-index == 0;
         Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
+        // UDM lists only Cinder so far (index 0 in both lists).
+        Theme.family = min(max(root.theme-family, 0), UdmState.theme-families.length - 1);
         Lang.english = root.language-index == 0;
         root.native-color-scheme = root.theme-pref == 2 ? ColorScheme.unknown
             : root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;

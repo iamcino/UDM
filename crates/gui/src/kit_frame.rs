@@ -1,5 +1,5 @@
 //! W4: every UDM window runs on the kit-defined window frame
-//! (cino-ui 0.6.0 from crates.io, O-2).
+//! (cino-ui 0.7.0 from crates.io, O-2).
 //!
 //! Caption windows (main + dialogs) bind through
 //! `cino_ui::windows::bind_frame`: WS_OVERLAPPEDWINDOW is retained, a
@@ -85,6 +85,7 @@ fn frame_value(
     maximized: bool,
     hover: i32,
     pressed: i32,
+    smooth: bool,
 ) -> crate::WindowFrame {
     crate::WindowFrame {
         native,
@@ -100,6 +101,10 @@ fn frame_value(
         button_height: 0.0,
         hover_hit: hover,
         pressed_hit: pressed,
+        // DWM rounds the corners (CornerMode::Auto picked Smooth): the kit
+        // shell draws a square body under DWM's arc, so no dark seam shows
+        // between DWM's curve and a painted one (cino-ui 0.7.0).
+        smooth,
     }
 }
 
@@ -115,7 +120,7 @@ pub fn bind<C>(
 where
     C: slint::ComponentHandle + 'static,
 {
-    apply(ui, frame_value(&spec, false, true, false, 0, 0));
+    apply(ui, frame_value(&spec, false, true, false, 0, 0, false));
     #[cfg(windows)]
     {
         let config = cino_ui::windows::FrameConfig {
@@ -142,6 +147,7 @@ where
                     state.maximized,
                     state.hover_hit,
                     state.pressed_hit,
+                    state.smooth,
                 ),
             );
         })

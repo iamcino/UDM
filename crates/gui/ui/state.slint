@@ -9,9 +9,10 @@ export global UdmState {
     in-out property <int> mode: 0;
     in-out property <int> accent-index: 0;
     // Theme family, an index into theme-families (saved by name as
-    // Settings.theme_name). Cinder is the kit's palette and the only one so
-    // far; once cino-ui ships Theme.family, apply-native-theme sets it from
-    // this index and the list comes from Theme.families.
+    // Settings.theme_name); apply-native-theme sets the kit Theme.family
+    // from it. Cinder is index 0 in both lists. The kit also has Liquid
+    // Glass (index 1, cino-ui 0.7.0); UDM lists it only once its own
+    // surfaces are checked under glass.
     in-out property <int> theme-family: 0;
     out property <[string]> theme-families: ["Cinder"];
     out property <[color]> accents: [#0969da, #16743e, #ae4c00, #b83268, #7141bb];

@@ -244,11 +244,18 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     }
 
     fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
-        let marker = format!("{name}: dark ? ");
-        let start = source
-            .find(&marker)
-            .unwrap_or_else(|| panic!("missing Theme.{name}"))
-            + marker.len();
+        // cino-ui 0.7.0 writes some tokens as `glass ? (...) : (dark ? X : Y)`;
+        // the last `dark ? ` in the declaration is the Cinder pair UDM uses.
+        let decl = format!("property <color> {name}:");
+        let begin = source
+            .find(&decl)
+            .unwrap_or_else(|| panic!("missing Theme.{name}"));
+        let end = begin + source[begin..].find(';').expect("declaration end");
+        let start = begin
+            + source[begin..end]
+                .rfind("dark ? ")
+                .unwrap_or_else(|| panic!("Theme.{name} has no dark/light pair"))
+            + "dark ? ".len();
         let rest = &source[start..];
         let (dark_part, light_part) = rest.split_once(':').unwrap();
         (first_colour(dark_part), first_colour(light_part))
