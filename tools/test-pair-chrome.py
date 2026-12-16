@@ -24,7 +24,7 @@ class PairChrome(unittest.TestCase):
     def test_invalid_never_registers(self):
         with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as run:
             root = Path(tmp) / "new"
-            for bad in ("", "*", "a" * 31, "q" * 32, "A" * 32, "a" * 32+"\n"):
+            for bad in ("", "*", "a" * 31, "q" * 32, "A" * 32, "a" * 32 + "\n"):
                 with self.assertRaises(ValueError):
                     pair_chrome.register(Path("host"), root, bad)
             run.assert_not_called()
@@ -39,10 +39,10 @@ class PairChrome(unittest.TestCase):
             folder = root / "integration"
             folder.mkdir()
             callers = folder / "callers.json"
-            callers.write_text(json.dumps({"schema_version": 2, "callers": ["chromium:"+ext]}))
+            callers.write_text(json.dumps({"schema_version": 2, "callers": ["chromium:" + ext]}))
             manifest = folder / "host-manifest-chromium.json"
             manifest.write_text(json.dumps({"path": str(host), "allowed_origins":
-                                            ["chrome-extension://"+ext+"/"]}))
+                                            ["chrome-extension://" + ext + "/"]}))
             for _ in range(2):
                 pair_chrome.register(host, root, ext)
             args, kwargs = run.call_args
