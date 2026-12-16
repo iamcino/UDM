@@ -1122,8 +1122,8 @@ mod tests {
         // constants mirror quickadd.slint preferred/min size.
         assert_eq!(QUICKADD_DEFAULT_LOGICAL_W, 560.0);
         assert_eq!(QUICKADD_DEFAULT_LOGICAL_H, 584.0);
-        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_W, 620.0);
-        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_H, 416.0);
+        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_W, 560.0);
+        assert_eq!(crate::detail_assoc::DETAIL_DEFAULT_LOGICAL_H, 528.0);
     }
 
     #[test]

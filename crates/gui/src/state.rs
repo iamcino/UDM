@@ -2900,7 +2900,7 @@ fn short_hash(h: &str) -> String {
 /// Build the bottom-panel detail for the focused task, from snapshot data
 /// only. No priority, referer, per-segment speed, or history is invented:
 /// the snapshot does not carry those fields.
-fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static str, String) {
+pub(crate) fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static str, String) {
     use usagi::store::records::{TransportKind, TransportSummary};
     if matches!(s.transport_summary, TransportSummary::Mixed(_)) {
         return ("Mixed", if vietnamese { "Hỗn hợp" } else { "Mixed" }.into());
@@ -3498,7 +3498,7 @@ fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
 }
 
 /// Category badge for the downloads table, derived from the file extension.
-fn glyph_for(name: &str) -> &'static str {
+pub(crate) fn glyph_for(name: &str) -> &'static str {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
         "iso" | "img" | "wim" | "esd" | "vhd" | "vhdx" => "ISO",

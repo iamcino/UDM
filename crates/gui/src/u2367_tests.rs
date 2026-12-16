@@ -62,8 +62,8 @@ caption_case!(
 caption_case!(
     detail_caption_renders_in_top_strip,
     crate::DetailWindow,
-    620,
-    416
+    560,
+    528
 );
 caption_case!(
     batch_caption_renders_in_top_strip,
@@ -99,13 +99,13 @@ fn detail_error_is_visible_at_the_default_size() {
         .into(),
     );
     ui.show().unwrap();
-    let pixels = render(&window, 620, 416);
+    let pixels = render(&window, 560, 528);
     let red_below_grid = pixels
         .iter()
         .enumerate()
         .filter(|(index, pixel)| {
-            let y = *index as u32 / 620;
-            y >= 135 && y < 360 && pixel.r > 170 && (pixel.r as i32) > (pixel.g as i32) + 40
+            let y = *index as u32 / 560;
+            y >= 135 && y < 440 && pixel.r > 170 && (pixel.r as i32) > (pixel.g as i32) + 40
         })
         .count();
     assert!(
@@ -119,10 +119,10 @@ fn detail_error_is_visible_at_the_default_size() {
 fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
     let detail = include_str!("../ui/detail.slint");
     let error = detail.find("if root.error-text !=").unwrap();
-    let url = detail.find("ComposedRow {").unwrap();
+    let url = detail.find("CardRow {").unwrap();
     assert!(
         error < url,
-        "detail error must sit directly under the status grid"
+        "detail error must sit directly under the stat tiles, above the info card"
     );
 
     let app = include_str!("../ui/app.slint");
@@ -452,14 +452,15 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     // DLG1 Unit 4 AC-DET-FIT + AC-ICON-SEMANTICS source contract.
     let detail = include_str!("../ui/detail.slint");
     for needle in [
-        "preferred-width: 620px",
-        "preferred-height: 416px",
-        "min-width: 620px",
-        "min-height: 416px",
-        "max-width: 620px",
-        "max-height: 416px",
-        "copy-icon: Glyphs.link",
-        "copy-icon: Glyphs.documents",
+        "preferred-width: 560px",
+        "preferred-height: 528px",
+        "min-width: 560px",
+        "min-height: 528px",
+        "max-width: 560px",
+        "max-height: 528px",
+        "icon: Glyphs.link;",
+        "icon: Glyphs.folder;",
+        "icon: Glyphs.copy;",
         "callback copy-url;",
         "callback copy-destination;",
     ] {
@@ -472,7 +473,7 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     assert_eq!(
         detail.matches("Rectangle { horizontal-stretch: 1; }").count(),
         1,
-        "single consolidated action row: one spacer parts transport from open/close"
+        "single footer row: one spacer parts Cancel download from the open and transport buttons"
     );
 }
 

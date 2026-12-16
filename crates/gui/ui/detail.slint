@@ -11,10 +11,10 @@ import { Glyphs } from "glyphs.slint";
 // action row. Long filename elides with a Tooltip disclosure
 // (UX-TEXT-02) - content never depends on resizing.
 
-import { Theme, Lang, Icons, IconData, WindowFrame } from "@cino-ui";
+import { Theme, Lang, Icon, Icons, IconData, WindowFrame } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, KeyValue, ProgressBar } from "widgets.slint";
+import { ActionButton, ChromeOverlay, ProgressBar } from "widgets.slint";
 
 // DLG1 Unit 4: Open UDM logo button, same pattern as the popup header
 // button (Unit 2) sized to the detail action row height.
@@ -58,46 +58,119 @@ component OpenUdmButton inherits Rectangle {
     Tooltip { text: @markdown("\{root.description}"); }
 }
 
-// DLG1 Unit 4 composed row: fitted shared-width label (section 2 narrowed) + elided value (min-width 240px,
-// full text in Tooltip) + icon-only copy button with its own Tooltip.
-component ComposedRow inherits HorizontalLayout {
+// Canvas card row: glyph, fixed-width label, elided value, optional copy
+// button with its own Tooltip. Rows sit in one card, split by hairlines.
+component CardRow inherits Rectangle {
+    in property <IconData> icon;
     in property <string> key;
     in property <string> value;
-    in property <IconData> copy-icon;
+    in property <bool> copyable: false;
     in property <string> copy-description;
+    in property <bool> last: false;
     callback copy;
-    spacing: 8px;
-    height: UdmState.control-height;
-    Text {
-        width: max(UdmState.detail-key-width, self.preferred-width);
-        height: 100%;
-        vertical-alignment: center;
-        text: root.key;
-        color: UdmState.text-faint;
-        font-size: 12px;
-        overflow: elide;
+    height: 44px;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: root.copyable ? 6px : 14px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            Icon { width: 18px; height: 18px; icon: root.icon; color: Theme.label2; }
+        }
+        Text {
+            width: 110px;
+            vertical-alignment: center;
+            text: root.key;
+            color: Theme.label2;
+            font-size: 12.5px;
+            overflow: elide;
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            vertical-alignment: center;
+            text: root.value;
+            color: Theme.label;
+            font-size: 12.5px;
+            overflow: elide;
+            Tooltip { text: @markdown("\{root.value}"); }
+        }
+        if root.copyable: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            ActionButton {
+                icon-only: true;
+                compact: true;
+                icon-size: 16px;
+                icon: Glyphs.copy;
+                label: root.copy-description;
+                description: root.copy-description;
+                clicked => { root.copy(); }
+                Tooltip { text: @markdown("\{root.copy-description}"); }
+            }
+        }
     }
-    Text {
-        horizontal-stretch: 1;
-        min-width: 240px;
-        height: 100%;
-        vertical-alignment: center;
-        text: root.value;
-        color: Theme.label;
-        font-size: 12px;
-        overflow: elide;
-        Tooltip { text: @markdown("\{root.value}"); }
+    if !root.last: Rectangle {
+        x: 14px; y: parent.height - 1px;
+        width: parent.width - 14px; height: 1px;
+        background: Theme.separator;
     }
-    ActionButton {
-        width: UdmState.compact-height;
-        icon-only: true;
-        compact: true;
-        icon-size: 18px;
-        icon: root.copy-icon;
-        label: root.copy-description;
-        description: root.copy-description;
-        clicked => { root.copy(); }
-        Tooltip { text: @markdown("\{root.copy-description}"); }
+}
+
+// Canvas stat tile: small glyph and caption, a bold value, one faint line.
+component StatTile inherits Rectangle {
+    in property <IconData> icon;
+    in property <string> caption;
+    in property <string> value;
+    in property <string> note;
+    in property <color> value-color: Theme.label;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    background: Theme.group;
+    border-radius: Theme.r-group;
+    VerticalLayout {
+        padding-left: 12px; padding-right: 12px;
+        padding-top: 10px; padding-bottom: 10px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                Icon { width: 14px; height: 14px; icon: root.icon; color: Theme.label2; }
+            }
+            Text { text: root.caption; color: Theme.label2; font-size: 12px; overflow: elide; vertical-alignment: center; }
+        }
+        Text {
+            text: root.value;
+            color: root.value-color;
+            font-size: 17px;
+            font-weight: 700;
+            overflow: elide;
+            Tooltip { text: @markdown("\{root.value}"); }
+        }
+        Text { text: root.note == "" ? " " : root.note; color: Theme.label2; font-size: 12px; overflow: elide; }
+    }
+}
+
+// Rounded status pill with a glyph, tinted by tone.
+component Badge inherits Rectangle {
+    in property <IconData> icon;
+    in property <string> text;
+    in property <color> ink;
+    height: 22px;
+    width: row.preferred-width;
+    border-radius: 11px;
+    background: root.ink.with-alpha(0.14);
+    row := HorizontalLayout {
+        padding-left: 8px; padding-right: 9px;
+        spacing: 5px;
+        VerticalLayout {
+            alignment: center;
+            Icon { width: 12px; height: 12px; icon: root.icon; color: root.ink; }
+        }
+        Text { text: root.text; color: root.ink; font-size: 12px; font-weight: 500; vertical-alignment: center; }
     }
 }
 
@@ -111,12 +184,14 @@ export component DetailWindow inherits Window {
     // Fixed size (owner report 2026-12-15): min = max = preferred, so
     // the winit window is not resizable; the native frame drops
     // maximize/resize (kit_frame::fixed_dialog + win32 style strip).
-    preferred-width: 620px;
-    preferred-height: 416px;
-    min-width: 620px;
-    min-height: 416px;
-    max-width: 620px;
-    max-height: 416px;
+    // Canvas width (560). Height trimmed from the canvas 560 to what the
+    // content needs plus room for a two-line error (redesign 2026-12-16).
+    preferred-width: 560px;
+    preferred-height: 528px;
+    min-width: 560px;
+    min-height: 528px;
+    max-width: 560px;
+    max-height: 528px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -141,6 +216,16 @@ export component DetailWindow inherits Window {
     in property <string> category-text;
     in property <string> notice-text;
     in property <string> error-text;
+    // Canvas fields: category glyph id, badge tone (0 neutral, 1 moving,
+    // 2 finished, 3 failed, 4 waiting), range support, live connections,
+    // protocol, start time and average speed. All come from the snapshot.
+    in property <string> kind-id: "other";
+    in property <int> tone: 0;
+    in property <bool> resumable: false;
+    in property <string> connections-text;
+    in property <string> transport-text;
+    in property <string> started-text;
+    in property <string> average-text;
     in property <bool> waiting: false;
     in property <bool> failed: false;
     in property <bool> done: false;
@@ -176,17 +261,33 @@ export component DetailWindow inherits Window {
         fs.focus();
     }
 
+    pure function kind-icon(id: string) -> IconData {
+        if (id == "documents") { return Glyphs.documents; }
+        if (id == "music") { return Glyphs.music; }
+        if (id == "videos") { return Glyphs.videos; }
+        if (id == "images") { return Glyphs.images; }
+        if (id == "archives") { return Glyphs.archives; }
+        if (id == "programs") { return Glyphs.programs; }
+        if (id == "disk-images") { return Glyphs.disk-images; }
+        return Glyphs.other;
+    }
+    property <color> tone-ink: root.tone == 1 ? UdmState.accent-hi
+        : root.tone == 2 ? UdmState.ok
+        : root.tone == 3 ? UdmState.err
+        : root.tone == 4 ? UdmState.warn
+        : Theme.label2;
+    property <IconData> tone-icon: root.tone == 1 ? Glyphs.active
+        : root.tone == 2 ? Glyphs.finished
+        : root.tone == 3 ? Glyphs.failed
+        : root.tone == 4 ? Glyphs.paused
+        : Glyphs.info;
+
     Rectangle {
         width: 100%;
         y: 32px;
         height: root.height - 32px;
         background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
 
-        Rectangle {
-            x: 12px; y: 12px; width: parent.width - 24px; height: parent.height - 24px;
-            background: Theme.group; border-radius: Theme.r-group;
-            border-width: 1px; border-color: Theme.separator;
-        }
         fs := FocusScope {
             width: 100%;
             height: 100%;
@@ -199,104 +300,194 @@ export component DetailWindow inherits Window {
             }
 
             VerticalLayout {
-                padding: 24px;
-                spacing: 8px;
                 width: 100%;
                 height: 100%;
 
-                Text {
-                    text: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
-                    color: Theme.label;
-                    font-size: 15px;
-                    font-weight: 600;
-                    overflow: elide;
-                    // UX-TEXT-02: full filename disclosure without resizing.
-                    Tooltip { text: @markdown("\{root.filename-text}"); }
-                }
-
-                // The bar sits under the name, where the eye lands first.
-                if root.percent-value >= 0: ProgressBar {
-                    fraction: root.percent-value;
-                    failed: root.failed;
-                    done: root.done;
-                    bar-height: 6px;
-                }
-
-                if root.waiting: Text {
-                    text: root.status-text;
-                    color: UdmState.warn;
-                    font-size: 12px;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                }
-
                 VerticalLayout {
                     vertical-stretch: 1;
-                    alignment: start;
-                    spacing: 6px;
+                    padding-left: 20px; padding-right: 20px;
+                    padding-top: 4px; padding-bottom: 14px;
+                    spacing: 12px;
 
+                    // Header: file-type tile, name, state badges.
                     HorizontalLayout {
-                        spacing: 16px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 2px;
-                            KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
-                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Received"); value: root.downloaded-text; }
-                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.speed; }
-                            KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Resumable"); value: root.resume-text; }
+                        vertical-stretch: 0;
+                        spacing: 12px;
+                        Rectangle {
+                            width: 48px; height: 48px;
+                            border-radius: 12px;
+                            background: Theme.dark ? #ffffff0d : #0000000a;
+                            Icon { width: 30px; height: 30px; icon: root.kind-icon(root.kind-id); color: Theme.label2; }
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            spacing: 2px;
-                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("File size"); value: root.size-text; }
-                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Percent"); value: root.percent-text; value-color: root.done ? UdmState.ok : UdmState.accent-hi; }
-                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Remaining"); value: root.eta-text; value-color: UdmState.accent-hi; }
-                            KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Category"); value: root.category-text; }
+                            alignment: center;
+                            spacing: 4px;
+                            Text {
+                                text: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
+                                color: Theme.label;
+                                font-size: 16px;
+                                font-weight: 700;
+                                overflow: elide;
+                                // UX-TEXT-02: full filename disclosure without resizing.
+                                Tooltip { text: @markdown("\{root.filename-text}"); }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                Badge { icon: root.tone-icon; text: root.status-text; ink: root.tone-ink; }
+                                if root.resumable: Badge {
+                                    icon: Glyphs.verified;
+                                    text: I18n.tr("Can resume");
+                                    ink: UdmState.ok;
+                                    Tooltip { text: @markdown("\{root.resume-help}"); }
+                                }
+                            }
                         }
                     }
-                    if root.notice-text != "": Text {
-                        text: root.notice-text;
-                        color: UdmState.err;
-                        font-size: 12px;
-                        wrap: word-wrap;
+
+                    // Percent on the left, time left on the right, then the bar.
+                    VerticalLayout {
+                        spacing: 6px;
+                        vertical-stretch: 0;
+                        HorizontalLayout {
+                            height: 18px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.percent-text;
+                                color: root.done ? UdmState.ok : Theme.label2;
+                                font-size: 12.5px;
+                                font-weight: 700;
+                            }
+                            Text {
+                                text: root.eta-text == "" || root.eta-text == "\u{2014}" ? "" : I18n.tr("Remaining") + " " + root.eta-text;
+                                color: Theme.label2;
+                                font-size: 12.5px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                        ProgressBar {
+                            fraction: root.percent-value;
+                            failed: root.failed;
+                            done: root.done;
+                            bar-height: 6px;
+                        }
                     }
-                    if root.error-text != "": Text {
-                        text: root.error-text;
-                        color: UdmState.err;
-                        font-size: 12px;
-                        font-weight: 600;
-                        wrap: word-wrap;
+
+                    // Three stat tiles.
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 10px;
+                        StatTile {
+                            icon: Glyphs.all-downloads;
+                            caption: I18n.tr("Received");
+                            value: root.downloaded-text;
+                            note: root.size-text == "" || root.size-text == "\u{2014}" ? "" : I18n.tr("of") + " " + root.size-text;
+                        }
+                        StatTile {
+                            icon: Glyphs.speed;
+                            caption: I18n.tr("Speed");
+                            value: root.speed-text;
+                            value-color: UdmState.speed;
+                            note: root.average-text == "" ? "" : I18n.tr("average") + " " + root.average-text;
+                        }
+                        StatTile {
+                            icon: Glyphs.connections;
+                            caption: I18n.tr("Connections");
+                            value: root.connections-text;
+                            note: root.transport-text;
+                        }
                     }
-                    ComposedRow {
-                        key: I18n.tr("URL");
-                        value: root.url-text;
-                        copy-icon: Glyphs.link;
-                        copy-description: I18n.tr("Copy URL");
-                        copy => { root.copy-url(); }
+
+                    if root.waiting || root.notice-text != "" || root.error-text != "": VerticalLayout {
+                        spacing: 4px;
+                        if root.waiting: Text {
+                            text: root.status-text;
+                            color: UdmState.warn;
+                            font-size: 12px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        if root.notice-text != "": Text {
+                            text: root.notice-text;
+                            color: UdmState.err;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        if root.error-text != "": Text {
+                            text: root.error-text;
+                            color: UdmState.err;
+                            font-size: 12px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
                     }
-                    ComposedRow {
-                        key: I18n.tr("Save to");
-                        value: root.destination-text;
-                        copy-icon: Glyphs.documents;
-                        copy-description: I18n.tr("Copy Destination");
-                        copy => { root.copy-destination(); }
+
+                    // One card: category, link, folder, start time.
+                    Rectangle {
+                        vertical-stretch: 0;
+                        background: Theme.group;
+                        border-radius: Theme.r-group;
+                        clip: true;
+                        VerticalLayout {
+                            CardRow { icon: root.kind-icon(root.kind-id); key: I18n.tr("Category"); value: root.category-text; }
+                            CardRow {
+                                icon: Glyphs.link;
+                                key: I18n.tr("URL");
+                                value: root.url-text;
+                                copyable: true;
+                                copy-description: I18n.tr("Copy URL");
+                                copy => { root.copy-url(); }
+                            }
+                            CardRow {
+                                icon: Glyphs.folder;
+                                key: I18n.tr("Save to");
+                                value: root.destination-text;
+                                copyable: true;
+                                copy-description: I18n.tr("Copy Destination");
+                                copy => { root.copy-destination(); }
+                            }
+                            CardRow { icon: Glyphs.schedule; key: I18n.tr("Started"); value: root.started-text; last: true; }
+                        }
                     }
-                    Text {
-                        text: root.resume-help;
-                        color: UdmState.text-faint;
-                        font-size: 11px;
-                        wrap: word-wrap;
-                    }
+                    Rectangle { vertical-stretch: 1; }
                 }
 
-                // DLG1 Unit 4: single consolidated action row. One transport
-                // toggle (Pause while bytes move, else Resume or Retry) and
-                // Cancel on the left; Open, Open UDM and Close on the right.
+                // Footer: Cancel download in red on the left; Open folder,
+                // Open UDM and the one Pause/Resume/Retry toggle on the right.
                 Rectangle { height: 1px; background: Theme.separator; }
                 HorizontalLayout {
+                    padding-left: 20px; padding-right: 20px;
+                    padding-top: 14px; padding-bottom: 18px;
                     spacing: 8px;
                     ActionButton {
                         horizontal-stretch: 0;
+                        label: I18n.tr("Cancel download");
+                        icon: Glyphs.stop;
+                        tint: UdmState.err;
+                        is-enabled: root.can-cancel;
+                        clicked => { root.cancel(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    OpenUdmButton {
+                        description: I18n.tr("Open UDM");
+                        is-enabled: root.can-open-udm;
+                        clicked => { root.open-udm(); }
+                    }
+                    ActionButton {
+                        horizontal-stretch: 0;
+                        secondary: !(root.done && root.can-open-file);
+                        label: root.done ? I18n.tr("Open File") : I18n.tr("Open Folder");
+                        icon: root.done ? Glyphs.open : Glyphs.folder;
+                        is-enabled: root.done ? root.can-open-file : root.can-open-folder;
+                        primary: root.done && root.can-open-file;
+                        clicked => {
+                            if (root.done) { root.open-file(); } else { root.open-folder(); }
+                        }
+                    }
+                    ActionButton {
+                        horizontal-stretch: 0;
+                        shown: !root.done;
                         label: root.can-pause ? I18n.tr("Pause") : root.can-retry ? I18n.tr("Retry") : I18n.tr("Resume");
                         icon: root.can-pause ? Glyphs.pause : root.can-retry ? Glyphs.retry : Glyphs.play;
                         is-enabled: root.can-pause || root.can-resume || root.can-retry;
@@ -305,42 +496,13 @@ export component DetailWindow inherits Window {
                             if (root.can-pause) { root.pause(); } else { root.resume-or-retry(); }
                         }
                     }
-                    ActionButton {
-                        horizontal-stretch: 0;
-                        label: I18n.tr("Cancel");
-                        icon: Glyphs.stop;
-                        is-enabled: root.can-cancel;
-                        clicked => { root.cancel(); }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    ActionButton {
-                        horizontal-stretch: 0;
-                        label: root.done ? I18n.tr("Open File") : I18n.tr("Open Folder");
-                        icon: root.done ? Glyphs.other : Glyphs.folder;
-                        is-enabled: root.done ? root.can-open-file : root.can-open-folder;
-                        primary: root.done && root.can-open-file;
-                        clicked => {
-                            if (root.done) { root.open-file(); } else { root.open-folder(); }
-                        }
-                    }
-                    OpenUdmButton {
-                        description: I18n.tr("Open UDM");
-                        is-enabled: root.can-open-udm;
-                        clicked => { root.open-udm(); }
-                    }
-                    ActionButton {
-                        horizontal-stretch: 0;
-                        label: I18n.tr("Close");
-                        icon: Glyphs.close;
-                        clicked => { root.close-window(); }
-                    }
                 }
             }
         }
     }
     ChromeOverlay {
         frame: root.frame;
-        title: root.title;
+        title: I18n.tr("Download details");
         show-maximize: false;
         maximized: root.window-maximized;
         close => { root.close-window(); }

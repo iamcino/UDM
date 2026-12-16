@@ -219,13 +219,13 @@ fn download_detail_dialog_is_fixed_size_no_maximize() {
 
     // UX-TEXT-02: the elided body filename discloses its full value.
     let title_at = detail
-        .find("font-size: 15px;")
+        .find("font-size: 16px;")
         .expect("detail filename text");
     let text_at = detail[..title_at]
         .rfind("Text {")
         .expect("filename Text open");
     let text_end = detail[title_at..]
-        .find("\n                }")
+        .find("\n                            }")
         .map(|n| title_at + n)
         .expect("filename Text close");
     let filename_block = &detail[text_at..text_end];

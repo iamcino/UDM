@@ -169,6 +169,13 @@ fn build_detail(language: i32, theme: i32) -> DetailWindow {
     ui.set_can_cancel(true);
     ui.set_can_open_folder(true);
     ui.set_can_open_udm(true);
+    ui.set_kind_id("documents".into());
+    ui.set_tone(1);
+    ui.set_resumable(true);
+    ui.set_connections_text("8".into());
+    ui.set_transport_text("HTTP/3 (QUIC)".into());
+    ui.set_started_text("2026-12-16 12:24".into());
+    ui.set_average_text("1.0 MB/s".into());
     ui.show().unwrap();
     ui
 }
@@ -308,28 +315,20 @@ fn detail_footer_spreads_full_content_width() {
     install();
     let ui = build_detail(0, 1);
     let window = crate::state::test_platform::latest_window();
-    let (width, height) = (620u32, 416u32);
-    // Close is the sixth Detail tab stop (two composed-row copy
-    // buttons, then the four ActionButtons in the consolidated row:
-    // Pause/Resume, Cancel, Open, Close).
+    let (width, height) = (560u32, 528u32);
+    // Pause is the fifth Detail tab stop: two card-row copy buttons,
+    // then Cancel download, Open Folder and the Pause/Resume toggle.
     let _initial_layout = render_frame(&window, width, height);
     click(ui.window(), slint::LogicalPosition::new(6.0, 200.0));
-    for _ in 0..6 {
+    for _ in 0..5 {
         key(ui.window(), Key::Tab.into());
     }
     let pixels = render_frame(&window, width, height);
-    let detail_source = include_str!("../ui/detail.slint");
-    let padding = detail_source
-        .split("padding:")
-        .nth(1)
-        .and_then(|tail| tail.split("px").next())
-        .and_then(|n| n.trim().parse::<u32>().ok())
-        .expect("detail content padding is declared in detail.slint");
-    let content_left = padding;
-    let content_right = padding;
-    let band_top = height - padding - 32;
-    let band_bottom = height - padding;
-    let bg = pixel(&pixels, width, 15, height - 16);
+    // Footer: 20px side padding, 18px bottom padding, 32px buttons.
+    let (content_left, content_right) = (20u32, 20u32);
+    let band_top = height - 18 - 32;
+    let band_bottom = height - 18;
+    let bg = pixel(&pixels, width, 6, height - 6);
     let mut left = None;
     let mut right = None;
     for x in 0..width {
@@ -343,8 +342,10 @@ fn detail_footer_spreads_full_content_width() {
         }
     }
     let (left, right) = (left.expect("detail footer renders"), right.expect("detail footer renders"));
+    // Cancel download is a text button: its first ink is the glyph after
+    // the button's own 11px inset.
     assert!(
-        left <= content_left + 6,
+        left <= content_left + 12,
         "spread footer must reach content left: left={left}, content_left={content_left}"
     );
     assert!(
@@ -356,29 +357,19 @@ fn detail_footer_spreads_full_content_width() {
 
 #[test]
 fn detail_labels_fitted_and_never_clip() {
-    let widgets = include_str!("../ui/widgets.slint");
-    assert!(
-        widgets.contains("width: max(root.key-width, self.preferred-width);"),
-        "KeyValue label width must grow to its preferred width"
-    );
+    // Canvas card rows: one fixed 110px label column shared by every row,
+    // so values line up; the value elides and keeps a full-text Tooltip.
     let detail = include_str!("../ui/detail.slint");
-    assert_eq!(
-        detail.matches("KeyValue {").count(),
-        detail.matches("key-width: UdmState.detail-key-width").count(),
-        "every Detail KeyValue must opt into the fitted shared key width"
-    );
+    let start = detail.find("component CardRow").expect("CardRow");
+    let end = detail[start..].find("component StatTile").map(|n| start + n).expect("CardRow end");
+    let row = &detail[start..end];
+    assert!(row.contains("width: 110px;"), "CardRow label column must be 110px");
+    assert!(row.contains("overflow: elide;"), "CardRow value must elide");
     assert!(
-        detail.contains("width: max(UdmState.detail-key-width, self.preferred-width);"),
-        "ComposedRow labels must use the same no-clip max() form"
+        row.contains("Tooltip { text: @markdown(\"\\{root.value}\"); }"),
+        "CardRow value must disclose the full text"
     );
-    let state = include_str!("../ui/state.slint");
-    let marker = "detail-key-width:";
-    let tail = state.split(marker).nth(1).expect("detail-key-width token");
-    let value = tail
-        .split("px").next()
-        .and_then(|n| n.trim().parse::<u32>().ok())
-        .expect("detail-key-width numeric value");
-    assert!(value < 150, "detail key width {value}px must narrow the 150px default");
+    assert_eq!(detail.matches("CardRow {").count(), 4, "four info rows");
 }
 
 #[test]
@@ -394,11 +385,12 @@ fn compact_enlarged_copy_icons() {
         assert!(chunk.contains("icon-size: 18px;"), "{icon} button is not enlarged");
     }
     let detail = include_str!("../ui/detail.slint");
-    let copy_icon = detail.find("icon: root.copy-icon;").expect("ComposedRow copy icon");
-    let button_at = detail[..copy_icon].rfind("ActionButton {").expect("ComposedRow copy button");
+    // Canvas card rows: compact copy button with a 16px glyph.
+    let copy_icon = detail.find("icon: Glyphs.copy;").expect("CardRow copy icon");
+    let button_at = detail[..copy_icon].rfind("ActionButton {").expect("CardRow copy button");
     let chunk = &detail[button_at..copy_icon];
-    assert!(chunk.contains("compact: true;"), "ComposedRow copy button is not compact");
-    assert!(chunk.contains("icon-size: 18px;"), "ComposedRow copy button is not enlarged");
+    assert!(chunk.contains("compact: true;"), "CardRow copy button is not compact");
+    assert!(chunk.contains("icon-size: 16px;"), "CardRow copy button glyph is not 16px");
     let widgets = include_str!("../ui/widgets.slint");
     assert!(
         widgets.contains("width: root.icon-size; height: root.icon-size;"),
@@ -417,7 +409,7 @@ fn open_udm_button_shows_text() {
 fn assert_open_udm_button_text(detail: &str) {
     let detail = detail.replace("\r\n", "\n");
     let start = detail.find("component OpenUdmButton").expect("OpenUdmButton");
-    let end = detail[start..].find("\n}\n\n// DLG1 Unit 4 composed row").map(|n| start + n).expect("OpenUdmButton end");
+    let end = detail[start..].find("\n}\n\n// Canvas card row").map(|n| start + n).expect("OpenUdmButton end");
     let component = &detail[start..end];
     assert!(
         component.contains("Text {") && component.contains("text: root.description;"),
@@ -529,8 +521,8 @@ fn section2_render_dump() {
 
             let ui = build_detail(language, theme);
             let window = crate::state::test_platform::latest_window();
-            let pixels = render_frame(&window, 620, 416);
-            save(&dir, &format!("detail-{lang}-{th}.png"), &pixels, 620, 416);
+            let pixels = render_frame(&window, 560, 528);
+            save(&dir, &format!("detail-{lang}-{th}.png"), &pixels, 560, 528);
             ui.hide().unwrap();
         }
     }
@@ -592,62 +584,54 @@ fn handoff_geometry_labels() {
     install();
     for language in [0, 1] {
         for theme in [0, 1] {
-            for (width, height) in [(620, 416)] {
-                let ui = build_detail(language, theme);
-                let window = crate::state::test_platform::latest_window();
-                // Subtract otherwise identical frames to locate the first
-                // ink of each value independently of its font and color.
-                let values = |s: &str| {
-                    ui.set_status_text(s.into());
-                    ui.set_downloaded_text(s.into());
-                    ui.set_speed_text(s.into());
-                    ui.set_resume_text(s.into());
-                    ui.set_size_text(s.into());
-                    ui.set_percent_text(s.into());
-                    ui.set_eta_text(s.into());
-                    ui.set_category_text(s.into());
-                    ui.set_url_text(s.into());
-                    ui.set_destination_text(s.into());
-                    render_frame(&window, width, height)
-                };
-                let blank = values("");
-                let marked = values("MMM");
-                ui.hide().unwrap();
-                let mut spans = Vec::new();
-                for (left, right) in [(20, width / 2), (width / 2, width - 20)] {
-                    let mut rows = Vec::new();
-                    for y in 60..height - 48 {
-                        if let Some(x) = (left..right).find(|&x| {
-                            channel_delta(pixel(&blank, width, x, y), pixel(&marked, width, x, y))
-                                > 24
-                        }) {
-                            rows.push((x, y));
-                        }
-                    }
-                    for band in rows.chunk_by(|a, b| b.1 <= a.1 + 2) {
-                        let start = band.iter().map(|p| p.0).min().unwrap();
-                        let ink: Vec<_> = (left..start)
-                            .filter(|&x| {
-                                band.iter().any(|&(_, y)| {
-                                    channel_delta(
-                                        pixel(&blank, width, x, y),
-                                        pixel(&blank, width, start, y),
-                                    ) > 24
-                                })
-                            })
-                            .collect();
-                        assert!(!ink.is_empty(), "missing label before {start} at {band:?}");
-                        assert!(
-                            start - ink.last().unwrap() >= 6,
-                            "label crowds value at {start}"
-                        );
-                        spans.push(start - ink[0]);
-                    }
+            let (width, height) = (560u32, 528u32);
+            let ui = build_detail(language, theme);
+            let window = crate::state::test_platform::latest_window();
+            // Subtract otherwise identical frames to locate the first ink
+            // of each card-row value independently of its font and color.
+            let values = |s: &str| {
+                ui.set_category_text(s.into());
+                ui.set_url_text(s.into());
+                ui.set_destination_text(s.into());
+                ui.set_started_text(s.into());
+                render_frame(&window, width, height)
+            };
+            let blank = values("");
+            let marked = values("MMM");
+            ui.hide().unwrap();
+            let (left, right) = (20u32, width - 20);
+            let mut rows = Vec::new();
+            for y in 60..height - 64 {
+                if let Some(x) = (left..right).find(|&x| {
+                    channel_delta(pixel(&blank, width, x, y), pixel(&marked, width, x, y)) > 24
+                }) {
+                    rows.push((x, y));
                 }
-                eprintln!("Detail {width} language={language} theme={theme} spans={spans:?}");
-                assert_eq!(spans.len(), 10);
-                assert!(spans.iter().all(|&span| span <= 84));
             }
+            let mut spans = Vec::new();
+            let mut starts = Vec::new();
+            for band in rows.chunk_by(|a, b| b.1 <= a.1 + 2) {
+                let start = band.iter().map(|p| p.0).min().unwrap();
+                let ink: Vec<_> = (left..start)
+                    .filter(|&x| {
+                        band.iter().any(|&(_, y)| {
+                            channel_delta(pixel(&blank, width, x, y), pixel(&blank, width, start, y))
+                                > 24
+                        })
+                    })
+                    .collect();
+                assert!(!ink.is_empty(), "missing label before {start} at {band:?}");
+                assert!(start - ink.last().unwrap() >= 6, "label crowds value at {start}");
+                spans.push(start - ink[0]);
+                starts.push(start);
+            }
+            eprintln!("Detail language={language} theme={theme} spans={spans:?} starts={starts:?}");
+            assert_eq!(spans.len(), 4, "four card rows");
+            assert!(
+                starts.windows(2).all(|w| w[0].abs_diff(w[1]) <= 1),
+                "card-row values share one column: {starts:?}"
+            );
+            assert!(spans.iter().all(|&span| span <= 160));
         }
     }
 }

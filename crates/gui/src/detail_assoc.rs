@@ -25,8 +25,8 @@ pub const ACTION_UNAVAILABLE: &str = "This action is no longer available.";
 /// detail window does not resize; min = max = default in detail.slint).
 /// The MIN constants survive only as the placement floor on tiny
 /// monitors in [`window_placement`], never as a resize range.
-pub const DETAIL_DEFAULT_LOGICAL_W: f64 = 620.0;
-pub const DETAIL_DEFAULT_LOGICAL_H: f64 = 416.0;
+pub const DETAIL_DEFAULT_LOGICAL_W: f64 = 560.0;
+pub const DETAIL_DEFAULT_LOGICAL_H: f64 = 528.0;
 pub const DETAIL_MIN_LOGICAL_W: f64 = 520.0;
 pub const DETAIL_MIN_LOGICAL_H: f64 = 406.0;
 /// Each window after the first is shifted by this many logical pixels
@@ -352,6 +352,36 @@ pub struct DetailModel {
     /// "Retry" only while the shared predicate says this task is Failed.
     /// Every other state keeps the Resume label, enabled or not.
     pub resume_label: &'static str,
+    /// Category glyph id for the icon tile ("videos", "music", ...), read
+    /// from the file extension the same way the list rows are.
+    pub kind: &'static str,
+    /// Badge tone: 0 neutral, 1 moving, 2 finished, 3 failed, 4 waiting.
+    pub tone: i32,
+    /// The server answered a range request: the "Resumable" badge shows.
+    pub resumable: bool,
+    /// Open segment requests right now, or MISSING when nothing moves.
+    pub connections_text: String,
+    /// Protocol in use ("HTTP/3 (QUIC)", "HTTP/2", ...), empty when unknown.
+    pub transport_text: String,
+    /// When the transfer started, or MISSING.
+    pub started_text: String,
+    /// Average speed since the transfer started, empty when unknown.
+    pub average_text: String,
+}
+
+/// Category glyph id for a file name, from the same extension table the
+/// list rows use.
+pub fn kind_for(name: &str) -> &'static str {
+    match crate::state::glyph_for(name) {
+        "VID" => "videos",
+        "AUD" => "music",
+        "ZIP" => "archives",
+        "EXE" | "PKG" => "programs",
+        "ISO" => "disk-images",
+        "IMG" => "images",
+        "PDF" | "DOC" | "XLS" | "PPT" => "documents",
+        _ => "other",
+    }
 }
 
 /// The identity fields both detail books render from. The browser book keeps
@@ -449,6 +479,13 @@ fn waiting_model(
         can_open_file: false,
         can_open_udm: false,
         resume_label: "Resume",
+        kind: kind_for(identity.filename),
+        tone: 4,
+        resumable: false,
+        connections_text: MISSING.into(),
+        transport_text: String::new(),
+        started_text: MISSING.into(),
+        average_text: String::new(),
     }
 }
 
@@ -480,6 +517,13 @@ fn closed_model(identity: &DetailIdentity<'_>, message: &str, vietnamese: bool) 
         can_open_file: false,
         can_open_udm: false,
         resume_label: "Resume",
+        kind: kind_for(identity.filename),
+        tone: 0,
+        resumable: false,
+        connections_text: MISSING.into(),
+        transport_text: String::new(),
+        started_text: MISSING.into(),
+        average_text: String::new(),
     }
 }
 
@@ -511,6 +555,13 @@ fn gone_model(identity: &DetailIdentity<'_>, vietnamese: bool) -> DetailModel {
         can_open_file: false,
         can_open_udm: false,
         resume_label: "Resume",
+        kind: kind_for(identity.filename),
+        tone: 0,
+        resumable: false,
+        connections_text: MISSING.into(),
+        transport_text: String::new(),
+        started_text: MISSING.into(),
+        average_text: String::new(),
     }
 }
 
@@ -587,6 +638,38 @@ fn live_model(
             && std::path::Path::new(&snapshot.final_path).is_file(),
         can_open_udm: true,
         resume_label: if caps.can_retry { "Retry" } else { "Resume" },
+        kind: kind_for(if snapshot.filename.is_empty() { identity.filename } else { &snapshot.filename }),
+        tone: match snapshot.state {
+            TaskState::Downloading | TaskState::Probing | TaskState::Verifying => 1,
+            TaskState::Completed => 2,
+            TaskState::Failed => 3,
+            _ => 4,
+        },
+        resumable: snapshot.ranges_observed && snapshot.accept_ranges,
+        connections_text: if snapshot.state == TaskState::Downloading {
+            snapshot.active_requests.to_string()
+        } else {
+            MISSING.into()
+        },
+        transport_text: crate::state::transport_labels(snapshot, vietnamese).1,
+        started_text: snapshot
+            .started_at
+            .map(util::format_timestamp)
+            .unwrap_or_else(|| MISSING.into()),
+        average_text: average_speed_text(snapshot, util::now_millis()),
+    }
+}
+
+/// Bytes received over the time since the transfer started. Empty before a
+/// start time exists or when no time has passed.
+pub fn average_speed_text(snapshot: &TaskSnapshot, now_ms: i64) -> String {
+    match snapshot.started_at {
+        Some(start) if now_ms > start + 1000 && snapshot.received > 0 => {
+            let end = snapshot.finished_at.unwrap_or(now_ms).max(start + 1000);
+            let secs = (end - start) as f64 / 1000.0;
+            util::human_speed(snapshot.received as f64 / secs)
+        }
+        _ => String::new(),
     }
 }
 
@@ -1510,15 +1593,15 @@ mod tests {
         let third = detail_placement(&monitor, native, 2);
         assert_eq!((second.x - first.x, second.y - first.y), (24, 24));
         assert_eq!((third.x - first.x, third.y - first.y), (48, 48));
-        assert_eq!(first.inner_width, 620);
-        assert_eq!(first.inner_height, 416);
+        assert_eq!(first.inner_width, 560);
+        assert_eq!(first.inner_height, 528);
 
         let tight = MonitorSnap {
             work: crate::integration_dialog::PxRect {
                 left: 10,
                 top: 20,
                 right: 810,
-                bottom: 520,
+                bottom: 620,
             },
             scale: 1.0,
         };
@@ -1526,10 +1609,10 @@ mod tests {
         let far = detail_placement(&tight, native, 30);
         assert!(far.x >= tight.work.left);
         assert!(far.y >= tight.work.top);
-        assert!(far.x + 620 <= tight.work.right);
-        assert!(far.y + 416 <= tight.work.bottom);
-        assert!(far.x > origin.x || far.x + 620 == tight.work.right);
-        assert!(far.y > origin.y || far.y + 416 == tight.work.bottom);
+        assert!(far.x + 560 <= tight.work.right);
+        assert!(far.y + 528 <= tight.work.bottom);
+        assert!(far.x > origin.x || far.x + 560 == tight.work.right);
+        assert!(far.y > origin.y || far.y + 528 == tight.work.bottom);
 
         let mut book = Book::default();
         assert_eq!(open_download(&mut book, "chrome", "one"), 0);
@@ -1566,6 +1649,47 @@ mod tests {
         ] {
             assert_ne!(crate::i18n::vi(key), key, "{key}");
         }
+    }
+
+    #[test]
+    fn canvas_fields_come_from_the_snapshot() {
+        assert_eq!(kind_for("clip.MP4"), "videos");
+        assert_eq!(kind_for("setup.msi"), "programs");
+        assert_eq!(kind_for("report.pdf"), "documents");
+        assert_eq!(kind_for("noext"), "other");
+
+        let mut live = snap(7, TaskState::Downloading, Some(0.5), true, true);
+        live.active_requests = 8;
+        live.received = 10 * 1024 * 1024;
+        live.started_at = Some(1_000);
+        assert_eq!(average_speed_text(&live, 11_000), util::human_speed(1024.0 * 1024.0));
+        assert_eq!(average_speed_text(&live, 1_500), "");
+        live.started_at = None;
+        assert_eq!(average_speed_text(&live, 11_000), "");
+
+        let mut book = Book::default();
+        open_download(&mut book, "chrome", "tx-canvas");
+        book.apply_reply(
+            &key("chrome", "tx-canvas"),
+            &reply("tx-canvas", IntegrationStatus::Committed, Some("7"), None),
+        );
+        let slot = book.slot(&key("chrome", "tx-canvas")).unwrap();
+        let mut live = snap(7, TaskState::Downloading, Some(0.5), true, true);
+        live.active_requests = 8;
+        let model = view_model(&slot, Some(&live), "Documents", false);
+        assert_eq!(model.kind, "documents");
+        assert_eq!(model.tone, 1);
+        assert!(model.resumable);
+        assert_eq!(model.connections_text, "8");
+        let paused = view_model(
+            &slot,
+            Some(&snap(7, TaskState::Paused, Some(0.5), false, true)),
+            "Documents",
+            false,
+        );
+        assert_eq!(paused.tone, 4);
+        assert!(!paused.resumable);
+        assert_eq!(paused.connections_text, MISSING);
     }
 
     fn snap(
