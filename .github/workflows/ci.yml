@@ -215,6 +215,10 @@ jobs:
       # VI strings + build.py /INPUTCHARSET UTF8. Cheap, Python 3 only.
       - name: Installer encoding contract
         run: python3 tools/check-installer-encoding.py
+      # Installer UI language override (test lane): build-time define +
+      # build.py validation. Cheap, Python 3 only.
+      - name: Installer lang override
+        run: python3 tools/test-installer-lang-override.py
       - name: Install GUI system libraries
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
       # --no-default-features: use the checked-in crates/gui/src/slint_generated.rs

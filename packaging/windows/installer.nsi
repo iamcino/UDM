@@ -59,6 +59,21 @@ Unicode true
 !error "UDM_SPKI_PIN is required: build via packaging/windows/build.py, which reads it from crates/core/src/updater.rs"
 !endif
 
+; Installer UI language override (test lane): build.py passes
+; /DUDM_INSTALLER_LANG=<default|en-US|vi-VN>. "default" keeps the shipped
+; behavior (setup follows the Windows display language). "vi-VN" and
+; "en-US" pin the UI to that language so the VI leg can run on en-US-only
+; PCs. A direct makensis run without the define keeps "default".
+!ifndef UDM_INSTALLER_LANG
+!define UDM_INSTALLER_LANG "default"
+!endif
+!if "${UDM_INSTALLER_LANG}" == "default"
+!else if "${UDM_INSTALLER_LANG}" == "en-US"
+!else if "${UDM_INSTALLER_LANG}" == "vi-VN"
+!else
+!error "unknown UDM_INSTALLER_LANG '${UDM_INSTALLER_LANG}' (expected default|en-US|vi-VN): build via packaging/windows/build.py -InstallerLang"
+!endif
+
 Name "${APPNAME} ${VERSION}"
 OutFile "..\..\dist\UDM-${VERSION}-setup.exe"
 ; Pre-.onInit default only: .onInit re-points $INSTDIR at the
@@ -242,6 +257,13 @@ Function LaunchUdm
 FunctionEnd
 
 Function .onInit
+    ; Language pin (test lane): the build-time UDM_INSTALLER_LANG choice
+    ; wins over the Windows display language; "default" changes nothing.
+!if "${UDM_INSTALLER_LANG}" == "vi-VN"
+    StrCpy $LANGUAGE ${LANG_VIETNAMESE}
+!else if "${UDM_INSTALLER_LANG}" == "en-US"
+    StrCpy $LANGUAGE ${LANG_ENGLISH}
+!endif
     ; Existing scope: a machine (HKLM) uninstall entry wins over a
     ; per-user (HKCU) one, mirroring the host's marker resolution.
     ; Presence alone decides - Unit 3+ installs also write the
