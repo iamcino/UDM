@@ -125,7 +125,7 @@ export component BatchWindow inherits Window {
                     wrap: word-wrap;
                 }
 
-                SectionTitle { label: I18n.tr("URL PATTERN"); }
+                SectionTitle { label: I18n.tr("URL pattern"); }
                 LineEdit {
                     text <=> root.pattern-text;
                     placeholder-text: "https://example.com/file*.bin";
@@ -136,7 +136,7 @@ export component BatchWindow inherits Window {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: 4px;
-                        SectionTitle { label: I18n.tr("RANGE (INCLUSIVE)"); }
+                        SectionTitle { label: I18n.tr("Range (inclusive)"); }
                         LineEdit {
                             text <=> root.range-text;
                             placeholder-text: "1..100 " + I18n.tr("or") + " A..Z";
@@ -144,7 +144,7 @@ export component BatchWindow inherits Window {
                     }
                     VerticalLayout {
                         spacing: 4px;
-                        SectionTitle { label: I18n.tr("ZERO-PAD WIDTH"); }
+                        SectionTitle { label: I18n.tr("Zero-pad width"); }
                         LineEdit {
                             width: 110px;
                             text <=> root.width-text;
@@ -214,7 +214,7 @@ export component BatchWindow inherits Window {
                     checked <=> root.skip-duplicates;
                 }
 
-                SectionTitle { label: I18n.tr("SAVE TO (EMPTY = DEFAULT)"); }
+                SectionTitle { label: I18n.tr("Save to (empty = default)"); }
                 LineEdit {
                     text <=> root.dest-text;
                     placeholder-text: I18n.tr("Default download folder");

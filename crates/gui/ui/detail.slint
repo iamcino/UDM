@@ -234,7 +234,7 @@ export component DetailWindow inherits Window {
                             spacing: 2px;
                             KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Status"); value: root.status-text; value-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.waiting ? UdmState.warn : UdmState.accent-hi; }
                             KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Received"); value: root.downloaded-text; }
-                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.accent-hi; }
+                            KeyValue { key-width: UdmState.detail-key-width; numeric: true; key: I18n.tr("Speed"); value: root.speed-text; value-color: UdmState.speed; }
                             KeyValue { key-width: UdmState.detail-key-width; key: I18n.tr("Resumable"); value: root.resume-text; }
                         }
                         VerticalLayout {

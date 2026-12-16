@@ -626,7 +626,7 @@ export component SettingsView inherits Rectangle {
                                 root.appearance-changed();
                             }
                         }
-                        SectionTitle { label: I18n.tr("WINDOW"); }
+                        SectionTitle { label: I18n.tr("Window"); }
                         ChoiceRow {
                             title: I18n.tr("When you close the window");
                             model: [I18n.tr("Keep UDM in the tray"), I18n.tr("Keep UDM in the tray, also when minimized"), I18n.tr("Quit UDM")];
@@ -650,7 +650,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 14px;
                         alignment: LayoutAlignment.start;
                         PageHeader { title: I18n.tr("Downloads"); description: I18n.tr("Queue, save location and what happens to finished files."); }
-                        SectionTitle { label: I18n.tr("QUEUE"); }
+                        SectionTitle { label: I18n.tr("Queue"); }
                         HorizontalLayout {
                             spacing: 14px;
                             VerticalLayout {
@@ -673,7 +673,7 @@ export component SettingsView inherits Rectangle {
                             }
                         }
 
-                        SectionTitle { label: I18n.tr("DESTINATION"); }
+                        SectionTitle { label: I18n.tr("Destination"); }
                         HorizontalLayout {
                             spacing: 6px;
                             Rectangle {
@@ -1085,7 +1085,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 14px;
                         alignment: LayoutAlignment.start;
                         PageHeader { title: I18n.tr("Updates & data"); description: I18n.tr("Update checks, local logs and defaults."); }
-                        SectionTitle { label: I18n.tr("UPDATES"); }
+                        SectionTitle { label: I18n.tr("Updates"); }
                         CheckBox {
                             text: I18n.tr("Enable update checks");
                             checked <=> root.checks-enabled;
@@ -1121,7 +1121,7 @@ export component SettingsView inherits Rectangle {
                             wrap: word-wrap;
                         }
 
-                        SectionTitle { label: I18n.tr("DATA"); }
+                        SectionTitle { label: I18n.tr("Data"); }
                         HorizontalLayout {
                             spacing: 14px;
                             VerticalLayout {
@@ -1146,7 +1146,7 @@ export component SettingsView inherits Rectangle {
                             alignment: start;
                             ActionButton { label: I18n.tr("Restore defaults"); secondary: true; clicked => { root.reset(); } }
                         }
-                        SectionTitle { label: I18n.tr("PROJECT"); }
+                        SectionTitle { label: I18n.tr("Project"); }
                         HorizontalLayout {
                             spacing: 10px;
                             alignment: start;

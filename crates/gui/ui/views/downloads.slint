@@ -570,9 +570,8 @@ component RowCard inherits Rectangle {
                 if root.data.state == "downloading" && root.data.percent >= 0: Text {
                     text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
                     font-family: UdmState.numeric-family;
-                    color: Theme.label;
+                    color: Theme.label2;
                     font-size: 12px;
-                    font-weight: 600;
                     vertical-alignment: center;
                 }
                 if root.data.state != "downloading" || root.data.percent < 0: Text {
@@ -591,8 +590,9 @@ component RowCard inherits Rectangle {
                     horizontal-alignment: right;
                     text: root.data.speed-text;
                     font-family: UdmState.numeric-family;
-                    color: UdmState.accent-hi;
+                    color: UdmState.speed;
                     font-size: 12px;
+                    font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -1194,7 +1194,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.name-x; y: 0px;
                     text-align: ColumnAlign.name;
-                    label: I18n.tr("NAME");
+                    label: I18n.tr("Name");
                     minimum: 120px;
                     sort-dir: root.name-sort;
                     column-width: root.cols.name-w;
@@ -1208,7 +1208,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.size-x; y: 0px;
                     text-align: ColumnAlign.size;
-                    label: I18n.tr("SIZE");
+                    label: I18n.tr("Size");
                     minimum: 72px;
                     sort-dir: root.size-sort;
                     column-width: root.cols.size-w;
@@ -1222,7 +1222,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.status-x; y: 0px;
                     text-align: ColumnAlign.status;
-                    label: I18n.tr("STATUS");
+                    label: I18n.tr("Status");
                     minimum: 120px;
                     sort-dir: root.status-sort;
                     column-width: root.cols.status-w;
@@ -1236,7 +1236,7 @@ export component DownloadsView inherits Rectangle {
                 ColumnHeader {
                     x: root.cols.added-x; y: 0px;
                     text-align: ColumnAlign.added;
-                    label: I18n.tr("ADDED");
+                    label: I18n.tr("Added");
                     minimum: 110px;
                     sort-dir: root.added-sort;
                     column-width: root.cols.added-w;
@@ -1251,7 +1251,7 @@ export component DownloadsView inherits Rectangle {
                     x: root.cols.actions-x + UdmState.cell-inset;
                     width: root.cols.actions-w - 2 * UdmState.cell-inset;
                     height: 100%;
-                    text: I18n.tr("ACTIONS");
+                    text: I18n.tr("Actions");
                     color: Theme.label2;
                     font-size: 11px;
                     font-weight: 600;
@@ -1325,19 +1325,19 @@ export component DownloadsView inherits Rectangle {
                 padding: 4px;
                 spacing: 2px;
                 ContextMenuItem {
-                    label: (root.name-visible ? "✓ " : "     ") + I18n.tr("NAME");
+                    label: (root.name-visible ? "✓ " : "     ") + I18n.tr("Name");
                     clicked => { root.toggle-column("name"); }
                 }
                 ContextMenuItem {
-                    label: (root.size-visible ? "✓ " : "     ") + I18n.tr("SIZE");
+                    label: (root.size-visible ? "✓ " : "     ") + I18n.tr("Size");
                     clicked => { root.toggle-column("size"); }
                 }
                 ContextMenuItem {
-                    label: (root.status-visible ? "✓ " : "     ") + I18n.tr("STATUS");
+                    label: (root.status-visible ? "✓ " : "     ") + I18n.tr("Status");
                     clicked => { root.toggle-column("state"); }
                 }
                 ContextMenuItem {
-                    label: (root.added-visible ? "✓ " : "     ") + I18n.tr("ADDED");
+                    label: (root.added-visible ? "✓ " : "     ") + I18n.tr("Added");
                     clicked => { root.toggle-column("created"); }
                 }
                 Rectangle { height: 1px; background: Theme.separator; }

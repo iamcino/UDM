@@ -520,10 +520,10 @@ pub fn setup(
             return 100.0;
         };
         let (title, font_size) = match column {
-            0 => ("NAME", 13.0),
-            1 => ("SIZE", 12.0),
-            2 => ("STATUS", 11.0),
-            3 => ("ADDED", 12.0),
+            0 => ("Name", 13.0),
+            1 => ("Size", 12.0),
+            2 => ("Status", 11.0),
+            3 => ("Added", 12.0),
             _ => return 100.0,
         };
         ui.set_measure_font_size(11.0);

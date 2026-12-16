@@ -422,7 +422,7 @@ export component PopupWindow inherits Window {
                                         Text { text: row.name; color: Theme.label; font-size: 12px; font-weight: 600; overflow: elide; }
                                         HorizontalLayout {
                                             spacing: 8px;
-                                            Rectangle { width: 118px; Text { text: row.speed-text; color: Theme.accent; font-family: UdmState.numeric-family; font-size: 10px; } }
+                                            Rectangle { width: 118px; Text { text: row.speed-text; color: UdmState.speed; font-weight: 600; font-family: UdmState.numeric-family; font-size: 10px; } }
                                             Rectangle { horizontal-stretch: 1; }
                                             Rectangle { width: 92px; Text { text: row.eta-text; width: 100%; color: Theme.label2; font-family: UdmState.numeric-family; font-size: 10px; horizontal-alignment: right; } }
                                         }

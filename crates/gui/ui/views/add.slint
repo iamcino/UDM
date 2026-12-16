@@ -45,7 +45,7 @@ export component AddView inherits Rectangle {
             spacing: 8px;
             SectionTitle {
                 horizontal-stretch: 1;
-                label: I18n.tr("URLS - ONE PER LINE");
+                label: I18n.tr("URLs, one per line");
             }
             ActionButton {
                 label: I18n.tr("Batch generator...");
@@ -65,7 +65,7 @@ export component AddView inherits Rectangle {
                 width: 100%;
                 height: 100%;
                 accessible-role: text-input;
-                accessible-label: I18n.tr("URLS - ONE PER LINE");
+                accessible-label: I18n.tr("URLs, one per line");
                 text <=> root.urls;
             }
             if root.urls == "": Text {
@@ -82,7 +82,7 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 6px;
-                SectionTitle { label: I18n.tr("SAVE TO"); }
+                SectionTitle { label: I18n.tr("Save to"); }
                 HorizontalLayout {
                     spacing: 6px;
                     Rectangle {
@@ -98,7 +98,7 @@ export component AddView inherits Rectangle {
                             width: 100%;
                             height: 100%;
                             accessible-role: text-input;
-                            accessible-label: I18n.tr("SAVE TO");
+                            accessible-label: I18n.tr("Save to");
                             text <=> root.dir;
                             placeholder: I18n.tr("default (system Downloads folder)");
                         }
@@ -112,7 +112,7 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 width: 220px;
                 spacing: 6px;
-                SectionTitle { label: I18n.tr("CONNECTIONS"); }
+                SectionTitle { label: I18n.tr("Connections"); }
                 HorizontalLayout {
                     height: 30px;
                     SpinBox {
@@ -135,7 +135,7 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 6px;
-                SectionTitle { label: I18n.tr("EXPECTED CHECKSUM (OPTIONAL)"); }
+                SectionTitle { label: I18n.tr("Expected checksum (optional)"); }
                 Rectangle {
                     height: 30px;
                     background: UdmState.input-bg;
@@ -148,7 +148,7 @@ export component AddView inherits Rectangle {
                         width: 100%;
                         height: 100%;
                         accessible-role: text-input;
-                        accessible-label: I18n.tr("EXPECTED CHECKSUM (OPTIONAL)");
+                        accessible-label: I18n.tr("Expected checksum (optional)");
                         text <=> root.hash;
                         placeholder: I18n.tr("sha256:9f86d081... or bare hex (md5/sha1/sha256/sha512/blake3)");
                     }
@@ -157,7 +157,7 @@ export component AddView inherits Rectangle {
             VerticalLayout {
                 width: 260px;
                 spacing: 6px;
-                SectionTitle { label: I18n.tr("TRANSPORT"); }
+                SectionTitle { label: I18n.tr("Transport"); }
                 ComboBox {
                     height: 30px;
                     model: [I18n.tr("Auto - HTTP/3 when offered"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
