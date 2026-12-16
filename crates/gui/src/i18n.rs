@@ -266,6 +266,7 @@ pub fn vi(key: &str) -> &str {
         "Suggested from the URL. Leave empty to let the server name the file." => "Gợi ý từ URL. Để trống nếu muốn máy chủ đặt tên tệp.",
         "Description (optional)" => "Mô tả (tùy chọn)",
         "Preview" => "Xem trước",
+        "Type a pattern with * and a range to see the links here." => "Nhập mẫu có * và một khoảng để xem các link ở đây.",
         "Reading metadata..." => "Đang đọc thông tin...",
         "Reads name and size only - never file data." => "Chỉ đọc tên và dung lượng - không đọc dữ liệu tệp.",
         "Advanced options" => "Tùy chọn nâng cao",
