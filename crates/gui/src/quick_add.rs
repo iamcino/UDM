@@ -858,6 +858,8 @@ fn paint(g: &Rc<Gui>) {
             .iter()
             .map(|rule| SharedString::from(category_item_label(&rule.id, vietnamese))),
     );
+    let mut category_ids: Vec<SharedString> = vec![SharedString::from("")];
+    category_ids.extend(rules.iter().map(|rule| SharedString::from(rule.id.as_str())));
     let transport_labels: Vec<SharedString> = [
         "Auto - HTTP/3 when offered",
         "Prefer HTTP/3",
@@ -942,6 +944,7 @@ fn paint(g: &Rc<Gui>) {
     window.set_filename_text(SharedString::from(draft.filename.clone()));
     window.set_dir_text(SharedString::from(draft.dest_dir.clone()));
     window.set_category_labels(ModelRc::new(VecModel::from(category_labels)));
+    window.set_category_ids(ModelRc::new(VecModel::from(category_ids)));
     window.set_transport_labels(ModelRc::new(VecModel::from(transport_labels)));
     window.set_transport_index(draft.transport_index);
     window.set_preview_text(SharedString::from(preview_text));

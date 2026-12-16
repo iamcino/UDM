@@ -311,36 +311,32 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
     );
 }
 
-fn category_combo_block(source: &str) -> &str {
-    let start = source
-        .find("model: root.category-labels;")
-        .expect("category ComboBox");
-    let block_start = source[..start].rfind("ComboBox {").expect("ComboBox open");
-    &source[block_start..start]
-}
 
 #[test]
 fn category_control_is_proportionate_not_full_row() {
-    // Longest built-in label: EN "Disk images" / VI "Chu\u{1b0}\u{1a1}ng tr\u{00ec}nh"
-    // (12 chars). At the 13px dialog font that is ~90px of text; with
-    // field padding and the chevron slot the control needs ~150px.
-    // 200px covers custom names up to ~24 chars and stays well under
-    // the 488px inner row (560 - 32 page padding - 24 card padding -
-    // 8 spacing - 28 "+" button).
-    // The browser dialog picks categories with chips (redesign), so
-    // only Quick add keeps a category ComboBox.
-    for (name, source) in [("quickadd", include_str!("../ui/quickadd.slint"))] {
-        let block = category_combo_block(source);
+    // Redesign: both dialogs pick the category with one-tap chips that
+    // size to their label (Chip caps the label at max-label-width), so
+    // no category control stretches across the row any more.
+    for (name, source) in [
+        ("integration", include_str!("../ui/integration.slint")),
+        ("quickadd", include_str!("../ui/quickadd.slint")),
+    ] {
+        let at = source
+            .find("for label[i] in root.category-labels: Chip {")
+            .unwrap_or_else(|| panic!("{name}: category chips missing"));
+        let block = &source[at..at + 300];
         assert!(
             !block.contains("horizontal-stretch"),
-            "{name}: category ComboBox must not stretch the full row"
+            "{name}: category chips must not stretch the full row"
         );
-        let width = px(block, "width");
         assert!(
-            (160.0..=240.0).contains(&width),
-            "{name}: category width {width}px outside the proportionate 160..=240 bound"
+            !source.contains("accessible-label: I18n.tr(\"Category\");"),
+            "{name}: the category ComboBox should be gone"
         );
     }
+    let widgets = include_str!("../ui/widgets.slint");
+    let chip = &widgets[widgets.find("export component Chip").expect("Chip")..];
+    assert!(chip.contains("max-label-width"), "Chip must cap long category names");
 }
 
 #[test]

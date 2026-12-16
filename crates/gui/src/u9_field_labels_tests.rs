@@ -96,8 +96,8 @@ fn u9_quickadd_text_inputs_named_by_visible_label() {
         "quickadd.slint",
         &input_blocks(QUICKADD),
         &[
-            "I18n.tr(\"File name\")",
             "I18n.tr(\"URL\")",
+            "I18n.tr(\"File name\")",
             "I18n.tr(\"Save to\")",
             "I18n.tr(\"Description (optional)\")",
             "I18n.tr(\"Segments\")",

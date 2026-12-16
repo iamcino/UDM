@@ -498,10 +498,10 @@ fn browse_is_a_visible_button() {
     let quickadd_count = count_secondary_browse_fill(
         &pixels,
         width,
-        width - 130,
-        width - 23,
-        270,
-        304,
+        width - 100,
+        width - 8,
+        228,
+        278,
     );
     assert!(
         quickadd_count >= fill_target,

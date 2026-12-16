@@ -280,6 +280,7 @@ pub fn vi(key: &str) -> &str {
         "Add another" => "Thêm lượt mới",
         "Start fresh" => "Tải lại từ đầu",
         "Advanced..." => "Nâng cao...",
+        "Add several links..." => "Thêm nhiều liên kết...",
         "Later" => "Để sau",
         "Start Download" => "Bắt đầu tải",
         "Auto (by type)" => "Tự động (theo loại)",
