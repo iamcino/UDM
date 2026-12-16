@@ -78,6 +78,7 @@ pub enum Fallback {
     /// A WinRT call failed.
     Api(String),
     /// No toast backend (non-Windows builds, test fixtures).
+    #[cfg_attr(all(windows, not(test)), allow(dead_code))]
     Unavailable,
 }
 
@@ -141,8 +142,10 @@ pub fn deliver(
 }
 
 /// A toaster that never shows anything (test fixtures).
+#[cfg(test)]
 pub struct NoToaster;
 
+#[cfg(test)]
 impl Toaster for NoToaster {
     fn show(&mut self, _note: &Note) -> Result<(), Fallback> {
         Err(Fallback::Unavailable)
