@@ -47,7 +47,10 @@ pub fn hwnd_of(window: &slint::Window) -> isize {
 /// the win32_theme contract; Unit 5 (settings) consumes the signal
 /// shape `Fn(bool)` - dark as a plain bool, no enum - and Mel's unit
 /// depends on that shape staying stable.
-pub fn install_theme_refresh(window: &slint::Window, on_change: impl Fn(bool) + 'static) {
+pub fn install_theme_refresh(
+    window: &slint::Window,
+    on_change: impl Fn(bool) + 'static,
+) {
     use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
     window.on_winit_window_event(move |_, event| {
         use winit::event::WindowEvent;
@@ -70,7 +73,8 @@ pub fn install_theme_refresh(window: &slint::Window, on_change: impl Fn(bool) + 
 mod imp {
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD,
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+        REG_DWORD,
     };
 
     const PERSONALIZE_KEY: &str =
@@ -125,7 +129,9 @@ pub fn dpi_scale(hwnd: isize) -> f32 {
     #[cfg(windows)]
     {
         if hwnd != 0 {
-            let dpi = unsafe { windows_sys::Win32::UI::HiDpi::GetDpiForWindow(hwnd as _) };
+            let dpi = unsafe {
+                windows_sys::Win32::UI::HiDpi::GetDpiForWindow(hwnd as _)
+            };
             if dpi > 0 {
                 return dpi as f32 / 96.0;
             }
@@ -150,8 +156,9 @@ pub fn is_window_visible(hwnd: isize) -> bool {
     #[cfg(windows)]
     {
         hwnd != 0
-            && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd as _) }
-                != 0
+            && unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd as _)
+            } != 0
     }
     #[cfg(not(windows))]
     {
@@ -180,8 +187,8 @@ pub fn enforce_fixed_dialog_style(hwnd: isize) -> bool {
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
-            GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED,
-            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+            GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE,
+            SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
         };
         if hwnd == 0 {
             return false;
@@ -248,7 +255,9 @@ pub fn needs_placement_restore(iconic: bool, left: i32, top: i32) -> bool {
 pub fn snapshot_normal_rect(hwnd: isize) -> Option<WindowRect> {
     #[cfg(windows)]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowPlacement, WINDOWPLACEMENT,
+        };
         if hwnd == 0 {
             return None;
         }
@@ -631,10 +640,7 @@ mod l4_tests {
             bottom: 108,
         };
         assert!(!shrunk.is_valid_normal());
-        assert_eq!(
-            choose_restore_rect(Some(shrunk), Some(NORMAL), WORK),
-            NORMAL
-        );
+        assert_eq!(choose_restore_rect(Some(shrunk), Some(NORMAL), WORK), NORMAL);
         assert_eq!(
             choose_restore_rect(Some(shrunk), Some(SENTINEL), WORK),
             choose_restore_rect(None, None, WORK)
@@ -659,7 +665,9 @@ pub fn is_zoomed(hwnd: isize) -> bool {
     #[cfg(windows)]
     {
         hwnd != 0
-            && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsZoomed(hwnd as _) } != 0
+            && unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::IsZoomed(hwnd as _)
+            } != 0
     }
     #[cfg(not(windows))]
     {
@@ -675,14 +683,12 @@ pub fn client_width(hwnd: isize) -> i32 {
     #[cfg(windows)]
     {
         if hwnd != 0 {
-            let mut rect = windows_sys::Win32::Foundation::RECT {
-                left: 0,
-                top: 0,
-                right: 0,
-                bottom: 0,
-            };
+            let mut rect = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
             let ok = unsafe {
-                windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd as _, &mut rect)
+                windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(
+                    hwnd as _,
+                    &mut rect,
+                )
             };
             if ok != 0 {
                 return rect.right - rect.left;

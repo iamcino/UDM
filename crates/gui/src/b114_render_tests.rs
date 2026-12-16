@@ -26,7 +26,13 @@ fn render_frame(
     pixels
 }
 
-fn save(dir: &std::path::Path, name: &str, pixels: &[slint::Rgb8Pixel], width: u32, height: u32) {
+fn save(
+    dir: &std::path::Path,
+    name: &str,
+    pixels: &[slint::Rgb8Pixel],
+    width: u32,
+    height: u32,
+) {
     std::fs::create_dir_all(dir).unwrap();
     let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     image::save_buffer(
@@ -41,10 +47,7 @@ fn save(dir: &std::path::Path, name: &str, pixels: &[slint::Rgb8Pixel], width: u
 
 fn labels(items: &[&str]) -> ModelRc<SharedString> {
     ModelRc::new(Rc::new(VecModel::from(
-        items
-            .iter()
-            .map(|s| SharedString::from(*s))
-            .collect::<Vec<_>>(),
+        items.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
     )))
 }
 

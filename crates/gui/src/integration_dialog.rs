@@ -16,9 +16,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use usagi::category::{classify, validate_categories, CategoryRule};
-use usagi::integration::{
-    DiscoveryEntry, IntegrationIntent, IntegrationState, IntegrationStatus, UserDecision,
-};
+use usagi::integration::{DiscoveryEntry, IntegrationIntent, IntegrationState, IntegrationStatus, UserDecision};
 use usagi::util::{self, display_path};
 
 use crate::state::Gui;
@@ -1737,17 +1735,15 @@ fn paint(g: &Gui) {
     let now = util::now_millis();
     let snap = {
         let mut ui = g.integration_ui.borrow_mut();
-        let Some((url, browser_size, expires_at_ms, locked_row, context_lost)) =
-            ui.open.as_ref().map(|open| {
-                (
-                    open.url.clone(),
-                    open.browser_size,
-                    open.expires_at_ms,
-                    open.locked,
-                    open.context_lost,
-                )
-            })
-        else {
+        let Some((url, browser_size, expires_at_ms, locked_row, context_lost)) = ui.open.as_ref().map(|open| {
+            (
+                open.url.clone(),
+                open.browser_size,
+                open.expires_at_ms,
+                open.locked,
+                open.context_lost,
+            )
+        }) else {
             return;
         };
         if ui.status_until.is_some_and(|until| Instant::now() >= until) {
@@ -1932,10 +1928,7 @@ struct Paint {
 pub fn url_host(raw: &str) -> String {
     url::Url::parse(raw)
         .ok()
-        .and_then(|u| {
-            u.host_str()
-                .map(|h| h.trim_start_matches("www.").to_string())
-        })
+        .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string()))
         .unwrap_or_default()
 }
 
@@ -2099,10 +2092,7 @@ fn submit(g: &Rc<Gui>) {
             return;
         }
     };
-    if commit_accepted(
-        reply.status,
-        reply.state == Some(IntegrationState::Committed),
-    ) {
+    if commit_accepted(reply.status, reply.state == Some(IntegrationState::Committed)) {
         let open_detail = crate::detail_assoc::opens_detail_window(
             crate::detail_assoc::DetailSource::IntegrationDownload,
         );
@@ -2168,8 +2158,7 @@ fn submit(g: &Rc<Gui>) {
         }
         return;
     }
-    if reply.status == IntegrationStatus::Expired || reply.state == Some(IntegrationState::Expired)
-    {
+    if reply.status == IntegrationStatus::Expired || reply.state == Some(IntegrationState::Expired) {
         if let Some(open) = g.integration_ui.borrow_mut().open.as_mut() {
             open.locked = true;
         }
@@ -2972,11 +2961,7 @@ mod tests {
     fn probe_failure_reason_reaches_the_dialog_size_line() {
         let view = size_view(Some(10), ProbeState::Failed);
         assert_eq!(
-            append_probe_error(
-                "Probe failed".to_string(),
-                view,
-                Some("server returned HTTP 403")
-            ),
+            append_probe_error("Probe failed".to_string(), view, Some("server returned HTTP 403")),
             "Probe failed: server returned HTTP 403"
         );
         assert_eq!(
@@ -3567,9 +3552,7 @@ mod tests {
             Some(9_000_001),
         );
         first.validate_and_normalize().unwrap();
-        coordinator
-            .prepare(CALLER, "tx-ask-off", first, true)
-            .unwrap();
+        coordinator.prepare(CALLER, "tx-ask-off", first, true).unwrap();
         let mut second = intent(
             "http://127.0.0.1:1/notes.pdf",
             Some("notes.pdf"),
@@ -3606,9 +3589,7 @@ mod tests {
             Some(9_000_003),
         );
         third.validate_and_normalize().unwrap();
-        coordinator
-            .prepare(CALLER, "tx-three", third, true)
-            .unwrap();
+        coordinator.prepare(CALLER, "tx-three", third, true).unwrap();
         crate::state::test_platform::set_event_loop_proxy(true);
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-three"));

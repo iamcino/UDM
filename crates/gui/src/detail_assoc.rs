@@ -51,9 +51,9 @@ pub enum DetailSource {
 pub fn opens_detail_window(source: DetailSource) -> bool {
     match source {
         DetailSource::IntegrationDownload => true,
-        DetailSource::IntegrationAddPaused
-        | DetailSource::ManualAdd
-        | DetailSource::ListActivation => false,
+        DetailSource::IntegrationAddPaused | DetailSource::ManualAdd | DetailSource::ListActivation => {
+            false
+        }
     }
 }
 
@@ -638,11 +638,7 @@ fn live_model(
             && std::path::Path::new(&snapshot.final_path).is_file(),
         can_open_udm: true,
         resume_label: if caps.can_retry { "Retry" } else { "Resume" },
-        kind: kind_for(if snapshot.filename.is_empty() {
-            identity.filename
-        } else {
-            &snapshot.filename
-        }),
+        kind: kind_for(if snapshot.filename.is_empty() { identity.filename } else { &snapshot.filename }),
         tone: match snapshot.state {
             TaskState::Downloading | TaskState::Probing | TaskState::Verifying => 1,
             TaskState::Completed => 2,
@@ -1084,10 +1080,7 @@ mod tests {
     #[test]
     fn discarded_and_failed_integrations_offer_only_close() {
         let cases = [
-            (
-                IntegrationStatus::Discarded,
-                "This integration was discarded.",
-            ),
+            (IntegrationStatus::Discarded, "This integration was discarded."),
             (
                 IntegrationStatus::Aborted,
                 "This integration failed before a download started.",
@@ -1096,10 +1089,7 @@ mod tests {
                 IntegrationStatus::Expired,
                 "This integration expired before a download started.",
             ),
-            (
-                IntegrationStatus::NotFound,
-                "This integration was not found.",
-            ),
+            (IntegrationStatus::NotFound, "This integration was not found."),
             (
                 IntegrationStatus::Conflict,
                 "This integration could not be associated.",
@@ -1672,10 +1662,7 @@ mod tests {
         live.active_requests = 8;
         live.received = 10 * 1024 * 1024;
         live.started_at = Some(1_000);
-        assert_eq!(
-            average_speed_text(&live, 11_000),
-            util::human_speed(1024.0 * 1024.0)
-        );
+        assert_eq!(average_speed_text(&live, 11_000), util::human_speed(1024.0 * 1024.0));
         assert_eq!(average_speed_text(&live, 1_500), "");
         live.started_at = None;
         assert_eq!(average_speed_text(&live, 11_000), "");

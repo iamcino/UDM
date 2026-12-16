@@ -13,10 +13,7 @@ use std::rc::Rc;
 
 fn labels(items: &[&str]) -> ModelRc<SharedString> {
     ModelRc::new(Rc::new(VecModel::from(
-        items
-            .iter()
-            .map(|s| SharedString::from(*s))
-            .collect::<Vec<_>>(),
+        items.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
     )))
 }
 
@@ -34,8 +31,7 @@ fn build() -> Fixture {
     crate::state::test_platform::install();
     crate::state::test_platform::set_event_loop_proxy(true);
     let ui = IntegrationWindow::new().unwrap();
-    ui.global::<crate::I18n>()
-        .on_translate(|key, _language| key);
+    ui.global::<crate::I18n>().on_translate(|key, _language| key);
     ui.set_language_index(0);
     ui.invoke_apply_appearance();
     ui.set_url_text("https://example.com/files/udm-manual.pdf".into());
@@ -72,17 +68,18 @@ fn build() -> Fixture {
     // The test platform starts the window at 0x0; without a real size
     // there is no layout, so pointer hits land nowhere and no element
     // can take focus. Pin the dialog's preferred size (560x504).
-    f.ui.window()
+    f.ui
+        .window()
         .set_size(slint::LogicalSize::new(560.0, 504.0));
     slint::platform::update_timers_and_animations();
     f
 }
 
 fn key(ui: &IntegrationWindow, text: SharedString) {
-    ui.window()
-        .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
-    ui.window()
-        .dispatch_event(WindowEvent::KeyReleased { text });
+    ui.window().dispatch_event(WindowEvent::KeyPressed {
+        text: text.clone(),
+    });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text });
     slint::platform::update_timers_and_animations();
 }
 
@@ -128,11 +125,7 @@ fn enter_on_body_fires_download() {
     let f = build();
     focus_body(&f.ui);
     enter(&f.ui);
-    assert_eq!(
-        f.download.get(),
-        1,
-        "Return on the body is the default action"
-    );
+    assert_eq!(f.download.get(), 1, "Return on the body is the default action");
     assert_eq!(f.dismiss.get(), 0);
 }
 
@@ -250,21 +243,13 @@ fn tab_walk_zone_order_to_cancel() {
 
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(
-        f.browser_return.get(),
-        1,
-        "Via browser is the first action-bar stop"
-    );
+    assert_eq!(f.browser_return.get(), 1, "Via browser is the first action-bar stop");
     assert_eq!(f.dismiss.get(), 0, "Via browser is not Cancel");
     assert_eq!(f.download.get(), 0);
 
     tab(&f.ui);
     enter(&f.ui);
-    assert_eq!(
-        f.dismiss.get(),
-        1,
-        "Cancel follows Via browser in the footer"
-    );
+    assert_eq!(f.dismiss.get(), 1, "Cancel follows Via browser in the footer");
     assert_eq!(f.download.get(), 0);
 }
 

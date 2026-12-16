@@ -311,6 +311,7 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
     );
 }
 
+
 #[test]
 fn category_control_is_proportionate_not_full_row() {
     // Redesign: both dialogs pick the category with one-tap chips that
@@ -335,10 +336,7 @@ fn category_control_is_proportionate_not_full_row() {
     }
     let widgets = include_str!("../ui/widgets.slint");
     let chip = &widgets[widgets.find("export component Chip").expect("Chip")..];
-    assert!(
-        chip.contains("max-label-width"),
-        "Chip must cap long category names"
-    );
+    assert!(chip.contains("max-label-width"), "Chip must cap long category names");
 }
 
 #[test]

@@ -471,9 +471,7 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
         "no scrollbar at default size"
     );
     assert_eq!(
-        detail
-            .matches("Rectangle { horizontal-stretch: 1; }")
-            .count(),
+        detail.matches("Rectangle { horizontal-stretch: 1; }").count(),
         1,
         "single footer row: one spacer parts Cancel download from the open and transport buttons"
     );
