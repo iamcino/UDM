@@ -1,4 +1,4 @@
-; UDM dual-scope installer (NSIS 3.x) - installer Unit 3.
+﻿; UDM dual-scope installer (NSIS 3.x) - installer Unit 3.
 ;
 ; Design rules, in order of importance:
 ;   1. Two install scopes, chosen on the scope page (or /PERMACHINE /
@@ -30,6 +30,14 @@
 ; Build on Windows:  makensis packaging\windows\installer.nsi
 ; (expects ..\..\target\x86_64-pc-windows-msvc\release\UDM.exe, UDM-cli.exe and UDM-host.exe,
 ;  or set QUIET_EXE_DIR / see build.py which stages dist\ first)
+;
+; Encoding contract: this file is UTF-8 WITH BOM. makensis reads a
+; BOM-less script using the local ANSI codepage, which mojibake-corrupts
+; the Vietnamese LangStrings below - so the BOM must stay. The repo
+; build path (packaging/windows/build.py) additionally passes
+; /INPUTCHARSET UTF8, so both the direct makensis run and the scripted
+; build read UTF-8. tools/check-installer-encoding.py enforces this
+; contract before makensis runs.
 
 Unicode true
 !define APPNAME        "UDM"
