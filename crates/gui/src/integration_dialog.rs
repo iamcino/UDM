@@ -1816,6 +1816,7 @@ fn paint(g: &Gui) {
             empty_category_folder: ui.draft.empty_category_folder(&ui.rules),
             remember: ui.remember_dir,
             category_model,
+            category_ids: ui.rules.iter().map(|rule| rule.id.clone()).collect(),
             category_index,
             dir,
             recent_model,
@@ -1848,6 +1849,7 @@ fn paint(g: &Gui) {
         g.integration_ui.borrow_mut().appearance_applied = true;
     }
     window.set_url_text(SharedString::from(snap.url.as_str()));
+    window.set_host_text(SharedString::from(url_host(&snap.url).as_str()));
     window.set_countdown_text(SharedString::from(snap.countdown.as_str()));
     window.set_size_text(SharedString::from(snap.size.as_str()));
     window.set_size_state(snap.size_state);
@@ -1869,9 +1871,12 @@ fn paint(g: &Gui) {
     }
     if let Some(labels) = snap.category_model {
         window.set_category_labels(string_model(&labels));
+        window.set_category_ids(string_model(&snap.category_ids));
     }
     if let Some(labels) = snap.recent_model {
+        let names: Vec<String> = labels.iter().map(|dir| folder_chip_label(dir)).collect();
         window.set_recent_labels(string_model(&labels));
+        window.set_recent_names(string_model(&names));
     }
     window.set_remember_dir(snap.remember);
     if window.get_category_index() != snap.category_index {
@@ -1908,6 +1913,7 @@ struct Paint {
     empty_category_folder: bool,
     remember: bool,
     category_model: Option<Vec<String>>,
+    category_ids: Vec<String>,
     category_index: i32,
     dir: String,
     recent_model: Option<Vec<String>>,
@@ -1915,6 +1921,28 @@ struct Paint {
     lang: i32,
     theme: i32,
     accent: i32,
+}
+
+/// Host of a download URL for the file card's meta line ("" when the
+/// URL does not parse or has no host).
+pub fn url_host(raw: &str) -> String {
+    url::Url::parse(raw)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string()))
+        .unwrap_or_default()
+}
+
+/// Chip label for a recent folder: its last path segment, or the whole
+/// path for a drive root such as `D:\`.
+pub fn folder_chip_label(dir: &str) -> String {
+    let trimmed = dir.trim_end_matches(['\\', '/']);
+    if trimmed.is_empty() || trimmed.ends_with(':') {
+        return dir.to_string();
+    }
+    match trimmed.rsplit(['\\', '/']).next() {
+        Some(last) if !last.is_empty() => last.to_string(),
+        _ => dir.to_string(),
+    }
 }
 
 fn string_model(items: &[String]) -> ModelRc<SharedString> {
@@ -3670,7 +3698,7 @@ mod tests {
         let filename = slint_source.find("filename-field :=").unwrap();
         let save_to = slint_source.find("DialogPathPicker {").unwrap();
         let category = slint_source
-            .find("current-index <=> root.category-index;")
+            .find("selected: i == root.category-index;")
             .unwrap();
         assert!(filename < save_to && save_to < category);
 
@@ -4059,6 +4087,10 @@ mod tests {
         let (width, height) = (560u32, 500u32);
         window.set_size(slint::PhysicalSize::new(width, height));
         let render = |name: &str, frames: &mut Vec<Vec<slint::Rgb8Pixel>>| {
+            // The remember Switch animates its knob and track; let the
+            // animation settle so each frame shows the final state.
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            slint::platform::update_timers_and_animations();
             window.request_redraw();
             let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
             assert!(window.draw_if_needed(|renderer| {

@@ -612,3 +612,66 @@ export component BrandButton inherits Rectangle {
         clicked => { root.clicked(); }
     }
 }
+
+// Choice chip (UI 2027 redesign): a rounded, focusable token for one-tap
+// picks such as a category or a recent folder. Selected chips take the
+// soft accent fill and an accent border; the glyph is a colored pack icon.
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <IconData> icon;
+    in property <bool> selected: false;
+    in property <bool> is-enabled: true;
+    in property <string> tip;
+    in property <length> max-label-width: 200px;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+    height: 28px;
+    width: min(chip-text.preferred-width, root.max-label-width) + (root.icon.uses-asset ? 46px : 24px);
+    border-radius: 14px;
+    background: root.selected ? UdmState.accent-soft
+        : touch.pressed || touch.has-hover ? Theme.group-alt : Theme.group;
+    border-width: chip-fs.has-focus ? 2px : 1px;
+    border-color: chip-fs.has-focus || root.selected ? UdmState.accent-ring : Theme.separator;
+    opacity: root.is-enabled ? 1 : 0.45;
+    animate background { duration: 120ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: root.icon.uses-asset ? 9px : 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: start;
+        if root.icon.uses-asset: VerticalLayout {
+            alignment: center;
+            Icon { width: 16px; height: 16px; icon: root.icon; color: Theme.label2; }
+        }
+        chip-text := Text {
+            width: min(self.preferred-width, root.max-label-width);
+            vertical-alignment: center;
+            text: root.label;
+            overflow: elide;
+            font-size: 12px;
+            font-weight: root.selected ? 600 : 400;
+            color: root.selected ? Theme.label : Theme.label2;
+        }
+    }
+    chip-fs := FocusScope {
+        enabled: root.is-enabled;
+        key-pressed(event) => {
+            if ((event.text == " " || event.text == Key.Return) && root.is-enabled) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    public function take-focus() { chip-fs.focus(); }
+    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
