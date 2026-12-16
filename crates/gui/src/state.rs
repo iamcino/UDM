@@ -435,6 +435,7 @@ pub fn setup(
     push_columns_to_ui(ui, &gui.ui_prefs.borrow());
     refresh(&gui);
     init_clipboard(&gui);
+    crate::os_drop::install(ui, &gui);
 
     // The update offer is session state in the Yeager model: a check
     // stores nothing and no candidate is held on disk between sessions,
@@ -923,6 +924,8 @@ pub(crate) fn placement_rescue_needed(
 pub(crate) fn ensure_main_chrome(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_chrome_active(true);
+        crate::os_drop::enable_native_accept(ui.window());
+        crate::os_drop::drain(g);
         // W4 CP1 defect (Jayce, bbb36ec): main window creation
         // unreliable - process Responding, tray present, HWND exists,
         // but no visible top-level window and tray-restore never

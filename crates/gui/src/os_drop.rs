@@ -1,0 +1,394 @@
+//! OS drag-drop intake for the UDM main window (Explorer file drag).
+//!
+//! Scope (package udm-drag-drop-viktor-20261216):
+//! - Main window: accept CF_HDROP file drops and URL/text drops where the
+//!   Slint/winit 0.30 stack exposes them. The stack exposes dropped files as
+//!   `winit::event::WindowEvent::DroppedFile(PathBuf)`; it exposes no
+//!   CF_UNICODETEXT / UniformResourceLocator text-drop event, so browser URL
+//!   text reaches the same reviewed intake via the existing text paths
+//!   (paste / drop into the field, clipboard monitor). Code evidence for the
+//!   stack shape is the `on_winit_window_event` hook used here and in
+//!   `win32_theme.rs`; only file-drop variants exist there.
+//! - Drop Target window: separate mechanism, not covered here. Evidence:
+//!   `drop_target.rs` header states "OS-level drag-drop reception onto this
+//!   surface is the CS3/4 gap ... the shipped, tested path is text intake +
+//!   classification" and its session routes only field text through
+//!   `clipboard::classify_drop`. Main window only below; not silently
+//!   skipped, explicitly out of scope with that citation.
+//! - Routing: dropped URLs open the same reviewed quick-add/batch intake as
+//!   manual Add (`quick_add::open_with_url` / `open_batch`); nothing is
+//!   admitted and no request is made until the user presses Download (GA4).
+//!   Dropped file paths reach the same dialog with the exact path preserved
+//!   (no normalisation, no lossy conversion); existing `url_edited`
+//!   validation then shows the cause + recovery with input preserved
+//!   (UX-ERROR-01) and admits nothing, so no bogus record is created.
+//! - Invalid drops (empty, directory, unreadable, multi-file where
+//!   unsupported) are refused with no task and no crash; a text file whose
+//!   content parses as URLs is accepted as URLs, otherwise the path is shown
+//!   in the draft for the validator to refuse with input preserved.
+//! - No toast code is touched; feedback rides the quick-add dialog error
+//!   label that already exists. No cino-ui repin (kit as-is).
+//!
+//! Pure functions below are unit-tested; `install`/`enable_native_accept`
+//! are the thin OS wiring.
+
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use slint::winit_030::WinitWindowAccessor;
+
+use crate::parity::clipboard;
+
+/// Outcome of classifying one OS drop.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OsDrop {
+    /// One or more eligible HTTP(S) URLs, exact spellings preserved.
+    Urls(Vec<String>),
+    /// One or more file paths, exact bytes preserved (no normalisation).
+    Files(Vec<PathBuf>),
+    /// Refused: nothing opens, nothing is admitted.
+    Rejected {
+        reason: &'static str,
+        user_message: String,
+    },
+}
+
+/// User-visible messages reuse the existing drop-target wording so the UX
+/// stays consistent (UX-ERROR-01: cause + recovery, input preserved where a
+/// dialog opens).
+pub const MSG_FILES_NOT_ACCEPTED: &str =
+    "Files and programs are not accepted. Only HTTP(S) URL text.";
+pub const MSG_NOTHING_TO_ADD: &str = "Nothing to add. Drop URL text or a file.";
+pub const MSG_DIRECTORY_UNSUPPORTED: &str =
+    "Folders are not supported. Drop a file or URL text instead.";
+pub const MSG_UNREADABLE: &str = "That file could not be read. Check the path and try again.";
+pub const MSG_MULTI_FILE_UNSUPPORTED: &str =
+    "Only one file at a time. Drop a single file or URL text instead.";
+
+/// Classify a text/URL drop (CF_UNICODETEXT / UniformResourceLocator where
+/// the stack delivers it as text). Exact URL spellings are preserved;
+/// duplicates collapse by canonical key while the first spelling wins (the
+/// `parse_urls` contract).
+pub fn classify_text_drop(text: &str) -> OsDrop {
+    let urls = clipboard::parse_urls(text);
+    if !urls.is_empty() {
+        return OsDrop::Urls(urls);
+    }
+    if text.trim().is_empty() {
+        return OsDrop::Rejected {
+            reason: "empty",
+            user_message: MSG_NOTHING_TO_ADD.to_string(),
+        };
+    }
+    OsDrop::Rejected {
+        reason: "non-url-text",
+        user_message: MSG_FILES_NOT_ACCEPTED.to_string(),
+    }
+}
+
+/// Classify a CF_HDROP file drop. Paths are preserved exactly (spaces and
+/// Vietnamese diacritics intact; no canonicalisation). Directories and
+/// missing paths are rejected; multiple files are rejected explicitly
+/// (single-file behaviour) unless the caller resolves them to URLs first.
+pub fn classify_file_drop(paths: &[PathBuf]) -> OsDrop {
+    if paths.is_empty() {
+        return OsDrop::Rejected {
+            reason: "empty",
+            user_message: MSG_NOTHING_TO_ADD.to_string(),
+        };
+    }
+    if paths.len() > 1 {
+        return OsDrop::Rejected {
+            reason: "multi-file",
+            user_message: MSG_MULTI_FILE_UNSUPPORTED.to_string(),
+        };
+    }
+    let path = &paths[0];
+    if path.is_dir() {
+        return OsDrop::Rejected {
+            reason: "directory",
+            user_message: MSG_DIRECTORY_UNSUPPORTED.to_string(),
+        };
+    }
+    if !path.exists() {
+        return OsDrop::Rejected {
+            reason: "missing",
+            user_message: MSG_UNREADABLE.to_string(),
+        };
+    }
+    OsDrop::Files(vec![path.clone()])
+}
+
+/// Best-effort URL extraction from a dropped text-ish file (`.url`, `.txt`,
+/// `.csv`, no extension check here; the caller decides). Reads at most
+/// 1 MiB as UTF-8; binary/unreadable content yields an empty vec and the
+/// caller falls back to the path-in-draft route. Never logs content.
+pub fn urls_from_file(path: &Path) -> Vec<String> {
+    const MAX_BYTES: u64 = 1024 * 1024;
+    let Ok(meta) = std::fs::metadata(path) else {
+        return Vec::new();
+    };
+    if !meta.is_file() || meta.len() > MAX_BYTES || meta.len() == 0 {
+        return Vec::new();
+    }
+    let Ok(bytes) = std::fs::read(path) else {
+        return Vec::new();
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return Vec::new();
+    };
+    clipboard::parse_urls(&text)
+}
+
+/// Display a dropped path exactly (no UNC normalisation, no lossy map).
+/// `dunce`-style verbatim prefixes are kept as the OS gave them; the dialog
+/// shows what Explorer dragged.
+pub fn display_dropped_path(path: &Path) -> String {
+    path.to_string_lossy().to_string()
+}
+
+/// Route one classified drop through the same reviewed intake as manual Add.
+/// URL drops open the draft/batch windows; file drops first try URL
+/// extraction from text-ish content, otherwise open the draft with the exact
+/// path so existing validation refuses with input preserved (no task).
+pub fn route_os_drop(g: &Rc<crate::state::Gui>, drop: OsDrop) {
+    match drop {
+        OsDrop::Urls(urls) => {
+            if urls.len() == 1 {
+                crate::quick_add::open_with_url(g, &urls[0]);
+            } else {
+                crate::quick_add::open_batch(g, &urls);
+            }
+        }
+        OsDrop::Files(paths) => {
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let urls = urls_from_file(&path);
+            if !urls.is_empty() {
+                route_os_drop(g, OsDrop::Urls(urls));
+                return;
+            }
+            // Same dialog, exact path preserved; `url_edited` validation
+            // keeps the dialog open with the error and admits nothing.
+            crate::quick_add::open_with_url(g, &display_dropped_path(&path));
+        }
+        OsDrop::Rejected { reason, .. } => {
+            tracing::warn!(reason, "os drop rejected: no task created");
+        }
+    }
+}
+
+/// Enable native CF_HDROP delivery for the main window (best-effort; winit
+/// already registers the drop target for `DroppedFile` events, this only
+/// makes the intent explicit at the Win32 layer). No-op before the HWND
+/// exists or off Windows.
+pub fn enable_native_accept(window: &slint::Window) {
+    #[cfg(windows)]
+    {
+        let hwnd = crate::win32_theme::hwnd_of(window);
+        if hwnd == 0 {
+            return;
+        }
+        unsafe {
+            use windows_sys::Win32::UI::Shell::DragAcceptFiles;
+            DragAcceptFiles(hwnd, 1);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+    }
+}
+
+/// Drops arriving on the winit event callback cannot touch `Gui` directly
+/// (`Rc` is not `Send`, and the callback runs inside the native dispatcher).
+/// They are queued here and drained on the UI thread by [`drain`], which the
+/// main-window poll hook calls.
+static PENDING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Drain queued OS file drops through the reviewed intake. Runs on the UI
+/// thread with `Gui` access (called from the main-window poll hook).
+pub fn drain(g: &Rc<crate::state::Gui>) {
+    let paths: Vec<PathBuf> = PENDING
+        .lock()
+        .map(|mut q| std::mem::take(&mut *q))
+        .unwrap_or_default();
+    for path in paths {
+        route_os_drop(g, classify_file_drop(std::slice::from_ref(&path)));
+    }
+}
+
+/// Wire the main-window OS drop handler. Listens for winit file-drop events
+/// (CF_HDROP) and queues them for [`drain`]. Text/URL drops have no winit
+/// event in this stack, so there is nothing to listen for there; the
+/// existing paste/field intake covers that path.
+pub fn install(ui: &crate::AppWindow, _g: &Rc<crate::state::Gui>) {
+    use slint::ComponentHandle;
+    ui.window().on_winit_window_event(move |_, event| {
+        use slint::winit_030::{winit, EventResult};
+        match event {
+            winit::event::WindowEvent::DroppedFile(path) => {
+                if let Ok(mut q) = PENDING.lock() {
+                    q.push(path.clone());
+                }
+                EventResult::Propagate
+            }
+            _ => EventResult::Propagate,
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_drop_keeps_exact_url() {
+        let url = "https://example.com/files/video-2026.mp4?x=1&y=2";
+        let drop = classify_text_drop(url);
+        assert_eq!(drop, OsDrop::Urls(vec![url.to_string()]));
+    }
+
+    #[test]
+    fn text_drop_accepts_url_list_and_dedups() {
+        let text = "https://example.com/a https://example.com/a\nhttps://example.com/b";
+        let OsDrop::Urls(urls) = classify_text_drop(text) else {
+            panic!("expected urls");
+        };
+        assert_eq!(urls, vec!["https://example.com/a", "https://example.com/b"]);
+    }
+
+    #[test]
+    fn text_drop_empty_is_rejected() {
+        let drop = classify_text_drop("   \n\t  ");
+        assert!(matches!(
+            drop,
+            OsDrop::Rejected {
+                reason: "empty",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn text_drop_non_url_is_rejected_as_file() {
+        let drop = classify_text_drop("just some words, not a path or url");
+        assert!(
+            matches!(
+                drop,
+                OsDrop::Rejected {
+                    reason: "non-url-text",
+                    ..
+                }
+            ),
+            "got {drop:?}"
+        );
+    }
+
+    #[test]
+    fn file_drop_preserves_spaces_and_diacritics_exact() {
+        let dir =
+            std::env::temp_dir().join(format!("udm-osdrop-{}-tieng-viet", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("tap tin tieng viet co dau 2026.txt");
+        std::fs::write(&path, b"https://example.com/a").unwrap();
+        let drop = classify_file_drop(std::slice::from_ref(&path));
+        match drop {
+            OsDrop::Files(paths) => {
+                assert_eq!(paths.len(), 1);
+                assert_eq!(paths[0], path, "exact path must survive");
+                assert_eq!(
+                    display_dropped_path(&paths[0]),
+                    path.to_string_lossy().to_string()
+                );
+            }
+            other => panic!("expected files, got {other:?}"),
+        }
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn file_drop_empty_is_rejected() {
+        let drop = classify_file_drop(&[]);
+        assert!(matches!(
+            drop,
+            OsDrop::Rejected {
+                reason: "empty",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn file_drop_directory_is_rejected() {
+        let dir = std::env::temp_dir();
+        let drop = classify_file_drop(std::slice::from_ref(&dir.to_path_buf()));
+        assert!(matches!(
+            drop,
+            OsDrop::Rejected {
+                reason: "directory",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn file_drop_missing_is_rejected() {
+        let missing = std::env::temp_dir().join("udm-osdrop-missing-404-no-such-file.bin");
+        let _ = std::fs::remove_file(&missing);
+        let drop = classify_file_drop(std::slice::from_ref(&missing));
+        assert!(matches!(
+            drop,
+            OsDrop::Rejected {
+                reason: "missing",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn file_drop_multiple_is_explicit_single_file() {
+        let a = PathBuf::from("C:\\a.txt");
+        let b = PathBuf::from("C:\\b.txt");
+        let drop = classify_file_drop(&[a, b]);
+        assert!(matches!(
+            drop,
+            OsDrop::Rejected {
+                reason: "multi-file",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn urls_from_file_extracts_exact_urls() {
+        let dir = std::env::temp_dir().join(format!("udm-osdrop-urls-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("links.txt");
+        let body = "see https://example.com/first and\nhttps://example.com/second\n";
+        std::fs::write(&path, body).unwrap();
+        let urls = urls_from_file(&path);
+        assert_eq!(
+            urls,
+            vec!["https://example.com/first", "https://example.com/second"]
+        );
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn urls_from_file_ignores_binary_and_missing() {
+        let missing = std::env::temp_dir().join("udm-osdrop-binary-404-no-such-file.bin");
+        let _ = std::fs::remove_file(&missing);
+        assert!(urls_from_file(&missing).is_empty());
+        let dir = std::env::temp_dir().join(format!("udm-osdrop-bin-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("blob.bin");
+        std::fs::write(&path, [0xff, 0xfe, 0x00, 0x01]).unwrap();
+        assert!(urls_from_file(&path).is_empty());
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir(&dir);
+    }
+}
