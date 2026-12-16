@@ -13,7 +13,10 @@ use std::rc::Rc;
 
 fn labels(items: &[&str]) -> ModelRc<SharedString> {
     ModelRc::new(Rc::new(VecModel::from(
-        items.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
+        items
+            .iter()
+            .map(|s| SharedString::from(*s))
+            .collect::<Vec<_>>(),
     )))
 }
 
@@ -36,7 +39,8 @@ fn build() -> Fixture {
     crate::state::test_platform::install();
     crate::state::test_platform::set_event_loop_proxy(true);
     let ui = IntegrationWindow::new().unwrap();
-    ui.global::<crate::I18n>().on_translate(|key, _language| key);
+    ui.global::<crate::I18n>()
+        .on_translate(|key, _language| key);
     ui.set_language_index(0);
     ui.invoke_apply_appearance();
     ui.set_url_text("https://example.com/files/udm-manual.pdf".into());
@@ -46,10 +50,7 @@ fn build() -> Fixture {
     ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
     ui.set_category_index(0);
     ui.set_dir_text("C:\\Users\\Cino\\Downloads".into());
-    ui.set_recent_labels(labels(&[
-        "C:\\Users\\Cino\\Downloads",
-        "D:\\Archive",
-    ]));
+    ui.set_recent_labels(labels(&["C:\\Users\\Cino\\Downloads", "D:\\Archive"]));
     ui.set_filename_text("udm-manual.pdf".into());
     let f = Fixture {
         copy: Rc::new(Cell::new(0)),
@@ -82,14 +83,11 @@ fn build() -> Fixture {
     let c = f.filename_edited.clone();
     f.ui.on_filename_edited(move || c.set(c.get() + 1));
     let v = f.remember.clone();
-    f.ui
-        .on_remember_dir_toggled(move |checked| v.borrow_mut().push(checked));
+    f.ui.on_remember_dir_toggled(move |checked| v.borrow_mut().push(checked));
     let v = f.category_picked.clone();
-    f.ui
-        .on_category_picked(move |index| v.borrow_mut().push(index));
+    f.ui.on_category_picked(move |index| v.borrow_mut().push(index));
     let v = f.recent_picked.clone();
-    f.ui
-        .on_recent_picked(move |value| v.borrow_mut().push(value.to_string()));
+    f.ui.on_recent_picked(move |value| v.borrow_mut().push(value.to_string()));
     f.ui.show().unwrap();
     f.ui.window()
         .set_size(slint::LogicalSize::new(560.0, 504.0));
@@ -98,10 +96,10 @@ fn build() -> Fixture {
 }
 
 fn key(ui: &IntegrationWindow, text: SharedString) {
-    ui.window().dispatch_event(WindowEvent::KeyPressed {
-        text: text.clone(),
-    });
-    ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text });
     slint::platform::update_timers_and_animations();
 }
 
@@ -205,7 +203,11 @@ fn category_chip_activation_picks_the_category() {
     focus_body(&f.ui);
     tab_to(&f.ui, 9);
     space(&f.ui);
-    assert_eq!(f.ui.get_category_index(), 2, "the third chip selects category 2");
+    assert_eq!(
+        f.ui.get_category_index(),
+        2,
+        "the third chip selects category 2"
+    );
     assert_eq!(*f.category_picked.borrow(), vec![2]);
 }
 
@@ -239,7 +241,11 @@ fn plus_button_activation_fires_new_category() {
     focus_body(&f.ui);
     tab_to(&f.ui, 10);
     space(&f.ui);
-    assert_eq!(f.new_category.get(), 1, "the + button must fire new-category");
+    assert_eq!(
+        f.new_category.get(),
+        1,
+        "the + button must fire new-category"
+    );
 }
 
 /// AC-DLG-REMEMBER (control leg): the checkbox opens unchecked,
@@ -273,9 +279,17 @@ fn browser_return_activation_is_distinct_from_dismiss_and_download() {
     // Footer order: Via browser (12) - Cancel (13) - Download (14).
     tab_to(&f.ui, 12);
     space(&f.ui);
-    assert_eq!(f.browser_return.get(), 1, "the browser-return button must fire browser-return");
+    assert_eq!(
+        f.browser_return.get(),
+        1,
+        "the browser-return button must fire browser-return"
+    );
     assert_eq!(f.dismiss.get(), 0, "browser-return is not Discard");
-    assert_eq!(f.download.get(), 0, "browser-return is not the primary download action");
+    assert_eq!(
+        f.download.get(),
+        0,
+        "browser-return is not the primary download action"
+    );
 }
 
 #[test]

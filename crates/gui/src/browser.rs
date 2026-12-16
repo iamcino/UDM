@@ -71,11 +71,12 @@ pub fn host_name(browser: &str) -> Option<&'static str> {
 pub fn registry_key(browser: &str) -> Option<String> {
     match family_of(browser)? {
         Family::Chromium => Some(
-            r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome".to_string(),
+            r"Software\Google\Chrome\NativeMessagingHosts\pw.cino.udm.integration.chrome"
+                .to_string(),
         ),
-        Family::Gecko => {
-            Some(r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox".to_string())
-        }
+        Family::Gecko => Some(
+            r"Software\Mozilla\NativeMessagingHosts\pw.cino.udm.integration.firefox".to_string(),
+        ),
     }
 }
 
@@ -193,7 +194,9 @@ pub fn firefox_exe_path() -> Option<PathBuf> {
     }
     for var in ["ProgramFiles", "ProgramFiles(x86)"] {
         if let Some(dir) = std::env::var_os(var) {
-            let path = PathBuf::from(dir).join("Mozilla Firefox").join("firefox.exe");
+            let path = PathBuf::from(dir)
+                .join("Mozilla Firefox")
+                .join("firefox.exe");
             if path.exists() {
                 return Some(path);
             }
@@ -304,9 +307,18 @@ pub const CHROMIUM_MEMBERS: &[MemberSpec] = &[
         display: "Brave",
         exe_name: "brave.exe",
         candidates: &[
-            (RootKind::LocalAppData, r"BraveSoftware\Brave-Browser\Application"),
-            (RootKind::ProgramFiles, r"BraveSoftware\Brave-Browser\Application"),
-            (RootKind::ProgramFilesX86, r"BraveSoftware\Brave-Browser\Application"),
+            (
+                RootKind::LocalAppData,
+                r"BraveSoftware\Brave-Browser\Application",
+            ),
+            (
+                RootKind::ProgramFiles,
+                r"BraveSoftware\Brave-Browser\Application",
+            ),
+            (
+                RootKind::ProgramFilesX86,
+                r"BraveSoftware\Brave-Browser\Application",
+            ),
         ],
     },
     MemberSpec {
@@ -496,7 +508,10 @@ pub fn open_firefox_update(exe_dir: &std::path::Path, version: &str) -> Result<(
 pub fn open_gecko_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
     let zip = usagi::integration::bundled_firefox_zip(exe_dir, version);
     if !zip.exists() {
-        return Err(format!("bundled extension zip is missing: {}", zip.display()));
+        return Err(format!(
+            "bundled extension zip is missing: {}",
+            zip.display()
+        ));
     }
     let roots = Roots::from_env();
     let detected = detect_members(GECKO_MEMBERS, &roots);
@@ -614,8 +629,9 @@ fn ensure_manifest(
         }
     }
     let ext_id = registered_caller_ext_id(paths, browser)
-        .or_else(|| (family_of(browser) == Some(Family::Gecko))
-            .then(|| FIREFOX_EXTENSION_ID.to_string()))
+        .or_else(|| {
+            (family_of(browser) == Some(Family::Gecko)).then(|| FIREFOX_EXTENSION_ID.to_string())
+        })
         .ok_or_else(|| "manifest missing and no caller extension ID is known".to_string())?;
     let name = host_name(browser).ok_or_else(|| format!("unsupported browser '{browser}'"))?;
     let written = usagi::integration::write_host_manifest(paths, browser, name, exe, &ext_id)
@@ -708,7 +724,8 @@ mod platform {
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
-        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE,
+        REG_SZ,
     };
 
     fn wide(s: &str) -> Vec<u16> {
@@ -761,9 +778,8 @@ mod platform {
     /// The Windows default browser's ProgId for https, from the
     /// per-user UserChoice association. Read-only; nothing is written.
     pub fn default_browser_progid() -> Option<String> {
-        let path = wide(
-            r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice",
-        );
+        let path =
+            wide(r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice");
         let value_name = wide("ProgId");
         let mut key: HKEY = 0;
         let rc = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_READ, &mut key) };
@@ -797,7 +813,8 @@ mod platform {
     }
 
     pub fn key_exists(browser: &str) -> bool {
-        usagi::Paths::discover().is_ok_and(|paths| udm_host::reg::registration_present(&paths, browser))
+        usagi::Paths::discover()
+            .is_ok_and(|paths| udm_host::reg::registration_present(&paths, browser))
     }
 
     pub fn set_key_value(browser: &str, value: &str) -> Result<(), String> {
@@ -875,11 +892,23 @@ mod tests {
         assert_eq!(extension_freshness(Some("0.5.1"), None, true), Unknown);
         assert_eq!(extension_freshness(None, None, true), Unknown);
         // Equal report: current, with or without a journal row yet.
-        assert_eq!(extension_freshness(Some("0.6.0"), Some("0.6.0"), false), Current);
-        assert_eq!(extension_freshness(Some("0.6.0"), Some("0.6.0"), true), Current);
+        assert_eq!(
+            extension_freshness(Some("0.6.0"), Some("0.6.0"), false),
+            Current
+        );
+        assert_eq!(
+            extension_freshness(Some("0.6.0"), Some("0.6.0"), true),
+            Current
+        );
         // Mismatch: stale.
-        assert_eq!(extension_freshness(Some("0.5.1"), Some("0.6.0"), true), Outdated);
-        assert_eq!(extension_freshness(Some("0.7.0"), Some("0.6.0"), true), Outdated);
+        assert_eq!(
+            extension_freshness(Some("0.5.1"), Some("0.6.0"), true),
+            Outdated
+        );
+        assert_eq!(
+            extension_freshness(Some("0.7.0"), Some("0.6.0"), true),
+            Outdated
+        );
         // Paired but silent (the shipped 0.5.1 build): older than the
         // reporting build, treat as stale. No connection evidence yet:
         // unknown, not stale.
@@ -901,9 +930,15 @@ mod tests {
     #[test]
     fn host_names_and_keys_match_the_host_crate() {
         assert_eq!(host_name("chrome"), Some("pw.cino.udm.integration.chrome"));
-        assert_eq!(host_name("firefox"), Some("pw.cino.udm.integration.firefox"));
+        assert_eq!(
+            host_name("firefox"),
+            Some("pw.cino.udm.integration.firefox")
+        );
         // Family tokens resolve to the same frozen identifiers.
-        assert_eq!(host_name("chromium"), Some("pw.cino.udm.integration.chrome"));
+        assert_eq!(
+            host_name("chromium"),
+            Some("pw.cino.udm.integration.chrome")
+        );
         assert_eq!(host_name("gecko"), Some("pw.cino.udm.integration.firefox"));
         assert_eq!(registry_key("chromium"), registry_key("chrome"));
         assert_eq!(registry_key("gecko"), registry_key("firefox"));
@@ -988,11 +1023,8 @@ mod tests {
         let roots = test_roots();
         let zen = &GECKO_MEMBERS[1];
         assert_eq!(zen.id, "zen");
-        let candidates = member_candidates(
-            zen,
-            &roots,
-            Some(PathBuf::from(r"C:\AppPaths\zen.exe")),
-        );
+        let candidates =
+            member_candidates(zen, &roots, Some(PathBuf::from(r"C:\AppPaths\zen.exe")));
         assert_eq!(
             candidates,
             vec![
@@ -1042,7 +1074,10 @@ mod tests {
             gecko_member_for_progid("FirefoxURL-308046B0AF4A39CB").map(|m| m.id),
             Some("firefox")
         );
-        assert_eq!(gecko_member_for_progid("ZenHTML").map(|m| m.id), Some("zen"));
+        assert_eq!(
+            gecko_member_for_progid("ZenHTML").map(|m| m.id),
+            Some("zen")
+        );
         assert_eq!(
             gecko_member_for_progid("LibreWolfHTML").map(|m| m.id),
             Some("librewolf")
@@ -1057,7 +1092,10 @@ mod tests {
         };
         let detected = vec![mk("firefox"), mk("zen")];
         // Default browser Zen wins over table order.
-        assert_eq!(pick_gecko(&detected, Some("ZenHTML")).unwrap().member.id, "zen");
+        assert_eq!(
+            pick_gecko(&detected, Some("ZenHTML")).unwrap().member.id,
+            "zen"
+        );
         // A Chromium default leaves the table order in charge.
         assert_eq!(
             pick_gecko(&detected, Some("ChromeHTML")).unwrap().member.id,
@@ -1075,7 +1113,10 @@ mod tests {
                 exe: PathBuf::from("x.exe"),
             }
         };
-        assert_eq!(gecko_notice(&[mk("zen")], false), GeckoNotice::ZenRegression);
+        assert_eq!(
+            gecko_notice(&[mk("zen")], false),
+            GeckoNotice::ZenRegression
+        );
         assert_eq!(gecko_notice(&[mk("zen")], true), GeckoNotice::None);
         assert_eq!(
             gecko_notice(&[mk("librewolf")], false),

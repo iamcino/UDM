@@ -22,7 +22,8 @@ fn u5_l1_corner_radius_both_dialogs_both_themes() {
         detail.set_theme_index(theme);
         detail.invoke_apply_appearance();
         assert_eq!(
-            detail.get_frame().radius, 8.0,
+            detail.get_frame().radius,
+            8.0,
             "U5-L1 Detail theme={theme} frame radius must be kit 8px before native bind"
         );
         let quick = QuickAddWindow::new().unwrap();
@@ -30,16 +31,16 @@ fn u5_l1_corner_radius_both_dialogs_both_themes() {
         quick.set_theme_index(theme);
         quick.invoke_apply_appearance();
         assert_eq!(
-            quick.get_frame().radius, 8.0,
+            quick.get_frame().radius,
+            8.0,
             "U5-L1 QuickAdd theme={theme} frame radius must be kit 8px before native bind"
         );
     }
 }
 
 fn key_quick(ui: &QuickAddWindow, text: SharedString) {
-    ui.window().dispatch_event(WindowEvent::KeyPressed {
-        text: text.clone(),
-    });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
     ui.window()
         .dispatch_event(WindowEvent::KeyReleased { text });
     slint::platform::update_timers_and_animations();
@@ -68,8 +69,7 @@ fn u9_l1_focus_order_sequence_quickadd() {
     hook!(on_start, "start");
     hook!(on_open_advanced, "advanced");
     ui.show().unwrap();
-    ui.window()
-        .set_size(slint::LogicalSize::new(560.0, 584.0));
+    ui.window().set_size(slint::LogicalSize::new(560.0, 584.0));
     slint::platform::update_timers_and_animations();
     ui.invoke_grab_focus();
     // Walk Tab stops; Enter at each stop, record observable effects.

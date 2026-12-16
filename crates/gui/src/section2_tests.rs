@@ -13,11 +13,7 @@ fn install() {
     crate::state::test_platform::set_event_loop_proxy(true);
 }
 
-fn render_frame(
-    window: &Rc<MinimalSoftwareWindow>,
-    width: u32,
-    height: u32,
-) -> Vec<Rgb8Pixel> {
+fn render_frame(window: &Rc<MinimalSoftwareWindow>, width: u32, height: u32) -> Vec<Rgb8Pixel> {
     window.set_size(slint::PhysicalSize::new(width, height));
     let mut pixels = vec![Rgb8Pixel::default(); (width * height) as usize];
     for pass in 0..4 {
@@ -32,13 +28,7 @@ fn render_frame(
     pixels
 }
 
-fn save(
-    dir: &std::path::Path,
-    name: &str,
-    pixels: &[Rgb8Pixel],
-    width: u32,
-    height: u32,
-) {
+fn save(dir: &std::path::Path, name: &str, pixels: &[Rgb8Pixel], width: u32, height: u32) {
     std::fs::create_dir_all(dir).unwrap();
     let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     image::save_buffer(
@@ -53,15 +43,15 @@ fn save(
 
 fn labels(items: &[&str]) -> ModelRc<SharedString> {
     ModelRc::new(Rc::new(VecModel::from(
-        items.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
+        items
+            .iter()
+            .map(|s| SharedString::from(*s))
+            .collect::<Vec<_>>(),
     )))
 }
 
-
 fn key(window: &slint::Window, text: SharedString) {
-    window.dispatch_event(WindowEvent::KeyPressed {
-        text: text.clone(),
-    });
+    window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
     window.dispatch_event(WindowEvent::KeyReleased { text });
     slint::platform::update_timers_and_animations();
 }
@@ -90,7 +80,12 @@ fn pixel(pixels: &[Rgb8Pixel], width: u32, x: u32, y: u32) -> Rgb8Pixel {
     pixels[(y * width + x) as usize]
 }
 
-fn build_integration(language: i32, theme: i32, expired: bool, countdown_low: bool) -> IntegrationWindow {
+fn build_integration(
+    language: i32,
+    theme: i32,
+    expired: bool,
+    countdown_low: bool,
+) -> IntegrationWindow {
     let ui = IntegrationWindow::new().unwrap();
     ui.global::<crate::I18n>().on_translate(|key, language| {
         if language == 1 {
@@ -186,10 +181,11 @@ fn integration_header_is_only_cancel_sentence() {
     let ui = IntegrationWindow::new().unwrap();
     let keys = Rc::new(RefCell::new(Vec::<String>::new()));
     let recorded = keys.clone();
-    ui.global::<crate::I18n>().on_translate(move |key, _language| {
-        recorded.borrow_mut().push(key.to_string());
-        key
-    });
+    ui.global::<crate::I18n>()
+        .on_translate(move |key, _language| {
+            recorded.borrow_mut().push(key.to_string());
+            key
+        });
     ui.set_language_index(1);
     ui.invoke_apply_appearance();
     ui.set_language_index(0);
@@ -201,7 +197,9 @@ fn integration_header_is_only_cancel_sentence() {
     // The cancel sentence now rides on the Cancel button (description and
     // tooltip) instead of a visible header line.
     let source = include_str!("../ui/integration.slint");
-    let cancel_at = source.find("label: I18n.tr(\"Cancel\");").expect("Cancel button");
+    let cancel_at = source
+        .find("label: I18n.tr(\"Cancel\");")
+        .expect("Cancel button");
     assert!(
         source[cancel_at..cancel_at + 400].contains("I18n.tr(\"Cancel discards this file.\")"),
         "Cancel button must carry the cancel-only sentence"
@@ -256,7 +254,10 @@ fn integration_footer_via_browser_left_actions_right() {
             right = Some(x);
         }
     }
-    let (left, right) = (left.expect("footer group renders"), right.expect("footer group renders"));
+    let (left, right) = (
+        left.expect("footer group renders"),
+        right.expect("footer group renders"),
+    );
     let left_margin = left;
     let right_margin = width - 1 - right;
     let asymmetry = (left_margin as i32 - right_margin as i32).abs();
@@ -275,7 +276,11 @@ fn titlebar_icon_drawn_integration_and_quickadd() {
     install();
     for theme in [1, 0] {
         for is_integration in [true, false] {
-            let (width, height) = if is_integration { (560u32, 504u32) } else { (560u32, 584u32) };
+            let (width, height) = if is_integration {
+                (560u32, 504u32)
+            } else {
+                (560u32, 584u32)
+            };
             if is_integration {
                 let ui = build_integration(0, theme, false, false);
                 let window = crate::state::test_platform::latest_window();
@@ -332,8 +337,8 @@ fn detail_footer_spreads_full_content_width() {
     let mut left = None;
     let mut right = None;
     for x in 0..width {
-        let occupied = (band_top..band_bottom)
-            .any(|y| channel_delta(pixel(&pixels, width, x, y), bg) > 24);
+        let occupied =
+            (band_top..band_bottom).any(|y| channel_delta(pixel(&pixels, width, x, y), bg) > 24);
         if occupied {
             if left.is_none() {
                 left = Some(x);
@@ -341,7 +346,10 @@ fn detail_footer_spreads_full_content_width() {
             right = Some(x);
         }
     }
-    let (left, right) = (left.expect("detail footer renders"), right.expect("detail footer renders"));
+    let (left, right) = (
+        left.expect("detail footer renders"),
+        right.expect("detail footer renders"),
+    );
     // Cancel download is a text button: its first ink is the glyph after
     // the button's own 11px inset.
     assert!(
@@ -361,9 +369,15 @@ fn detail_labels_fitted_and_never_clip() {
     // so values line up; the value elides and keeps a full-text Tooltip.
     let detail = include_str!("../ui/detail.slint");
     let start = detail.find("component CardRow").expect("CardRow");
-    let end = detail[start..].find("component StatTile").map(|n| start + n).expect("CardRow end");
+    let end = detail[start..]
+        .find("component StatTile")
+        .map(|n| start + n)
+        .expect("CardRow end");
     let row = &detail[start..end];
-    assert!(row.contains("width: 110px;"), "CardRow label column must be 110px");
+    assert!(
+        row.contains("width: 110px;"),
+        "CardRow label column must be 110px"
+    );
     assert!(row.contains("overflow: elide;"), "CardRow value must elide");
     assert!(
         row.contains("Tooltip { text: @markdown(\"\\{root.value}\"); }"),
@@ -376,21 +390,39 @@ fn detail_labels_fitted_and_never_clip() {
 fn compact_enlarged_copy_icons() {
     let integration = include_str!("../ui/integration.slint");
     for icon in ["icon: Glyphs.link;"] {
-        let icon_at = integration.find(icon).unwrap_or_else(|| panic!("{icon} missing"));
+        let icon_at = integration
+            .find(icon)
+            .unwrap_or_else(|| panic!("{icon} missing"));
         let button_at = integration[..icon_at]
             .rfind("ActionButton {")
             .unwrap_or_else(|| panic!("ActionButton before {icon} missing"));
         let chunk = &integration[button_at..icon_at + icon.len()];
-        assert!(chunk.contains("compact: true;"), "{icon} button is not compact");
-        assert!(chunk.contains("icon-size: 18px;"), "{icon} button is not enlarged");
+        assert!(
+            chunk.contains("compact: true;"),
+            "{icon} button is not compact"
+        );
+        assert!(
+            chunk.contains("icon-size: 18px;"),
+            "{icon} button is not enlarged"
+        );
     }
     let detail = include_str!("../ui/detail.slint");
     // Canvas card rows: compact copy button with a 16px glyph.
-    let copy_icon = detail.find("icon: Glyphs.copy;").expect("CardRow copy icon");
-    let button_at = detail[..copy_icon].rfind("ActionButton {").expect("CardRow copy button");
+    let copy_icon = detail
+        .find("icon: Glyphs.copy;")
+        .expect("CardRow copy icon");
+    let button_at = detail[..copy_icon]
+        .rfind("ActionButton {")
+        .expect("CardRow copy button");
     let chunk = &detail[button_at..copy_icon];
-    assert!(chunk.contains("compact: true;"), "CardRow copy button is not compact");
-    assert!(chunk.contains("icon-size: 16px;"), "CardRow copy button glyph is not 16px");
+    assert!(
+        chunk.contains("compact: true;"),
+        "CardRow copy button is not compact"
+    );
+    assert!(
+        chunk.contains("icon-size: 16px;"),
+        "CardRow copy button glyph is not 16px"
+    );
     let widgets = include_str!("../ui/widgets.slint");
     assert!(
         widgets.contains("width: root.icon-size; height: root.icon-size;"),
@@ -408,8 +440,13 @@ fn open_udm_button_shows_text() {
 
 fn assert_open_udm_button_text(detail: &str) {
     let detail = detail.replace("\r\n", "\n");
-    let start = detail.find("component OpenUdmButton").expect("OpenUdmButton");
-    let end = detail[start..].find("\n}\n\n// Canvas card row").map(|n| start + n).expect("OpenUdmButton end");
+    let start = detail
+        .find("component OpenUdmButton")
+        .expect("OpenUdmButton");
+    let end = detail[start..]
+        .find("\n}\n\n// Canvas card row")
+        .map(|n| start + n)
+        .expect("OpenUdmButton end");
     let component = &detail[start..end];
     assert!(
         component.contains("Text {") && component.contains("text: root.description;"),
@@ -425,7 +462,11 @@ fn count_secondary_browse_fill(
     y0: u32,
     y1: u32,
 ) -> usize {
-    let fill = Rgb8Pixel { r: 242, g: 242, b: 245 };
+    let fill = Rgb8Pixel {
+        r: 242,
+        g: 242,
+        b: 245,
+    };
     // The light QuickAdd window and input backgrounds are within six
     // channels of group-alt, so a raw color count cannot isolate Browse.
     // First require the continuous dark vertical borders that make the
@@ -470,14 +511,8 @@ fn browse_is_a_visible_button() {
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (560u32, 504u32);
     let pixels = render_frame(&window, width, height);
-    let integration_count = count_secondary_browse_fill(
-        &pixels,
-        width,
-        width - 90,
-        width - 8,
-        170,
-        208,
-    );
+    let integration_count =
+        count_secondary_browse_fill(&pixels, width, width - 90, width - 8, 170, 208);
     assert!(
         integration_count >= fill_target,
         "Integration Browse must render as a filled, bordered button: fill pixels={integration_count}"
@@ -488,14 +523,8 @@ fn browse_is_a_visible_button() {
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (560u32, 584u32);
     let pixels = render_frame(&window, width, height);
-    let quickadd_count = count_secondary_browse_fill(
-        &pixels,
-        width,
-        width - 100,
-        width - 8,
-        228,
-        278,
-    );
+    let quickadd_count =
+        count_secondary_browse_fill(&pixels, width, width - 100, width - 8, 228, 278);
     assert!(
         quickadd_count >= fill_target,
         "QuickAdd Browse must render as a filled, bordered button: fill pixels={quickadd_count}"
@@ -505,7 +534,8 @@ fn browse_is_a_visible_button() {
 
 #[test]
 fn section2_render_dump() {
-    let Some(dir) = std::env::var_os("UDM_SECTION2_RENDER_DIR").map(std::path::PathBuf::from) else {
+    let Some(dir) = std::env::var_os("UDM_SECTION2_RENDER_DIR").map(std::path::PathBuf::from)
+    else {
         return;
     };
     install();
@@ -516,7 +546,13 @@ fn section2_render_dump() {
             let ui = build_integration(language, theme, false, true);
             let window = crate::state::test_platform::latest_window();
             let pixels = render_frame(&window, 560, 504);
-            save(&dir, &format!("integration-{lang}-{th}.png"), &pixels, 560, 504);
+            save(
+                &dir,
+                &format!("integration-{lang}-{th}.png"),
+                &pixels,
+                560,
+                504,
+            );
             ui.hide().unwrap();
 
             let ui = build_detail(language, theme);
@@ -615,13 +651,18 @@ fn handoff_geometry_labels() {
                 let ink: Vec<_> = (left..start)
                     .filter(|&x| {
                         band.iter().any(|&(_, y)| {
-                            channel_delta(pixel(&blank, width, x, y), pixel(&blank, width, start, y))
-                                > 24
+                            channel_delta(
+                                pixel(&blank, width, x, y),
+                                pixel(&blank, width, start, y),
+                            ) > 24
                         })
                     })
                     .collect();
                 assert!(!ink.is_empty(), "missing label before {start} at {band:?}");
-                assert!(start - ink.last().unwrap() >= 6, "label crowds value at {start}");
+                assert!(
+                    start - ink.last().unwrap() >= 6,
+                    "label crowds value at {start}"
+                );
                 spans.push(start - ink[0]);
                 starts.push(start);
             }

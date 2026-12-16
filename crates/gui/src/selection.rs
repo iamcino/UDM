@@ -210,7 +210,13 @@ impl SelectionState {
                 let target = self
                     .cursor
                     .filter(|c| order.contains(c))
-                    .or_else(|| self.selected.iter().next().copied().filter(|s| order.contains(s)))
+                    .or_else(|| {
+                        self.selected
+                            .iter()
+                            .next()
+                            .copied()
+                            .filter(|s| order.contains(s))
+                    })
                     .or_else(|| order.first().copied());
                 if let Some(id) = target {
                     self.cursor = Some(id);
@@ -275,9 +281,7 @@ impl SelectionState {
         if order.is_empty() {
             return;
         }
-        let cur_idx = self
-            .cursor
-            .and_then(|c| order.iter().position(|x| *x == c));
+        let cur_idx = self.cursor.and_then(|c| order.iter().position(|x| *x == c));
         let next_idx = match cur_idx {
             Some(i) => {
                 let raw = i as isize + delta;
@@ -301,10 +305,7 @@ impl SelectionState {
     fn move_to(&mut self, order: &[u64], target: u64, extend: bool) {
         if extend {
             if self.anchor.map(|a| !order.contains(&a)).unwrap_or(true) {
-                self.anchor = self
-                    .cursor
-                    .filter(|c| order.contains(c))
-                    .or(Some(target));
+                self.anchor = self.cursor.filter(|c| order.contains(c)).or(Some(target));
             }
             self.selected.clear();
             self.select_range(order, target);
@@ -348,7 +349,10 @@ mod tests {
         let order = [10, 20, 30, 40, 50];
         let mut s = SelectionState::default();
 
-        assert_eq!(s.apply_key(KeyAction::MoveDown { extend: false }, &order, 2), KeyEffect::None);
+        assert_eq!(
+            s.apply_key(KeyAction::MoveDown { extend: false }, &order, 2),
+            KeyEffect::None
+        );
         assert_eq!(s.selected, all_ids(&[10]));
         assert_eq!(s.cursor, Some(10));
         assert_eq!(s.focused, Some(10));

@@ -16,7 +16,10 @@ fn kit_frame_specs_match_the_painted_strips() {
     let main = crate::kit_frame::FrameSpec::main_window();
     assert_eq!(main.caption_height, cino_ui::layout::CAPTION_STRIP_HEIGHT);
     assert!(main.minimize && main.maximize && main.resizable);
-    assert!(main.exclusions.is_empty(), "menu sits below the strip: no caption exclusion");
+    assert!(
+        main.exclusions.is_empty(),
+        "menu sits below the strip: no caption exclusion"
+    );
     let dialog = crate::kit_frame::FrameSpec::dialog();
     assert_eq!(dialog.caption_height, 32);
     assert!(dialog.minimize && dialog.maximize && dialog.resizable);
@@ -98,7 +101,10 @@ fn popup_body_is_opaque_kit_surface_dark_and_light() {
             std::fs::create_dir_all(&dir).unwrap();
             let bytes: Vec<_> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
             image::save_buffer(
-                dir.join(format!("popup-unit1-{}.png", if dark { "dark" } else { "light" })),
+                dir.join(format!(
+                    "popup-unit1-{}.png",
+                    if dark { "dark" } else { "light" }
+                )),
                 &bytes,
                 width,
                 height,

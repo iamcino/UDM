@@ -396,7 +396,10 @@ mod tests {
 
         let o = sel.handle_key(KeyAction::Home, true, false, 2, &order);
         assert_eq!(o.reveal_index, Some(0));
-        assert_eq!(sel.selected, [101, 102, 103, 104, 105].into_iter().collect());
+        assert_eq!(
+            sel.selected,
+            [101, 102, 103, 104, 105].into_iter().collect()
+        );
 
         let o = sel.handle_key(KeyAction::Space, false, false, 2, &order);
         assert!(o.changed);

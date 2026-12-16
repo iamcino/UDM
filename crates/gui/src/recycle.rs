@@ -129,9 +129,7 @@ fn rust_files(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
 fn permanent_remove_call_negative_cases() {
     let permanent = concat!("g.engine.rem", "ove(id as u64, tr", "ue)");
     assert!(permanent_remove_call(permanent));
-    assert!(!permanent_remove_call(
-        "g.engine.remove(id, false)"
-    ));
+    assert!(!permanent_remove_call("g.engine.remove(id, false)"));
     assert!(!permanent_remove_call("set.remove(&k)"));
 }
 

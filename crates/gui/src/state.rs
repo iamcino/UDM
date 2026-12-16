@@ -1527,12 +1527,6 @@ fn open_popup(g: &Rc<Gui>) {
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_hide_clicked(move || {
-            if let Some(g) = gw.upgrade() {
-                close_popup(&g);
-            }
-        });
-        let gw = Rc::downgrade(g);
         pop.on_open_main(move || {
             if let Some(g) = gw.upgrade() {
                 close_popup(&g);
@@ -1591,33 +1585,42 @@ fn open_popup(g: &Rc<Gui>) {
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_open_row(move |id| {
-            if let Some(g) = gw.upgrade() {
-                open_task_file(&g, id as u64, true);
-            }
-        });
-        let gw = Rc::downgrade(g);
-        pop.on_cancel_row(move |id| {
-            if let Some(g) = gw.upgrade() {
-                act_verb(&g, id as u64, TaskVerb::Cancel);
-            }
-        });
-        let gw = Rc::downgrade(g);
         pop.on_open_file_row(move |id| {
             if let Some(g) = gw.upgrade() {
                 open_task_file(&g, id as u64, false);
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_copy_url(move |id| {
+        pop.on_open_detail(move |id| {
             if let Some(g) = gw.upgrade() {
-                copy_task_url(&g, id as u64);
+                close_popup(&g);
+                crate::detail_manual::open(&g, id as u64);
             }
         });
         let gw = Rc::downgrade(g);
-        pop.on_copy_destination(move |id| {
+        pop.on_add_download(move || {
             if let Some(g) = gw.upgrade() {
-                copy_task_destination(&g, id as u64);
+                close_popup(&g);
+                crate::quick_add::open(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_open_drop_target(move || {
+            if let Some(g) = gw.upgrade() {
+                close_popup(&g);
+                crate::drop_target::open(&g);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_pause_all(move || {
+            if let Some(g) = gw.upgrade() {
+                all_act(&g, true);
+            }
+        });
+        let gw = Rc::downgrade(g);
+        pop.on_resume_all(move || {
+            if let Some(g) = gw.upgrade() {
+                all_act(&g, false);
             }
         });
         pop.on_quit(|| {
@@ -1838,14 +1841,13 @@ fn refresh_popup(g: &Rc<Gui>) {
     pop.set_pause_label(SharedString::from(popup_label(vi, "Pause")));
     pop.set_resume_label(SharedString::from(popup_label(vi, "Resume")));
     pop.set_retry_label(SharedString::from(popup_label(vi, "Retry")));
-    pop.set_cancel_label(SharedString::from(popup_label(vi, "Cancel")));
     pop.set_file_label(SharedString::from(popup_label(vi, "Open File")));
-    pop.set_folder_label(SharedString::from(popup_label(vi, "Open Folder")));
     pop.set_open_label(SharedString::from(popup_label(vi, "Open UDM")));
-    pop.set_copy_url_label(SharedString::from(popup_label(vi, "Copy URL")));
-    pop.set_copy_dest_label(SharedString::from(popup_label(vi, "Copy Destination")));
     pop.set_settings_label(SharedString::from(popup_label(vi, "Settings")));
-    pop.set_hide_label(SharedString::from(popup_label(vi, "Hide")));
+    pop.set_add_label(SharedString::from(popup_label(vi, "Add")));
+    pop.set_drop_label(SharedString::from(popup_label(vi, "Drop Target")));
+    pop.set_pause_all_label(SharedString::from(popup_label(vi, "Pause all")));
+    pop.set_resume_all_label(SharedString::from(popup_label(vi, "Resume all")));
     pop.set_empty_text(SharedString::from(if vi {
         "Không có tải đang chạy"
     } else {
@@ -1860,12 +1862,8 @@ fn refresh_popup(g: &Rc<Gui>) {
     } else {
         String::new()
     }));
-    let visible = rows.len().min(5);
-    if visible == 0 {
-        pop.set_selected_index(0);
-    } else if pop.get_selected_index() >= visible as i32 {
-        pop.set_selected_index(visible as i32 - 1);
-    }
+    pop.set_can_pause_all(rows.iter().any(|r| r.can_pause));
+    pop.set_can_resume_all(rows.iter().any(|r| r.can_resume));
     set_popup_rows(pop, rows.into_iter().take(5).collect());
     place_popup(pop, g);
 }
@@ -7170,9 +7168,9 @@ mod a1_render_tests {
         assert!(*g.popup_open.borrow(), "third right click reopens");
         {
             let borrowed = g.popup.borrow();
-            borrowed.as_ref().unwrap().invoke_hide_clicked();
+            borrowed.as_ref().unwrap().invoke_close_popup();
         }
-        assert!(!*g.popup_open.borrow(), "Hide closes immediately");
+        assert!(!*g.popup_open.borrow(), "Esc closes immediately");
     }
 
     #[test]

@@ -7,8 +7,10 @@ fn input_blocks(src: &str) -> Vec<String> {
     let mut offset = 0usize;
     for line in src.split_inclusive('\n') {
         let trimmed = line.trim_start().trim_end_matches(['\r', '\n']);
-        let opens = (trimmed.ends_with("TextField {") || trimmed.contains(":= TextField {")
-            || trimmed.ends_with("TextEdit {") || trimmed.contains(":= TextEdit {"))
+        let opens = (trimmed.ends_with("TextField {")
+            || trimmed.contains(":= TextField {")
+            || trimmed.ends_with("TextEdit {")
+            || trimmed.contains(":= TextEdit {"))
             && !trimmed.starts_with("import");
         if opens {
             let start = src[offset..].find('{').map(|i| offset + i).unwrap();
@@ -37,7 +39,8 @@ fn input_blocks(src: &str) -> Vec<String> {
 fn label_of(block: &str) -> Option<String> {
     block.lines().find_map(|l| {
         let t = l.trim();
-        t.strip_prefix("accessible-label:").map(|v| v.trim().trim_end_matches(';').to_string())
+        t.strip_prefix("accessible-label:")
+            .map(|v| v.trim().trim_end_matches(';').to_string())
     })
 }
 
@@ -56,11 +59,7 @@ fn visible_key(src: &str, key: &str) -> bool {
     })
 }
 
-fn assert_blocks(
-    file: &str,
-    blocks: &[String],
-    expected: &[&str],
-) {
+fn assert_blocks(file: &str, blocks: &[String], expected: &[&str]) {
     assert_eq!(
         blocks.len(),
         expected.len(),
@@ -69,11 +68,11 @@ fn assert_blocks(
         blocks.len()
     );
     for (i, (block, want)) in blocks.iter().zip(expected.iter()).enumerate() {
-        let got = label_of(block).unwrap_or_else(|| {
-            panic!("{file}: text input #{} has no accessible-label", i + 1)
-        });
+        let got = label_of(block)
+            .unwrap_or_else(|| panic!("{file}: text input #{} has no accessible-label", i + 1));
         assert_eq!(
-            &got, want,
+            &got,
+            want,
             "{file}: text input #{} accessible-label mismatch",
             i + 1
         );
@@ -169,11 +168,19 @@ fn u9_no_generic_text_field_label() {
                 "Checksum (sha256:..., optional)",
             ],
         ),
-        ("integration.slint", INTEGRATION, vec!["File name", "Save to"]),
+        (
+            "integration.slint",
+            INTEGRATION,
+            vec!["File name", "Save to"],
+        ),
         (
             "views/add.slint",
             ADDVIEW,
-            vec!["URLs, one per line", "Save to", "Expected checksum (optional)"],
+            vec![
+                "URLs, one per line",
+                "Save to",
+                "Expected checksum (optional)",
+            ],
         ),
     ] {
         for key in keys {

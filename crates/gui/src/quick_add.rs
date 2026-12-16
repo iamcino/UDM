@@ -859,7 +859,11 @@ fn paint(g: &Rc<Gui>) {
             .map(|rule| SharedString::from(category_item_label(&rule.id, vietnamese))),
     );
     let mut category_ids: Vec<SharedString> = vec![SharedString::from("")];
-    category_ids.extend(rules.iter().map(|rule| SharedString::from(rule.id.as_str())));
+    category_ids.extend(
+        rules
+            .iter()
+            .map(|rule| SharedString::from(rule.id.as_str())),
+    );
     let transport_labels: Vec<SharedString> = [
         "Auto - HTTP/3 when offered",
         "Prefer HTTP/3",

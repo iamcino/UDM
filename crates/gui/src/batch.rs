@@ -78,7 +78,7 @@ pub fn open(g: &Rc<Gui>) {
     let window = g.batch.borrow().window.clone();
     if let Some(window) = window {
         let _ = window.show();
-            window.invoke_grab_focus();
+        window.invoke_grab_focus();
     }
     tracing::info!("batch builder opened");
 }

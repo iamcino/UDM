@@ -92,12 +92,11 @@ pub fn popup_position(
     (x.clamp(l, (r - w).max(l)), y.clamp(t, (b - h).max(t)))
 }
 
-/// Logical height before the work-area cap. Padding (2 x 16), header
-/// and actions (34 each), and two 12px gaps total 124. Each 82px row
-/// has an 8px gap except the last. Empty state occupies one row.
-/// The optional more line reserves 20px plus another section gap.
+/// Logical height before the work-area cap. Header (54), the gap under
+/// the row card (10) and the bottom bar (70) total 134. Each row is
+/// 62px; the empty state occupies one row. The optional more line adds 24.
 pub fn popup_height(row_count: usize, has_more: bool) -> f32 {
-    116.0 + row_count.max(1) as f32 * 90.0 + if has_more { 32.0 } else { 0.0 }
+    134.0 + row_count.max(1) as f32 * 62.0 + if has_more { 24.0 } else { 0.0 }
 }
 
 pub fn physical_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
@@ -383,8 +382,7 @@ mod imp {
         hwnd: isize,
     }
 
-    static TASKBAR_CREATED_MSG: std::sync::atomic::AtomicU32 =
-        std::sync::atomic::AtomicU32::new(0);
+    static TASKBAR_CREATED_MSG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     static TASKBAR_CREATED_FLAG: std::sync::atomic::AtomicBool =
         std::sync::atomic::AtomicBool::new(false);
     static DPI_OR_SETTING_FLAG: std::sync::atomic::AtomicBool =
@@ -570,9 +568,7 @@ mod imp {
                 // would steal focus before its click event is drained.
                 // Existing commands remain available in the main window.
                 .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
-                .with_tooltip(&rig_tooltip(
-                    "UDM - Universal Download Manager".to_string(),
-                ))
+                .with_tooltip(&rig_tooltip("UDM - Universal Download Manager".to_string()))
                 .with_icon(icon)
                 .build()
                 .ok()?;
@@ -684,10 +680,7 @@ mod imp {
             }
             if TASKBAR_CREATED_FLAG.swap(false, Ordering::Relaxed) {
                 if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.update_badge) {
-                    let tip = self
-                        .tooltip_cache
-                        .as_deref()
-                        .unwrap_or(DEFAULT_TOOLTIP);
+                    let tip = self.tooltip_cache.as_deref().unwrap_or(DEFAULT_TOOLTIP);
                     if let Ok(rebuilt) = TrayIconBuilder::new()
                         .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
                         .with_tooltip(tip)
@@ -918,8 +911,8 @@ pub fn cursor_work_area() -> (i32, i32, i32, i32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        after_show, click_is_tray_activation, physical_size, point_in_rect_expanded,
-        popup_height, popup_position, ClickAnchor, ShownWindow, TrayAction,
+        after_show, click_is_tray_activation, physical_size, point_in_rect_expanded, popup_height,
+        popup_position, ClickAnchor, ShownWindow, TrayAction,
     };
 
     #[test]
@@ -954,20 +947,17 @@ mod tests {
 
     #[test]
     fn popup_height_matches_surface_layout() {
-        let padding = 2 * 16;
-        let header = 34;
-        let actions = 34;
-        let section_gap = 12;
-        let row = 82;
-        let row_gap = 8;
-        let more_line = section_gap + 20;
-        let chrome = padding + header + actions + 2 * section_gap;
+        let header = 54;
+        let card_gap = 10;
+        let bar = 70;
+        let row = 62;
+        let more_line = 24;
+        let chrome = header + card_gap + bar;
 
         for count in [0usize, 1, 3] {
             let slots = count.max(1);
             for more in [false, true] {
-                let expected = chrome + slots * row + (slots - 1) * row_gap
-                    + if more { more_line } else { 0 };
+                let expected = chrome + slots * row + if more { more_line } else { 0 };
                 let height = popup_height(count, more);
                 assert_eq!(height, expected as f32, "rows={count}, more={more}");
                 for scale in [1.0, 1.25, 1.5] {
@@ -979,8 +969,7 @@ mod tests {
 
         // Pin the Slint binding to the same independently counted blocks.
         let binding = format!(
-            r#"height: min(root.available-height, {}px + max(1, root.rows.length) * {}px + (root.more-text != "" ? {}px : 0px));"#,
-            chrome - row_gap, row + row_gap, more_line
+            r#"height: min(root.available-height, {chrome}px + max(1, root.rows.length) * {row}px + (root.more-text != "" ? {more_line}px : 0px));"#
         );
         assert!(include_str!("../ui/popup.slint").contains(&binding));
     }
@@ -1272,7 +1261,11 @@ mod paired_release_tests {
         assert_eq!(count, super::TRAY_SIZES.len());
         for (i, &expected) in super::TRAY_SIZES.iter().enumerate() {
             let off = 6 + i * 16;
-            let w = if bytes[off] == 0 { 256 } else { u32::from(bytes[off]) };
+            let w = if bytes[off] == 0 {
+                256
+            } else {
+                u32::from(bytes[off])
+            };
             let h = if bytes[off + 1] == 0 {
                 256
             } else {
@@ -1284,10 +1277,22 @@ mod paired_release_tests {
 
     #[test]
     fn dpi_selects_exact_frame_and_renders_crisp_badge_at_150_percent() {
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(96)), 16);
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(120)), 20);
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(144)), 24);
-        assert_eq!(super::select_frame_size(super::target_icon_px_for_dpi(192)), 32);
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(96)),
+            16
+        );
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(120)),
+            20
+        );
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(144)),
+            24
+        );
+        assert_eq!(
+            super::select_frame_size(super::target_icon_px_for_dpi(192)),
+            32
+        );
 
         let (plain, pw, ph) = super::build_tray_rgba(24, false).unwrap();
         let (badged, bw, bh) = super::build_tray_rgba(24, true).unwrap();

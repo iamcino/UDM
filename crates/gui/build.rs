@@ -42,7 +42,6 @@ fn main() {
     }
 }
 
-
 fn embed_windows_resources() {
     if std::env::var("UDM_EMBED_RC")
         .map(|v| v == "0")
