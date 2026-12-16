@@ -95,9 +95,9 @@ component LabeledIconButton inherits Rectangle {
     border-radius: UdmState.radius-control;
     background: root.primary
         ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
-        : touch.pressed ? UdmState.hue-purple.with-alpha(0.42)
-        : touch.has-hover ? UdmState.hue-purple.with-alpha(0.30)
-        : UdmState.hue-purple.with-alpha(0.10);
+        : touch.pressed ? Theme.label2.with-alpha(0.30)
+        : touch.has-hover ? Theme.label2.with-alpha(0.20)
+        : Theme.label2.with-alpha(0.10);
     border-width: fs.has-focus ? 2px : 0px;
     border-color: root.primary ? UdmState.accent-fg : UdmState.accent-ring;
     animate background { duration: 120ms; easing: ease-out; }
@@ -1025,13 +1025,12 @@ export component DownloadsView inherits Rectangle {
                         clicked => { root.clear-selection(); }
                     }
                     if !root.tight: LabeledIconButton {
-                        icon: Glyphs.broom;
+                        icon: Glyphs.checklist;
                         label: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }
                     }
                     if root.tight: SquircleButton {
-                        icon: Glyphs.broom;
-                        hue: UdmState.hue-purple;
+                        icon: Glyphs.checklist;
                         tip: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }
                     }

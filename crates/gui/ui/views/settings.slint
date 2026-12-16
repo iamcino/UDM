@@ -321,11 +321,18 @@ component SettingsNavItem inherits Rectangle {
     in property <IconData> icon;
     in property <bool> selected;
     callback clicked();
-    height: 34px;
-    border-radius: Theme.r-control;
-    background: root.selected ? Theme.sidebar-sel : touch.has-hover ? Theme.sidebar-sel.with-alpha(0.5) : transparent;
+    // Same look as the main sidebar's NavItem: fully rounded soft fill,
+    // clipped so the short accent bar sits inside the curve.
+    height: 32px;
+    border-radius: UdmState.radius-control;
+    clip: true;
+    background: root.selected
+        ? (touch.pressed || touch.has-hover ? UdmState.nav-selected-hover : UdmState.accent-soft)
+        : touch.pressed ? UdmState.nav-selected-hover
+        : touch.has-hover ? Theme.sidebar-sel : transparent;
+    animate background { duration: 120ms; easing: ease-out; }
     border-width: fs.has-focus ? 2px : 0px;
-    border-color: Theme.accent;
+    border-color: UdmState.accent-ring;
     accessible-role: tab;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -340,12 +347,12 @@ component SettingsNavItem inherits Rectangle {
     }
     touch := TouchArea { clicked => { fs.focus(); root.clicked(); } }
     if root.selected: Rectangle {
-        x: 0px;
+        x: 3px;
         y: 8px;
         width: 3px;
         height: parent.height - 16px;
-        border-radius: 2px;
-        background: Theme.accent;
+        border-radius: 1.5px;
+        background: UdmState.accent-ring;
     }
     HorizontalLayout {
         padding-left: 12px;
