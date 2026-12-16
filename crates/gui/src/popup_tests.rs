@@ -16,7 +16,7 @@ fn popup_renders_live_rows_and_constrained_viewport() {
         pop.set_settings_label(if vi { "Cài đặt" } else { "Settings" }.into());
         pop.set_drop_label(
             if vi {
-                "Cửa sổ thả"
+                "Ô thả đường dẫn"
             } else {
                 "Drop Target"
             }

@@ -1136,3 +1136,63 @@ fn main_window_canvas_render_dump() {
         }
     }
 }
+
+/// Drop target frames for the review, not a check: env UDM_DROP_RENDER_DIR.
+#[test]
+fn drop_target_canvas_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_DROP_RENDER_DIR").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    for theme in [0, 1] {
+        let th = if theme == 1 { "sang" } else { "toi" };
+        crate::state::test_platform::install();
+        let ui = crate::DropTargetWindow::new().unwrap();
+        ui.global::<crate::I18n>().on_translate(|text, language| {
+            if language == 1 {
+                crate::i18n::vi(text.as_str()).into()
+            } else {
+                text
+            }
+        });
+        ui.set_language_index(1);
+        ui.set_theme_index(theme);
+        ui.set_accent_index(0);
+        ui.invoke_apply_appearance();
+        ui.show().unwrap();
+        let window = crate::state::test_platform::latest_window();
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: LogicalPosition::new(5.0, 5.0),
+        });
+        let shot = |name: &str| {
+            let (w, h) = (560u32, 400u32);
+            window.set_size(slint::PhysicalSize::new(w, h));
+            let mut px = vec![Rgb8Pixel::default(); (w * h) as usize];
+            for pass in 0..3 {
+                window.request_redraw();
+                window.draw_if_needed(|r| {
+                    r.render(&mut px, w as usize);
+                });
+                if pass == 0 {
+                    crate::state::test_platform::settle_animations();
+                }
+            }
+            let bytes: Vec<_> = px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            image::save_buffer(dir.join(format!("{name}-{th}.png")), &bytes, w, h, image::ColorType::Rgb8)
+                .unwrap();
+        };
+        shot("o-tha-trong");
+        ui.set_drop_text(
+            "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso\nhttps://www.ietf.org/rfc/rfc9110.txt".into(),
+        );
+        ui.set_status_text("2 đường dẫn sẵn sàng để xem lại.".into());
+        ui.set_review_enabled(true);
+        shot("o-tha-co-duong-dan");
+        ui.set_drop_text("C:\\Users\\Cino\\setup.exe".into());
+        ui.set_status_text(crate::i18n::vi("No HTTP(S) URL found. Files and programs are not accepted - paste text with http:// or https:// links.").into());
+        ui.set_status_error(true);
+        ui.set_review_enabled(false);
+        shot("o-tha-loi");
+        ui.hide().unwrap();
+    }
+}

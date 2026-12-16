@@ -113,19 +113,17 @@ fn drop_target_dialog_is_fixed_size_no_maximize() {
 
 #[test]
 fn drop_target_content_label_placeholder_and_actions() {
+    // Canvas: one zone that names itself, a promise line under it, and a
+    // footer with Close and the primary Review.
     let drop = include_str!("../ui/droptarget.slint");
-    let label_at = drop
-        .find("label: I18n.tr(\"URLs\");")
-        .expect("visible URLs section label");
-    let label_block = source_block(drop, "label: I18n.tr(\"URLs\");", "SectionTitle {", 180);
+    let zone = source_block(drop, "zone-fs := FocusScope", "zone-fs := FocusScope", 600);
     assert!(
-        label_block.contains("SectionTitle {"),
-        "URLs must be a visible SectionTitle label: {label_block}"
+        zone.contains("accessible-label: I18n.tr(\"URLs\");"),
+        "the empty zone must name itself for screen readers: {zone}"
     );
-    let field_at = drop.find("field := TextEdit").expect("URL text area");
     assert!(
-        label_at < field_at,
-        "the URLs label must appear before the text area"
+        zone.contains("root.paste-requested();"),
+        "Ctrl V in the empty zone must paste: {zone}"
     );
 
     let field_block = source_block(drop, "field := TextEdit", "field := TextEdit", 700);
@@ -138,35 +136,40 @@ fn drop_target_content_label_placeholder_and_actions() {
         "the URL text area must carry an accessible label: {field_block}"
     );
 
-    let description = source_block(
+    let promise = source_block(
         drop,
-        "Paste URL text here. One URL opens the review draft;",
+        "Files and programs are never accepted.",
         "Text {",
-        500,
+        400,
     );
     assert!(
-        description.contains("color: Theme.label2;"),
-        "description must use readable Theme.label2: {description}"
+        promise.contains("Theme.label2"),
+        "the promise line must use readable Theme.label2: {promise}"
     );
     assert!(
-        !description.contains("UdmState.text-faint"),
-        "description must not use the washed text-faint token: {description}"
+        !promise.contains("UdmState.text-faint"),
+        "the promise line must not use the washed text-faint token: {promise}"
     );
     assert!(
-        px(description, "font-size") >= 12.0,
-        "description must be at least 12px"
-    );
-
-    let paste = source_block(drop, "label: I18n.tr(\"Paste\");", "ActionButton {", 300);
-    assert!(
-        paste.contains("secondary: true;"),
-        "Paste must be a secondary action: {paste}"
+        px(promise, "font-size") >= 12.0,
+        "the promise line must be at least 12px"
     );
 
-    let cancel = source_block(drop, "label: I18n.tr(\"Cancel\");", "ActionButton {", 350);
+    let paste = source_block(
+        drop,
+        "label: I18n.tr(\"Paste from clipboard\");",
+        "ActionButton {",
+        400,
+    );
     assert!(
-        cancel.contains("root.dismiss()"),
-        "Cancel must close the drop target: {cancel}"
+        paste.contains("secondary: true;") && paste.contains("root.paste-requested();"),
+        "Paste must be a secondary action that pastes: {paste}"
+    );
+
+    let close = source_block(drop, "label: I18n.tr(\"Close\");", "ActionButton {", 350);
+    assert!(
+        close.contains("root.dismiss()"),
+        "Close must close the drop target: {close}"
     );
 
     let review = source_block(

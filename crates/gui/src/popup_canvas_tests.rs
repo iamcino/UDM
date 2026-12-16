@@ -232,7 +232,7 @@ fn render_dump() {
     f.ui.set_total_text("2 đang tải · ".into());
     f.ui.set_total_speed("31,4 MiB/s".into());
     f.ui.set_add_label("Thêm".into());
-    f.ui.set_drop_label("Cửa sổ thả".into());
+    f.ui.set_drop_label("Ô thả đường dẫn".into());
     f.ui.set_open_label("Mở UDM".into());
     f.ui.set_settings_label("Cài đặt".into());
     f.ui.set_quit_label("Thoát".into());

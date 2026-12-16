@@ -589,30 +589,22 @@ mod tests {
         w.set_drop_text(SharedString::from("https://a.test/x.bin"));
         slint::platform::update_timers_and_animations();
 
-        let before_text = w.get_drop_text();
-        key(&w, Key::Backtab.into());
-        key(&w, " ".into());
-        assert!(
-            w.get_drop_text() != before_text || w.get_status_error(),
-            "Shift+Tab from the field must activate Paste first: text {:?}, status {:?}",
-            w.get_drop_text(),
-            w.get_status_text()
-        );
-
+        // Canvas order once text is in: the list, then Close, then Review.
+        // (Paste lives in the empty zone, where Ctrl V does the same.)
         let len = w.get_drop_text().len();
-        key(&w, Key::Tab.into());
+        w.invoke_grab_focus();
         key(&w, " ".into());
         assert_eq!(
             w.get_drop_text().len(),
             len + 1,
-            "Tab after Paste must land in the URL text area"
+            "grab-focus with text must land in the URL text area"
         );
 
         key(&w, Key::Tab.into());
         key(&w, " ".into());
         assert!(
             !f.g.drop_target.borrow().open,
-            "the next stop after the text area must be Cancel"
+            "the next stop after the text area must be Close"
         );
 
         open(&f.g);
@@ -623,7 +615,7 @@ mod tests {
         ));
         slint::platform::update_timers_and_animations();
         click_body(&w);
-        for _ in 0..4 {
+        for _ in 0..3 {
             key(&w, Key::Tab.into());
         }
         key(&w, " ".into());
@@ -907,10 +899,10 @@ mod a4_render_tests {
         f.drop_window
             .dispatch_event(WindowEvent::KeyReleased { text });
         slint::platform::update_timers_and_animations();
-        let paste_focus = render(&f.drop_window, "a4-drop-focus-paste", DROP);
+        let paste_focus = render(&f.drop_window, "a4-drop-focus-back", DROP);
         assert!(
             diff(&urls, &paste_focus) > 20,
-            "keyboard focus on Paste did not repaint"
+            "Shift+Tab out of the field did not repaint"
         );
         let pos = slint::LogicalPosition::new(4.0, 40.0);
         f.drop_window

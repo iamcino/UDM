@@ -439,7 +439,7 @@ fn drop_target_title_follows_the_selected_language() {
     assert_eq!(ui.get_title_text(), "Drop Target");
     ui.set_language_index(1);
     ui.invoke_apply_appearance();
-    assert_eq!(ui.get_title_text(), "Cửa sổ thả");
+    assert_eq!(ui.get_title_text(), "Ô thả đường dẫn");
     let open = include_str!("drop_target.rs");
     assert!(
         open.contains("created.invoke_apply_appearance();"),
