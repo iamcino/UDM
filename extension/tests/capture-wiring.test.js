@@ -357,6 +357,7 @@ async function settleStartup(s) {
     const html = read("sent.html");
     const js = read("sent.js");
     const css = read("sent.css");
+    const themeCss = read("theme.css");
     assert.ok(html.includes('role="status"'), "UX-ANNOUNCE-01 live status role");
     assert.ok(html.includes('aria-live="polite"'), "UX-ANNOUNCE-01 polite live region");
     assert.ok(html.includes('role="alert"'), "UX-ERROR-01 inline alert");
@@ -366,7 +367,7 @@ async function settleStartup(s) {
     assert.ok(js.includes("textContent"), "UX-TEXT-02 text is inserted as text, never markup");
     assert.ok(css.includes("min-height: 32px"), "UX-TARGET-01 keyboard/pointer target floor");
     assert.ok(css.includes(":focus-visible"), "UX-FOCUS-01 visible focus");
-    assert.ok(css.includes("prefers-color-scheme: dark"), "theme contrast media query");
+    assert.ok(themeCss.includes("prefers-color-scheme: dark"), "theme contrast media query");
   });
 
   await test("A2: an app without the offer cap keeps the v1 flow (no hold)", async () => {

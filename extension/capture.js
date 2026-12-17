@@ -735,15 +735,29 @@ function createV2Transport(deps) {
     return mode;
   }
 
+  /** Send one v2 request on the current transport. */
+  function request(msg) {
+    if (mode === "ws" && ws) return wsRequest(msg);
+    maybeUpgrade();
+    return Promise.resolve(deps.nativeRequest(msg)).catch(() => ({ status: "unavailable" }));
+  }
+
   return {
     connect,
     mode: () => mode,
     hello: () => hello,
-    /** Send one v2 request on the current transport. */
-    request(msg) {
-      if (mode === "ws" && ws) return wsRequest(msg);
-      maybeUpgrade();
-      return Promise.resolve(deps.nativeRequest(msg)).catch(() => ({ status: "unavailable" }));
+    request,
+    /** Refresh the hello-held snapshots without rebuilding the transport. */
+    async refresh() {
+      if (mode === "none") return hello;
+      const reply = await request(helloMsg());
+      if (reply && reply.status === "ok" && reply.v === 2) {
+        hello = Object.assign({}, hello, {
+          appearance: reply.appearance,
+          rules: reply.rules !== undefined ? reply.rules : hello && hello.rules,
+        });
+      }
+      return hello;
     },
     close: dropWs,
     /**

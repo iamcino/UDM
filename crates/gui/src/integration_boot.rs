@@ -107,6 +107,10 @@ pub fn start(paths: &Paths, engine: Arc<Engine>) -> Option<Arc<Coordinator>> {
     {
         let source_engine = engine_for_rules.clone();
         coordinator.set_rules_source(Box::new(move || source_engine.settings().capture));
+        let appearance_engine = engine_for_rules.clone();
+        coordinator.set_appearance_source(Box::new(move || {
+            usagi::config::appearance_snapshot(&appearance_engine.settings())
+        }));
         let sink_engine = engine_for_rules;
         coordinator.set_rules_sink(Box::new(move |rules| {
             let mut settings = sink_engine.settings();
@@ -225,11 +229,10 @@ fn reassert_registered_manifests(paths: &Paths) {
         // reads. Keep an existing copy in sync so it can never be
         // the stale one; never create a second copy.
         if machine {
-            let identity = usagi::integration::data_dir(paths)
-                .join(format!("host-manifest-{family}.json"));
+            let identity =
+                usagi::integration::data_dir(paths).join(format!("host-manifest-{family}.json"));
             if identity.exists() && identity != target {
-                if let Ok(ManifestReassert::Rewritten) =
-                    reassert_manifest_at(&identity, &expected)
+                if let Ok(ManifestReassert::Rewritten) = reassert_manifest_at(&identity, &expected)
                 {
                     tracing::info!(
                         family,

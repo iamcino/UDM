@@ -1,0 +1,143 @@
+/* Shared appearance tokens for popup, options and sent.html.
+ * Cinder stays solid in a browser page: the kit only makes Cinder translucent
+ * over Windows Mica (`mica-active`), which a browser page never has. */
+:root {
+  color-scheme: light;
+  --bg: #f3f3f3;
+  --window: transparent;
+  --card: #ffffff;
+  --card-hover: #f5f5f5;
+  --text: #1b1b1b;
+  --muted: #0000009e;
+  --hair: #00000017;
+  --edge: #0000000d;
+  --accent: #0a7aff;
+  /* Accent as TEXT (links, text buttons): #0a7aff is 3.6:1 on #f3f3f3, under UX-CONTRAST-01 4.5:1. */
+  --accent-text: #005fcc;
+  --on-accent: #ffffff;
+  --track: #00000038;
+  --warn: #8d5000;
+  --warn-soft: #ff9f0a1f;
+  --ok: #15803d;
+  --ok-soft: #34c75924;
+  --idle-soft: #0000000f;
+  --button: var(--idle-soft);
+  --danger: #b42318;
+  --card-blur: none;
+  --card-shadow: 0 0 #0000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    color-scheme: dark;
+    --bg: #202020;
+    --window: transparent;
+    --card: #2b2b2b;
+    --card-hover: #323232;
+    --text: #ffffff;
+    --muted: #ffffffc5;
+    --hair: #ffffff17;
+    --edge: #ffffff0f;
+    --accent: #4aa3ff;
+    --accent-text: #4aa3ff;
+    --on-accent: #001a33;
+    --track: #ffffff40;
+    --warn: #ffcc66;
+    --warn-soft: #ffb3401f;
+    --ok: #6ee7a0;
+    --ok-soft: #34c75929;
+    --idle-soft: #ffffff14;
+    --button: var(--idle-soft);
+    --danger: #ff9b93;
+    --card-blur: none;
+    --card-shadow: 0 0 #0000;
+  }
+}
+
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { color-scheme: dark; }
+
+:root[data-mode="dark"] {
+  --bg: #202020;
+  --window: transparent;
+  --card: #2b2b2b;
+  --card-hover: #323232;
+  --text: #ffffff;
+  --muted: #ffffffc5;
+  --hair: #ffffff17;
+  --edge: #ffffff0f;
+  --accent: #4aa3ff;
+  --accent-text: #4aa3ff;
+  --on-accent: #001a33;
+  --track: #ffffff40;
+  --warn: #ffcc66;
+  --warn-soft: #ffb3401f;
+  --ok: #6ee7a0;
+  --ok-soft: #34c75929;
+  --idle-soft: #ffffff14;
+  --button: var(--idle-soft);
+  --danger: #ff9b93;
+  --card-blur: none;
+  --card-shadow: 0 0 #0000;
+}
+
+:root[data-family="glass"][data-mode="light"] {
+  --bg: radial-gradient(120% 90% at 0% 0%, #c9dcff 0%, transparent 60%), radial-gradient(110% 90% at 100% 100%, #f6d3e8 0%, transparent 55%), #eef2f8;
+  --window: rgba(244, 246, 250, .54);
+  --card: rgba(255, 255, 255, .57);
+  --card-hover: rgba(255, 255, 255, .72);
+  --hair: #00000017;
+  --edge: #ffffff99;
+  --card-shadow: 0 1px 0 #ffffffcc inset, 0 0 0 1px #0000001a, 0 4px 16px #00000022;
+  --card-blur: blur(8px) saturate(160%);
+  --track: #00000038;
+}
+
+:root[data-family="glass"][data-mode="light"][data-frosted="on"] {
+  --window: rgba(244, 246, 250, .60);
+  --card: rgba(255, 255, 255, .62);
+  --card-hover: rgba(255, 255, 255, .76);
+}
+
+:root[data-family="glass"][data-mode="dark"] {
+  --bg: radial-gradient(120% 90% at 0% 0%, #1d3b7a 0%, transparent 60%), radial-gradient(110% 90% at 100% 100%, #4a1d5e 0%, transparent 55%), #0b0f1a;
+  --window: rgba(8, 10, 16, .48);
+  --card: rgba(18, 23, 34, .66);
+  --card-hover: rgba(18, 23, 34, .80);
+  --hair: #ffffff24;
+  --edge: #ffffff2e;
+  --card-shadow: 0 1px 0 #ffffff36 inset, 0 0 0 1px #00000038, 0 4px 16px #00000066;
+  --card-blur: blur(8px) saturate(160%);
+  --track: #ffffff40;
+}
+
+:root[data-family="glass"][data-mode="dark"][data-frosted="on"] {
+  --window: rgba(8, 10, 16, .58);
+  --card: rgba(18, 23, 34, .70);
+  --card-hover: rgba(18, 23, 34, .82);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-family="glass"][data-mode="light"] {
+    --window: #eef1f6;
+    --card: #ffffff;
+    --card-blur: none;
+  }
+  :root[data-family="glass"][data-mode="dark"] {
+    --window: #181b22;
+    --card: #242a36;
+    --card-blur: none;
+  }
+}
+
+body {
+  background: linear-gradient(var(--window), var(--window)), var(--bg);
+}
+
+.card {
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--edge), var(--card-shadow);
+  backdrop-filter: var(--card-blur);
+}
+
+:root[data-theme-pending] body { visibility: hidden; }

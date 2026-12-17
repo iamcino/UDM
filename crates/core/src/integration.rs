@@ -177,7 +177,9 @@ impl UserDecision {
     /// replay compares and what materialization uses.
     pub fn validate_and_normalize(&mut self) -> Result<()> {
         if self.dest_dir.trim().is_empty() {
-            return Err(Error::Other("integration: decision dest_dir is empty".into()));
+            return Err(Error::Other(
+                "integration: decision dest_dir is empty".into(),
+            ));
         }
         let filename = util::sanitize_filename(&self.filename);
         if filename.is_empty() {
@@ -642,6 +644,9 @@ struct Inner {
     /// engine's Settings), so a Settings save needs no push. When unset,
     /// `capture_rules` above is authoritative.
     rules_source: Option<RulesSource>,
+    /// Reads the current appearance snapshot from its owner (the GUI passes
+    /// the engine's Settings), so a Settings save needs no push.
+    appearance_source: Option<AppearanceSource>,
     /// Gecko extension origins (`moz-extension://<uuid>`, per profile),
     /// learned from a v2 `hello` (D2.3). Chromium origins derive from
     /// the caller id and need no entry.
@@ -675,6 +680,8 @@ pub struct OfferedRecord {
 pub type RulesSink = Box<dyn Fn(&crate::capture_rules::CaptureRules) + Send>;
 /// Reader of the authoritative capture rule set.
 pub type RulesSource = Box<dyn Fn() -> crate::capture_rules::CaptureRules + Send>;
+/// Reader of the authoritative appearance snapshot.
+pub type AppearanceSource = Box<dyn Fn() -> serde_json::Value + Send>;
 
 /// Default offer lease (D4.2): how long a `take` waits for `release`.
 pub const DEFAULT_OFFER_LEASE: Duration = Duration::from_secs(10);
@@ -716,6 +723,7 @@ impl Coordinator {
                 capture_rules: crate::capture_rules::CaptureRules::default(),
                 rules_sink: None,
                 rules_source: None,
+                appearance_source: None,
                 gecko_origins: HashMap::new(),
                 ws_bootstrap: None,
                 contexts: HashMap::new(),
@@ -927,12 +935,16 @@ impl Coordinator {
             Self::reconcile_expiry(&mut inner, idx, now)?;
             let rec = &inner.records[idx];
             if rec.intent.is_none() {
-                return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                    .with_detail("an abort tombstone already holds this key"));
+                return Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                        .with_detail("an abort tombstone already holds this key"),
+                );
             }
             if rec.fingerprint.as_deref() != Some(fingerprint.as_str()) {
-                return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                    .with_detail("same key, different intent"));
+                return Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                        .with_detail("same key, different intent"),
+                );
             }
             // A late attestation can still be bound while the integration
             // is prepared and the disposition was never established.
@@ -945,7 +957,10 @@ impl Coordinator {
                 Self::persist(&mut inner)?;
             }
             let rec = &inner.records[idx];
-            return Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec));
+            return Ok(IntegrationReply::of_record(
+                IntegrationStatus::of(rec.state),
+                rec,
+            ));
         }
         if intent.method == "POST" {
             let key = (caller.to_string(), tx.to_string());
@@ -989,7 +1004,10 @@ impl Coordinator {
         inner.records.push(rec);
         Self::persist(&mut inner)?;
         let rec = inner.records.last().expect("just pushed");
-        Ok(IntegrationReply::of_record(IntegrationStatus::Prepared, rec))
+        Ok(IntegrationReply::of_record(
+            IntegrationStatus::Prepared,
+            rec,
+        ))
     }
 
     /// Freeze §3 `commit`, amended in 0.3.0: the commitment is persisted
@@ -1023,23 +1041,26 @@ impl Coordinator {
         match inner.records[idx].state {
             IntegrationState::Aborted => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                    .with_detail("commit against an aborted integration"))
+                Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                        .with_detail("commit against an aborted integration"),
+                )
             }
             IntegrationState::Discarded => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                    .with_detail("commit against a discarded integration"))
+                Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                        .with_detail("commit against a discarded integration"),
+                )
             }
             IntegrationState::Expired => {
                 let rec = &inner.records[idx];
                 Ok(
-                    IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
-                        Self::detail_with_materialize_error(
+                    IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec)
+                        .with_detail(Self::detail_with_materialize_error(
                             "lease expired before commit; no automatic start",
                             rec,
-                        ),
-                    ),
+                        )),
                 )
             }
             IntegrationState::Committed => {
@@ -1048,10 +1069,12 @@ impl Coordinator {
                         && inner.records[idx].decision.as_ref() == Some(&supplied);
                     if !matches {
                         let rec = &inner.records[idx];
-                        return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                            .with_detail(
-                                "commit replay decision differs from the bound decision",
-                            ));
+                        return Ok(
+                            IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                                .with_detail(
+                                    "commit replay decision differs from the bound decision",
+                                ),
+                        );
                     }
                 }
                 if inner.records[idx].association_pending {
@@ -1060,15 +1083,17 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 if rec.association_pending {
                     Ok(
-                        IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
-                            Self::detail_with_materialize_error(
+                        IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec)
+                            .with_detail(Self::detail_with_materialize_error(
                                 "commitment durable; association pending",
                                 rec,
-                            ),
-                        ),
+                            )),
                     )
                 } else {
-                    Ok(IntegrationReply::of_record(IntegrationStatus::Committed, rec))
+                    Ok(IntegrationReply::of_record(
+                        IntegrationStatus::Committed,
+                        rec,
+                    ))
                 }
             }
             IntegrationState::Prepared => {
@@ -1086,22 +1111,29 @@ impl Coordinator {
                 }
                 if !browser_cancelled {
                     let rec = &inner.records[idx];
-                    return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                        .with_detail("commit requires the browser-cancelled confirmation"));
+                    return Ok(
+                        IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                            .with_detail("commit requires the browser-cancelled confirmation"),
+                    );
                 }
                 let bound = match decision {
                     Some(mut decision) => {
                         if let Err(err) = decision.validate_and_normalize() {
                             let rec = &inner.records[idx];
-                            return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                                .with_detail(err.to_string()));
+                            return Ok(IntegrationReply::of_record(
+                                IntegrationStatus::Conflict,
+                                rec,
+                            )
+                            .with_detail(err.to_string()));
                         }
                         Some(decision)
                     }
                     None if self.require_decision => {
                         let rec = &inner.records[idx];
-                        return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                            .with_detail("commit requires a user decision"));
+                        return Ok(
+                            IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                                .with_detail("commit requires a user decision"),
+                        );
                     }
                     None => None,
                 };
@@ -1121,15 +1153,17 @@ impl Coordinator {
                 let rec = &inner.records[idx];
                 if rec.association_pending {
                     Ok(
-                        IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec).with_detail(
-                            Self::detail_with_materialize_error(
+                        IntegrationReply::of_record(IntegrationStatus::RecoveryRequired, rec)
+                            .with_detail(Self::detail_with_materialize_error(
                                 "commitment durable; association pending",
                                 rec,
-                            ),
-                        ),
+                            )),
                     )
                 } else {
-                    Ok(IntegrationReply::of_record(IntegrationStatus::Committed, rec))
+                    Ok(IntegrationReply::of_record(
+                        IntegrationStatus::Committed,
+                        rec,
+                    ))
                 }
             }
         }
@@ -1180,8 +1214,10 @@ impl Coordinator {
         match inner.records[idx].state {
             IntegrationState::Committed => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Committed, rec)
-                    .with_detail("abort after commit has no effect on the task"))
+                Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Committed, rec)
+                        .with_detail("abort after commit has no effect on the task"),
+                )
             }
             IntegrationState::Aborted => {
                 let rec = &inner.records[idx];
@@ -1189,16 +1225,21 @@ impl Coordinator {
             }
             IntegrationState::Discarded => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Discarded, rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::Discarded,
+                    rec,
+                ))
             }
             IntegrationState::Prepared | IntegrationState::Expired => {
                 if !browser_retains {
                     let rec = &inner.records[idx];
-                    return Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec)
-                        .with_detail(
-                            "recovery intent retained: abort requires the \
+                    return Ok(
+                        IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec)
+                            .with_detail(
+                                "recovery intent retained: abort requires the \
                          browser-retains-download confirmation",
-                        ));
+                            ),
+                    );
                 }
                 inner.contexts.remove(&(caller.to_string(), tx.to_string()));
                 {
@@ -1243,20 +1284,31 @@ impl Coordinator {
                 }
                 Self::persist(&mut inner)?;
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Discarded, rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::Discarded,
+                    rec,
+                ))
             }
             IntegrationState::Discarded => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Discarded, rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::Discarded,
+                    rec,
+                ))
             }
             IntegrationState::Committed => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                    .with_detail("discard against a committed integration"))
+                Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                        .with_detail("discard against a committed integration"),
+                )
             }
             IntegrationState::Aborted | IntegrationState::Expired => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::of(rec.state),
+                    rec,
+                ))
             }
         }
     }
@@ -1330,7 +1382,10 @@ impl Coordinator {
                 ),
             );
         }
-        Ok(IntegrationReply::of_record(IntegrationStatus::of(rec.state), rec))
+        Ok(IntegrationReply::of_record(
+            IntegrationStatus::of(rec.state),
+            rec,
+        ))
     }
 
     /// Live prepared integrations for `caller`, plus records that expired
@@ -1460,8 +1515,10 @@ impl Coordinator {
         Self::sweep_offers(&mut inner, now);
         if let Some(idx) = Self::find(&inner.records, caller, tx) {
             let rec = &inner.records[idx];
-            return Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                .with_detail("offer for a transaction that already exists"));
+            return Ok(
+                IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                    .with_detail("offer for a transaction that already exists"),
+            );
         }
         let key = (caller.to_string(), tx.to_string());
         if let Some(existing) = inner.offers.get(&key) {
@@ -1560,22 +1617,33 @@ impl Coordinator {
                 }
                 Self::persist(&mut inner)?;
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Returned, rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::Returned,
+                    rec,
+                ))
             }
             IntegrationState::Discarded
                 if inner.records[idx].outcome.as_deref() == Some(RETURNED_OUTCOME) =>
             {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Returned, rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::Returned,
+                    rec,
+                ))
             }
             IntegrationState::Committed => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
-                    .with_detail("return against a committed integration"))
+                Ok(
+                    IntegrationReply::of_record(IntegrationStatus::Conflict, rec)
+                        .with_detail("return against a committed integration"),
+                )
             }
             state => {
                 let rec = &inner.records[idx];
-                Ok(IntegrationReply::of_record(IntegrationStatus::of(state), rec))
+                Ok(IntegrationReply::of_record(
+                    IntegrationStatus::of(state),
+                    rec,
+                ))
             }
         }
     }
@@ -1603,6 +1671,18 @@ impl Coordinator {
     pub fn set_rules_source(&self, source: RulesSource) {
         let mut inner = self.inner.lock().expect("integration lock poisoned");
         inner.rules_source = Some(source);
+    }
+
+    /// Read appearance from its owner on every use (the GUI: Settings).
+    pub fn set_appearance_source(&self, source: AppearanceSource) {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.appearance_source = Some(source);
+    }
+
+    /// The current appearance snapshot, when an owner is installed.
+    pub fn appearance(&self) -> Option<serde_json::Value> {
+        let inner = self.inner.lock().expect("integration lock poisoned");
+        inner.appearance_source.as_ref().map(|source| source())
     }
 
     /// Install the persistence hook for coordinator-made rule changes.
@@ -1637,7 +1717,9 @@ impl Coordinator {
         let reply = self.query(caller, tx)?;
         if matches!(
             reply.status,
-            IntegrationStatus::Prepared | IntegrationStatus::Committed | IntegrationStatus::RecoveryRequired
+            IntegrationStatus::Prepared
+                | IntegrationStatus::Committed
+                | IntegrationStatus::RecoveryRequired
         ) {
             let mut inner = self.inner.lock().expect("integration lock poisoned");
             let key = (caller.to_string(), tx.to_string());
@@ -1683,14 +1765,20 @@ impl Coordinator {
         let origin = origin.trim().trim_end_matches('/');
         let well_formed = origin
             .strip_prefix("moz-extension://")
-            .map(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+            .map(|id| {
+                !id.is_empty()
+                    && id.len() <= 64
+                    && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            })
             .unwrap_or(false);
         let gecko = caller.starts_with("gecko:") || caller.starts_with("firefox:");
         if !gecko || !well_formed || !self.caller_allowed(caller) {
             return;
         }
         let mut inner = self.inner.lock().expect("integration lock poisoned");
-        inner.gecko_origins.insert(caller.to_string(), origin.to_string());
+        inner
+            .gecko_origins
+            .insert(caller.to_string(), origin.to_string());
     }
 
     /// The allowed caller that owns a browser origin (WebSocket Origin
@@ -1773,7 +1861,9 @@ impl Coordinator {
     pub fn note_ext_version(&self, caller: &str, version: &str) {
         tracing::debug!(caller, version, "integration: extension version reported");
         let mut inner = self.inner.lock().expect("integration lock poisoned");
-        inner.ext_versions.insert(caller.to_string(), version.to_string());
+        inner
+            .ext_versions
+            .insert(caller.to_string(), version.to_string());
     }
 
     /// The last version this caller reported this session, if any. An
@@ -2049,8 +2139,6 @@ pub fn write_host_manifest(
     std::fs::write(&manifest_path, out).map_err(|e| Error::io(manifest_path.clone(), e))?;
     Ok(manifest_path)
 }
-
-
 
 /// REGHEAL (0.6.3): canonicalize one recorded caller to its family
 /// token (`chrome:` -> `chromium:`, `firefox:` -> `gecko:`); anything
@@ -2455,7 +2543,9 @@ mod tests {
         let manifest = scope_manifest_path(true, &install, &paths, "chromium");
         assert_eq!(
             manifest,
-            install.join("integration").join("host-manifest-chromium.json")
+            install
+                .join("integration")
+                .join("host-manifest-chromium.json")
         );
         write_stale_manifest(&manifest);
         let outcome = reassert_manifest_at(&manifest, &regheal_expected("sideloadid")).unwrap();
@@ -2529,7 +2619,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn regheal_discovery_derived_store_caller_discovered_by_gui_path() {
         // GUI discovery path: iterate the caller source the GUI uses and
@@ -2573,7 +2662,10 @@ mod tests {
             found.extend(coordinator.discovery(caller).unwrap());
         }
         let txs: Vec<&str> = found.iter().map(|e| e.tx.as_str()).collect();
-        assert!(txs.contains(&"tx-durable"), "durable caller discovered: {txs:?}");
+        assert!(
+            txs.contains(&"tx-durable"),
+            "durable caller discovered: {txs:?}"
+        );
         assert!(
             txs.contains(&"tx-discovery"),
             "derived store caller discovered by GUI path: {txs:?}"

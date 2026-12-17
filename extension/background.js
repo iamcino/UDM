@@ -14,6 +14,7 @@ if (typeof importScripts === "function") {
     importScripts("menus.js");
     importScripts("capture_rules.js");
     importScripts("capture.js");
+    importScripts("theme.js");
   } catch {
     /* Firefox script-list loading already provided UdmIntegration. */
   }
@@ -517,6 +518,30 @@ const captureTransport =
       })
     : null;
 
+function sameAppearance(a, b) {
+  if (!a || !b || typeof b !== "object" || Array.isArray(b)) return false;
+  const keys = Object.keys(b);
+  return (
+    keys.length === 3 &&
+    a.theme === b.theme &&
+    a.theme_name === b.theme_name &&
+    a.frosted === b.frosted &&
+    keys.every((key) => key === "theme" || key === "theme_name" || key === "frosted")
+  );
+}
+
+// Cache the app's appearance snapshot for the pages. An older app carries
+// no appearance in hello; then the last cached value remains the fallback.
+async function persistAppearance(hello) {
+  const theme = globalThis.UdmTheme;
+  const raw = theme && typeof theme.fromHello === "function" ? theme.fromHello(hello) : null;
+  if (!raw || !api.storage || !api.storage.local) return;
+  const got = await api.storage.local.get(theme.KEY);
+  const stored = got && got[theme.KEY];
+  if (!sameAppearance(raw, stored)) await api.storage.local.set({ [theme.KEY]: raw });
+}
+globalThis.UdmPersistAppearance = persistAppearance;
+
 // One connect at a time: a download hold, sent.html polling and worker
 // startup may all ask for the transport at once.
 let captureConnecting = null;
@@ -526,9 +551,10 @@ function captureConnect() {
   captureConnecting = captureTransport
     .connect()
     .then(
-      (mode) => {
+      async (mode) => {
         const hello = captureTransport.hello();
         if (hello && hello.rules) captureRules = hello.rules;
+        await persistAppearance(hello).catch(() => {});
         return mode;
       },
       () => "none",
@@ -784,6 +810,26 @@ if (captureTransport && !IS_FIREFOX && api.downloads.onDeterminingFilename) {
 // worker owns every wire request and every browser download re-issue.
 if (api.runtime && api.runtime.onMessage && api.runtime.onMessage.addListener) {
   api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg && msg.type === "udm-appearance-refresh" && typeof msg.tx === "undefined") {
+      if (!captureTransport) {
+        sendResponse({});
+        return undefined;
+      }
+      captureConnectWithin(800)
+        .then(async () => {
+          if (captureTransport.mode() !== "none" && typeof captureTransport.refresh === "function") {
+            await captureTransport.refresh();
+            const hello = captureTransport.hello();
+            if (hello && hello.rules) captureRules = hello.rules;
+            await persistAppearance(hello);
+          }
+        })
+        .then(
+          () => sendResponse({ ok: true }),
+          () => sendResponse({ ok: true }),
+        );
+      return true;
+    }
     // The popup's connection badge. Loopback only, and only while the
     // popup is open; a build without the capture transport answers nothing.
     if (msg && msg.type === "udm-popup-status" && typeof msg.tx === "undefined") {

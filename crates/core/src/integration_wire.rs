@@ -222,6 +222,9 @@ fn dispatch_v2(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
             // D5.3: the rule snapshot the extension prefilters with.
             let rules = serde_json::to_value(coordinator.capture_rules()).unwrap_or(Value::Null);
             let mut out = json!({"v": WIRE_V2, "op": "hello", "status": "ok", "caps": V2_CAPS, "rules": rules});
+            if let Some(appearance) = coordinator.appearance() {
+                out["appearance"] = appearance;
+            }
             // D2.3: the WebSocket bootstrap, for a paired caller only.
             if let Some((port, token)) = coordinator.ws_bootstrap() {
                 if coordinator.caller_allowed(caller) {

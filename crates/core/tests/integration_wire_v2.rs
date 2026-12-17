@@ -216,6 +216,23 @@ fn v2_hello_advertises_caps_and_echoes_id() {
     assert_eq!(bad["detail"], "invalid id");
 }
 
+#[test]
+fn v2_hello_includes_appearance_only_when_a_source_is_set() {
+    let r = rig();
+    let hello = json!({"v":2,"op":"hello","id":31});
+    let without = dispatch(&r.coordinator, ALICE, &hello);
+    assert!(without.get("appearance").is_none());
+
+    let appearance = json!({"theme":"light","theme_name":"liquid glass","frosted":true});
+    r.coordinator
+        .set_appearance_source(Box::new(move || appearance.clone()));
+    let with = dispatch(&r.coordinator, ALICE, &hello);
+    assert_eq!(
+        with["appearance"],
+        json!({"theme":"light","theme_name":"liquid glass","frosted":true})
+    );
+}
+
 /// The 20 s keepalive op: an `ok` echo with the id, no state change.
 #[test]
 fn v2_ping_keepalive() {
@@ -426,8 +443,14 @@ fn v2_return_to_browser() {
     );
     let show = dispatch(c, ALICE, &json!({"v":2,"op":"show","tx":"t-ret-prep"}));
     assert_eq!(show["status"], "prepared");
-    assert_eq!(c.take_show_requests(), vec![(ALICE.to_string(), "t-ret-prep".to_string())]);
-    assert!(c.take_show_requests().is_empty(), "the GUI drain consumes the request");
+    assert_eq!(
+        c.take_show_requests(),
+        vec![(ALICE.to_string(), "t-ret-prep".to_string())]
+    );
+    assert!(
+        c.take_show_requests().is_empty(),
+        "the GUI drain consumes the request"
+    );
     let ret = dispatch(c, ALICE, &json!({"v":2,"op":"return","tx":"t-ret-prep"}));
     assert_eq!(ret["status"], "returned");
     assert_eq!(ret["state"], "discarded");

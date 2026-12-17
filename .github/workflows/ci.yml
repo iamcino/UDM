@@ -52,6 +52,17 @@ jobs:
       - name: Installer close-running tests
         run: python3 tools/test-installer-close-running.py
 
+  # Browser extension unit tests (Node, no browser). Cheap: checkout + the
+  # runner's preinstalled Node.
+  extension-tests:
+    name: Extension tests (Node)
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extension unit tests
+        run: node --test "extension/tests/*.test.js"
+
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
   # 2026-12-11 to both of Cino's emails): every commit entering main is Cino-authored. The land path asserts the exact push range before the push

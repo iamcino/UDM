@@ -95,6 +95,31 @@ impl ConflictPolicy {
 /// theme can be inserted anywhere without changing anyone's choice.
 pub const THEME_NAMES: &[&str] = &["cinder", "liquid-glass"];
 
+/// Appearance snapshot for the browser extension (wire v2 `hello`, field
+/// `appearance`). Read by key from the serialized Settings so whatever theme
+/// keys the app persists (`theme`, `theme_name`, and `frosted` once stored)
+/// reach the extension from the one source of truth, never a copy.
+pub fn appearance_snapshot(settings: &Settings) -> serde_json::Value {
+    appearance_from_value(&serde_json::to_value(settings).unwrap_or(serde_json::Value::Null))
+}
+
+/// Pure half of [`appearance_snapshot`]: exactly {theme, theme_name, frosted}.
+pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
+    let theme = v
+        .get("theme")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("dark");
+    let theme_name = v
+        .get("theme_name")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or(THEME_NAMES[0]);
+    let frosted = v
+        .get("frosted")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted})
+}
+
 /// All tunables. Serialised as JSON into the `settings` table.
 ///
 /// There is deliberately **no** field for analytics, telemetry, update
@@ -540,6 +565,52 @@ fn parse_bool(value: &str) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn appearance_defaults_match_the_extension_contract() {
+        assert_eq!(
+            appearance_snapshot(&Settings::default()),
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false})
+        );
+    }
+
+    #[test]
+    fn appearance_passes_light_and_auto_through() {
+        for theme in ["light", "auto"] {
+            let mut settings = Settings::default();
+            settings.theme = theme.to_string();
+            assert_eq!(appearance_snapshot(&settings)["theme"], theme);
+        }
+    }
+
+    #[test]
+    fn appearance_from_value_keeps_exactly_the_three_contract_keys() {
+        let value = serde_json::json!({
+            "theme": "light",
+            "theme_name": "liquid glass",
+            "frosted": true,
+            "accent": "blue",
+            "unrelated": {"nested": true}
+        });
+        assert_eq!(
+            appearance_from_value(&value),
+            serde_json::json!({"theme":"light","theme_name":"liquid glass","frosted":true})
+        );
+    }
+
+    #[test]
+    fn appearance_from_value_defaults_missing_and_wrong_types() {
+        assert_eq!(
+            appearance_from_value(
+                &serde_json::json!({"theme": 3, "theme_name": null, "frosted": "yes"})
+            ),
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false})
+        );
+        assert_eq!(
+            appearance_from_value(&serde_json::Value::Null),
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false})
+        );
+    }
 
     #[test]
     fn stale_factory_user_agent_follows_the_compiled_version() {
