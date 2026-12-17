@@ -325,6 +325,7 @@ export component AppWindow inherits Window {
             root.theme-index = root.theme-pref;
         }
         Theme.dark = root.theme-index == 0;
+        Theme.family = root.theme-family;
         Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
         root.native-color-scheme = root.theme-pref == 2 ? ColorScheme.unknown
