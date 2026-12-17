@@ -244,11 +244,11 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     }
 
     fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
-        let marker = format!("{name}: dark ? ");
-        let start = source
-            .find(&marker)
-            .unwrap_or_else(|| panic!("missing Theme.{name}"))
-            + marker.len();
+        let name_at = source
+            .find(&format!("{name}:"))
+            .unwrap_or_else(|| panic!("missing Theme.{name}"));
+        let marker = "dark ? ";
+        let start = name_at + source[name_at..].find(marker).unwrap() + marker.len();
         let rest = &source[start..];
         let (dark_part, light_part) = rest.split_once(':').unwrap();
         (first_colour(dark_part), first_colour(light_part))
