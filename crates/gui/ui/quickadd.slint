@@ -67,6 +67,8 @@ export component QuickAddWindow inherits Window {
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
+    in-out property <int> theme-family: 0;
+    in-out property <bool> theme-frosted: false;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
@@ -143,6 +145,8 @@ export component QuickAddWindow inherits Window {
 
     public function apply-appearance() {
         Theme.dark = root.theme-index == 0;
+        Theme.family = root.theme-family;
+        Theme.frosted = root.theme-frosted;
         Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
         Lang.english = root.language-index == 0;
     }

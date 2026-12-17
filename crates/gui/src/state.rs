@@ -1832,6 +1832,8 @@ fn refresh_popup(g: &Rc<Gui>) {
     let borrowed_popup = g.popup.borrow();
     if let Some(pop) = borrowed_popup.as_ref() {
         pop.set_theme_dark(ui.get_theme_index() == 0);
+        pop.set_theme_family(ui.get_theme_family());
+        pop.set_theme_frosted(ui.get_theme_frosted());
         pop.invoke_apply_theme();
     }
     drop(borrowed_popup);
@@ -5028,6 +5030,7 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         .get(ui.get_theme_family() as usize)
         .unwrap_or(&usagi::config::THEME_NAMES[0])
         .to_string();
+    settings.frosted = ui.get_theme_frosted();
 }
 
 /// Fill the Speed limit dropdown from the engine's total cap.
@@ -5062,6 +5065,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
             .position(|t| *t == s.theme_name)
             .unwrap_or(0) as i32,
     );
+    ui.set_theme_frosted(s.frosted);
     ui.invoke_apply_native_theme();
     follow_native_theme(ui);
     ui.set_set_max_tasks(s.max_concurrent_tasks as i32);

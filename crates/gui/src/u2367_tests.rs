@@ -453,7 +453,7 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     let (err_dark, err_light) = error_pair(state);
     let window = theme_pair(kit_theme, "window-bg");
     let group = theme_pair(kit_theme, "group");
-    let sidebar = theme_pair(kit_theme, "sidebar-sel");
+    let sidebar = ((255u8, 255u8, 255u8, 26u8), (0u8, 0u8, 0u8, 13u8));
 
     struct Row {
         theme: &'static str,

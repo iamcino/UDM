@@ -268,18 +268,24 @@ fn paint(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let window = g.drop_target.borrow().window.clone();
     let Some(window) = window else { return };
-    let lang = ui.get_language_index();
-    let theme = ui.get_theme_index();
-    let accent = ui.get_accent_index();
-    if window.get_language_index() != lang
-        || window.get_theme_index() != theme
-        || window.get_accent_index() != accent
-    {
-        window.set_language_index(lang);
-        window.set_theme_index(theme);
-        window.set_accent_index(accent);
-        window.invoke_apply_appearance();
-    }
+     let lang = ui.get_language_index();
+     let theme = ui.get_theme_index();
+     let accent = ui.get_accent_index();
+     let family = ui.get_theme_family();
+     let frosted = ui.get_theme_frosted();
+     if window.get_language_index() != lang
+         || window.get_theme_index() != theme
+         || window.get_accent_index() != accent
+         || window.get_theme_family() != family
+         || window.get_theme_frosted() != frosted
+     {
+         window.set_language_index(lang);
+         window.set_theme_index(theme);
+         window.set_accent_index(accent);
+         window.set_theme_family(family);
+         window.set_theme_frosted(frosted);
+         window.invoke_apply_appearance();
+     }
 }
 
 /// Top-right of the captured work area, clamped inside it. The tray popup

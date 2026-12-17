@@ -421,7 +421,7 @@ export component SettingsView inherits Rectangle {
     in property <bool> startup-location-warn;
     in-out property <int> accent-index;
     in-out property <int> theme-family;
-    in-out property <int> language-index;
+    in-out property <bool> theme-frosted;    in-out property <int> language-index;
     callback appearance-changed;
     // Updater surface: flag-file bound. Checks resolve on by default and run
     // at startup and every 6 hours, plus on manual action; applying is manual.
@@ -624,6 +624,11 @@ export component SettingsView inherits Rectangle {
                                 }
                             }
                             SetRow {
+                                glyph: Glyphs.appearance;
+                                title: I18n.tr("Frosted");
+                                note: I18n.tr("Frosted glass surfaces.");
+                                Switch { checked <=> root.theme-frosted; toggled => { root.appearance-changed(); } }
+                            }                            SetRow {
                                 glyph: Glyphs.appearance;
                                 title: I18n.tr("Color mode");
                                 Segmented {

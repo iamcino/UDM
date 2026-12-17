@@ -858,6 +858,8 @@ fn paint(g: &Rc<Gui>) {
             .unwrap_or(0);
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
+    let family = g.ui.upgrade().map(|ui| ui.get_theme_family()).unwrap_or(0);
+    let frosted = g.ui.upgrade().map(|ui| ui.get_theme_frosted()).unwrap_or(false);
     let vietnamese = lang == 1;
     let settings = g.engine.settings();
     let rules = settings.category_rules();
@@ -926,8 +928,9 @@ fn paint(g: &Rc<Gui>) {
             .unwrap_or_default();
         let differs = window.get_language_index() != lang
             || window.get_theme_index() != theme
-            || window.get_accent_index() != accent;
-        (
+            || window.get_accent_index() != accent
+            || window.get_theme_family() != family
+            || window.get_theme_frosted() != frosted;        (
             session.draft.clone(),
             review_rows,
             session.review.is_some(),
@@ -949,6 +952,8 @@ fn paint(g: &Rc<Gui>) {
         window.set_language_index(lang);
         window.set_theme_index(theme);
         window.set_accent_index(accent);
+        window.set_theme_family(family);
+        window.set_theme_frosted(frosted);
         window.invoke_apply_appearance();
     }
     window.set_url_text(SharedString::from(draft.url.clone()));

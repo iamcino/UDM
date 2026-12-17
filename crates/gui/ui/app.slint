@@ -312,7 +312,7 @@ export component AppWindow inherits Window {
     callback show-popup;
     in-out property <int> accent-index <=> UdmState.accent-index;
     in-out property <int> theme-family <=> UdmState.theme-family;
-    in-out property <int> language-index <=> I18n.language;
+    in-out property <bool> theme-frosted <=> UdmState.frosted;    in-out property <int> language-index <=> I18n.language;
     in-out property <ColorScheme> native-color-scheme <=> Palette.color-scheme;
     // First-frame paint color (state::follow_native_theme): the native
     // show-time erase uses the scene's own window background.
@@ -326,8 +326,8 @@ export component AppWindow inherits Window {
         }
         Theme.dark = root.theme-index == 0;
         Theme.family = root.theme-family;
-        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
-        Lang.english = root.language-index == 0;
+        Theme.frosted = root.theme-frosted;
+        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];        Lang.english = root.language-index == 0;
         root.native-color-scheme = root.theme-pref == 2 ? ColorScheme.unknown
             : root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
     }
@@ -975,8 +975,8 @@ export component AppWindow inherits Window {
                             startup-location-warn: root.set-startup-location-warn;
                             accent-index <=> root.accent-index;
                             theme-family <=> root.theme-family;
-                            language-index <=> root.language-index;
-                            appearance-changed => { root.appearance-changed(); }
+                            theme-frosted <=> root.theme-frosted;
+                            language-index <=> root.language-index;                            appearance-changed => { root.appearance-changed(); }
                             download-dir <=> root.set-download-dir;
                             max-tasks <=> root.set-max-tasks;
                             segments <=> root.set-segments;
