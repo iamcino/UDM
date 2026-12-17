@@ -379,13 +379,29 @@ fn section_labels_are_readable_size_and_contrast() {
         )
     }
     fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
+        // Kit 0.7 branches Liquid Glass first (`glass ? ... : (dark ? ...)`).
+        // UDM ships Cinder only at this head (Theme.family is never set and
+        // theme-families is ["Cinder"]), so the oracle must read the non-glass
+        // branch for every token. Taking the first `dark ?` mixed the glass
+        // sidebar-sel (#ffffff28) over the Cinder group (#2b2b2b), a surface
+        // that never renders. When glass is wired, extend this oracle to
+        // composite both families instead of flipping the branch read here.
         let name_at = source
-            .find(&format!("{name}:"))
+            .find(&format!("property <color> {name}:"))
             .unwrap_or_else(|| panic!("missing Theme.{name}"));
-        let marker = "dark ? ";
-        let start = name_at + source[name_at..].find(marker).unwrap() + marker.len();
-        let (dark, light) = source[start..].split_once(':').unwrap();
-        (first_colour(dark), first_colour(light))
+        let rest = &source[name_at..];
+        let expr = &rest[..rest.find(';').unwrap()];
+        let marker = if expr.contains("glass") {
+            ": (dark ? "
+        } else {
+            "dark ? "
+        };
+        let start = expr
+            .find(marker)
+            .unwrap_or_else(|| panic!("missing Cinder branch for Theme.{name}: {expr}"))
+            + marker.len();
+        let (dark_part, light_part) = expr[start..].split_once(':').unwrap();
+        (first_colour(dark_part), first_colour(light_part))
     }
     fn over(fg: Rgba, bg: (u8, u8, u8)) -> (u8, u8, u8) {
         let a = fg.3 as f32 / 255.0;
