@@ -241,6 +241,9 @@ pub fn route_os_drop(g: &Rc<crate::state::Gui>, drop: OsDrop) {
 /// cleared by a later style rewrite is re-applied on the next tick: the
 /// `DragAcceptFiles` call is unconditional and the WS_EX_ACCEPTFILES bit is
 /// read back right after (fail-closed rig leg).
+#[cfg(windows)]
+static LAST_NATIVE_ACCEPT: std::sync::Mutex<Option<(isize, bool)>> = std::sync::Mutex::new(None);
+
 pub fn enable_native_accept(window: &slint::Window) {
     #[cfg(windows)]
     {
@@ -249,25 +252,42 @@ pub fn enable_native_accept(window: &slint::Window) {
             return;
         }
         let had = accept_files_enabled(hwnd);
-        unsafe {
-            use windows_sys::Win32::UI::Shell::DragAcceptFiles;
-            DragAcceptFiles(hwnd, 1);
-        }
-        // Re-apply once more if the read-back shows the bit still missing
-        // (a concurrent style rewrite can race the first call).
-        if !accept_files_enabled(hwnd) {
+        if !had {
             unsafe {
                 use windows_sys::Win32::UI::Shell::DragAcceptFiles;
                 DragAcceptFiles(hwnd, 1);
             }
+            // Re-apply once more if the read-back shows the bit still missing
+            // (a concurrent style rewrite can race the first call).
+            if !accept_files_enabled(hwnd) {
+                unsafe {
+                    use windows_sys::Win32::UI::Shell::DragAcceptFiles;
+                    DragAcceptFiles(hwnd, 1);
+                }
+            }
         }
-        tracing::info!(
-            hwnd,
-            wired = is_installed(),
-            accept_files = accept_files_enabled(hwnd),
-            had_accept_files = had,
-            "os_drop WIRED native accept applied (DragAcceptFiles; r3 registration read-back)"
-        );
+        let accept_files = accept_files_enabled(hwnd);
+        let should_log = LAST_NATIVE_ACCEPT
+            .lock()
+            .map(|mut last| {
+                let current = (hwnd, accept_files);
+                if *last == Some(current) && had {
+                    false
+                } else {
+                    *last = Some(current);
+                    true
+                }
+            })
+            .unwrap_or(true);
+        if should_log {
+            tracing::info!(
+                hwnd,
+                wired = is_installed(),
+                accept_files,
+                had_accept_files = had,
+                "os_drop WIRED native accept applied (DragAcceptFiles; r3 registration read-back)"
+            );
+        }
     }
     #[cfg(not(windows))]
     {

@@ -567,19 +567,31 @@ function createV2Transport(deps) {
     if (mode !== "nm" || upgrading || !deps.WebSocketCtor) return;
     if (clock() - lastWsTry < WS_RETRY_MS) return;
     lastWsTry = clock();
-    upgrading = Promise.resolve(deps.getCached())
-      .catch(() => null)
-      .then((endpoint) => tryWs(endpoint))
-      .then((sock) => {
-        if (sock && mode === "nm") {
-          ws = sock;
-          mode = "ws";
-          startKeepalive();
-        } else if (sock) {
-          sock.close();
+    upgrading = (async () => {
+      const cached = await Promise.resolve(deps.getCached()).catch(() => null);
+      let sock = cached ? await tryWs(cached) : false;
+      if (!sock && mode === "nm") {
+        // Re-bootstrap over NM so UDM re-registers ext_origin (e.g. after
+        // an app restart) and issues a fresh port/token.
+        const freshHello = await Promise.resolve(deps.nativeRequest(helloMsg())).catch(() => null);
+        if (freshHello && freshHello.ws && freshHello.ws.port && freshHello.ws.token) {
+          const endpoint = {
+            port: freshHello.ws.port,
+            token: freshHello.ws.token,
+            caller: freshHello.ws.caller || deps.caller,
+          };
+          await Promise.resolve(deps.setCached(endpoint)).catch(() => null);
+          sock = await tryWs(endpoint);
         }
-      })
-      .finally(() => (upgrading = null));
+      }
+      if (sock && mode === "nm") {
+        ws = sock;
+        mode = "ws";
+        startKeepalive();
+      } else if (sock) {
+        sock.close();
+      }
+    })().finally(() => (upgrading = null));
   }
 
   function startKeepalive() {
@@ -626,8 +638,9 @@ function createV2Transport(deps) {
     return new Promise((resolve) => {
       if (!endpoint || !deps.WebSocketCtor) return resolve(false);
       let settled = false;
+      let opened = false;
       let sock;
-      const done = (ok, unauthorized) => {
+      const done = (ok, clearCache) => {
         if (settled) return;
         settled = true;
         timers.clearTimeout(timer);
@@ -637,22 +650,23 @@ function createV2Transport(deps) {
           } catch {
             /* ignore */
           }
-          if (unauthorized) Promise.resolve(deps.setCached(null)).catch(() => null);
+          if (clearCache) Promise.resolve(deps.setCached(null)).catch(() => null);
         }
         resolve(ok ? sock : false);
       };
-      const timer = timers.setTimeout(() => done(false), WS_PAIR_TIMEOUT_MS);
+      const timer = timers.setTimeout(() => done(false, !opened), WS_PAIR_TIMEOUT_MS);
       try {
         sock = new deps.WebSocketCtor(`ws://127.0.0.1:${endpoint.port}/capture`, WS_SUBPROTOCOL);
       } catch {
-        return done(false);
+        return done(false, true);
       }
       sock.onopen = () => {
+        opened = true;
         sock.send(JSON.stringify({ v: 2, op: "pair", token: endpoint.token, caller: endpoint.caller || deps.caller }));
       };
-      sock.onerror = () => done(false);
+      sock.onerror = () => done(false, !opened);
       sock.onclose = (ev) => {
-        if (!settled) done(false, ev && ev.code === WS_UNAUTHORIZED);
+        if (!settled) done(false, !opened || (ev && ev.code === WS_UNAUTHORIZED));
         else if (ws === sock) dropWs();
       };
       sock.onmessage = (ev) => {
