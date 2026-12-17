@@ -823,7 +823,8 @@ pub fn setup(
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
     ui.on_open_chrome_store(move || shell_open_url(CHROME_WEB_STORE_URL));
     ui.on_open_edge_store(move || shell_open_url(EDGE_ADDONS_URL));
-    ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));
+    let g = gui.clone();
+    ui.on_open_firefox_store(move || open_firefox_addons(&g));
 
     // Debug-only evidence hook: auto-show the popover so a PrintWindow rig
     // can capture the real window without racing the shared tray icon. A
@@ -4422,7 +4423,7 @@ fn refresh_browser_rows(g: &Rc<Gui>) {
                 ui.set_set_firefox_outdated(freshness == crate::browser::ExtFreshness::Outdated);
                 let notice = match crate::browser::gecko_notice(&gecko_detected, tier == 3) {
                     crate::browser::GeckoNotice::ZenRegression => "Zen Browser 1.21.15b and later has an upstream native-messaging regression (Zen issue #15432): pairing can fail even though UDM is registered. That is a Zen bug, not a UDM registration fault.",
-                    crate::browser::GeckoNotice::LibreWolfSignedBuild => "LibreWolf: the guided temporary install works; a permanent install needs the signed build.",
+                    crate::browser::GeckoNotice::LibreWolfSignedBuild => "LibreWolf: install the extension from Firefox Add-ons for the permanent signed build.",
                     crate::browser::GeckoNotice::None => "",
                 };
                 ui.set_set_gecko_notice(SharedString::from(notice));
@@ -4452,29 +4453,26 @@ fn poll_browser_rows(g: &Rc<Gui>) {
     ui.set_set_chrome_extension_id(draft);
 }
 
-/// The one-click guided Gecko extension update: open the detected
-/// Gecko browser at about:debugging and reveal the bundled zip in
-/// Explorer. The row flips to current once the new extension pairs
-/// and reports its version; poll_browser_rows re-reads that every 2 s
-/// while Settings is open.
-fn open_firefox_extension_update(g: &Rc<Gui>) {
-    let Some(exe_dir) = g.paths.exe_dir.clone() else {
-        toast(g, "cannot locate the install directory".into(), true);
-        return;
-    };
-    let Some(version) = usagi::integration::bundled_extension_version(&exe_dir) else {
-        toast(g, "cannot read the bundled extension version".into(), true);
-        return;
-    };
-    match crate::browser::open_gecko_update(&exe_dir, &version) {
-        Ok(()) => toast(
-            g,
-            "Browser opened at about:debugging - load the highlighted zip via Load Temporary Add-on"
-                .into(),
-            false,
-        ),
-        Err(e) => toast(g, e, true),
+/// Open the Firefox Add-ons listing in the detected Gecko browser so
+/// install/update uses the signed store build (permanent, self-updating).
+/// The bundled zip must not be the install path: it loads only as an
+/// unverified temporary add-on that clears on browser restart. If no
+/// Gecko browser is detected, fall back to the default browser so the
+/// link still goes somewhere the user can act on.
+fn open_firefox_addons(g: &Rc<Gui>) {
+    #[cfg(not(test))]
+    if crate::browser::open_gecko_url(FIREFOX_ADDONS_URL).is_err() {
+        shell_open_url(FIREFOX_ADDONS_URL);
     }
+    toast(
+        g,
+        "Firefox Add-ons opened - install or update the extension there".into(),
+        false,
+    );
+}
+
+fn open_firefox_extension_update(g: &Rc<Gui>) {
+    open_firefox_addons(g);
 }
 
 /// The toggle handler (item 1), an immediate callback like
@@ -7330,12 +7328,12 @@ mod a1_render_tests {
         let gc = g.clone();
         f.ui.on_set_firefox_update_clicked(move || open_firefox_extension_update(&gc));
 
-        // The fixture's exe_dir is its data dir; with no staged manifest
-        // the update action toasts and spawns nothing.
+        // The update action opens the Firefox Add-ons listing (signed
+        // store build), never the bundled zip as a temporary add-on.
         f.ui.invoke_set_firefox_update_clicked();
         assert_eq!(
             f.ui.get_toast(),
-            "cannot read the bundled extension version"
+            "Firefox Add-ons opened - install or update the extension there"
         );
 
         // Stage a bundled Firefox manifest in the fake install tree.

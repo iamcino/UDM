@@ -675,6 +675,21 @@ fn settings_and_readme_wire_official_store_links_and_icons() {
     );
 
     let firefox_url = "https://addons.mozilla.org/en-US/firefox/addon/udm-integration/";
+    // Gecko install/update goes through the signed store build opened in
+    // the Gecko browser, never the bundled zip as a temporary add-on.
+    for (name, src) in [
+        ("state.rs", include_str!("state.rs")),
+        ("browser.rs", include_str!("browser.rs")),
+        ("settings.slint", include_str!("../ui/views/settings.slint")),
+        ("README.md", include_str!("../../../README.md")),
+        ("README.en.md", include_str!("../../../README.en.md")),
+    ] {
+        assert!(
+            !src.contains("about:debugging") && !src.contains("Load Temporary Add-on"),
+            "{name} must not send Gecko users to temporary add-on loading"
+        );
+    }
+    assert!(include_str!("browser.rs").contains("pub fn open_gecko_url"));
     assert!(
         include_str!("state.rs").contains(firefox_url),
         "missing Firefox Add-ons URL"
@@ -802,7 +817,7 @@ fn settings_available_links_count_five() {
     );
 
     assert!(
-        state_rs.contains("ui.on_open_firefox_store(move || shell_open_url(FIREFOX_ADDONS_URL));")
+        state_rs.contains("ui.on_open_firefox_store(move || open_firefox_addons(&g));")
     );
     let firefox = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),

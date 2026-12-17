@@ -460,8 +460,8 @@ pub enum GeckoNotice {
     /// upstream native-messaging regression (issue #15432), so an
     /// unpaired Zen must not read as a registration fault.
     ZenRegression,
-    /// LibreWolf is detected: the guided temporary install works,
-    /// permanent install needs the signed build.
+    /// LibreWolf is detected: point at the signed Firefox Add-ons
+    /// build for a permanent install.
     LibreWolfSignedBuild,
 }
 
@@ -478,26 +478,12 @@ pub fn gecko_notice(detected: &[DetectedMember], paired: bool) -> GeckoNotice {
     GeckoNotice::None
 }
 
-/// The one-click guided Firefox update: open about:debugging in Firefox
-/// and reveal the bundled zip in Explorer so the Load Temporary Add-on
-/// picker lands on the right file. Release Firefox cannot permanently
-/// install an unsigned zip (AMO signing is 0.6.0 scope); the temporary
-/// route is the one the packaging itself documents for the shipped zip.
-pub fn open_firefox_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
-    open_gecko_update(exe_dir, version)
-}
-
-/// The one-click guided Gecko update: open about:debugging in the
-/// detected Gecko browser and reveal the bundled zip in Explorer so
-/// the Load Temporary Add-on picker lands on the right file. The
-/// browser is whichever Gecko member the detection table finds (the
-/// Windows default breaks ties) - on a Zen-only machine this launches
-/// zen.exe, where the Firefox-only launcher used to error out.
-pub fn open_gecko_update(exe_dir: &std::path::Path, version: &str) -> Result<(), String> {
-    let zip = usagi::integration::bundled_firefox_zip(exe_dir, version);
-    if !zip.exists() {
-        return Err(format!("bundled extension zip is missing: {}", zip.display()));
-    }
+/// Open a URL in the detected Gecko browser (Firefox, Zen, LibreWolf,
+/// Floorp, Waterfox). The Firefox Add-ons listing must open there, not
+/// in the default browser: only a Gecko browser can install from it,
+/// and the store build is signed, permanent and self-updating - unlike
+/// the bundled zip, which loads only as an unverified temporary add-on.
+pub fn open_gecko_url(url: &str) -> Result<(), String> {
     let roots = Roots::from_env();
     let detected = detect_members(GECKO_MEMBERS, &roots);
     let progid = platform::default_browser_progid();
@@ -506,13 +492,9 @@ pub fn open_gecko_update(exe_dir: &std::path::Path, version: &str) -> Result<(),
             .to_string()
     })?;
     std::process::Command::new(&picked.exe)
-        .arg("about:debugging#/runtime/this-firefox")
+        .arg(url)
         .spawn()
         .map_err(|e| format!("cannot open {}: {e}", picked.member.display))?;
-    // explorer /select exits 1 even on success; spawn and move on.
-    let _ = std::process::Command::new("explorer.exe")
-        .arg(format!("/select,{}", zip.display()))
-        .spawn();
     Ok(())
 }
 

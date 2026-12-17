@@ -13,9 +13,9 @@ attaches the extension as standalone zips
 (`udm-extension-chrome-<version>.zip` and
 `udm-extension-firefox-<version>.zip`). Store rollout is tracked in [the
 0.7.0 store snapshot](../docs/store/COMPLIANCE.md#store-snapshot). For
-development the extension still loads manually, as described below: Chrome loads
-its folder (Load unpacked); Firefox loads the bundled zip file, because
-Firefox installs a file, not a folder. The extension passes the request context needed to reissue the download:
+users install the signed build from the browser store; only local
+development builds load manually (Chrome: Load unpacked folder; Firefox:
+the bundled zip as a temporary add-on). The extension passes the request context needed to reissue the download:
 URL, redirect chain, Referer, User-Agent, permitted request headers and
 cookies when context sending is on. POST bodies up to 256 KiB are replayed
 once with no automatic retry; larger or undecodable bodies stay in the
@@ -24,7 +24,7 @@ browser. It does not grab media.
 ## Before you start
 
 - Windows 11 with a build of UDM and `UDM-host` from the same source tree.
-- Chrome/Chromium developer-mode loading, or Firefox temporary add-on loading.
+- Chrome/Chromium developer-mode loading, or the signed Firefox Add-ons build (temporary loading only for local development builds).
 - A stable user-writable host location and the same resolved application data
   root for UDM and the host.
 
@@ -49,11 +49,12 @@ manual equivalent, using the host from the installed or portable folder.
 1. **Load the extension.** In Chrome, open `chrome://extensions`, enable
    Developer mode, choose **Load unpacked** and select `extension\chrome`
    (in a source checkout, that folder; in an install, the same folder
-   beside the app). For Firefox, open `about:debugging`, choose **This
-   Firefox**, click **Load Temporary Add-on** and select
-   `udm-extension-firefox-<version>.zip`. Do not load the
-   `extension\firefox` folder: Firefox installs a file. A temporary add-on
-   must be loaded again after a browser restart.
+   beside the app). For Firefox, Zen, LibreWolf, Floorp or Waterfox,
+   install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/udm-integration/)
+   opened in that browser: the store build is signed, permanent and
+   self-updating. The bundled `udm-extension-firefox-<version>.zip` is
+   not an install path for users - loaded by hand it is only an
+   unverified temporary add-on that clears on browser restart.
 2. **Read the registration command** on the extension's Options page. It
    includes that installation's actual extension ID.
 3. **Run the command using the host you intend to keep.** For example, from
