@@ -64,6 +64,7 @@ mod integration_boot;
 mod integration_dialog;
 mod kit_frame;
 mod list_state;
+mod log_rotate;
 #[cfg(test)]
 mod mainwin_redesign_tests;
 mod notify;
@@ -332,8 +333,8 @@ fn main() {
     }
 }
 
-/// Append-only log file in the data directory, capped at ~8 MiB (truncated on
-/// start when bigger). Nothing leaves the machine.
+/// Size-rotated log file in the data directory (1 MiB active + up to 2
+/// rotated backups kept for 7 days, ~3 MiB max). Nothing leaves the machine.
 fn init_logging(paths: &Paths) {
     let level = match std::env::var("UDM_LOG").ok().as_deref() {
         Some("off") => tracing::Level::ERROR, // "off" still keeps fatal errors
@@ -343,20 +344,8 @@ fn init_logging(paths: &Paths) {
         Some("trace") => tracing::Level::TRACE,
         _ => tracing::Level::INFO,
     };
-    let file = match std::fs::metadata(&paths.log_file) {
-        Ok(m) if m.len() > 8 * 1024 * 1024 => std::fs::OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .open(&paths.log_file),
-        _ => std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&paths.log_file),
-    };
-    match file {
-        Ok(f) => {
-            let writer = std::sync::Mutex::new(f);
+    match log_rotate::RotatingLogWriter::open(paths.log_file.clone()) {
+        Ok(writer) => {
             tracing_subscriber::fmt()
                 .with_writer(writer)
                 .with_ansi(false)

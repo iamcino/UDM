@@ -193,6 +193,10 @@ function invoke(fn, thisArg, args) {
 // unavailable. A prepared (or later) record is reconciled by query.
 const reissuedAt = new Map();
 const REISSUE_WINDOW_MS = 120000;
+// Gecko URLs already decisively left (or suppressed as a re-issue) at
+// onHeadersReceived so downloads.onCreated does not re-offer them.
+const geckoHeadersDecided = new Map();
+const GECKO_DECIDED_WINDOW_MS = 15000;
 
 // sent.html metadata is deliberately small: transaction id, display name,
 // host, and last outcome. Captured cookies/headers/bodies never enter this
@@ -703,17 +707,30 @@ if (captureCache && api.webRequest) {
 // Gecko hold (D6): blocking onHeadersReceived; {cancel:true} only on take.
 if (captureTransport && IS_FIREFOX && api.webRequest && api.webRequest.onHeadersReceived) {
   try {
+    const isDecisiveGeckoLeave = (reason) =>
+      typeof reason === "string" &&
+      reason !== "" &&
+      reason !== "prefilter:not-a-download" &&
+      reason !== "not-a-download" &&
+      reason !== "timeout" &&
+      reason !== "error" &&
+      reason !== "unavailable" &&
+      reason !== "no-reply" &&
+      reason !== "method-unknown";
     api.webRequest.onHeadersReceived.addListener(
       (details) => {
         if (details.incognito === true) return {};
         if (captureCache) captureCache.onHeadersReceived(details);
         // Our own re-issue after `returned` belongs to the browser. The
-        // Gecko hold happens before any downloads.onCreated fallback, so it
-        // needs the same one-shot suppression Chromium has at its hold point.
+        // Gecko hold happens before downloads.onCreated, so carry the
+        // suppression to geckoHeadersDecided for the matching onCreated too.
         const reissued = reissuedAt.get(details.url);
         if (reissued !== undefined) {
           reissuedAt.delete(details.url);
-          if (Date.now() - reissued < REISSUE_WINDOW_MS) return {};
+          if (Date.now() - reissued < REISSUE_WINDOW_MS) {
+            geckoHeadersDecided.set(details.url, Date.now());
+            return {};
+          }
         }
         if (!captureActive() || !CAP.geckoLooksLikeDownload(details)) return {};
         const ctx = captureCache ? captureCache.match([details.url], Date.now()) : null;
@@ -725,7 +742,11 @@ if (captureTransport && IS_FIREFOX && api.webRequest && api.webRequest.onHeaders
           })
           .then(
             (r) => {
-              if (r.path === "take") noteTaken(offer.tx, offer);
+              if (r.path === "take") {
+                noteTaken(offer.tx, offer);
+              } else if (r.path === "leave" && isDecisiveGeckoLeave(r.reason)) {
+                geckoHeadersDecided.set(details.url, Date.now());
+              }
               return r.response;
             },
             () => ({}),
@@ -938,17 +959,53 @@ async function runV1(item) {
   }
 }
 
+/**
+ * Gecko v2 fallback at downloads.onCreated: onHeadersReceived only sends
+ * trigger="navigation" (so rule 9 all_browser_downloads never fires there,
+ * and <a download> / Save Link As / unlisted MIME or suffix fall through).
+ * Once Firefox creates a download item, the browser itself confirmed it is
+ * a download, so offer with trigger="download" just like Chromium.
+ */
+function runGeckoDownloadV2(item) {
+  if (!item || item.incognito === true) return;
+  const now = Date.now();
+  for (const [u, at] of geckoHeadersDecided) {
+    if (now - at >= GECKO_DECIDED_WINDOW_MS) geckoHeadersDecided.delete(u);
+  }
+  const decided = geckoHeadersDecided.get(item.url) ?? (item.finalUrl ? geckoHeadersDecided.get(item.finalUrl) : undefined);
+  if (decided !== undefined) {
+    geckoHeadersDecided.delete(item.url);
+    if (item.finalUrl) geckoHeadersDecided.delete(item.finalUrl);
+    if (now - decided < GECKO_DECIDED_WINDOW_MS) return;
+  }
+  captureHeld.add(item.id);
+  getSettings()
+    .then(async (settings) => {
+      if (!settings.enabled) return;
+      const ctx = captureCache ? captureCache.match([item.finalUrl, item.url], Date.now()) : null;
+      const offer = captureOffer({ trigger: "download", hold: "created", item, ctx });
+      const r = await CAP.chromiumHold({ item, offer, suggest: () => {}, deps: captureDeps() });
+      if (r.path === "take") noteTaken(offer.tx, offer);
+    })
+    .catch(() => {})
+    .finally(() => captureHeld.delete(item.id));
+}
+
 api.downloads.onCreated.addListener((item) => {
   // The v2 hold decides this download (take or give back); a v1 flow
   // on top would cancel what UDM left to the browser. Checked first:
   // onCreated precedes onDeterminingFilename, which consumes the
   // re-issue marker itself. On Chromium the hold also owns downloads
   // while the flow is still unknown (cold start).
-  if (captureHeld.has(item.id) || captureActive() || chromiumHoldOwns()) return;
+  if (captureHeld.has(item.id) || chromiumHoldOwns()) return;
   const reissued = reissuedAt.get(item.url);
   if (reissued !== undefined) {
     reissuedAt.delete(item.url);
     if (Date.now() - reissued < REISSUE_WINDOW_MS) return;
+  }
+  if (captureActive()) {
+    if (IS_FIREFOX) runGeckoDownloadV2(item);
+    return;
   }
   runV1(item);
 });

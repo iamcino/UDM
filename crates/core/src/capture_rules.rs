@@ -159,6 +159,7 @@ pub const DEFAULT_MIMES: &[&str] = &[
     "application/vnd.debian.binary-package",
     "application/x-rpm",
     "application/octet-stream",
+    "binary/octet-stream",
     "application/pdf",
     "application/epub+zip",
     "video/*",
