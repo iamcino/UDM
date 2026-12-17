@@ -7601,7 +7601,7 @@ mod a1_render_tests {
             "I18n.tr(\"Gecko guide\")",
             "I18n.tr(\"Browser integration notes\")",
             "root.guide-open == 1 ? I18n.tr(\"Chromium guide: the extension ships",
-            "root.guide-open == 2 ? I18n.tr(\"Gecko guide: the extension ships",
+            "root.guide-open == 2 ? I18n.tr(\"Gecko guide: install the extension from Firefox Add-ons",
             "I18n.tr(\"After a successful register the connection starts",
             "I18n.tr(\"Settings save on their own a moment after",
             "key-pressed(event) =>",
