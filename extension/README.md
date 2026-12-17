@@ -54,7 +54,11 @@ manual equivalent, using the host from the installed or portable folder.
    opened in that browser: the store build is signed, permanent and
    self-updating. The bundled `udm-extension-firefox-<version>.zip` is
    not an install path for users - loaded by hand it is only an
-   unverified temporary add-on that clears on browser restart.
+   unverified temporary add-on that clears on browser restart; that
+   temporary loading (`about:debugging` > **This Firefox** > **Load
+   Temporary Add-on**) is only for developers testing a local build.
+   If a copy installed from the file shows as unverified, remove it in
+   `about:addons` (**Remove**) and reinstall from Firefox Add-ons.
 2. **Read the registration command** on the extension's Options page. It
    includes that installation's actual extension ID.
 3. **Run the command using the host you intend to keep.** For example, from
