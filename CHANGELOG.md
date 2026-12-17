@@ -2,6 +2,34 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.8.0
+
+### Changed
+
+- The main window is redesigned: Library and Categories lead the sidebar, the control card is two rows with one Add, columns fold under the file name in narrow windows, "Move to Recycle Bin" is the one delete with "Remove from List" as its own menu item, and menus, toolbar, and selection are fully keyboard-reachable.
+- The tray popup, batch, quick-add, browser download, and Add windows share the new canvas: header totals with lime speed, file cards with kind tiles, category chips, preview cards with numbered links, and footers with only the actions that apply.
+- Settings moves into the main sidebar with group headings over rounded cards of rows, a "Theme" picker listing Cinder and Liquid Glass (Cinder is the active family), a "Color mode" row ("Follow Windows", "Light", "Dark"), a "Frosted" switch, and accent swatches; every new label ships in Vietnamese.
+- Windows have smoothly rounded corners on Windows 11, the Inter font, and refreshed light and dark surfaces.
+- The extension popup, options, and Sent pages are redesigned to match the app, and the options page saves every change at once with no Save button.
+- The extension pages follow the app's appearance ("Theme", "Color mode", "Frosted"), and both footers link to the GitHub and GitLab repositories.
+- Settings gains "Show a Windows notification" (on by default), a total speed limit, and "Try again after an error" for network failures (up to 3 tries, 30 seconds apart; any action on the task cancels the retry).
+- Dropping files from Explorer onto the main window opens the same reviewed quick-add as Add, with exact paths including spaces and Vietnamese diacritics; dropping a .url file opens its target address.
+- Setup follows the Windows display language with Vietnamese next to English, shows branded "UDM · Cino" art on the welcome and finish pages, and offers "Open UDM" at the end.
+
+### Fixed
+
+- Download-finished notifications stay in Action Center as a Windows toast until dismissed; clicking the toast does nothing, as before.
+- UDM no longer flashes a black first frame on startup in the light theme; every window paints its first frame in the theme color.
+- Drop Target is a fixed dialog with "Review URLs" enabled only for valid links; mistakes keep the pasted text and explain the cause.
+- The download details dialog is fixed-size with no maximize button; long file names shorten with a tooltip showing the full text.
+- The browser download dialog is fixed-size with a proportionate category and fully readable labels.
+- The sidebar logo row brightens on hover, press, and keyboard focus like every other row.
+- The tray popup is exactly as tall as its contents.
+- Downloads handed over by the Firefox extension are captured again: the extension keeps its loopback socket under the Gecko content policy.
+- A form POST that redirects to a GET-only file host no longer replays the POST at the final address (HTTP 405); UDM replays the original request and follows the redirect as the browser does.
+- Setup closes a respawned UDM copy and retries, verifies the new files replaced the old ones before finishing, and names the step when a silent failure stops it.
+- Setup reads its script as UTF-8 on every build path, so the Vietnamese installer text is never garbled.
+
 ## 0.7.0
 
 ### Changed
