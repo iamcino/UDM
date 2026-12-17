@@ -80,13 +80,16 @@ Open **Settings** from the sidebar or the gear button in the tray popover:
 
 ## Screenshots
 
-The current screenshot set in `docs/screenshots/` is captured from 0.6.2 in Dark and Light themes:
+The current screenshot set in `docs/screenshots/` is captured from 0.8.0 with the Cinder theme in Dark and Light modes:
 
 | Dark theme | Light theme |
 |---|---|
 | ![Main window, dark theme](docs/screenshots/main-dark.png) | ![Main window, light theme](docs/screenshots/main-light.png) |
 | ![Download progress, dark theme](docs/screenshots/progress-dark.png) | ![Download progress, light theme](docs/screenshots/progress-light.png) |
 | ![Download dialog, dark theme](docs/screenshots/dialog-dark.png) | ![Download dialog, light theme](docs/screenshots/dialog-light.png) |
+| ![Settings, dark theme](docs/screenshots/settings-dark.png) | ![Settings, light theme](docs/screenshots/settings-light.png) |
+| ![Drop Target, dark theme](docs/screenshots/drop-target-dark.png) | ![Drop Target, light theme](docs/screenshots/drop-target-light.png) |
+| ![Browser download dialog, dark theme](docs/screenshots/browser-dialog-dark.png) | ![Browser download dialog, light theme](docs/screenshots/browser-dialog-light.png) |
 | ![Tray popover, dark theme](docs/screenshots/tray-dark.png) | ![Tray popover, light theme](docs/screenshots/tray-light.png) |
 
 ## Updates and release verification
