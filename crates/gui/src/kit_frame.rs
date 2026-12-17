@@ -85,6 +85,7 @@ fn frame_value(
     maximized: bool,
     hover: i32,
     pressed: i32,
+    smooth: bool,
 ) -> crate::WindowFrame {
     crate::WindowFrame {
         native,
@@ -100,6 +101,7 @@ fn frame_value(
         button_height: 0.0,
         hover_hit: hover,
         pressed_hit: pressed,
+        smooth,
     }
 }
 
@@ -115,7 +117,7 @@ pub fn bind<C>(
 where
     C: slint::ComponentHandle + 'static,
 {
-    apply(ui, frame_value(&spec, false, true, false, 0, 0));
+    apply(ui, frame_value(&spec, false, true, false, 0, 0, false));
     #[cfg(windows)]
     {
         let config = cino_ui::windows::FrameConfig {
@@ -142,6 +144,7 @@ where
                     state.maximized,
                     state.hover_hit,
                     state.pressed_hit,
+                    state.smooth,
                 ),
             );
         })

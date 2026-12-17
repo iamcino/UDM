@@ -13,7 +13,7 @@ export global UdmState {
     // far; once cino-ui ships Theme.family, apply-native-theme sets it from
     // this index and the list comes from Theme.families.
     in-out property <int> theme-family: 0;
-    out property <[string]> theme-families: ["Cinder"];
+    in-out property <bool> frosted: false;    out property <[string]> theme-families: ["Cinder", "Liquid Glass"];
     out property <[color]> accents: [#0969da, #16743e, #ae4c00, #b83268, #7141bb];
     // Equal-stop gradient renders the same pixels as the solid fill but is a
     // different brush, so flipping it dirties the whole surface (full software

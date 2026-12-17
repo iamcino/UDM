@@ -96,6 +96,7 @@ mod u9_field_labels_tests;
 mod ui2027_tests;
 #[cfg(test)]
 mod unit1_rigs;
+mod theme_names;
 mod win32_theme;
 mod window_ops;
 

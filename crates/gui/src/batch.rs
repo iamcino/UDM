@@ -494,13 +494,17 @@ fn show_report(g: &Rc<Gui>, report: &Report) {
 fn paint(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let Some(window) = window(g) else { return };
-    let lang = ui.get_language_index();
-    let theme = ui.get_theme_index();
-    let accent = ui.get_accent_index();
-    window.set_language_index(lang);
-    window.set_theme_index(theme);
-    window.set_accent_index(accent);
-    window.invoke_apply_appearance();
+     let lang = ui.get_language_index();
+     let theme = ui.get_theme_index();
+     let accent = ui.get_accent_index();
+     let family = ui.get_theme_family();
+     let frosted = ui.get_theme_frosted();
+     window.set_language_index(lang);
+     window.set_theme_index(theme);
+     window.set_accent_index(accent);
+     window.set_theme_family(family);
+     window.set_theme_frosted(frosted);
+     window.invoke_apply_appearance();
 }
 #[cfg(test)]
 mod tests {

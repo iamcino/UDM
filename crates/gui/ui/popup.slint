@@ -113,9 +113,10 @@ export component PopupWindow inherits Window {
     // left; otherwise the header control is dimmed.
     in property <bool> can-pause-all;
     in property <bool> can-resume-all;
-    in-out property <bool> theme-dark: true;
-    public function apply-theme() { Theme.dark = root.theme-dark; }
-    callback open-main;
+        in-out property <bool> theme-dark: true;
+    in-out property <int> theme-family: 0;
+    in-out property <bool> theme-frosted: false;
+    public function apply-theme() { Theme.dark = root.theme-dark; Theme.family = root.theme-family; Theme.frosted = root.theme-frosted; }    callback open-main;
     callback open-settings;
     callback update-clicked;
     callback quit;
