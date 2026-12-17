@@ -2,6 +2,34 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.8.0
+
+### Thay đổi
+
+- Cửa sổ chính được thiết kế lại: Library và Categories lên đầu thanh bên, thẻ điều khiển gọn trong hai hàng với một nút Add, các cột thu gọn dưới tên tệp khi cửa sổ hẹp, "Move to Recycle Bin" là mục xóa duy nhất còn "Remove from List" là một mục trình đơn riêng, toàn bộ trình đơn, thanh công cụ và vùng chọn dùng được bằng bàn phím.
+- Các cửa sổ tray popup, batch, quick-add, browser download và Add dùng chung kiểu mới: tiêu đề có tổng số và tốc độ màu lime, thẻ tệp, chips danh mục, thẻ xem trước với liên kết đánh số, cuối cửa sổ chỉ còn các nút cần thiết.
+- Settings chuyển vào thanh bên của cửa sổ chính, tiêu đề nhóm nằm trên các thẻ bo tròn, thêm ô chọn "Theme" liệt kê Cinder và Liquid Glass (Cinder là dòng đang dùng), hàng "Color mode" ("Follow Windows", "Light", "Dark"), công tắc "Frosted" và các màu accent; mọi nhãn mới đều có tiếng Việt.
+- Cửa sổ bo góc mượt trên Windows 11, phông Inter, bề mặt sáng và tối mới.
+- Popup, trang options và trang Sent của tiện ích được thiết kế lại theo đúng app, trang options lưu ngay mọi thay đổi mà không có nút Save.
+- Các trang của tiện ích theo đúng giao diện của app ("Theme", "Color mode", "Frosted"), cuối trang popup và trang options đều có liên kết đến GitHub và GitLab.
+- Settings có thêm "Show a Windows notification" (mặc định bật), giới hạn tốc độ tổng và "Try again after an error" cho lỗi mạng (thử tối đa 3 lần, mỗi lần cách nhau 30 giây; mọi thao tác lên lượt tải sẽ hủy lần thử lại).
+- Kéo thả tệp từ Explorer vào cửa sổ chính sẽ mở quick-add để kiểm duyệt như nút Add, giữ nguyên đường dẫn kể cả dấu cách và dấu tiếng Việt; thả tệp .url sẽ mở đúng địa chỉ đích.
+- Trình cài đặt theo ngôn ngữ hiển thị của Windows với tiếng Việt cạnh tiếng Anh, ảnh chào và kết thúc mang thương hiệu "UDM · Cino", trang cuối có tùy chọn "Open UDM".
+
+### Sửa lỗi
+
+- Thông báo tải xong ở lại trong Action Center dưới dạng toast của Windows cho đến khi bạn đóng; nhấn vào toast không làm gì, như trước.
+- UDM không còn chớp khung đen khi khởi động ở chế độ sáng; mọi cửa sổ vẽ khung đầu tiên bằng màu của theme.
+- Drop Target là hộp thoại cỡ cố định, nút "Review URLs" chỉ bật khi có liên kết hợp lệ; nội dung đã dán được giữ lại kèm lý do khi có lỗi.
+- Hộp thoại chi tiết lượt tải có cỡ cố định, không còn nút phóng to; tên tệp dài được rút gọn và hiện đầy đủ trong chú thích.
+- Hộp thoại tải từ trình duyệt có cỡ cố định, danh mục cân đối, nhãn đọc rõ ràng.
+- Hàng logo trên thanh bên sáng lên khi rê chuột, khi nhấn và khi focus bàn phím như mọi hàng khác.
+- Popup ở khay hệ thống vừa khít nội dung.
+- Các lượt tải do tiện ích Firefox chuyển sang được nhận trở lại: tiện ích giữ kết nối loopback theo đúng chính sách nội dung của Gecko.
+- Lượt tải từ form POST chuyển hướng sang máy chủ chỉ phục vụ GET không còn gửi lại POST ở địa chỉ cuối (lỗi HTTP 405); UDM gửi lại yêu cầu gốc và theo chuyển hướng như trình duyệt.
+- Trình cài đặt đóng bản UDM vừa tự mở lại rồi thử tiếp, kiểm tra tệp mới đã thay thế tệp cũ trước khi kết thúc, và nêu đúng bước gặp lỗi khi sự cố lặng lẽ chặn cài đặt.
+- Trình cài đặt đọc kịch bản dưới dạng UTF-8 trên mọi đường build, nên chữ tiếng Việt không bao giờ bị lỗi mã.
+
 ## 0.7.0
 
 ### Thay đổi
