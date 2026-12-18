@@ -24,3 +24,4 @@
 - [Tham chiếu kỹ thuật](REFERENCES.md) - Chuẩn giao thức, thư viện nguồn mở và điểm vào tài liệu.
 
 - [Download capture (0.7.0)](DOWNLOAD-CAPTURE.md) / [Tiếng Việt](DOWNLOAD-CAPTURE.vi.md)
+- [Regression notes](regression-notes.md) - Failure modes behind existing tests: handoff geometry, installer locks, list actions, range continuation.

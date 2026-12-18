@@ -25,9 +25,22 @@ class PathRules(unittest.TestCase):
         self.assertIsNotNone(leak_guard.path_reason("packaging/sign.pfx"))
         self.assertIsNotNone(leak_guard.path_reason("docs/key.pem"))
 
+    def test_agent_material_is_refused_anywhere(self):
+        for path in (".agents/skills/x/SKILL.md",
+                     ".claude/settings.json",
+                     "docs/.claude/notes.md",
+                     "note_for_agents.md",
+                     "docs/note_for_agent.md",
+                     "tools/Note_For_Agents.txt"):
+            reason = leak_guard.path_reason(path)
+            self.assertIsNotNone(reason, path)
+            self.assertIn("agent", reason, path)
+
     def test_deliberate_paths_pass(self):
         self.assertIsNone(leak_guard.path_reason("README.md"))
         self.assertIsNone(leak_guard.path_reason("docs/themes-census.md"))
+        self.assertIsNone(
+            leak_guard.path_reason("docs/regression-notes.md"))
         self.assertIsNone(leak_guard.path_reason("tools/.env.example"))
         self.assertIsNone(
             leak_guard.path_reason("docs/signing/UDM-codesign.cer"))

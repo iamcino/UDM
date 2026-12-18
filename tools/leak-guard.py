@@ -10,8 +10,11 @@ real Windows account path, internal machine names in test comments):
    top-level directory, fails until it is added to the allowlist in
    the same change. Scratch notes, handoffs and evidence dumps have
    no root path to land on by accident.
-2. Secret material paths - .env files, private keys and signing
-   containers are refused even if force-added past .gitignore.
+2. Secret and agent-material paths - .env files, private keys,
+   signing containers, agent skill/config directories (.agents/,
+   .claude/) and note_for_agent* handoff notes are refused anywhere,
+   even if force-added past .gitignore. Regression knowledge that is
+   worth keeping belongs in docs/, written for any reader.
 3. Content scan of every tracked file for high-confidence internal
    identifiers: private-key headers, token formats, private and
    CGNAT/tailnet addresses, real user-account paths (placeholder
@@ -28,6 +31,7 @@ Usage: leak-guard.py
 Exit codes: 0 clean, 1 findings listed, 2 git error.
 """
 
+import fnmatch
 import re
 import subprocess
 import sys
@@ -50,7 +54,6 @@ ROOT_FILES = {
 }
 
 TOP_DIRS = {
-    ".agents",
     ".cargo",
     ".github",
     "assets",
@@ -62,6 +65,13 @@ TOP_DIRS = {
 }
 
 SECRET_SUFFIXES = (".pfx", ".p12", ".pem", ".key", ".keystore", ".jks")
+
+# Agent working material, refused at any depth: skill/config
+# directories and handoff notes addressed to an agent. The second
+# note pattern is subsumed by the first; both are listed so the
+# policy reads exactly as ruled.
+AGENT_DIRS = {".agents", ".claude"}
+AGENT_NOTE_PATTERNS = ("note_for_agent*", "note_for_agents*")
 
 PLACEHOLDER_USERS = {
     "u", "x", "me", "user", "username", "runner", "public", "default",
@@ -100,6 +110,11 @@ USER_PATH = re.compile(
 def path_reason(path):
     parts = PurePosixPath(path).parts
     name = parts[-1]
+    if any(part.lower() in AGENT_DIRS for part in parts):
+        return "agent material directory (.agents/.claude) is never tracked"
+    if any(fnmatch.fnmatchcase(name.lower(), pattern)
+           for pattern in AGENT_NOTE_PATTERNS):
+        return "agent handoff note (note_for_agent*) is never tracked"
     if len(parts) == 1 and name not in ROOT_FILES:
         return "root file not in allowlist (add deliberately or move it)"
     if len(parts) > 1 and parts[0] not in TOP_DIRS:
