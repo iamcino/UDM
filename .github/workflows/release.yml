@@ -28,6 +28,9 @@ on:
     tags:
       - "v[0-9]*.[0-9]*.[0-9]*"
 
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: write
   # OIDC token for the Sigstore keyless signature over SHA256SUMS.txt (DEC D1)

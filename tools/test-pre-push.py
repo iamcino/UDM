@@ -54,7 +54,7 @@ def _init_temp_repo(base: Path) -> Path:
     _git(repo, "config", "user.email", "duongtheson@proton.me")
     (repo / "tools").mkdir(exist_ok=True)
     # Minimal guard stubs so the guard legs can execute in the temp repo.
-    for guard in ("junk-guard.py", "leak-guard.py"):
+    for guard in ("junk-guard.py", "leak-guard.py", "workflow-guard.py", "test-workflow-guard.py", "test-changelog-tool.py"):
         (repo / "tools" / guard).write_text(
             "import sys; sys.exit(0)\n", encoding="utf-8"
         )
@@ -78,7 +78,7 @@ class PrePushTests(unittest.TestCase):
         legs = pre_push.plan_legs(
             REPO_ROOT, ["docs/BUILD.md", "README.md", "docs/guide.md"], jobs=2
         )
-        self.assertEqual([l.name for l in legs], ["junk-guard", "leak-guard"])
+        self.assertEqual([l.name for l in legs], ["junk-guard", "leak-guard", "workflow-guard", "workflow-guard-tests", "changelog-current-section"])
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -110,7 +110,7 @@ class PrePushTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            self.assertIn("legs=['junk-guard', 'leak-guard']", res.stdout)
+            self.assertIn("workflow-guard", res.stdout)
             rows = [
                 json.loads(line)
                 for line in metrics_file.read_text(encoding="utf-8").splitlines()
@@ -118,7 +118,7 @@ class PrePushTests(unittest.TestCase):
             ]
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["result"], "pass")
-            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard", "leak-guard"])
+            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard", "leak-guard", "workflow-guard", "workflow-guard-tests", "changelog-current-section"])
 
     def test_rebased_force_push_maps_only_branch_changes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -485,7 +485,8 @@ class PrePushTests(unittest.TestCase):
                 ), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
                     rc = pre_push.main(
                         [
-                            "--files-file",
+                            "--allow-dirty",
+                        "--files-file",
                             str(files_file),
                             "--no-ledger",
                             "--metrics-file",
@@ -508,7 +509,7 @@ class PrePushTests(unittest.TestCase):
         self.assertIn("PRE-PUSH BLOCKED", stderr)
         self.assertEqual(row["result"], "fail")
         self.assertEqual(row["class"], "flake-load")
-        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg"])
+        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg", "never-reached"])  # collect-all
         self.assertEqual(row["legs"][1]["status"], "timeout")
         self.assertLess(wall, 15.0)
 
@@ -526,7 +527,7 @@ class PrePushTests(unittest.TestCase):
         self.assertIn("PRE-PUSH BLOCKED", stderr)
         self.assertEqual(row["result"], "fail")
         self.assertEqual(row["class"], "flake-load")
-        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg"])
+        self.assertEqual([l["name"] for l in row["legs"]], ["fast-leg", "slow-leg", "never-reached"])  # collect-all
         self.assertEqual(row["legs"][1]["status"], "timeout")
         self.assertLess(wall, 15.0)
 
@@ -555,6 +556,7 @@ class PrePushTests(unittest.TestCase):
             ), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
                 rc = pre_push.main(
                     [
+                        "--allow-dirty",
                         "--files-file",
                         str(files_file),
                         "--no-ledger",
@@ -566,14 +568,14 @@ class PrePushTests(unittest.TestCase):
                 )
             self.assertEqual(rc, 1)
             self.assertIn("PRE-PUSH BLOCKED", err_buf.getvalue())
-            self.assertIn("Class    : test", err_buf.getvalue())
+            self.assertIn("[test] failing-test", err_buf.getvalue())
             rows = [
                 json.loads(line)
                 for line in metrics_file.read_text(encoding="utf-8").splitlines()
                 if line.strip()
             ]
             self.assertEqual(len(rows), 1)
-            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["failing-test"])
+            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["failing-test", "never-reached"])
             self.assertEqual(rows[0]["legs"][0]["status"], "fail")
             self.assertEqual(rows[0]["legs"][0]["class"], "test")
 

@@ -310,6 +310,11 @@ def plan_legs(
             cmd=[py, "tools/leak-guard.py"],
             category="env",
         ),
+        LegSpec(name="workflow-guard", cmd=[py, "tools/workflow-guard.py"], category="env"),
+        LegSpec(name="workflow-guard-tests", cmd=[py, "tools/test-workflow-guard.py"], category="test"),
+        # Current-version changelog section must parse before any tag/build;
+        # cheap, so it runs on every push, not only changelog diffs.
+        LegSpec(name="changelog-current-section", cmd=[py, "tools/test-changelog-tool.py"], category="changelog-version"),
     ]
 
     if not changed_paths:
@@ -467,16 +472,22 @@ def plan_legs(
             )
 
     # 8. Tools / extension self-tests when those directories are touched.
-    if any(p.startswith("tools/") for p in non_docs):
+    if any(p.startswith("tools/") or p.startswith(".github/workflows/") for p in non_docs):
         if (root / "tools/ci-path-filter.py").is_file():
-            legs.append(
-                LegSpec(
-                    name="tools-ci-path-filter",
-                    cmd=[py, "tools/ci-path-filter.py", "--self-test"],
-                    category="test",
-                )
-            )
+            legs.append(LegSpec(name="tools-ci-path-filter",
+                cmd=[py, "tools/ci-path-filter.py", "--self-test"], category="test"))
+        # Changed tool -> its own test; changed test -> itself. CI must not
+        # be the first runner of a tool test.
+        seen = {l.name for l in legs}
+        for path in non_docs:
+            stem = Path(path).stem
+            for cand in (f"tools/test-{stem}.py", f"tools/test_{stem}.py", path if stem.startswith("test") else ""):
+                if cand and (root / cand).is_file() and Path(cand).stem not in seen:
+                    seen.add(Path(cand).stem)
+                    legs.append(LegSpec(name=Path(cand).stem, cmd=[py, cand], category="test"))
     if any(p.startswith("extension/") for p in non_docs):
+        legs.append(LegSpec(name="extension-node-tests",
+            cmd=["node", "--test", "extension/tests/*.test.js"], category="test"))
         for ext_test in (
             "tools/test-extension-decoupling.py",
             "tools/test-package-extension.py",
@@ -855,6 +866,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--metrics-file", default=None, help="Path to NDJSON metrics log.")
     p.add_argument("--dry-run", action="store_true", help="Print planned legs without running.")
     p.add_argument("--summary", action="store_true", help="Print aggregated ledger metrics summary and exit.")
+    p.add_argument("--allow-dirty", action="store_true", help="Manual runs only; hook/push paths refuse a dirty tree.")
+    p.add_argument("--verify-receipt", default=None, metavar="SHA", help="Exit 0 only if a passing receipt binds this exact SHA.")
     return p
 
 
@@ -895,6 +908,21 @@ def main(argv: list[str] | None = None) -> int:
 
     head_sha = current_head_sha(root)
     branch = current_branch(root)
+    receipt_file = common_dir / "udm-preflight-receipt.json"
+    if args.verify_receipt:
+        try:
+            r = json.loads(receipt_file.read_text(encoding="utf-8"))
+        except Exception:
+            print("PREFLIGHT RECEIPT MISSING: run python tools/pre-push.py first", file=sys.stderr); return 1
+        ok = r.get("result") == "pass" and r.get("sha") == args.verify_receipt
+        print(f"preflight receipt {'OK' if ok else 'STALE'} sha={r.get('sha','')[:10]} result={r.get('result')}")
+        return 0 if ok else 1
+    if not args.allow_dirty and not args.dry_run:
+        dirty = subprocess.run(["git","-C",str(root),"status","--porcelain"],
+            capture_output=True, text=True).stdout.strip()
+        if dirty:
+            print("PRE-PUSH BLOCKED dirty tree: evidence must bind the exact committed SHA\n"+dirty, file=sys.stderr)
+            return 1
 
     if args.files_file:
         changed = [
@@ -928,36 +956,34 @@ def main(argv: list[str] | None = None) -> int:
 
     suite_start = time.monotonic()
     results: list[LegResult] = []
-    failed_leg: LegResult | None = None
+    failures: list[LegResult] = []
 
     for leg in legs:
         elapsed_total = time.monotonic() - suite_start
         remaining = args.total_timeout - elapsed_total
         if remaining <= 0.5:
-            failed_leg = LegResult(
-                name=leg.name,
-                category=leg.category,
-                status="timeout",
-                duration_s=0.0,
-                returncode=124,
-                cmd=leg.cmd,
+            failures.append(LegResult(name=leg.name, category=leg.category,
+                status="timeout", duration_s=0.0, returncode=124, cmd=leg.cmd,
                 fail_class="flake-load",
-                evidence=f"Total pre-push budget ({args.total_timeout:.1f}s) exhausted before '{leg.name}'.",
-            )
-            results.append(failed_leg)
-            break
+                evidence=f"Total pre-push budget ({args.total_timeout:.1f}s) exhausted before '{leg.name}'."))
+            results.append(failures[-1])
 
         leg_budget = min(leg.timeout_s or args.leg_timeout, remaining)
         res = run_leg(root, leg, timeout_s=leg_budget)
         results.append(res)
         print(f"  [{res.status.upper()}] {res.name} ({res.duration_s:.2f}s)")
         if res.status != "pass":
-            failed_leg = res
-            break
+            failures.append(res)  # collect all: one red must not hide the next
 
     total_elapsed = time.monotonic() - suite_start
-    overall_result = "pass" if failed_leg is None else "fail"
-    overall_class = failed_leg.fail_class if failed_leg else None
+    overall_result = "pass" if not failures else "fail"
+    overall_class = failures[0].fail_class if failures else None
+    receipt_file.write_text(json.dumps({
+        "sha": head_sha, "branch": branch, "result": overall_result,
+        "changed_hash": hashlib.sha256("\n".join(changed).encode()).hexdigest(),
+        "legs": [{"name": l.name, "status": l.status} for l in results],
+        "signatures": sorted({hashlib.sha256((l.name+l.evidence).encode()).hexdigest()[:12] for l in failures}),
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=2), encoding="utf-8")
 
     record_metrics(
         metrics_file=metrics_file,
@@ -971,16 +997,13 @@ def main(argv: list[str] | None = None) -> int:
         fail_class=overall_class,
     )
 
-    if failed_leg is not None:
-        print("", file=sys.stderr)
-        print("PRE-PUSH BLOCKED", file=sys.stderr)
-        print(f"  Leg      : {failed_leg.name}", file=sys.stderr)
-        print(f"  Class    : {failed_leg.fail_class}", file=sys.stderr)
-        print(f"  Duration : {failed_leg.duration_s:.2f}s (total {total_elapsed:.2f}s)", file=sys.stderr)
-        print(f"  Reproduce: {format_cmd(failed_leg.cmd)}", file=sys.stderr)
-        print("  Evidence :", file=sys.stderr)
-        for line in failed_leg.evidence.splitlines():
-            print(f"    {line}", file=sys.stderr)
+    if failures:
+        print(f"\nPRE-PUSH BLOCKED: {len(failures)} leg(s) failed in one pass - fix all, then rerun", file=sys.stderr)
+        for f in failures:
+            sig = hashlib.sha256((f.name+f.evidence).encode()).hexdigest()[:12]
+            print(f"  [{f.fail_class}] {f.name} sig={sig} reproduce: {format_cmd(f.cmd)}", file=sys.stderr)
+            for line in f.evidence.splitlines()[:6]:
+                print(f"    {line}", file=sys.stderr)
         return 1
 
     print(f"PRE-PUSH OK ({len(results)} leg(s) in {total_elapsed:.2f}s)")

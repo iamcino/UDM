@@ -229,8 +229,14 @@ sh tools/install-pre-push-hook.sh
 `tools/pre-push.sh` invokes `tools/pre-push.py`, which maps the pushed diff to
 the reduced verification legs:
 
-- **Docs-only diffs** (`docs/**`, `*.md`, root `README*`): runs `tools/junk-guard.py`
-  and skips Cargo/Rust legs.
+- **Every diff** first runs the cheap guards: junk, leak, workflow shape
+  (`tools/workflow-guard.py`: concurrency, job timeouts, cargo job cap) and
+  the current-version changelog section parse, so a bad heading or workflow
+  dies locally in seconds, never inside a release build.
+- **Docs-only diffs** (`docs/**`, `*.md`, root `README*`): those cheap guards
+  only; Cargo/Rust legs are skipped.
+- **Tool/extension diffs**: the changed tool's own test, and Node extension
+  tests for `extension/**` - CI is never their first runner.
 - **Crate diffs** (`crates/core`, `crates/cli`, `crates/host`, `crates/gui`):
   runs `rustfmt --check` on changed `.rs` files, `cargo clippy` and `cargo test -p <crate>`
   with explicit `-j <N>` (`--locked --no-default-features`), downstream workspace
@@ -243,7 +249,12 @@ the reduced verification legs:
 - **Timeouts and blocking**: enforces per-leg (120s) and total (<300s) timeouts,
   kills hanging process trees, blocks the push on failure with a reproduction command,
   and classifies failures (`compile`, `test`, `fmt-clippy`, `changelog-version`,
-  `flake-load`, `env`).
+  `flake-load`, `env`). All legs run even after a failure (collect-all, with a
+  failure signature per leg) so one fix-push cycle cannot reveal the next red.
+- **Exact-tree receipt**: a dirty tree is refused; a passing run writes
+  `.git/udm-preflight-receipt.json` bound to the exact SHA, and
+  `tools/push-both.py` refuses a main push whose tip has no matching receipt.
+  One command on a clean tree: `python tools/pre-push.py`.
 
 Each run records `sha`, `legs`, `duration_s`, `result`, and failure `class` to
 the local metrics log and `orch ledger` (when available). View aggregated
