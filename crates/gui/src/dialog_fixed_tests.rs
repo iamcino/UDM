@@ -301,16 +301,16 @@ fn fixed_dialogs_bind_the_fixed_frame_spec() {
     // Main window (which also hosts Settings as a view, not a separate
     // window) keeps its resizable/maximizable spec.
     let main_at = kit_frame
-        .find("pub fn main_window()")
-        .expect("FrameSpec::main_window must exist");
-    let main_block = &kit_frame[main_at..main_at + 300];
+        .find("pub fn main_window_with_backdrop")
+        .expect("FrameSpec::main_window_with_backdrop must exist");
+    let main_block = &kit_frame[main_at..main_at + 600];
     assert!(
         main_block.contains("maximize: true") && main_block.contains("resizable: true"),
         "main window spec must keep maximize/resize: {main_block}"
     );
     assert!(
-        include_str!("state.rs").contains("FrameSpec::main_window()"),
-        "main window must keep binding FrameSpec::main_window()"
+        include_str!("state.rs").contains("FrameSpec::main_window_with_backdrop("),
+        "main window must keep binding FrameSpec::main_window_with_backdrop()"
     );
 }
 

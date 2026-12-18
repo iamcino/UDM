@@ -67,6 +67,7 @@ pub enum OsDrop {
 /// User-visible messages reuse the existing drop-target wording so the UX
 /// stays consistent (UX-ERROR-01: cause + recovery, input preserved where a
 /// dialog opens).
+#[allow(dead_code)]
 pub const MSG_FILES_NOT_ACCEPTED: &str =
     "Files and programs are not accepted. Only HTTP(S) URL text.";
 pub const MSG_NOTHING_TO_ADD: &str = "Nothing to add. Drop URL text or a file.";
@@ -80,6 +81,7 @@ pub const MSG_MULTI_FILE_UNSUPPORTED: &str =
 /// the stack delivers it as text). Exact URL spellings are preserved;
 /// duplicates collapse by canonical key while the first spelling wins (the
 /// `parse_urls` contract).
+#[allow(dead_code)]
 pub fn classify_text_drop(text: &str) -> OsDrop {
     let urls = clipboard::parse_urls(text);
     if !urls.is_empty() {
@@ -372,6 +374,7 @@ pub fn accept_files_enabled(hwnd: isize) -> bool {
 /// `on_winit_window_event` slot per window, so the second registration
 /// silently replaces the first (r2 defect). Main-window code must call
 /// [`install_main_window`]; this helper stays for isolated surfaces/tests.
+#[allow(dead_code)]
 pub fn install(ui: &crate::AppWindow, _g: &Rc<crate::state::Gui>) {
     use slint::ComponentHandle;
     WIRED.store(true, Ordering::SeqCst);
@@ -566,8 +569,7 @@ mod tests {
         // window (backend `.set(Some(..))` overwrites). Model it with a
         // single Option slot: installing the theme hook after the drop
         // hook drops the drop hook, so DroppedFile is never queued.
-        let mut slot: Option<&str> = None;
-        slot = Some("drop");
+        let mut slot = Some("drop");
         assert_eq!(slot, Some("drop"));
         slot = Some("theme"); // second registration overwrites (r2 order)
         assert_eq!(

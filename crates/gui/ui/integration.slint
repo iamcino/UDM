@@ -107,7 +107,7 @@ component NameTextField inherits Rectangle {
         vertical-alignment: center;
         single-line: true;
         enabled: root.enabled;
-        accessible-label: root.accessible-label;
+        accessible-role: none;
         accepted => { root.accepted(self.text); }
     }
 }
@@ -133,7 +133,7 @@ export component IntegrationWindow inherits Window {
     in-out property <int> accent-index: 0;
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
-    in-out property <WindowFrame> frame;
+    in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
 
     in property <string> url-text;
     in property <string> countdown-text;
@@ -420,12 +420,14 @@ export component IntegrationWindow inherits Window {
                                             Tooltip { text: @markdown("\{root.copy-url-label}"); }
                                         }
                                     }
-                                    if root.sanitized-text != "": Text {
-                                        x: 8px;
-                                        text: root.sanitized-text;
-                                        color: Theme.label2;
-                                        font-size: 11px;
-                                        overflow: elide;
+                                    if root.sanitized-text != "": HorizontalLayout {
+                                        padding-left: 8px;
+                                        Text {
+                                            text: root.sanitized-text;
+                                            color: Theme.label2;
+                                            font-size: 11px;
+                                            overflow: elide;
+                                        }
                                     }
                                 }
                             }

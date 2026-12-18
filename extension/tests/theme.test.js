@@ -93,7 +93,7 @@ function transport(nativeRequest) {
 }
 
 (async () => {
-  await test("family, mode and frosted normalization", async () => {
+  await test("family, mode, frosted and accent normalization", async () => {
     for (const name of ["Liquid Glass", "liquid-glass", "liquid_glass", "LiquidGlass", "liquidglass"]) {
       assert.strictEqual(T.normalize({ theme_name: name }).family, "glass");
     }
@@ -107,20 +107,32 @@ function transport(nativeRequest) {
     for (const value of ["true", 1, undefined]) {
       assert.strictEqual(T.normalize({ frosted: value }).frosted, false);
     }
+    for (const accent of ["blue", "green", "orange", "pink", "purple"]) {
+      assert.strictEqual(T.normalize({ accent }).accent, accent);
+      assert.strictEqual(T.normalize({ accent: ` ${accent.toUpperCase()} ` }).accent, accent);
+    }
+    for (const bad of ["cyan", "", undefined, 7]) {
+      assert.strictEqual(T.normalize({ accent: bad }).accent, "blue");
+    }
     assert.strictEqual(T.resolveMode("dark", false), "dark");
     assert.strictEqual(T.resolveMode("light", true), "light");
     assert.strictEqual(T.resolveMode("auto", true), "dark");
     assert.strictEqual(T.resolveMode("auto", false), "light");
-    assert.deepStrictEqual(T.attrs({ theme: "auto", theme_name: "Liquid Glass", frosted: true }, true), {
+    assert.deepStrictEqual(T.attrs({ theme: "auto", theme_name: "Liquid Glass", frosted: true, accent: "pink" }, true), {
       family: "glass",
       mode: "dark",
       frosted: "on",
+      accent: "pink",
     });
   });
 
   await test("fromHello accepts only a plain appearance object", async () => {
-    const appearance = { theme: "light", theme_name: "Liquid Glass", frosted: true };
+    const appearance = { theme: "light", theme_name: "Liquid Glass", frosted: true, accent: "purple" };
     assert.deepStrictEqual(T.fromHello({ appearance }), appearance);
+    assert.deepStrictEqual(
+      T.fromHello({ appearance: { theme: "light", theme_name: "Liquid Glass", frosted: true } }),
+      { theme: "light", theme_name: "Liquid Glass", frosted: true, accent: "blue" },
+    );
     assert.strictEqual(T.fromHello(null), null);
     assert.strictEqual(T.fromHello({}), null);
     assert.strictEqual(T.fromHello({ appearance: "dark" }), null);
@@ -129,7 +141,7 @@ function transport(nativeRequest) {
 
   await test("persist writes a hello appearance once and rewrites only changes", async () => {
     const h = backgroundHarness({});
-    const first = { appearance: { theme: "light", theme_name: "Liquid Glass", frosted: true } };
+    const first = { appearance: { theme: "light", theme_name: "Liquid Glass", frosted: true, accent: "pink" } };
     await persist(h.ctx, first);
     assert.deepStrictEqual(clean(h.store.udmAppearance), first.appearance);
     assert.strictEqual(h.sets(), 1);
@@ -139,14 +151,18 @@ function transport(nativeRequest) {
     await persist(h.ctx, first);
     assert.strictEqual(h.sets(), 2);
     assert.deepStrictEqual(clean(h.store.udmAppearance), first.appearance);
-    const changed = { appearance: { theme: "dark", theme_name: "cinder", frosted: false } };
+    const changed = { appearance: { theme: "dark", theme_name: "cinder", frosted: false, accent: "green" } };
     await persist(h.ctx, changed);
     assert.deepStrictEqual(clean(h.store.udmAppearance), changed.appearance);
     assert.strictEqual(h.sets(), 3);
+    const accentOnly = { appearance: { theme: "dark", theme_name: "cinder", frosted: false, accent: "orange" } };
+    await persist(h.ctx, accentOnly);
+    assert.deepStrictEqual(clean(h.store.udmAppearance), accentOnly.appearance);
+    assert.strictEqual(h.sets(), 4);
   });
 
   await test("older app hello leaves the cached fallback untouched", async () => {
-    const cached = { theme: "dark", theme_name: "cinder", frosted: false };
+    const cached = { theme: "dark", theme_name: "cinder", frosted: false, accent: "blue" };
     const h = backgroundHarness({ udmAppearance: cached });
     await persist(h.ctx, { status: "ok", v: 2, caps: ["offer"] });
     assert.deepStrictEqual(clean(h.store.udmAppearance), cached);
@@ -157,9 +173,14 @@ function transport(nativeRequest) {
     const el = fakeElement();
     el.setAttribute("data-theme-pending", "");
     T.apply(el, T.DEFAULT, true);
-    assert.deepStrictEqual(el.values, { "data-family": "cinder", "data-mode": "dark", "data-frosted": "off" });
-    assert.deepStrictEqual(T.normalize("x"), { theme: "auto", family: "cinder", frosted: false });
-    assert.deepStrictEqual(T.normalize({ theme_name: 5 }), { theme: "auto", family: "cinder", frosted: false });
+    assert.deepStrictEqual(el.values, {
+      "data-family": "cinder",
+      "data-mode": "dark",
+      "data-frosted": "off",
+      "data-accent": "blue",
+    });
+    assert.deepStrictEqual(T.normalize("x"), { theme: "auto", family: "cinder", frosted: false, accent: "blue" });
+    assert.deepStrictEqual(T.normalize({ theme_name: 5 }), { theme: "auto", family: "cinder", frosted: false, accent: "blue" });
   });
 
   await test("boot applies an empty cache as cinder/off using prefersDark", async () => {
@@ -190,7 +211,12 @@ function transport(nativeRequest) {
     });
     vm.runInContext(read("theme.js"), ctx, { filename: "theme.js" });
     await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.deepStrictEqual(el.values, { "data-family": "cinder", "data-mode": "dark", "data-frosted": "off" });
+    assert.deepStrictEqual(el.values, {
+      "data-family": "cinder",
+      "data-mode": "dark",
+      "data-frosted": "off",
+      "data-accent": "blue",
+    });
     assert.deepStrictEqual(sent, [{ type: "udm-appearance-refresh" }]);
   });
 
@@ -242,6 +268,11 @@ function transport(nativeRequest) {
       assert.ok(head.includes('<script src="theme.js"></script>'), `${page} theme.js`);
       assert.ok(head.indexOf('href="theme.css"') !== -1, `${page} theme.css`);
       assert.ok(head.indexOf('href="theme.css"') < head.indexOf(`href="${own}"`), `${page} css order`);
+    }
+    const css = read("theme.css");
+    for (const accent of ["green", "orange", "pink", "purple"]) {
+      assert.ok(css.includes(`[data-accent="${accent}"]`), `light ${accent} css`);
+      assert.ok(css.includes(`[data-mode="dark"][data-accent="${accent}"]`), `dark ${accent} css`);
     }
     const firefox = JSON.parse(read("manifest.firefox.json"));
     const scripts = firefox.background.scripts;

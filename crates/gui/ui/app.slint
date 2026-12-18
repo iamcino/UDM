@@ -1,7 +1,7 @@
 import { Glyphs } from "glyphs.slint";
 import { I18n } from "i18n.slint";
 import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowFrame, AppLayout } from "@cino-ui";
-export { WindowFrame } from "@cino-ui";
+export { Theme, WindowFrame } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item: quiet until hovered; selected gets the soft accent
 // fill, an accent bar and bold text. The glyph is a colored kit icon; `color`
@@ -35,8 +35,9 @@ component NavItem inherits Rectangle {
         background: UdmState.accent-ring;
     }
     Icon {
-        x: 12px; y: (parent.height - self.height) / 2;
-        icon: root.icon; color: Theme.label2; width: 18px; height: 18px;
+        property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 22px : 18px;
+        x: 12px - (self.side - 18px) / 2; y: (parent.height - self.side) / 2;
+        icon: root.icon; color: Theme.label2; width: self.side; height: self.side;
     }
     // Explicit geometry keeps numeric counts on the right edge even when
     // translated labels have very different natural widths.
@@ -243,7 +244,7 @@ export component AppWindow inherits Window {
     // state::repaint_guard) swaps the content surface fill for a
     // pixel-identical brush instead of the Window background.
     no-frame: true;
-    background: Theme.window-bg;
+    background: transparent;
     default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 1040px;
@@ -624,23 +625,22 @@ export component AppWindow inherits Window {
                 reject
             }
         }
-    // The sidebar's colour runs up through the caption strip, so the
-    // sidebar reads as one column from the window's top edge and has no
-    // square corner beside the menu bar. Paint only: the strip stays the
-    // caption (drag and caption buttons), and the brand row below it stays
-    // the clickable home entry, so the caption carries no second "UDM".
+    // Single full-window painted surface covering both the caption strip and
+    // content so translucent Liquid Glass / Mica never double-paints below the
+    // titlebar while still invalidating the full frame on repaint-pulse.
     Rectangle {
         x: 0px;
         y: 0px;
-        width: 220px;
-        height: root.frame.caption-height;
-        background: Theme.sidebar-bg;
+        width: 100%;
+        height: 100%;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     }
     AppLayout {
         width: 100%;
         height: 100%;
         frame: root.frame;
         title: "";
+        sidebar-width: 220px;
         show-maximize: true;
         maximized: root.window-maximized;
         close => { root.chrome-close(); }
@@ -648,16 +648,12 @@ export component AppWindow inherits Window {
         maximize => { root.chrome-toggle-maximize(); }
         drag => { root.chrome-drag(); }
     Rectangle {
-        // A real painted surface invalidates the entire software-rendered frame
-        // when the palette changes, including transparent gaps between controls.
-        // Unit 4 (fix round): the inner surface carrying the repaint
-        // pulse. Not clipped, no radius: DWM owns the main window's
-        // corners, and the content geometry stays pinned.
-        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
         width: 100%;
         height: 100%;
 
         VerticalLayout {
+            x: 0px;
+            y: 0px;
             width: 100%;
             height: 100%;
 
@@ -673,6 +669,13 @@ export component AppWindow inherits Window {
                 clip: true;
                 vertical-stretch: 1;
                 background: Theme.sidebar-bg;
+                Rectangle {
+                    x: parent.width - 1px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: Theme.sidebar-edge;
+                }
 
                 // The category list grows with the effective rules.
                 // The nav is clipped in the band between the brand and

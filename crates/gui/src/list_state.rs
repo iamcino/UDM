@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 pub const HEADER_HEIGHT_PX: f32 = 36.0;
 pub const ROW_HEIGHT_PX: f32 = 72.0;
+#[allow(dead_code)]
 pub const ROW_HEIGHT_COMPACT_PX: f32 = 56.0;
 
 /// Height of the list body after excluding the fixed table header.
@@ -79,6 +80,7 @@ pub fn page_up_scroll_y(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum KeyAction {
     Up,
     Down,
@@ -93,6 +95,7 @@ pub enum KeyAction {
 }
 
 impl KeyAction {
+    #[allow(dead_code)]
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "up" => Some(Self::Up),

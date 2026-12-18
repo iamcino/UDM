@@ -19,6 +19,7 @@ use super::draft;
 /// A single eligible URL opens the reviewed quick-add draft; a URL list
 /// opens the explicit batch preview (the multi-URL Add intake). IDM routes
 /// lists to batch rather than auto-starting; UDM keeps the review step.
+#[allow(dead_code)]
 pub const BATCH_THRESHOLD: usize = 2;
 
 /// Bounded in-memory dedup window. Only canonical URL keys live here, never

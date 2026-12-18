@@ -1,5 +1,5 @@
 import { Glyphs } from "../glyphs.slint";
-import { AppearanceGroup, TextField, Icon, Icons, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch } from "@cino-ui";
+import { AccentPicker, Lang, Slider, TextField, Icon, Icons, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
@@ -299,7 +299,12 @@ component SetRow inherits Rectangle {
         spacing: 12px;
         if root.has-glyph: VerticalLayout {
             alignment: center;
-            Icon { icon: root.glyph; width: 20px; height: 20px; }
+            Icon {
+                property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
+                icon: root.glyph;
+                width: self.side;
+                height: self.side;
+            }
         }
         VerticalLayout {
             horizontal-stretch: 1;
@@ -380,7 +385,7 @@ export component SettingsNavItem inherits Rectangle {
 export global SettingsPages {
     out property <[string]> names: [I18n.tr("General"), I18n.tr("Downloads"), I18n.tr("Categories"), I18n.tr("Connection"), I18n.tr("Browser"), I18n.tr("Clipboard"), I18n.tr("Updates & data")];
     public pure function icon(i: int) -> IconData {
-        if (i == 0) { return Glyphs.appearance; }
+        if (i == 0) { return Glyphs.general; }
         if (i == 1) { return Glyphs.all-downloads; }
         if (i == 2) { return Glyphs.tag; }
         if (i == 3) { return Glyphs.network; }
@@ -616,18 +621,17 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.theme;
                                 title: I18n.tr("Theme");
-                                ComboBox {
-                                    width: 150px;
-                                    height: 30px;
-                                    model: UdmState.theme-families;
-                                    current-index: root.theme-family;
-                                    selected => { root.theme-family = self.current-index; root.appearance-changed(); }
+                                Segmented {
+                                    options: Theme.families;
+                                    current: root.theme-family;
+                                    selected(i) => { root.theme-family = i; root.appearance-changed(); }
                                 }
                             }
                             SetRow {
                                 glyph: Glyphs.appearance;
                                 title: I18n.tr("Color mode");
                                 Segmented {
+                                    min-width: 345px;
                                     options: [I18n.tr("Follow Windows"), I18n.tr("Light"), I18n.tr("Dark")];
                                     current: root.theme-pref == 2 ? 0 : root.theme-pref == 1 ? 1 : 2;
                                     selected(i) => {
@@ -635,36 +639,71 @@ export component SettingsView inherits Rectangle {
                                         if (i != 0) { root.theme-index = i == 1 ? 1 : 0; }
                                         root.appearance-changed();
                                     }
-                                 }
-                             }
-                             SetRow {
-                                 glyph: Glyphs.appearance;
-                                 title: I18n.tr("Frosted");
-                                 note: I18n.tr("Frosted glass surfaces.");
-                                 Switch { checked <=> root.theme-frosted; toggled => { root.appearance-changed(); } }
-                             }
-                             SetRow {
-                                 glyph: Glyphs.edit;
-                                 title: I18n.tr("Accent color");
-                                note: I18n.tr("Used for main buttons, progress bars and the selection.");
-                                for c[i] in UdmState.accents: Rectangle {
-                                    width: 24px;
-                                    height: 24px;
-                                    border-radius: 12px;
-                                    border-width: root.accent-index == i ? 2px : 0px;
-                                    border-color: Theme.label;
-                                    accessible-role: button;
-                                    accessible-label: I18n.tr("Accent color") + " " + (i + 1);
-                                    accessible-action-default => { root.accent-index = i; root.appearance-changed(); }
-                                    Rectangle {
-                                        width: root.accent-index == i ? 16px : 20px;
-                                        height: self.width;
-                                        border-radius: self.width / 2;
-                                        background: c;
+                                }
+                            }
+                            if Theme.glass: SetRow {
+                                glyph: Glyphs.frosted;
+                                title: I18n.tr("Frosted");
+                                note: I18n.tr("Frosted glass surfaces.");
+                                Switch { checked <=> root.theme-frosted; toggled => { root.appearance-changed(); } }
+                            }
+                            if Theme.glass: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: Lang.t("Kiểu kính", "Glass style");
+                                Segmented {
+                                    options: Theme.glass-styles;
+                                    current: Theme.glass-style;
+                                    selected(i) => {
+                                        Theme.glass-style = i;
+                                        Theme.glass-opacity = i == 0 ? 0.45 : (i == 1 ? 0.20 : 0.05);
                                     }
-                                    TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => { root.accent-index = i; root.appearance-changed(); }
+                                }
+                            }
+                            if Theme.glass: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: Lang.t("Kiểu biểu tượng", "Icon style");
+                                Segmented {
+                                    options: Theme.glass-icon-styles;
+                                    current: Theme.glass-icon-style;
+                                    selected(i) => { Theme.glass-icon-style = i; }
+                                }
+                            }
+                            if Theme.glass: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: Lang.t("Độ đục kính", "Glass opacity");
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: center;
+                                    Text {
+                                        text: Math.round(Theme.glass-opacity * 100) + "%";
+                                        font-size: Theme.fs-sub;
+                                        color: Theme.label2;
+                                        width: 36px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                    Slider {
+                                        value <=> Theme.glass-opacity;
+                                        minimum: 0.0;
+                                        maximum: 1.0;
+                                    }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.edit;
+                                title: I18n.tr("Accent color");
+                                note: I18n.tr("Used for main buttons, progress bars and the selection.");
+                                AccentPicker {
+                                    accents: UdmState.accents;
+                                    picked(c) => {
+                                        root.accent-index = c == UdmState.accents[1] ? 1
+                                            : c == UdmState.accents[2] ? 2
+                                            : c == UdmState.accents[3] ? 3
+                                            : c == UdmState.accents[4] ? 4 : 0;
+                                        root.appearance-changed();
                                     }
                                 }
                             }
@@ -672,12 +711,10 @@ export component SettingsView inherits Rectangle {
                                 glyph: Glyphs.browser;
                                 title: I18n.tr("Language");
                                 last: true;
-                                ComboBox {
-                                    width: 150px;
-                                    height: 30px;
-                                    model: ["English", "Tiếng Việt"];
-                                    current-index: root.language-index;
-                                    selected => { root.language-index = self.current-index; root.appearance-changed(); }
+                                Segmented {
+                                    options: ["English", "Tiếng Việt"];
+                                    current: root.language-index;
+                                    selected(i) => { root.language-index = i; root.appearance-changed(); }
                                 }
                             }
                         }

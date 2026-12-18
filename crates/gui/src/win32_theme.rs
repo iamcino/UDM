@@ -47,6 +47,7 @@ pub fn hwnd_of(window: &slint::Window) -> isize {
 /// the win32_theme contract; Unit 5 (settings) consumes the signal
 /// shape `Fn(bool)` - dark as a plain bool, no enum - and Mel's unit
 /// depends on that shape staying stable.
+#[allow(dead_code)]
 pub fn install_theme_refresh(
     window: &slint::Window,
     on_change: impl Fn(bool) + 'static,
@@ -125,6 +126,7 @@ mod imp {
 /// DPI scale of a window (1.0 at 96 DPI), for converting the chrome
 /// strip metrics (defined at 96 DPI) to physical pixels. 1.0 off
 /// Windows or when the query fails.
+#[allow(dead_code)]
 pub fn dpi_scale(hwnd: isize) -> f32 {
     #[cfg(windows)]
     {
@@ -242,6 +244,7 @@ pub fn is_iconic_rect(left: i32, top: i32) -> bool {
 /// already false at show time, so SW_RESTORE and winit
 /// set_minimized(false) are both no-ops and the window surfaces at
 /// the iconic rect (Sona rig L4 FAIL 0/3 twice, 2026-12-13).
+#[allow(dead_code)]
 pub fn needs_placement_restore(iconic: bool, left: i32, top: i32) -> bool {
     iconic || is_iconic_rect(left, top)
 }
@@ -454,6 +457,7 @@ pub fn restore_window_to(hwnd: isize, stored: Option<WindowRect>) {
 }
 
 /// Restore without a stored snapshot (rcNormal / centered fallback).
+#[allow(dead_code)]
 pub fn restore_window(hwnd: isize) {
     restore_window_to(hwnd, None);
 }
@@ -679,6 +683,7 @@ pub fn is_zoomed(hwnd: isize) -> bool {
 /// Client-area width of a window in physical pixels (0 when the
 /// handle is invalid or off Windows). Used to size the chrome
 /// menu-exclusion rect, which ends at the client right edge.
+#[allow(dead_code)]
 pub fn client_width(hwnd: isize) -> i32 {
     #[cfg(windows)]
     {

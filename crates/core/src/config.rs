@@ -97,13 +97,13 @@ pub const THEME_NAMES: &[&str] = &["cinder", "liquid-glass"];
 
 /// Appearance snapshot for the browser extension (wire v2 `hello`, field
 /// `appearance`). Read by key from the serialized Settings so whatever theme
-/// keys the app persists (`theme`, `theme_name`, and `frosted` once stored)
+/// keys the app persists (`theme`, `theme_name`, `frosted`, and `accent`)
 /// reach the extension from the one source of truth, never a copy.
 pub fn appearance_snapshot(settings: &Settings) -> serde_json::Value {
     appearance_from_value(&serde_json::to_value(settings).unwrap_or(serde_json::Value::Null))
 }
 
-/// Pure half of [`appearance_snapshot`]: exactly {theme, theme_name, frosted}.
+/// Pure half of [`appearance_snapshot`]: exactly {theme, theme_name, frosted, accent}.
 pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
     let theme = v
         .get("theme")
@@ -117,7 +117,11 @@ pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
         .get("frosted")
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false);
-    serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted})
+    let accent = v
+        .get("accent")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("blue");
+    serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted, "accent": accent})
 }
 
 /// All tunables. Serialised as JSON into the `settings` table.
@@ -570,7 +574,7 @@ mod tests {
     fn appearance_defaults_match_the_extension_contract() {
         assert_eq!(
             appearance_snapshot(&Settings::default()),
-            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false})
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false,"accent":"blue"})
         );
     }
 
@@ -584,17 +588,17 @@ mod tests {
     }
 
     #[test]
-    fn appearance_from_value_keeps_exactly_the_three_contract_keys() {
+    fn appearance_from_value_keeps_exactly_the_four_contract_keys() {
         let value = serde_json::json!({
             "theme": "light",
             "theme_name": "liquid glass",
             "frosted": true,
-            "accent": "blue",
+            "accent": "pink",
             "unrelated": {"nested": true}
         });
         assert_eq!(
             appearance_from_value(&value),
-            serde_json::json!({"theme":"light","theme_name":"liquid glass","frosted":true})
+            serde_json::json!({"theme":"light","theme_name":"liquid glass","frosted":true,"accent":"pink"})
         );
     }
 
@@ -602,13 +606,13 @@ mod tests {
     fn appearance_from_value_defaults_missing_and_wrong_types() {
         assert_eq!(
             appearance_from_value(
-                &serde_json::json!({"theme": 3, "theme_name": null, "frosted": "yes"})
+                &serde_json::json!({"theme": 3, "theme_name": null, "frosted": "yes", "accent": 99})
             ),
-            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false})
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false,"accent":"blue"})
         );
         assert_eq!(
             appearance_from_value(&serde_json::Value::Null),
-            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false})
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false,"accent":"blue"})
         );
     }
 

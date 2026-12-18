@@ -7,6 +7,8 @@
 //! reuses `HarnessCa::spawn_h3_file`, which already accepts a payload. The
 //! shared fixture and its existing tests are not modified.
 
+#![allow(dead_code)]
+
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

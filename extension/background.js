@@ -526,11 +526,12 @@ function sameAppearance(a, b) {
   if (!a || !b || typeof b !== "object" || Array.isArray(b)) return false;
   const keys = Object.keys(b);
   return (
-    keys.length === 3 &&
+    keys.length === 4 &&
     a.theme === b.theme &&
     a.theme_name === b.theme_name &&
     a.frosted === b.frosted &&
-    keys.every((key) => key === "theme" || key === "theme_name" || key === "frosted")
+    a.accent === b.accent &&
+    keys.every((key) => key === "theme" || key === "theme_name" || key === "frosted" || key === "accent")
   );
 }
 
