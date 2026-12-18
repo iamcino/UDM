@@ -59,11 +59,11 @@ export component QuickAddWindow inherits Window {
     // (owner report 2026-12-15): min = max = preferred, native frame
     // drops maximize/resize (kit_frame::fixed_dialog).
     preferred-width: 560px;
-    preferred-height: 584px;
+    preferred-height: 620px;
     min-width: 560px;
-    min-height: 584px;
+    min-height: 620px;
     max-width: 560px;
-    max-height: 584px;
+    max-height: 620px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -413,32 +413,26 @@ export component QuickAddWindow inherits Window {
                             }
                         }
 
-                        // Category chips: one tap, "New" adds a category.
+                        // Category chips: wrap onto multiple rows so every
+                        // category and "New" stay visible without clipping.
                         VerticalLayout {
                             spacing: 8px;
                             SectionTitle { label: I18n.tr("Category"); }
-                            Flickable {
-                                min-height: 28px;
-                                max-height: 28px;
-                                vertical-stretch: 0;
-                                content-width: cat-row.preferred-width;
-                                interactive: true;
-                                cat-row := HorizontalLayout {
-                                    height: 28px;
-                                    spacing: 6px;
-                                    alignment: LayoutAlignment.start;
-                                    for label[i] in root.category-labels: Chip {
-                                        label: label;
-                                        icon: root.kind-glyph(i < root.category-ids.length ? root.category-ids[i] : "other");
-                                        selected: i == root.category-index;
-                                        clicked => { root.category-index = i; }
-                                    }
-                                    Chip {
-                                        label: I18n.tr("New");
-                                        icon: Glyphs.add;
-                                        tip: root.new-category-label;
-                                        clicked => { root.new-category(); }
-                                    }
+                            FlexboxLayout {
+                                flex-wrap: wrap;
+                                spacing-horizontal: 6px;
+                                spacing-vertical: 6px;
+                                for label[i] in root.category-labels: Chip {
+                                    label: label;
+                                    icon: root.kind-glyph(i < root.category-ids.length ? root.category-ids[i] : "other");
+                                    selected: i == root.category-index;
+                                    clicked => { root.category-index = i; }
+                                }
+                                Chip {
+                                    label: I18n.tr("New");
+                                    icon: Glyphs.add;
+                                    tip: root.new-category-label;
+                                    clicked => { root.new-category(); }
                                 }
                             }
                         }

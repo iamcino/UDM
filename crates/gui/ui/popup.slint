@@ -157,21 +157,11 @@ export component PopupWindow inherits Window {
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: Theme.r-popup;
         background: Theme.window-bg;
     }
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: Theme.r-popup;
-        border-width: 1px;
-        border-color: Theme.separator;
-        background: transparent;
-    }
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        border-radius: Theme.r-popup;
         background: transparent;
         clip: true;
         fs := FocusScope {
@@ -244,6 +234,8 @@ export component PopupWindow inherits Window {
                     card := Rectangle {
                         background: Theme.group;
                         border-radius: 12px;
+                        border-width: Theme.glass ? 1px : 0px;
+                        border-color: Theme.glass-border;
                         clip: true;
                         Flickable {
                             width: 100%;
@@ -290,8 +282,13 @@ export component PopupWindow inherits Window {
                                                 }
                                                 if row.percent >= 0: Text {
                                                     text: Math.round(row.percent * 100) + "%";
-                                                    color: Theme.label2;
+                                                    color: row.state == "downloading" ? UdmState.accent-hi
+                                                        : row.state == "completed" ? UdmState.ok
+                                                        : row.state == "paused" ? UdmState.warn
+                                                        : row.state == "failed" ? UdmState.err
+                                                        : Theme.label;
                                                     font-size: 12px;
+                                                    font-weight: 700;
                                                     font-family: UdmState.numeric-family;
                                                     horizontal-stretch: 0;
                                                 }
@@ -324,8 +321,12 @@ export component PopupWindow inherits Window {
                                                     text: row.state == "downloading" && row.speed-text != ""
                                                         ? (row.eta-text != "" ? " \u{b7} " + row.eta-text : "")
                                                         : row.state-label;
-                                                    color: row.state == "failed" ? UdmState.err : Theme.label2;
+                                                    color: row.state == "failed" ? UdmState.err
+                                                        : row.state == "paused" ? UdmState.warn
+                                                        : row.state == "downloading" ? Theme.label
+                                                        : Theme.label2;
                                                     font-size: 12px;
+                                                    font-weight: row.state == "downloading" ? 500 : 400;
                                                     font-family: UdmState.numeric-family;
                                                     overflow: elide;
                                                     min-width: 0px;

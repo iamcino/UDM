@@ -119,3 +119,6 @@ strip = false
 # link the debug binary without getting OOM-killed.
 [profile.dev.package.udm-gui]
 codegen-units = 1024
+
+[patch.crates-io]
+cino-ui = { path = "../Cino UI" }

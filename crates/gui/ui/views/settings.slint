@@ -311,8 +311,8 @@ component SetRow inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: 2px;
-            Text { text: root.title; color: Theme.label; font-size: 13px; wrap: word-wrap; }
-            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 11.5px; wrap: word-wrap; }
+            Text { text: root.title; color: Theme.label; font-size: 12.5px; wrap: word-wrap; }
+            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 11px; wrap: word-wrap; }
         }
         VerticalLayout {
             alignment: center;
@@ -330,7 +330,7 @@ export component SettingsNavItem inherits Rectangle {
     callback clicked();
     // Same look as the main sidebar's NavItem: fully rounded soft fill,
     // clipped so the short accent bar sits inside the curve.
-    height: 32px;
+    height: 34px;
     border-radius: UdmState.radius-control;
     clip: true;
     background: root.selected
@@ -362,17 +362,22 @@ export component SettingsNavItem inherits Rectangle {
         background: UdmState.accent-ring;
     }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: 10px;
         padding-right: 8px;
         spacing: 10px;
         VerticalLayout {
             alignment: LayoutAlignment.center;
-            Icon { width: 18px; height: 18px; icon: root.icon; }
+            Icon {
+                property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
+                width: self.side;
+                height: self.side;
+                icon: root.icon;
+            }
         }
         Text {
             text: root.label;
             color: root.selected ? Theme.label : Theme.label2;
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: root.selected ? 600 : 400;
             vertical-alignment: center;
             overflow: elide;

@@ -45,9 +45,14 @@ pub fn toggle_maximize(window: &slint::Window) {
 #[macro_export]
 macro_rules! wire_frameless_chrome_ops {
     ($window:expr, $gui:expr) => {{
+        let (family, frosted) = $gui
+            .ui
+            .upgrade()
+            .map(|ui| (ui.get_theme_family(), ui.get_theme_frosted()))
+            .unwrap_or((0, false));
         let frame_timer = $crate::kit_frame::bind(
             &$window,
-            $crate::kit_frame::FrameSpec::dialog(),
+            $crate::kit_frame::FrameSpec::dialog_with_backdrop(family, frosted),
             |window, frame| {
                 window.set_window_maximized(frame.maximized);
                 window.set_frame(frame);
@@ -93,9 +98,14 @@ macro_rules! wire_frameless_chrome_ops {
 #[macro_export]
 macro_rules! wire_fixed_dialog_chrome_ops {
     ($window:expr, $gui:expr) => {{
+        let (family, frosted) = $gui
+            .ui
+            .upgrade()
+            .map(|ui| (ui.get_theme_family(), ui.get_theme_frosted()))
+            .unwrap_or((0, false));
         let frame_timer = $crate::kit_frame::bind(
             &$window,
-            $crate::kit_frame::FrameSpec::fixed_dialog(),
+            $crate::kit_frame::FrameSpec::fixed_dialog_with_backdrop(family, frosted),
             |window, frame| {
                 window.set_window_maximized(frame.maximized);
                 window.set_frame(frame);

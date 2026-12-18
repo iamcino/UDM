@@ -136,6 +136,8 @@ pub struct TaskSnapshot {
     /// `0.0..=1.0`, or `None` when the size is unknown.
     pub fraction: Option<f64>,
     pub speed_bps: f64,
+    /// Average bytes per second across the current active download session.
+    pub avg_speed_bps: f64,
     pub eta_secs: f64,
     pub segments_done: u32,
     pub segments_total: u32,
@@ -537,6 +539,11 @@ impl TaskCell {
             fraction,
             speed_bps: if record.state == TaskState::Downloading {
                 speed.bps()
+            } else {
+                0.0
+            },
+            avg_speed_bps: if record.state == TaskState::Downloading {
+                speed.avg_bps()
             } else {
                 0.0
             },

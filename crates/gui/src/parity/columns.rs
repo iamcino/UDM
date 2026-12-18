@@ -258,6 +258,7 @@ mod tests {
             received: 0,
             fraction: Some(0.0),
             speed_bps: 0.0,
+            avg_speed_bps: 0.0,
             eta_secs: 0.0,
             segments_done: 0,
             segments_total: 1,

@@ -1839,13 +1839,22 @@ fn popup_label(vi: bool, key: &str) -> String {
 fn refresh_popup(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let vi = ui.get_language_index() == 1;
-    // Unit 1: the popup kit surface follows the resolved theme.
+    // Unit 1: the popup kit surface follows the resolved theme and full
+    // Liquid Glass tokens (style, opacity, icon style, accent, DWM backdrop).
     let borrowed_popup = g.popup.borrow();
     if let Some(pop) = borrowed_popup.as_ref() {
-        pop.set_theme_dark(ui.get_theme_index() == 0);
-        pop.set_theme_family(ui.get_theme_family());
-        pop.set_theme_frosted(ui.get_theme_frosted());
+        let dark = ui.get_theme_index() == 0;
+        let family = ui.get_theme_family();
+        let frosted = ui.get_theme_frosted();
+        pop.set_theme_dark(dark);
+        pop.set_theme_family(family);
+        pop.set_theme_frosted(frosted);
         pop.invoke_apply_theme();
+        crate::kit_frame::sync_kit_theme(
+            &ui.global::<crate::Theme>(),
+            &pop.global::<crate::Theme>(),
+        );
+        crate::kit_frame::apply_popup_chrome(pop.window(), family, frosted, dark);
     }
     drop(borrowed_popup);
     let totals = g.engine.totals();
@@ -6079,6 +6088,7 @@ mod s2_render_tests {
             received: 131140,
             fraction: Some(0.5),
             speed_bps: 65536.0,
+            avg_speed_bps: 65536.0,
             eta_secs: 2.0,
             segments_done: 2,
             segments_total: 4,
@@ -8314,6 +8324,7 @@ mod resume_support_detail {
             received: 0,
             fraction: None,
             speed_bps: 0.0,
+            avg_speed_bps: 0.0,
             eta_secs: f64::INFINITY,
             segments_done: 0,
             segments_total: 1,

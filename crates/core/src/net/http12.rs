@@ -195,6 +195,7 @@ impl Http12Client {
             .connect_timeout(settings.connect_timeout)
             .redirect(Policy::none())
             .tcp_nodelay(true)
+            .http2_adaptive_window(true)
             .pool_max_idle_per_host(8)
             .use_rustls_tls();
 

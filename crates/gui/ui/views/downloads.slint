@@ -290,6 +290,7 @@ component RowCard inherits Rectangle {
     callback copy-url(float);
     callback open-file(float);
     callback open-folder(float);
+    callback show-details();
     callback toggle-selection(string);
     callback row-clicked(string, bool, bool);
     callback request-focus;
@@ -373,7 +374,7 @@ component RowCard inherits Rectangle {
         y: root.menu-y;
         width: 190px;
         Rectangle {
-            background: Theme.group;
+            background: Theme.glass ? (Theme.dark ? #24272ef2 : #fbfbfdf5) : Theme.group;
             border-width: 1px;
             border-color: UdmState.border-strong;
             border-radius: UdmState.radius-control;
@@ -406,6 +407,13 @@ component RowCard inherits Rectangle {
                 if root.data.can-cancel: ContextMenuItem {
                     label: I18n.tr("Cancel download");
                     clicked => { root.cancel(root.data.id); }
+                }
+                if !root.data.can-dismiss: ContextMenuItem {
+                    label: I18n.tr("Show details");
+                    clicked => {
+                        root.row-clicked(root.data.key, false, false);
+                        root.show-details();
+                    }
                 }
                 if !root.data.can-dismiss: ContextMenuItem {
                     label: I18n.tr("Copy URL");
@@ -512,7 +520,7 @@ component RowCard inherits Rectangle {
                     width: 100%;
                     text: root.data.name;
                     color: Theme.label;
-                    font-size: 14px;
+                    font-size: 13px;
                     font-weight: 500;
                     horizontal-alignment: ColumnAlign.name;
                     overflow: elide;
@@ -846,20 +854,21 @@ export component DownloadsView inherits Rectangle {
     // than 280 for the name, and it gives way so ACTIONS stays on screen. A
     // column the user resized keeps that width and is never folded.
     property <length> lead-w: 60px;
-    property <length> name-min: 280px;
-    property <length> actions-w: 88px;
-    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 136px;
-    property <length> status-want: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : 150px;
-    property <length> added-want: !root.added-visible ? 0px : root.added-override >= 0px ? root.added-override : 135px;
+    property <length> name-min: 240px;
+    property <length> actions-w: 92px;
+    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 124px;
+    property <length> status-want: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : 136px;
+    property <length> added-want: !root.added-visible ? 0px : root.added-override >= 0px ? root.added-override : 136px;
+    property <length> fit-width: max(0px, scroll.visible-width - 8px);
     property <length> base-want: root.lead-w + (root.name-visible ? root.name-min : 0px) + root.status-want + root.actions-w;
     property <bool> added-folded: root.added-visible && root.added-override < 0px
-        && root.base-want + root.size-want + root.added-want > scroll.visible-width;
+        && root.base-want + root.size-want + root.added-want > root.fit-width;
     property <bool> size-folded: root.added-folded && root.size-visible && root.size-override < 0px
-        && root.base-want + root.size-want > scroll.visible-width;
+        && root.base-want + root.size-want > root.fit-width;
     property <length> size-w: root.size-folded ? 0px : root.size-want;
     property <length> added-w: root.added-folded ? 0px : root.added-want;
     property <length> name-w: !root.name-visible ? 0px : root.name-override >= 0px ? root.name-override
-        : max(160px, scroll.visible-width - root.lead-w - root.size-w - root.status-want - root.added-w - root.actions-w);
+        : max(160px, root.fit-width - root.lead-w - root.size-w - root.status-want - root.added-w - root.actions-w);
     property <Columns> cols: {
         name-x: root.lead-w,
         name-w: root.name-w,
@@ -1020,7 +1029,7 @@ export component DownloadsView inherits Rectangle {
                             y: parent.height + 4px;
                             width: 220px;
                             Rectangle {
-                                background: Theme.group;
+                                background: Theme.glass ? (Theme.dark ? #24272ef2 : #fbfbfdf5) : Theme.group;
                                 border-width: 1px;
                                 border-color: UdmState.border-strong;
                                 border-radius: UdmState.radius-control;
@@ -1374,6 +1383,7 @@ export component DownloadsView inherits Rectangle {
                     copy-url(id) => { root.copy-url(id); }
                     open-file(id) => { root.open-file(id); }
                     open-folder(id) => { root.open-folder(id); }
+                    show-details => { root.menu-command("show-details"); }
                     toggle-selection(key) => { root.toggle-selection(key); }
                     row-clicked(key, ctrl, shift) => { root.row-clicked(key, ctrl, shift); }
                     request-focus => { list-scope.focus(); }
@@ -1401,7 +1411,7 @@ export component DownloadsView inherits Rectangle {
         y: 44px;
         width: 200px;
         Rectangle {
-            background: Theme.group;
+            background: Theme.glass ? (Theme.dark ? #24272ef2 : #fbfbfdf5) : Theme.group;
             border-width: 1px;
             border-color: Theme.separator;
             border-radius: Theme.r-control;

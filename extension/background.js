@@ -518,6 +518,11 @@ const captureTransport =
         extVersion: EXT_VERSION,
         extOrigin:
           api.runtime && typeof api.runtime.getURL === "function" ? api.runtime.getURL("").replace(/\/$/, "") : null,
+        onEvent: (msg) => {
+          if (msg && msg.kind === "appearance" && msg.appearance) {
+            persistAppearance({ appearance: msg.appearance }).catch(() => {});
+          }
+        },
         timers: { setTimeout, clearTimeout, setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval },
       })
     : null;
