@@ -2,6 +2,19 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.9.0
+
+### Changed
+
+- The interface moves to cino-ui 0.9.1 with the femtovg renderer, Liquid Glass icons, and a native caption drag surface on every window.
+- The browser extension follows the app accent color through the hello appearance handshake.
+
+### Fixed
+
+- The downloads table keeps its scrollbar gutter, so columns stay aligned with the header.
+- Add and quick-add text fields expose their accessible labels again.
+- The Firefox extension zip is no longer loaded manually as a temporary add-on; install it from Firefox Add-ons.
+
 ## 0.8.0
 
 ### Changed

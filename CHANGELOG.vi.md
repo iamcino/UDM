@@ -2,6 +2,19 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.9.0
+
+### Thay đổi
+
+- Giao diện chuyển sang cino-ui 0.9.1 với trình kết xuất femtovg, biểu tượng Liquid Glass và bề mặt kéo caption gốc trên mọi cửa sổ.
+- Tiện ích trình duyệt đi theo màu accent của ứng dụng qua bắt tay hello appearance.
+
+### Đã sửa
+
+- Bảng tải xuống giữ rãnh thanh cuộn, các cột thẳng hàng với tiêu đề.
+- Các trường văn bản Add và quick-add hiển thị lại nhãn trợ năng.
+- Không nạp thủ công tệp zip tiện ích Firefox dưới dạng tiện ích tạm; cài từ Firefox Add-ons.
+
 ## 0.8.0
 
 ### Thay đổi
