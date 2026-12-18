@@ -30,6 +30,23 @@ def check(text: str, name: str) -> list[str]:
         "CARGO_BUILD_JOBS" in text or re.search(r"cargo [^\n]*\s-j\s?\d", text)
     ):
         errs.append(f"{name}: cargo legs not job-capped (exit 143 class)")
+    if name in ("release.yml", "store-submit.yml") and "cancel-in-progress: true" in text:
+        errs.append(f"{name}: must never cancel in progress")
+    if name == "ci.yml":
+        for needle, why in (
+            ("ready_for_review", "draft PRs need a ready_for_review rerun"),
+            ("pull_request.draft != true", "expensive legs must skip draft PRs"),
+            ("outputs.rust", "Rust battery must gate on rust paths"),
+            ("outputs.extension", "extension tests must gate on extension paths"),
+            ("outputs.tooling", "tooling tests must gate on tooling paths"),
+        ):
+            if needle not in text:
+                errs.append(f"ci.yml: missing {needle} ({why})")
+    if name == "extension-store.yml":
+        if "cino/zed-store-prep" in text:
+            errs.append("extension-store.yml: stale branch push trigger")
+        if "tools/junk-guard.py" in text or "test-extension-decoupling" in text:
+            errs.append("extension-store.yml: duplicate step already covered by CI")
     return errs
 
 

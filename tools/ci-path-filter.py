@@ -12,6 +12,14 @@ receives two GitHub Actions outputs:
   and root-level README*; false for a docs-only diff
 - gui: true when the diff can affect the Slint compile: crates/gui/**,
   any *.slint file, the workspace Cargo.toml, or Cargo.lock
+- rust: true when the diff can affect Rust compile/test: crates/**, Cargo
+  manifests/lock, rust-toolchain, .cargo/**, installer/**, *.rs/*.slint, the
+  CI workflow itself, or an unknown non-docs top-level path (fail open).
+  Extension-only and tools-only diffs are false, so they never burn the
+  two-OS Rust battery (2026-12-18 CI failure census).
+- extension: true for extension/** or the CI workflow itself
+- tooling: true for tools/**, .github/workflows/**, changelog/version files,
+  or docs/store/** (cheap Python contract legs)
 
 Exit 0 after writing outputs, 2 on usage or input/output errors.
 """
@@ -39,11 +47,46 @@ def is_gui_path(path):
     )
 
 
+KNOWN_NON_RUST_PREFIXES = ("extension/", "tools/", ".github/", "docs/")
+
+
+def is_rust_path(path):
+    if is_docs_path(path):
+        return False
+    if path == ".github/workflows/ci.yml":
+        return True
+    if path.startswith(KNOWN_NON_RUST_PREFIXES):
+        return False
+    return (
+        path.startswith(("crates/", "installer/", ".cargo/"))
+        or path in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rust-toolchain")
+        or path.endswith((".rs", ".slint"))
+        or "/" not in path and path.endswith(".toml")
+        # Unknown non-docs surface: fail open to the Rust battery rather
+        # than silently skipping the only compile evidence.
+        or not path.startswith(KNOWN_NON_RUST_PREFIXES)
+    )
+
+
+def is_extension_path(path):
+    return path.startswith("extension/") or path == ".github/workflows/ci.yml"
+
+
+def is_tooling_path(path):
+    return (
+        path.startswith(("tools/", ".github/workflows/", "docs/store/"))
+        or path in ("CHANGELOG.md", "CHANGELOG.vi.md", "Cargo.toml", "extension/manifest.json")
+    )
+
+
 def classify(paths):
     clean = [p for p in paths if p]
     non_docs = any(not is_docs_path(p) for p in clean)
-    gui = any(is_gui_path(p) for p in clean)
-    return non_docs, gui
+    gui = any(is_gui_path(p) for p in clean) or ".github/workflows/ci.yml" in clean
+    rust = any(is_rust_path(p) for p in clean)
+    extension = any(is_extension_path(p) for p in clean)
+    tooling = any(is_tooling_path(p) for p in clean)
+    return non_docs, gui, rust, extension, tooling
 
 
 def read_nul_paths(path):
@@ -52,45 +95,51 @@ def read_nul_paths(path):
 
 
 def write_outputs(paths, output_path):
-    non_docs, gui = classify(paths)
+    non_docs, gui, rust, extension, tooling = classify(paths)
     docs_count = sum(1 for p in paths if is_docs_path(p))
     print(
-        "ci-path-filter: {} changed path(s), {} docs path(s); non_docs={} gui={}".format(
-            len(paths), docs_count, str(non_docs).lower(), str(gui).lower()
+        "ci-path-filter: {} changed path(s), {} docs path(s); "
+        "non_docs={} gui={} rust={} extension={} tooling={}".format(
+            len(paths), docs_count, str(non_docs).lower(), str(gui).lower(),
+            str(rust).lower(), str(extension).lower(), str(tooling).lower(),
         )
     )
     with open(output_path, "a", encoding="utf-8") as out:
-        out.write("non_docs={}\n".format(str(non_docs).lower()))
-        out.write("gui={}\n".format(str(gui).lower()))
+        for name, value in (
+            ("non_docs", non_docs), ("gui", gui), ("rust", rust),
+            ("extension", extension), ("tooling", tooling),
+        ):
+            out.write("{}={}\n".format(name, str(value).lower()))
 
 
 def self_test():
     cases = [
-        ("docs markdown", ["docs/BUILD.md"], False, False),
-        ("docs non-markdown", ["docs/assets/logo.png"], False, False),
-        ("root readme", ["README.en.md"], False, False),
-        ("root markdown", ["CHANGELOG.md"], False, False),
-        ("nested markdown", ["crates/core/README-test.md"], False, False),
-        ("code", ["crates/core/src/lib.rs"], True, False),
-        ("gui rust", ["crates/gui/src/main.rs"], True, True),
-        ("gui slint", ["crates/gui/ui/app.slint"], True, True),
-        ("non-gui slint", ["crates/core/tests/probe.slint"], True, True),
-        ("gui manifest", ["crates/gui/Cargo.toml"], True, True),
-        ("workspace manifest", ["Cargo.toml"], True, True),
-        ("workspace lockfile", ["Cargo.lock"], True, True),
-        ("nested non-root readme", ["crates/core/README.txt"], True, False),
-        ("mixed docs and code", ["docs/BUILD.md", "crates/core/src/lib.rs"], True, False),
-        ("empty diff", [], False, False),
+        ("docs markdown", ["docs/BUILD.md"], (False, False, False, False, False)),
+        ("docs non-markdown", ["docs/assets/logo.png"], (False, False, False, False, False)),
+        ("root readme", ["README.en.md"], (False, False, False, False, False)),
+        ("root markdown", ["CHANGELOG.md"], (False, False, False, False, True)),
+        ("nested markdown", ["crates/core/README-test.md"], (False, False, False, False, False)),
+        ("code", ["crates/core/src/lib.rs"], (True, False, True, False, False)),
+        ("gui rust", ["crates/gui/src/main.rs"], (True, True, True, False, False)),
+        ("gui slint", ["crates/gui/ui/app.slint"], (True, True, True, False, False)),
+        ("non-gui slint", ["crates/core/tests/probe.slint"], (True, True, True, False, False)),
+        ("gui manifest", ["crates/gui/Cargo.toml"], (True, True, True, False, False)),
+        ("workspace manifest", ["Cargo.toml"], (True, True, True, False, True)),
+        ("workspace lockfile", ["Cargo.lock"], (True, True, True, False, False)),
+        ("nested non-root readme", ["crates/core/README.txt"], (True, False, True, False, False)),
+        ("mixed docs and code", ["docs/BUILD.md", "crates/core/src/lib.rs"], (True, False, True, False, False)),
+        ("empty diff", [], (False, False, False, False, False)),
+        ("extension only skips rust", ["extension/popup.js"], (True, False, False, True, False)),
+        ("tools only skips rust", ["tools/pre-push.py"], (True, False, False, False, True)),
+        ("ci workflow runs all", [".github/workflows/ci.yml"], (True, True, True, True, True)),
+        ("store notes tooling only", ["docs/store/patch-notes/0.9.0.json"], (False, False, False, False, True)),
+        ("unknown surface fails open", ["assets/new.bin"], (True, False, True, False, False)),
     ]
     failures = []
-    for name, paths, want_non_docs, want_gui in cases:
-        got_non_docs, got_gui = classify(paths)
-        if (got_non_docs, got_gui) != (want_non_docs, want_gui):
-            failures.append(
-                "{}: got non_docs={} gui={}, want non_docs={} gui={}".format(
-                    name, got_non_docs, got_gui, want_non_docs, want_gui
-                )
-            )
+    for name, paths, want in cases:
+        got = classify(paths)
+        if got != want:
+            failures.append("{}: got {}, want {}".format(name, got, want))
     if failures:
         print("ci-path-filter self-test FAIL")
         for failure in failures:

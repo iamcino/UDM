@@ -1,8 +1,6 @@
 name: Extension store preparation
 
 on:
-  push:
-    branches: [cino/zed-store-prep]
   pull_request:
     paths: ['extension/**', 'tools/*extension*', 'tools/store-asset-placeholders.py', 'docs/store/**', '.github/workflows/extension-store.yml']
   workflow_dispatch:
@@ -16,6 +14,7 @@ permissions:
 jobs:
   package:
     name: Reproduce store archives
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -25,14 +24,10 @@ jobs:
           python-version: '3.13'
       - name: Package journey and fail-closed checks
         run: python tools/test-package-extension.py
-      - name: Extension/app version decoupling (AC5)
-        run: python tools/test-extension-decoupling.py
       - name: Package current extension version
         run: python tools/package-extension.py --out dist/extension-store
       - name: Verify asset planning dimensions
         run: python tools/store-asset-placeholders.py --out dist/asset-placeholders
-      - name: No tracked build junk
-        run: python tools/junk-guard.py
       - uses: actions/upload-artifact@v4
         with:
           name: extension-store-dry-run
