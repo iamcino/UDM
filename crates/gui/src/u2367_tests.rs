@@ -92,7 +92,7 @@ fn detail_error_is_visible_at_the_default_size() {
     ui.set_percent_text("0%".into());
     ui.set_error_text(
         format!(
-            "destination already exists: C:/Users/Viktor/Downloads/{}/failed-download.bin.udm.part",
+            "destination already exists: C:/Users/Cino/Downloads/{}/failed-download.bin.udm.part",
             "a-very-long-path-component/".repeat(4)
         )
         .into(),

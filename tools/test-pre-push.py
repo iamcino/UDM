@@ -53,10 +53,11 @@ def _init_temp_repo(base: Path) -> Path:
     _git(repo, "config", "user.name", "Cino")
     _git(repo, "config", "user.email", "duongtheson@proton.me")
     (repo / "tools").mkdir(exist_ok=True)
-    # Minimal junk-guard.py so the guard leg can execute inside the temp repo.
-    (repo / "tools" / "junk-guard.py").write_text(
-        "import sys; sys.exit(0)\n", encoding="utf-8"
-    )
+    # Minimal guard stubs so the guard legs can execute in the temp repo.
+    for guard in ("junk-guard.py", "leak-guard.py"):
+        (repo / "tools" / guard).write_text(
+            "import sys; sys.exit(0)\n", encoding="utf-8"
+        )
     # The rustfmt-diff leg re-enters this script as tools/pre-push.py.
     (repo / "tools" / "pre-push.py").write_bytes(
         (TOOLS_DIR / "pre-push.py").read_bytes()
@@ -77,7 +78,7 @@ class PrePushTests(unittest.TestCase):
         legs = pre_push.plan_legs(
             REPO_ROOT, ["docs/BUILD.md", "README.md", "docs/guide.md"], jobs=2
         )
-        self.assertEqual([l.name for l in legs], ["junk-guard"])
+        self.assertEqual([l.name for l in legs], ["junk-guard", "leak-guard"])
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -109,7 +110,7 @@ class PrePushTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            self.assertIn("legs=['junk-guard']", res.stdout)
+            self.assertIn("legs=['junk-guard', 'leak-guard']", res.stdout)
             rows = [
                 json.loads(line)
                 for line in metrics_file.read_text(encoding="utf-8").splitlines()
@@ -117,7 +118,7 @@ class PrePushTests(unittest.TestCase):
             ]
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["result"], "pass")
-            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard"])
+            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard", "leak-guard"])
 
     def test_rebased_force_push_maps_only_branch_changes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

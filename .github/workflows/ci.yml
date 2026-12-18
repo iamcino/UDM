@@ -19,14 +19,24 @@ jobs:
   # generic pattern list (*.log anywhere, *-artifacts/ and dist/ paths,
   # root-level *-spec.md outside docs/) and fails on any match. Cheap: no
   # toolchain, just checkout + Python. Runs in the private repo too (seconds,
-  # no build minutes burned). Twin of the GitLab junk-guard job (.gitlab-ci.yml).
+  # no build minutes burned). GitHub is the primary host, so this is the
+  # enforcing copy; the GitLab mirror runs integrity only. The same job
+  # runs tools/leak-guard.py: root/top-level allowlists plus a content
+  # scan for secrets, private/tailnet addresses, real user-account
+  # paths and internal machine names (Cino 2026-12-18).
   junk-guard:
-    name: Junk guard
+    name: Junk and leak guard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: No tracked junk files
         run: python3 tools/junk-guard.py
+      - name: No internal material tracked
+        run: python3 tools/leak-guard.py
+      - name: Guard contract tests
+        run: |
+          python3 tools/test-junk-guard.py
+          python3 tools/test-leak-guard.py
 
   # --------------------------------------------------------- release tooling
   # Offline mirror automation contract tests: fake GitHub and GitLab clients prove

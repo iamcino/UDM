@@ -5,7 +5,7 @@ Maps the pushed git diff to reduced, relevant verification legs so defects are
 caught locally before hitting GitHub/GitLab CI while keeping total runtime
 under 5 minutes:
 
-- docs-only diffs: skip Rust/cargo legs (runs junk-guard only).
+- docs-only diffs: skip Rust/cargo legs (runs junk/leak guards only).
 - crate diffs (core/cli/host/gui): fmt check on changed .rs files, clippy and
   cargo test -p <crate> --locked --no-default-features -j <N>, plus workspace
   cargo check when library crates change, and Slint compile check when GUI or
@@ -304,7 +304,12 @@ def plan_legs(
             name="junk-guard",
             cmd=[py, "tools/junk-guard.py"],
             category="env",
-        )
+        ),
+        LegSpec(
+            name="leak-guard",
+            cmd=[py, "tools/leak-guard.py"],
+            category="env",
+        ),
     ]
 
     if not changed_paths:

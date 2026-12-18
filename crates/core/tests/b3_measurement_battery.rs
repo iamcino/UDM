@@ -437,14 +437,14 @@ const MAX_WINDOW_ATTEMPTS: u32 = 4;
 /// must sustain at least 25% of its design cadence (200 ticks/s at
 /// the 5 ms quantum) - 50 ticks/s. Baseline-relative duty alone
 /// certifies whatever the host's current normal happens to be: on
-/// garen-pc's deepest load night the baseline was captured inside
+/// the reference machine's deepest load night the baseline was captured inside
 /// the degradation and windows passed validity while the same call's
 /// printed witness rate was 18.2/s, producing a floor verdict
 /// (committed 0) the environment, not the product, owned. The
 /// anchor is an integrated rate term - it prices sustained
 /// degradation in the assertion's own units and does not
 /// reintroduce any per-freeze (fixed-gap) term. Calibration against
-/// the recorded nights: every garen-pc witness rate except round
+/// the recorded nights: every reference-machine witness rate except round
 /// 4's two best attempts (76/97 per s) falls below it; LXC and
 /// Viktor windows sit near design cadence.
 const MIN_ABSOLUTE_TPS: f64 = 50.0;
@@ -491,7 +491,7 @@ impl StarvationWitness {
     /// host demonstrated in this call's warmups (the running maximum),
     /// NOT against the ideal tick rate: on a loaded Windows host the
     /// witness's natural cadence is 25-45 ms per tick even with no
-    /// scheduling gap at all (garen-pc round 1: ticks 908/817/530 per
+    /// scheduling gap at all (reference machine, round 1: ticks 908/817/530 per
     /// 20 s window, max gaps only 138-175 ms), so the old
     /// >= 50%-of-ideal bar sat above the witness's healthy operating
     /// band and made validity a load-weighted coin flip. The relative
@@ -507,7 +507,7 @@ impl StarvationWitness {
     /// exactly the units the floor assertion cares about (the floor
     /// tolerates a 50% loss). A fixed gap ceiling prices the same
     /// freeze as total invalidity below it and as nothing above it:
-    /// at 5 s it let garen-pc's 2.5 s freezes pass (round 3), at 1 s
+    /// at 5 s it let the reference machine's 2.5 s freezes pass (round 3), at 1 s
     /// it discarded four judgeable windows whose duty had already
     /// priced the freezes correctly (round 4: gaps 1322-3097 ms, all
     /// invalidated on the gap term alone). max_gap is still recorded
@@ -570,7 +570,7 @@ async fn measure_window(
         let max_gap_ns = witness.max_gap_ns();
         let span_ns = t1.duration_since(t0).as_nanos() as u64;
         if StarvationWitness::window_valid(ticks, max_gap_ns, span_ns, baseline_tps) {
-            // Asymmetric starvation (T4, garen-pc 2026-12-08): the witness
+            // Asymmetric starvation (T4, reference machine, 2026-12-08): the witness
             // thread can keep ticking while the engine's worker threads
             // are descheduled, so a witness-valid window can still show a
             // work-conservation floor breach that is the host's, not the
@@ -1300,7 +1300,7 @@ async fn tiny_real_limit_progresses() {
 
     // First delivery is awaited, not assumed at a fixed 3 s: on a loaded
     // host the engine's workers can be descheduled past any fixed sleep
-    // (T4 asymmetric starvation, garen-pc 2026-12-08). The burst ceiling
+    // (T4 asymmetric starvation, reference machine, 2026-12-08). The burst ceiling
     // uses the measured elapsed time (never less than the original 3 s
     // observation period), so the check keeps its strength on an honest
     // clock.
