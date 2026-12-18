@@ -272,7 +272,7 @@ class PrePushTests(unittest.TestCase):
             )
             self.assertNotEqual(res.returncode, 0, "compile error must block push")
             self.assertIn("PRE-PUSH BLOCKED", res.stderr)
-            self.assertIn("Class    : compile", res.stderr)
+            self.assertIn("[compile]", res.stderr)
             self.assertIn("Reproduce:", res.stderr)
 
             summary = pre_push.summarize_metrics(metrics_file, ledger_db=ledger_db)
