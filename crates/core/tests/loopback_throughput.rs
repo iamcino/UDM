@@ -190,7 +190,11 @@ async fn run_engine_bench(
         }
         if task.state.is_terminal() {
             assert_eq!(task.state, TaskState::Completed, "err={:?}", task.error);
-            assert_eq!(task.segments_done, segments);
+            // Work-stealing may split a slow tail, so the finished count can
+            // exceed the configured segment count; every segment that exists
+            // must be done.
+            assert_eq!(task.segments_done, task.segments_total);
+            assert!(task.segments_done >= segments);
             let final_path = std::path::PathBuf::from(&task.final_path);
             let dt = t0.elapsed().as_secs_f64();
             let mib_s = (total_bytes as f64) / dt / (1024.0 * 1024.0);
