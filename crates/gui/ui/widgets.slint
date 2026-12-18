@@ -325,8 +325,8 @@ export component SquircleButton inherits Rectangle {
     // frosted squircle tile); avoid double-boxing a tile inside a button.
     property <bool> single-tile: Theme.glass && Theme.glass-icon-style > 0;
     background: !root.is-enabled ? transparent
-        : touch.pressed ? root.hue.with-alpha(0.36)
-        : touch.has-hover ? root.hue.with-alpha(0.22)
+        : touch.pressed ? root.hue.with-alpha(0.42)
+        : touch.has-hover ? root.hue.with-alpha(0.30)
         : root.single-tile ? transparent
         : (Theme.glass ? Theme.group : root.hue.with-alpha(0.10));
     border-width: fs.has-focus ? 2px : (touch.has-hover && root.is-enabled) || (Theme.glass && !root.single-tile) ? 1px : 0px;

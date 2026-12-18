@@ -703,6 +703,7 @@ component RowCard inherits Rectangle {
         pause-b := SquircleButton {
             x: parent.a-x; extent: parent.slot;
             icon: Glyphs.pause;
+            hue: UdmState.hue-amber;
             tip: I18n.tr("Pause");
             shown: root.data.can-pause;
             clicked => { root.pause(root.data.id); }
@@ -854,12 +855,12 @@ export component DownloadsView inherits Rectangle {
     // than 280 for the name, and it gives way so ACTIONS stays on screen. A
     // column the user resized keeps that width and is never folded.
     property <length> lead-w: 60px;
-    property <length> name-min: 240px;
-    property <length> actions-w: 92px;
-    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 124px;
-    property <length> status-want: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : 136px;
-    property <length> added-want: !root.added-visible ? 0px : root.added-override >= 0px ? root.added-override : 136px;
-    property <length> fit-width: max(0px, scroll.visible-width - 8px);
+    property <length> name-min: 280px;
+    property <length> actions-w: 88px;
+    property <length> size-want: !root.size-visible ? 0px : root.size-override >= 0px ? root.size-override : 136px;
+    property <length> status-want: !root.status-visible ? 0px : root.status-override >= 0px ? root.status-override : 150px;
+    property <length> added-want: !root.added-visible ? 0px : root.added-override >= 0px ? root.added-override : 135px;
+    property <length> fit-width: scroll.visible-width;
     property <length> base-want: root.lead-w + (root.name-visible ? root.name-min : 0px) + root.status-want + root.actions-w;
     property <bool> added-folded: root.added-visible && root.added-override < 0px
         && root.base-want + root.size-want + root.added-want > root.fit-width;
