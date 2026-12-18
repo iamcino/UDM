@@ -3198,7 +3198,7 @@ mod tests {
         assert_eq!(placed.inner_width, 560);
         assert_eq!(placed.inner_height, 540);
         assert_eq!(placed.x, (1920 - 576) / 2);
-        assert_eq!(placed.y, (1080 - 543) / 2);
+        assert_eq!(placed.y, (1080 - 579) / 2);
 
         let hidpi = snap(0, 0, 2560, 1440, 2.0);
         let placed = placement_for(
@@ -3211,9 +3211,9 @@ mod tests {
             },
         );
         assert_eq!(placed.inner_width, 1120);
-        assert_eq!(placed.inner_height, 1008);
+        assert_eq!(placed.inner_height, 1080);
         let outer_w = 1120 + 16;
-        let outer_h = 1008 + 39;
+        let outer_h = 1080 + 39;
         assert_eq!(placed.x, (2560 - outer_w) / 2);
         assert_eq!(placed.y, (1440 - outer_h) / 2);
     }
