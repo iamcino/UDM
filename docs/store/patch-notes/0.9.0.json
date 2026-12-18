@@ -1,0 +1,21 @@
+{
+  "amo_pending_version": null,
+  "amo_supersede_pending": false,
+  "extension": {
+    "changed": true,
+    "previous_version": "0.7.0",
+    "version": "0.9.0"
+  },
+  "patch_notes": {
+    "en": "Redesigned popup, options and Sent pages that follow the app theme, color mode, frosted setting and accent color. Options now save immediately, the footers link to GitHub and GitLab, and Firefox download capture and POST-redirect handling are fixed.",
+    "scope": "extension",
+    "surface": "store-listing",
+    "version": "0.9.0",
+    "vi": "Thiết kế lại trang popup, tùy chọn và Đã gửi, theo theme, chế độ màu, hiệu ứng frosted và màu nhấn của ứng dụng. Tùy chọn được lưu ngay, chân trang có liên kết GitHub và GitLab, đồng thời sửa lỗi bắt tải xuống trên Firefox và xử lý chuyển hướng POST."
+  },
+  "stores": [
+    "chrome",
+    "edge",
+    "amo"
+  ]
+}
