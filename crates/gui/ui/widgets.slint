@@ -7,10 +7,8 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme } from "@cino-ui";
+import { Theme, Icon, IconData, Icons, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
 import { UdmState } from "state.slint";
-import { Icon, IconData, Icons, ResizeFrame, WindowFrame } from "@cino-ui";
-import { WindowChrome } from "frameless.slint";
 
 // Yeager-style frameless chrome overlay: custom painted caption buttons,
 // native winit drag/resize callbacks supplied by Rust, and no Win32 caption.
@@ -38,20 +36,26 @@ export component ChromeOverlay inherits Rectangle {
         maximized: root.maximized;
         resize(edge) => { root.resize(edge); }
     }
-    WindowChrome {
+    TitleBar {
         frame: root.frame;
         x: 0px;
         y: 0px;
         width: 100%;
-        strip-height: 32px;
         title: root.title;
-        icon: root.icon;
         show-maximize: root.show-maximize;
         maximized: root.maximized;
         close => { root.close(); }
         minimize => { root.minimize(); }
-        toggle-maximize => { root.toggle-maximize(); }
+        maximize => { root.toggle-maximize(); }
         drag => { root.drag(); }
+    }
+    if root.icon.width > 0: Image {
+        x: 10px;
+        y: (max(root.frame.caption-height, 32px) - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        image-fit: contain;
     }
 }
 
@@ -77,14 +81,6 @@ export component Pill inherits Rectangle {
         font-size: 10px;
         font-weight: 600;
     }
-}
-
-// Off-screen ruler: measures a string's rendered width without showing it.
-// Used to give toolbar buttons a fair, language-aware share of the row:
-// a button may never claim more than its own label needs.
-export component MeasuredText inherits Text {
-    visible: false;
-    font-size: 12px;
 }
 
 // Flat button; `primary` gives it the accent fill.
@@ -113,10 +109,11 @@ export component ActionButton inherits Rectangle {
     in property <bool> shown: true;
     out property <bool> hovered: touch.has-hover;
     callback clicked;
+    property <bool> has-icon: root.icon.uses-asset || root.icon.parts.length > 0;
     visible: root.shown;
     // Preferred width is label-driven, clamped by max-width (the layout
     // negotiates the final size; assigning width: directly would fight it).
-    preferred-width: !root.shown ? 0px : root.icon-only && root.icon.uses-asset ? (root.compact ? UdmState.compact-height : UdmState.control-height) : max(root.compact ? UdmState.compact-height : 0px, label-text.preferred-width + (root.compact ? 12px : 22px) + (root.icon.uses-asset ? 18px : 0px));
+    preferred-width: !root.shown ? 0px : root.icon-only && root.has-icon ? (root.compact ? UdmState.compact-height : UdmState.control-height) : max(root.compact ? UdmState.compact-height : 0px, label-text.preferred-width + (root.compact ? 12px : 22px) + (root.has-icon ? 18px : 0px));
     height: root.compact ? UdmState.compact-height : UdmState.control-height;
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
@@ -136,23 +133,23 @@ export component ActionButton inherits Rectangle {
         height: 100%;
         spacing: root.icon-only ? 0px : 6px;
         alignment: center;
-        if root.icon.uses-asset: VerticalLayout {
+        if root.has-icon: VerticalLayout {
             width: root.icon-size;
             alignment: center;
             // The glyph assets carry their own colours, which vanish on the
             // accent fill; a primary button draws the glyph in its label
             // colour instead.
-            if root.primary && root.is-enabled: Image {
+            if root.primary && root.is-enabled && root.icon.uses-asset: Image {
                 width: root.icon-size; height: root.icon-size;
                 source: root.icon.asset; image-fit: contain;
                 colorize: UdmState.accent-fg;
             }
-            if !(root.primary && root.is-enabled): Icon {
+            if !(root.primary && root.is-enabled && root.icon.uses-asset): Icon {
                 width: root.icon-size; height: root.icon-size; icon: root.icon; color: !root.is-enabled && root.primary ? Theme.label : root.tint;
             }
         }
         label-text := Text {
-            visible: !root.icon-only || !root.icon.uses-asset;
+            visible: !root.icon-only || !root.has-icon;
             // Invisible children still take layout space and can push the icon out.
             width: self.visible ? self.preferred-width : 0px;
             height: 100%;
@@ -312,12 +309,12 @@ export component SquircleButton inherits Rectangle {
     border-radius: UdmState.radius-control;
     // The hover fill must outshine the row's own hover wash; a neutral gray
     // fill disappears into it, which read as "actions do not light up".
-    background: !root.is-enabled ? transparent
+    background: !root.is-enabled ? (Theme.glass ? Theme.group.with-alpha(0.75) : transparent)
         : touch.pressed ? root.hue.with-alpha(0.42)
         : touch.has-hover ? root.hue.with-alpha(0.30)
-        : root.hue.with-alpha(0.10);
-    border-width: fs.has-focus ? 2px : touch.has-hover && root.is-enabled ? 1px : 0px;
-    border-color: fs.has-focus ? UdmState.accent-ring : root.hue.with-alpha(0.60);
+        : (Theme.glass ? Theme.group : root.hue.with-alpha(0.10));
+    border-width: fs.has-focus ? 2px : (touch.has-hover && root.is-enabled) || Theme.glass ? 1px : 0px;
+    border-color: fs.has-focus ? UdmState.accent-ring : (touch.has-hover && root.is-enabled) ? root.hue.with-alpha(0.60) : Theme.glass-border;
     animate background { duration: 120ms; easing: ease-out; }
     Icon {
         x: (parent.width - self.width) / 2;
@@ -392,14 +389,6 @@ export component TintedPill inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-}
-
-// Three dots for "more". Drawn through the kit Icon as an inline utility
-// glyph, like its check and chevron; the pack has no entry for it.
-export global LocalIcons {
-    out property <IconData> more: {
-        fill: "M 5 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 11 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 17 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0",
-    };
 }
 
 // Selection checkbox: 16px box, accent fill, the hit area is the caller's.
@@ -637,8 +626,9 @@ export component Chip inherits Rectangle {
     accessible-checkable: true;
     accessible-checked: root.selected;
     accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+    property <bool> has-icon: root.icon.uses-asset || root.icon.parts.length > 0;
     height: 28px;
-    width: min(chip-text.preferred-width, root.max-label-width) + (root.icon.uses-asset ? 46px : 24px);
+    width: min(chip-text.preferred-width, root.max-label-width) + (root.has-icon ? 46px : 24px);
     border-radius: 14px;
     background: root.selected ? UdmState.accent-soft
         : touch.pressed || touch.has-hover ? Theme.group-alt : Theme.group;
@@ -647,11 +637,11 @@ export component Chip inherits Rectangle {
     opacity: root.is-enabled ? 1 : 0.45;
     animate background { duration: 120ms; easing: ease-out; }
     HorizontalLayout {
-        padding-left: root.icon.uses-asset ? 9px : 12px;
+        padding-left: root.has-icon ? 9px : 12px;
         padding-right: 12px;
         spacing: 6px;
         alignment: start;
-        if root.icon.uses-asset: VerticalLayout {
+        if root.has-icon: VerticalLayout {
             alignment: center;
             Icon { width: 16px; height: 16px; icon: root.icon; color: Theme.label2; }
         }

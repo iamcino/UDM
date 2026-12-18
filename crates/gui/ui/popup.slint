@@ -1,6 +1,5 @@
 import { Glyphs } from "glyphs.slint";
 import { Icon, IconData, Theme } from "@cino-ui";
-import { FramelessSurface } from "frameless.slint";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
 
@@ -155,12 +154,11 @@ export component PopupWindow inherits Window {
     }
     public function grab-focus() { fs.focus(); }
 
-    FramelessSurface {
+    Rectangle {
         width: 100%;
         height: 100%;
-        radius: Theme.r-popup;
-        shadow: false;
-        surface: Theme.window-bg;
+        border-radius: Theme.r-popup;
+        background: Theme.window-bg;
     }
     Rectangle {
         width: 100%;

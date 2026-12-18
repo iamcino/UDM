@@ -35,8 +35,9 @@ component NavItem inherits Rectangle {
         background: UdmState.accent-ring;
     }
     Icon {
-        x: 12px; y: (parent.height - self.height) / 2;
-        icon: root.icon; color: Theme.label2; width: 18px; height: 18px;
+        property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 22px : 18px;
+        x: 12px - (self.side - 18px) / 2; y: (parent.height - self.side) / 2;
+        icon: root.icon; color: Theme.label2; width: self.side; height: self.side;
     }
     // Explicit geometry keeps numeric counts on the right edge even when
     // translated labels have very different natural widths.
@@ -668,6 +669,13 @@ export component AppWindow inherits Window {
                 clip: true;
                 vertical-stretch: 1;
                 background: Theme.sidebar-bg;
+                Rectangle {
+                    x: parent.width - 1px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: Theme.sidebar-edge;
+                }
 
                 // The category list grows with the effective rules.
                 // The nav is clipped in the band between the brand and

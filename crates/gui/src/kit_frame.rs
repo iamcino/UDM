@@ -29,6 +29,8 @@ pub struct FrameSpec {
     /// Interactive rectangles inside the caption strip (menus), as
     /// `[left, top, right, bottom]` logical pixels.
     pub exclusions: Vec<[i32; 4]>,
+    #[cfg(windows)]
+    pub backdrop: cino_ui::windows::BackdropMode,
 }
 
 impl FrameSpec {
@@ -38,13 +40,25 @@ impl FrameSpec {
     /// the brand row (logo + "UDM", goes home) at the top of the
     /// sidebar; it must match `SidebarBrandRow` in app.slint
     /// (x 12, y 4, 120 x 36).
+    #[cfg(test)]
     pub fn main_window() -> Self {
+        Self::main_window_with_backdrop(0, false)
+    }
+
+    /// Main window with the initial Windows 11 backdrop pre-configured so
+    /// `bind_frame` attaches ClearGlass/Acrylic on the very first HWND bind
+    /// instead of flashing an unblurred transparent frame.
+    pub fn main_window_with_backdrop(family: i32, frosted: bool) -> Self {
+        #[cfg(not(windows))]
+        let _ = (family, frosted);
         Self {
             caption_height: cino_ui::layout::CAPTION_STRIP_HEIGHT,
             minimize: true,
             maximize: true,
             resizable: true,
             exclusions: vec![[12, 4, 132, 40]],
+            #[cfg(windows)]
+            backdrop: backdrop_for(family, frosted),
         }
     }
 
@@ -56,6 +70,8 @@ impl FrameSpec {
             maximize: true,
             resizable: true,
             exclusions: Vec::new(),
+            #[cfg(windows)]
+            backdrop: cino_ui::windows::BackdropMode::None,
         }
     }
 
@@ -72,6 +88,8 @@ impl FrameSpec {
             maximize: false,
             resizable: false,
             exclusions: Vec::new(),
+            #[cfg(windows)]
+            backdrop: cino_ui::windows::BackdropMode::None,
         }
     }
 }
@@ -132,6 +150,7 @@ where
             // Windows 11 with a hardware GPU; the GDI region elsewhere
             // (Windows 10, VMs, the basic display driver).
             corners: cino_ui::windows::CornerMode::Auto,
+            backdrop: spec.backdrop,
             ..Default::default()
         };
         cino_ui::windows::bind_frame(ui, config, move |ui, _config, state| {
@@ -193,40 +212,58 @@ pub fn select_backend() {
     }
 }
 
+#[cfg(windows)]
+fn backdrop_for(family: i32, frosted: bool) -> cino_ui::windows::BackdropMode {
+    use cino_ui::windows::{should_reduce_transparency, BackdropMode};
+    if should_reduce_transparency() || family != 1 {
+        BackdropMode::None
+    } else if frosted {
+        BackdropMode::Acrylic
+    } else {
+        BackdropMode::ClearGlass
+    }
+}
+
 /// Apply the cino-ui Windows 11 backdrop matching the active theme family and
 /// frosted toggle, honoring OS reduced-transparency settings.
+/// Cinder stays solid (`BackdropMode::None`); Liquid Glass uses `Acrylic` when
+/// frosted and `ClearGlass` otherwise. Skips redundant DWM calls when the
+/// effective backdrop has not changed so toggling accent/language never flashes.
 /// Returns `(reduced_transparency, mica_active)` for `Theme`.
 pub fn apply_backdrop(
     window: &slint::Window,
     family: i32,
     frosted: bool,
     dark: bool,
-    smooth: bool,
+    _smooth: bool,
 ) -> (bool, bool) {
     #[cfg(windows)]
     {
         use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
+        use std::cell::Cell;
+
+        thread_local! {
+            static LAST_BACKDROP: Cell<Option<(u8, bool)>> = const { Cell::new(None) };
+        }
+
         let reduce = should_reduce_transparency();
-        let mode = if reduce {
-            BackdropMode::None
-        } else if family == 1 {
-            if frosted {
-                BackdropMode::Acrylic
-            } else {
-                BackdropMode::ClearGlass
-            }
-        } else if frosted && smooth {
-            BackdropMode::Mica
+        let (mode, mode_key, needs_dark) = if reduce || family != 1 {
+            (BackdropMode::None, 0u8, false)
+        } else if frosted {
+            (BackdropMode::Acrylic, 2u8, true)
         } else {
-            BackdropMode::None
+            (BackdropMode::ClearGlass, 1u8, false)
         };
-        let applied = set_window_backdrop(window, mode, dark).is_ok();
-        let mica_active = matches!(mode, BackdropMode::Mica) && applied;
-        (reduce, mica_active)
+        let key = (mode_key, if needs_dark { dark } else { false });
+        let unchanged = LAST_BACKDROP.with(|cell| cell.get() == Some(key));
+        if !unchanged && set_window_backdrop(window, mode, dark).is_ok() {
+            LAST_BACKDROP.with(|cell| cell.set(Some(key)));
+        }
+        (reduce, false)
     }
     #[cfg(not(windows))]
     {
-        let _ = (window, family, frosted, dark, smooth);
+        let _ = (window, family, frosted, dark, _smooth);
         (false, false)
     }
 }

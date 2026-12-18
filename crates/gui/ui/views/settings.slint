@@ -299,7 +299,12 @@ component SetRow inherits Rectangle {
         spacing: 12px;
         if root.has-glyph: VerticalLayout {
             alignment: center;
-            Icon { icon: root.glyph; width: 20px; height: 20px; }
+            Icon {
+                property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
+                icon: root.glyph;
+                width: self.side;
+                height: self.side;
+            }
         }
         VerticalLayout {
             horizontal-stretch: 1;
@@ -380,7 +385,7 @@ export component SettingsNavItem inherits Rectangle {
 export global SettingsPages {
     out property <[string]> names: [I18n.tr("General"), I18n.tr("Downloads"), I18n.tr("Categories"), I18n.tr("Connection"), I18n.tr("Browser"), I18n.tr("Clipboard"), I18n.tr("Updates & data")];
     public pure function icon(i: int) -> IconData {
-        if (i == 0) { return Glyphs.appearance; }
+        if (i == 0) { return Glyphs.general; }
         if (i == 1) { return Glyphs.all-downloads; }
         if (i == 2) { return Glyphs.tag; }
         if (i == 3) { return Glyphs.network; }
@@ -616,18 +621,17 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.theme;
                                 title: I18n.tr("Theme");
-                                ComboBox {
-                                    width: 150px;
-                                    height: 30px;
-                                    model: Theme.families;
-                                    current-index: root.theme-family;
-                                    selected => { root.theme-family = self.current-index; root.appearance-changed(); }
+                                Segmented {
+                                    options: Theme.families;
+                                    current: root.theme-family;
+                                    selected(i) => { root.theme-family = i; root.appearance-changed(); }
                                 }
                             }
                             SetRow {
                                 glyph: Glyphs.appearance;
                                 title: I18n.tr("Color mode");
                                 Segmented {
+                                    min-width: 345px;
                                     options: [I18n.tr("Follow Windows"), I18n.tr("Light"), I18n.tr("Dark")];
                                     current: root.theme-pref == 2 ? 0 : root.theme-pref == 1 ? 1 : 2;
                                     selected(i) => {
@@ -637,8 +641,8 @@ export component SettingsView inherits Rectangle {
                                     }
                                 }
                             }
-                            SetRow {
-                                glyph: Glyphs.appearance;
+                            if Theme.glass: SetRow {
+                                glyph: Glyphs.frosted;
                                 title: I18n.tr("Frosted");
                                 note: I18n.tr("Frosted glass surfaces.");
                                 Switch { checked <=> root.theme-frosted; toggled => { root.appearance-changed(); } }
@@ -707,12 +711,10 @@ export component SettingsView inherits Rectangle {
                                 glyph: Glyphs.browser;
                                 title: I18n.tr("Language");
                                 last: true;
-                                ComboBox {
-                                    width: 150px;
-                                    height: 30px;
-                                    model: ["English", "Tiếng Việt"];
-                                    current-index: root.language-index;
-                                    selected => { root.language-index = self.current-index; root.appearance-changed(); }
+                                Segmented {
+                                    options: ["English", "Tiếng Việt"];
+                                    current: root.language-index;
+                                    selected(i) => { root.language-index = i; root.appearance-changed(); }
                                 }
                             }
                         }

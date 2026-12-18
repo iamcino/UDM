@@ -858,7 +858,10 @@ pub fn setup(
     // included) and feeds WindowFrame state to the painted strip.
     let frame_timer = crate::kit_frame::bind(
         ui,
-        crate::kit_frame::FrameSpec::main_window(),
+        crate::kit_frame::FrameSpec::main_window_with_backdrop(
+            ui.get_theme_family(),
+            ui.get_theme_frosted(),
+        ),
         |ui, frame| {
             let prev = ui.get_frame();
             let backdrop_edge = prev.native != frame.native || prev.smooth != frame.smooth;

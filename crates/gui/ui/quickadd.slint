@@ -292,8 +292,6 @@ export component QuickAddWindow inherits Window {
                                         overflow: elide;
                                     }
                                     if root.renaming: filename-field := TextField {
-                                        accessible-role: text-input;
-                                        accessible-label: I18n.tr("File name");
                                         height: 28px;
                                         text <=> root.filename-text;
                                         placeholder: I18n.tr("File name");
@@ -546,8 +544,6 @@ export component QuickAddWindow inherits Window {
                                     padding-bottom: 14px;
                                     spacing: 10px;
                                     TextField {
-                                        accessible-role: text-input;
-                                        accessible-label: I18n.tr("Description (optional)");
                                         text <=> root.note-text;
                                         placeholder: I18n.tr("Description (optional)");
                                     }
@@ -562,8 +558,6 @@ export component QuickAddWindow inherits Window {
                                             vertical-alignment: center;
                                         }
                                         TextField {
-                                            accessible-role: text-input;
-                                            accessible-label: I18n.tr("Segments");
                                             horizontal-stretch: 0;
                                             min-width: 64px;
                                             max-width: 64px;
@@ -585,8 +579,6 @@ export component QuickAddWindow inherits Window {
                                         }
                                     }
                                     TextField {
-                                        accessible-role: text-input;
-                                        accessible-label: I18n.tr("Checksum (sha256:..., optional)");
                                         text <=> root.hash-text;
                                         placeholder: I18n.tr("Checksum (sha256:..., optional)");
                                     }

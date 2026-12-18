@@ -9,7 +9,7 @@ import { I18n } from "../i18n.slint";
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { TaskRow, MenuState } from "../model.slint";
-import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, LocalIcons, CheckMark } from "../widgets.slint";
+import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, CheckMark } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
 // Where each column starts and how wide it is. Computed once in
@@ -57,10 +57,10 @@ component ToolbarField inherits Rectangle {
     in property <length> font-px: 12px;
     property <length> inset: root.has-lead ? 36px : 12px;
     changed focus-token => { input.focus(); }
-    background: UdmState.input-bg;
+    background: Theme.glass ? Theme.group : UdmState.input-bg;
     border-radius: UdmState.radius-control;
     border-width: input.has-focus ? 2px : 1px;
-    border-color: input.has-focus ? UdmState.accent-ring : UdmState.field-border;
+    border-color: input.has-focus ? UdmState.accent-ring : (Theme.glass ? Theme.glass-border : UdmState.field-border);
     clip: true;
     if root.has-lead: Icon {
         x: 12px;
@@ -128,11 +128,12 @@ component LabeledIconButton inherits Rectangle {
     border-radius: UdmState.radius-control;
     background: root.primary
         ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
+        : Theme.glass ? (touch.pressed ? Theme.group-alt : touch.has-hover ? Theme.group-alt : Theme.group)
         : touch.pressed ? Theme.label2.with-alpha(0.30)
         : touch.has-hover ? Theme.label2.with-alpha(0.20)
         : Theme.label2.with-alpha(0.10);
-    border-width: fs.has-focus ? 2px : 0px;
-    border-color: root.primary ? UdmState.accent-fg : UdmState.accent-ring;
+    border-width: fs.has-focus ? 2px : (!root.primary && Theme.glass ? 1px : 0px);
+    border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : Theme.glass-border;
     animate background { duration: 120ms; easing: ease-out; }
     HorizontalLayout {
         spacing: 6px;
@@ -1164,11 +1165,20 @@ export component DownloadsView inherits Rectangle {
             vertical-stretch: 1;
             min-height: 0px;
             background: Theme.group; border-radius: UdmState.radius-card;
-            border-width: list-scope.has-focus ? 2px : 1px;
-            border-color: list-scope.has-focus ? UdmState.accent-ring : Theme.separator;
+            border-width: list-scope.has-focus && list-scope.key-focus ? 2px : 1px;
+            border-color: list-scope.has-focus && list-scope.key-focus
+                ? UdmState.accent-ring
+                : (Theme.glass ? Theme.glass-border : Theme.separator);
             list-scope := FocusScope {
+                property <bool> key-focus: false;
                 width: 100%;
                 height: 100%;
+                focus-gained(reason) => {
+                    self.key-focus = (reason == FocusReason.tab-navigation);
+                }
+                focus-lost => {
+                    self.key-focus = false;
+                }
                 key-pressed(event) => {
                     if (event.text == Key.Escape) {
                         root.list-key-action("clear", false);
@@ -1217,6 +1227,7 @@ export component DownloadsView inherits Rectangle {
                 x: 0px; y: 10px;
                 width: parent.width;
                 height: max(0px, parent.height - 16px);
+                gutter: 0px;
         viewport-width: max(self.visible-width, root.table-width);
         viewport-height: self.visible-height;
 
