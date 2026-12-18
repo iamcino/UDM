@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -165,11 +166,32 @@ def main():
             detail = str(exc)
         check("categorized gates green", ok, detail if not ok else "")
 
-    source = changelog_tool.read_source_sections(REPO, "0.7.0")
-    _vi_text, _en_text, combined = changelog_tool.compose_notes(REPO, "0.7.0", decision(False, "0.7.0"))
-    parsed = changelog_tool.parse_notes(combined)
-    check("real 0.7.0 categorized source is detected", not source["legacy"])
-    check("real 0.7.0 categorized two-way exact", parsed["vi"] == source["vi"] and parsed["en"] == source["en"])
+    # The real section for the CURRENT workspace version must parse and
+    # compose cleanly. This is the gate that was missing when the 0.9.0
+    # bump shipped a Vietnamese category title the release tool rejects
+    # ("Đã sửa" instead of "Sửa lỗi"): fixtures and a pinned old section
+    # were green, so the first parse of the new section happened inside
+    # the tag-triggered release build, minutes in. Deriving the version
+    # from Cargo.toml makes every version-bump PR prove its own section
+    # here, in pre-push and in CI, before any tag exists.
+    cargo = (REPO / "Cargo.toml").read_text(encoding="utf-8")
+    match = re.search(r"(?ms)^\[workspace\.package\].*?^version = \"([^\"]+)\"", cargo)
+    check("workspace version readable from Cargo.toml", match is not None)
+    if match:
+        current = match.group(1)
+        try:
+            source = changelog_tool.read_source_sections(REPO, current)
+            _vi_text, _en_text, combined = changelog_tool.compose_notes(
+                REPO, current, decision(False))
+            changelog_tool.check_notes(source, combined, decision(False))
+            parsed = changelog_tool.parse_notes(combined)
+            ok = parsed["vi"] == source["vi"] and parsed["en"] == source["en"]
+            detail = ""
+        except Exception as exc:
+            ok = False
+            detail = str(exc)
+        check(f"real current-version ({current}) changelog section parses, "
+              "composes and passes notes gates", ok, detail)
 
     with tempfile.TemporaryDirectory() as tmp:
         root = write_fixture(Path(tmp), CAT_EN, CAT_VI)
