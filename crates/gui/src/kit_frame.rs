@@ -75,6 +75,17 @@ impl FrameSpec {
         }
     }
 
+    /// Resizable dialog configured with the active theme's initial DWM backdrop.
+    pub fn dialog_with_backdrop(family: i32, frosted: bool) -> Self {
+        #[cfg(not(windows))]
+        let _ = (family, frosted);
+        Self {
+            #[cfg(windows)]
+            backdrop: backdrop_for(family, frosted),
+            ..Self::dialog()
+        }
+    }
+
     /// Fixed-size form dialogs (Browser download, QuickAdd; owner
     /// report 2026-12-15): no maximize button, no resize edges. The
     /// kit hit test honors these flags, but kit install still ORs
@@ -90,6 +101,17 @@ impl FrameSpec {
             exclusions: Vec::new(),
             #[cfg(windows)]
             backdrop: cino_ui::windows::BackdropMode::None,
+        }
+    }
+
+    /// Fixed-size dialog configured with the active theme's initial DWM backdrop.
+    pub fn fixed_dialog_with_backdrop(family: i32, frosted: bool) -> Self {
+        #[cfg(not(windows))]
+        let _ = (family, frosted);
+        Self {
+            #[cfg(windows)]
+            backdrop: backdrop_for(family, frosted),
+            ..Self::fixed_dialog()
         }
     }
 }
@@ -218,7 +240,7 @@ fn backdrop_for(family: i32, frosted: bool) -> cino_ui::windows::BackdropMode {
     if should_reduce_transparency() || family != 1 {
         BackdropMode::None
     } else if frosted {
-        BackdropMode::Acrylic
+        BackdropMode::CrystalAcrylic
     } else {
         BackdropMode::ClearGlass
     }
@@ -256,9 +278,11 @@ pub fn reduced_transparency() -> bool {
 
 /// Apply the cino-ui Windows 11 backdrop matching the active theme family and
 /// frosted toggle, honoring OS reduced-transparency settings.
-/// Cinder stays solid (`BackdropMode::None`); Liquid Glass uses `Acrylic` when
-/// frosted and `ClearGlass` otherwise. Skips redundant DWM calls when the
-/// effective backdrop has not changed so toggling accent/language never flashes.
+/// Cinder stays solid (`BackdropMode::None`); Liquid Glass uses
+/// `CrystalAcrylic` when frosted (so the heavy Windows 11 Acrylic veil does
+/// not stack with `Theme.window-bg` into an opaque gray slab) and `ClearGlass`
+/// otherwise. Skips redundant DWM calls when the effective backdrop has not
+/// changed so toggling accent/language never flashes.
 /// Returns `(reduced_transparency, mica_active)` for `Theme`.
 pub fn apply_backdrop(
     window: &slint::Window,
@@ -275,7 +299,7 @@ pub fn apply_backdrop(
         let (mode, mode_key, needs_dark) = if reduce || family != 1 {
             (BackdropMode::None, 0u8, false)
         } else if frosted {
-            (BackdropMode::Acrylic, 2u8, true)
+            (BackdropMode::CrystalAcrylic, 2u8, true)
         } else {
             (BackdropMode::ClearGlass, 1u8, false)
         };
@@ -290,5 +314,64 @@ pub fn apply_backdrop(
     {
         let _ = (window, family, frosted, dark, _smooth);
         (false, false)
+    }
+}
+
+/// Copy all `cino-ui` `Theme` global properties from the main window onto a
+/// secondary window (`PopupWindow`, `DetailWindow`, etc.) so Glass style,
+/// opacity, icon style, accent, and reduced transparency always stay in sync.
+pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
+    dst.set_dark(src.get_dark());
+    dst.set_family(src.get_family());
+    dst.set_frosted(src.get_frosted());
+    dst.set_accent(src.get_accent());
+    dst.set_glass_style(src.get_glass_style());
+    dst.set_glass_opacity(src.get_glass_opacity());
+    dst.set_glass_icon_style(src.get_glass_icon_style());
+    dst.set_reduced_transparency(src.get_reduced_transparency());
+    dst.set_mica_active(src.get_mica_active());
+}
+
+/// Apply the active DWM backdrop to a secondary window (Detail, QuickAdd, etc.)
+/// without touching the main window's cached backdrop state.
+pub fn apply_window_backdrop(window: &slint::Window, family: i32, frosted: bool, dark: bool) {
+    #[cfg(windows)]
+    {
+        let mode = backdrop_for(family, frosted);
+        let _ = cino_ui::windows::set_window_backdrop(window, mode, dark);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, family, frosted, dark);
+    }
+}
+
+/// Apply Windows 11 DWM rounded corners and active Liquid Glass backdrop to
+/// the frameless tray popup, skipping redundant DWM calls while unchanged so
+/// periodic tray refreshes never flicker.
+pub fn apply_popup_chrome(window: &slint::Window, family: i32, frosted: bool, dark: bool) {
+    #[cfg(windows)]
+    {
+        use std::cell::Cell;
+        thread_local! {
+            static LAST_POPUP: Cell<Option<(isize, i32, bool, bool)>> = const { Cell::new(None) };
+        }
+        let hwnd = crate::win32_theme::hwnd_of(window);
+        if hwnd == 0 {
+            return;
+        }
+        let key = (hwnd, family, frosted, dark);
+        if LAST_POPUP.with(|cell| cell.get() == Some(key)) {
+            return;
+        }
+        let _ = cino_ui::windows::apply_chrome(window, None);
+        let mode = backdrop_for(family, frosted);
+        if cino_ui::windows::set_window_backdrop(window, mode, dark).is_ok() {
+            LAST_POPUP.with(|cell| cell.set(Some(key)));
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, family, frosted, dark);
     }
 }

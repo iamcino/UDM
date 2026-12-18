@@ -640,6 +640,7 @@ impl WsServer {
         let mut pinged = false;
         let mut last_activity = Instant::now();
         let mut watched = std::collections::HashSet::<String>::new();
+        let mut last_appearance = self.coordinator.appearance();
         loop {
             match read_message(stream, true) {
                 Ok(Message::Text(text)) => {
@@ -700,6 +701,21 @@ impl WsServer {
                 {
                     if drain_events(stream, &self.coordinator, caller, &mut watched).is_err() {
                         return;
+                    }
+                    let current_appearance = self.coordinator.appearance();
+                    if current_appearance != last_appearance {
+                        if let Some(ref appearance) = current_appearance {
+                            let frame = json!({
+                                "v": 2,
+                                "op": "event",
+                                "kind": "appearance",
+                                "appearance": appearance,
+                            });
+                            if write_text(stream, &frame).is_err() {
+                                return;
+                            }
+                        }
+                        last_appearance = current_appearance;
                     }
                     if last_activity.elapsed() < IDLE_PING {
                         continue;

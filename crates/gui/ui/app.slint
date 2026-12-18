@@ -16,7 +16,7 @@ component NavItem inherits Rectangle {
     accessible-role: button;
     accessible-label: root.badge != "" ? root.label + ", " + root.badge : root.label;
     accessible-action-default => { root.clicked(); }
-    height: 32px;
+    height: 34px;
     border-radius: UdmState.radius-control;
     clip: true;
     background: root.active
@@ -35,18 +35,18 @@ component NavItem inherits Rectangle {
         background: UdmState.accent-ring;
     }
     Icon {
-        property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 22px : 18px;
-        x: 12px - (self.side - 18px) / 2; y: (parent.height - self.side) / 2;
+        property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
+        x: 12px - (self.side - 20px) / 2; y: (parent.height - self.side) / 2;
         icon: root.icon; color: Theme.label2; width: self.side; height: self.side;
     }
     // Explicit geometry keeps numeric counts on the right edge even when
     // translated labels have very different natural widths.
     Text {
-        x: 40px; y: 0px; height: parent.height;
-        width: max(0px, parent.width - 52px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
+        x: 42px; y: 0px; height: parent.height;
+        width: max(0px, parent.width - 54px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
         text: root.label;
         color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
-        font-size: 13px; font-weight: root.active ? 600 : 400;
+        font-size: 12.5px; font-weight: root.active ? 600 : 400;
         vertical-alignment: center; overflow: elide;
     }
     badge-text := Text {
@@ -246,11 +246,11 @@ export component AppWindow inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    default-font-size: 13px;
-    preferred-width: 1040px;
-    preferred-height: 640px;
-    min-width: 800px;
-    min-height: 460px;
+    default-font-size: 12px;
+    preferred-width: 1120px;
+    preferred-height: 680px;
+    min-width: 1060px;
+    min-height: 600px;
     // View content must not become a native maximum track size. A generous,
     // stable bound prevents a tab switch from resizing the software surface
     // during a redraw; Windows still maximizes to the monitor work area.

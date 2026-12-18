@@ -604,6 +604,7 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
             })
             .collect()
     };
+    let main_ui = g.ui.upgrade();
     for job in &jobs {
         if job.apply_appearance {
             job.window.set_language_index(job.lang);
@@ -612,6 +613,18 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
             job.window.set_theme_family(job.family);
             job.window.set_theme_frosted(job.frosted);
             job.window.invoke_apply_appearance();
+            crate::kit_frame::apply_window_backdrop(
+                job.window.window(),
+                job.family,
+                job.frosted,
+                job.theme == 0,
+            );
+        }
+        if let Some(ui) = main_ui.as_ref() {
+            crate::kit_frame::sync_kit_theme(
+                &ui.global::<crate::Theme>(),
+                &job.window.global::<crate::Theme>(),
+            );
         }
         apply_model(&job.window, &job.model);
     }

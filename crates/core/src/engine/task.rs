@@ -90,9 +90,10 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
         return;
     };
     let mut attempt = cell.record.read().attempts;
-    if attempt == 0 {
+    if attempt == 0 && cell.record.read().started_at.is_none() {
         cell.record.write().started_at = Some(util::now_millis());
     }
+    cell.speed.write().reset();
     cell.record.write().transport_summary = crate::store::records::TransportSummary::Unknown;
     // Capture-store POST is single-shot too: an automatic retry must
     // never resend it. A load error also refuses retry; execute()
@@ -1026,8 +1027,8 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
         && !existing.is_empty()
         && match total {
             Some(total) => {
-                existing.first().map(|s| s.start) == Some(0)
-                    && existing.last().map(|s| s.end) == Some(total.saturating_sub(1))
+                existing.iter().map(|s| s.start).min() == Some(0)
+                    && existing.iter().map(|s| s.end).max() == Some(total.saturating_sub(1))
             }
             None => existing.len() == 1 && existing[0].end == OPEN_ENDED,
         };
@@ -1310,6 +1311,7 @@ async fn transfer(
     // the same error preference as before.
     let mut set: JoinSet<(usize, Result<()>)> = JoinSet::new();
     let mut seg_retries = vec![0u32; count];
+    let max_segments = count.saturating_mul(4).max(32);
     fn spawn_segment(
         set: &mut JoinSet<(usize, Result<()>)>,
         ctx: &Arc<RunCtx>,
@@ -1354,9 +1356,20 @@ async fn transfer(
         };
         let Err(e) = result else {
             // A segment that came back clean retires its own retry note.
-            let mut note = cell.segment_retry.lock();
-            if note.is_some_and(|n| n.segment == index as u32) {
-                *note = None;
+            {
+                let mut note = cell.segment_retry.lock();
+                if note.is_some_and(|n| n.segment == index as u32) {
+                    *note = None;
+                }
+            }
+            // Dynamic work-stealing: when a worker finishes its range on a
+            // multi-segment download, split the largest remaining segment so
+            // idle connections help finish slow tails.
+            if count > 1 && !abort && !token.is_cancelled() {
+                if let Some(stolen_idx) = try_steal_segment(ctx, cell, plan, max_segments) {
+                    seg_retries.push(0);
+                    spawn_segment(&mut set, ctx, cell, plan, token, stolen_idx, Duration::ZERO);
+                }
             }
             continue;
         };
@@ -1992,7 +2005,8 @@ async fn run_segment(
             .ok_or_else(|| Error::Other(format!("segment {index} disappeared")))?;
         (seg.start, seg.end, seg.done)
     };
-    let length = if end == OPEN_ENDED {
+    let mut end = end;
+    let mut length = if end == OPEN_ENDED {
         None
     } else {
         Some(end.saturating_sub(start) + 1)
@@ -2028,6 +2042,17 @@ async fn run_segment(
     let mut done = done;
     let result = async {
         loop {
+            if end != OPEN_ENDED {
+                if let Some(latest_end) = cell.segments.read().get(index).map(|s| s.end) {
+                    if latest_end < end {
+                        end = latest_end;
+                        length = Some(end.saturating_sub(start) + 1);
+                    }
+                }
+                if length.is_some_and(|len| done >= len) && plan_bound_matches(&cell, &plan) {
+                    return mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch);
+                }
+            }
             let offset = start + done;
             file.seek_start(offset)
                 .await
@@ -2118,6 +2143,8 @@ async fn run_segment(
             // EOF is the network terminal. Cancel is too, but it must not be mistaken
             // for a body the caller still has to flush before dropping in-use.
             let mut network_eof = false;
+            let mut end_shrunk = false;
+            let mut stolen_cutoff = false;
             let max_unflushed_bytes = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024);
 
             // B3 (DEC5): `None` runs the original raw read loop with no service
@@ -2194,6 +2221,17 @@ async fn run_segment(
                     continue;
                 }
 
+                // Check if another worker stole the tail of this segment.
+                if end != OPEN_ENDED {
+                    if let Some(latest_end) = cell.segments.read().get(index).map(|s| s.end) {
+                        if latest_end < end {
+                            end = latest_end;
+                            length = Some(end.saturating_sub(start) + 1);
+                            end_shrunk = true;
+                        }
+                    }
+                }
+
                 // Validate chunk against expected length if known.
                 let received = flushed - done + buffered_bytes as u64;
                 if response_length
@@ -2203,7 +2241,22 @@ async fn run_segment(
                         "body exceeds the declared response range".into(),
                     ));
                 }
-                let to_write = &chunk[..];
+                let mut to_write = &chunk[..];
+                if end_shrunk {
+                    if let Some(cur_len) = length {
+                        let written_so_far = flushed + buffered_bytes as u64;
+                        if written_so_far >= cur_len {
+                            stolen_cutoff = true;
+                            network_eof = true;
+                            break;
+                        }
+                        let cap = (cur_len - written_so_far) as usize;
+                        if to_write.len() >= cap {
+                            to_write = &to_write[..cap];
+                            stolen_cutoff = true;
+                        }
+                    }
+                }
 
                 if to_write.is_empty() {
                     break;
@@ -2230,6 +2283,10 @@ async fn run_segment(
                 buffered_bytes += to_write.len();
                 cell.received
                     .fetch_add(to_write.len() as u64, Ordering::Relaxed);
+                if stolen_cutoff {
+                    network_eof = true;
+                    break;
+                }
                 // A complete declared response is terminal even if the origin
                 // holds the connection open without a chunked terminator/EOF
                 // (L7: .part reached full length, then stall timeout).
@@ -2298,7 +2355,7 @@ async fn run_segment(
                 return Ok(());
             }
 
-            if response_length.is_some_and(|len| flushed - done != len) {
+            if !stolen_cutoff && response_length.is_some_and(|len| flushed - done != len) {
                 return Err(Error::Other(format!(
                     "segment {index} response ended early"
                 )));
@@ -2528,6 +2585,77 @@ fn note_flushed_progress(
     }
     cell.bump_persist_epoch();
     Ok(())
+}
+
+/// Split the largest unfinished segment in half when another worker finishes
+/// early, appending the stolen tail as a new segment so existing worker
+/// indices remain valid. Returns the new segment index if a steal occurred.
+fn try_steal_segment(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+    plan: &Plan,
+    max_segments: usize,
+) -> Option<usize> {
+    plan.total?;
+    plan.bound.as_ref()?;
+    if cell.fence(ctx.generation).is_err() {
+        return None;
+    }
+
+    // Keep at least `min_half` bytes for both victim and thief so the victim's
+    // in-flight write buffer (<= 1 MiB) can never cross `steal_start`, and
+    // tiny tail splits do not waste round-trips.
+    let max_unflushed = ctx.settings.write_buffer_bytes.clamp(1, 1024 * 1024) as u64;
+    let min_half = ctx
+        .settings
+        .min_segment_bytes
+        .max(max_unflushed.saturating_mul(2))
+        .max(2 * 1024 * 1024);
+
+    let mut record = cell.record.write();
+    if !record.accept_ranges || record.representation_bound != plan.bound {
+        return None;
+    }
+    let mut segments = cell.segments.write();
+    if segments.len() >= max_segments {
+        return None;
+    }
+
+    let (victim_idx, remaining) = segments
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| {
+            if s.finished || s.end == OPEN_ENDED {
+                return None;
+            }
+            let len = s.len()?;
+            let rem = len.saturating_sub(s.done);
+            if rem >= min_half.saturating_mul(2) {
+                Some((i, rem))
+            } else {
+                None
+            }
+        })
+        .max_by_key(|&(_, rem)| rem)?;
+
+    let victim = &mut segments[victim_idx];
+    let steal_len = remaining / 2;
+    let old_end = victim.end;
+    let steal_start = old_end.saturating_sub(steal_len) + 1;
+    let new_victim_end = steal_start.checked_sub(1)?;
+    if new_victim_end < victim.start.saturating_add(victim.done) {
+        return None;
+    }
+    victim.end = new_victim_end;
+
+    let new_index = segments.len();
+    let mut stolen = SegmentState::new(new_index as u32, steal_start, old_end);
+    stolen.allocation_epoch = plan.allocation_epoch;
+    segments.push(stolen);
+    cell.allocation_epochs.lock().push(plan.allocation_epoch);
+    record.segments_planned = segments.len() as u32;
+    cell.bump_persist_epoch();
+    Some(new_index)
 }
 
 fn url_for_log(url: &str) -> String {
@@ -3426,6 +3554,97 @@ mod tests {
         assert_eq!(cell.state(), TaskState::Queued);
         assert!(cell.record.read().error.is_none());
         cell.running.store(false, Ordering::SeqCst);
+        engine.shutdown();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn work_stealing_splits_largest_unfinished_segment() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let engine = EngineBuilder::new()
+            .paths(Paths {
+                root: root.into(),
+                db_file: root.join("test.redb"),
+                log_file: root.join("logs/test.log"),
+                temp_dir: root.join("tmp"),
+                default_download_dir: root.join("downloads"),
+                portable: true,
+                exe_dir: Some(root.into()),
+            })
+            .idle(true)
+            .build()
+            .unwrap();
+        let url = "http://127.0.0.1:9/drain.bin";
+        let id = engine
+            .add(AddRequest::new(url).start_paused(true))
+            .unwrap();
+        let cell = engine.state.cell(id).unwrap();
+        let total = 20 * 1024 * 1024u64;
+        let bound = crate::store::records::RepresentationBound::none_scope(
+            url,
+            "\"etag-v1\"",
+            Some(total),
+        );
+        {
+            let mut rec = cell.record.write();
+            rec.accept_ranges = true;
+            rec.total_size = Some(total);
+            rec.representation_bound = Some(bound.clone());
+            rec.segments_planned = 2;
+        }
+        let half = total / 2;
+        *cell.segments.write() = vec![
+            SegmentState {
+                index: 0,
+                start: 0,
+                end: half - 1,
+                done: half,
+                finished: true,
+                allocation_epoch: 1,
+            },
+            SegmentState {
+                index: 1,
+                start: half,
+                end: total - 1,
+                done: 2 * 1024 * 1024,
+                finished: false,
+                allocation_epoch: 1,
+            },
+        ];
+        *cell.allocation_epochs.lock() = vec![1, 1];
+        let ctx = RunCtx {
+            state: engine.state.clone(),
+            settings: engine.settings(),
+            generation: 0,
+        };
+        let plan = Plan {
+            family_paths: None,
+            route: None,
+            allocation_epoch: 1,
+            request_url: url.to_string(),
+            part_path: root.join("steal.part"),
+            final_path: root.join("steal.bin"),
+            total: Some(total),
+            if_range: Some("\"etag-v1\"".to_string()),
+            pref: TransportPref::Auto,
+            bound: Some(bound),
+            method_get: true,
+        };
+
+        // Victim segment 1 has 8 MiB remaining -> splits into 4 MiB + 4 MiB.
+        let stolen = try_steal_segment(&ctx, &cell, &plan, 8).expect("should steal tail");
+        assert_eq!(stolen, 2);
+        let segs = cell.segments.read().clone();
+        assert_eq!(segs.len(), 3);
+        assert_eq!(segs[1].start, half);
+        assert_eq!(segs[1].end + 1, segs[2].start, "no gap or overlap");
+        assert_eq!(segs[2].end, total - 1);
+        assert_eq!(segs[2].len(), Some(4 * 1024 * 1024));
+        assert_eq!(cell.allocation_epochs.lock().len(), 3);
+        assert_eq!(cell.record.read().segments_planned, 3);
+
+        // Respects max_segments cap.
+        assert_eq!(try_steal_segment(&ctx, &cell, &plan, 3), None);
         engine.shutdown();
     }
 }

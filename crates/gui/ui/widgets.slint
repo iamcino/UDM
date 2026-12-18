@@ -136,15 +136,29 @@ export component ActionButton inherits Rectangle {
         if root.has-icon: VerticalLayout {
             width: root.icon-size;
             alignment: center;
-            // The glyph assets carry their own colours, which vanish on the
-            // accent fill; a primary button draws the glyph in its label
-            // colour instead.
-            if root.primary && root.is-enabled && root.icon.uses-asset: Image {
+            // The glyph assets/parts carry their own colours, which vanish on
+            // the accent fill; a primary button draws the glyph in its label
+            // colour instead (crisp vector Path when parts exist, colorized
+            // image otherwise).
+            if root.primary && root.is-enabled && root.icon.parts.length > 0: Rectangle {
+                width: root.icon-size; height: root.icon-size;
+                for part in root.icon.parts: Path {
+                    width: 100%; height: 100%;
+                    viewbox-width: 24; viewbox-height: 24;
+                    fill: part.fill != "" ? UdmState.accent-fg : transparent;
+                    stroke: part.stroke != "" ? UdmState.accent-fg : transparent;
+                    stroke-width: 1.5px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                    commands: part.fill != "" ? part.fill : part.stroke;
+                }
+            }
+            if root.primary && root.is-enabled && root.icon.parts.length == 0 && root.icon.uses-asset: Image {
                 width: root.icon-size; height: root.icon-size;
                 source: root.icon.asset; image-fit: contain;
                 colorize: UdmState.accent-fg;
             }
-            if !(root.primary && root.is-enabled && root.icon.uses-asset): Icon {
+            if !(root.primary && root.is-enabled && (root.icon.parts.length > 0 || root.icon.uses-asset)): Icon {
                 width: root.icon-size; height: root.icon-size; icon: root.icon; color: !root.is-enabled && root.primary ? Theme.label : root.tint;
             }
         }
@@ -307,20 +321,23 @@ export component SquircleButton inherits Rectangle {
     accessible-enabled: root.live;
     accessible-action-default => { if (root.live) { root.clicked(); } }
     border-radius: UdmState.radius-control;
-    // The hover fill must outshine the row's own hover wash; a neutral gray
-    // fill disappears into it, which read as "actions do not light up".
-    background: !root.is-enabled ? (Theme.glass ? Theme.group.with-alpha(0.75) : transparent)
+    // Single glass tile in Liquid Glass Clear/Color (Icon already draws the
+    // frosted squircle tile); avoid double-boxing a tile inside a button.
+    property <bool> single-tile: Theme.glass && Theme.glass-icon-style > 0;
+    background: !root.is-enabled ? transparent
         : touch.pressed ? root.hue.with-alpha(0.42)
         : touch.has-hover ? root.hue.with-alpha(0.30)
+        : root.single-tile ? transparent
         : (Theme.glass ? Theme.group : root.hue.with-alpha(0.10));
-    border-width: fs.has-focus ? 2px : (touch.has-hover && root.is-enabled) || Theme.glass ? 1px : 0px;
+    border-width: fs.has-focus ? 2px : (touch.has-hover && root.is-enabled) || (Theme.glass && !root.single-tile) ? 1px : 0px;
     border-color: fs.has-focus ? UdmState.accent-ring : (touch.has-hover && root.is-enabled) ? root.hue.with-alpha(0.60) : Theme.glass-border;
     animate background { duration: 120ms; easing: ease-out; }
     Icon {
+        property <length> side: root.single-tile ? root.extent : 18px;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 18px;
-        height: 18px;
+        width: self.side;
+        height: self.side;
         icon: root.icon;
         color: root.hue;
         enabled: root.is-enabled;
@@ -458,9 +475,9 @@ export component KeyValue inherits HorizontalLayout {
         preferred-width: 0px;
         text: root.value;
         color: root.value-color;
-        font-size: root.numeric ? 12px : 13px;
+        font-size: 12px;
         font-family: root.numeric ? UdmState.numeric-family : Theme.font;
-        font-weight: 600;
+        font-weight: 500;
         overflow: elide;
     }
 }

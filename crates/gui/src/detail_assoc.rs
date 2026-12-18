@@ -661,15 +661,25 @@ fn live_model(
     }
 }
 
-/// Bytes received over the time since the transfer started. Empty before a
-/// start time exists or when no time has passed.
-pub fn average_speed_text(snapshot: &TaskSnapshot, now_ms: i64) -> String {
-    match snapshot.started_at {
-        Some(start) if now_ms > start + 1000 && snapshot.received > 0 => {
-            let end = snapshot.finished_at.unwrap_or(now_ms).max(start + 1000);
-            let secs = (end - start) as f64 / 1000.0;
-            util::human_speed(snapshot.received as f64 / secs)
+/// Active-session average while downloading (ignores pause time and prior
+/// bytes on resume), frozen overall average on completion, and empty while
+/// paused or stopped.
+pub fn average_speed_text(snapshot: &TaskSnapshot, _now_ms: i64) -> String {
+    match snapshot.state {
+        TaskState::Downloading => {
+            if snapshot.avg_speed_bps > 0.5 && snapshot.avg_speed_bps.is_finite() {
+                util::human_speed(snapshot.avg_speed_bps)
+            } else {
+                String::new()
+            }
         }
+        TaskState::Completed => match (snapshot.started_at, snapshot.finished_at) {
+            (Some(start), Some(end)) if end > start + 1000 && snapshot.received > 0 => {
+                let secs = (end - start) as f64 / 1000.0;
+                util::human_speed(snapshot.received as f64 / secs)
+            }
+            _ => String::new(),
+        },
         _ => String::new(),
     }
 }
@@ -1663,8 +1673,16 @@ mod tests {
         live.active_requests = 8;
         live.received = 10 * 1024 * 1024;
         live.started_at = Some(1_000);
+        live.avg_speed_bps = 1024.0 * 1024.0;
         assert_eq!(average_speed_text(&live, 11_000), util::human_speed(1024.0 * 1024.0));
-        assert_eq!(average_speed_text(&live, 1_500), "");
+        live.avg_speed_bps = 0.0;
+        assert_eq!(average_speed_text(&live, 11_000), "");
+        live.state = TaskState::Paused;
+        live.avg_speed_bps = 1024.0 * 1024.0;
+        assert_eq!(average_speed_text(&live, 60_000), "");
+        live.state = TaskState::Completed;
+        live.finished_at = Some(11_000);
+        assert_eq!(average_speed_text(&live, 90_000), util::human_speed(1024.0 * 1024.0));
         live.started_at = None;
         assert_eq!(average_speed_text(&live, 11_000), "");
 
@@ -1711,6 +1729,7 @@ mod tests {
             received: 0,
             fraction,
             speed_bps: 0.0,
+            avg_speed_bps: 0.0,
             eta_secs: f64::INFINITY,
             segments_done: 0,
             segments_total: 1,

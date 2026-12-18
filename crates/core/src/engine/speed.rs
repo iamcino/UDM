@@ -9,6 +9,7 @@ pub struct SpeedMeter {
     window: Duration,
     samples: VecDeque<(Instant, u64)>,
     smoothed: f64,
+    session_start: Option<(Instant, u64)>,
 }
 
 impl Default for SpeedMeter {
@@ -23,6 +24,7 @@ impl SpeedMeter {
             window,
             samples: VecDeque::new(),
             smoothed: 0.0,
+            session_start: None,
         }
     }
 
@@ -43,6 +45,9 @@ impl SpeedMeter {
             if *last > total_bytes {
                 self.reset();
             }
+        }
+        if self.session_start.is_none() {
+            self.session_start = Some((now, total_bytes));
         }
         self.samples.push_back((now, total_bytes));
         let cutoff = now - self.window;
@@ -83,6 +88,25 @@ impl SpeedMeter {
         }
     }
 
+    /// Average bytes per second across the current active session (excludes
+    /// pause time and previously downloaded bytes before resume).
+    pub fn avg_bps(&self) -> f64 {
+        let (Some((t0, b0)), Some((t1, b1))) = (self.session_start, self.samples.back().copied())
+        else {
+            return 0.0;
+        };
+        let dt = t1.saturating_duration_since(t0).as_secs_f64();
+        if dt < 1.0 {
+            return 0.0;
+        }
+        let rate = b1.saturating_sub(b0) as f64 / dt;
+        if rate.is_finite() && rate > 0.5 {
+            rate
+        } else {
+            0.0
+        }
+    }
+
     /// Seconds until `remaining` bytes are done at the current rate.
     pub fn eta_seconds(&self, remaining: u64) -> f64 {
         let rate = self.bps();
@@ -96,6 +120,7 @@ impl SpeedMeter {
     pub fn reset(&mut self) {
         self.samples.clear();
         self.smoothed = 0.0;
+        self.session_start = None;
     }
 }
 

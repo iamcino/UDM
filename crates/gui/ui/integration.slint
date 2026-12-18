@@ -120,11 +120,11 @@ export component IntegrationWindow inherits Window {
     default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 560px;
-    preferred-height: 504px;
+    preferred-height: 540px;
     min-width: 560px;
-    min-height: 504px;
+    min-height: 540px;
     max-width: 560px;
-    max-height: 504px;
+    max-height: 540px;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -483,37 +483,28 @@ export component IntegrationWindow inherits Window {
                             }
                         }
 
-                        // Category chips (redesign): one tap, the file-type
-                        // glyph on each, "+" opens the settings category
-                        // editor. The row scrolls sideways when custom
-                        // categories make it wider than the window.
+                        // Category chips: wrap onto multiple rows so every
+                        // category and "New" stay visible without clipping.
                         VerticalLayout {
                             spacing: 6px;
                             SectionTitle { label: I18n.tr("Category"); }
-                            Flickable {
-                                min-height: 28px;
-                                max-height: 28px;
-                                vertical-stretch: 0;
-                                content-width: cat-row.preferred-width;
-                                interactive: true;
-                                cat-row := HorizontalLayout {
-                                    height: 28px;
-                                    spacing: 6px;
-                                    alignment: start;
-                                    for label[i] in root.category-labels: Chip {
-                                        label: label;
-                                        icon: root.kind-glyph(i < root.category-ids.length ? root.category-ids[i] : "");
-                                        selected: i == root.category-index;
-                                        is-enabled: !root.expired;
-                                        clicked => { root.category-index = i; }
-                                    }
-                                    Chip {
-                                        label: I18n.tr("New");
-                                        icon: Glyphs.add;
-                                        tip: root.new-category-label;
-                                        is-enabled: !root.expired;
-                                        clicked => { root.new-category(); }
-                                    }
+                            FlexboxLayout {
+                                flex-wrap: wrap;
+                                spacing-horizontal: 6px;
+                                spacing-vertical: 6px;
+                                for label[i] in root.category-labels: Chip {
+                                    label: label;
+                                    icon: root.kind-glyph(i < root.category-ids.length ? root.category-ids[i] : "");
+                                    selected: i == root.category-index;
+                                    is-enabled: !root.expired;
+                                    clicked => { root.category-index = i; }
+                                }
+                                Chip {
+                                    label: I18n.tr("New");
+                                    icon: Glyphs.add;
+                                    tip: root.new-category-label;
+                                    is-enabled: !root.expired;
+                                    clicked => { root.new-category(); }
                                 }
                             }
                             if root.category-inferred: Text {

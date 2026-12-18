@@ -155,9 +155,9 @@ pub fn appearance_pending(applied: bool, differs: bool) -> bool {
 /// window declares the same numbers. One logical-to-physical conversion
 /// uses the target monitor's scale; refresh never converts again.
 pub const INTEGRATION_DEFAULT_LOGICAL_W: f64 = 560.0;
-pub const INTEGRATION_DEFAULT_LOGICAL_H: f64 = 504.0;
+pub const INTEGRATION_DEFAULT_LOGICAL_H: f64 = 540.0;
 pub const INTEGRATION_MIN_LOGICAL_W: f64 = 560.0;
-pub const INTEGRATION_MIN_LOGICAL_H: f64 = 504.0;
+pub const INTEGRATION_MIN_LOGICAL_H: f64 = 540.0;
 
 /// What one poll tick does with the dialog. A row that is already open
 /// is only repainted. Opening the next head is the only path that may
@@ -3049,11 +3049,11 @@ mod tests {
         let source = include_str!("../ui/integration.slint");
         for line in [
             "preferred-width: 560px;",
-            "preferred-height: 504px;",
+            "preferred-height: 540px;",
             "min-width: 560px;",
-            "min-height: 504px;",
+            "min-height: 540px;",
             "max-width: 560px;",
-            "max-height: 504px;",
+            "max-height: 540px;",
         ] {
             assert!(source.contains(line), "missing {line}");
         }
@@ -3074,9 +3074,9 @@ mod tests {
             "the empty stretch that pinned the buttons to the bottom is back"
         );
         assert_eq!(INTEGRATION_DEFAULT_LOGICAL_W, 560.0);
-        assert_eq!(INTEGRATION_DEFAULT_LOGICAL_H, 504.0);
+        assert_eq!(INTEGRATION_DEFAULT_LOGICAL_H, 540.0);
         assert_eq!(INTEGRATION_MIN_LOGICAL_W, 560.0);
-        assert_eq!(INTEGRATION_MIN_LOGICAL_H, 504.0);
+        assert_eq!(INTEGRATION_MIN_LOGICAL_H, 540.0);
     }
 
     #[test]
@@ -3196,9 +3196,9 @@ mod tests {
             },
         );
         assert_eq!(placed.inner_width, 560);
-        assert_eq!(placed.inner_height, 504);
+        assert_eq!(placed.inner_height, 540);
         assert_eq!(placed.x, (1920 - 576) / 2);
-        assert_eq!(placed.y, (1080 - 543) / 2);
+        assert_eq!(placed.y, (1080 - 579) / 2);
 
         let hidpi = snap(0, 0, 2560, 1440, 2.0);
         let placed = placement_for(
@@ -3211,9 +3211,9 @@ mod tests {
             },
         );
         assert_eq!(placed.inner_width, 1120);
-        assert_eq!(placed.inner_height, 1008);
+        assert_eq!(placed.inner_height, 1080);
         let outer_w = 1120 + 16;
-        let outer_h = 1008 + 39;
+        let outer_h = 1080 + 39;
         assert_eq!(placed.x, (2560 - outer_w) / 2);
         assert_eq!(placed.y, (1440 - outer_h) / 2);
     }
@@ -3700,7 +3700,7 @@ mod tests {
             assert!(!slint_source.contains(gone), "DLG1 removes {gone}");
         }
         for present in [
-            "preferred-height: 504px;",
+            "preferred-height: 540px;",
             "min-width: 240px;",
             "Glyphs.link",
             "empty-category-folder",
@@ -3731,7 +3731,7 @@ mod tests {
         assert_eq!(open_tx(&g).as_deref(), Some("tx-u3"));
         let ui = g.integration_ui.borrow().window.clone().unwrap();
         let window = crate::state::test_platform::latest_window();
-        let (width, height) = (560u32, 504u32);
+        let (width, height) = (560u32, 540u32);
         window.set_size(slint::PhysicalSize::new(width, height));
         let mut frames = Vec::new();
         for language in [0, 1] {
