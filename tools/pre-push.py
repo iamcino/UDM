@@ -532,7 +532,7 @@ def classify_failure(leg: LegSpec, output: str, timed_out: bool, missing_tool: b
     if leg.category == "fmt-clippy":
         # If cargo clippy failed because of a hard compile error rather than a lint,
         # classify as compile so the user sees the real root cause.
-        if re.search(r"error\[E\d+\]:", output):
+        if re.search(r"error\[E\d+\]:|could not compile|aborting due to", output):
             return "compile"
         return "fmt-clippy"
 

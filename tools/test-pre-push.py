@@ -210,6 +210,11 @@ class PrePushTests(unittest.TestCase):
             self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
             self.assertIn("bad.rs", res.stdout + res.stderr)
 
+    @unittest.skipUnless(
+        shutil.which("cargo")
+        and subprocess.run(["cargo", "clippy", "--version"], capture_output=True).returncode == 0,
+        "cargo + clippy are required",
+    )
     def test_compile_error_in_touched_crate_blocks_push(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -267,8 +272,8 @@ class PrePushTests(unittest.TestCase):
             )
             self.assertNotEqual(res.returncode, 0, "compile error must block push")
             self.assertIn("PRE-PUSH BLOCKED", res.stderr)
-            self.assertIn("Class    : compile", res.stderr)
-            self.assertIn("Reproduce:", res.stderr)
+            self.assertIn("[compile]", res.stderr)
+            self.assertIn("reproduce:", res.stderr)
 
             summary = pre_push.summarize_metrics(metrics_file, ledger_db=ledger_db)
             self.assertEqual(summary["total_runs"], 1)
@@ -294,6 +299,9 @@ class PrePushTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             repo = _init_temp_repo(tmp_path)
+            hook_parent = installer.resolve_hook_path(repo).parent
+            if hook_parent.exists() and not hook_parent.is_dir():
+                self.skipTest("core.hooksPath points at a file in this environment")
 
             status1, hook1 = installer.install_hook(repo)
             self.assertEqual(status1, "installed")
@@ -377,6 +385,7 @@ class PrePushTests(unittest.TestCase):
             "env",
         )
 
+    @unittest.skipUnless(pre_push.DEFAULT_ORCH_SRC.is_dir(), "orch ledger source not present")
     def test_ledger_metrics_and_summary(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

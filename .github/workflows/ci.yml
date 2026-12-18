@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, master]
   pull_request:
+    # ready_for_review re-runs the expensive legs that draft PRs skip.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -52,7 +54,8 @@ jobs:
   # filter does not gate this cheap release-adjacent guard.
   release-tooling:
     name: Release tooling tests
-    if: ${{ !github.event.repository.private }}
+    needs: changes
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && (needs.changes.outputs.tooling == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -69,12 +72,15 @@ jobs:
         run: python3 tools/test-extension-decoupling.py
       - name: Installer close-running tests
         run: python3 tools/test-installer-close-running.py
+      - name: Pre-push preflight tests
+        run: python3 tools/test-pre-push.py
 
   # Browser extension unit tests (Node, no browser). Cheap: checkout + the
   # runner's preinstalled Node.
   extension-tests:
     name: Extension tests (Node)
-    if: ${{ !github.event.repository.private }}
+    needs: changes
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && (needs.changes.outputs.extension == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -186,6 +192,9 @@ jobs:
     outputs:
       non_docs: ${{ steps.filter.outputs.non_docs }}
       gui: ${{ steps.filter.outputs.gui }}
+      rust: ${{ steps.filter.outputs.rust }}
+      extension: ${{ steps.filter.outputs.extension }}
+      tooling: ${{ steps.filter.outputs.tooling }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -205,6 +214,9 @@ jobs:
             echo "manual dispatch: running all filtered legs"
             printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
             printf 'gui=true\n' >> "$GITHUB_OUTPUT"
+            printf 'rust=true\n' >> "$GITHUB_OUTPUT"
+            printf 'extension=true\n' >> "$GITHUB_OUTPUT"
+            printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -215,12 +227,18 @@ jobs:
               echo "diff range unavailable on this push; running all filtered legs"
               printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
               printf 'gui=true\n' >> "$GITHUB_OUTPUT"
+            printf 'rust=true\n' >> "$GITHUB_OUTPUT"
+            printf 'extension=true\n' >> "$GITHUB_OUTPUT"
+            printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
               echo "push before-sha $BEFORE is not resolvable; running all filtered legs"
               printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
               printf 'gui=true\n' >> "$GITHUB_OUTPUT"
+            printf 'rust=true\n' >> "$GITHUB_OUTPUT"
+            printf 'extension=true\n' >> "$GITHUB_OUTPUT"
+            printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "diff range: push before..after $BEFORE..$AFTER"
@@ -234,7 +252,7 @@ jobs:
     needs: changes
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
     # Docs-only diffs skip this leg; the defect-covering subset still runs for every non-docs diff.
-    if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' }}
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -282,7 +300,7 @@ jobs:
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
     # Runs only when the diff touches crates/gui/**, any *.slint file, Cargo.toml, or Cargo.lock.
     # A filtered-out run is reported as skipped by Actions, never as a fake-green success.
-    if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' && needs.changes.outputs.gui == 'true' }}
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' && needs.changes.outputs.gui == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -306,7 +324,7 @@ jobs:
     # This is the unique per-push cfg(windows) compile evidence. NSIS, the outage drill,
     # packaging, and artifact upload moved to battery-nightly.yml, land-gate dispatch,
     # and release.yml under the 2026-12-10 CI reduction ruling.
-    if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' }}
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
