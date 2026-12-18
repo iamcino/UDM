@@ -2,7 +2,8 @@
 /* Universal Download Manager - appearance sync shared by every extension page. */
 
 const KEY = "udmAppearance";
-const DEFAULT = { theme: "auto", theme_name: "cinder", frosted: false };
+const ACCENTS = new Set(["blue", "green", "orange", "pink", "purple"]);
+const DEFAULT = { theme: "auto", theme_name: "cinder", frosted: false, accent: "blue" };
 
 function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -13,7 +14,9 @@ function normalize(raw) {
   const theme = raw.theme === "dark" || raw.theme === "light" || raw.theme === "auto" ? raw.theme : "auto";
   const key = typeof raw.theme_name === "string" ? raw.theme_name.toLowerCase().replace(/[^a-z0-9]/g, "") : "";
   const family = key === "liquidglass" ? "glass" : "cinder";
-  return { theme, family, frosted: raw.frosted === true };
+  const accentKey = typeof raw.accent === "string" ? raw.accent.trim().toLowerCase() : "";
+  const accent = ACCENTS.has(accentKey) ? accentKey : "blue";
+  return { theme, family, frosted: raw.frosted === true, accent };
 }
 
 function fromHello(hello) {
@@ -23,6 +26,7 @@ function fromHello(hello) {
     theme: appearance.theme,
     theme_name: appearance.theme_name,
     frosted: appearance.frosted,
+    accent: typeof appearance.accent === "string" ? appearance.accent : DEFAULT.accent,
   };
 }
 
@@ -38,6 +42,7 @@ function attrs(raw, prefersDark) {
     family: normalized.family,
     mode: resolveMode(normalized.theme, prefersDark),
     frosted: normalized.frosted ? "on" : "off",
+    accent: normalized.accent,
   };
 }
 
@@ -46,6 +51,7 @@ function apply(docEl, raw, prefersDark) {
   docEl.setAttribute("data-family", values.family);
   docEl.setAttribute("data-mode", values.mode);
   docEl.setAttribute("data-frosted", values.frosted);
+  docEl.setAttribute("data-accent", values.accent);
   docEl.removeAttribute("data-theme-pending");
 }
 

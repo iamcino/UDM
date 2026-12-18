@@ -11,8 +11,8 @@
   --muted: #0000009e;
   --hair: #00000017;
   --edge: #0000000d;
-  --accent: #0a7aff;
-  /* Accent as TEXT (links, text buttons): #0a7aff is 3.6:1 on #f3f3f3, under UX-CONTRAST-01 4.5:1. */
+  --accent: #0969da;
+  /* Accent as TEXT (links, text buttons): keeps >= 4.5:1 across Cinder and light glass surfaces. */
   --accent-text: #005fcc;
   --on-accent: #ffffff;
   --track: #00000038;
@@ -39,7 +39,7 @@
     --hair: #ffffff17;
     --edge: #ffffff0f;
     --accent: #4aa3ff;
-    --accent-text: #4aa3ff;
+    --accent-text: #5fb0ff;
     --on-accent: #001a33;
     --track: #ffffff40;
     --warn: #ffcc66;
@@ -67,7 +67,7 @@
   --hair: #ffffff17;
   --edge: #ffffff0f;
   --accent: #4aa3ff;
-  --accent-text: #4aa3ff;
+  --accent-text: #5fb0ff;
   --on-accent: #001a33;
   --track: #ffffff40;
   --warn: #ffcc66;
@@ -80,6 +80,17 @@
   --card-blur: none;
   --card-shadow: 0 0 #0000;
 }
+
+/* Curated UDM accents (matches UdmState.accents; >= 4.5:1 on both Cinder and glass). */
+:root[data-accent="green"]  { --accent: #16743e; --accent-text: #16743e; --on-accent: #ffffff; }
+:root[data-accent="orange"] { --accent: #ae4c00; --accent-text: #ae4c00; --on-accent: #ffffff; }
+:root[data-accent="pink"]   { --accent: #b83268; --accent-text: #b83268; --on-accent: #ffffff; }
+:root[data-accent="purple"] { --accent: #7141bb; --accent-text: #7141bb; --on-accent: #ffffff; }
+
+:root[data-mode="dark"][data-accent="green"]  { --accent: #3fd07d; --accent-text: #4dd888; --on-accent: #042613; }
+:root[data-mode="dark"][data-accent="orange"] { --accent: #ff9447; --accent-text: #ffa05c; --on-accent: #2d1200; }
+:root[data-mode="dark"][data-accent="pink"]   { --accent: #f472a8; --accent-text: #f784b4; --on-accent: #2e0819; }
+:root[data-mode="dark"][data-accent="purple"] { --accent: #b18cff; --accent-text: #bc9bff; --on-accent: #1d0c3a; }
 
 :root[data-family="glass"][data-mode="light"] {
   --bg: radial-gradient(120% 90% at 0% 0%, #c9dcff 0%, transparent 60%), radial-gradient(110% 90% at 100% 100%, #f6d3e8 0%, transparent 55%), #eef2f8;
