@@ -9,7 +9,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Giao diện chuyển sang cino-ui 0.9.1 với trình kết xuất femtovg, biểu tượng Liquid Glass và bề mặt kéo caption gốc trên mọi cửa sổ.
 - Tiện ích trình duyệt đi theo màu accent của ứng dụng qua bắt tay hello appearance.
 
-### Đã sửa
+### Sửa lỗi
 
 - Bảng tải xuống giữ rãnh thanh cuộn, các cột thẳng hàng với tiêu đề.
 - Các trường văn bản Add và quick-add hiển thị lại nhãn trợ năng.
