@@ -223,7 +223,7 @@ fn integration_header_is_only_cancel_sentence() {
 #[test]
 fn integration_footer_via_browser_left_actions_right() {
     install();
-    let ui = build_integration(0, 1, false, false);
+    let _ui = build_integration(0, 1, false, false);
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (560u32, 504u32);
     // Redesign: Via browser is a quiet text action on the left; Cancel

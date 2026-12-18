@@ -41,6 +41,7 @@ const RESUME_HELP: &str = "HTTP range support. This does not promise a future re
 
 /// Who asked for a detail window. Only the integration Download action opens one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum DetailSource {
     IntegrationDownload,
     IntegrationAddPaused,

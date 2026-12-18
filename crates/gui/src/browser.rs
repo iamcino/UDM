@@ -14,6 +14,7 @@ use usagi::integration::{last_connection_ms, repoint_manifest};
 use usagi::Paths;
 
 /// Browsers this build can register. Edge is a follow-on (item 6).
+#[allow(dead_code)]
 pub const BROWSERS: [&str; 2] = ["chrome", "firefox"];
 /// Firefox registers this fixed extension ID; the row has no ID field.
 pub const FIREFOX_EXTENSION_ID: &str = "udm-integration@cino.pw";
@@ -87,6 +88,7 @@ pub fn manifest_path(paths: &Paths, browser: &str) -> PathBuf {
 /// The manifest a family actually has on disk: the canonical family
 /// file when present, else the legacy brand file a 0.5.x build wrote,
 /// else the canonical path (for creation).
+#[allow(dead_code)]
 pub fn existing_manifest_path(paths: &Paths, family: Family) -> PathBuf {
     let canonical = manifest_path(paths, family_token(family));
     if canonical.exists() {
@@ -185,6 +187,7 @@ pub fn extension_freshness(
 /// The installed Firefox executable: the App Paths registration first
 /// (a read-only HKLM lookup), then the standard install directories.
 /// Kept for the pre-family call sites; new code uses the Gecko table.
+#[allow(dead_code)]
 pub fn firefox_exe_path() -> Option<PathBuf> {
     if let Some(path) = platform::app_paths_firefox() {
         if path.exists() {
@@ -483,6 +486,7 @@ pub fn gecko_notice(detected: &[DetectedMember], paired: bool) -> GeckoNotice {
 /// in the default browser: only a Gecko browser can install from it,
 /// and the store build is signed, permanent and self-updating - unlike
 /// the bundled zip, which loads only as an unverified temporary add-on.
+#[allow(dead_code)]
 pub fn open_gecko_url(url: &str) -> Result<(), String> {
     let roots = Roots::from_env();
     let detected = detect_members(GECKO_MEMBERS, &roots);
@@ -699,6 +703,7 @@ mod platform {
 
     /// The Firefox executable registered under App Paths, if any.
     /// Read-only HKLM lookup; nothing is written.
+    #[allow(dead_code)]
     pub fn app_paths_firefox() -> Option<std::path::PathBuf> {
         app_paths_exe("firefox.exe")
     }
@@ -742,6 +747,7 @@ mod platform {
 
     /// The Windows default browser's ProgId for https, from the
     /// per-user UserChoice association. Read-only; nothing is written.
+    #[allow(dead_code)]
     pub fn default_browser_progid() -> Option<String> {
         let path = wide(
             r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice",

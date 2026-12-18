@@ -107,7 +107,7 @@ component NameTextField inherits Rectangle {
         vertical-alignment: center;
         single-line: true;
         enabled: root.enabled;
-        accessible-label: root.accessible-label;
+        accessible-role: none;
         accepted => { root.accepted(self.text); }
     }
 }
@@ -420,12 +420,14 @@ export component IntegrationWindow inherits Window {
                                             Tooltip { text: @markdown("\{root.copy-url-label}"); }
                                         }
                                     }
-                                    if root.sanitized-text != "": Text {
-                                        x: 8px;
-                                        text: root.sanitized-text;
-                                        color: Theme.label2;
-                                        font-size: 11px;
-                                        overflow: elide;
+                                    if root.sanitized-text != "": HorizontalLayout {
+                                        padding-left: 8px;
+                                        Text {
+                                            text: root.sanitized-text;
+                                            color: Theme.label2;
+                                            font-size: 11px;
+                                            overflow: elide;
+                                        }
                                     }
                                 }
                             }

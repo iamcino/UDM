@@ -192,3 +192,41 @@ pub fn select_backend() {
             .select();
     }
 }
+
+/// Apply the cino-ui Windows 11 backdrop matching the active theme family and
+/// frosted toggle, honoring OS reduced-transparency settings.
+/// Returns `(reduced_transparency, mica_active)` for `Theme`.
+pub fn apply_backdrop(
+    window: &slint::Window,
+    family: i32,
+    frosted: bool,
+    dark: bool,
+    smooth: bool,
+) -> (bool, bool) {
+    #[cfg(windows)]
+    {
+        use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
+        let reduce = should_reduce_transparency();
+        let mode = if reduce {
+            BackdropMode::None
+        } else if family == 1 {
+            if frosted {
+                BackdropMode::Acrylic
+            } else {
+                BackdropMode::ClearGlass
+            }
+        } else if frosted && smooth {
+            BackdropMode::Mica
+        } else {
+            BackdropMode::None
+        };
+        let applied = set_window_backdrop(window, mode, dark).is_ok();
+        let mica_active = matches!(mode, BackdropMode::Mica) && applied;
+        (reduce, mica_active)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, family, frosted, dark, smooth);
+        (false, false)
+    }
+}

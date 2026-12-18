@@ -63,6 +63,7 @@ mod i18n;
 mod integration_boot;
 mod integration_dialog;
 mod kit_frame;
+#[cfg(test)]
 mod list_state;
 mod log_rotate;
 #[cfg(test)]
@@ -97,7 +98,6 @@ mod u9_field_labels_tests;
 mod ui2027_tests;
 #[cfg(test)]
 mod unit1_rigs;
-mod theme_names;
 mod win32_theme;
 mod window_ops;
 

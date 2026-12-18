@@ -37,6 +37,7 @@ pub const CHROME_WEB_STORE_URL: &str =
     "https://chromewebstore.google.com/detail/alcngbbggbcbjkbhlmampinlcioihcmm";
 pub const EDGE_ADDONS_URL: &str =
     "https://microsoftedge.microsoft.com/addons/detail/icddgiofbkoggmmpbjobhhlgkklhdneh";
+#[allow(dead_code)]
 pub const FIREFOX_ADDONS_URL: &str =
     "https://addons.mozilla.org/en-US/firefox/addon/udm-integration/";
 /// Expired-integration discovery is read on this cadence, not on every 150 ms tick.
@@ -859,8 +860,14 @@ pub fn setup(
         ui,
         crate::kit_frame::FrameSpec::main_window(),
         |ui, frame| {
+            let prev = ui.get_frame();
+            let backdrop_edge = prev.native != frame.native || prev.smooth != frame.smooth;
+            let is_native = frame.native;
             ui.set_window_maximized(frame.maximized);
             ui.set_frame(frame);
+            if backdrop_edge && is_native {
+                follow_native_theme(ui);
+            }
         },
     );
     gui.frame_timers.borrow_mut().push(frame_timer);
@@ -4994,10 +5001,23 @@ fn resolve_auto_theme_with(ui: &AppWindow, settings: &Settings, os_dark: bool) -
 }
 
 /// Native surfaces that follow the effective theme outside the Slint
-/// scene: the tray menu, and the first-frame paint of the next window
-/// shown (first_frame). Every theme funnel ends here.
+/// scene: the Win32 backdrop (ClearGlass / Mica), the tray menu, and the
+/// first-frame paint of the next window shown (first_frame). Every theme
+/// funnel ends here.
 fn follow_native_theme(ui: &AppWindow) {
-    crate::tray::set_menu_theme(ui.get_theme_index() == 0);
+    let dark = ui.get_theme_index() == 0;
+    let frame = ui.get_frame();
+    let (reduce, mica_active) = crate::kit_frame::apply_backdrop(
+        ui.window(),
+        ui.get_theme_family(),
+        ui.get_theme_frosted(),
+        dark,
+        frame.native && frame.smooth,
+    );
+    let theme = ui.global::<crate::Theme>();
+    theme.set_reduced_transparency(reduce);
+    theme.set_mica_active(mica_active);
+    crate::tray::set_menu_theme(dark);
     crate::first_frame::set_background(ui.get_first_frame_bg());
 }
 
@@ -5150,6 +5170,7 @@ fn copy_task_url(g: &Rc<Gui>, id: u64) {
     toast(g, "URL copied to clipboard".into(), false);
 }
 
+#[allow(dead_code)]
 fn copy_task_destination(g: &Rc<Gui>, id: u64) {
     let Some(s) = g.engine.task(id) else { return };
     // Same self-copy suppression as copy_task_url: the clipboard
@@ -6670,11 +6691,14 @@ mod a1_render_tests {
     use slint::platform::{Key, PointerEventButton, WindowEvent};
 
     const MIN: (u32, u32) = (800, 460);
+    #[allow(dead_code)]
     const NORMAL: (u32, u32) = (1280, 760);
+    #[allow(dead_code)]
     const MAX: (u32, u32) = (1600, 1000);
     // The sidebar is a fixed 220px (app.slint). Its nav scrollbar fades with
     // pointer movement, so byte-exact frame comparisons cover the content
     // column, which is the surface A1 adds to.
+    #[allow(dead_code)]
     const SIDEBAR_W: u32 = 220;
 
     struct Dir {
@@ -6829,6 +6853,7 @@ mod a1_render_tests {
 
     /// Count differing pixels inside one logical band, each buffer indexed with
     /// its own stride so renders of different sizes stay comparable.
+    #[allow(dead_code)]
     fn band(
         a: &[slint::Rgb8Pixel],
         aw: u32,
@@ -9036,7 +9061,7 @@ mod a4_intake_tests {
             .expect("idle engine")
     }
 
-    struct Fixture {
+    pub(super) struct Fixture {
         _dir: Dir,
         engine: Arc<usagi::Engine>,
         g: Rc<Gui>,
@@ -9458,7 +9483,7 @@ mod a6_batch_tests {
             .expect("idle engine")
     }
 
-    struct Fixture {
+    pub(super) struct Fixture {
         _dir: Dir,
         engine: Arc<usagi::Engine>,
         g: Rc<Gui>,

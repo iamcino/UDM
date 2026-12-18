@@ -1,7 +1,7 @@
 import { Glyphs } from "glyphs.slint";
 import { I18n } from "i18n.slint";
 import { Theme, Lang, Icon, Icons, IconData, ResizeFrame, WindowFrame, AppLayout } from "@cino-ui";
-export { WindowFrame } from "@cino-ui";
+export { Theme, WindowFrame } from "@cino-ui";
 export { I18n }
 // Sidebar navigation item: quiet until hovered; selected gets the soft accent
 // fill, an accent bar and bold text. The glyph is a colored kit icon; `color`
@@ -243,7 +243,7 @@ export component AppWindow inherits Window {
     // state::repaint_guard) swaps the content surface fill for a
     // pixel-identical brush instead of the Window background.
     no-frame: true;
-    background: Theme.window-bg;
+    background: transparent;
     default-font-family: Theme.font;
     default-font-size: 13px;
     preferred-width: 1040px;
@@ -624,23 +624,22 @@ export component AppWindow inherits Window {
                 reject
             }
         }
-    // The sidebar's colour runs up through the caption strip, so the
-    // sidebar reads as one column from the window's top edge and has no
-    // square corner beside the menu bar. Paint only: the strip stays the
-    // caption (drag and caption buttons), and the brand row below it stays
-    // the clickable home entry, so the caption carries no second "UDM".
+    // Single full-window painted surface covering both the caption strip and
+    // content so translucent Liquid Glass / Mica never double-paints below the
+    // titlebar while still invalidating the full frame on repaint-pulse.
     Rectangle {
         x: 0px;
         y: 0px;
-        width: 220px;
-        height: root.frame.caption-height;
-        background: Theme.sidebar-bg;
+        width: 100%;
+        height: 100%;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     }
     AppLayout {
         width: 100%;
         height: 100%;
         frame: root.frame;
         title: "";
+        sidebar-width: 220px;
         show-maximize: true;
         maximized: root.window-maximized;
         close => { root.chrome-close(); }
@@ -648,16 +647,12 @@ export component AppWindow inherits Window {
         maximize => { root.chrome-toggle-maximize(); }
         drag => { root.chrome-drag(); }
     Rectangle {
-        // A real painted surface invalidates the entire software-rendered frame
-        // when the palette changes, including transparent gaps between controls.
-        // Unit 4 (fix round): the inner surface carrying the repaint
-        // pulse. Not clipped, no radius: DWM owns the main window's
-        // corners, and the content geometry stays pinned.
-        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
         width: 100%;
         height: 100%;
 
         VerticalLayout {
+            x: 0px;
+            y: 0px;
             width: 100%;
             height: 100%;
 

@@ -63,7 +63,7 @@ export component CinoScrollView {
     in property <length> reserve: 0px;
     in property <bool> horizontal: false;
     out property <length> content-width: root.width - root.gutter - root.reserve;
-    out property <length> viewport-y <=> sv.viewport-y;
+    out property <length> viewport-y <=> sv.content-y;
 
     sv := ScrollView {
         width: 100%;

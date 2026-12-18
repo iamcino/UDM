@@ -728,7 +728,7 @@ export component GlyphTextField inherits Rectangle {
                 vertical-alignment: center;
                 single-line: true;
                 enabled: root.enabled;
-                accessible-label: root.accessible-label;
+                accessible-role: none;
                 accepted => { root.accepted(self.text); }
                 edited => { root.edited(self.text); }
             }
