@@ -52,3 +52,12 @@ Cargo.lock.bak
 # Python bytecode (junk-guard rejects it as tracked junk)
 __pycache__/
 *.pyc
+
+# Root-level scratch notes never tracked (junk-guard is the backstop;
+# product documentation lives in docs/).
+/*-spec.md
+/*-census.md
+/*-CENSUS.md
+/*-notes.md
+/*-scratch.md
+/*-tmp.md

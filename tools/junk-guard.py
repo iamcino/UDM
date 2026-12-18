@@ -31,9 +31,16 @@ JUNK_PATTERNS = [
     "*.pyc",
 ]
 
-# Root-level scratch specs are junk; product documentation lives in
-# docs/. Matched only at the repository root (no directory part).
-ROOT_SPEC_PATTERN = "*-spec.md"
+# Root-level scratch notes are junk; product documentation lives in
+# docs/. Matched only at the repository root (no directory part),
+# case-insensitively (THEMES-CENSUS.md slipped in via PR #96).
+ROOT_SCRATCH_PATTERNS = [
+    "*-spec.md",
+    "*-census.md",
+    "*-notes.md",
+    "*-scratch.md",
+    "*-tmp.md",
+]
 
 # Paths exempt from the patterns above: committed evidence the
 # repository deliberately keeps. Keep this list as short as possible;
@@ -62,8 +69,10 @@ def junk_reason(path):
                 return pattern
         elif fnmatch.fnmatchcase(name, pattern):
             return pattern
-    if len(parts) == 1 and fnmatch.fnmatchcase(name, ROOT_SPEC_PATTERN):
-        return "root-level " + ROOT_SPEC_PATTERN
+    if len(parts) == 1:
+        for pattern in ROOT_SCRATCH_PATTERNS:
+            if fnmatch.fnmatchcase(name.lower(), pattern):
+                return "root-level scratch note " + pattern
     return None
 
 
