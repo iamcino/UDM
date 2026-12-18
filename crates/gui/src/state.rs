@@ -5009,14 +5009,36 @@ fn resolve_auto_theme_with(ui: &AppWindow, settings: &Settings, os_dark: bool) -
 /// funnel ends here.
 fn follow_native_theme(ui: &AppWindow) {
     let dark = ui.get_theme_index() == 0;
+    let family = ui.get_theme_family();
+    let frosted = ui.get_theme_frosted();
     let frame = ui.get_frame();
-    let (reduce, mica_active) = crate::kit_frame::apply_backdrop(
-        ui.window(),
-        ui.get_theme_family(),
-        ui.get_theme_frosted(),
-        dark,
-        frame.native && frame.smooth,
-    );
+    let smooth = frame.native && frame.smooth;
+    let (reduce, mica_active) = if family != 1 && crate::kit_frame::backdrop_is_active_glass() {
+        // Let Slint present the opaque Cinder frame before stripping the DWM
+        // glass backdrop so the previous translucent Liquid Glass swapchain
+        // frame is never exposed unblurred for a beat.
+        ui.window().request_redraw();
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(32), move || {
+            if let Some(ui) = weak.upgrade() {
+                let dark = ui.get_theme_index() == 0;
+                let frame = ui.get_frame();
+                let (reduce, mica_active) = crate::kit_frame::apply_backdrop(
+                    ui.window(),
+                    ui.get_theme_family(),
+                    ui.get_theme_frosted(),
+                    dark,
+                    frame.native && frame.smooth,
+                );
+                let theme = ui.global::<crate::Theme>();
+                theme.set_reduced_transparency(reduce);
+                theme.set_mica_active(mica_active);
+            }
+        });
+        (crate::kit_frame::reduced_transparency(), false)
+    } else {
+        crate::kit_frame::apply_backdrop(ui.window(), family, frosted, dark, smooth)
+    };
     let theme = ui.global::<crate::Theme>();
     theme.set_reduced_transparency(reduce);
     theme.set_mica_active(mica_active);

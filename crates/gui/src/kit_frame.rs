@@ -224,6 +224,36 @@ fn backdrop_for(family: i32, frosted: bool) -> cino_ui::windows::BackdropMode {
     }
 }
 
+#[cfg(windows)]
+std::thread_local! {
+    static LAST_BACKDROP: std::cell::Cell<Option<(u8, bool)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Returns `true` when the last applied DWM backdrop is a translucent glass
+/// mode (`ClearGlass` or `Acrylic`).
+pub fn backdrop_is_active_glass() -> bool {
+    #[cfg(windows)]
+    {
+        LAST_BACKDROP.with(|cell| matches!(cell.get(), Some((1 | 2, _))))
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Returns whether the OS currently requests reduced transparency.
+pub fn reduced_transparency() -> bool {
+    #[cfg(windows)]
+    {
+        cino_ui::windows::should_reduce_transparency()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 /// Apply the cino-ui Windows 11 backdrop matching the active theme family and
 /// frosted toggle, honoring OS reduced-transparency settings.
 /// Cinder stays solid (`BackdropMode::None`); Liquid Glass uses `Acrylic` when
@@ -240,11 +270,6 @@ pub fn apply_backdrop(
     #[cfg(windows)]
     {
         use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
-        use std::cell::Cell;
-
-        thread_local! {
-            static LAST_BACKDROP: Cell<Option<(u8, bool)>> = const { Cell::new(None) };
-        }
 
         let reduce = should_reduce_transparency();
         let (mode, mode_key, needs_dark) = if reduce || family != 1 {
