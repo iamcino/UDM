@@ -6,7 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
+  CARGO_BUILD_JOBS: "2"
   CARGO_TERM_COLOR: always
 
 permissions:
@@ -27,6 +31,7 @@ jobs:
   junk-guard:
     name: Junk and leak guard
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: No tracked junk files
@@ -37,6 +42,8 @@ jobs:
         run: |
           python3 tools/test-junk-guard.py
           python3 tools/test-leak-guard.py
+          python3 tools/workflow-guard.py
+          python3 tools/test-workflow-guard.py
 
   # --------------------------------------------------------- release tooling
   # Offline mirror automation contract tests: fake GitHub and GitLab clients prove
@@ -47,6 +54,7 @@ jobs:
     name: Release tooling tests
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Mirror tooling tests
@@ -68,6 +76,7 @@ jobs:
     name: Extension tests (Node)
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Extension unit tests
@@ -83,6 +92,7 @@ jobs:
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     continue-on-error: false
     steps:
       - uses: actions/checkout@v4
@@ -144,6 +154,7 @@ jobs:
     name: Author guard (PR range)
     if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && github.base_ref == 'main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     continue-on-error: false
     steps:
       - uses: actions/checkout@v4
@@ -171,6 +182,7 @@ jobs:
     name: Changed-path filter
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       non_docs: ${{ steps.filter.outputs.non_docs }}
       gui: ${{ steps.filter.outputs.gui }}
@@ -224,6 +236,7 @@ jobs:
     # Docs-only diffs skip this leg; the defect-covering subset still runs for every non-docs diff.
     if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -271,6 +284,7 @@ jobs:
     # A filtered-out run is reported as skipped by Actions, never as a fake-green success.
     if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' && needs.changes.outputs.gui == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -294,6 +308,7 @@ jobs:
     # and release.yml under the 2026-12-10 CI reduction ruling.
     if: ${{ !github.event.repository.private && needs.changes.outputs.non_docs == 'true' }}
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

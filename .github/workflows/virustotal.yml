@@ -9,12 +9,16 @@ on:
         description: Tag to scan
         required: false
 
+concurrency:
+  group: virustotal-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: write
 
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       VT_API_KEY: ${{ secrets.VT_API_KEY }}
     steps:

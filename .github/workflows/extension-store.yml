@@ -7,6 +7,9 @@ on:
     paths: ['extension/**', 'tools/*extension*', 'tools/store-asset-placeholders.py', 'docs/store/**', '.github/workflows/extension-store.yml']
   workflow_dispatch:
 
+concurrency:
+  group: extension-store-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 
@@ -14,6 +17,7 @@ jobs:
   package:
     name: Reproduce store archives
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -75,6 +75,11 @@ def main(argv=None):
                 raise RuntimeError("cannot determine the current branch (detached HEAD?) - pass -Branch explicitly")
         if branch == "main":
             local_tip = git_lines(["rev-parse", branch])[0].strip()
+            # No receipt for the exact tip = preflight never proved this tree;
+            # CI must confirm, not discover (2026-12-18 repeat-red class).
+            r = subprocess.run([sys.executable, "tools/pre-push.py", "--verify-receipt", local_tip])
+            if r.returncode != 0:
+                raise RuntimeError("preflight receipt missing/stale for main tip - run python tools/pre-push.py on a clean tree first")
             for remote in (remote_a, remote_b):
                 line = git(["ls-remote", remote, "refs/heads/main"]).stdout.decode().strip()
                 remote_tip = line.split()[0] if line else ""
