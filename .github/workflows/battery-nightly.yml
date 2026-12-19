@@ -125,6 +125,15 @@ jobs:
       - name: Build + package
         shell: pwsh
         run: python ./packaging/windows/build.py -NoSlintCompile
+      # The real setup, silent, in both scopes: /D=<dir> must win over the
+      # scope default and over an installed copy's folder (0.9.1 rig wrote
+      # over a real install). Runs after the build so it tests the shipped exe.
+      - name: Installer honours /D (silent, per-user + all-users)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
+          python ./tools/test-installer-cmdline-dir.py -Setup $setup.FullName
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 7
