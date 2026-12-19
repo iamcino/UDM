@@ -80,6 +80,12 @@ OutFile "..\..\dist\UDM-${VERSION}-setup.exe"
 ; resolved scope's directory before any page shows.
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
 RequestExecutionLevel user          ; elevation is by relaunch, never by manifest
+; Draw at the real display DPI. Without this Windows renders setup at
+; 96 DPI and stretches the whole window as a bitmap at 125% and above,
+; which blurs the logo art and every line of text. Every page here is
+; laid out in dialog units, so it scales on its own; the art is swapped
+; for a matching size in UdmArtLoad.
+ManifestDPIAware true
 SetCompressor /solid lzma
 ShowInstDetails show
 ShowUninstDetails show
@@ -120,6 +126,9 @@ Var UnScope
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_HEADERIMAGE_BITMAP "art\header.bmp"
 !define MUI_HEADERIMAGE_UNBITMAP "art\header.bmp"
+; Swap the 100% art above for the size drawn for this display's DPI.
+!define MUI_CUSTOMFUNCTION_GUIINIT UdmArtGuiInit
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.UdmArtGuiInit
 BrandingText "UDM · Cino"
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE WelcomePre
@@ -222,6 +231,58 @@ Function RefreshOtherScope
     ${AndIf} $ExistingScope == "machine"
         ReadRegStr $OtherScopeDir HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation"
     ${EndIf}
+FunctionEnd
+
+;--------------------------------
+; Sharp art at every display scale (make-installer-art.py SCALES).
+; MUI2 has already unpacked the 100% files to $PLUGINSDIR when the
+; GUIInit hook runs; this overwrites them with the variant drawn for the
+; system DPI (smallest one at least as large as the image control, so
+; the fit-to-control load only shrinks a few percent, never enlarges)
+; and reloads the header. Pages load modern-wizard.bmp when they open.
+!macro UdmArtPick OUT BASE
+    ${If} $0 > 240
+        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-300.bmp"
+    ${ElseIf} $0 > 192
+        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-250.bmp"
+    ${ElseIf} $0 > 168
+        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-200.bmp"
+    ${ElseIf} $0 > 144
+        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-175.bmp"
+    ${ElseIf} $0 > 120
+        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-150.bmp"
+    ${ElseIf} $0 > 96
+        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-125.bmp"
+    ${EndIf}
+!macroend
+
+!macro UdmArtLoad WIZARD
+    Push $0
+    Push $1
+    InitPluginsDir
+    ; LOGPIXELSX of the screen: the system DPI that a DPI-aware setup
+    ; is drawn at (96 = 100%, 120 = 125%, 144 = 150%, ...).
+    System::Call 'user32::GetDC(p 0)p.r1'
+    System::Call 'gdi32::GetDeviceCaps(p r1, i 88)i.r0'
+    System::Call 'user32::ReleaseDC(p 0, p r1)'
+    ${If} $0 > 96
+        !if ${WIZARD} == 1
+            !insertmacro UdmArtPick "modern-wizard.bmp" "welcome"
+        !endif
+        !insertmacro UdmArtPick "modern-header.bmp" "header"
+        SetBrandingImage /IMGID=1046 /RESIZETOFIT "$PLUGINSDIR\modern-header.bmp"
+    ${EndIf}
+    Pop $1
+    Pop $0
+!macroend
+
+Function UdmArtGuiInit
+    !insertmacro UdmArtLoad 1
+FunctionEnd
+
+; The uninstaller has no welcome/finish page, only the header.
+Function un.UdmArtGuiInit
+    !insertmacro UdmArtLoad 0
 FunctionEnd
 
 ; The welcome page shows once: an instance relaunched elevated from the
