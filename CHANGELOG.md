@@ -2,6 +2,19 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.10.0
+
+### Changed
+
+- The interface moves to cino-ui 0.11.0.
+- Setup reuses the folder UDM is already installed in and offers an in-place update instead of installing a second copy.
+
+### Fixed
+
+- The setup logo stays sharp at every Windows display scale from 125% to 300%.
+- A folder given with /D always wins over the installed and default folders, so scripted and portable installs land where they are told.
+- Settings no longer jumps when a guide closes.
+
 ## 0.9.1
 
 ### Changed

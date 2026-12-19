@@ -2,6 +2,19 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.10.0
+
+### Thay đổi
+
+- Giao diện chuyển sang cino-ui 0.11.0.
+- Setup dùng lại thư mục UDM đã cài và đề nghị cập nhật tại chỗ thay vì cài thêm một bản thứ hai.
+
+### Sửa lỗi
+
+- Logo của setup luôn nét ở mọi tỉ lệ hiển thị Windows từ 125% đến 300%.
+- Thư mục chỉ định bằng /D luôn thắng thư mục đã cài và thư mục mặc định, nên cài đặt bằng script và bản portable nằm đúng nơi được chỉ định.
+- Settings không còn nhảy khi đóng hướng dẫn.
+
 ## 0.9.1
 
 ### Thay đổi
