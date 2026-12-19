@@ -7,7 +7,7 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme, Icon, IconData, Icons, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
+import { Theme, Icon, IconData, Cino, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
 import { UdmState } from "state.slint";
 
 // Yeager-style frameless chrome overlay: custom painted caption buttons,
@@ -425,7 +425,7 @@ export component CheckMark inherits Rectangle {
         width: 14px;
         height: 14px;
         stroke-width: 2.4px;
-        icon: root.partial ? Icons.minus : Icons.check;
+        icon: root.partial ? Cino.minus : Cino.check;
         color: UdmState.accent-fg;
     }
 }

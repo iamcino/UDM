@@ -11,9 +11,12 @@
   --muted: #0000009e;
   --hair: #00000017;
   --edge: #0000000d;
-  --accent: #0969da;
-  /* Accent as TEXT (links, text buttons): keeps >= 4.5:1 across Cinder and light glass surfaces. */
-  --accent-text: #005fcc;
+  /* Accent tokens follow Cino-UI 0.11 (Theme.accent-fill / accent-text / on-accent):
+   * UdmState.accents with the Oklch lightness moved into the WCAG AA band,
+   * computed exactly as the kit does. --accent is the fill (buttons, on switch,
+   * focus outline), --accent-text the accent as text (links, text buttons). */
+  --accent: #0053c2;
+  --accent-text: #004cbb;
   --on-accent: #ffffff;
   --track: #00000038;
   --warn: #8d5000;
@@ -38,9 +41,9 @@
     --muted: #ffffffc5;
     --hair: #ffffff17;
     --edge: #ffffff0f;
-    --accent: #4aa3ff;
-    --accent-text: #5fb0ff;
-    --on-accent: #001a33;
+    --accent: #5cb0ff;
+    --accent-text: #72c7ff;
+    --on-accent: #000000;
     --track: #ffffff40;
     --warn: #ffcc66;
     --warn-soft: #ffb3401f;
@@ -66,9 +69,9 @@
   --muted: #ffffffc5;
   --hair: #ffffff17;
   --edge: #ffffff0f;
-  --accent: #4aa3ff;
-  --accent-text: #5fb0ff;
-  --on-accent: #001a33;
+  --accent: #5cb0ff;
+  --accent-text: #72c7ff;
+  --on-accent: #000000;
   --track: #ffffff40;
   --warn: #ffcc66;
   --warn-soft: #ffb3401f;
@@ -81,16 +84,18 @@
   --card-shadow: 0 0 #0000;
 }
 
-/* Curated UDM accents (matches UdmState.accents; >= 4.5:1 on both Cinder and glass). */
-:root[data-accent="green"]  { --accent: #16743e; --accent-text: #16743e; --on-accent: #ffffff; }
-:root[data-accent="orange"] { --accent: #ae4c00; --accent-text: #ae4c00; --on-accent: #ffffff; }
-:root[data-accent="pink"]   { --accent: #b83268; --accent-text: #b83268; --on-accent: #ffffff; }
-:root[data-accent="purple"] { --accent: #7141bb; --accent-text: #7141bb; --on-accent: #ffffff; }
+/* Curated UDM accents, derived as in Cino-UI 0.11 from UdmState.accents
+ * (light: Oklch lightness <= 0.47 fill / 0.45 text under white; dark: >= 0.76
+ * fill / 0.83 text under black). The same values hold in Liquid Glass. */
+:root[data-accent="green"]  { --accent: #086d38; --accent-text: #006732; --on-accent: #ffffff; }
+:root[data-accent="orange"] { --accent: #983800; --accent-text: #923200; --on-accent: #ffffff; }
+:root[data-accent="pink"]   { --accent: #a11856; --accent-text: #9b0d50; --on-accent: #ffffff; }
+:root[data-accent="purple"] { --accent: #6938b2; --accent-text: #6431ab; --on-accent: #ffffff; }
 
-:root[data-mode="dark"][data-accent="green"]  { --accent: #3fd07d; --accent-text: #4dd888; --on-accent: #042613; }
-:root[data-mode="dark"][data-accent="orange"] { --accent: #ff9447; --accent-text: #ffa05c; --on-accent: #2d1200; }
-:root[data-mode="dark"][data-accent="pink"]   { --accent: #f472a8; --accent-text: #f784b4; --on-accent: #2e0819; }
-:root[data-mode="dark"][data-accent="purple"] { --accent: #b18cff; --accent-text: #bc9bff; --on-accent: #1d0c3a; }
+:root[data-mode="dark"][data-accent="green"]  { --accent: #72c78c; --accent-text: #88dea1; --on-accent: #000000; }
+:root[data-mode="dark"][data-accent="orange"] { --accent: #fb9259; --accent-text: #ffa86f; --on-accent: #000000; }
+:root[data-mode="dark"][data-accent="pink"]   { --accent: #ff7bab; --accent-text: #ff92c1; --on-accent: #000000; }
+:root[data-mode="dark"][data-accent="purple"] { --accent: #bf94ff; --accent-text: #d6aaff; --on-accent: #000000; }
 
 :root[data-family="glass"][data-mode="light"] {
   --bg: radial-gradient(120% 90% at 0% 0%, #c9dcff 0%, transparent 60%), radial-gradient(110% 90% at 100% 100%, #f6d3e8 0%, transparent 55%), #eef2f8;

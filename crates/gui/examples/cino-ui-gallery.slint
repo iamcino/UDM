@@ -4,7 +4,7 @@
 // Colored cells carry their own parts; Icon.color does not recolor them.
 // The sheet follows Theme.dark. Disabled cells use Icon.enabled only.
 
-import { Theme, Icon, IconData, Icons } from "@cino-ui";
+import { Theme, Icon, IconData, Cino } from "@cino-ui";
 
 component GalleryCell inherits Rectangle {
     in property <string> name;
@@ -43,11 +43,11 @@ component GalleryCell inherits Rectangle {
 component SwatchIcons inherits HorizontalLayout {
     alignment: center;
     spacing: 6px;
-    Icon { icon: Icons.download; width: 18px; height: 18px; color: Theme.label; }
-    Icon { icon: Icons.pause; width: 18px; height: 18px; color: Theme.label; }
-    Icon { icon: Icons.failed; width: 18px; height: 18px; color: Theme.label; }
-    Icon { icon: Icons.check-circle; width: 18px; height: 18px; color: Theme.label; }
-    Icon { icon: Icons.chrome; width: 18px; height: 18px; color: Theme.label; }
+    Icon { icon: Cino.download; width: 18px; height: 18px; color: Theme.label; }
+    Icon { icon: Cino.pause; width: 18px; height: 18px; color: Theme.label; }
+    Icon { icon: Cino.failed; width: 18px; height: 18px; color: Theme.label; }
+    Icon { icon: Cino.check-circle; width: 18px; height: 18px; color: Theme.label; }
+    Icon { icon: Cino.chrome; width: 18px; height: 18px; color: Theme.label; }
 }
 
 // Actual adjacent surfaces: content window, sidebar composited on the window,
@@ -116,24 +116,24 @@ export component Gallery inherits Rectangle {
         GridLayout {
             spacing: 4px;
             Row {
-                GalleryCell { name: "sliders"; glyph: Icons.sliders; }
-                GalleryCell { name: "shield"; glyph: Icons.shield; }
-                GalleryCell { name: "bolt"; glyph: Icons.bolt; }
-                GalleryCell { name: "globe"; glyph: Icons.globe; }
-                GalleryCell { name: "appearance"; glyph: Icons.appearance; }
-                GalleryCell { name: "power"; glyph: Icons.power; }
+                GalleryCell { name: "sliders"; glyph: Cino.sliders; }
+                GalleryCell { name: "shield"; glyph: Cino.shield; }
+                GalleryCell { name: "bolt"; glyph: Cino.bolt; }
+                GalleryCell { name: "globe"; glyph: Cino.globe; }
+                GalleryCell { name: "appearance"; glyph: Cino.appearance; }
+                GalleryCell { name: "power"; glyph: Cino.power; }
             }
             Row {
-                GalleryCell { name: "home"; glyph: Icons.home; }
-                GalleryCell { name: "refresh"; glyph: Icons.refresh; }
-                GalleryCell { name: "info"; glyph: Icons.info; }
-                GalleryCell { name: "check"; glyph: Icons.check; }
-                GalleryCell { name: "close"; glyph: Icons.close; }
-                GalleryCell { name: "chevron-right"; glyph: Icons.chevron-right; }
+                GalleryCell { name: "home"; glyph: Cino.home; }
+                GalleryCell { name: "refresh"; glyph: Cino.refresh; }
+                GalleryCell { name: "info"; glyph: Cino.info; }
+                GalleryCell { name: "check"; glyph: Cino.check; }
+                GalleryCell { name: "close"; glyph: Cino.close; }
+                GalleryCell { name: "chevron-right"; glyph: Cino.chevron-right; }
             }
             Row {
-                GalleryCell { name: "plus"; glyph: Icons.plus; }
-                GalleryCell { name: "minus"; glyph: Icons.minus; }
+                GalleryCell { name: "plus"; glyph: Cino.plus; }
+                GalleryCell { name: "minus"; glyph: Cino.minus; }
             }
         }
         Text {
@@ -146,42 +146,42 @@ export component Gallery inherits Rectangle {
         GridLayout {
             spacing: 4px;
             Row {
-                GalleryCell { name: "chevron-down"; glyph: Icons.chevron-down; }
-                GalleryCell { name: "download"; glyph: Icons.download; }
-                GalleryCell { name: "play"; glyph: Icons.play; }
-                GalleryCell { name: "pause"; glyph: Icons.pause; }
-                GalleryCell { name: "stop"; glyph: Icons.stop; }
-                GalleryCell { name: "trash"; glyph: Icons.trash; }
+                GalleryCell { name: "chevron-down"; glyph: Cino.chevron-down; }
+                GalleryCell { name: "download"; glyph: Cino.download; }
+                GalleryCell { name: "play"; glyph: Cino.play; }
+                GalleryCell { name: "pause"; glyph: Cino.pause; }
+                GalleryCell { name: "stop"; glyph: Cino.stop; }
+                GalleryCell { name: "trash"; glyph: Cino.trash; }
             }
             Row {
-                GalleryCell { name: "file"; glyph: Icons.file; }
-                GalleryCell { name: "folder"; glyph: Icons.folder; }
-                GalleryCell { name: "link"; glyph: Icons.link; }
-                GalleryCell { name: "clear"; glyph: Icons.clear; }
-                GalleryCell { name: "library"; glyph: Icons.library; }
-                GalleryCell { name: "grid"; glyph: Icons.grid; }
+                GalleryCell { name: "file"; glyph: Cino.file; }
+                GalleryCell { name: "folder"; glyph: Cino.folder; }
+                GalleryCell { name: "link"; glyph: Cino.link; }
+                GalleryCell { name: "clear"; glyph: Cino.clear; }
+                GalleryCell { name: "library"; glyph: Cino.library; }
+                GalleryCell { name: "grid"; glyph: Cino.grid; }
             }
             Row {
-                GalleryCell { name: "all-downloads"; glyph: Icons.all-downloads; }
-                GalleryCell { name: "unfinished"; glyph: Icons.unfinished; }
-                GalleryCell { name: "active-downloads"; glyph: Icons.active-downloads; }
-                GalleryCell { name: "failed"; glyph: Icons.failed; }
-                GalleryCell { name: "documents"; glyph: Icons.documents; }
-                GalleryCell { name: "music"; glyph: Icons.music; }
+                GalleryCell { name: "all-downloads"; glyph: Cino.all-downloads; }
+                GalleryCell { name: "unfinished"; glyph: Cino.unfinished; }
+                GalleryCell { name: "active-downloads"; glyph: Cino.active-downloads; }
+                GalleryCell { name: "failed"; glyph: Cino.failed; }
+                GalleryCell { name: "documents"; glyph: Cino.documents; }
+                GalleryCell { name: "music"; glyph: Cino.music; }
             }
             Row {
-                GalleryCell { name: "videos"; glyph: Icons.videos; }
-                GalleryCell { name: "images"; glyph: Icons.images; }
-                GalleryCell { name: "archives"; glyph: Icons.archives; }
-                GalleryCell { name: "programs"; glyph: Icons.programs; }
-                GalleryCell { name: "disk-images"; glyph: Icons.disk-images; }
-                GalleryCell { name: "other"; glyph: Icons.other; }
+                GalleryCell { name: "videos"; glyph: Cino.videos; }
+                GalleryCell { name: "images"; glyph: Cino.images; }
+                GalleryCell { name: "archives"; glyph: Cino.archives; }
+                GalleryCell { name: "programs"; glyph: Cino.programs; }
+                GalleryCell { name: "disk-images"; glyph: Cino.disk-images; }
+                GalleryCell { name: "other"; glyph: Cino.other; }
             }
             Row {
-                GalleryCell { name: "all-categories"; glyph: Icons.all-categories; }
-                GalleryCell { name: "custom-category"; glyph: Icons.custom-category; }
-                GalleryCell { name: "chrome"; glyph: Icons.chrome; }
-                GalleryCell { name: "firefox"; glyph: Icons.firefox; }
+                GalleryCell { name: "all-categories"; glyph: Cino.all-categories; }
+                GalleryCell { name: "custom-category"; glyph: Cino.custom-category; }
+                GalleryCell { name: "chrome"; glyph: Cino.chrome; }
+                GalleryCell { name: "firefox"; glyph: Cino.firefox; }
             }
         }
         Text {
@@ -194,12 +194,12 @@ export component Gallery inherits Rectangle {
         GridLayout {
             spacing: 4px;
             Row {
-                GalleryCell { name: "settings"; glyph: Icons.settings; }
-                GalleryCell { name: "info-filled"; glyph: Icons.info-filled; }
-                GalleryCell { name: "check-circle"; glyph: Icons.check-circle; }
-                GalleryCell { name: "sync"; glyph: Icons.sync; }
-                GalleryCell { name: "chevron-right-filled"; glyph: Icons.chevron-right-filled; }
-                GalleryCell { name: "add-circle"; glyph: Icons.add-circle; }
+                GalleryCell { name: "settings"; glyph: Cino.settings; }
+                GalleryCell { name: "info-filled"; glyph: Cino.info-filled; }
+                GalleryCell { name: "check-circle"; glyph: Cino.check-circle; }
+                GalleryCell { name: "sync"; glyph: Cino.sync; }
+                GalleryCell { name: "chevron-right-filled"; glyph: Cino.chevron-right-filled; }
+                GalleryCell { name: "add-circle"; glyph: Cino.add-circle; }
             }
         }
         Text {
@@ -212,12 +212,12 @@ export component Gallery inherits Rectangle {
         GridLayout {
             spacing: 4px;
             Row {
-                GalleryCell { name: "download"; glyph: Icons.download; enabled: false; }
-                GalleryCell { name: "pause"; glyph: Icons.pause; enabled: false; }
-                GalleryCell { name: "check-circle"; glyph: Icons.check-circle; enabled: false; }
-                GalleryCell { name: "chrome"; glyph: Icons.chrome; enabled: false; }
-                GalleryCell { name: "sliders"; glyph: Icons.sliders; enabled: false; }
-                GalleryCell { name: "failed"; glyph: Icons.failed; enabled: false; }
+                GalleryCell { name: "download"; glyph: Cino.download; enabled: false; }
+                GalleryCell { name: "pause"; glyph: Cino.pause; enabled: false; }
+                GalleryCell { name: "check-circle"; glyph: Cino.check-circle; enabled: false; }
+                GalleryCell { name: "chrome"; glyph: Cino.chrome; enabled: false; }
+                GalleryCell { name: "sliders"; glyph: Cino.sliders; enabled: false; }
+                GalleryCell { name: "failed"; glyph: Cino.failed; enabled: false; }
             }
         }
         Text {
