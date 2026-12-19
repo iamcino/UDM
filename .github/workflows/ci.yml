@@ -288,8 +288,20 @@ jobs:
       # workspace failures below must never read as telemetry failures.
       - name: No-telemetry guard
         run: cargo test -p usagi --test no_telemetry --locked
+      # Exit 143 / silent 30-minute hang (2026-12-18..19), measured with
+      # tools/ci-resource-watch.sh: cargo compiles udm-gui's binary and its
+      # unit-test harness (both from src/main.rs) at the same time. Each rustc
+      # peaks at 7-9 GB, so the pair fills the runner's 16 GB RAM and 3 GB swap
+      # and the runner is shut down (exit 143) or stalls until the timeout.
+      # This step builds only the unit-test harnesses (--lib --bins), so
+      # udm-gui's harness compiles without its binary next to it; the next
+      # step then builds the binary and the integration tests and reuses the
+      # rest. Both steps must keep the same package and feature flags, or
+      # cargo recompiles udm-gui and the two copies overlap again.
+      - name: Build unit-test harnesses
+        run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features --no-run --lib --bins
       - name: Tests (workspace)
-        run: cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
+        run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
       # No separate cargo check leg: cargo test already compiles every lib/bin/test
       # target in this workspace, and cargo metadata verifies there are no bench or
       # example targets to cover (the crates/gui/examples directory contains only
@@ -337,6 +349,15 @@ jobs:
         shell: pwsh
         run: cargo check --workspace --locked
       # The 2026-12-15 release first exposed a CRLF-sensitive GUI test on Windows.
+      # Same split as "Tests (Linux)": build udm-gui's unit-test harness
+      # first (--bins; udm-gui has no lib target), so it never compiles next
+      # to the udm-gui binary that the test step then builds. Each of the two
+      # rustc runs takes 7-9 GB; together they nearly fill the 16 GB runner.
+      # Keep the package and feature flags identical to the next step.
+      - name: Build GUI test harness on Windows
+        if: ${{ needs.changes.outputs.gui == 'true' }}
+        shell: pwsh
+        run: cargo test -p udm-gui --locked --no-default-features --no-run --bins
       - name: Test GUI on Windows
         if: ${{ needs.changes.outputs.gui == 'true' }}
         shell: pwsh
