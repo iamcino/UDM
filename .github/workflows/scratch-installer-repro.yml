@@ -1,0 +1,58 @@
+name: Scratch installer repro
+# Temporary diagnostic (2026-12-19): reproduce "closing a running UDM kills setup".
+# Lives only on branch claude/scratch-installer-repro; delete with the branch.
+on:
+  push:
+    branches: [claude/scratch-installer-repro]
+concurrency:
+  group: scratch-installer-repro
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch released 0.9.1 setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.9.1 -R ${{ github.repository }} -p 'UDM-0.9.1-setup.exe' -D $env:RUNNER_TEMP
+          Get-Item "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" | Format-List Name,Length
+      - name: Fresh per-user install
+        shell: pwsh
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/S','/PERUSER' -PassThru -Wait
+          "first install exit=$($p.ExitCode)"
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\UDM" | Select-Object Name
+      - name: Upgrade over a running UDM (silent, watched)
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\UDM"
+          $gui = Start-Process "$dir\UDM.exe" -PassThru
+          Start-Sleep -Seconds 12
+          "gui pid=$($gui.Id) hasExited=$($gui.HasExited)"
+          Get-Process UDM* -ErrorAction SilentlyContinue | Format-Table Id,ProcessName,Path -AutoSize | Out-String -Width 300
+          Remove-Item "$env:TEMP\UDM-setup-failure.log" -ErrorAction SilentlyContinue
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $setup = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/S','/PERUSER' -PassThru
+          $h = $setup.Handle
+          while (-not $setup.HasExited -and $sw.Elapsed.TotalSeconds -lt 240) {
+            Start-Sleep -Milliseconds 500
+            $now = Get-Process | Where-Object { $_.ProcessName -like 'UDM*' -or $_.ProcessName -like 'powershell*' -or $_.ProcessName -like 'Au_*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }
+            "[{0,5:N1}s] {1}" -f $sw.Elapsed.TotalSeconds, ($now -join ' ')
+          }
+          "setup hasExited=$($setup.HasExited) exit=$($setup.ExitCode) after $($sw.Elapsed.TotalSeconds)s"
+          if (Test-Path "$env:TEMP\UDM-setup-failure.log") { "failure log:"; Get-Content "$env:TEMP\UDM-setup-failure.log" }
+          (Get-Item "$dir\UDM.exe").VersionInfo.FileVersion
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UDM' -ErrorAction SilentlyContinue | Format-List DisplayVersion,InstallLocation
+      - name: Windows event log (crashes, Defender)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-20)} -ErrorAction SilentlyContinue |
+            Where-Object { $_.Id -in 1000,1001,1002,1026 } | Format-List TimeCreated,Id,ProviderName,Message | Out-String -Width 300
+          Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 20 -ErrorAction SilentlyContinue |
+            Where-Object { $_.TimeCreated -gt (Get-Date).AddMinutes(-20) } | Format-List TimeCreated,Id,Message | Out-String -Width 300
