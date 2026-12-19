@@ -1,5 +1,5 @@
 import { Glyphs } from "../glyphs.slint";
-import { AccentPicker, Lang, Slider, TextField, Icon, Icons, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch } from "@cino-ui";
+import { AccentPicker, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
@@ -63,7 +63,7 @@ component IntegrationGuideDialog inherits Rectangle {
                     height: UdmState.compact-height + 8px;
                     border-radius: Theme.r-control + 2px;
                     border-width: root.focus-index == 1 ? 1px : 0px;
-                    border-color: Theme.accent;
+                    border-color: Theme.focus-ring;
                     x-button := ActionButton {
                         x: 4px;
                         y: 4px;
@@ -94,7 +94,7 @@ component IntegrationGuideDialog inherits Rectangle {
                     height: close-button.height + 8px;
                     border-radius: Theme.r-control + 2px;
                     border-width: root.focus-index == 0 ? 1px : 0px;
-                    border-color: Theme.accent;
+                    border-color: Theme.focus-ring;
                     close-button := PillButton {
                         x: 4px;
                         y: 4px;
@@ -1078,7 +1078,7 @@ export component SettingsView inherits Rectangle {
                                     label: "Firefox Add-ons";
                                     clicked => { root.open-firefox-store(); }
                                     border-width: firefox-focus.has-focus ? 1px : 0px;
-                                    border-color: Theme.accent;
+                                    border-color: Theme.focus-ring;
                                     firefox-focus := FocusScope {
                                         key-pressed(event) => {
                                             if (event.text == " " || event.text == Key.Return) {
