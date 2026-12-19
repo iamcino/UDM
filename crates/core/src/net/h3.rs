@@ -390,12 +390,25 @@ impl H3Pool {
             }
         }
         if let Err(err) = stream.finish().await {
-            drop(use_guard);
             if peer_refused_new_request(&err) {
+                drop(use_guard);
                 self.mark_draining(&key).await;
                 return Err(draining_refusal(connection_id));
             }
-            return Err(Error::Http3(format!("cannot finish HTTP/3 stream: {err}")));
+            if peer_stopped_request_side(&err) {
+                // RFC 9114 4.1: a server may answer before it has read the
+                // whole request and then stop reading the request stream
+                // (STOP_SENDING). Clients MUST NOT discard that response. The
+                // request is already on the wire, so read the response; if the
+                // server also reset the response side, `recv_response` fails.
+                tracing::debug!(
+                    connection_id,
+                    "HTTP/3 server stopped reading the request early: {err}"
+                );
+            } else {
+                drop(use_guard);
+                return Err(Error::Http3(format!("cannot finish HTTP/3 stream: {err}")));
+            }
         }
 
         let response =
@@ -656,6 +669,16 @@ impl H3Pool {
             conn.use_axis.draining.store(true, Ordering::Release);
         }
     }
+}
+
+/// The server sent STOP_SENDING on our request side (any code other than
+/// `H3_REQUEST_REJECTED`, which [`peer_refused_new_request`] handles first).
+///
+/// On a send-side operation h3 reports STOP_SENDING as `RemoteTerminate`.
+/// It only says the server will not read more of the request; the response
+/// side of the stream is untouched.
+fn peer_stopped_request_side(err: &h3::error::StreamError) -> bool {
+    matches!(err, h3::error::StreamError::RemoteTerminate { .. })
 }
 
 fn draining_refusal(stable_id: usize) -> Error {
