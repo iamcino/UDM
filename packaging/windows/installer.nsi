@@ -76,9 +76,11 @@ Unicode true
 
 Name "${APPNAME} ${VERSION}"
 OutFile "..\..\dist\UDM-${VERSION}-setup.exe"
-; Pre-.onInit default only: .onInit re-points $INSTDIR at the
-; resolved scope's directory before any page shows.
-InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
+; No InstallDir on purpose: $INSTDIR is empty when .onInit starts
+; unless the caller passed /D=<dir>, so .onInit can tell a /D folder
+; apart from a default one (NSIS strips " /D=..." from $CMDLINE, so
+; GetParameters never sees it). .onInit then points $INSTDIR at the /D
+; folder, or else at the resolved scope's folder, before any page shows.
 RequestExecutionLevel user          ; elevation is by relaunch, never by manifest
 ; Draw at the real display DPI. Without this Windows renders setup at
 ; 96 DPI and stretches the whole window as a bitmap at 125% and above,
@@ -127,6 +129,13 @@ Var ExistingCompare
 Var UpdateMode
 Var UpdateRadio
 Var OtherWayRadio
+; /D=<dir> from the command line ("" without one), captured at the top
+; of .onInit. It wins over the installed copy's folder and the scope
+; default in ApplyScope, in both scopes and in silent runs, and is
+; passed on (last, as NSIS requires) when setup relaunches elevated.
+; $CmdLineDirArg is " /D=<dir>" for that relaunch, or "".
+Var CmdLineDir
+Var CmdLineDirArg
 ; The uninstaller's own scope, resolved in un.onInit.
 Var UnScope
 !define MUI_ICON "..\..\crates\gui\assets\icon.ico"
@@ -260,6 +269,11 @@ Function ApplyScope
     ${AndIf} $InstallScope == $ExistingScope
         StrCpy $INSTDIR $ExistingDir
     ${EndIf}
+    ; An explicit /D=<dir> always wins: test rigs and scripted installs
+    ; must never land on top of the installed copy.
+    ${If} $CmdLineDir != ""
+        StrCpy $INSTDIR $CmdLineDir
+    ${EndIf}
 FunctionEnd
 
 ; Refresh $OtherScopeDir for the CURRENT $InstallScope: the install
@@ -380,6 +394,12 @@ Function UpdatePageCreate
     ${OrIf} $InstallScope != $ExistingScope
         Abort
     ${EndIf}
+    ; /D names another folder: this is not an update of the installed
+    ; copy, so the full flow runs with the /D folder prefilled.
+    ${If} $CmdLineDir != ""
+    ${AndIf} $CmdLineDir != $ExistingDir
+        Abort
+    ${EndIf}
     ; An instance relaunched elevated from the scope page already left
     ; this page with the other choice.
     ${GetParameters} $R0
@@ -486,6 +506,18 @@ Function LaunchUdm
 FunctionEnd
 
 Function .onInit
+    ; /D=<dir> first, before anything assigns $INSTDIR (see the note
+    ; at the removed InstallDir). Drop a trailing backslash so folder
+    ; comparisons with $ExistingDir stay exact.
+    StrCpy $CmdLineDir $INSTDIR
+    StrCpy $CmdLineDirArg ""
+    ${If} $CmdLineDir != ""
+        StrCpy $1 $CmdLineDir 1 -1
+        ${If} $1 == "\"
+            StrCpy $CmdLineDir $CmdLineDir -1
+        ${EndIf}
+        StrCpy $CmdLineDirArg " /D=$CmdLineDir"
+    ${EndIf}
     ; Language pin (test lane): the build-time UDM_INSTALLER_LANG choice
     ; wins over the Windows display language; "default" changes nothing.
 !if "${UDM_INSTALLER_LANG}" == "vi-VN"
@@ -549,7 +581,7 @@ Function .onInit
                 Call LogSetupFailure
                 Abort
             ${EndIf}
-            ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED" SW_SHOWNORMAL
+            ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED$CmdLineDirArg" SW_SHOWNORMAL
             Quit
         ${EndIf}
     ${EndIf}
@@ -603,7 +635,7 @@ Function ScopePageLeave
         Pop $R1
         ${If} $R1 != "Admin"
             ${GetParameters} $R0
-            ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED /PERMACHINE" SW_SHOWNORMAL
+            ExecShell "runas" "$EXEPATH" "$R0 /ELEVATED /PERMACHINE$CmdLineDirArg" SW_SHOWNORMAL
             Quit
         ${EndIf}
     ${EndIf}
