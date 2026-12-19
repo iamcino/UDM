@@ -40,8 +40,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install GUI system libraries
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      # Same split as ci.yml "Tests (Linux)": build the unit-test harnesses
+      # first so udm-gui's binary and test harness (7-9 GB of rustc each)
+      # never compile at the same time and exhaust the 16 GB runner
+      # (exit 143, 2026-12-18..19). Keep the flags identical to the next step.
+      - name: Build unit-test harnesses, cold
+        run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features --no-run --lib --bins
       - name: Full workspace test, cold
-        run: cargo test --workspace --locked --no-default-features
+        run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features
       - name: GUI check, cold
         run: cargo check -p udm-gui --locked
 
