@@ -11,17 +11,18 @@ function Texts($p) {
     ($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique) -join ' | '
   } catch { "(uia error $_)" }
 }
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
-function Find-Button($p, $names) {
-  try { $p.Refresh(); if ($p.MainWindowHandle -eq 0) { return $null }
-    $root = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-    $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-    foreach ($b in $all) {
-      $c = $b.Current
-      if ($c.ControlType.ProgrammaticName -eq 'ControlType.Button' -and ($names -contains $c.Name) -and $c.IsEnabled) { return $c }
-    }
-  } catch { "find error $_" | Out-Host }
-  return $null
+Add-Type -Namespace W -Name U -MemberDefinition @"
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+[DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+"@
+function Next-Button($p) {
+  $p.Refresh(); if ($p.MainWindowHandle -eq 0) { return $null }
+  $h = [W.U]::GetDlgItem($p.MainWindowHandle, 1)
+  if ($h -eq [IntPtr]::Zero) { return $null }
+  $sb = New-Object System.Text.StringBuilder 128; [void][W.U]::GetWindowText($h, $sb, 128)
+  [pscustomobject]@{ H = $h; Text = $sb.ToString(); Enabled = [W.U]::IsWindowEnabled($h) }
 }
 "===== LEG scope=$Scope parent=$Parent"
 Get-Process UDM, UDM-host, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -51,12 +52,10 @@ while ($sw.Elapsed.TotalSeconds -lt 90) {
   $t = Texts $cur
   if ($t -ne $last) { "[{0,5:N1}s] setup={1} texts: {2}" -f $sw.Elapsed.TotalSeconds, $cur.Id, $t; $last = $t }
   "[{0,5:N1}s] procs={1}" -f $sw.Elapsed.TotalSeconds, $procs
-  if ($t -match '\| Finish|&Finish') { $finished = $true; "FINISH PAGE REACHED"; break }
-  if ($presses -lt 8) {
-    $btn = Find-Button $cur @('Next >','Install','Update')
-    if ($btn) { [void][W.U]::PostMessage([IntPtr]$btn.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero); $presses++; "[{0,5:N1}s] pressed '{1}' hwnd={2}" -f $sw.Elapsed.TotalSeconds, $btn.Name, $btn.NativeWindowHandle }
-    else { "[{0,5:N1}s] no enabled button" -f $sw.Elapsed.TotalSeconds }
-  }
+  $nb = Next-Button $cur
+  if ($nb -and $nb.Text -match 'Finish') { $finished = $true; "FINISH PAGE REACHED (button '$($nb.Text)')"; break }
+  if ($nb -and $nb.Enabled -and $presses -lt 8) { [void][W.U]::PostMessage($nb.H, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero); $presses++; "[{0,5:N1}s] clicked '{1}'" -f $sw.Elapsed.TotalSeconds, $nb.Text }
+
 }
 Start-Sleep 3; "after: " + ((Get-Process | Where-Object { $_.ProcessName -like 'UDM*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }) -join ' ')
 "RESULT scope=$Scope parent=$Parent finished=$finished elapsed=$([int]$sw.Elapsed.TotalSeconds)s"
