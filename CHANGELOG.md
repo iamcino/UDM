@@ -2,6 +2,18 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.9.1
+
+### Changed
+
+- The interface moves to cino-ui 0.10.0 with crisp vector icons, a corrected Liquid Glass frosted backdrop, and clearer typography.
+- Downloads hold speed better with dynamic work-stealing on HTTP/1.1, an adaptive window on HTTP/2, and an average speed readout for the active session.
+
+### Fixed
+
+- HTTP/3 no longer discards a valid response when the server stops reading the request early.
+- Popup menus, category chips, and the Show details menu item render and behave correctly, and the detail and tray windows keep their rounded chrome.
+
 ## 0.9.0
 
 ### Changed
