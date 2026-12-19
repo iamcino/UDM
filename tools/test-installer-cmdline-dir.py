@@ -104,9 +104,13 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\UDM"
 
 
 def install_location(hive):
+    # Setup is a 32-bit process and writes its uninstall entry with no
+    # SetRegView, so HKLM lands in the WOW6432Node view; read that view
+    # (HKCU\Software is shared by both views).
     import winreg
     try:
-        with winreg.OpenKey(hive, UNINSTALL_KEY) as key:
+        with winreg.OpenKey(hive, UNINSTALL_KEY, 0,
+                            winreg.KEY_READ | winreg.KEY_WOW64_32KEY) as key:
             return winreg.QueryValueEx(key, "InstallLocation")[0]
     except OSError:
         return ""
