@@ -14,6 +14,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
       - name: Fetch released 0.9.1 setup
         shell: pwsh
         env:
@@ -21,106 +22,38 @@ jobs:
         run: |
           gh release download v0.9.1 -R ${{ github.repository }} -p 'UDM-0.9.1-setup.exe' -D $env:RUNNER_TEMP
           Get-Item "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" | Format-List Name,Length
-      - name: Fresh per-user install
+      - name: Fresh installs (both scopes)
         shell: pwsh
         run: |
-          $p = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/S','/PERUSER' -PassThru -Wait
-          "first install exit=$($p.ExitCode)"
-          Get-ChildItem "$env:LOCALAPPDATA\Programs\UDM" | Select-Object Name
-      - name: Upgrade over a running UDM (silent, watched)
-        shell: pwsh
-        run: |
-          $dir = "$env:LOCALAPPDATA\Programs\UDM"
-          $gui = Start-Process "$dir\UDM.exe" -PassThru
-          Start-Sleep -Seconds 12
-          "gui pid=$($gui.Id) hasExited=$($gui.HasExited)"
-          Get-Process UDM* -ErrorAction SilentlyContinue | Format-Table Id,ProcessName,Path -AutoSize | Out-String -Width 300
-          Remove-Item "$env:TEMP\UDM-setup-failure.log" -ErrorAction SilentlyContinue
-          $sw = [Diagnostics.Stopwatch]::StartNew()
-          $setup = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/S','/PERUSER' -PassThru
-          $h = $setup.Handle
-          while (-not $setup.HasExited -and $sw.Elapsed.TotalSeconds -lt 240) {
-            Start-Sleep -Milliseconds 500
-            $now = Get-Process | Where-Object { $_.ProcessName -like 'UDM*' -or $_.ProcessName -like 'powershell*' -or $_.ProcessName -like 'Au_*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }
-            "[{0,5:N1}s] {1}" -f $sw.Elapsed.TotalSeconds, ($now -join ' ')
-          }
-          "setup hasExited=$($setup.HasExited) exit=$($setup.ExitCode) after $($sw.Elapsed.TotalSeconds)s"
-          if (Test-Path "$env:TEMP\UDM-setup-failure.log") { "failure log:"; Get-Content "$env:TEMP\UDM-setup-failure.log" }
-          (Get-Item "$dir\UDM.exe").VersionInfo.FileVersion
-          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UDM' -ErrorAction SilentlyContinue | Format-List DisplayVersion,InstallLocation
-      - name: Upgrade, setup started as a child of the running UDM (silent)
-        shell: pwsh
-        run: |
-          $dir = "$env:LOCALAPPDATA\Programs\UDM"
+          $p = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/S','/PERMACHINE' -PassThru -Wait; "machine install exit=$($p.ExitCode)"
           Get-Process UDM -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep 2
-          $gui = Start-Process "$dir\UDM.exe" -PassThru
-          Start-Sleep -Seconds 10
-          Add-Type -TypeDefinition @'
-          using System; using System.Runtime.InteropServices;
-          public static class Spawn {
-            [StructLayout(LayoutKind.Sequential)] struct SI { public int cb; IntPtr a,b,c; int d,e,f,g,h,i,j,k; short l,m; IntPtr n,o,p,q; }
-            [StructLayout(LayoutKind.Sequential)] struct SIX { public SI si; public IntPtr attr; }
-            [StructLayout(LayoutKind.Sequential)] struct PI { public IntPtr hp, ht; public int pid, tid; }
-            [DllImport("kernel32", SetLastError=true)] static extern bool InitializeProcThreadAttributeList(IntPtr l, int c, int f, ref IntPtr s);
-            [DllImport("kernel32", SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr l, uint f, IntPtr a, IntPtr v, IntPtr s, IntPtr p, IntPtr r);
-            [DllImport("kernel32", SetLastError=true)] static extern IntPtr OpenProcess(uint a, bool i, int pid);
-            [DllImport("kernel32", SetLastError=true, CharSet=CharSet.Unicode)] static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta, bool inh, uint flags, IntPtr env, string cwd, ref SIX si, out PI pi);
-            public static int Run(int parent, string cmd) {
-              IntPtr size = IntPtr.Zero; InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
-              IntPtr list = Marshal.AllocHGlobal(size); InitializeProcThreadAttributeList(list, 1, 0, ref size);
-              IntPtr h = OpenProcess(0x0080 | 0x0400, false, parent);
-              if (h == IntPtr.Zero) throw new Exception("OpenProcess " + Marshal.GetLastWin32Error());
-              IntPtr hv = Marshal.AllocHGlobal(IntPtr.Size); Marshal.WriteIntPtr(hv, h);
-              if (!UpdateProcThreadAttribute(list, 0, (IntPtr)0x00020000, hv, (IntPtr)IntPtr.Size, IntPtr.Zero, IntPtr.Zero)) throw new Exception("Update " + Marshal.GetLastWin32Error());
-              SIX si = new SIX(); si.si.cb = Marshal.SizeOf(typeof(SIX)); si.attr = list; PI pi;
-              if (!CreateProcessW(null, cmd, IntPtr.Zero, IntPtr.Zero, false, 0x00080000, IntPtr.Zero, null, ref si, out pi)) throw new Exception("Create " + Marshal.GetLastWin32Error());
-              return pi.pid;
-            }
-          }
-          '@
-          $sid = [Spawn]::Run($gui.Id, "`"$env:RUNNER_TEMP\UDM-0.9.1-setup.exe`" /S /PERUSER")
-          $setup = Get-Process -Id $sid
-          $h = $setup.Handle
-          $parent = (Get-CimInstance Win32_Process -Filter "ProcessId=$sid").ParentProcessId
-          "setup pid=$sid parent=$parent (gui $($gui.Id))"
-          $sw = [Diagnostics.Stopwatch]::StartNew()
-          while (-not $setup.HasExited -and $sw.Elapsed.TotalSeconds -lt 120) {
-            Start-Sleep -Milliseconds 500
-            "[{0,5:N1}s] {1}" -f $sw.Elapsed.TotalSeconds, ((Get-Process | Where-Object { $_.ProcessName -like 'UDM*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }) -join ' ')
-          }
-          "child-of-UDM setup hasExited=$($setup.HasExited) exit=$($setup.ExitCode) after $($sw.Elapsed.TotalSeconds)s"
-          if (Test-Path "$env:TEMP\UDM-setup-failure.log") { "failure log:"; Get-Content "$env:TEMP\UDM-setup-failure.log" }
-      - name: Upgrade over a running UDM, interactive pages driven by keys
-        shell: pwsh
-        run: |
-          $dir = "$env:LOCALAPPDATA\Programs\UDM"
-          Get-Process UDM -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep 2
-          $gui = Start-Process "$dir\UDM.exe" -PassThru
-          Start-Sleep -Seconds 10
-          [Environment]::UserInteractive
-          $setup = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/PERUSER' -PassThru
-          $h = $setup.Handle
-          $ws = New-Object -ComObject WScript.Shell
-          $sw = [Diagnostics.Stopwatch]::StartNew()
-          $presses = 0
-          while (-not $setup.HasExited -and $sw.Elapsed.TotalSeconds -lt 120) {
-            Start-Sleep -Seconds 2
-            $setup.Refresh()
-            $title = $setup.MainWindowTitle
-            $ok = $ws.AppActivate($setup.Id)
-            if ($ok -and $presses -lt 6) { $ws.SendKeys('{ENTER}'); $presses++ }
-            "[{0,5:N1}s] title='{1}' activated={2} presses={3} procs={4}" -f $sw.Elapsed.TotalSeconds, $title, $ok, $presses, ((Get-Process | Where-Object { $_.ProcessName -like 'UDM*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }) -join ' ')
-          }
-          "interactive setup hasExited=$($setup.HasExited) exit=$(if ($setup.HasExited) { $setup.ExitCode })"
-          if (-not $setup.HasExited) { $setup | Stop-Process -Force }
-          if (Test-Path "$env:TEMP\UDM-setup-failure.log") { "failure log:"; Get-Content "$env:TEMP\UDM-setup-failure.log" }
-      - name: Windows event log (crashes, Defender)
+      - name: Leg machine / opened from explorer
         if: always()
         shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\scratch-repro\leg.ps1" -Scope machine -Parent explorer'
+      - name: Leg machine / opened from udm
+        if: always()
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\scratch-repro\leg.ps1" -Scope machine -Parent udm'
+      - name: Leg machine / opened from browser
+        if: always()
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\scratch-repro\leg.ps1" -Scope machine -Parent browser'
+      - name: Switch to a per-user install
+        shell: pwsh
         run: |
-          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-20)} -ErrorAction SilentlyContinue |
-            Where-Object { $_.Id -in 1000,1001,1002,1026 } | Format-List TimeCreated,Id,ProviderName,Message | Out-String -Width 300
-          Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 20 -ErrorAction SilentlyContinue |
-            Where-Object { $_.TimeCreated -gt (Get-Date).AddMinutes(-20) } | Format-List TimeCreated,Id,Message | Out-String -Width 300
+          Get-Process UDM -ErrorAction SilentlyContinue | Stop-Process -Force
+          $p = Start-Process "$env:RUNNER_TEMP\UDM-0.9.1-setup.exe" -ArgumentList '/S','/PERUSER' -PassThru -Wait; "user install exit=$($p.ExitCode)"
+          Get-Process UDM -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Leg user / opened from explorer
+        if: always()
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\scratch-repro\leg.ps1" -Scope user -Parent explorer'
+      - name: Leg user / opened from udm
+        if: always()
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\scratch-repro\leg.ps1" -Scope user -Parent udm'
+      - name: Leg user / opened from browser
+        if: always()
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\scratch-repro\leg.ps1" -Scope user -Parent browser'
