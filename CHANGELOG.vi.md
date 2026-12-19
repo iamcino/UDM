@@ -2,6 +2,18 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.9.1
+
+### Thay đổi
+
+- Giao diện chuyển sang cino-ui 0.10.0 với biểu tượng vector sắc nét, nền Liquid Glass frosted đúng và chữ rõ hơn.
+- Tải xuống giữ tốc độ tốt hơn nhờ chia việc động trên HTTP/1.1, cửa sổ thích ứng trên HTTP/2 và tốc độ trung bình của phiên đang tải.
+
+### Sửa lỗi
+
+- HTTP/3 không còn bỏ phản hồi hợp lệ khi máy chủ ngừng đọc yêu cầu sớm.
+- Menu bật lên, thẻ danh mục và mục Show details hiển thị và hoạt động đúng, cửa sổ chi tiết và khay hệ thống giữ bo góc đúng.
+
 ## 0.9.0
 
 ### Thay đổi
