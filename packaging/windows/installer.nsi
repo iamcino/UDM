@@ -96,6 +96,7 @@ ShowUninstDetails show
 !include "nsDialogs.nsh"
 !include "StrFunc.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 ${StrStr}
 ${UnStrStr}
 
@@ -114,6 +115,18 @@ Var ExistingScope
 Var OtherScopeDir
 Var ScopeMachineRadio
 Var ScopeUserRadio
+; Existing-install detection (update flow), resolved in .onInit.
+; $ExistingDir: InstallLocation of the $ExistingScope copy when that
+; folder still exists. $ExistingVersion: the installed UDM.exe file
+; version (x.y.z) - read from the binary, not DisplayVersion, because
+; the in-app updater swaps binaries without touching the uninstall
+; entry. $UpdateMode 1 = update in place (scope + folder pages skipped).
+Var ExistingDir
+Var ExistingVersion
+Var ExistingCompare
+Var UpdateMode
+Var UpdateRadio
+Var OtherWayRadio
 ; The uninstaller's own scope, resolved in un.onInit.
 Var UnScope
 !define MUI_ICON "..\..\crates\gui\assets\icon.ico"
@@ -133,7 +146,9 @@ BrandingText "UDM · Cino"
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE WelcomePre
 !insertmacro MUI_PAGE_WELCOME
+Page custom UpdatePageCreate UpdatePageLeave
 Page custom ScopePageCreate ScopePageLeave
+!define MUI_PAGE_CUSTOMFUNCTION_PRE DirectoryPre
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 ; Finish page: "Open UDM", ticked unless setup already brought back a
@@ -166,6 +181,26 @@ LangString UdmScopeUser ${LANG_ENGLISH} "Only for me"
 LangString UdmScopeUser ${LANG_VIETNAMESE} "Chỉ mình tôi"
 LangString UdmScopeOther ${LANG_ENGLISH} "UDM is currently installed with the other choice. Installing with a different choice removes that copy first; your downloads and settings are kept."
 LangString UdmScopeOther ${LANG_VIETNAMESE} "UDM đang được cài theo lựa chọn còn lại. Cài theo lựa chọn khác sẽ gỡ bản đó trước; lượt tải và cài đặt của bạn vẫn được giữ."
+LangString UdmUpdateTitle ${LANG_ENGLISH} "UDM is already installed"
+LangString UdmUpdateTitle ${LANG_VIETNAMESE} "UDM đã được cài"
+LangString UdmUpdateSub ${LANG_ENGLISH} "Update the installed copy, or install a different way."
+LangString UdmUpdateSub ${LANG_VIETNAMESE} "Cập nhật bản đang có, hoặc cài theo cách khác."
+LangString UdmUpdateIntro ${LANG_ENGLISH} "UDM $ExistingVersion is installed in $ExistingDir"
+LangString UdmUpdateIntro ${LANG_VIETNAMESE} "UDM $ExistingVersion đang được cài trong $ExistingDir"
+LangString UdmUpdateNewer ${LANG_ENGLISH} "Update to ${VERSION} in the same folder (recommended)"
+LangString UdmUpdateNewer ${LANG_VIETNAMESE} "Cập nhật lên ${VERSION} trong thư mục này (nên chọn)"
+LangString UdmUpdateSame ${LANG_ENGLISH} "Reinstall ${VERSION} in the same folder"
+LangString UdmUpdateSame ${LANG_VIETNAMESE} "Cài lại ${VERSION} trong thư mục này"
+LangString UdmUpdateOlder ${LANG_ENGLISH} "Replace it with the older version ${VERSION} in the same folder"
+LangString UdmUpdateOlder ${LANG_VIETNAMESE} "Thay bằng bản cũ hơn ${VERSION} trong thư mục này"
+LangString UdmUpdateOther ${LANG_ENGLISH} "Install a different way (choose who it is for and the folder)"
+LangString UdmUpdateOther ${LANG_VIETNAMESE} "Cài theo cách khác (chọn cài cho ai và thư mục)"
+LangString UdmUpdateKeep ${LANG_ENGLISH} "Your downloads and settings are kept. If UDM is running, setup closes it and opens it again when it is done."
+LangString UdmUpdateKeep ${LANG_VIETNAMESE} "Lượt tải và cài đặt của bạn được giữ nguyên. Nếu UDM đang chạy, trình cài đặt sẽ đóng rồi mở lại sau khi xong."
+LangString UdmUpdateOlderNote ${LANG_ENGLISH} "The installed version is newer than this setup. Go back to an older version only if you need to."
+LangString UdmUpdateOlderNote ${LANG_VIETNAMESE} "Bản đang cài mới hơn bản này. Chỉ nên quay về bản cũ khi bạn thật sự cần."
+LangString UdmUpdateButton ${LANG_ENGLISH} "&Update"
+LangString UdmUpdateButton ${LANG_VIETNAMESE} "&Cập nhật"
 LangString UdmNeedsAdmin ${LANG_ENGLISH} "UDM needs administrator approval to install for all users. Run this setup as an administrator, or install with /PERUSER."
 LangString UdmNeedsAdmin ${LANG_VIETNAMESE} "UDM cần quyền quản trị để cài cho mọi người dùng. Hãy chạy trình cài đặt với quyền quản trị, hoặc cài với /PERUSER."
 LangString UdmOldNotRemoved ${LANG_ENGLISH} "The previous UDM install could not be removed, so this install cannot continue."
@@ -217,6 +252,13 @@ Function ApplyScope
     ${Else}
         StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APPNAME}"
         SetShellVarContext current
+    ${EndIf}
+    ; Same scope as the copy already installed: keep its folder, so an
+    ; upgrade over a custom location lands there instead of in the
+    ; scope's default folder (which would leave the old copy behind).
+    ${If} $ExistingDir != ""
+    ${AndIf} $InstallScope == $ExistingScope
+        StrCpy $INSTDIR $ExistingDir
     ${EndIf}
 FunctionEnd
 
@@ -285,6 +327,132 @@ Function un.UdmArtGuiInit
     !insertmacro UdmArtLoad 0
 FunctionEnd
 
+; Existing copy of the $ExistingScope scope ($0 holds its
+; InstallLocation from .onInit): its folder when that folder still
+; exists, and its UDM.exe version when the binary is there. A stale
+; entry whose folder is gone falls back to the scope's default folder.
+Function DetectExisting
+    StrCpy $ExistingDir ""
+    StrCpy $ExistingVersion ""
+    StrCpy $ExistingCompare ""
+    StrCpy $UpdateMode 0
+    ${If} $ExistingScope == ""
+        Return
+    ${EndIf}
+    ; Normalise a trailing backslash so folder comparisons stay exact.
+    StrCpy $1 $0 1 -1
+    ${If} $1 == "\"
+        StrCpy $0 $0 -1
+    ${EndIf}
+    ${IfNot} ${FileExists} "$0\*.*"
+        Return
+    ${EndIf}
+    StrCpy $ExistingDir $0
+    ${IfNot} ${FileExists} "$ExistingDir\${EXE}"
+        Return
+    ${EndIf}
+    ClearErrors
+    ${GetFileVersion} "$ExistingDir\${EXE}" $1
+    ${If} ${Errors}
+    ${OrIf} $1 == ""
+        Return
+    ${EndIf}
+    ; x.y.z.0 -> x.y.z for display; compare on all four parts.
+    ${VersionCompare} $1 "${VERSION}.0" $ExistingCompare
+    StrCpy $2 $1 2 -2
+    ${If} $2 == ".0"
+        StrCpy $1 $1 -2
+    ${EndIf}
+    StrCpy $ExistingVersion $1
+FunctionEnd
+
+; Update page: shown when a copy of the resolved scope is installed and
+; its version could be read. The default choice updates in place (same
+; scope, same folder, data kept) and skips the scope and folder pages;
+; the other choice is the full flow, with the folder page prefilled with
+; the existing folder. A downgrade is allowed, with a note.
+Function UpdatePageCreate
+    StrCpy $UpdateMode 0
+    ${If} ${Silent}
+        Abort
+    ${EndIf}
+    ${If} $ExistingVersion == ""
+    ${OrIf} $InstallScope != $ExistingScope
+        Abort
+    ${EndIf}
+    ; An instance relaunched elevated from the scope page already left
+    ; this page with the other choice.
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "/ELEVATED" $R1
+    ${IfNot} ${Errors}
+        ClearErrors
+        ${GetOptions} $R0 "/PERMACHINE" $R1
+        ${IfNot} ${Errors}
+            Abort
+        ${EndIf}
+    ${EndIf}
+    !insertmacro MUI_HEADER_TEXT "$(UdmUpdateTitle)" "$(UdmUpdateSub)"
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+        Abort
+    ${EndIf}
+    ${NSD_CreateLabel} 0 0 100% 30u "$(UdmUpdateIntro)"
+    ${If} $ExistingCompare == 2
+        StrCpy $1 "$(UdmUpdateNewer)"
+    ${ElseIf} $ExistingCompare == 1
+        StrCpy $1 "$(UdmUpdateOlder)"
+    ${Else}
+        StrCpy $1 "$(UdmUpdateSame)"
+    ${EndIf}
+    ${NSD_CreateRadioButton} 0 34u 100% 12u $1
+    Pop $UpdateRadio
+    ${NSD_OnClick} $UpdateRadio UpdatePageChoice
+    ${NSD_CreateRadioButton} 0 50u 100% 12u "$(UdmUpdateOther)"
+    Pop $OtherWayRadio
+    ${NSD_OnClick} $OtherWayRadio UpdatePageChoice
+    ${NSD_SetState} $UpdateRadio ${BST_CHECKED}
+    ${NSD_CreateLabel} 0 70u 100% 24u "$(UdmUpdateKeep)"
+    ${If} $ExistingCompare == 1
+        ${NSD_CreateLabel} 0 96u 100% 24u "$(UdmUpdateOlderNote)"
+    ${EndIf}
+    Push 0 ; stands in for the control NSD_OnClick passes
+    Call UpdatePageChoice
+    nsDialogs::Show
+FunctionEnd
+
+; Next reads "Update" while the update choice is ticked.
+Function UpdatePageChoice
+    Pop $0 ; the clicked control, when called from NSD_OnClick
+    GetDlgItem $1 $HWNDPARENT 1
+    ${NSD_GetState} $UpdateRadio $2
+    ${If} $2 == ${BST_CHECKED}
+        SendMessage $1 ${WM_SETTEXT} 0 "STR:$(UdmUpdateButton)"
+    ${Else}
+        SendMessage $1 ${WM_SETTEXT} 0 "STR:$(^NextBtn)"
+    ${EndIf}
+FunctionEnd
+
+Function UpdatePageLeave
+    ${NSD_GetState} $UpdateRadio $0
+    ${If} $0 == ${BST_CHECKED}
+        StrCpy $UpdateMode 1
+        StrCpy $InstallScope $ExistingScope
+        Call RefreshOtherScope
+        Call ApplyScope
+    ${Else}
+        StrCpy $UpdateMode 0
+    ${EndIf}
+FunctionEnd
+
+; The folder page is skipped on an update in place.
+Function DirectoryPre
+    ${If} $UpdateMode == 1
+        Abort
+    ${EndIf}
+FunctionEnd
+
 ; The welcome page shows once: an instance relaunched elevated from the
 ; scope page (/ELEVATED /PERMACHINE) goes straight back to that page.
 Function WelcomePre
@@ -340,6 +508,7 @@ Function .onInit
             StrCpy $ExistingScope "user"
         ${EndIf}
     ${EndIf}
+    Call DetectExisting
     ; Target scope: explicit switch, then the existing scope, then
     ; the fresh-install default (machine).
     ${GetParameters} $R0
@@ -390,6 +559,10 @@ FunctionEnd
 Function ScopePageCreate
     ; Silent installs never see pages; the scope is already resolved.
     ${If} ${Silent}
+        Abort
+    ${EndIf}
+    ; An update in place keeps the installed copy's scope.
+    ${If} $UpdateMode == 1
         Abort
     ${EndIf}
     !insertmacro MUI_HEADER_TEXT "$(UdmScopeTitle)" "$(UdmScopeSub)"
