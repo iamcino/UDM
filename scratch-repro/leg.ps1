@@ -11,13 +11,16 @@ function Texts($p) {
     ($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique) -join ' | '
   } catch { "(uia error $_)" }
 }
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
 function Find-Button($p, $names) {
   try { $p.Refresh(); if ($p.MainWindowHandle -eq 0) { return $null }
     $root = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-    $c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
-    foreach ($b in $root.FindAll([Windows.Automation.TreeScope]::Descendants, $c)) {
-      if ($names -contains $b.Current.Name -and $b.Current.IsEnabled) { return $b } }
-  } catch { }
+    $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    foreach ($b in $all) {
+      $c = $b.Current
+      if ($c.ControlType.ProgrammaticName -eq 'ControlType.Button' -and ($names -contains $c.Name) -and $c.IsEnabled) { return $c }
+    }
+  } catch { "find error $_" | Out-Host }
   return $null
 }
 "===== LEG scope=$Scope parent=$Parent"
@@ -39,7 +42,7 @@ $sid = [Spawn]::Run($ppid, "`"$setupExe`" /P$($Scope.ToUpper())")
 $setup = Get-Process -Id $sid; $null = $setup.Handle
 $ws = New-Object -ComObject WScript.Shell
 $sw = [Diagnostics.Stopwatch]::StartNew(); $presses = 0; $last = ''; $finished = $false
-while ($sw.Elapsed.TotalSeconds -lt 150) {
+while ($sw.Elapsed.TotalSeconds -lt 90) {
   Start-Sleep -Seconds 2
   # The machine leg relaunches elevated: follow the newest setup process.
   $cur = Get-Process UDM-0.9.1-setup -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -Last 1
@@ -51,7 +54,8 @@ while ($sw.Elapsed.TotalSeconds -lt 150) {
   if ($t -match '\| Finish|&Finish') { $finished = $true; "FINISH PAGE REACHED"; break }
   if ($presses -lt 8) {
     $btn = Find-Button $cur @('Next >','Install','Update')
-    if ($btn) { try { $btn.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $presses++; "[{0,5:N1}s] pressed '{1}'" -f $sw.Elapsed.TotalSeconds, $btn.Current.Name } catch { "invoke error $_" } }
+    if ($btn) { [void][W.U]::PostMessage([IntPtr]$btn.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero); $presses++; "[{0,5:N1}s] pressed '{1}' hwnd={2}" -f $sw.Elapsed.TotalSeconds, $btn.Name, $btn.NativeWindowHandle }
+    else { "[{0,5:N1}s] no enabled button" -f $sw.Elapsed.TotalSeconds }
   }
 }
 Start-Sleep 3; "after: " + ((Get-Process | Where-Object { $_.ProcessName -like 'UDM*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }) -join ' ')
