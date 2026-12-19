@@ -349,6 +349,15 @@ jobs:
         shell: pwsh
         run: cargo check --workspace --locked
       # The 2026-12-15 release first exposed a CRLF-sensitive GUI test on Windows.
+      # Same split as "Tests (Linux)": build udm-gui's unit-test harness
+      # first (--bins; udm-gui has no lib target), so it never compiles next
+      # to the udm-gui binary that the test step then builds. Each of the two
+      # rustc runs takes 7-9 GB; together they nearly fill the 16 GB runner.
+      # Keep the package and feature flags identical to the next step.
+      - name: Build GUI test harness on Windows
+        if: ${{ needs.changes.outputs.gui == 'true' }}
+        shell: pwsh
+        run: cargo test -p udm-gui --locked --no-default-features --no-run --bins
       - name: Test GUI on Windows
         if: ${{ needs.changes.outputs.gui == 'true' }}
         shell: pwsh
