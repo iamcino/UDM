@@ -11,6 +11,15 @@ function Texts($p) {
     ($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique) -join ' | '
   } catch { "(uia error $_)" }
 }
+function Find-Button($p, $names) {
+  try { $p.Refresh(); if ($p.MainWindowHandle -eq 0) { return $null }
+    $root = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+    $c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    foreach ($b in $root.FindAll([Windows.Automation.TreeScope]::Descendants, $c)) {
+      if ($names -contains $b.Current.Name -and $b.Current.IsEnabled) { return $b } }
+  } catch { }
+  return $null
+}
 "===== LEG scope=$Scope parent=$Parent"
 Get-Process UDM, UDM-host, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 2
@@ -39,9 +48,13 @@ while ($sw.Elapsed.TotalSeconds -lt 150) {
   $t = Texts $cur
   if ($t -ne $last) { "[{0,5:N1}s] setup={1} texts: {2}" -f $sw.Elapsed.TotalSeconds, $cur.Id, $t; $last = $t }
   "[{0,5:N1}s] procs={1}" -f $sw.Elapsed.TotalSeconds, $procs
-  if ($t -match '&Finish|Finish') { $finished = $true; "FINISH PAGE REACHED"; break }
-  if ($presses -lt 3 -and $t -notmatch 'Show &details|Installing|Extract|Copy') { if ($ws.AppActivate($cur.Id)) { $ws.SendKeys('{ENTER}'); $presses++ } }
+  if ($t -match '\| Finish|&Finish') { $finished = $true; "FINISH PAGE REACHED"; break }
+  if ($presses -lt 8) {
+    $btn = Find-Button $cur @('Next >','Install','Update')
+    if ($btn) { try { $btn.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $presses++; "[{0,5:N1}s] pressed '{1}'" -f $sw.Elapsed.TotalSeconds, $btn.Current.Name } catch { "invoke error $_" } }
+  }
 }
+Start-Sleep 3; "after: " + ((Get-Process | Where-Object { $_.ProcessName -like 'UDM*' } | ForEach-Object { "$($_.Id):$($_.ProcessName)" }) -join ' ')
 "RESULT scope=$Scope parent=$Parent finished=$finished elapsed=$([int]$sw.Elapsed.TotalSeconds)s"
 if (Test-Path "$env:TEMP\UDM-setup-failure.log") { "failure log: $(Get-Content "$env:TEMP\UDM-setup-failure.log")" }
 Get-Process UDM-0.9.1-setup -ErrorAction SilentlyContinue | Stop-Process -Force
