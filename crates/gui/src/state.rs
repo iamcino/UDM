@@ -7613,6 +7613,33 @@ mod a1_render_tests {
     }
 
     #[test]
+    fn fb3_closing_guide_on_another_page_keeps_that_page_still() {
+        // Open the Chromium guide from the Browser page, move to General
+        // while it is open, then close it. Focus must not chase the hidden
+        // Instruction button: that scrolled General down about 147px.
+        let f = fixture();
+        open_browser_settings_top(&f);
+        let _ = f.render("fb3-guide-other-page-browser", (1040, 640));
+        f.click(852.0, 188.0);
+        assert_eq!(f.ui.get_set_guide_open(), 1);
+        test_platform::settle_animations();
+        f.ui.set_settings_page(0);
+        slint::platform::update_timers_and_animations();
+        escape(&f);
+        assert_eq!(f.ui.get_set_guide_open(), 0, "Esc must close the guide");
+        let after = f.render("fb3-guide-other-page-after", (1040, 640));
+
+        let g = fixture();
+        g.ui.set_view(2);
+        g.ui.set_settings_page(0);
+        let still = g.render("fb3-guide-other-page-still", (1040, 640));
+        assert!(
+            after == still,
+            "closing the guide must leave the General page unscrolled"
+        );
+    }
+
+    #[test]
     fn fb3_dialog_bodies_are_distinct_when_open() {
         let f = fixture();
         f.ui.set_view(2);
