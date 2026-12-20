@@ -1,6 +1,7 @@
 # UDM logo
 
-The colour Usagi rabbit (cream body, pink ears, cloud tail, navy outline)
+The colour Usagi rabbit (cream body, pink ears, cloud tail, indigo outline #4a569c, lifted
+from the approved icon's navy so it reads on the graphite tile)
 keeps its colours everywhere. Only the tile behind it follows the theme:
 in the app it is drawn live by Cino-UI's `AccentLogo` (graphite in Cinder
 dark, light in Cinder light, the glass icon tile in Liquid Glass, the system

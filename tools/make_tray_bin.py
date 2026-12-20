@@ -9,6 +9,8 @@ follows the theme. This script:
      rabbit's outline is dark navy, so every bluish pixel brighter than the
      outline is tile; the anti-aliased outer edge gets an alpha from how far it
      sits between the local tile colour and the outline, and the outline colour.
+     The navy outline is lifted to a lighter indigo (OUTLINE) so it reads on
+     the graphite tile.
   2. Puts that rabbit on the exact Cinder-dark tile of Cino-UI's AccentLogo
      (graphite ramp #1b1e24 -> #121418, border #2e323a of width/160, corner
      radius 0.22 * width): logo/udm-graphite-1024.png.
@@ -40,7 +42,11 @@ ASSETS = ROOT / "crates/gui/assets"
 SIZE = 1024
 TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-OUTLINE = (0x25, 0x2B, 0x51)
+# The source outline, and the lighter tone it is lifted to so the rabbit
+# stays clear of the graphite tile (Cino 2026-12-20); still dark enough on
+# the light tile.
+SOURCE_OUTLINE = (0x25, 0x2B, 0x51)
+OUTLINE = (0x4A, 0x56, 0x9C)
 # AccentLogo's Cinder-dark tile (cino-ui ui/logo.slint).
 TILE_TOP, TILE_BOTTOM, TILE_BORDER = (0x1B, 0x1E, 0x24), (0x12, 0x14, 0x18), (0x2E, 0x32, 0x3A)
 
@@ -95,12 +101,16 @@ def lift_rabbit(src):
     far = (~grow(body, 6)) & (alpha > 250)
     w = blur(far.astype(np.float32), 24)
     tile_lum = blur(lum * far, 24) / np.maximum(w, 1e-3)
-    out_lum = luma(np.array(OUTLINE, dtype=np.float32))
+    out_lum = luma(np.array(SOURCE_OUTLINE, dtype=np.float32))
     edge = grow(body, 4) & ~body
     a = np.clip((tile_lum - lum) / np.maximum(tile_lum - out_lum, 1.0), 0.0, 1.0)
 
     res = np.zeros((SIZE, SIZE, 4), dtype=np.float32)
-    res[body, :3] = rgb[body]
+    # Lift the outline: each body pixel moves towards OUTLINE by how close
+    # it is to the source navy, so the anti-aliased inner edge stays smooth.
+    near = np.clip(1.0 - np.linalg.norm(rgb - np.array(SOURCE_OUTLINE, np.float32), axis=-1) / 110.0, 0.0, 1.0)
+    lifted = rgb + (np.array(OUTLINE, np.float32) - np.array(SOURCE_OUTLINE, np.float32)) * near[..., None]
+    res[body, :3] = lifted[body]
     res[body, 3] = 255.0
     res[edge, 0], res[edge, 1], res[edge, 2] = OUTLINE
     res[edge, 3] = a[edge] * 255.0
