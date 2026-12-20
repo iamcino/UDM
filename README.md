@@ -80,17 +80,18 @@ Mở **Settings** (thanh bên trái hoặc biểu tượng bánh răng trong pop
 
 ## Ảnh chụp màn hình
 
-Bộ ảnh chụp giao diện hiện có trong `docs/screenshots/` (được chụp từ bản 0.8.0, theme Cinder, ở cả hai chế độ Dark và Light):
+Chụp từ bản 0.11.0, theme Cinder, ở cả hai chế độ Dark và Light:
 
 | Giao diện Dark | Giao diện Light |
 |---|---|
 | ![Cửa sổ chính, giao diện Dark](docs/screenshots/main-dark.png) | ![Cửa sổ chính, giao diện Light](docs/screenshots/main-light.png) |
-| ![Tiến độ tải, giao diện Dark](docs/screenshots/progress-dark.png) | ![Tiến độ tải, giao diện Light](docs/screenshots/progress-light.png) |
-| ![Hộp thoại tải xuống, giao diện Dark](docs/screenshots/dialog-dark.png) | ![Hộp thoại tải xuống, giao diện Light](docs/screenshots/dialog-light.png) |
-| ![Cài đặt, giao diện Dark](docs/screenshots/settings-dark.png) | ![Cài đặt, giao diện Light](docs/screenshots/settings-light.png) |
-| ![Drop Target, giao diện Dark](docs/screenshots/drop-target-dark.png) | ![Drop Target, giao diện Light](docs/screenshots/drop-target-light.png) |
-| ![Hộp thoại tải từ trình duyệt, giao diện Dark](docs/screenshots/browser-dialog-dark.png) | ![Hộp thoại tải từ trình duyệt, giao diện Light](docs/screenshots/browser-dialog-light.png) |
-| ![Popup khay hệ thống, giao diện Dark](docs/screenshots/tray-dark.png) | ![Popup khay hệ thống, giao diện Light](docs/screenshots/tray-light.png) |
+
+Các cửa sổ khác, kích thước đầy đủ:
+
+- Tiến độ tải: [Dark](docs/screenshots/progress-dark.png), [Light](docs/screenshots/progress-light.png)
+- Hộp thoại tải xuống: [Dark](docs/screenshots/dialog-dark.png), [Light](docs/screenshots/dialog-light.png)
+- Cài đặt: [Dark](docs/screenshots/settings-dark.png), [Light](docs/screenshots/settings-light.png)
+- Drop Target: [Dark](docs/screenshots/drop-target-dark.png), [Light](docs/screenshots/drop-target-light.png)
 
 ## Cập nhật và xác minh bản phát hành
 
