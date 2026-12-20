@@ -192,97 +192,23 @@ pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
 
 /// RGBA for `look` at the frame for `target_px`. The rabbit keeps its
 /// colours (`Recolor::None`): only the tile follows the taskbar and the rim
-/// the accent. The update mark is UDM's own dot ([`paint_update_dot`]).
+/// the accent. The update mark is Cino-UI's Windows 11 style dot in
+/// Fluent blue (`Badge::Dot`, `DOT_BLUE`), the hue of the in-app update glyph.
 #[cfg(any(windows, test))]
 pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, u32)> {
-    use cino_ui::tray::{Look, Recolor, Taskbar, TrayArt};
+    use cino_ui::tray::{Badge, Look, Recolor, Taskbar, TrayArt, DOT_BLUE};
     let art = TrayArt::parse(TRAY_BIN).ok()?;
     let frame = art.pick(target_px as usize);
-    let rgba = frame.render_on(
+    let rgba = frame.render_badged(
         &Look {
             accent: look.accent,
             recolor: Recolor::None,
-            badge: false,
+            badge: look.badge,
         },
         Taskbar::from_light(look.light),
+        Badge::Dot { fill: DOT_BLUE },
     );
-    let mut rgba = rgba;
-    if look.badge {
-        paint_update_dot(&mut rgba, frame.size, UPDATE_DOT);
-    }
     Some((rgba, frame.size as u32, frame.size as u32))
-}
-
-/// The update dot's fill: Fluent's blue, the hue of the in-app update glyph.
-pub const UPDATE_DOT: [u8; 3] = [0x0f, 0x6c, 0xbd];
-
-/// Paints the "update available" mark the Windows 11 way: a solid dot with a
-/// white up arrow at the top right, cut out of the icon by a transparent gap
-/// so it stands off the tile on light and dark taskbars alike. Drawn per
-/// size, 4x4 supersampled, so it stays sharp at every DPI.
-pub fn paint_update_dot(rgba: &mut [u8], size: usize, fill: [u8; 3]) {
-    let n = size as f32;
-    let r = (n * 0.2).max(3.0);
-    let gap = (n / 16.0).max(1.0);
-    let (cx, cy) = (n - r - 0.2, r + 0.2);
-    let (h, w, stem) = (r * 1.15, r * 0.95, r * 0.36);
-    let arrow = [
-        (cx, cy - h / 2.0),
-        (cx + w / 2.0, cy),
-        (cx + stem / 2.0, cy),
-        (cx + stem / 2.0, cy + h / 2.0),
-        (cx - stem / 2.0, cy + h / 2.0),
-        (cx - stem / 2.0, cy),
-        (cx - w / 2.0, cy),
-    ];
-    let in_arrow = |x: f32, y: f32| {
-        let mut odd = false;
-        for i in 0..arrow.len() {
-            let (a, b) = (arrow[i], arrow[(i + 1) % arrow.len()]);
-            if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) * (b.0 - a.0) / (b.1 - a.1) {
-                odd = !odd;
-            }
-        }
-        odd
-    };
-    for py in 0..size {
-        for px in 0..size {
-            let (mut knock, mut dot, mut ink) = (0.0f32, 0.0f32, 0.0f32);
-            for sy in 0..4 {
-                for sx in 0..4 {
-                    let x = px as f32 + (sx as f32 + 0.5) / 4.0;
-                    let y = py as f32 + (sy as f32 + 0.5) / 4.0;
-                    let d = ((x - cx).powi(2) + (y - cy).powi(2)).sqrt();
-                    if d <= r + gap {
-                        knock += 1.0 / 16.0;
-                    }
-                    if d <= r {
-                        dot += 1.0 / 16.0;
-                        if in_arrow(x, y) {
-                            ink += 1.0 / 16.0;
-                        }
-                    }
-                }
-            }
-            if knock == 0.0 {
-                continue;
-            }
-            let p = &mut rgba[(py * size + px) * 4..][..4];
-            // Cut the gap, then lay the dot over what is left, then the arrow.
-            let under = p[3] as f32 / 255.0 * (1.0 - knock);
-            let alpha = dot + under * (1.0 - dot);
-            for k in 0..3 {
-                let c = if alpha > 0.0 {
-                    (fill[k] as f32 * dot + p[k] as f32 * under * (1.0 - dot)) / alpha
-                } else {
-                    p[k] as f32
-                };
-                let t = if dot > 0.0 { ink / dot } else { 0.0 };
-                p[k] = (c + (255.0 - c) * t).round().clamp(0.0, 255.0) as u8;
-            }
-            p[3] = (alpha * 255.0).round() as u8;
-        }
-    }
 }
 
 /// Whether the icon on screen (`shown` at `shown_size`) must be replaced to
