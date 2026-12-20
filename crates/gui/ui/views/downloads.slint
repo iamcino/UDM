@@ -66,7 +66,12 @@ component ToolbarField inherits Rectangle {
     border-color: input.has-focus ? UdmState.accent-ring
         : Theme.high-contrast ? Theme.separator
         : (Theme.glass ? Theme.glass-border : UdmState.field-border);
-    height: UdmState.control-height;
+    // Fill the parent row (40px link / 32px strip at default scale). A fixed
+    // control-height (32px) shrank the link field under its 40px row; with
+    // border-radius the raised-run detector then dropped it (<30px) and the
+    // list card became cards()[0] (269px) — layout tests red on Win+Linux.
+    // Parent rows grow with Theme.line-grow so glyphs still clear at scale.
+    min-height: UdmState.control-height;
     clip: true;
     if root.has-lead: Icon {
         x: 12px;
@@ -158,7 +163,7 @@ component LabeledIconButton inherits Rectangle {
         label-text := Text {
             text: root.label;
             color: root.primary ? UdmState.accent-fg : Theme.label;
-            font-size: root.primary ? 13px : 12px;
+            font-size: (root.primary ? 13px : 12px) * UdmState.text-scale;
             font-weight: root.primary ? 600 : 400;
             vertical-alignment: center;
         }
@@ -809,7 +814,8 @@ export component DownloadsView inherits Rectangle {
     // before the filter would drop under a usable width.
     selected-m := Text { visible: false; font-size: 12px * UdmState.text-scale; text: I18n.tr("Clear selected"); }
     finished-m := Text { visible: false; font-size: 12px * UdmState.text-scale; text: I18n.tr("Clear finished"); }
-    property <length> strip-w: 7 * 32px + 5 * 8px + 17px;
+    property <length> strip-btn: 32px + Theme.line-grow;
+    property <length> strip-w: 7 * root.strip-btn + 5 * 8px + 17px;
     property <length> labels-w: finished-m.preferred-width + 46px + 8px
         + (root.selected-count > 0 ? selected-m.preferred-width + 46px + 8px : 0px);
     property <length> row-w: root.width - 2 * UdmState.pad - 32px;
@@ -918,9 +924,11 @@ export component DownloadsView inherits Rectangle {
         // A pending bulk removal takes over row 2 instead of adding a third.
         // Canvas: no card around the controls. The link field and its two
         // buttons, then one row of actions and the filter.
+        // Heights track Theme.line-grow so Windows text scale does not clip
+        // glyphs; at scale 1.0 this is still 40 + 12 + 32 = 84px.
         Rectangle {
             width: 100%;
-            height: 84px;
+            height: 84px + 2 * Theme.line-grow;
             vertical-stretch: 0;
             VerticalLayout {
                 x: 0px;
@@ -929,7 +937,7 @@ export component DownloadsView inherits Rectangle {
                 height: 100%;
                 spacing: 12px;
                 HorizontalLayout {
-                    height: 40px;
+                    height: 40px + Theme.line-grow;
                     spacing: 8px;
                     ToolbarField {
                         horizontal-stretch: 1;
@@ -938,7 +946,7 @@ export component DownloadsView inherits Rectangle {
                         has-lead: true;
                         lead: Glyphs.link;
                         hint: "Ctrl V";
-                        font-px: 13px;
+                        font-px: 13px * UdmState.text-scale;
                         background: Theme.group;
                         submit => { root.add-submitted(); }
                     }
@@ -962,9 +970,10 @@ export component DownloadsView inherits Rectangle {
                     }
                 }
                 if !root.bulk-remove-armed: HorizontalLayout {
-                    height: 32px;
+                    height: 32px + Theme.line-grow;
                     spacing: 8px;
                     SquircleButton {
+                        extent: root.strip-btn;
                         icon: root.can-strip-retry ? Glyphs.retry : Glyphs.play;
                         hue: UdmState.hue-green;
                         tip: root.can-strip-retry ? I18n.tr("Retry") : I18n.tr("Resume");
@@ -975,6 +984,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.pause;
                         hue: UdmState.hue-amber;
                         tip: I18n.tr("Pause");
@@ -985,6 +995,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.stop;
                         hue: UdmState.hue-red;
                         tip: I18n.tr("Cancel");
@@ -997,6 +1008,7 @@ export component DownloadsView inherits Rectangle {
                         Rectangle { width: 1px; height: 18px; background: UdmState.border-strong; }
                     }
                     SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.trash;
                         hue: UdmState.hue-red;
                         tip: I18n.tr("Move to Recycle Bin");
@@ -1011,6 +1023,7 @@ export component DownloadsView inherits Rectangle {
                         }
                     }
                     SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.folder;
                         hue: UdmState.hue-amber;
                         tip: I18n.tr("Open Folder");
@@ -1018,6 +1031,7 @@ export component DownloadsView inherits Rectangle {
                         clicked => { root.strip-open-folder(); }
                     }
                     SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.link;
                         hue: UdmState.hue-cyan;
                         tip: I18n.tr("Copy URL");
@@ -1027,6 +1041,7 @@ export component DownloadsView inherits Rectangle {
                     // The menu bar is gone (Cino 16/12): its list-wide
                     // commands live here, after the selection's own items.
                     more-b := SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.more;
                         hue: Theme.label2;
                         tip: I18n.tr("More actions");
@@ -1113,6 +1128,7 @@ export component DownloadsView inherits Rectangle {
                         clicked => { root.clear-selection(); }
                     }
                     if root.selected-count > 0 && root.tight: SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.close;
                         tip: I18n.tr("Clear selected");
                         clicked => { root.clear-selection(); }
@@ -1123,13 +1139,14 @@ export component DownloadsView inherits Rectangle {
                         clicked => { root.clear-finished(); }
                     }
                     if root.tight: SquircleButton {
+                        extent: root.strip-btn;
                         icon: Glyphs.checklist;
                         tip: I18n.tr("Clear finished");
                         clicked => { root.clear-finished(); }
                     }
                 }
                 if root.bulk-remove-armed: Rectangle {
-                    height: 32px;
+                    height: 32px + Theme.line-grow;
                     border-radius: UdmState.radius-control;
                     border-width: 1px;
                     border-color: UdmState.err;
