@@ -143,7 +143,7 @@ mirror-release:
       if ($LASTEXITCODE -ne 0) { throw 'cosign is not usable' }
     - |
       Mark-Class RELEASE
-      python .\tools\release-gitlab-mirror.py -Tag $env:CI_COMMIT_TAG -WaitMinutes 75
+      python .\tools\release-gitlab-mirror.py -Tag $env:CI_COMMIT_TAG -WaitMinutes 120
       if ($LASTEXITCODE -ne 0) { throw "release-gitlab-mirror.py failed with exit code $LASTEXITCODE" }
 
 # Mirror hash proof (0.7.0 release infra): second opinion on the published
