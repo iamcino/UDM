@@ -1,4 +1,5 @@
 import { Glyphs } from "glyphs.slint";
+import { UdmMark } from "brand.slint";
 import { Icon, IconData, Theme } from "@cino-ui";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
@@ -40,7 +41,6 @@ component QuietIconButton inherits Rectangle {
 // Bottom bar shortcut: 20px icon over a 12px label, equal widths.
 component BarButton inherits Rectangle {
     in property <IconData> icon;
-    in property <image> logo;
     in property <bool> use-logo;
     in property <string> label;
     callback clicked;
@@ -58,7 +58,7 @@ component BarButton inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             if !root.use-logo: Icon { width: 20px; height: 20px; icon: root.icon; color: Theme.label; }
-            if root.use-logo: Image { width: 20px; height: 20px; source: root.logo; image-fit: contain; }
+            if root.use-logo: UdmMark { width: 20px; height: 20px; }
         }
         Text {
             text: root.label;
@@ -178,11 +178,7 @@ export component PopupWindow inherits Window {
                     vertical-stretch: 0;
                     padding: 12px;
                     spacing: 10px;
-                    Image {
-                        width: 30px; height: 30px;
-                        source: @image-url("../assets/icon.png");
-                        image-fit: contain;
-                    }
+                    UdmMark { width: 30px; height: 30px; }
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
@@ -396,7 +392,7 @@ export component PopupWindow inherits Window {
                         spacing: 0px;
                         BarButton { icon: Glyphs.add; label: root.add-label; clicked => { root.add-download(); } }
                         BarButton { icon: Glyphs.target; label: root.drop-label; clicked => { root.open-drop-target(); } }
-                        BarButton { use-logo: true; logo: @image-url("../assets/icon.png"); label: root.open-label; clicked => { root.open-main(); } }
+                        BarButton { use-logo: true; label: root.open-label; clicked => { root.open-main(); } }
                         BarButton { icon: Glyphs.settings; label: root.settings-label; clicked => { root.open-settings(); } }
                         BarButton { icon: Glyphs.power; label: root.quit-label; clicked => { root.quit(); } }
                     }

@@ -179,7 +179,8 @@ fn bar_sits_at_the_bottom_and_card_spans_the_rows() {
 #[test]
 fn open_udm_uses_the_logo_not_a_home_glyph() {
     let src = include_str!("../ui/popup.slint");
-    assert!(src.contains("BarButton { use-logo: true; logo: @image-url(\"../assets/icon.png\"); label: root.open-label;"));
+    assert!(src.contains("BarButton { use-logo: true; label: root.open-label;"));
+    assert!(src.contains("if root.use-logo: UdmMark { width: 20px; height: 20px; }"));
     assert!(!src.contains("Glyphs.home"));
 }
 

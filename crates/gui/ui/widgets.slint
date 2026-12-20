@@ -9,6 +9,7 @@
 
 import { Theme, Icon, IconData, Cino, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
 import { UdmState } from "state.slint";
+import { UdmMark } from "brand.slint";
 
 // Yeager-style frameless chrome overlay: custom painted caption buttons,
 // native winit drag/resize callbacks supplied by Rust, and no Win32 caption.
@@ -20,7 +21,8 @@ export component ChromeOverlay inherits Rectangle {
     background: transparent;
     in property <WindowFrame> frame;
     in property <string> title;
-    in property <image> icon;
+    // The UDM logo at the left of the caption strip.
+    in property <bool> show-logo;
     in property <bool> maximized: false;
     in property <bool> show-maximize: true;
     callback close();
@@ -49,13 +51,11 @@ export component ChromeOverlay inherits Rectangle {
         maximize => { root.toggle-maximize(); }
         drag => { root.drag(); }
     }
-    if root.icon.width > 0: Image {
+    if root.show-logo: UdmMark {
         x: 10px;
         y: (max(root.frame.caption-height, 32px) - 16px) / 2;
         width: 16px;
         height: 16px;
-        source: root.icon;
-        image-fit: contain;
     }
 }
 

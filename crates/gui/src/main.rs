@@ -43,6 +43,8 @@ mod b114_behavior_tests;
 #[cfg(test)]
 mod b114_render_tests;
 mod batch;
+#[cfg(test)]
+mod brand_render_tests;
 mod browser;
 mod detail_assoc;
 mod detail_manual;
