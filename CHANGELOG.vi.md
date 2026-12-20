@@ -2,6 +2,17 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.11.0
+
+### Thay đổi
+
+- Giao diện chuyển sang cino-ui 0.11.2.
+- UDM theo chủ đề tương phản và cỡ chữ của Windows, trong ứng dụng và trong tiện ích trình duyệt.
+- Logo UDM nằm trên ô nền theo theme: graphite ở chế độ tối, sáng ở chế độ sáng, kính ở Liquid Glass. Thỏ giữ nguyên màu.
+- Icon khay theo màu thanh tác vụ, viền sáng theo màu nhấn khi đang tải, và có bản mới thì hiện chấm xanh dương kiểu Windows 11.
+- Icon ứng dụng mới: thỏ trên ô graphite, cho ứng dụng, setup, thông báo và tiện ích trình duyệt.
+- Màu nhấn của tiện ích trình duyệt khớp với ứng dụng ở cả chế độ sáng và tối.
+
 ## 0.10.0
 
 ### Thay đổi
