@@ -13,7 +13,8 @@ The installer is DPI aware (ManifestDPIAware), so Windows no longer stretches
 the whole window as a 96-DPI bitmap; setup reads the display DPI and loads the
 smallest variant at least as large as the image control.
 
-Inputs: crates/gui/assets/icon-source.png (1024 px master of the app icon) and
+Inputs: crates/gui/assets/logo/udm-graphite-1024.png (1024 px master of the app
+icon, from tools/make_tray_bin.py) and
 Inter SemiBold (the app font) from the pinned cino-ui crate (pass --font to
 point elsewhere). Needs Pillow.
 Run:  python3 packaging/windows/make-installer-art.py [--font path.ttf]
@@ -26,15 +27,15 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-ICON = ROOT / "crates" / "gui" / "assets" / "icon-source.png"
+ICON = ROOT / "crates" / "gui" / "assets" / "logo" / "udm-graphite-1024.png"
 OUT = Path(__file__).resolve().parent / "art"
 
 # Scales (percent) with their own files; 100 is welcome.bmp / header.bmp.
 # installer.nsi UdmArtLoad maps the display DPI onto this list.
 SCALES = (125, 150, 175, 200, 250, 300)
 
-# App palette, light theme: Win11 neutral surface, logo lavender, label text.
-TOP = (233, 231, 250)      # lavender from the icon tile, softened
+# App palette, light theme: Win11 neutral surface, the light logo tile, label text.
+TOP = (230, 233, 238)      # Cino-UI light logo tile bottom (#e6e9ee)
 BOTTOM = (249, 249, 249)   # Windows 11 light surface
 LABEL = (27, 27, 27)
 LABEL2 = (96, 96, 96)

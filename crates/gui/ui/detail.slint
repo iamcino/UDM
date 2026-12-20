@@ -1,4 +1,5 @@
 import { Glyphs } from "glyphs.slint";
+import { UdmMark } from "brand.slint";
 // Per-download detail window. A separate top-level window, not the tray
 // popup and not the bottom panel. Rust places it once. Refresh only
 // replaces the text. The task id stays in Rust; this file has no id property.
@@ -38,11 +39,7 @@ component OpenUdmButton inherits Rectangle {
         alignment: center;
         VerticalLayout {
             alignment: center;
-            Image {
-                width: 20px; height: 20px;
-                source: @image-url("../assets/icon.png");
-                image-fit: contain;
-            }
+            UdmMark { width: 20px; height: 20px; }
         }
         Text {
             text: root.description;

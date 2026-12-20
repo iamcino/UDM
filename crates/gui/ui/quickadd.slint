@@ -705,7 +705,7 @@ export component QuickAddWindow inherits Window {
         frame: root.frame;
         show-maximize: false;
         title: root.title;
-        icon: @image-url("../assets/icon.png");
+        show-logo: true;
         maximized: root.window-maximized;
         close => { root.dismiss(); }
         minimize => { root.chrome-minimize(); }

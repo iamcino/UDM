@@ -1994,6 +1994,16 @@ fn update_tray_summary(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     let vi = ui.get_language_index() == 1;
     let totals = g.engine.totals();
+    // The tray icon's rim lights in the accent while downloads run (Cino
+    // 2026-12-20: only then, so the glow says "downloading"). Deduped in
+    // the tray, so this is cheap on every tick.
+    let accent = (totals.active > 0).then(|| {
+        let c = ui.global::<crate::Theme>().get_accent();
+        [c.red(), c.green(), c.blue()]
+    });
+    if let Some(tray) = g.tray.borrow_mut().as_mut() {
+        tray.set_activity(accent);
+    }
     let total_line = totals_line(vi, &totals);
     let mut files: Vec<String> = Vec::new();
     for row in g.tasks.iter() {
