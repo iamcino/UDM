@@ -157,3 +157,51 @@ body {
 }
 
 :root[data-theme-pending] body { visibility: hidden; }
+
+/* Windows contrast themes (forced-colors): the browser already paints text,
+ * backgrounds and borders in the user's palette. Map the tokens to system
+ * colours too, so surfaces the tokens draw (switch track, accent fill, badges)
+ * follow it, and drop blur, shadows and tints that would hide edges. */
+@media (forced-colors: active) {
+  /* Five :root beat the most specific theme rule above (four parts). */
+  :root:root:root:root:root {
+    --bg: Canvas;
+    --window: Canvas;
+    --card: Canvas;
+    --card-hover: Canvas;
+    --text: CanvasText;
+    --muted: CanvasText;
+    --hair: CanvasText;
+    --edge: CanvasText;
+    --accent: Highlight;
+    --accent-text: LinkText;
+    --on-accent: HighlightText;
+    --track: GrayText;
+    --warn: CanvasText;
+    --warn-soft: Canvas;
+    --ok: CanvasText;
+    --ok-soft: Canvas;
+    --idle-soft: ButtonFace;
+    --button: ButtonFace;
+    --danger: CanvasText;
+    --card-blur: none;
+    --card-shadow: 0 0 #0000;
+  }
+  body { background: Canvas; }
+  .card { box-shadow: none; border: 1px solid CanvasText; backdrop-filter: none; }
+  button, .badge { border: 1px solid ButtonText; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+
+/* "More contrast" without a forced palette: solid surfaces, full-strength
+ * secondary text and visible hairlines. */
+@media (prefers-contrast: more) and (not (forced-colors: active)) {
+  :root { --muted: #1b1b1b; --hair: #00000066; --edge: #00000059; --track: #00000080; }
+  :root[data-mode="dark"] { --muted: #ffffff; --hair: #ffffff80; --edge: #ffffff66; --track: #ffffff99; }
+  :root:root:root[data-family="glass"] { --card-blur: none; }
+  :root:root[data-family="glass"][data-mode="light"] { --window: #eef1f6; --card: #ffffff; }
+  :root:root[data-family="glass"][data-mode="dark"] { --window: #181b22; --card: #242a36; }
+}
+@media (prefers-contrast: more) and (not (forced-colors: active)) and (prefers-color-scheme: dark) {
+  :root:not([data-mode]) { --muted: #ffffff; --hair: #ffffff80; --edge: #ffffff66; --track: #ffffff99; }
+}
