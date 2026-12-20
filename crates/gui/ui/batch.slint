@@ -37,7 +37,7 @@ component PatternField inherits Rectangle {
                 text: root.placeholder;
                 color: Theme.label2;
                 font-family: UdmState.numeric-family;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -46,7 +46,7 @@ component PatternField inherits Rectangle {
                 text <=> root.text;
                 color: Theme.label;
                 font-family: UdmState.numeric-family;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 vertical-alignment: center;
                 single-line: true;
                 accessible-role: text-input;
@@ -81,7 +81,7 @@ component Stepper inherits Rectangle {
             width: 30px;
             background: minus.has-hover ? Theme.label.with-alpha(0.08) : transparent;
             border-radius: Theme.r-control;
-            Text { text: "\u{2212}"; color: Theme.label2; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+            Text { text: "\u{2212}"; color: Theme.label2; font-size: 14px * UdmState.text-scale; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
             minus := TouchArea { clicked => { root.step(-1); } }
         }
         Rectangle {
@@ -90,7 +90,7 @@ component Stepper inherits Rectangle {
                 width: 100%; height: 100%;
                 text: root.placeholder;
                 color: Theme.label2;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 font-weight: 600;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -99,7 +99,7 @@ component Stepper inherits Rectangle {
                 width: 100%; height: 100%;
                 text <=> root.text;
                 color: Theme.label;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 font-weight: 600;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -112,7 +112,7 @@ component Stepper inherits Rectangle {
             width: 30px;
             background: plus.has-hover ? Theme.label.with-alpha(0.08) : transparent;
             border-radius: Theme.r-control;
-            Text { text: "+"; color: Theme.label2; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+            Text { text: "+"; color: Theme.label2; font-size: 14px * UdmState.text-scale; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
             plus := TouchArea { clicked => { root.step(1); } }
         }
     }
@@ -144,7 +144,7 @@ export component BatchWindow inherits Window {
     no-frame: true;
     background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;
-    default-font-size: 13px;
+    default-font-size: 13px * UdmState.text-scale;
     preferred-width: 680px;
     preferred-height: 660px;
     min-width: 560px;
@@ -260,14 +260,14 @@ export component BatchWindow inherits Window {
                         vertical-stretch: 0;
                         text: I18n.tr("Use one * for the number. Nothing downloads until you press Start.");
                         color: Theme.label2;
-                        font-size: 12.5px;
+                        font-size: 12.5px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
 
                     VerticalLayout {
                         vertical-stretch: 0;
                         spacing: 8px;
-                        Text { text: I18n.tr("URL pattern"); color: Theme.label; font-size: 12.5px; font-weight: 600; }
+                        Text { text: I18n.tr("URL pattern"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; font-weight: 600; }
                         PatternField {
                             text <=> root.pattern-text;
                             placeholder: "https://example.com/file-*.mp4";
@@ -277,14 +277,14 @@ export component BatchWindow inherits Window {
                     HorizontalLayout {
                         vertical-stretch: 0;
                         spacing: 12px;
-                        Text { text: I18n.tr("From"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; }
+                        Text { text: I18n.tr("From"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; }
                         Stepper { text <=> root.from-text; placeholder: "1"; description: I18n.tr("From"); }
-                        Text { text: I18n.tr("to"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; }
+                        Text { text: I18n.tr("to"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; }
                         Stepper { text <=> root.to-text; placeholder: "10"; description: I18n.tr("to"); }
                         Rectangle { horizontal-stretch: 1; }
-                        Text { text: I18n.tr("Digits"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; }
+                        Text { text: I18n.tr("Digits"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; }
                         Stepper { text <=> root.width-text; placeholder: "0"; description: I18n.tr("Digits"); }
-                        Text { width: 108px; text: root.pad-sample; color: Theme.label2; font-size: 12.5px; vertical-alignment: center; overflow: elide; }
+                        Text { width: 108px; text: root.pad-sample; color: Theme.label2; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; overflow: elide; }
                     }
 
                     // Preview card: count badge, numbered links, remainder.
@@ -301,7 +301,7 @@ export component BatchWindow inherits Window {
                                 vertical-stretch: 0;
                                 spacing: 8px;
                                 VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 16px; height: 16px; icon: Glyphs.eye; color: Theme.label; } }
-                                Text { text: I18n.tr("Preview"); color: Theme.label; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                                Text { text: I18n.tr("Preview"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; font-weight: 700; vertical-alignment: center; }
                                 if root.count-text != "": VerticalLayout {
                                     alignment: center;
                                     Rectangle {
@@ -312,7 +312,7 @@ export component BatchWindow inherits Window {
                                         count-label := Text {
                                             text: root.count-text;
                                             color: UdmState.accent-hi;
-                                            font-size: 12px;
+                                            font-size: 12px * UdmState.text-scale;
                                             font-weight: 500;
                                             horizontal-alignment: center;
                                             vertical-alignment: center;
@@ -325,7 +325,7 @@ export component BatchWindow inherits Window {
                                 vertical-stretch: 0;
                                 text: root.error-text;
                                 color: UdmState.err;
-                                font-size: 12px;
+                                font-size: 12px * UdmState.text-scale;
                                 wrap: word-wrap;
                             }
                             Rectangle {
@@ -334,7 +334,7 @@ export component BatchWindow inherits Window {
                                     width: 100%;
                                     text: I18n.tr("Type a pattern with * and a range to see the links here.");
                                     color: Theme.label2;
-                                    font-size: 12px;
+                                    font-size: 12px * UdmState.text-scale;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                     wrap: word-wrap;
@@ -356,7 +356,7 @@ export component BatchWindow inherits Window {
                                                 text: i + 1;
                                                 color: Theme.label2;
                                                 font-family: UdmState.numeric-family;
-                                                font-size: 12.5px;
+                                                font-size: 12.5px * UdmState.text-scale;
                                                 horizontal-alignment: right;
                                                 vertical-alignment: center;
                                             }
@@ -367,14 +367,14 @@ export component BatchWindow inherits Window {
                                                 text: row.url;
                                                 color: Theme.label;
                                                 font-family: UdmState.numeric-family;
-                                                font-size: 12.5px;
+                                                font-size: 12.5px * UdmState.text-scale;
                                                 vertical-alignment: center;
                                                 overflow: elide;
                                             }
                                             if row.flag != "": Text {
                                                 text: row.flag;
                                                 color: UdmState.warn;
-                                                font-size: 12px;
+                                                font-size: 12px * UdmState.text-scale;
                                                 vertical-alignment: center;
                                             }
                                         }
@@ -385,7 +385,7 @@ export component BatchWindow inherits Window {
                                 vertical-stretch: 0;
                                 text: root.more-text;
                                 color: Theme.label2;
-                                font-size: 12px;
+                                font-size: 12px * UdmState.text-scale;
                             }
                         }
                     }
@@ -398,14 +398,14 @@ export component BatchWindow inherits Window {
                         VerticalLayout {
                             CardRow {
                                 icon: Glyphs.folder;
-                                Text { width: 80px; text: I18n.tr("Save to"); color: Theme.label2; font-size: 12.5px; vertical-alignment: center; }
+                                Text { width: 80px; text: I18n.tr("Save to"); color: Theme.label2; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; }
                                 Text {
                                     horizontal-stretch: 1;
                                     min-width: 0px;
                                     preferred-width: 0px;
                                     text: root.dest-text != "" ? root.dest-text : I18n.tr("Default download folder");
                                     color: root.dest-text != "" ? Theme.label : Theme.label2;
-                                    font-size: 12.5px;
+                                    font-size: 12.5px * UdmState.text-scale;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -422,13 +422,13 @@ export component BatchWindow inherits Window {
                             CardRow {
                                 icon: Glyphs.filter;
                                 last: !root.needs-ack;
-                                Text { horizontal-stretch: 1; text: I18n.tr("Skip URLs that are already in the task list"); color: Theme.label; font-size: 12.5px; vertical-alignment: center; wrap: word-wrap; }
+                                Text { horizontal-stretch: 1; text: I18n.tr("Skip URLs that are already in the task list"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; wrap: word-wrap; }
                                 VerticalLayout { horizontal-stretch: 0; alignment: center; Switch { checked <=> root.skip-duplicates; } }
                             }
                             if root.needs-ack: CardRow {
                                 icon: Glyphs.warning;
                                 last: true;
-                                Text { horizontal-stretch: 1; text: I18n.tr("This is a large batch. I reviewed the total and want to create all these tasks."); color: UdmState.warn; font-size: 12.5px; vertical-alignment: center; wrap: word-wrap; }
+                                Text { horizontal-stretch: 1; text: I18n.tr("This is a large batch. I reviewed the total and want to create all these tasks."); color: UdmState.warn; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; wrap: word-wrap; }
                                 VerticalLayout { horizontal-stretch: 0; alignment: center; Switch { checked <=> root.ack-large; } }
                             }
                         }
@@ -438,7 +438,7 @@ export component BatchWindow inherits Window {
                         vertical-stretch: 0;
                         text: root.result-text;
                         color: root.result-error ? UdmState.err : Theme.label2;
-                        font-size: 12px;
+                        font-size: 12px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                 }

@@ -46,13 +46,13 @@ component FormRow inherits Rectangle {
             Text {
                 text: root.label;
                 color: Theme.label;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 overflow: elide;
             }
             if root.note != "": Text {
                 text: root.note;
                 color: Theme.label2;
-                font-size: 11.5px;
+                font-size: 11.5px * UdmState.text-scale;
                 overflow: elide;
             }
         }
@@ -107,13 +107,13 @@ export component AddView inherits Rectangle {
             Text {
                 text: I18n.tr("Add Download");
                 color: Theme.label;
-                font-size: 20px;
+                font-size: 20px * UdmState.text-scale;
                 font-weight: 600;
             }
             Text {
                 text: I18n.tr("One link per line. UDM verifies the file before it is renamed.");
                 color: Theme.label2;
-                font-size: 12.5px;
+                font-size: 12.5px * UdmState.text-scale;
                 overflow: elide;
             }
         }
@@ -150,7 +150,7 @@ export component AddView inherits Rectangle {
                                 Text {
                                     text: root.url-count + " URL";
                                     color: UdmState.accent-hi;
-                                    font-size: 11.5px;
+                                    font-size: 11.5px * UdmState.text-scale;
                                     font-weight: 600;
                                     font-family: UdmState.numeric-family;
                                     vertical-alignment: center;
@@ -185,7 +185,7 @@ export component AddView inherits Rectangle {
                     urls-field := TextEdit {
                         width: 100%;
                         height: 100%;
-                        font-size: 13px;
+                        font-size: 13px * UdmState.text-scale;
                         accessible-role: text-input;
                         accessible-label: I18n.tr("URLs, one per line");
                         text <=> root.urls;
@@ -195,7 +195,7 @@ export component AddView inherits Rectangle {
                         y: 9px;
                         text: "https://example.com/ubuntu-26.04-desktop-amd64.iso";
                         color: Theme.label2;
-                        font-size: 13px;
+                        font-size: 13px * UdmState.text-scale;
                     }
                 }
             }

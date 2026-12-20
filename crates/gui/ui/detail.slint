@@ -25,6 +25,7 @@ component OpenUdmButton inherits Rectangle {
     callback clicked;
     // Section 2: logo plus visible "Open UDM" text, not logo-only.
     width: max(UdmState.control-height, content.preferred-width + 20px);
+    // control-height already includes Theme.line-grow.
     height: UdmState.control-height;
     border-radius: Theme.r-control;
     background: !root.is-enabled ? transparent
@@ -44,7 +45,7 @@ component OpenUdmButton inherits Rectangle {
         Text {
             text: root.description;
             color: Theme.label2;
-            font-size: 12px;
+            font-size: 12px * UdmState.text-scale;
             vertical-alignment: center;
         }
     }
@@ -65,7 +66,9 @@ component CardRow inherits Rectangle {
     in property <string> copy-description;
     in property <bool> last: false;
     callback copy;
-    height: 44px;
+    // Grow with Windows text size; wrap long Save-to paths instead of
+    // clipping the row (Shen r4 Desert detail).
+    height: max(44px + Theme.line-grow, value-text.preferred-height + 16px);
     HorizontalLayout {
         padding-left: 14px;
         padding-right: root.copyable ? 6px : 14px;
@@ -80,17 +83,18 @@ component CardRow inherits Rectangle {
             vertical-alignment: center;
             text: root.key;
             color: Theme.label2;
-            font-size: 12.5px;
+            font-size: 12.5px * UdmState.text-scale;
             overflow: elide;
         }
-        Text {
+        value-text := Text {
             horizontal-stretch: 1;
             min-width: 0px;
             preferred-width: 0px;
             vertical-alignment: center;
             text: root.value;
             color: Theme.label;
-            font-size: 12.5px;
+            font-size: 12.5px * UdmState.text-scale;
+            wrap: word-wrap;
             overflow: elide;
             Tooltip { text: @markdown("\{root.value}"); }
         }
@@ -137,17 +141,17 @@ component StatTile inherits Rectangle {
                 alignment: center;
                 Icon { width: 14px; height: 14px; icon: root.icon; color: Theme.label2; }
             }
-            Text { text: root.caption; color: Theme.label2; font-size: 12px; overflow: elide; vertical-alignment: center; }
+            Text { text: root.caption; color: Theme.label2; font-size: 12px * UdmState.text-scale; overflow: elide; vertical-alignment: center; }
         }
         Text {
             text: root.value;
             color: root.value-color;
-            font-size: 17px;
+            font-size: 17px * UdmState.text-scale;
             font-weight: 700;
             overflow: elide;
             Tooltip { text: @markdown("\{root.value}"); }
         }
-        Text { text: root.note == "" ? " " : root.note; color: Theme.label2; font-size: 12px; overflow: elide; }
+        Text { text: root.note == "" ? " " : root.note; color: Theme.label2; font-size: 12px * UdmState.text-scale; overflow: elide; }
     }
 }
 
@@ -171,7 +175,7 @@ component Badge inherits Rectangle {
             alignment: center;
             Icon { width: 12px; height: 12px; icon: root.icon; color: root.ink; }
         }
-        Text { text: root.text; color: root.ink; font-size: 12px; font-weight: 500; vertical-alignment: center; }
+        Text { text: root.text; color: root.ink; font-size: 12px * UdmState.text-scale; font-weight: 500; vertical-alignment: center; }
     }
 }
 
@@ -181,7 +185,7 @@ export component DetailWindow inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    default-font-size: 13px;
+    default-font-size: 13px * UdmState.text-scale;
     // Fixed size (owner report 2026-12-15): min = max = preferred, so
     // the winit window is not resizable; the native frame drops
     // maximize/resize (kit_frame::fixed_dialog + win32 style strip).
@@ -339,7 +343,7 @@ export component DetailWindow inherits Window {
                             Text {
                                 text: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
                                 color: Theme.label;
-                                font-size: 16px;
+                                font-size: 16px * UdmState.text-scale;
                                 font-weight: 700;
                                 overflow: elide;
                                 // UX-TEXT-02: full filename disclosure without resizing.
@@ -373,13 +377,13 @@ export component DetailWindow inherits Window {
                                     : root.tone == 4 ? UdmState.warn
                                     : root.tone == 1 ? UdmState.accent-hi
                                     : Theme.label;
-                                font-size: 12.5px;
+                                font-size: 12.5px * UdmState.text-scale;
                                 font-weight: 700;
                             }
                             Text {
                                 text: root.eta-text == "" || root.eta-text == "\u{2014}" ? "" : I18n.tr("Remaining") + " " + root.eta-text;
                                 color: Theme.label;
-                                font-size: 12.5px;
+                                font-size: 12.5px * UdmState.text-scale;
                                 font-weight: 500;
                                 horizontal-alignment: right;
                             }
@@ -422,20 +426,20 @@ export component DetailWindow inherits Window {
                         if root.waiting: Text {
                             text: root.status-text;
                             color: UdmState.warn;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             font-weight: 600;
                             wrap: word-wrap;
                         }
                         if root.notice-text != "": Text {
                             text: root.notice-text;
                             color: UdmState.err;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                         if root.error-text != "": Text {
                             text: root.error-text;
                             color: UdmState.err;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             font-weight: 600;
                             wrap: word-wrap;
                         }

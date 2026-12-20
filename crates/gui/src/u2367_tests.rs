@@ -412,9 +412,18 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     }
 
     fn error_pair(source: &str) -> (Rgb, Rgb) {
-        let marker = "err: Theme.dark ? ";
-        let start = source.find(marker).unwrap() + marker.len();
-        let rest = &source[start..];
+        // Prefer the non-HC branch (`Theme.dark ? #ffbcb4 : #b42222`) so the
+        // oracle still measures the measured reds; HC follows Theme.danger.
+        let err_at = source
+            .find("property <color> err:")
+            .unwrap_or_else(|| panic!("missing UdmState.err"));
+        let err_expr = &source[err_at..source[err_at..].find(';').unwrap() + err_at];
+        let marker = "Theme.dark ? ";
+        let start = err_expr
+            .find(marker)
+            .unwrap_or_else(|| panic!("missing UdmState.err dark/light branch: {err_expr}"))
+            + marker.len();
+        let rest = &err_expr[start..];
         let (dark_part, light_part) = rest.split_once(':').unwrap();
         let dark = first_colour(dark_part);
         let light = first_colour(light_part);

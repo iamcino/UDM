@@ -91,7 +91,7 @@ component NameTextField inherits Rectangle {
         height: 100%;
         text: root.placeholder;
         color: Theme.label2;
-        font-size: 16px;
+        font-size: 16px * UdmState.text-scale;
         font-weight: 600;
         vertical-alignment: center;
         overflow: elide;
@@ -102,7 +102,7 @@ component NameTextField inherits Rectangle {
         height: 100%;
         text <=> root.text;
         color: Theme.label;
-        font-size: 16px;
+        font-size: 16px * UdmState.text-scale;
         font-weight: 600;
         vertical-alignment: center;
         single-line: true;
@@ -118,7 +118,7 @@ export component IntegrationWindow inherits Window {
     no-frame: true;
     background: Theme.window-bg;
     default-font-family: Theme.font;
-    default-font-size: 13px;
+    default-font-size: 13px * UdmState.text-scale;
     preferred-width: 560px;
     preferred-height: 540px;
     min-width: 560px;
@@ -280,13 +280,13 @@ export component IntegrationWindow inherits Window {
                         if root.expired: Text {
                             text: I18n.tr("This integration has expired. Closing this window does not save or discard it.");
                             color: UdmState.warn;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                         if root.context-lost: Text {
                             text: I18n.tr("Browser request context was lost when UDM restarted. You can still download here; if the site requires sign-in, choose Cancel and download it in the browser again.");
                             color: UdmState.warn;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
 
@@ -365,7 +365,7 @@ export component IntegrationWindow inherits Window {
                                             min-width: 60px;
                                             text: root.host-text != "" ? root.host-text + " \u{00b7} " + root.size-text : root.size-text;
                                             color: Theme.label2;
-                                            font-size: 12px;
+                                            font-size: 12px * UdmState.text-scale;
                                             vertical-alignment: center;
                                             overflow: elide;
                                             Tooltip { text: @markdown("\{root.url-text}"); }
@@ -400,7 +400,7 @@ export component IntegrationWindow inherits Window {
                                             Text {
                                                 text: root.countdown-text;
                                                 color: root.expired || root.countdown-low ? UdmState.warn : Theme.label2;
-                                                font-size: 12px;
+                                                font-size: 12px * UdmState.text-scale;
                                                 font-weight: root.expired || root.countdown-low ? 600 : 400;
                                                 font-family: UdmState.numeric-family;
                                                 vertical-alignment: center;
@@ -425,7 +425,7 @@ export component IntegrationWindow inherits Window {
                                         Text {
                                             text: root.sanitized-text;
                                             color: Theme.label2;
-                                            font-size: 11px;
+                                            font-size: 11px * UdmState.text-scale;
                                             overflow: elide;
                                         }
                                     }
@@ -478,7 +478,7 @@ export component IntegrationWindow inherits Window {
                             if root.preview-text != "": Text {
                                 text: root.preview-text;
                                 color: UdmState.text-faint;
-                                font-size: 11px;
+                                font-size: 11px * UdmState.text-scale;
                                 overflow: elide;
                             }
                         }
@@ -510,12 +510,12 @@ export component IntegrationWindow inherits Window {
                             if root.category-inferred: Text {
                                 text: I18n.tr("Suggested from the file type");
                                 color: UdmState.text-faint;
-                                font-size: 11px;
+                                font-size: 11px * UdmState.text-scale;
                             }
                             if root.empty-category-folder: Text {
                                 text: I18n.tr("Using default download folder");
                                 color: UdmState.text-faint;
-                                font-size: 11px;
+                                font-size: 11px * UdmState.text-scale;
                                 wrap: word-wrap;
                             }
                         }
@@ -532,7 +532,7 @@ export component IntegrationWindow inherits Window {
                                     horizontal-stretch: 1;
                                     text: I18n.tr("Remember folder for this category");
                                     color: Theme.label;
-                                    font-size: 12.5px;
+                                    font-size: 12.5px * UdmState.text-scale;
                                     vertical-alignment: center;
                                     wrap: word-wrap;
                                 }
@@ -550,13 +550,13 @@ export component IntegrationWindow inherits Window {
                         if root.error-text != "": Text {
                             text: root.error-text;
                             color: UdmState.err;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                         if root.status-text != "": Text {
                             text: root.status-text;
                             color: Theme.label2;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                         }
                     }
                 }

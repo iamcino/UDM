@@ -36,7 +36,7 @@ export component AboutView inherits Rectangle {
             Text {
                 text: "Universal Download Manager";
                 color: Theme.label;
-                font-size: 22px;
+                font-size: 22px * UdmState.text-scale;
                 font-weight: 700;
             }
             // The 18 px pills sat at the row's top while the 22 px title
@@ -56,7 +56,7 @@ export component AboutView inherits Rectangle {
             width: 100%;
             text: I18n.tr("Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands.");
             color: UdmState.text-faint;
-            font-size: 12px;
+            font-size: 12px * UdmState.text-scale;
             wrap: word-wrap;
         }
 
@@ -69,13 +69,13 @@ export component AboutView inherits Rectangle {
         Text {
             text: "© 2026 Cino";
             color: Theme.label2;
-            font-size: 12px;
+            font-size: 12px * UdmState.text-scale;
         }
         Text {
             width: 100%;
             text: I18n.tr("Licensed under the PolyForm Noncommercial License 1.0.0.");
             color: UdmState.text-faint;
-            font-size: 11px;
+            font-size: 11px * UdmState.text-scale;
             wrap: word-wrap;
         }
         HorizontalLayout {

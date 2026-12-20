@@ -63,7 +63,7 @@ component BarButton inherits Rectangle {
         Text {
             text: root.label;
             color: Theme.label;
-            font-size: 12px;
+            font-size: 12px * UdmState.text-scale;
             horizontal-alignment: center;
             overflow: elide;
         }
@@ -183,14 +183,14 @@ export component PopupWindow inherits Window {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: 1px;
-                        Text { text: "UDM"; color: Theme.label; font-size: 14px; font-weight: 700; }
+                        Text { text: "UDM"; color: Theme.label; font-size: 14px * UdmState.text-scale; font-weight: 700; }
                         HorizontalLayout {
                             spacing: 0px;
-                            Text { text: root.total-text; color: Theme.label2; font-size: 12px; horizontal-stretch: 0; }
+                            Text { text: root.total-text; color: Theme.label2; font-size: 12px * UdmState.text-scale; horizontal-stretch: 0; }
                             if root.total-speed != "": Text {
                                 text: root.total-speed;
                                 color: UdmState.speed;
-                                font-size: 12px;
+                                font-size: 12px * UdmState.text-scale;
                                 font-weight: 700;
                                 font-family: UdmState.numeric-family;
                                 horizontal-stretch: 0;
@@ -269,7 +269,7 @@ export component PopupWindow inherits Window {
                                                 Text {
                                                     text: row.name;
                                                     color: Theme.label;
-                                                    font-size: 12.5px;
+                                                    font-size: 12.5px * UdmState.text-scale;
                                                     font-weight: 600;
                                                     overflow: elide;
                                                     min-width: 0px;
@@ -283,7 +283,7 @@ export component PopupWindow inherits Window {
                                                         : row.state == "paused" ? UdmState.warn
                                                         : row.state == "failed" ? UdmState.err
                                                         : Theme.label;
-                                                    font-size: 12px;
+                                                    font-size: 12px * UdmState.text-scale;
                                                     font-weight: 700;
                                                     font-family: UdmState.numeric-family;
                                                     horizontal-stretch: 0;
@@ -308,7 +308,7 @@ export component PopupWindow inherits Window {
                                                 if row.state == "downloading" && row.speed-text != "": Text {
                                                     text: row.speed-text;
                                                     color: UdmState.speed;
-                                                    font-size: 12px;
+                                                    font-size: 12px * UdmState.text-scale;
                                                     font-weight: 700;
                                                     font-family: UdmState.numeric-family;
                                                     horizontal-stretch: 0;
@@ -321,7 +321,7 @@ export component PopupWindow inherits Window {
                                                         : row.state == "paused" ? UdmState.warn
                                                         : row.state == "downloading" ? Theme.label
                                                         : Theme.label2;
-                                                    font-size: 12px;
+                                                    font-size: 12px * UdmState.text-scale;
                                                     font-weight: row.state == "downloading" ? 500 : 400;
                                                     font-family: UdmState.numeric-family;
                                                     overflow: elide;
@@ -360,7 +360,7 @@ export component PopupWindow inherits Window {
                                         width: 100%;
                                         text: root.empty-text;
                                         color: Theme.label2;
-                                        font-size: 12.5px;
+                                        font-size: 12.5px * UdmState.text-scale;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
                                     }
@@ -377,7 +377,7 @@ export component PopupWindow inherits Window {
                         width: 100%;
                         text: root.more-text;
                         color: Theme.label2;
-                        font-size: 12px;
+                        font-size: 12px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                 }

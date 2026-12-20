@@ -12,65 +12,93 @@ export global UdmState {
     // Settings.theme_name).
     in-out property <int> theme-family: 0;
     in-out property <bool> frosted: false;
+    // Windows Text size (Theme.text-scale). Hardcoded px fonts multiply by
+    // this; one-line controls add Theme.line-grow so glyphs are not clipped.
+    out property <float> text-scale: clamp(Theme.text-scale, 1.0, 2.25);
     out property <[color]> accents: [#0969da, #16743e, #ae4c00, #b83268, #7141bb];
     // Equal-stop gradient renders the same pixels as the solid fill but is a
     // different brush, so flipping it dirties the whole surface (full software
     // repaint) with no visible color change; never use brighter()/darker()
     // for the pulse.
     out property <brush> repaint-pulse-bg: @linear-gradient(180deg, Theme.window-bg 0%, Theme.window-bg 100%);
-    out property <color> accent-hi: Theme.dark ? Theme.accent.mix(#ffffff, 0.45) : Theme.accent;
+    out property <color> accent-hi: Theme.high-contrast ? Theme.accent-text
+        : Theme.dark ? Theme.accent.mix(#ffffff, 0.45) : Theme.accent;
     // Download speed is the number people watch, so it gets its own lime
     // green (owner's pick, 2026-12-16), the same for every saved accent.
     // Dark: lime-400, 9.2:1 on cards. Light: lime-700, since bright lime
     // on white is under 2:1; 5.0:1 on white, semibold.
-    out property <color> speed: Theme.dark ? #a3e635 : #4d7c0f;
-    out property <color> accent-soft: Theme.accent.with-alpha(Theme.dark ? 0.18 : 0.12);
-    out property <color> text-faint: Theme.dark ? #8593aa : Theme.label2;
-    out property <color> ok: Theme.dark ? Theme.success : #16743e;
-    out property <color> warn: Theme.dark ? Theme.warning : #8d5000;
+    out property <color> speed: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #a3e635 : #4d7c0f;
+    out property <color> accent-soft: Theme.high-contrast ? transparent
+        : Theme.accent.with-alpha(Theme.dark ? 0.18 : 0.12);
+    out property <color> text-faint: Theme.high-contrast ? Theme.label2
+        : Theme.dark ? #8593aa : Theme.label2;
+    out property <color> ok: Theme.high-contrast ? Theme.success
+        : Theme.dark ? Theme.success : #16743e;
+    out property <color> warn: Theme.high-contrast ? Theme.warning
+        : Theme.dark ? Theme.warning : #8d5000;
     // UX-CONTRAST-01: the kit danger red is only 3.93:1 on the dark group
     // surface and 3.49:1 on its own translucent confirm bar. UDM error text
     // uses theme-specific reds measured across every shipped accent surface.
-    out property <color> err: Theme.dark ? #ffbcb4 : #b42222;
+    // Under Windows contrast themes, Theme.dark can stay on while the
+    // palette is Desert cream: follow Theme.danger (window-text) so Cancel
+    // and Filter ink stay readable.
+    out property <color> err: Theme.high-contrast ? Theme.danger
+        : Theme.dark ? #ffbcb4 : #b42222;
     out property <length> gap: 12px;
     out property <length> pad: 16px;
     out property <color> row-selected: accent-soft;
-    out property <color> input-bg: Theme.dark ? #0d121b : Theme.group-alt;
+    // Filter / editable fills: under HC never keep the dark-mode #0d121b
+    // well (Desert cream + dark ink was unreadable, Shen r4).
+    out property <color> input-bg: Theme.high-contrast ? Theme.window-bg
+        : Theme.dark ? #0d121b : Theme.group-alt;
     // UI 2027 derived presentation tokens. No additional saved appearance input.
-    out property <color> border-strong: Theme.dark ? #ffffff29 : #00000029;
+    out property <color> border-strong: Theme.high-contrast ? Theme.separator
+        : Theme.dark ? #ffffff29 : #00000029;
     // Outline of an editable field: 3:1 against both the field and its card.
-    out property <color> field-border: Theme.dark ? #7a7a82 : #86868d;
+    out property <color> field-border: Theme.high-contrast ? Theme.separator
+        : Theme.dark ? #7a7a82 : #86868d;
     out property <color> glow-edge: accent-hi.with-alpha(0.28);
     out property <color> glow-wash: Theme.accent.with-alpha(0.10);
     // The rest of the accent set. Every value derives from Theme.accent, so
     // picking another accent moves all of them in one step; no surface may
     // carry its own accent literal.
     // accent-fg: text and glyphs on a solid accent fill, by its lightness.
-    out property <color> accent-fg: Theme.accent.to-oklch().lightness > 0.68 ? #111114 : #ffffff;
+    out property <color> accent-fg: Theme.high-contrast ? Theme.on-accent
+        : Theme.accent.to-oklch().lightness > 0.68 ? #111114 : #ffffff;
     // Hover moves away from accent-fg. Lightening instead drops white text on
     // blue to 4.22:1 and on orange to 4.40:1.
-    out property <color> accent-hover: Theme.accent.mix(accent-fg == #ffffff ? #000000 : #ffffff, 0.88);
+    out property <color> accent-hover: Theme.high-contrast ? Theme.accent-fill
+        : Theme.accent.mix(accent-fg == #ffffff ? #000000 : #ffffff, 0.88);
     out property <color> accent-border: accent-hi.with-alpha(0.45);
     // Focus rings and the active-nav mark: the raw accent is 2.1 to 2.7:1 on
     // dark surfaces, accent-hi is 4.9:1 or better on every one of them.
-    out property <color> accent-ring: accent-hi;
+    out property <color> accent-ring: Theme.high-contrast ? Theme.focus-ring : accent-hi;
     // Groove behind accent fills. Dark enough that all five accents clear
     // 3:1 against it (purple, the darkest, is the one that sets it).
-    out property <color> progress-track: Theme.dark ? #050506 : Theme.control-off;
+    out property <color> progress-track: Theme.high-contrast ? Theme.control-off
+        : Theme.dark ? #050506 : Theme.control-off;
     out property <color> flow-end: Theme.accent;
-    out property <color> success-end: Theme.dark ? #71edbb : ok.mix(#22d3ee, 0.35);
+    out property <color> success-end: Theme.high-contrast ? Theme.success
+        : Theme.dark ? #71edbb : ok.mix(#22d3ee, 0.35);
     out property <color> activity: accent-hi;
     out property <color> nav-hover-wash: Theme.accent.with-alpha(Theme.dark ? 0.061 : 0.068);
     out property <color> nav-selected-hover: Theme.accent.with-alpha(Theme.dark ? 0.23 : 0.18);
     out property <string> numeric-family: "Consolas";
     // Semantic hues for icon squircles, file tiles and status pills. Fixed
     // per theme; they never follow the accent.
-    out property <color> hue-green: Theme.dark ? #4ade80 : #0f6b31;
-    out property <color> hue-amber: Theme.dark ? #fbbf24 : #92400e;
-    out property <color> hue-red: Theme.dark ? #fca5a5 : #b91c1c;
-    out property <color> hue-blue: Theme.dark ? #7cb8ff : #1d4ed8;
-    out property <color> hue-purple: Theme.dark ? #d0a2ff : #7e22ce;
-    out property <color> hue-cyan: Theme.dark ? #22d3ee : #0e7490;
+    out property <color> hue-green: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #4ade80 : #0f6b31;
+    out property <color> hue-amber: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #fbbf24 : #92400e;
+    out property <color> hue-red: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #fca5a5 : #b91c1c;
+    out property <color> hue-blue: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #7cb8ff : #1d4ed8;
+    out property <color> hue-purple: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #d0a2ff : #7e22ce;
+    out property <color> hue-cyan: Theme.high-contrast ? Theme.label
+        : Theme.dark ? #22d3ee : #0e7490;
     // Inner inset of every table cell, header and rows alike.
     out property <length> cell-inset: 8px;
     out property <length> radius-card: Theme.r-group;
@@ -78,9 +106,9 @@ export global UdmState {
     out property <length> radius-badge: 6px;
     out property <length> radius-row: 8px;
     out property <length> radius-pill: 15px;
-    out property <length> control-height: 32px;
-    out property <length> compact-height: 28px;
+    out property <length> control-height: 32px + Theme.line-grow;
+    out property <length> compact-height: 28px + Theme.line-grow;
     out property <length> detail-key-width: 68px;
-    out property <length> row-height: 64px;
-    out property <length> row-height-compact: 56px;
+    out property <length> row-height: 64px + 2 * Theme.line-grow;
+    out property <length> row-height-compact: 56px + 2 * Theme.line-grow;
 }
