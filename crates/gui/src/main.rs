@@ -72,6 +72,8 @@ mod log_rotate;
 mod mainwin_redesign_tests;
 mod notify;
 mod os_drop;
+#[cfg(test)]
+mod os_settings_tests;
 mod parity;
 #[cfg(test)]
 mod popup_canvas_tests;
@@ -273,6 +275,9 @@ fn main() {
     let notice = usagi::paths::take_heal_notice()
         .map(|heal| heal_notice_text(&heal, engine.settings().language == "vi"));
     let gui = state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
+    // Windows contrast theme and text size, read now and followed while
+    // UDM runs. The timer lives until the event loop ends.
+    let _os_settings = kit_frame::follow_os_settings(&ui);
 
     // The Run entry was just re-synced from current_exe(), which can
     // still report the pre-rename name. Repoint it at the caps path.
