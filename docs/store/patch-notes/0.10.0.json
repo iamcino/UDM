@@ -1,0 +1,21 @@
+{
+  "amo_pending_version": null,
+  "amo_supersede_pending": false,
+  "extension": {
+    "changed": true,
+    "previous_version": "0.9.0",
+    "version": "0.10.0"
+  },
+  "patch_notes": {
+    "en": "New graphite-tile icon. Accent colours now match the app in light and dark mode, the popup, options and Sent pages follow Windows contrast themes, and text follows your browser text size setting.",
+    "scope": "extension",
+    "surface": "store-listing",
+    "version": "0.10.0",
+    "vi": "Icon mới trên ô graphite. Màu nhấn khớp với ứng dụng ở chế độ sáng và tối, trang popup, tùy chọn và Đã gửi theo chủ đề tương phản của Windows, chữ theo cỡ chữ của trình duyệt."
+  },
+  "stores": [
+    "chrome",
+    "edge",
+    "amo"
+  ]
+}

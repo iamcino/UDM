@@ -2,6 +2,17 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.11.0
+
+### Changed
+
+- The interface moves to cino-ui 0.11.2.
+- UDM follows the Windows contrast themes and text size, in the app and in the browser extension.
+- The UDM logo sits on a tile that follows the theme: graphite in dark mode, light in light mode, glass in Liquid Glass. The rabbit keeps its colours.
+- The tray icon follows the taskbar colour, its edge lights up in your accent colour while downloads run, and a new version shows as a blue Windows 11 style dot.
+- New app icon: the rabbit on a graphite tile, for the app, setup, notifications and the browser extension.
+- The browser extension accent colours match the app in light and dark mode.
+
 ## 0.10.0
 
 ### Changed
