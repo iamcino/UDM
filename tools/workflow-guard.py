@@ -39,6 +39,8 @@ def check(text: str, name: str) -> list[str]:
             ("outputs.rust", "Rust battery must gate on rust paths"),
             ("outputs.extension", "extension tests must gate on extension paths"),
             ("outputs.tooling", "tooling tests must gate on tooling paths"),
+            ("outputs.update", "update journey must gate on update paths"),
+            ("Automated update journey", "update-journey job must stay named"),
         ):
             if needle not in text:
                 errs.append(f"ci.yml: missing {needle} ({why})")

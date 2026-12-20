@@ -196,9 +196,21 @@ commits and tags.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the reduced
   per-push set: Linux tests, a path-filtered Slint source check, a Windows MSVC
   compile check, and on main pushes the author guard
-  (`tools/assert_main_authors.py` over the pushed range). Windows packaging and
-  the full measurement battery live in `.github/workflows/battery-nightly.yml`
-  for nightly and manual land-gate runs.
+  (`tools/assert_main_authors.py` over the pushed range). On version-bump,
+  packaging, updater, or journey-tooling diffs it also runs the automated
+  update journey (`update-journey`: previous published release -> candidate).
+  Windows packaging and the full measurement battery live in
+  `.github/workflows/battery-nightly.yml` for nightly and manual land-gate
+  runs (the nightly packaging leg also runs the same update journey).
+
+Upgrade evidence for an ordinary release is the automated update journey
+(previous published release -> candidate setup): settings and queue/task
+sentinel preservation, native host manifest validity, a bounded launch, and
+a negative verifier case (`tools/test-update-journey.py`, CI job
+`Automated update journey (previous release -> candidate)`). A manual
+upgrade journey is required only when the diff touches the installer
+(`packaging/windows/installer.nsi`, `packaging/windows/build.py`) or the
+updater module (`crates/core/src/updater.rs`).
 
 A version bump updates these ten files together, and is a separate commit from
 the release job: `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `CHANGELOG.vi.md`,

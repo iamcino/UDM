@@ -1,6 +1,6 @@
 # UDM 0.7.0 release infrastructure
 
-Tag-driven, no manual uploads. Three lanes, all under `tools/`, all stdlib-only Python:
+Tag-driven, no manual uploads. Four lanes, all under `tools/`, all stdlib-only Python:
 
 ## Lanes
 
@@ -9,8 +9,19 @@ Tag-driven, no manual uploads. Three lanes, all under `tools/`, all stdlib-only 
 | GitLab mirror | `tools/release-gitlab-mirror.py` (mirror), `tools/release-mirror-verify.py` (hash proof), `tools/test-release-mirror.py` (offline contract tests) | `.gitlab-ci.yml` `mirror-release` then `mirror-verify`, automatic on release and scratch tag pipelines |
 | Store submit | `tools/store-submit-plan.py` (decision probe), `tools/store-submit.py` (unified submitter), `tools/test-store-submit.py` (offline contract tests) | `.github/workflows/store-submit.yml`, workflow dispatch only; dry run unless the dispatch explicitly sets `submit=true` |
 | Changelog notes | `tools/changelog-tool.py` (+ `tools/test-changelog-tool.py`) | release flow when no `-NotesFile` is given, or by hand; notes are generated from the `CHANGELOG.md` / `CHANGELOG.vi.md` section, never hand-written per release |
+| Update journey | `tools/test-update-journey.py` (offline contract + real Windows upgrade leg) | CI job `Automated update journey (previous release -> candidate)` on version/packaging/updater diffs; also `battery-nightly.yml` `windows-packaging` after the `/D` leg |
 
 No lane touches product crates. No PowerShell script touches changelog text.
+
+## Update journey
+
+The automated update journey is the upgrade evidence for an ordinary
+release: previous published GitHub release -> candidate setup, with
+settings/queue sentinel preservation, native host manifest checks, a
+bounded launch, and a negative verifier case. A manual upgrade journey is
+required only when the diff touches the installer
+(`packaging/windows/installer.nsi`, `packaging/windows/build.py`) or the
+updater module (`crates/core/src/updater.rs`).
 
 ## Mirror automation
 

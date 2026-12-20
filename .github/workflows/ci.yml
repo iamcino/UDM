@@ -76,6 +76,8 @@ jobs:
         run: python3 tools/test-installer-update-existing.py
       - name: Installer /D folder tests
         run: python3 tools/test-installer-cmdline-dir.py
+      - name: Update journey contract tests
+        run: python3 tools/test-update-journey.py
       - name: Pre-push preflight tests
         run: python3 tools/test-pre-push.py
 
@@ -199,6 +201,7 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
       extension: ${{ steps.filter.outputs.extension }}
       tooling: ${{ steps.filter.outputs.tooling }}
+      update: ${{ steps.filter.outputs.update }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -221,6 +224,7 @@ jobs:
             printf 'rust=true\n' >> "$GITHUB_OUTPUT"
             printf 'extension=true\n' >> "$GITHUB_OUTPUT"
             printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
+            printf 'update=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -234,6 +238,7 @@ jobs:
             printf 'rust=true\n' >> "$GITHUB_OUTPUT"
             printf 'extension=true\n' >> "$GITHUB_OUTPUT"
             printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
+            printf 'update=true\n' >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
@@ -243,6 +248,7 @@ jobs:
             printf 'rust=true\n' >> "$GITHUB_OUTPUT"
             printf 'extension=true\n' >> "$GITHUB_OUTPUT"
             printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
+            printf 'update=true\n' >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "diff range: push before..after $BEFORE..$AFTER"
@@ -364,4 +370,41 @@ jobs:
         if: ${{ needs.changes.outputs.gui == 'true' }}
         shell: pwsh
         run: cargo test -p udm-gui --locked --no-default-features
+
+  # ------------------------------------------- automated update journey
+  # Previous published release -> candidate setup: settings/queue sentinel,
+  # native host manifest, launch, and a negative verifier case. Runs on
+  # version-bump/packaging/updater diffs and workflow_dispatch (path filter
+  # outputs.update), not on every ordinary PR. Merge evidence for this PR
+  # itself: the diff touches ci.yml + tools/** so update=true.
+  update-journey:
+    name: Automated update journey (previous release -> candidate)
+    needs: changes
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && (needs.changes.outputs.update == 'true' || github.event_name == 'workflow_dispatch') }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Restore pinned NSIS zip
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/udm-nsis-cache
+          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.py') }}
+      - name: Ensure NSIS (for the per-user installer)
+        id: nsis
+        shell: pwsh
+        run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+      - name: Build candidate setup
+        shell: pwsh
+        run: python ./packaging/windows/build.py -NoSlintCompile
+      - name: Update journey (previous release -> candidate)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
+          python ./tools/test-update-journey.py -CandidateSetup $setup.FullName
 

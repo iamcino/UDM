@@ -134,6 +134,14 @@ jobs:
           $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
           if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
           python ./tools/test-installer-cmdline-dir.py -Setup $setup.FullName
+      - name: Update journey (previous release -> candidate)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
+          python ./tools/test-update-journey.py -CandidateSetup $setup.FullName
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 7

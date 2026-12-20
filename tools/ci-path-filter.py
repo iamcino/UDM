@@ -6,7 +6,7 @@ Usage:
   ci-path-filter.py --self-test
 
 PATHS_FILE is a NUL-separated git diff --name-only -z output. The output file
-receives two GitHub Actions outputs:
+receives GitHub Actions outputs:
 
 - non_docs: true when at least one changed path is outside docs/**, *.md,
   and root-level README*; false for a docs-only diff
@@ -20,6 +20,13 @@ receives two GitHub Actions outputs:
 - extension: true for extension/** or the CI workflow itself
 - tooling: true for tools/**, .github/workflows/**, changelog/version files,
   or docs/store/** (cheap Python contract legs)
+- update: true when the diff touches version/packaging/updater surfaces or
+  the journey tooling itself. The automated update journey is the
+  per-release-candidate evidence, so it runs on version-bump/packaging/
+  updater diffs and on workflow_dispatch, not on every ordinary PR.
+  Paths: Cargo.toml, version.json, packaging/**, tools/test-update-journey.py,
+  tools/ci-path-filter.py, .github/workflows/ci.yml,
+  .github/workflows/battery-nightly.yml, crates/core/src/updater.rs.
 
 Exit 0 after writing outputs, 2 on usage or input/output errors.
 """
@@ -79,6 +86,22 @@ def is_tooling_path(path):
     )
 
 
+# Updater module path (exactly): crates/core/src/updater.rs
+UPDATE_PATHS = (
+    "Cargo.toml",
+    "version.json",
+    "tools/test-update-journey.py",
+    "tools/ci-path-filter.py",
+    ".github/workflows/ci.yml",
+    ".github/workflows/battery-nightly.yml",
+    "crates/core/src/updater.rs",
+)
+
+
+def is_update_path(path):
+    return path in UPDATE_PATHS or path.startswith("packaging/")
+
+
 def classify(paths):
     clean = [p for p in paths if p]
     non_docs = any(not is_docs_path(p) for p in clean)
@@ -86,7 +109,8 @@ def classify(paths):
     rust = any(is_rust_path(p) for p in clean)
     extension = any(is_extension_path(p) for p in clean)
     tooling = any(is_tooling_path(p) for p in clean)
-    return non_docs, gui, rust, extension, tooling
+    update = any(is_update_path(p) for p in clean)
+    return non_docs, gui, rust, extension, tooling, update
 
 
 def read_nul_paths(path):
@@ -95,45 +119,52 @@ def read_nul_paths(path):
 
 
 def write_outputs(paths, output_path):
-    non_docs, gui, rust, extension, tooling = classify(paths)
+    non_docs, gui, rust, extension, tooling, update = classify(paths)
     docs_count = sum(1 for p in paths if is_docs_path(p))
     print(
         "ci-path-filter: {} changed path(s), {} docs path(s); "
-        "non_docs={} gui={} rust={} extension={} tooling={}".format(
+        "non_docs={} gui={} rust={} extension={} tooling={} update={}".format(
             len(paths), docs_count, str(non_docs).lower(), str(gui).lower(),
             str(rust).lower(), str(extension).lower(), str(tooling).lower(),
+            str(update).lower(),
         )
     )
     with open(output_path, "a", encoding="utf-8") as out:
         for name, value in (
             ("non_docs", non_docs), ("gui", gui), ("rust", rust),
-            ("extension", extension), ("tooling", tooling),
+            ("extension", extension), ("tooling", tooling), ("update", update),
         ):
             out.write("{}={}\n".format(name, str(value).lower()))
 
 
 def self_test():
+    # classify() returns (non_docs, gui, rust, extension, tooling, update)
     cases = [
-        ("docs markdown", ["docs/BUILD.md"], (False, False, False, False, False)),
-        ("docs non-markdown", ["docs/assets/logo.png"], (False, False, False, False, False)),
-        ("root readme", ["README.en.md"], (False, False, False, False, False)),
-        ("root markdown", ["CHANGELOG.md"], (False, False, False, False, True)),
-        ("nested markdown", ["crates/core/README-test.md"], (False, False, False, False, False)),
-        ("code", ["crates/core/src/lib.rs"], (True, False, True, False, False)),
-        ("gui rust", ["crates/gui/src/main.rs"], (True, True, True, False, False)),
-        ("gui slint", ["crates/gui/ui/app.slint"], (True, True, True, False, False)),
-        ("non-gui slint", ["crates/core/tests/probe.slint"], (True, True, True, False, False)),
-        ("gui manifest", ["crates/gui/Cargo.toml"], (True, True, True, False, False)),
-        ("workspace manifest", ["Cargo.toml"], (True, True, True, False, True)),
-        ("workspace lockfile", ["Cargo.lock"], (True, True, True, False, False)),
-        ("nested non-root readme", ["crates/core/README.txt"], (True, False, True, False, False)),
-        ("mixed docs and code", ["docs/BUILD.md", "crates/core/src/lib.rs"], (True, False, True, False, False)),
-        ("empty diff", [], (False, False, False, False, False)),
-        ("extension only skips rust", ["extension/popup.js"], (True, False, False, True, False)),
-        ("tools only skips rust", ["tools/pre-push.py"], (True, False, False, False, True)),
-        ("ci workflow runs all", [".github/workflows/ci.yml"], (True, True, True, True, True)),
-        ("store notes tooling only", ["docs/store/patch-notes/0.9.0.json"], (False, False, False, False, True)),
-        ("unknown surface fails open", ["assets/new.bin"], (True, False, True, False, False)),
+        ("docs markdown", ["docs/BUILD.md"], (False, False, False, False, False, False)),
+        ("docs non-markdown", ["docs/assets/logo.png"], (False, False, False, False, False, False)),
+        ("root readme", ["README.en.md"], (False, False, False, False, False, False)),
+        ("root markdown", ["CHANGELOG.md"], (False, False, False, False, True, False)),
+        ("nested markdown", ["crates/core/README-test.md"], (False, False, False, False, False, False)),
+        ("code", ["crates/core/src/lib.rs"], (True, False, True, False, False, False)),
+        ("gui rust", ["crates/gui/src/main.rs"], (True, True, True, False, False, False)),
+        ("gui slint", ["crates/gui/ui/app.slint"], (True, True, True, False, False, False)),
+        ("non-gui slint", ["crates/core/tests/probe.slint"], (True, True, True, False, False, False)),
+        ("gui manifest", ["crates/gui/Cargo.toml"], (True, True, True, False, False, False)),
+        ("workspace manifest", ["Cargo.toml"], (True, True, True, False, True, True)),
+        ("workspace lockfile", ["Cargo.lock"], (True, True, True, False, False, False)),
+        ("nested non-root readme", ["crates/core/README.txt"], (True, False, True, False, False, False)),
+        ("mixed docs and code", ["docs/BUILD.md", "crates/core/src/lib.rs"], (True, False, True, False, False, False)),
+        ("empty diff", [], (False, False, False, False, False, False)),
+        ("extension only skips rust", ["extension/popup.js"], (True, False, False, True, False, False)),
+        ("tools only skips rust", ["tools/pre-push.py"], (True, False, False, False, True, False)),
+        ("ci workflow runs all", [".github/workflows/ci.yml"], (True, True, True, True, True, True)),
+        ("store notes tooling only", ["docs/store/patch-notes/0.9.0.json"], (False, False, False, False, True, False)),
+        ("unknown surface fails open", ["assets/new.bin"], (True, False, True, False, False, False)),
+        ("updater module", ["crates/core/src/updater.rs"], (True, False, True, False, False, True)),
+        ("packaging", ["packaging/windows/installer.nsi"], (True, False, True, False, False, True)),
+        ("version.json", ["version.json"], (True, False, True, False, False, True)),
+        ("update journey tool", ["tools/test-update-journey.py"], (True, False, False, False, True, True)),
+        ("battery nightly workflow", [".github/workflows/battery-nightly.yml"], (True, False, False, False, True, True)),
     ]
     failures = []
     for name, paths, want in cases:
