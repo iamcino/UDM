@@ -1,11 +1,14 @@
-"""Derive Windows/browser logo containers from the approved Usagi master."""
+"""Derive Windows/browser logo containers from the Usagi master on the
+graphite tile (crates/gui/assets/logo/udm-graphite-1024.png, written by
+tools/make_tray_bin.py): icon.ico, icon.png / icon-256.png (window icon,
+toast, README) and the extension icons. The tray uses tray.bin instead."""
 from pathlib import Path
 from PIL import Image
 import struct,io
 
 root=Path(__file__).resolve().parent.parent
 assets=root/'crates/gui/assets'
-master=Image.open(assets/'icon-source.png').convert('RGBA')
+master=Image.open(assets/'logo/udm-graphite-1024.png').convert('RGBA')
 def clean(im):
     original=im.copy()
     pixels=im.load()
@@ -42,6 +45,6 @@ def ico(path,sizes):
         frames.append(data);offset+=len(data)
     path.write_bytes(struct.pack('<HHH',0,1,len(sizes))+b''.join(entries)+b''.join(frames))
 ico(assets/'icon.ico',[16,20,24,32,40,48,64,128,256])
-ico(assets/'tray/tray.ico',[16,20,24,32,40,48,64])
-for n in [48,128]:size(n).save(root/f'extension/icons/icon{n}.png')
-print('Regenerated app/tray ICO and extension 48/128 from approved icon-source.png')
+for n in [16,32,48,64,128]:size(n).save(root/f'extension/icons/icon{n}.png')
+for name in ['icon.png','icon-256.png']:size(256).save(assets/name)
+print('Regenerated app ICO, icon.png, icon-256.png and extension 16-128 from logo/udm-graphite-1024.png')
