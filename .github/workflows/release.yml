@@ -42,7 +42,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: windows-latest
     environment: release
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       TAG: ${{ github.ref_name }}
       DRY_RUN: "false"

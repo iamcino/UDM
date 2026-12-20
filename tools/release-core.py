@@ -16,6 +16,23 @@ import sys
 import zipfile
 
 
+# Long-running throughput tests the release test pass leaves to
+# battery-nightly.yml. Must match the --skip list of the Linux test leg in
+# .github/workflows/ci.yml (tools/test-release-github-build.py checks it).
+RELEASE_TEST_SKIPS = (
+    "unlimited_file_override_obeys_app_cap",
+    "windowed_workloads_survive_full_attempt_exposure",
+    "live_cap_edits_integrate_piecewise_rate",
+    "queue_membership_and_pause_wake_budget_sleepers",
+    "cancel_while_asleep_and_after_grant",
+    "stalled_origin_fails_while_throttled_tasks_complete",
+    "resume_and_retry_keep_hashes_under_cap",
+    "zero_ready_workers_do_not_spin",
+    "tiny_real_limit_progresses",
+    "composed_caps_charge_each_scope_once",
+    "real_segmented_measurement_battery",
+)
+
 def load_module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
@@ -194,7 +211,11 @@ def invoke_udm_release_build(repo, ref, commit, version, work_name, out_dir, sig
             env["PATH"] = nsis + os.pathsep + env.get("PATH", "")
         if not skip_tests:
             step("Testing")
-            result = subprocess.run(["cargo", "test", "--workspace", "--locked", "--no-default-features"], cwd=work, env=env)
+            # The b3 measurement battery runs for ~30 minutes on a Windows
+            # runner and pushed the release job toward its timeout. CI skips
+            # the same tests and battery-nightly.yml runs them every night.
+            skips = [arg for name in RELEASE_TEST_SKIPS for arg in ("--skip", name)]
+            result = subprocess.run(["cargo", "test", "--workspace", "--locked", "--no-default-features", "--", *skips], cwd=work, env=env)
             if result.returncode != 0:
                 raise RuntimeError(f"cargo failed with exit code {result.returncode}")
         step("Building and packaging (packaging\\windows\\build.py)")
