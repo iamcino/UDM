@@ -1,28 +1,38 @@
-# UDM logo (Usagi theme)
+# UDM logo
 
-Original vector artwork for UDM (Universal Download Manager): a round, soft
-cream rabbit seen from behind, mid-hop with little arms up and one ear
-flopping, and the white cloud-like tail as the accent. All outlines are smooth
-curves. Layout follows the Yeager/cino-ui `AccentLogo` style
-(rounded tile, single mark, 45deg ombre from 18.75% to 81.25%).
+The colour Usagi rabbit (cream body, pink ears, cloud tail, navy outline)
+keeps its colours everywhere. Only the tile behind it follows the theme:
+in the app it is drawn live by Cino-UI's `AccentLogo` (graphite in Cinder
+dark, light in Cinder light, the glass icon tile in Liquid Glass, the system
+window colour in a Windows contrast theme); in the tray `cino_ui::tray`
+swaps the graphite tile for a light one on a light taskbar and lights its rim
+in the accent while downloads run.
 
 | File | Use |
 |---|---|
-| `udm-logo.svg` | Main app icon, dark-brown tile (source of `../icon*.png`, `../icon.ico` 40-256 px) |
-| `udm-logo-small.svg` | Simplified tile for 16-32 px (bigger mark, scalloped tail, no fur strokes on the tail) |
-| `udm-logo-light.svg` | Light variant: cream tile, brown outline |
-| `udm-glyph.svg` | Tile-less mark with brown outline, readable on dark and light taskbars (source of `../tray/`) |
-| `udm-glyph-mono.svg` | Single-colour mark (`currentColor`), tail masked out |
+| `../icon-source.png` | The approved icon (04/12/2026): rabbit on the lavender glass tile. Source of the rabbit below. |
+| `udm-rabbit.png` | The rabbit alone, 1024 px, transparent background, lifted from `icon-source.png`. |
+| `udm-rabbit-64.png`, `udm-rabbit-256.png` | Pre-filtered sizes for `UdmMark` (`ui/brand.slint`): 64 for marks up to 40 px, 256 above. The software renderer aliases big downscales. |
+| `udm-graphite-1024.png` | The rabbit on `AccentLogo`'s exact Cinder-dark tile (#1b1e24 to #121418, border #2e323a of width/160, radius 0.22 x width). Master of the tray art and the static icons. |
+| `../icons/tray.bin` | Tray art for `cino_ui::tray::TrayArt`: the graphite icon at 16 to 64 px with rim and logo masks. |
+| `legacy/*.svg` | The older brown-tile Usagi vector set, kept for reference; nothing is rendered from it. |
 
-Palette: cream `#FBEFC0` (ombre `#F6DF94` -> `#FFFAE8`), outline/tile brown
-`#3B2A20`, blush pink `#F4A7B6`, tail white `#FFFFFF`.
-
-Mark silhouette for `AccentLogo.commands` (viewBox 0 0 512 512, nonzero fill;
-the SVGs draw it rotated -6deg around 256,310):
+Regenerate, in this order (Pillow and numpy):
 
 ```
-M128 300C100 288 76 262 80 240C84 218 110 222 128 244C140 258 146 276 146 290ZM384 300C412 288 436 262 432 240C428 218 402 222 384 244C372 258 366 276 366 290ZM160 436C160 418 182 408 206 410C232 412 246 426 242 442C238 458 214 464 192 460C172 456 160 450 160 436ZM352 436C352 418 330 408 306 410C280 412 266 426 270 442C274 458 298 464 320 460C340 456 352 450 352 436ZM200 226C186 186 170 128 172 96C174 62 214 52 228 84C240 112 244 168 246 212ZM272 212C276 170 284 132 300 110C318 84 356 70 378 86C398 102 384 128 358 134C336 140 324 168 318 222ZM256 180C338 180 398 236 406 316C414 396 352 444 256 444C160 444 98 396 106 316C114 236 174 180 256 180Z
+python3 tools/make_tray_bin.py                    # rabbit, graphite master, tray.bin
+python3 packaging/generate-usagi-icons.py         # icon.ico, icon.png, icon-256.png, extension icons
+python3 packaging/windows/make-installer-art.py   # installer BMPs
 ```
 
-The PNG/ICO files were rendered from these SVGs at each target size (not
-downscaled), with `udm-logo-small.svg` used for 16-32 px.
+## Silhouette for a contrast theme
+
+When `Theme.high-contrast` is on, `UdmMark` hides the picture and gives
+`AccentLogo.commands` this one-colour silhouette (viewBox 0 0 512 512,
+nonzero fill). Every piece runs the same way as the body; the cloud tail runs
+the other way so it is a hole. The legacy SVGs' -6 degree turn and 0.84 scale
+are baked into the coordinates. Keep it in step with `ui/brand.slint`.
+
+```
+M148.2 297.2C123.7 289.6 101.4 270 102.8 251.3C104.2 232.6 126.3 233.6 143.3 250.4C154.5 261.1 161.1 275.6 162.4 287.3C162.4 287.3 148.2 297.2 148.2 297.2ZM362.1 274.7C362.1 274.7 346.1 268 346.1 268C344.9 256.3 348.3 240.7 357.1 227.9C370.2 208 391.6 202.4 396.9 220.4C402.2 238.4 384.4 262.2 362.1 274.7ZM186.9 408C185.3 393 202.8 382.7 223 382.3C244.9 381.6 257.8 392.1 255.9 405.8C254 419.5 234.4 426.7 215.7 425.2C198.6 423.7 188.1 419.7 186.9 408ZM347.3 391.2C348.5 402.8 339 408.9 322.6 414C304.6 419.3 284 416.4 279.3 403.4C274.5 390.3 285 377.4 306.6 373.5C326.4 369.7 345.7 376.1 347.3 391.2ZM201.8 229.1C186.6 196.9 168.2 149.8 167 122.9C165.7 94.3 198.3 82.5 212.8 108C225.2 130.3 233.5 176.7 239 213.3C239 213.3 201.8 229.1 201.8 229.1ZM260.8 211C260.4 175.6 263.8 143.2 275.2 123.4C288 100.1 318.5 85 338.3 96.5C356.4 108.1 347 131 325.8 138.3C307.9 145.3 300.3 169.7 300.1 215.4C300.1 215.4 260.8 211 260.8 211ZM244.6 185.7C313.1 178.5 368.1 220 381.8 286.2C395.5 352.3 348 397.8 267.8 406.3C187.6 414.7 131.6 380 131.2 312.5C130.9 245 176.1 192.9 244.6 185.7ZM269.4 293.8C255 283.2 244.7 286.4 238.7 303.2C221 305.9 216 315.4 223.6 331.6C213.1 346 216.2 356.2 233 362.3C235.7 380 245.2 385 261.4 377.4C275.8 387.9 286.1 384.8 292.1 368C309.8 365.2 314.8 355.7 307.2 339.5C317.7 325.1 314.6 314.9 297.8 308.8C295.1 291.2 285.6 286.1 269.4 293.8Z
+```

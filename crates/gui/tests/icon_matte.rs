@@ -59,14 +59,10 @@ fn committed_icons_have_no_white_fringe() {
         "icon.png",
         "icon-256.png",
         "icon-source.png",
-        "tray/tray-16.png",
-        "tray/tray-20.png",
-        "tray/tray-24.png",
-        "tray/tray-32.png",
-        "tray/tray-32-update.png",
-        "tray/tray-40.png",
-        "tray/tray-48.png",
-        "tray/tray-64.png",
+        "logo/udm-rabbit.png",
+        "logo/udm-rabbit-256.png",
+        "logo/udm-rabbit-64.png",
+        "logo/udm-graphite-1024.png",
     ] {
         assert_no_white_fringe(file);
     }
@@ -93,7 +89,7 @@ fn browser_logos_and_windows_icon_frames_have_no_white_fringe() {
     ] {
         assert_no_white_fringe(file);
     }
-    for file in ["icon.ico", "tray/tray.ico"] {
+    for file in ["icon.ico"] {
         let bytes = std::fs::read(assets().join(file)).unwrap();
         assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
         let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
