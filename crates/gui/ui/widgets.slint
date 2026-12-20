@@ -78,7 +78,7 @@ export component Pill inherits Rectangle {
         vertical-alignment: center;
         text: root.text;
         color: root.fg;
-        font-size: 10px;
+        font-size: 10px * UdmState.text-scale;
         font-weight: 600;
     }
 }
@@ -126,8 +126,16 @@ export component ActionButton inherits Rectangle {
     // On its own accent fill an accent ring is invisible; use the label ink.
     border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : !root.is-enabled && root.primary ? Theme.separator : Theme.label2;
     animate background { duration: 120ms; easing: ease-out; }
-    opacity: root.is-enabled ? 1 : 0.35;
+    // Under contrast themes opacity fade makes Cancel/etc unreadable; use
+    // gray-text colour instead and keep full opacity (Shen r4 Desert/Aquatic).
+    opacity: root.is-enabled || Theme.high-contrast ? 1 : 0.35;
     clip: true;
+    property <color> label-ink: !root.is-enabled
+        ? (Theme.high-contrast ? Theme.contrast-colors.gray-text : (root.primary ? Theme.label : root.tint))
+        : root.primary ? UdmState.accent-fg
+        : root.secondary ? Theme.label
+        : touch.has-hover ? Theme.label
+        : root.tint;
     HorizontalLayout {
         width: 100%;
         height: 100%;
@@ -159,7 +167,7 @@ export component ActionButton inherits Rectangle {
                 colorize: UdmState.accent-fg;
             }
             if !(root.primary && root.is-enabled && (root.icon.parts.length > 0 || root.icon.uses-asset)): Icon {
-                width: root.icon-size; height: root.icon-size; icon: root.icon; color: !root.is-enabled && root.primary ? Theme.label : root.tint;
+                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.label-ink;
             }
         }
         label-text := Text {
@@ -171,8 +179,8 @@ export component ActionButton inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             text: root.label;
-            color: !root.is-enabled && root.primary ? Theme.label : root.primary ? UdmState.accent-fg : root.secondary ? Theme.label : touch.has-hover ? Theme.label : root.tint;
-            font-size: 12px;
+            color: root.label-ink;
+            font-size: 12px * UdmState.text-scale;
             font-weight: (root.primary || root.secondary || touch.has-hover) ? 600 : 400;
         }
     }
@@ -275,7 +283,7 @@ export component ContextMenuItem inherits Rectangle {
         Text {
             vertical-alignment: center;
             text: root.label;
-            font-size: 12px;
+            font-size: 12px * UdmState.text-scale;
             color: !root.is-enabled ? UdmState.text-faint
                 : root.is-danger ? UdmState.err
                 : touch.has-hover || fs.has-focus ? Theme.label
@@ -387,7 +395,7 @@ export component TintedPill inherits Rectangle {
         vertical-alignment: center;
         text: root.label;
         color: Theme.label;
-        font-size: 12px;
+        font-size: 12px * UdmState.text-scale;
         font-weight: 600;
         overflow: elide;
     }
@@ -439,7 +447,7 @@ export component SectionTitle inherits Text {
     // dialog body size in Theme.label2: dark/group 5.90, light/group
     // 5.62, dark/window-bg 6.79, light/window-bg 5.06.
     color: Theme.label2;
-    font-size: 13px;
+    font-size: 13px * UdmState.text-scale;
     font-weight: 600;
     letter-spacing: 0px;
 }
@@ -461,7 +469,7 @@ export component KeyValue inherits HorizontalLayout {
         vertical-alignment: center;
         text: root.key;
         color: UdmState.text-faint;
-        font-size: 12px;
+        font-size: 12px * UdmState.text-scale;
     }
     v := Text {
         height: 100%;
@@ -475,7 +483,7 @@ export component KeyValue inherits HorizontalLayout {
         preferred-width: 0px;
         text: root.value;
         color: root.value-color;
-        font-size: 12px;
+        font-size: 12px * UdmState.text-scale;
         font-family: root.numeric ? UdmState.numeric-family : Theme.font;
         font-weight: 500;
         overflow: elide;
@@ -615,7 +623,7 @@ export component BrandButton inherits Rectangle {
             label-text := Text {
                 text: root.label;
                 color: touch.has-hover ? Theme.label : Theme.label2;
-                font-size: 12px;
+                font-size: 12px * UdmState.text-scale;
                 font-weight: touch.has-hover ? 600 : 400;
                 vertical-alignment: center;
             }
@@ -667,7 +675,7 @@ export component Chip inherits Rectangle {
             vertical-alignment: center;
             text: root.label;
             overflow: elide;
-            font-size: 12px;
+            font-size: 12px * UdmState.text-scale;
             font-weight: root.selected ? 600 : 400;
             color: root.selected ? Theme.label : Theme.label2;
         }
@@ -702,9 +710,9 @@ export component GlyphTextField inherits Rectangle {
     callback accepted(string);
     callback edited(string);
     public function focus-input() { input.focus(); }
-    height: 38px;
+    height: 38px + Theme.line-grow;
     min-width: 160px;
-    background: Theme.group-alt;
+    background: Theme.high-contrast ? Theme.window-bg : Theme.group-alt;
     border-radius: Theme.r-control;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.separator;
@@ -722,7 +730,7 @@ export component GlyphTextField inherits Rectangle {
                 height: 100%;
                 text: root.placeholder;
                 color: Theme.label2;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -731,7 +739,7 @@ export component GlyphTextField inherits Rectangle {
                 height: 100%;
                 text <=> root.text;
                 color: Theme.label;
-                font-size: 13px;
+                font-size: 13px * UdmState.text-scale;
                 vertical-alignment: center;
                 single-line: true;
                 enabled: root.enabled;

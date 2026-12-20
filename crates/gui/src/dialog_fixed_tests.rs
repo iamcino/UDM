@@ -20,7 +20,8 @@ fn px(source: &str, key: &str) -> f64 {
         .unwrap_or_else(|| panic!("missing {key}"))
         + marker.len();
     let rest = &source[start..];
-    let end = rest.find("px;").expect("px value");
+    // Accept `12px;` and `12px * UdmState.text-scale;` (text-scale multiply).
+    let end = rest.find("px").expect("px value");
     rest[..end].trim().parse().expect("numeric px")
 }
 
@@ -222,7 +223,8 @@ fn download_detail_dialog_is_fixed_size_no_maximize() {
 
     // UX-TEXT-02: the elided body filename discloses its full value.
     let title_at = detail
-        .find("font-size: 16px;")
+        .find("font-size: 16px * UdmState.text-scale;")
+        .or_else(|| detail.find("font-size: 16px;"))
         .expect("detail filename text");
     let text_at = detail[..title_at]
         .rfind("Text {")

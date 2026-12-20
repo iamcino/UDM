@@ -176,12 +176,12 @@ component CategoryEditDialog inherits Rectangle {
                     spacing: 12px;
                     if !root.is-new: HorizontalLayout {
                         spacing: 6px;
-                        Text { text: I18n.tr("Id"); color: Theme.label2; font-size: 12px; vertical-alignment: center; }
-                        Text { text: root.edit-id; color: UdmState.text-faint; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; }
+                        Text { text: I18n.tr("Id"); color: Theme.label2; font-size: 12px * UdmState.text-scale; vertical-alignment: center; }
+                        Text { text: root.edit-id; color: UdmState.text-faint; font-size: 12px * UdmState.text-scale; font-family: "Consolas"; vertical-alignment: center; }
                     }
                     VerticalLayout {
                         spacing: 6px;
-                        Text { text: I18n.tr("Folder name"); color: Theme.label2; font-size: 12px; }
+                        Text { text: I18n.tr("Folder name"); color: Theme.label2; font-size: 12px * UdmState.text-scale; }
                         HorizontalLayout {
                             spacing: 8px;
                             folder-field := TextField {
@@ -196,7 +196,7 @@ component CategoryEditDialog inherits Rectangle {
                     }
                     if !root.fallthrough: VerticalLayout {
                         spacing: 6px;
-                        Text { text: I18n.tr("Extensions, comma-separated"); color: Theme.label2; font-size: 12px; }
+                        Text { text: I18n.tr("Extensions, comma-separated"); color: Theme.label2; font-size: 12px * UdmState.text-scale; }
                         TextField {
                             text <=> root.suffixes;
                             placeholder: ".pdf, .docx";
@@ -206,13 +206,13 @@ component CategoryEditDialog inherits Rectangle {
                     if root.fallthrough: Text {
                         text: I18n.tr("Other is the fallthrough for files that match no category. It has no suffixes and cannot be removed.");
                         color: UdmState.text-faint;
-                        font-size: 11px;
+                        font-size: 11px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                     if root.error != "": Text {
                         text: root.error;
                         color: UdmState.warn;
-                        font-size: 11px;
+                        font-size: 11px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                 }
@@ -247,11 +247,11 @@ component PageHeader inherits VerticalLayout {
     in property <string> description;
     spacing: 4px;
     padding-bottom: 4px;
-    Text { text: root.title; color: Theme.label; font-size: 20px; font-weight: 600; }
+    Text { text: root.title; color: Theme.label; font-size: 20px * UdmState.text-scale; font-weight: 600; }
     if root.description != "": Text {
         text: root.description;
         color: Theme.label2;
-        font-size: 12px;
+        font-size: 12px * UdmState.text-scale;
         wrap: word-wrap;
     }
 }
@@ -259,7 +259,7 @@ component PageHeader inherits VerticalLayout {
 // Group heading above a card, in sentence case.
 component GroupTitle inherits Text {
     color: Theme.label2;
-    font-size: 13px;
+    font-size: 13px * UdmState.text-scale;
     font-weight: 600;
 }
 
@@ -311,8 +311,8 @@ component SetRow inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: 2px;
-            Text { text: root.title; color: Theme.label; font-size: 12.5px; wrap: word-wrap; }
-            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 11px; wrap: word-wrap; }
+            Text { text: root.title; color: Theme.label; font-size: 12.5px * UdmState.text-scale; wrap: word-wrap; }
+            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 11px * UdmState.text-scale; wrap: word-wrap; }
         }
         VerticalLayout {
             alignment: center;
@@ -377,7 +377,7 @@ export component SettingsNavItem inherits Rectangle {
         Text {
             text: root.label;
             color: root.selected ? Theme.label : Theme.label2;
-            font-size: 12.5px;
+            font-size: 12.5px * UdmState.text-scale;
             font-weight: root.selected ? 600 : 400;
             vertical-alignment: center;
             overflow: elide;
@@ -577,12 +577,12 @@ export component SettingsView inherits Rectangle {
     ua-measure := Text {
         visible: false;
         text: root.user-agent;
-        font-size: 13px;
+        font-size: 13px * UdmState.text-scale;
     }
     id-measure := Text {
         visible: false;
         font-family: "Consolas";
-        font-size: 13px;
+        font-size: 13px * UdmState.text-scale;
         text: "00000000000000000000000000000000";
     }
     // Content column: the page rail moved into the main sidebar, so the
@@ -1014,7 +1014,7 @@ export component SettingsView inherits Rectangle {
                                 horizontal-stretch: 1;
                                 text: I18n.tr("Connect a Chromium or Gecko browser to UDM. Per-user and portable registration writes HKCU. All-users registration requests administrator approval and writes HKLM.");
                                 color: Theme.label;
-                                font-size: 12px;
+                                font-size: 12px * UdmState.text-scale;
                                 wrap: word-wrap;
                                 vertical-alignment: center;
                             }
@@ -1159,7 +1159,7 @@ export component SettingsView inherits Rectangle {
                                         height: 100%;
                                         text: I18n.tr("copy from the extension options page");
                                         color: UdmState.text-faint;
-                                        font-size: 12px;
+                                        font-size: 12px * UdmState.text-scale;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
@@ -1170,7 +1170,7 @@ export component SettingsView inherits Rectangle {
                                         height: 100%;
                                         text <=> root.chrome-extension-id;
                                         font-family: "Consolas";
-                                        font-size: 13px;
+                                        font-size: 13px * UdmState.text-scale;
                                         color: Theme.label;
                                         vertical-alignment: center;
                                         single-line: true;
@@ -1181,7 +1181,7 @@ export component SettingsView inherits Rectangle {
                         Text {
                             text: I18n.tr("If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting.");
                             color: Theme.label2;
-                            font-size: 11.5px;
+                            font-size: 11.5px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                     }

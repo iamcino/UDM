@@ -54,7 +54,7 @@ export component QuickAddWindow inherits Window {
     // Restore-repaint pulse, same trick as the detail windows.
     background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;
-    default-font-size: 13px;
+    default-font-size: 13px * UdmState.text-scale;
     // Fixed size, same form-dialog class as IntegrationWindow
     // (owner report 2026-12-15): min = max = preferred, native frame
     // drops maximize/resize (kit_frame::fixed_dialog).
@@ -287,7 +287,7 @@ export component QuickAddWindow inherits Window {
                                     if !root.renaming: Text {
                                         text: root.filename-text != "" ? root.filename-text : I18n.tr("The server picks the name");
                                         color: root.filename-text != "" ? Theme.label : Theme.label2;
-                                        font-size: 13.5px;
+                                        font-size: 13.5px * UdmState.text-scale;
                                         font-weight: 600;
                                         overflow: elide;
                                     }
@@ -317,7 +317,7 @@ export component QuickAddWindow inherits Window {
                                             min-width: 0px;
                                             text: root.meta-line;
                                             color: Theme.label2;
-                                            font-size: 11.5px;
+                                            font-size: 11.5px * UdmState.text-scale;
                                             vertical-alignment: center;
                                             overflow: elide;
                                         }
@@ -332,7 +332,7 @@ export component QuickAddWindow inherits Window {
                                                 padding-right: 8px;
                                                 spacing: 4px;
                                                 VerticalLayout { alignment: center; Icon { width: 12px; height: 12px; icon: Glyphs.verified; color: UdmState.ok; } }
-                                                Text { text: I18n.tr("Resumable"); color: UdmState.ok; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                                                Text { text: I18n.tr("Resumable"); color: UdmState.ok; font-size: 11px * UdmState.text-scale; font-weight: 600; vertical-alignment: center; }
                                             }
                                         }
                                         if !root.preview-resolved && !root.preview-busy && root.url-text != "": Rectangle {
@@ -347,7 +347,7 @@ export component QuickAddWindow inherits Window {
                                                 width: 100%;
                                                 text: I18n.tr("Read size");
                                                 color: UdmState.accent-hi;
-                                                font-size: 11.5px;
+                                                font-size: 11.5px * UdmState.text-scale;
                                                 font-weight: 600;
                                                 horizontal-alignment: center;
                                                 vertical-alignment: center;
@@ -374,7 +374,7 @@ export component QuickAddWindow inherits Window {
                         if !root.preview-resolved && root.preview-text != "": Text {
                             text: root.preview-text;
                             color: Theme.label2;
-                            font-size: 11.5px;
+                            font-size: 11.5px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
 
@@ -408,7 +408,7 @@ export component QuickAddWindow inherits Window {
                             if root.empty-category-folder: Text {
                                 text: I18n.tr("Using default download folder");
                                 color: Theme.label2;
-                                font-size: 11.5px;
+                                font-size: 11.5px * UdmState.text-scale;
                                 wrap: word-wrap;
                             }
                         }
@@ -449,7 +449,7 @@ export component QuickAddWindow inherits Window {
                                         horizontal-stretch: 1;
                                         text: I18n.tr("Remember folder for this category");
                                         color: Theme.label;
-                                        font-size: 12.5px;
+                                        font-size: 12.5px * UdmState.text-scale;
                                         vertical-alignment: center;
                                         wrap: word-wrap;
                                     }
@@ -460,7 +460,7 @@ export component QuickAddWindow inherits Window {
                                         horizontal-stretch: 1;
                                         text: I18n.tr("Show details when the download starts");
                                         color: Theme.label;
-                                        font-size: 12.5px;
+                                        font-size: 12.5px * UdmState.text-scale;
                                         vertical-alignment: center;
                                         wrap: word-wrap;
                                     }
@@ -493,7 +493,7 @@ export component QuickAddWindow inherits Window {
                                             horizontal-stretch: 0;
                                             text: I18n.tr("Advanced");
                                             color: Theme.label;
-                                            font-size: 12.5px;
+                                            font-size: 12.5px * UdmState.text-scale;
                                             font-weight: 600;
                                             vertical-alignment: center;
                                         }
@@ -502,7 +502,7 @@ export component QuickAddWindow inherits Window {
                                             min-width: 0px;
                                             text: root.advanced-summary;
                                             color: Theme.label2;
-                                            font-size: 11.5px;
+                                            font-size: 11.5px * UdmState.text-scale;
                                             vertical-alignment: center;
                                             overflow: elide;
                                         }
@@ -552,7 +552,7 @@ export component QuickAddWindow inherits Window {
                                             horizontal-stretch: 0;
                                             text: I18n.tr("Segments");
                                             color: Theme.label2;
-                                            font-size: 12px;
+                                            font-size: 12px * UdmState.text-scale;
                                             vertical-alignment: center;
                                         }
                                         TextField {
@@ -568,7 +568,7 @@ export component QuickAddWindow inherits Window {
                                             horizontal-stretch: 0;
                                             text: I18n.tr("Transport");
                                             color: Theme.label2;
-                                            font-size: 12px;
+                                            font-size: 12px * UdmState.text-scale;
                                             vertical-alignment: center;
                                         }
                                         ComboBox {
@@ -600,13 +600,13 @@ export component QuickAddWindow inherits Window {
                         if root.error-text != "": Text {
                             text: root.error-text;
                             color: UdmState.err;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                         if root.status-text != "": Text {
                             text: root.status-text;
                             color: Theme.label2;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                     }
@@ -625,7 +625,7 @@ export component QuickAddWindow inherits Window {
                     Text {
                         text: root.review-text;
                         color: UdmState.warn;
-                        font-size: 12px;
+                        font-size: 12px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                     for row in root.duplicates: HorizontalLayout {
@@ -633,7 +633,7 @@ export component QuickAddWindow inherits Window {
                         Text {
                             text: row.filename + " - " + row.state-label;
                             color: Theme.label;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             horizontal-stretch: 1;
                             overflow: elide;
                             vertical-alignment: center;

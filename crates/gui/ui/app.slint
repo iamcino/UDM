@@ -3,6 +3,7 @@ import { UdmMark } from "brand.slint";
 import { I18n } from "i18n.slint";
 import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, WindowFrame, AppLayout } from "@cino-ui";
 export { Theme, WindowFrame, ContrastColors } from "@cino-ui";
+export { UdmState } from "state.slint";
 export { I18n }
 // Sidebar navigation item: quiet until hovered; selected gets the soft accent
 // fill, an accent bar and bold text. The glyph is a colored kit icon; `color`
@@ -17,7 +18,7 @@ component NavItem inherits Rectangle {
     accessible-role: button;
     accessible-label: root.badge != "" ? root.label + ", " + root.badge : root.label;
     accessible-action-default => { root.clicked(); }
-    height: 34px;
+    height: 34px + Theme.line-grow;
     border-radius: UdmState.radius-control;
     clip: true;
     background: root.active
@@ -47,7 +48,7 @@ component NavItem inherits Rectangle {
         width: max(0px, parent.width - 54px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
         text: root.label;
         color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
-        font-size: 12.5px; font-weight: root.active ? 600 : 400;
+        font-size: 12.5px * UdmState.text-scale; font-weight: root.active ? 600 : 400;
         vertical-alignment: center; overflow: elide;
     }
     badge-text := Text {
@@ -56,7 +57,7 @@ component NavItem inherits Rectangle {
         visible: root.badge != "";
         text: root.badge; font-family: UdmState.numeric-family;
         color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
-        font-size: 12px; vertical-alignment: center;
+        font-size: 12px * UdmState.text-scale; vertical-alignment: center;
     }
     // Keyboard focus (house ActionButton pattern): the inner FocusScope
     // makes the row a tab stop; Space and Return activate it. The root
@@ -85,7 +86,7 @@ component SidebarBrandRow inherits Rectangle {
     accessible-role: button;
     accessible-label: "UDM";
     accessible-action-default => { root.clicked(); }
-    height: 36px;
+    height: 36px + Theme.line-grow;
     border-radius: UdmState.radius-control;
     border-width: fs.has-focus ? 2px : 0px;
     border-color: UdmState.accent-ring;
@@ -114,7 +115,7 @@ component SidebarBrandRow inherits Rectangle {
         Text {
             text: "UDM";
             color: Theme.label;
-            font-size: 16px;
+            font-size: 16px * UdmState.text-scale;
             font-weight: 700;
             vertical-alignment: center;
         }
@@ -173,7 +174,7 @@ component SidebarSectionToggle inherits FocusScope {
                 horizontal-stretch: 1;
                 text: root.label;
                 color: Theme.label2;
-                font-size: 12px;
+                font-size: 12px * UdmState.text-scale;
                 font-weight: 600;
                 vertical-alignment: center;
                 overflow: elide;
@@ -243,7 +244,7 @@ export component AppWindow inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    default-font-size: 12px;
+    default-font-size: 12px * UdmState.text-scale;
     preferred-width: 1120px;
     preferred-height: 680px;
     min-width: 1060px;
@@ -466,7 +467,7 @@ export component AppWindow inherits Window {
     column-measure := Text {
         visible: false;
         text: root.measure-text;
-        font-size: root.measure-font-size * 1px;
+        font-size: root.measure-font-size * 1px * UdmState.text-scale;
         font-family: root.measure-numeric ? UdmState.numeric-family : Theme.font;
     }
 
@@ -703,7 +704,7 @@ export component AppWindow inherits Window {
                             height: 40px;
                             text: I18n.tr("Settings");
                             color: Theme.label;
-                            font-size: 17px;
+                            font-size: 17px * UdmState.text-scale;
                             font-weight: 700;
                             vertical-alignment: bottom;
                         }
@@ -718,7 +719,7 @@ export component AppWindow inherits Window {
                             height: 44px;
                             text: I18n.tr("Changes save right away on this computer.");
                             color: Theme.label2;
-                            font-size: 11.5px;
+                            font-size: 11.5px * UdmState.text-scale;
                             wrap: word-wrap;
                             vertical-alignment: center;
                         }
@@ -1088,7 +1089,7 @@ export component AppWindow inherits Window {
                                     horizontal-stretch: 1;
                                     text: root.detail.name;
                                     color: Theme.label;
-                                    font-size: 13px;
+                                    font-size: 13px * UdmState.text-scale;
                                     font-weight: 700;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -1164,7 +1165,7 @@ export component AppWindow inherits Window {
                                             width: 150px;
                                             text: I18n.tr("Error");
                                             color: UdmState.text-faint;
-                                            font-size: 12px;
+                                            font-size: 12px * UdmState.text-scale;
                                             vertical-alignment: top;
                                         }
                                         Text {
@@ -1173,7 +1174,7 @@ export component AppWindow inherits Window {
                                             preferred-width: 0px;
                                             text: root.detail.error-text;
                                             color: UdmState.err;
-                                            font-size: 13px;
+                                            font-size: 13px * UdmState.text-scale;
                                             font-weight: 600;
                                             wrap: word-wrap;
                                         }
@@ -1196,7 +1197,7 @@ export component AppWindow inherits Window {
                                 Text {
                                     text: I18n.tr("Checksum");
                                     color: UdmState.text-faint;
-                                    font-size: 12px;
+                                    font-size: 12px * UdmState.text-scale;
                                     width: 150px;
                                     vertical-alignment: center;
                                 }
@@ -1206,7 +1207,7 @@ export component AppWindow inherits Window {
                                         + (root.detail.expected-hash-text != "" ? "  ·  " + I18n.tr("Expected") + " " + root.detail.expected-hash-text + " (" + I18n.tr("preview") + ")" : "")
                                         + (root.detail.computed-hash-text != "" ? "  ·  " + I18n.tr("Computed") + " " + root.detail.computed-hash-text + " (" + I18n.tr("preview") + ")" : "");
                                     color: root.detail.checksum-verified ? UdmState.ok : Theme.label2;
-                                    font-size: 12px;
+                                    font-size: 12px * UdmState.text-scale;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -1233,7 +1234,7 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                     text: root.toast;
                     color: root.toast-error ? UdmState.err : Theme.label;
-                    font-size: 12px;
+                    font-size: 12px * UdmState.text-scale;
                     font-weight: 500;
                     overflow: elide;
                     horizontal-stretch: 1;
@@ -1268,7 +1269,7 @@ export component AppWindow inherits Window {
                     font-family: UdmState.numeric-family;
                     text: "↓ " + root.status.speed-text;
                     color: root.status.active-count > 0 ? UdmState.speed : UdmState.text-faint;
-                    font-size: 11px;
+                    font-size: 11px * UdmState.text-scale;
                     font-weight: 600;
                 }
                 Text {
@@ -1276,7 +1277,7 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                     text: root.status.active-count + " " + I18n.tr("active") + " · " + root.status.queued-count + " " + I18n.tr("queued");
                     color: Theme.label2;
-                    font-size: 11px;
+                    font-size: 11px * UdmState.text-scale;
                 }
                 // Selection summary, where Windows file lists keep it. The
                 // toolbar stays at two rows whether or not rows are selected.
@@ -1286,7 +1287,7 @@ export component AppWindow inherits Window {
                     text: root.selected-count + " " + I18n.tr("selected") + " · " + root.selected-size
                         + (root.selected-unknown > 0 ? " + " + root.selected-unknown + " " + I18n.tr("unknown") : "");
                     color: Theme.label;
-                    font-size: 11px;
+                    font-size: 11px * UdmState.text-scale;
                     font-weight: 600;
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -1298,7 +1299,7 @@ export component AppWindow inherits Window {
                     font-family: UdmState.numeric-family;
                     text: I18n.tr("Free space") + ": " + root.status.disk-free-text;
                     color: root.status.disk-fraction > 0.9 ? UdmState.warn : Theme.label2;
-                    font-size: 11px;
+                    font-size: 11px * UdmState.text-scale;
                     accessible-role: text;
                     accessible-label: I18n.tr("Storage") + ", " + root.status.disk-text;
                 }
@@ -1308,7 +1309,7 @@ export component AppWindow inherits Window {
                     horizontal-alignment: right;
                     text: "v" + root.version-text + " · Copyright © Cino";
                     color: Theme.label2;
-                    font-size: 11px;
+                    font-size: 11px * UdmState.text-scale;
                 }
             }
         }

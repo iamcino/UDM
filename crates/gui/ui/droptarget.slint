@@ -24,7 +24,7 @@ export component DropTargetWindow inherits Window {
     always-on-top: true;
     background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;
-    default-font-size: 13px;
+    default-font-size: 13px * UdmState.text-scale;
     // Fixed size, same form-dialog class as QuickAddWindow: min = max =
     // preferred, and the native frame drops maximize/resize.
     preferred-width: 560px;
@@ -189,14 +189,14 @@ export component DropTargetWindow inherits Window {
                             Text {
                                 text: I18n.tr("Paste links here");
                                 color: Theme.label;
-                                font-size: 14px;
+                                font-size: 14px * UdmState.text-scale;
                                 font-weight: 600;
                                 horizontal-alignment: center;
                             }
                             Text {
                                 text: I18n.tr("One link opens a preview, several open a batch download.");
                                 color: Theme.label2;
-                                font-size: 12.5px;
+                                font-size: 12.5px * UdmState.text-scale;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
                             }
@@ -225,7 +225,7 @@ export component DropTargetWindow inherits Window {
                                         kbd := Text {
                                             text: "Ctrl V";
                                             color: Theme.label2;
-                                            font-size: 11px;
+                                            font-size: 11px * UdmState.text-scale;
                                             font-weight: 500;
                                             vertical-alignment: center;
                                             horizontal-alignment: center;
@@ -246,7 +246,7 @@ export component DropTargetWindow inherits Window {
                             placeholder-text: I18n.tr("Paste or type URL text, one URL per line");
                             accessible-label: I18n.tr("URLs");
                             wrap: word-wrap;
-                            font-size: 13px;
+                            font-size: 13px * UdmState.text-scale;
                         }
                     }
 
@@ -266,7 +266,7 @@ export component DropTargetWindow inherits Window {
                             text: root.status-text != "" ? root.status-text
                                 : I18n.tr("Files and programs are never accepted. Nothing downloads until you press Download.");
                             color: root.status-error ? UdmState.err : Theme.label2;
-                            font-size: 12px;
+                            font-size: 12px * UdmState.text-scale;
                             vertical-alignment: center;
                             overflow: elide;
                         }
