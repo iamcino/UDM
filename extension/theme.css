@@ -189,7 +189,8 @@ body {
   }
   body { background: Canvas; }
   .card { box-shadow: none; border: 1px solid CanvasText; backdrop-filter: none; }
-  button, .badge { border: 1px solid ButtonText; }
+  /* Page styles load later and reset button borders, including .btn and Clear. */
+  button, .icon-btn, .badge { border: 1px solid ButtonText !important; }
   :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 

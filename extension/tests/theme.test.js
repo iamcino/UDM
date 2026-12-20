@@ -280,6 +280,27 @@ function transport(nativeRequest) {
     assert.ok(read("background.js").includes('importScripts("theme.js")'));
   });
 
+  await test("forced colors preserve button and card edges despite page border resets", () => {
+    const css = read("theme.css").replace(/\/\*[\s\S]*?\*\//g, "").split("@media (forced-colors: active) {")[1].split("\n}")[0];
+    // Page styles load last and reset borders on .btn, .recent-head button and sent buttons.
+    const hasBorder = (selector, value) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .some(([, selectors, body]) => selectors.split(",").some(s => s.trim() === selector)
+        && body.includes(`border: 1px solid ${value}`));
+    const missing = [];
+    for (const [page, id, selector] of [
+      ["popup.html", "optionsLink", ".icon-btn"],
+      ["options.html", "addExclusion", "button"],
+      ["options.html", "copyId", "button"],
+      ["sent.html", "returnBrowser", "button"],
+    ]) {
+      const tag = read(page).match(new RegExp(`<[^>]*id="${id}"[^>]*>`))[0];
+      assert.ok(selector === "button" ? tag.startsWith("<button ") : tag.includes('class="icon-btn"'));
+      if (!hasBorder(selector, "ButtonText !important")) missing.push(id);
+    }
+    assert.deepStrictEqual(missing, [], "controls missing forced-color borders");
+    assert.ok(hasBorder(".card", "CanvasText"));
+  });
+
   console.log(`\n${passed} tests passed`);
 })().catch((error) => {
   console.error(error);

@@ -199,7 +199,7 @@ pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, 
     use cino_ui::tray::{Badge, Look, Recolor, Taskbar, TrayArt, DOT_BLUE};
     let art = TrayArt::parse(TRAY_BIN).ok()?;
     let frame = art.pick(target_px as usize);
-    let rgba = frame.render_badged(
+    let mut rgba = frame.render_badged(
         &Look {
             accent: look.accent,
             recolor: Recolor::None,
@@ -208,6 +208,16 @@ pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, 
         Taskbar::from_light(look.light),
         Badge::Dot { fill: DOT_BLUE },
     );
+    // At 96 DPI the antialiased arrow loses its shoulders. Snap the ink to
+    // the pixel grid inside the kit's dot, leaving its rim and gap intact.
+    if look.badge && frame.size == 16 {
+        for (y, half_width) in [(1, 0), (2, 1), (3, 2), (4, 0), (5, 0)] {
+            for x in 12 - half_width..=12 + half_width {
+                let p = (y * frame.size + x) * 4;
+                rgba[p..p + 4].fill(255);
+            }
+        }
+    }
     Some((rgba, frame.size as u32, frame.size as u32))
 }
 
@@ -1415,6 +1425,31 @@ mod tray_art_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn update_arrow_has_a_head_and_stem_at_100_percent() {
+        let coverage = [false, true].map(|light| {
+            let (rgba, width, _) = build_tray_rgba(
+                16,
+                TrayLook {
+                    light,
+                    badge: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(width, 16);
+            // Tip, two shoulders, and a continuous shaft inside the blue dot.
+            [(12, 1), (11, 2), (12, 2), (13, 2), (12, 3), (12, 4)]
+                .into_iter()
+                .filter(|&(x, y)| {
+                    let p = (y * 16 + x) * 4;
+                    rgba[p + 3] == 255 && rgba[p..p + 3].iter().all(|&c| c > 230)
+                })
+                .count()
+        });
+        assert_eq!(coverage, [6, 6], "white arrow pixels on dark and light");
     }
 
     #[test]
