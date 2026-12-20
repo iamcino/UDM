@@ -319,7 +319,8 @@ pub fn apply_backdrop(
 
 /// Copy all `cino-ui` `Theme` global properties from the main window onto a
 /// secondary window (`PopupWindow`, `DetailWindow`, etc.) so Glass style,
-/// opacity, icon style, accent, and reduced transparency always stay in sync.
+/// opacity, icon style, accent, reduced transparency, the Windows contrast
+/// theme and the Windows text size always stay in sync.
 pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
     dst.set_dark(src.get_dark());
     dst.set_family(src.get_family());
@@ -330,6 +331,45 @@ pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
     dst.set_glass_icon_style(src.get_glass_icon_style());
     dst.set_reduced_transparency(src.get_reduced_transparency());
     dst.set_mica_active(src.get_mica_active());
+    dst.set_contrast_colors(src.get_contrast_colors());
+    dst.set_high_contrast(src.get_high_contrast());
+    dst.set_text_scale(src.get_text_scale());
+}
+
+/// Puts the Windows contrast theme and text size (`OsSettings`) on `theme`.
+/// Reduced transparency stays with [`apply_backdrop`], which also decides
+/// the DWM backdrop.
+pub fn apply_os_settings(theme: &crate::Theme<'_>, os: cino_ui::accessibility::OsSettings) {
+    use crate::ContrastColors;
+    match os.contrast {
+        Some(p) => {
+            theme.set_contrast_colors(cino_ui::contrast_colors!(ContrastColors, p));
+            theme.set_high_contrast(true);
+        }
+        None => theme.set_high_contrast(false),
+    }
+    theme.set_text_scale(os.text_scale);
+}
+
+/// Reads the Windows contrast theme and text size now, puts them on the main
+/// window, and keeps following them (`cino_ui::prefs::watch_os`, polled).
+/// Secondary windows pick them up through [`sync_kit_theme`]. Keep the
+/// returned timer alive for the life of the event loop.
+pub fn follow_os_settings(ui: &crate::AppWindow) -> slint::Timer {
+    use slint::ComponentHandle as _;
+    let first = cino_ui::accessibility::os_settings();
+    apply_os_settings(&ui.global::<crate::Theme>(), first);
+    let weak = ui.as_weak();
+    cino_ui::prefs::watch_os(first, move |os| {
+        if let Some(ui) = weak.upgrade() {
+            tracing::info!(
+                high_contrast = os.contrast.is_some(),
+                text_scale = os.text_scale,
+                "os accessibility settings changed"
+            );
+            apply_os_settings(&ui.global::<crate::Theme>(), os);
+        }
+    })
 }
 
 /// Apply the active DWM backdrop to a secondary window (Detail, QuickAdd, etc.)
