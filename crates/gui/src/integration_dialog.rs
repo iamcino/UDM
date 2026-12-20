@@ -1290,6 +1290,9 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
     let (source, target) = current_presentation_target();
     g.integration_ui.borrow_mut().presented_monitor = Some(target);
     let _ = window.show();
+    if let Some(main) = g.ui.upgrade() {
+        crate::kit_frame::backdrop_like_main(&main, window.window());
+    }
     let caller = entry.caller.clone();
     let tx = entry.tx.clone();
     let settled = integration_native_settled(&window);
@@ -1861,6 +1864,9 @@ fn paint(g: &Gui) {
         window.set_theme_frosted(snap.theme_frosted);
         window.invoke_apply_appearance();
         g.integration_ui.borrow_mut().appearance_applied = true;
+    }
+    if let Some(main) = g.ui.upgrade() {
+        crate::kit_frame::follow_main_theme(&main, &window.global::<crate::Theme>());
     }
     window.set_url_text(SharedString::from(snap.url.as_str()));
     window.set_host_text(SharedString::from(url_host(&snap.url).as_str()));

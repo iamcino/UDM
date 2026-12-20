@@ -5,7 +5,7 @@ import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
 // engine, which persists them into the redb file.
 
-import { Theme, Segmented } from "@cino-ui";
+import { Theme, Segmented, SmoothRect, Motion, InputModality, FocusRing, Fluent } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { ActionButton, BrandButton, SectionTitle, CinoScrollView } from "../widgets.slint";
 import { LineEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
@@ -257,14 +257,14 @@ component PageHeader inherits VerticalLayout {
 }
 
 // Group heading above a card, in sentence case.
-component GroupTitle inherits Text {
+export component GroupTitle inherits Text {
     color: Theme.label2;
     font-size: 13px * UdmState.text-scale;
     font-weight: 600;
 }
 
 // Rounded card that stacks SetRows; each row draws its own hairline.
-component SetCard inherits Rectangle {
+export component SetCard inherits Rectangle {
     background: Theme.group;
     border-radius: 12px;
     border-width: Theme.dark ? 0px : 1px;
@@ -275,7 +275,7 @@ component SetCard inherits Rectangle {
 
 // One setting: glyph, title, optional short note, controls on the right.
 // `indent` lines a dependent row up under its parent's title.
-component SetRow inherits Rectangle {
+export component SetRow inherits Rectangle {
     in property <IconData> glyph;
     in property <bool> has-glyph: true;
     in property <bool> indent;
@@ -318,6 +318,121 @@ component SetRow inherits Rectangle {
             alignment: center;
             horizontal-stretch: 0;
             HorizontalLayout { spacing: 8px; @children }
+        }
+    }
+}
+
+
+// Colour mode as three icon segments (follow Windows, light, dark): the kit
+// Segmented look, glyphs instead of words so the row stays narrow in every
+// language. Each segment is a named radio button for screen readers.
+component ModeSegmented {
+    in property <[{icon: IconData, label: string}]> items;
+    in-out property <int> current;
+    callback selected(int);
+    accessible-role: radio-group;
+    private property <int> focus-to: -1;
+    function step-to(index: int) {
+        let j = clamp(index, 0, root.items.length - 1);
+        root.current = j;
+        root.selected(j);
+        root.focus-to = j;
+    }
+    height: 32px + Theme.line-grow;
+    width: (44px * root.items.length + 4px) * (Theme.fs-body / 14px);
+    SmoothRect {
+        width: parent.width;
+        height: parent.height;
+        radius: Theme.glass ? parent.height / 2 : Theme.r-control;
+        fill: Theme.glass-track-bg;
+        rim-stops: Theme.glass-control-rim-stops;
+        rim-width: Theme.glass ? 1px : 0px;
+    }
+    if root.items.length > 0: Rectangle {
+        property <length> seg-w: (parent.width - 4px) / root.items.length;
+        x: 2px + clamp(root.current, 0, root.items.length - 1) * self.seg-w;
+        y: (parent.height - self.height) / 2;
+        width: self.seg-w;
+        height: parent.height - 4px;
+        animate x { duration: Motion.slow; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        SmoothRect {
+            width: parent.width;
+            height: parent.height;
+            radius: Theme.glass ? parent.height / 2 : Theme.r-control - 2px;
+            fill: Theme.segment-sel;
+            stroke: Theme.sel-outline;
+            stroke-width: Theme.high-contrast ? 2px : 0px;
+            rim-stops: Theme.glass-pill-border-stops;
+            rim-width: Theme.glass ? 1px : 0px;
+            shadow-blur: Theme.glass ? 6px : 2px;
+            shadow-offset-y: Theme.glass ? 2px : 1px;
+            shadow-color: Theme.segment-shadow;
+        }
+    }
+    HorizontalLayout {
+        padding: 2px;
+        for item[i] in root.items: Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: radio-button;
+            accessible-label: item.label;
+            accessible-checkable: true;
+            accessible-checked: i == root.current;
+            accessible-item-index: i;
+            accessible-item-count: root.items.length;
+            accessible-action-default => { root.current = i; root.selected(i); }
+            property <bool> wanted: root.focus-to == i;
+            changed wanted => {
+                if (self.wanted) {
+                    fs.focus();
+                    root.focus-to = -1;
+                }
+            }
+            SmoothRect {
+                width: parent.width;
+                height: parent.height;
+                radius: Theme.glass ? parent.height / 2 : Theme.r-control - 2px;
+                fill: i != root.current && ta.has-hover ? Theme.sidebar-hover : transparent;
+            }
+            Icon {
+                icon: item.icon;
+                color: Theme.label;
+                width: 18px * (Theme.fs-body / 14px);
+                height: self.width;
+            }
+            fs := FocusScope {
+                focus-on-tab-navigation: i == clamp(root.current, 0, root.items.length - 1);
+                key-pressed(event) => {
+                    if (event.text == Key.Space || event.text == Key.Return) {
+                        root.current = i;
+                        root.selected(i);
+                        return accept;
+                    }
+                    if (event.text == Key.LeftArrow || event.text == Key.UpArrow) {
+                        InputModality.tab();
+                        root.step-to(i - 1);
+                        return accept;
+                    }
+                    if (event.text == Key.RightArrow || event.text == Key.DownArrow) {
+                        InputModality.tab();
+                        root.step-to(i + 1);
+                        return accept;
+                    }
+                    reject
+                }
+                focus-gained(reason) => {
+                    if (reason == FocusReason.tab-navigation) { InputModality.tab(); }
+                }
+            }
+            FocusRing { focused: fs.has-focus; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    InputModality.pointer();
+                    fs.focus();
+                    root.current = i;
+                    root.selected(i);
+                }
+            }
         }
     }
 }
@@ -635,9 +750,14 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.appearance;
                                 title: I18n.tr("Color mode");
-                                Segmented {
-                                    min-width: 345px;
-                                    options: [I18n.tr("Follow Windows"), I18n.tr("Light"), I18n.tr("Dark")];
+                                note: root.theme-pref == 2 ? I18n.tr("Follow Windows") : root.theme-pref == 1 ? I18n.tr("Light") : I18n.tr("Dark");
+                                ModeSegmented {
+                                    accessible-label: I18n.tr("Color mode");
+                                    items: [
+                                        { icon: Fluent.dark-theme, label: I18n.tr("Follow Windows") },
+                                        { icon: Fluent.sun, label: I18n.tr("Light") },
+                                        { icon: Fluent.moon, label: I18n.tr("Dark") },
+                                    ];
                                     current: root.theme-pref == 2 ? 0 : root.theme-pref == 1 ? 1 : 2;
                                     selected(i) => {
                                         root.theme-pref = i == 0 ? 2 : i == 1 ? 1 : 0;
@@ -1142,7 +1262,7 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.key;
                                 title: I18n.tr("Extension ID");
-                                note: I18n.tr("Copy it from the extension's options page.");
+                                note: I18n.tr("Only for an unpacked extension. Leave it empty when the extension comes from the Chrome Web Store or Edge Add-ons.");
                                 last: true;
                                 Rectangle {
                                     width: min(root.id-w, root.form-w - 300px);
@@ -1157,7 +1277,7 @@ export component SettingsView inherits Rectangle {
                                         x: 12px;
                                         width: parent.width - 24px;
                                         height: 100%;
-                                        text: I18n.tr("copy from the extension options page");
+                                        text: I18n.tr("store extension - no ID needed");
                                         color: UdmState.text-faint;
                                         font-size: 12px * UdmState.text-scale;
                                         vertical-alignment: center;

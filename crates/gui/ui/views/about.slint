@@ -1,12 +1,16 @@
 import { I18n } from "../i18n.slint";
 // About: identity, version, author, project links and where the data lives.
 // The long-form texts (privacy commitments, stack notes) live in the README
-// and in docs/PRIVACY.md; this page stays a summary.
+// and in docs/PRIVACY.md; this page stays a summary. Same cards and rows as
+// Settings, so the two pages read as one app.
 
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
+import { Glyphs } from "../glyphs.slint";
 import { StatusInfo, EndpointRow } from "../model.slint";
-import { ActionButton, BrandButton, SectionTitle, KeyValue, Pill } from "../widgets.slint";
+import { ActionButton, BrandButton, Pill, CinoScrollView } from "../widgets.slint";
+import { UdmMark } from "../brand.slint";
+import { GroupTitle, SetCard, SetRow } from "settings.slint";
 
 export component AboutView inherits Rectangle {
     in property <string> version-text;
@@ -23,75 +27,112 @@ export component AboutView inherits Rectangle {
     vertical-stretch: 1;
     background: transparent;
 
-    VerticalLayout {
+    // Same column as Settings: 28px in from the left, at most 680px wide.
+    property <length> form-w: min(root.width - 56px - 12px, 680px);
+
+    CinoScrollView {
         width: 100%;
         height: 100%;
-        vertical-stretch: 1;
-        padding: UdmState.pad;
-        spacing: 14px;
-
         HorizontalLayout {
+        alignment: start;
+        padding-left: 28px;
+        VerticalLayout {
+            width: root.form-w;
+            padding-top: 28px;
+            padding-bottom: 28px;
             spacing: 10px;
             alignment: start;
-            Text {
-                text: "Universal Download Manager";
-                color: Theme.label;
-                font-size: 22px * UdmState.text-scale;
-                font-weight: 700;
+
+            // Identity: the mark, the name with version and QUIC pills, the line.
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    UdmMark { width: 56px; height: 56px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Text {
+                            text: "Universal Download Manager";
+                            color: Theme.label;
+                            font-size: 22px * UdmState.text-scale;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Pill { text: root.version-text; fg: UdmState.accent-hi; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Pill { text: root.http3-available ? I18n.tr("QUIC ready") : I18n.tr("QUIC unavailable"); fg: root.http3-available ? UdmState.ok : UdmState.warn; }
+                        }
+                    }
+                    Text {
+                        text: I18n.tr("Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands.");
+                        color: Theme.label2;
+                        font-size: 12px * UdmState.text-scale;
+                        wrap: word-wrap;
+                    }
+                }
             }
-            // The 18 px pills sat at the row's top while the 22 px title
-            // centred its glyphs in a taller line box (field report
-            // 2026-11-17); centre each pill in a full-height slot.
-            VerticalLayout {
-                alignment: center;
-                Pill { text: root.version-text; fg: UdmState.accent-hi; }
+
+            Rectangle { height: 8px; }
+            GroupTitle { text: I18n.tr("Where your data lives"); }
+            SetCard {
+                SetRow {
+                    glyph: Glyphs.home;
+                    title: I18n.tr("Installation");
+                    note: I18n.tr(root.status.mode-text);
+                }
+                SetRow {
+                    glyph: Glyphs.folder;
+                    title: I18n.tr("Data folder");
+                    note: root.status.data-dir-text;
+                    ActionButton {
+                        secondary: true;
+                        icon: Glyphs.open;
+                        label: I18n.tr("Open data folder");
+                        clicked => { root.open-data-dir(); }
+                    }
+                }
+                SetRow {
+                    glyph: Glyphs.history;
+                    title: I18n.tr("Database");
+                    note: root.status.db-text;
+                }
+                SetRow {
+                    last: true;
+                    glyph: Glyphs.log;
+                    title: I18n.tr("Log file");
+                    note: "udm.log";
+                    ActionButton {
+                        secondary: true;
+                        icon: Glyphs.open;
+                        label: I18n.tr("Open log file");
+                        clicked => { root.open-log(); }
+                    }
+                }
             }
-            VerticalLayout {
-                alignment: center;
-                Pill { text: root.http3-available ? I18n.tr("QUIC ready") : I18n.tr("QUIC unavailable"); fg: root.http3-available ? UdmState.ok : UdmState.warn; }
+
+            Rectangle { height: 8px; }
+            GroupTitle { text: I18n.tr("Project"); }
+            SetCard {
+                SetRow {
+                    last: true;
+                    glyph: Glyphs.info;
+                    title: "© 2026 Cino";
+                    note: I18n.tr("Licensed under the PolyForm Noncommercial License 1.0.0.");
+                    BrandButton { icon: Theme.dark ? @image-url("../../assets/links/github-dark.svg") : @image-url("../../assets/links/github.svg"); label: "GitHub"; clicked => { root.open-github(); } }
+                    BrandButton { icon: @image-url("../../assets/links/gitlab.svg"); label: "GitLab"; clicked => { root.open-gitlab(); } }
+                }
             }
         }
-
-        Text {
-            width: 100%;
-            text: I18n.tr("Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands.");
-            color: UdmState.text-faint;
-            font-size: 12px * UdmState.text-scale;
-            wrap: word-wrap;
-        }
-
-        SectionTitle { label: I18n.tr("Where your data lives"); }
-        KeyValue { key: I18n.tr("mode"); value: I18n.tr(root.status.mode-text); }
-        KeyValue { key: I18n.tr("data directory"); value: root.status.data-dir-text; }
-        KeyValue { key: I18n.tr("database"); value: root.status.db-text; }
-
-        SectionTitle { label: I18n.tr("Project"); }
-        Text {
-            text: "© 2026 Cino";
-            color: Theme.label2;
-            font-size: 12px * UdmState.text-scale;
-        }
-        Text {
-            width: 100%;
-            text: I18n.tr("Licensed under the PolyForm Noncommercial License 1.0.0.");
-            color: UdmState.text-faint;
-            font-size: 11px * UdmState.text-scale;
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: start;
-            BrandButton { icon: Theme.dark ? @image-url("../../assets/links/github-dark.svg") : @image-url("../../assets/links/github.svg"); label: "GitHub"; clicked => { root.open-github(); } }
-            BrandButton { icon: @image-url("../../assets/links/gitlab.svg"); label: "GitLab"; clicked => { root.open-gitlab(); } }
-        }
-
-        Rectangle { vertical-stretch: 1; }
-
-        HorizontalLayout {
-            spacing: 10px;
-            HorizontalLayout { horizontal-stretch: 1; }
-            ActionButton { label: I18n.tr("Open log file"); clicked => { root.open-log(); } }
-            ActionButton { label: I18n.tr("Open data folder"); clicked => { root.open-data-dir(); } }
         }
     }
 }

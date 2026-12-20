@@ -83,6 +83,7 @@ pub mod net;
 pub mod paths;
 pub mod request_context;
 pub mod store;
+pub mod uninstall_entry;
 pub mod updater;
 pub mod util;
 

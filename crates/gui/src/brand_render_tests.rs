@@ -106,9 +106,11 @@ fn brand_row_tile_follows_theme_and_rabbit_keeps_its_colours() {
         tile(&light)
     );
     assert_ne!(tile(&glass), tile(&dark), "Liquid Glass draws its own tile");
-    // Rabbit: the cream body above the tail, the same warm colour on every tile.
+    // Rabbit: the cream body above the tail, the same warm colour on every
+    // tile. The art is drawn at 86% and centred, so (16, 12) in the art
+    // lands at about (16, 13) on the 28px mark.
     for (name, p) in [("dark", &dark), ("light", &light), ("glass", &glass)] {
-        let (r, g, b) = at(p, 16, 12);
+        let (r, g, b) = at(p, 16, 13);
         assert!(
             r > 200 && r - b > 60,
             "rabbit body on {name} keeps its cream: {:?}",

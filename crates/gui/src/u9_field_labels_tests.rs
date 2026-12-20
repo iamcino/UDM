@@ -34,11 +34,21 @@ fn input_blocks(src: &str) -> Vec<String> {
     blocks
 }
 
+/// The name a text input gives screen readers: `accessible-label` on an
+/// app element, or `label` on cino-ui's TextField, which puts it (and the
+/// text-input role) on its inner TextInput. Setting the role on the
+/// TextField as well makes Slint warn that the text is exposed twice.
 fn label_of(block: &str) -> Option<String> {
     block.lines().find_map(|l| {
         let t = l.trim();
-        t.strip_prefix("accessible-label:").map(|v| v.trim().trim_end_matches(';').to_string())
+        t.strip_prefix("accessible-label:")
+            .or_else(|| t.strip_prefix("label:"))
+            .map(|v| v.trim().trim_end_matches(';').to_string())
     })
+}
+
+fn names_via_kit_label(block: &str) -> bool {
+    block.lines().any(|l| l.trim().starts_with("label:"))
 }
 
 fn visible_key(src: &str, key: &str) -> bool {
@@ -77,11 +87,19 @@ fn assert_blocks(
             "{file}: text input #{} accessible-label mismatch",
             i + 1
         );
-        assert!(
-            block.contains("accessible-role: text-input"),
-            "{file}: text input #{} missing accessible-role: text-input",
-            i + 1
-        );
+        if names_via_kit_label(block) {
+            assert!(
+                !block.contains("accessible-role: text-input"),
+                "{file}: text input #{} sets accessible-role on a kit TextField; its inner TextInput already has it",
+                i + 1
+            );
+        } else {
+            assert!(
+                block.contains("accessible-role: text-input"),
+                "{file}: text input #{} missing accessible-role: text-input",
+                i + 1
+            );
+        }
     }
 }
 
