@@ -176,85 +176,48 @@ pub fn select_frame_size(target_px: u32) -> u32 {
     64
 }
 
-/// Embedded PNG bytes for one exact shipped tray frame size.
-pub fn frame_png_bytes(size: u32) -> &'static [u8] {
-    match select_frame_size(size) {
-        16 => include_bytes!("../assets/tray/tray-16.png"),
-        20 => include_bytes!("../assets/tray/tray-20.png"),
-        24 => include_bytes!("../assets/tray/tray-24.png"),
-        32 => include_bytes!("../assets/tray/tray-32.png"),
-        40 => include_bytes!("../assets/tray/tray-40.png"),
-        48 => include_bytes!("../assets/tray/tray-48.png"),
-        _ => include_bytes!("../assets/tray/tray-64.png"),
-    }
+/// What the tray icon shows: the accent its rim glows in while downloads
+/// run, the update arrow, and whether the taskbar is light.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct TrayLook {
+    pub accent: Option<[u8; 3]>,
+    pub badge: bool,
+    pub light: bool,
 }
 
-/// Paint a crisp green up-arrow update badge directly onto the physical
-/// `size x size` RGBA buffer so 125%/150%/200% DPI trays never downscale
-/// a 32 px badge.
-pub fn draw_update_badge(rgba: &mut [u8], size: u32) {
-    let s = size as i32;
-    let rad = ((size as f32) * 0.25).round().max(3.0) as i32;
-    let cx = s - rad - 1;
-    let cy = s - rad - 1;
-    let set_px = |buf: &mut [u8], x: i32, y: i32, col: [u8; 4]| {
-        if x >= 0 && x < s && y >= 0 && y < s {
-            let idx = ((y * s + x) * 4) as usize;
-            if idx + 3 < buf.len() {
-                buf[idx..idx + 4].copy_from_slice(&col);
-            }
-        }
-    };
-    for y in (cy - rad)..=(cy + rad) {
-        for x in (cx - rad)..=(cx + rad) {
-            let dx = x - cx;
-            let dy = y - cy;
-            let d2 = dx * dx + dy * dy;
-            if d2 <= rad * rad {
-                let border = d2 >= (rad - 1) * (rad - 1);
-                set_px(
-                    rgba,
-                    x,
-                    y,
-                    if border {
-                        [20, 120, 55, 255]
-                    } else {
-                        [34, 197, 94, 255]
-                    },
-                );
-            }
-        }
-    }
-    let arrow_h = (rad / 2).max(2);
-    for ay in -arrow_h..=arrow_h {
-        if ay <= 0 {
-            let hw = ay + arrow_h;
-            for ax in -hw..=hw {
-                set_px(rgba, cx + ax, cy + ay, [255, 255, 255, 255]);
-            }
-        } else {
-            let stem = if rad >= 6 { 1 } else { 0 };
-            for ax in -stem..=stem {
-                set_px(rgba, cx + ax, cy + ay, [255, 255, 255, 255]);
-            }
-        }
-    }
-}
+/// The rabbit on the graphite tile at every tray size, with Cino-UI's rim
+/// and logo masks (`cino_ui::tray::TrayArt`). Written by
+/// tools/make_tray_bin.py.
+pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
 
-/// Decode the exact shipped frame for `target_px` and optionally paint the
-/// update badge onto its physical RGBA buffer.
+/// RGBA for `look` at the frame for `target_px`. The rabbit keeps its
+/// colours (`Recolor::None`): only the tile follows the taskbar and the rim
+/// the accent; the update arrow is Cino-UI's.
 #[cfg(any(windows, test))]
-pub fn build_tray_rgba(target_px: u32, badge: bool) -> Option<(Vec<u8>, u32, u32)> {
-    let size = select_frame_size(target_px);
-    let img = image::load_from_memory_with_format(frame_png_bytes(size), image::ImageFormat::Png)
-        .ok()?
-        .into_rgba8();
-    let (w, h) = (img.width(), img.height());
-    let mut raw = img.into_raw();
-    if badge {
-        draw_update_badge(&mut raw, w);
-    }
-    Some((raw, w, h))
+pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, u32)> {
+    use cino_ui::tray::{Look, Recolor, Taskbar, TrayArt};
+    let art = TrayArt::parse(TRAY_BIN).ok()?;
+    let frame = art.pick(target_px as usize);
+    let rgba = frame.render_on(
+        &Look {
+            accent: look.accent,
+            recolor: Recolor::None,
+            badge: look.badge,
+        },
+        Taskbar::from_light(look.light),
+    );
+    Some((rgba, frame.size as u32, frame.size as u32))
+}
+
+/// Whether the icon on screen (`shown` at `shown_size`) must be replaced to
+/// show `want` at `want_size`. `shown` is `None` until a `set_icon` worked.
+pub fn icon_is_stale(
+    shown: Option<TrayLook>,
+    shown_size: u32,
+    want: TrayLook,
+    want_size: u32,
+) -> bool {
+    shown != Some(want) || shown_size != want_size
 }
 
 #[cfg(windows)]
@@ -374,7 +337,14 @@ mod imp {
         summary_cache: String,
         tooltip_cache: Option<String>,
         frame_size: u32,
-        update_badge: bool,
+        /// The look on screen (`None` until a `set_icon` worked) and the
+        /// look wanted; `apply_look` closes the gap.
+        shown: Option<super::TrayLook>,
+        want: super::TrayLook,
+        /// When the taskbar colour was last read (re-read every 2 s, and on
+        /// WM_SETTINGCHANGE), and when a failed `set_icon` may be retried.
+        taskbar_read: std::time::Instant,
+        retry_at: Option<std::time::Instant>,
         icon_events: std::cell::RefCell<super::IconEventMapper>,
         /// The notification-area id of our icon, once a notification found
         /// it (see [`Tray::notify`]).
@@ -508,7 +478,11 @@ mod imp {
 
     impl Tray {
         pub fn new(vi: bool) -> Option<Tray> {
-            let (icon, frame_size) = load_icon_for_current_dpi(false)?;
+            let want = super::TrayLook {
+                light: cino_ui::windows::taskbar_prefers_light(),
+                ..Default::default()
+            };
+            let (icon, frame_size) = load_icon_for_current_dpi(want)?;
             let listener = BroadcastListener::new();
             let show_hide =
                 MenuItem::with_id(ID_SHOW_HIDE, text(vi, "Hide UDM", "Ẩn UDM"), true, None);
@@ -593,7 +567,10 @@ mod imp {
                 summary_cache: String::new(),
                 tooltip_cache: None,
                 frame_size,
-                update_badge: false,
+                shown: Some(want),
+                want,
+                taskbar_read: std::time::Instant::now(),
+                retry_at: None,
                 icon_events: Default::default(),
                 notify_id: None,
             })
@@ -656,34 +633,60 @@ mod imp {
             let _ = self._icon.set_tooltip(Some(&tip));
         }
 
-        /// Swap the tray icon between the plain art and the green up-arrow
-        /// variant that signals a held update candidate. Display-only: the
-        /// badge is a pure function of durable state, recomputed by the GUI
-        /// at launch, on every check completion and after apply. Identical
-        /// state is a no-op, so callers may invoke it on every poll tick.
+        /// Show or hide the green up arrow that signals a held update
+        /// candidate. Display-only: the badge is a pure function of durable
+        /// state, recomputed by the GUI at launch, on every check completion
+        /// and after apply. Identical state is a no-op, so callers may
+        /// invoke it on every poll tick.
         pub fn set_update_badge(&mut self, on: bool) {
-            if on == self.update_badge {
+            self.want.badge = on;
+            self.apply_look();
+        }
+
+        /// Light the tile's rim in `accent` while downloads run (`None`
+        /// when idle). Identical state is a no-op.
+        pub fn set_activity(&mut self, accent: Option<[u8; 3]>) {
+            self.want.accent = accent;
+            self.apply_look();
+        }
+
+        /// Puts the wanted look on screen at the taskbar's frame size, if it
+        /// is not there already. A failed `set_icon` (taskbar not up yet at
+        /// logon) is retried at most once a second.
+        fn apply_look(&mut self) {
+            let now = std::time::Instant::now();
+            let want_size = super::select_frame_size(current_target_icon_px());
+            if !super::icon_is_stale(self.shown, self.frame_size, self.want, want_size) {
                 return;
             }
-            let Some((icon, frame_size)) = load_icon_for_current_dpi(on) else {
+            if self.retry_at.is_some_and(|t| now < t) {
                 return;
-            };
-            if self._icon.set_icon(Some(icon)).is_ok() {
-                self.update_badge = on;
-                self.frame_size = frame_size;
+            }
+            let shown = load_icon_for_current_dpi(self.want)
+                .and_then(|(icon, size)| self._icon.set_icon(Some(icon)).ok().map(|_| size));
+            match shown {
+                Some(frame_size) => {
+                    self.shown = Some(self.want);
+                    self.frame_size = frame_size;
+                    self.retry_at = None;
+                }
+                None => self.retry_at = Some(now + std::time::Duration::from_secs(1)),
             }
         }
 
-        /// Re-register after Explorer restart (`TaskbarCreated`) or re-select
-        /// the exact per-size tray frame when taskbar DPI / settings / show
-        /// changes.
+        /// Re-register after Explorer restart (`TaskbarCreated`), follow the
+        /// taskbar colour (WM_SETTINGCHANGE "ImmersiveColorSet", with a 2 s
+        /// re-read as a safety net, like Yeager) and re-select the exact
+        /// per-size tray frame when the taskbar DPI changes.
         pub fn refresh_icon_if_needed(&mut self) {
             use std::sync::atomic::Ordering;
             if let Some(listener) = self.listener.as_ref() {
                 listener.pump();
             }
             if TASKBAR_CREATED_FLAG.swap(false, Ordering::Relaxed) {
-                if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.update_badge) {
+                self.want.light = cino_ui::windows::taskbar_prefers_light();
+                self.taskbar_read = std::time::Instant::now();
+                if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.want) {
                     let tip = self.tooltip_cache.as_deref().unwrap_or(DEFAULT_TOOLTIP);
                     if let Ok(rebuilt) = TrayIconBuilder::new()
                         .with_menu_on_left_click(super::MENU_ON_LEFT_CLICK)
@@ -695,22 +698,25 @@ mod imp {
                         self._icon = rebuilt;
                         self.notify_id = None;
                         self.frame_size = frame_size;
+                        self.shown = Some(self.want);
                         tracing::info!(frame_size, "tray icon re-registered on TaskbarCreated");
                     }
                 }
                 DPI_OR_SETTING_FLAG.store(false, Ordering::Relaxed);
                 return;
             }
-            let dpi_changed = DPI_OR_SETTING_FLAG.swap(false, Ordering::Relaxed);
-            let want_size = super::select_frame_size(current_target_icon_px());
-            if dpi_changed || want_size != self.frame_size {
-                if let Some((icon, frame_size)) = load_icon_for_current_dpi(self.update_badge) {
-                    if self._icon.set_icon(Some(icon)).is_ok() {
-                        self.frame_size = frame_size;
-                        tracing::info!(frame_size, dpi_changed, "tray icon frame re-selected");
-                    }
-                }
+            let setting_changed = DPI_OR_SETTING_FLAG.swap(false, Ordering::Relaxed);
+            if setting_changed || self.taskbar_read.elapsed() >= std::time::Duration::from_secs(2) {
+                self.want.light = cino_ui::windows::taskbar_prefers_light();
+                self.taskbar_read = std::time::Instant::now();
             }
+            if setting_changed {
+                // A DPI change can keep the frame size but still needs a
+                // fresh bitmap handle from the shell.
+                self.shown = None;
+                self.retry_at = None;
+            }
+            self.apply_look();
         }
 
         /// Show a notification from the tray icon as a notification-area
@@ -871,9 +877,9 @@ mod imp {
         }
     }
 
-    fn load_icon_for_current_dpi(badge: bool) -> Option<(Icon, u32)> {
+    fn load_icon_for_current_dpi(look: super::TrayLook) -> Option<(Icon, u32)> {
         let target_px = current_target_icon_px();
-        let (rgba, w, h) = super::build_tray_rgba(target_px, badge)?;
+        let (rgba, w, h) = super::build_tray_rgba(target_px, look)?;
         let icon = Icon::from_rgba(rgba, w, h).ok()?;
         Some((icon, w))
     }
@@ -943,6 +949,8 @@ mod imp {
         pub fn set_summary(&mut self, _total: &str, _files: &[String], _tooltip: Option<&str>) {}
 
         pub fn set_update_badge(&mut self, _on: bool) {}
+
+        pub fn set_activity(&mut self, _accent: Option<[u8; 3]>) {}
 
         pub fn refresh_icon_if_needed(&mut self) {}
 
@@ -1287,77 +1295,303 @@ mod paired_release_tests {
             Some(TrayAction::Show)
         );
     }
+}
+
+#[cfg(test)]
+mod tray_art_tests {
+    use super::{
+        build_tray_rgba, icon_is_stale, select_frame_size, target_icon_px_for_dpi, TrayLook,
+    };
+    use cino_ui::tray::TrayArt;
+
+    const PINK: [u8; 3] = [0xb8, 0x32, 0x68];
+
+    fn art() -> TrayArt<'static> {
+        TrayArt::parse(super::TRAY_BIN).expect("tray.bin parses")
+    }
+
+    fn luma(px: &[u8]) -> f32 {
+        0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32
+    }
 
     #[test]
-    fn tray_pngs_have_exact_per_size_dimensions() {
+    fn tray_bin_parses_with_all_sizes() {
+        let sizes: Vec<u32> = art().sizes().map(|s| s as u32).collect();
+        assert_eq!(sizes, super::TRAY_SIZES.to_vec());
         for size in super::TRAY_SIZES {
-            let img = image::load_from_memory_with_format(
-                super::frame_png_bytes(size),
-                image::ImageFormat::Png,
-            )
-            .unwrap();
-            assert_eq!(
-                (img.width(), img.height()),
-                (size, size),
-                "tray-{size}.png must be {size}x{size}"
-            );
+            let (rgba, w, h) = build_tray_rgba(size, TrayLook::default()).unwrap();
+            assert_eq!((w, h), (size, size));
+            assert_eq!(rgba.len(), (size * size * 4) as usize);
         }
-        let upd = image::load_from_memory_with_format(
-            include_bytes!("../assets/tray/tray-32-update.png"),
-            image::ImageFormat::Png,
+    }
+
+    #[test]
+    fn frame_matches_taskbar_dpi() {
+        for (dpi, size) in [(96, 16), (120, 20), (144, 24), (192, 32)] {
+            assert_eq!(select_frame_size(target_icon_px_for_dpi(dpi)), size);
+            let (_, w, _) =
+                build_tray_rgba(target_icon_px_for_dpi(dpi), TrayLook::default()).unwrap();
+            assert_eq!(w, size, "{dpi} dpi");
+        }
+    }
+
+    #[test]
+    fn light_taskbar_lightens_tile_keeps_rabbit() {
+        let frame = art().pick(32);
+        let dark = build_tray_rgba(32, TrayLook::default()).unwrap().0;
+        let light = build_tray_rgba(
+            32,
+            TrayLook {
+                light: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .0;
+        let (mut tile, mut rabbit) = (0, 0);
+        for i in 0..32 * 32 {
+            let px = i * 4;
+            if frame.logo[i] == 0 && frame.rim[i] < 32 && dark[px + 3] == 255 {
+                tile += 1;
+                assert!(luma(&dark[px..px + 3]) < 50.0, "dark tile at {i}");
+                assert!(luma(&light[px..px + 3]) > 200.0, "light tile at {i}");
+            }
+            // The rim glow reaches a little way in (and is drawn in the
+            // light edge colour on a light taskbar), so only pixels clear of
+            // it must be untouched.
+            if frame.logo[i] == 255 && frame.rim[i] == 0 {
+                rabbit += 1;
+                assert_eq!(
+                    dark[px..px + 4],
+                    light[px..px + 4],
+                    "rabbit pixel {i} changed"
+                );
+            }
+        }
+        assert!(tile > 20 && rabbit > 20, "tile {tile}, rabbit {rabbit}");
+    }
+
+    #[test]
+    fn activity_lights_rim_in_accent() {
+        let frame = art().pick(32);
+        for light in [false, true] {
+            let idle = build_tray_rgba(
+                32,
+                TrayLook {
+                    light,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0;
+            let busy = build_tray_rgba(
+                32,
+                TrayLook {
+                    light,
+                    accent: Some(PINK),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0;
+            let rim = (0..32 * 32)
+                .filter(|&i| frame.rim[i] > 200 && frame.logo[i] == 0)
+                .collect::<Vec<_>>();
+            assert!(!rim.is_empty());
+            for i in rim {
+                let (r, g) = (busy[i * 4] as i32, busy[i * 4 + 1] as i32);
+                assert!(
+                    r - g > 80,
+                    "busy rim at {i} not pink: {:?}",
+                    &busy[i * 4..i * 4 + 3]
+                );
+                let (r, g) = (idle[i * 4] as i32, idle[i * 4 + 1] as i32);
+                assert!(
+                    (r - g).abs() < 30,
+                    "idle rim at {i} tinted: {:?}",
+                    &idle[i * 4..i * 4 + 3]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn badge_is_drawn_on_both_taskbars() {
+        for light in [false, true] {
+            for size in [16, 24, 32] {
+                let plain = build_tray_rgba(
+                    size,
+                    TrayLook {
+                        light,
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+                .0;
+                let badged = build_tray_rgba(
+                    size,
+                    TrayLook {
+                        light,
+                        badge: true,
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+                .0;
+                let n = size as usize;
+                // Top-right quarter holds Cino-UI's green arrow.
+                let green = (0..n / 3)
+                    .flat_map(|y| (n * 2 / 3..n).map(move |x| (y * n + x) * 4))
+                    .filter(|&p| {
+                        badged[p + 1] as i32 - badged[p] as i32 > 60 && badged[p + 1] > 150
+                    })
+                    .count();
+                assert!(green >= 3, "{size}px light={light}: {green} green pixels");
+                assert_ne!(plain, badged);
+            }
+        }
+    }
+
+    #[test]
+    fn light_tile_has_no_row_lines() {
+        // 0.11.1 fits the dark tile with one straight line, so every tile
+        // pixel (no rabbit) lands on Cino-UI's light ramp, mixed with the
+        // light edge colour by the rim glow; the old per-row mean left
+        // visible steps between rows.
+        let (top, bottom) = cino_ui::tray::LIGHT_TILE;
+        let edge = cino_ui::tray::LIGHT_EDGE;
+        for size in [24usize, 32, 64] {
+            let frame = art().pick(size);
+            let light = build_tray_rgba(
+                size as u32,
+                TrayLook {
+                    light: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0;
+            // Per row: the sum and count of (got - want) over tile pixels.
+            let mut rows = vec![(0f32, 0u32); size];
+            for i in 0..size * size {
+                if frame.logo[i] != 0 || frame.rim[i] >= 32 || frame.rgba[i * 4 + 3] != 255 {
+                    continue;
+                }
+                let t = (i / size) as f32 / (size - 1) as f32;
+                let m = frame.rim[i] as f32 / 255.0;
+                for k in 0..3 {
+                    let ramp = top[k] as f32 + (bottom[k] as f32 - top[k] as f32) * t;
+                    let want = ramp * (1.0 - m) + edge[k] as f32 * m;
+                    let off = light[i * 4 + k] as f32 - want;
+                    rows[i / size].0 += off;
+                    rows[i / size].1 += 1;
+                }
+            }
+            let checked: u32 = rows.iter().map(|r| r.1).sum();
+            for (y, &(sum, n)) in rows.iter().enumerate() {
+                if n >= 6 {
+                    let mean = sum / n as f32;
+                    // A row line shifts a whole row; single pixels beside the
+                    // rabbit carry a little Lanczos ringing of the outline
+                    // where the logo mask is already 0, hence 4 not 0.
+                    assert!(
+                        mean.abs() <= 4.0,
+                        "{size}px row {y} sits {mean} off the ramp (a row line)"
+                    );
+                }
+            }
+            assert!(checked >= 10, "{size}px: only {checked} tile pixels");
+        }
+    }
+
+    /// Evidence sheet for the PR: every look at 16/20/24/32 px on a dark
+    /// and a light taskbar, blown up 4x. Writes tray-looks.png under
+    /// UDM_TRAY_RENDER_DIR.
+    #[test]
+    #[ignore = "evidence generator: run explicitly with UDM_TRAY_RENDER_DIR set"]
+    fn tray_look_sheet() {
+        let Some(dir) = std::env::var_os("UDM_TRAY_RENDER_DIR").map(std::path::PathBuf::from)
+        else {
+            return;
+        };
+        const K: usize = 4;
+        const CELL: usize = 32 * K + 16;
+        let looks = [
+            TrayLook::default(),
+            TrayLook {
+                accent: Some(PINK),
+                ..Default::default()
+            },
+            TrayLook {
+                accent: Some([0x09, 0x69, 0xda]),
+                ..Default::default()
+            },
+            TrayLook {
+                badge: true,
+                ..Default::default()
+            },
+        ];
+        let sizes = [16u32, 20, 24, 32];
+        let (w, h) = (CELL * sizes.len() * looks.len(), CELL * 2);
+        let mut sheet = vec![0u8; w * h * 3];
+        for (row, light) in [false, true].into_iter().enumerate() {
+            let bar: [u8; 3] = if light {
+                [0xee, 0xee, 0xee]
+            } else {
+                [0x20, 0x20, 0x20]
+            };
+            for px in sheet[row * CELL * w * 3..(row + 1) * CELL * w * 3].chunks_exact_mut(3) {
+                px.copy_from_slice(&bar);
+            }
+            for (li, look) in looks.iter().enumerate() {
+                for (si, &size) in sizes.iter().enumerate() {
+                    let (rgba, n, _) = build_tray_rgba(size, TrayLook { light, ..*look }).unwrap();
+                    let n = n as usize;
+                    let (ox, oy) = ((li * sizes.len() + si) * CELL + 8, row * CELL + 8);
+                    for y in 0..n * K {
+                        for x in 0..n * K {
+                            let p = &rgba[((y / K) * n + x / K) * 4..][..4];
+                            let a = p[3] as u32;
+                            let o = ((oy + y) * w + ox + x) * 3;
+                            for k in 0..3 {
+                                sheet[o + k] =
+                                    ((p[k] as u32 * a + bar[k] as u32 * (255 - a)) / 255) as u8;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        std::fs::create_dir_all(&dir).unwrap();
+        image::save_buffer(
+            dir.join("tray-looks.png"),
+            &sheet,
+            w as u32,
+            h as u32,
+            image::ColorType::Rgb8,
         )
         .unwrap();
-        assert_eq!((upd.width(), upd.height()), (32, 32));
     }
 
     #[test]
-    fn tray_ico_has_all_seven_per_size_frames() {
-        let bytes = include_bytes!("../assets/tray/tray.ico");
-        assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
-        let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
-        assert_eq!(count, super::TRAY_SIZES.len());
-        for (i, &expected) in super::TRAY_SIZES.iter().enumerate() {
-            let off = 6 + i * 16;
-            let w = if bytes[off] == 0 {
-                256
-            } else {
-                u32::from(bytes[off])
-            };
-            let h = if bytes[off + 1] == 0 {
-                256
-            } else {
-                u32::from(bytes[off + 1])
-            };
-            assert_eq!((w, h), (expected, expected));
-        }
-    }
-
-    #[test]
-    fn dpi_selects_exact_frame_and_renders_crisp_badge_at_150_percent() {
-        assert_eq!(
-            super::select_frame_size(super::target_icon_px_for_dpi(96)),
-            16
-        );
-        assert_eq!(
-            super::select_frame_size(super::target_icon_px_for_dpi(120)),
-            20
-        );
-        assert_eq!(
-            super::select_frame_size(super::target_icon_px_for_dpi(144)),
+    fn tray_look_dedupes() {
+        let idle = TrayLook::default();
+        let busy = TrayLook {
+            accent: Some(PINK),
+            ..idle
+        };
+        assert!(icon_is_stale(None, 24, idle, 24));
+        assert!(!icon_is_stale(Some(idle), 24, idle, 24));
+        assert!(icon_is_stale(Some(idle), 24, busy, 24));
+        assert!(icon_is_stale(Some(busy), 24, busy, 32));
+        assert!(icon_is_stale(
+            Some(idle),
+            24,
+            TrayLook {
+                light: true,
+                ..idle
+            },
             24
-        );
-        assert_eq!(
-            super::select_frame_size(super::target_icon_px_for_dpi(192)),
-            32
-        );
-
-        let (plain, pw, ph) = super::build_tray_rgba(24, false).unwrap();
-        let (badged, bw, bh) = super::build_tray_rgba(24, true).unwrap();
-        assert_eq!((pw, ph), (24, 24));
-        assert_eq!((bw, bh), (24, 24));
-        assert_ne!(plain, badged);
-        // Bottom-right quadrant center pixel (17, 17) must be inside the crisp badge.
-        let idx = (17 * 24 + 17) * 4;
-        assert_eq!(badged[idx + 3], 255, "badge pixel at 150% must be opaque");
+        ));
     }
 }
