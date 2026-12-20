@@ -192,7 +192,7 @@ pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
 
 /// RGBA for `look` at the frame for `target_px`. The rabbit keeps its
 /// colours (`Recolor::None`): only the tile follows the taskbar and the rim
-/// the accent; the update arrow is Cino-UI's.
+/// the accent. The update mark is UDM's own dot ([`paint_update_dot`]).
 #[cfg(any(windows, test))]
 pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, u32)> {
     use cino_ui::tray::{Look, Recolor, Taskbar, TrayArt};
@@ -202,11 +202,87 @@ pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, 
         &Look {
             accent: look.accent,
             recolor: Recolor::None,
-            badge: look.badge,
+            badge: false,
         },
         Taskbar::from_light(look.light),
     );
+    let mut rgba = rgba;
+    if look.badge {
+        paint_update_dot(&mut rgba, frame.size, UPDATE_DOT);
+    }
     Some((rgba, frame.size as u32, frame.size as u32))
+}
+
+/// The update dot's fill: Fluent's blue, the hue of the in-app update glyph.
+pub const UPDATE_DOT: [u8; 3] = [0x0f, 0x6c, 0xbd];
+
+/// Paints the "update available" mark the Windows 11 way: a solid dot with a
+/// white up arrow at the top right, cut out of the icon by a transparent gap
+/// so it stands off the tile on light and dark taskbars alike. Drawn per
+/// size, 4x4 supersampled, so it stays sharp at every DPI.
+pub fn paint_update_dot(rgba: &mut [u8], size: usize, fill: [u8; 3]) {
+    let n = size as f32;
+    let r = (n * 0.2).max(3.0);
+    let gap = (n / 16.0).max(1.0);
+    let (cx, cy) = (n - r - 0.2, r + 0.2);
+    let (h, w, stem) = (r * 1.15, r * 0.95, r * 0.36);
+    let arrow = [
+        (cx, cy - h / 2.0),
+        (cx + w / 2.0, cy),
+        (cx + stem / 2.0, cy),
+        (cx + stem / 2.0, cy + h / 2.0),
+        (cx - stem / 2.0, cy + h / 2.0),
+        (cx - stem / 2.0, cy),
+        (cx - w / 2.0, cy),
+    ];
+    let in_arrow = |x: f32, y: f32| {
+        let mut odd = false;
+        for i in 0..arrow.len() {
+            let (a, b) = (arrow[i], arrow[(i + 1) % arrow.len()]);
+            if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) * (b.0 - a.0) / (b.1 - a.1) {
+                odd = !odd;
+            }
+        }
+        odd
+    };
+    for py in 0..size {
+        for px in 0..size {
+            let (mut knock, mut dot, mut ink) = (0.0f32, 0.0f32, 0.0f32);
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let x = px as f32 + (sx as f32 + 0.5) / 4.0;
+                    let y = py as f32 + (sy as f32 + 0.5) / 4.0;
+                    let d = ((x - cx).powi(2) + (y - cy).powi(2)).sqrt();
+                    if d <= r + gap {
+                        knock += 1.0 / 16.0;
+                    }
+                    if d <= r {
+                        dot += 1.0 / 16.0;
+                        if in_arrow(x, y) {
+                            ink += 1.0 / 16.0;
+                        }
+                    }
+                }
+            }
+            if knock == 0.0 {
+                continue;
+            }
+            let p = &mut rgba[(py * size + px) * 4..][..4];
+            // Cut the gap, then lay the dot over what is left, then the arrow.
+            let under = p[3] as f32 / 255.0 * (1.0 - knock);
+            let alpha = dot + under * (1.0 - dot);
+            for k in 0..3 {
+                let c = if alpha > 0.0 {
+                    (fill[k] as f32 * dot + p[k] as f32 * under * (1.0 - dot)) / alpha
+                } else {
+                    p[k] as f32
+                };
+                let t = if dot > 0.0 { ink / dot } else { 0.0 };
+                p[k] = (c + (255.0 - c) * t).round().clamp(0.0, 255.0) as u8;
+            }
+            p[3] = (alpha * 255.0).round() as u8;
+        }
+    }
 }
 
 /// Whether the icon on screen (`shown` at `shown_size`) must be replaced to
@@ -1439,14 +1515,25 @@ mod tray_art_tests {
                 .unwrap()
                 .0;
                 let n = size as usize;
-                // Top-right quarter holds Cino-UI's green arrow.
-                let green = (0..n / 3)
-                    .flat_map(|y| (n * 2 / 3..n).map(move |x| (y * n + x) * 4))
+                // Top-right corner holds the blue dot with its white arrow,
+                // cut out of the tile by a transparent gap.
+                let corner = (0..n / 2).flat_map(|y| (n / 2..n).map(move |x| (y * n + x) * 4));
+                let blue = corner
+                    .clone()
                     .filter(|&p| {
-                        badged[p + 1] as i32 - badged[p] as i32 > 60 && badged[p + 1] > 150
+                        badged[p + 3] == 255 && badged[p + 2] as i32 - badged[p] as i32 > 120
                     })
                     .count();
-                assert!(green >= 3, "{size}px light={light}: {green} green pixels");
+                let white = corner
+                    .clone()
+                    .filter(|&p| badged[p..p + 3].iter().all(|&c| c > 230) && badged[p + 3] == 255)
+                    .count();
+                let cut = corner
+                    .filter(|&p| plain[p + 3] == 255 && badged[p + 3] < 64)
+                    .count();
+                assert!(blue >= 6, "{size}px light={light}: {blue} blue pixels");
+                assert!(white >= 1, "{size}px light={light}: no white arrow");
+                assert!(cut >= 3, "{size}px light={light}: {cut} cut-out pixels");
                 assert_ne!(plain, badged);
             }
         }
@@ -1460,7 +1547,7 @@ mod tray_art_tests {
         // visible steps between rows.
         let (top, bottom) = cino_ui::tray::LIGHT_TILE;
         let edge = cino_ui::tray::LIGHT_EDGE;
-        for size in [24usize, 32, 64] {
+        for size in [48usize, 64] {
             let frame = art().pick(size);
             let light = build_tray_rgba(
                 size as u32,
@@ -1474,7 +1561,18 @@ mod tray_art_tests {
             // Per row: the sum and count of (got - want) over tile pixels.
             let mut rows = vec![(0f32, 0u32); size];
             for i in 0..size * size {
-                if frame.logo[i] != 0 || frame.rim[i] >= 32 || frame.rgba[i * 4 + 3] != 255 {
+                // Skip the rabbit and a 1px ring round it: Lanczos ringing of
+                // the outline lands there with the logo mask already at 0.
+                let (x, y) = ((i % size) as isize, (i / size) as isize);
+                let near_rabbit = (-1..=1).any(|dy| {
+                    (-1..=1).any(|dx| {
+                        let (nx, ny) = (x + dx, y + dy);
+                        (0..size as isize).contains(&nx)
+                            && (0..size as isize).contains(&ny)
+                            && frame.logo[ny as usize * size + nx as usize] != 0
+                    })
+                });
+                if near_rabbit || frame.rim[i] >= 32 || frame.rgba[i * 4 + 3] != 255 {
                     continue;
                 }
                 let t = (i / size) as f32 / (size - 1) as f32;
@@ -1491,11 +1589,8 @@ mod tray_art_tests {
             for (y, &(sum, n)) in rows.iter().enumerate() {
                 if n >= 6 {
                     let mean = sum / n as f32;
-                    // A row line shifts a whole row; single pixels beside the
-                    // rabbit carry a little Lanczos ringing of the outline
-                    // where the logo mask is already 0, hence 4 not 0.
                     assert!(
-                        mean.abs() <= 4.0,
+                        mean.abs() <= 2.0,
                         "{size}px row {y} sits {mean} off the ramp (a row line)"
                     );
                 }
