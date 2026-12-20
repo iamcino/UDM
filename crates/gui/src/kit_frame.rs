@@ -337,13 +337,22 @@ pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
 }
 
 /// A secondary window (browser download, quick add, drop target, batch)
-/// takes the main window's whole kit theme: glass style, opacity, icon
-/// style, contrast and text size too, not only family/dark/accent, or a
-/// Crystal 5% main window opens a Regular 45% dialog. Cheap: Slint ignores
-/// a set to the value a property already has.
+/// sets family, dark, accent and frosted from the main window's indexes in
+/// its own apply-appearance; this adds the rest of the main kit theme
+/// (glass style, opacity, icon style, reduced transparency, contrast, text
+/// size), or a Crystal 5% main window opens a Regular 45% dialog. It leaves
+/// the four index-driven inputs to the dialog. Cheap: Slint ignores a set
+/// to the value a property already has.
 pub fn follow_main_theme(main: &crate::AppWindow, dst: &crate::Theme<'_>) {
     use slint::ComponentHandle as _;
-    sync_kit_theme(&main.global::<crate::Theme>(), dst);
+    let src = main.global::<crate::Theme>();
+    dst.set_glass_style(src.get_glass_style());
+    dst.set_glass_opacity(src.get_glass_opacity());
+    dst.set_glass_icon_style(src.get_glass_icon_style());
+    dst.set_reduced_transparency(src.get_reduced_transparency());
+    dst.set_contrast_colors(src.get_contrast_colors());
+    dst.set_high_contrast(src.get_high_contrast());
+    dst.set_text_scale(src.get_text_scale());
 }
 
 /// The main window's DWM backdrop on a secondary window, once it is shown
