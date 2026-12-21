@@ -78,6 +78,9 @@ pub fn open(g: &Rc<Gui>) {
     let window = g.batch.borrow().window.clone();
     if let Some(window) = window {
         let _ = window.show();
+        if let Some(main) = g.ui.upgrade() {
+            crate::kit_frame::backdrop_like_main(&main, window.window());
+        }
             window.invoke_grab_focus();
     }
     tracing::info!("batch builder opened");
@@ -505,6 +508,7 @@ fn paint(g: &Rc<Gui>) {
      window.set_theme_family(family);
      window.set_theme_frosted(frosted);
      window.invoke_apply_appearance();
+     crate::kit_frame::follow_main_theme(&ui, &window.global::<crate::Theme>());
 }
 #[cfg(test)]
 mod tests {

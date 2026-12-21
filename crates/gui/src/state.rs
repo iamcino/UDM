@@ -4507,8 +4507,11 @@ fn open_firefox_extension_update(g: &Rc<Gui>) {
 /// The toggle handler (item 1), an immediate callback like
 /// checks-toggled: ON spawns the sibling UDM-host.exe --register,
 /// OFF spawns --unregister, never registering inside the GUI
-/// process. Chrome needs a valid extension ID from the row's field;
-/// an empty or illegal ID leaves the toggle off and writes nothing.
+/// process. Chrome takes the ID in the row's field, for an unpacked
+/// (sideloaded) extension; an empty field means the store build, whose
+/// IDs every registration allows anyway (CHROMIUM_STORE_EXTENSION_IDS),
+/// so a store install needs no ID typed in. An illegal ID leaves the
+/// toggle off and writes nothing.
 /// On a failed spawn the toggle reverts and the error is toasted.
 fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
@@ -4521,12 +4524,17 @@ fn set_browser_toggle(g: &Rc<Gui>, browser: &str, enabled: bool) {
         }
     };
     let ext_id = if browser == "chromium" || browser == "chrome" {
-        let id = ui.get_set_chrome_extension_id().to_string();
+        let typed = ui.get_set_chrome_extension_id().trim().to_string();
+        let id = if typed.is_empty() {
+            usagi::integration::CHROMIUM_STORE_EXTENSION_IDS[0].to_string()
+        } else {
+            typed
+        };
         if enabled && !crate::browser::valid_extension_id(&id) {
             revert(g, browser, enabled);
             toast(
                 g,
-                "enter a Chrome extension ID first - copy it from the extension options page"
+                "that is not a Chrome extension ID - copy it from the extension options page, or leave the field empty for the store extension"
                     .into(),
                 true,
             );
@@ -7643,8 +7651,12 @@ mod a1_render_tests {
         g.ui.set_view(2);
         g.ui.set_settings_page(0);
         let still = g.render("fb3-guide-other-page-still", (1040, 640));
+        // Compare above the status bar only: the two fixtures' idle engines
+        // can report gamma.bin as active or queued at render time, and that
+        // count is not what this test is about.
+        let page = 1040 * 600;
         assert!(
-            after == still,
+            after[..page] == still[..page],
             "closing the guide must leave the General page unscrolled"
         );
     }

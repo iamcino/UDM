@@ -1274,6 +1274,9 @@ fn download_inner(
         let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
         let staging_dir = staged.dir.clone();
         swap_tree(layout, &staging_dir, &mut staged.exes)?;
+        // Setup is not run, so point "Installed apps" at the new version
+        // here. Best effort: the next start retries with its own version.
+        log_entry_refresh(layout, version);
         // The applying process still reports the old crate version, so
         // the archive just installed is kept by the version argument.
         sweep_firefox(layout.base(), version);
@@ -1515,7 +1518,25 @@ fn cleanup_loop(layout: &InstallLayout, attempts: u32) {
 /// after [`CLEANUP_ATTEMPTS`] is kept for the next start.
 pub fn finish_previous_update(layout: &InstallLayout) {
     let layout = layout.clone();
-    std::thread::spawn(move || cleanup_loop(&layout, CLEANUP_ATTEMPTS));
+    std::thread::spawn(move || {
+        // An update applied by an older build left the uninstall entry on
+        // the old version; this build knows its own.
+        log_entry_refresh(&layout, VERSION);
+        cleanup_loop(&layout, CLEANUP_ATTEMPTS)
+    });
+}
+
+/// Rewrite the uninstall entry's version for this install and log the
+/// outcome when something happened. Never fails the caller.
+fn log_entry_refresh(layout: &InstallLayout, version: &str) {
+    use crate::uninstall_entry::{refresh, Refresh};
+    match refresh(layout.base(), version) {
+        Refresh::NoEntry | Refresh::Current => {}
+        Refresh::Updated => tracing::info!(version, "uninstall entry now shows this version"),
+        Refresh::Failed(why) => {
+            tracing::warn!(version, %why, "uninstall entry still shows an older version")
+        }
+    }
 }
 
 /// On CLI start: one pass before the command returns. Further retries

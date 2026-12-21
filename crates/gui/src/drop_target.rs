@@ -75,6 +75,9 @@ pub fn open(g: &Rc<Gui>) {
         // Show first: an unrealised window reports a zero size, which would
         // anchor it off-screen (the popup's lesson).
         let _ = window.show();
+        if let Some(main) = g.ui.upgrade() {
+            crate::kit_frame::backdrop_like_main(&main, window.window());
+        }
         place(g);
         window.invoke_grab_focus();
     }
@@ -286,6 +289,7 @@ fn paint(g: &Rc<Gui>) {
          window.set_theme_frosted(frosted);
          window.invoke_apply_appearance();
      }
+     crate::kit_frame::follow_main_theme(&ui, &window.global::<crate::Theme>());
 }
 
 /// Top-right of the captured work area, clamped inside it. The tray popup
