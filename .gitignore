@@ -67,3 +67,6 @@ __pycache__/
 /.agents/
 /.claude/
 note_for_agent*
+
+# PowerShell local cache.
+/Microsoft/
