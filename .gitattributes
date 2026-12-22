@@ -5,3 +5,6 @@ crates/gui/assets/glyphs/sources/*.svg -text
 
 # Source-contract tests parse .slint text; keep LF on Windows checkouts.
 *.slint text eol=lf
+
+# Media playlists are test input: byte for byte the same on every checkout.
+crates/core/tests/fixtures/** -text
