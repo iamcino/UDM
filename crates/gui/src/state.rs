@@ -2703,6 +2703,7 @@ fn task_display_name(g: &Rc<Gui>, id: u64) -> String {
 
 pub(crate) fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
+    crate::num::set_vietnamese(ui.get_language_index() == 1);
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
     // Reuse the existing refresh (no extra timer), writing only invalid offsets.
     if ui.get_table_needs_scroll_clamp() {
@@ -2799,7 +2800,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
             .filter(|task| selected.contains(&task.id))
             .map(|task| task.total_size),
     );
-    ui.set_selected_size(util::human_bytes(bytes as f64).into());
+    ui.set_selected_size(crate::num::human_bytes(bytes as f64).into());
     ui.set_selected_unknown(unknown);
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
@@ -2894,7 +2895,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
         paused_count: totals.paused as i32,
         completed_count: totals.completed as i32,
         failed_count: totals.failed as i32,
-        speed_text: SharedString::from(util::human_speed(totals.active_speed)),
+        speed_text: SharedString::from(crate::num::human_speed(totals.active_speed)),
         db_text: prev_status.db_text,
         mode_text: SharedString::from(match udm_host::scope::discover(paths) {
             udm_host::reg::InstallScope::Portable => "Runs without installation",
@@ -2922,18 +2923,18 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
                 status.disk_text = SharedString::from(if ui.get_language_index() == 1 {
                     format!(
                         "Trống {} / {}",
-                        util::human_bytes(free as f64),
-                        util::human_bytes(total as f64)
+                        crate::num::human_bytes(free as f64),
+                        crate::num::human_bytes(total as f64)
                     )
                 } else {
                     format!(
                         "{} free of {}",
-                        util::human_bytes(free as f64),
-                        util::human_bytes(total as f64)
+                        crate::num::human_bytes(free as f64),
+                        crate::num::human_bytes(total as f64)
                     )
                 });
-                status.disk_free_text = util::human_bytes(free as f64).into();
-                let total_text = util::human_bytes(total as f64);
+                status.disk_free_text = crate::num::human_bytes(free as f64).into();
+                let total_text = crate::num::human_bytes(total as f64);
                 status.disk_note_text = if ui.get_language_index() == 1 {
                     format!("trống trên {total_text}")
                 } else {
@@ -2948,7 +2949,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
             let mut status = ui.get_status();
             status.db_text = SharedString::from(format!(
                 "db {} · {} task{}",
-                util::human_bytes(stats.db_bytes as f64),
+                crate::num::human_bytes(stats.db_bytes as f64),
                 stats.tasks,
                 if stats.tasks == 1 { "" } else { "s" }
             ));
@@ -3129,12 +3130,12 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
     let progress_text = match s.total_size {
         Some(total) => format!(
             "{} / {}",
-            util::human_bytes(s.received as f64),
-            util::human_bytes(total as f64)
+            crate::num::human_bytes(s.received as f64),
+            crate::num::human_bytes(total as f64)
         ),
         None => format!(
             "{} / {}",
-            util::human_bytes(s.received as f64),
+            crate::num::human_bytes(s.received as f64),
             if vietnamese {
                 "không rõ kích thước"
             } else {
@@ -3146,10 +3147,10 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         format!(
             "{} {}",
             if vietnamese { "xác minh" } else { "verifying" },
-            util::human_speed(s.verify_bps)
+            crate::num::human_speed(s.verify_bps)
         )
     } else if s.state == TaskState::Downloading && s.speed_bps > 0.0 {
-        util::human_speed(s.speed_bps)
+        crate::num::human_speed(s.speed_bps)
     } else {
         String::new()
     };
@@ -3227,7 +3228,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
         percent,
         progress_text: SharedString::from(progress_text),
         size_text: SharedString::from(match s.total_size {
-            Some(t) => util::human_bytes(t as f64),
+            Some(t) => crate::num::human_bytes(t as f64),
             None => "unknown size".to_string(),
         }),
         speed_text: SharedString::from(speed),
@@ -3450,10 +3451,10 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
         format!(
             "{} {}",
             if vietnamese { "xác minh" } else { "verifying" },
-            util::human_speed(s.verify_bps)
+            crate::num::human_speed(s.verify_bps)
         )
     } else if downloading && s.speed_bps > 0.0 {
-        util::human_speed(s.speed_bps)
+        crate::num::human_speed(s.speed_bps)
     } else {
         String::new()
     };
@@ -3496,9 +3497,9 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
         url: SharedString::from(s.url.clone()),
         state: SharedString::from(s.state.as_str()),
         state_label: SharedString::from(state_label_with_retry(s, vietnamese)),
-        received_text: SharedString::from(util::human_bytes(s.received as f64)),
+        received_text: SharedString::from(crate::num::human_bytes(s.received as f64)),
         total_text: SharedString::from(match s.total_size {
-            Some(t) => util::human_bytes(t as f64),
+            Some(t) => crate::num::human_bytes(t as f64),
             None => "unknown size".to_string(),
         }),
         percent: if s.state == TaskState::Completed {
@@ -3559,9 +3560,9 @@ fn recovery_row(e: &RecoveryEntry, _vietnamese: bool) -> TaskRow {
         url: SharedString::from(url),
         state: SharedString::from("recovery-required"),
         state_label: SharedString::from("Needs recovery"),
-        received_text: SharedString::from(util::human_bytes(0.0)),
+        received_text: SharedString::from(crate::num::human_bytes(0.0)),
         total_text: SharedString::from(match e.size_hint {
-            Some(t) => util::human_bytes(t as f64),
+            Some(t) => crate::num::human_bytes(t as f64),
             None => "unknown size".to_string(),
         }),
         percent: -1.0,
@@ -3610,7 +3611,7 @@ fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
         state_label: SharedString::from(EXPIRED_INTEGRATION_TEXT),
         received_text: SharedString::from(""),
         total_text: SharedString::from(match notice.size_hint {
-            Some(size) => util::human_bytes(size as f64),
+            Some(size) => crate::num::human_bytes(size as f64),
             None => String::new(),
         }),
         percent: -1.0,
@@ -6116,7 +6117,7 @@ mod selection_totals_tests {
         f.ui.invoke_toggle_selection(beta.to_string().into());
         assert_eq!(f.ui.get_selected_count(), 2);
         assert_eq!(f.ui.get_selected_unknown(), 2);
-        assert_eq!(f.ui.get_selected_size().to_string(), util::human_bytes(0.0));
+        assert_eq!(f.ui.get_selected_size().to_string(), crate::num::human_bytes(0.0));
 
         f.ui.invoke_clear_selection();
         let payload = vec![0x42u8; 4097];
@@ -6126,7 +6127,7 @@ mod selection_totals_tests {
         assert_eq!(f.ui.get_selected_unknown(), 0);
         assert_eq!(
             f.ui.get_selected_size().to_string(),
-            util::human_bytes(payload.len() as f64)
+            crate::num::human_bytes(payload.len() as f64)
         );
 
         f.ui.invoke_toggle_selection(alpha.to_string().into());
@@ -6135,7 +6136,7 @@ mod selection_totals_tests {
         assert_eq!(f.ui.get_selected_unknown(), 2);
         assert_eq!(
             f.ui.get_selected_size().to_string(),
-            util::human_bytes(payload.len() as f64)
+            crate::num::human_bytes(payload.len() as f64)
         );
 
         // refresh really prunes the selection itself to visible rows; the hidden
@@ -6144,13 +6145,13 @@ mod selection_totals_tests {
         refresh_ui(&f.g);
         assert_eq!(f.ui.get_selected_count(), 1);
         assert_eq!(f.ui.get_selected_unknown(), 1);
-        assert_eq!(f.ui.get_selected_size().to_string(), util::human_bytes(0.0));
+        assert_eq!(f.ui.get_selected_size().to_string(), crate::num::human_bytes(0.0));
         assert_eq!(f.g.selection.borrow().selected, BTreeSet::from([alpha]));
         f.ui.set_filter("".into());
         refresh_ui(&f.g);
         assert_eq!(f.ui.get_selected_count(), 1);
         assert_eq!(f.ui.get_selected_unknown(), 1);
-        assert_eq!(f.ui.get_selected_size().to_string(), util::human_bytes(0.0));
+        assert_eq!(f.ui.get_selected_size().to_string(), crate::num::human_bytes(0.0));
     }
 }
 

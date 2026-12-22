@@ -23,6 +23,7 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - After an in-app update, the installed apps list in Windows shows the new version.
 - Text stays readable on thin light glass over a dark wallpaper.
 - The browser connection for Chromium no longer asks for an extension ID when you use the store version.
+- Sizes and speeds use the decimal comma everywhere when UDM is in Vietnamese.
 
 ## 0.11.0
 

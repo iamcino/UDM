@@ -72,6 +72,7 @@ mod log_rotate;
 #[cfg(test)]
 mod mainwin_redesign_tests;
 mod notify;
+mod num;
 mod os_drop;
 #[cfg(test)]
 mod os_settings_tests;

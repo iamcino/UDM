@@ -23,6 +23,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Sau khi cập nhật trong ứng dụng, danh sách ứng dụng của Windows hiện đúng phiên bản mới.
 - Chữ vẫn dễ đọc trên kính mỏng ở chế độ sáng khi hình nền tối.
 - Kết nối trình duyệt Chromium không còn đòi nhập ID tiện ích khi bạn dùng bản trên cửa hàng.
+- Dung lượng và tốc độ dùng dấu phẩy thập phân ở mọi nơi khi UDM hiển thị tiếng Việt.
 
 ## 0.11.0
 

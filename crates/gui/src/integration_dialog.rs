@@ -2043,7 +2043,7 @@ fn size_line(g: &Gui, view: SizeView) -> String {
         SizeProvenance::ProbeFailed => tr(g, "Probe failed"),
     };
     match view.bytes {
-        Some(bytes) => format!("{} - {provenance}", util::human_bytes(bytes as f64)),
+        Some(bytes) => format!("{} - {provenance}", crate::num::human_bytes(bytes as f64)),
         None => provenance,
     }
 }

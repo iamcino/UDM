@@ -3,7 +3,6 @@
 
 use slint::{ModelRc, SharedString, VecModel};
 use usagi::media::{MediaChoice, MediaInfo, MediaQuality};
-use usagi::util;
 
 #[derive(Clone, Debug)]
 pub struct MediaPick {
@@ -46,7 +45,7 @@ impl MediaPick {
         let size = self
             .quality()
             .and_then(|quality| self.info.bytes(quality))
-            .map(|bytes| format!("~{}", util::human_bytes(bytes as f64)));
+            .map(|bytes| format!("~{}", crate::num::human_bytes(bytes as f64)));
         let length = self
             .info
             .duration_secs
