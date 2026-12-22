@@ -63,6 +63,8 @@ pub struct Barrier {
     pub bad_range_start: Arc<AtomicU64>,
     pub headers: Arc<Mutex<Vec<(String, String)>>>,
     pub redirect: Arc<Mutex<Option<String>>>,
+    /// HTTP/3 only: answer HEAD, but never send headers for a GET.
+    pub mute_get: Arc<std::sync::atomic::AtomicBool>,
 }
 impl Barrier {
     fn new() -> Self {
@@ -78,6 +80,7 @@ impl Barrier {
             bad_range_start: Arc::new(AtomicU64::new(u64::MAX)),
             headers: Arc::default(),
             redirect: Arc::default(),
+            mute_get: Arc::default(),
         }
     }
     pub fn hold(&self) {
@@ -524,6 +527,9 @@ impl Fixture {
                         gate.events.lock().unwrap().push(evidence.clone());
                         let gate = gate.clone();
                         streams.spawn(async move {
+                            if !head && gate.mute_get.load(Ordering::Relaxed) {
+                                std::future::pending::<()>().await;
+                            }
                             if stream.send_response(headers).await.is_err() {
                                 return;
                             }

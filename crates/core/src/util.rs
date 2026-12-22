@@ -101,7 +101,12 @@ pub fn format_timestamp(millis: i64) -> String {
     if millis <= 0 {
         return "-".to_string();
     }
-    let secs = (millis / 1000) as i64;
+    let utc = millis / 1000;
+    format_civil(utc + local_time::offset_secs(utc))
+}
+
+/// Seconds since 1970-01-01 on the wall clock being shown -> text.
+fn format_civil(secs: i64) -> String {
     let days = secs.div_euclid(86400);
     let rem = secs.rem_euclid(86400);
     let (y, m, d) = civil_from_days(days);
@@ -110,6 +115,52 @@ pub fn format_timestamp(millis: i64) -> String {
         rem / 3600,
         (rem % 3600) / 60
     )
+}
+
+/// Offset of the Windows time zone from UTC. Other systems show UTC.
+#[allow(unsafe_code)]
+mod local_time {
+    /// Seconds to add to `utc` (unix seconds). Uses the daylight-saving rule
+    /// in force at that moment, not today's. 0 when Windows cannot say.
+    #[cfg(windows)]
+    pub fn offset_secs(utc: i64) -> i64 {
+        use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
+        use windows_sys::Win32::System::Time::{
+            FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
+        };
+        const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+        const TICKS_PER_SEC: i64 = 10_000_000;
+        let Some(ticks) = utc
+            .checked_mul(TICKS_PER_SEC)
+            .and_then(|t| t.checked_add(UNIX_EPOCH_TICKS))
+        else {
+            return 0;
+        };
+        let input = FILETIME {
+            dwLowDateTime: ticks as u32,
+            dwHighDateTime: (ticks >> 32) as u32,
+        };
+        // SAFETY: plain integer structs, for which all zeroes is valid.
+        let (mut system, mut local, mut output): (SYSTEMTIME, SYSTEMTIME, FILETIME) =
+            unsafe { std::mem::zeroed() };
+        // SAFETY: every pointer is to a live local; a null zone means the
+        // current one.
+        let ok = unsafe {
+            FileTimeToSystemTime(&input, &mut system) != 0
+                && SystemTimeToTzSpecificLocalTime(std::ptr::null(), &system, &mut local) != 0
+                && SystemTimeToFileTime(&local, &mut output) != 0
+        };
+        if !ok {
+            return 0;
+        }
+        let shown = (i64::from(output.dwHighDateTime) << 32) | i64::from(output.dwLowDateTime);
+        (shown - ticks) / TICKS_PER_SEC
+    }
+
+    #[cfg(not(windows))]
+    pub fn offset_secs(_utc: i64) -> i64 {
+        0
+    }
 }
 
 /// Howard Hinnant's `civil_from_days` (days since 1970-01-01 -> y/m/d).
@@ -774,7 +825,14 @@ mod tests {
     #[test]
     fn timestamp_formatting() {
         // 2021-01-01T00:00:00Z
-        assert_eq!(format_timestamp(1_609_459_200_000), "2021-01-01 00:00");
+        assert_eq!(format_civil(1_609_459_200), "2021-01-01 00:00");
+        // Seven hours ahead crosses into the next day.
+        assert_eq!(format_civil(1_609_437_600 + 7 * 3600), "2021-01-01 01:00");
+        let utc = 1_609_459_200;
+        assert_eq!(
+            format_timestamp(utc * 1000),
+            format_civil(utc + local_time::offset_secs(utc))
+        );
         assert_eq!(format_timestamp(0), "-");
     }
 }
