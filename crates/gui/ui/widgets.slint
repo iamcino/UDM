@@ -7,7 +7,7 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme, Icon, IconData, Cino, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
+import { Theme, Icon, IconData, Cino, NumberBox, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
 
@@ -83,6 +83,17 @@ export component Pill inherits Rectangle {
     }
 }
 
+// The kit's number box over a whole-number property, both ways.
+export component CountBox inherits NumberBox {
+    in-out property <int> count;
+    width: 132px;
+    value: root.count;
+    edited(v) => { root.count = v; }
+    // An edit ends the binding above, so a change from outside (Restore
+    // defaults) is handed over here.
+    changed count => { root.value = root.count; }
+}
+
 // Flat button; `primary` gives it the accent fill.
 export component ActionButton inherits Rectangle {
     in property <string> label;
@@ -113,7 +124,10 @@ export component ActionButton inherits Rectangle {
     visible: root.shown;
     // Preferred width is label-driven, clamped by max-width (the layout
     // negotiates the final size; assigning width: directly would fight it).
-    preferred-width: !root.shown ? 0px : root.icon-only && root.has-icon ? (root.compact ? UdmState.compact-height : UdmState.control-height) : max(root.compact ? UdmState.compact-height : 0px, label-text.preferred-width + (root.compact ? 12px : 22px) + (root.has-icon ? 18px : 0px));
+    preferred-width: !root.shown ? 0px : root.icon-only && root.has-icon ? (root.compact ? UdmState.compact-height : UdmState.control-height) : max(root.compact ? UdmState.compact-height : 0px, label-text.preferred-width + (root.compact ? 20px : 28px) + (root.has-icon ? root.icon-size + 6px : 0px));
+    // The label and glyph always fit. Hidden buttons take nothing, or a row
+    // with one squeezes its visible neighbours.
+    min-width: !root.shown ? 0px : max(0px, self.preferred-width - (root.compact ? 20px : 28px));
     height: root.compact ? UdmState.compact-height : UdmState.control-height;
     background: !root.is-enabled ? transparent
         : root.primary ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
@@ -124,7 +138,7 @@ export component ActionButton inherits Rectangle {
     border-radius: Theme.r-control;
     border-width: fs.has-focus ? 2px : (!root.is-enabled && root.primary) || root.secondary || root.outlined ? 1px : 0px;
     // On its own accent fill an accent ring is invisible; use the label ink.
-    border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : !root.is-enabled && root.primary ? Theme.separator : Theme.label2;
+    border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : !root.is-enabled && root.primary ? Theme.separator : UdmState.field-border;
     animate background { duration: 120ms; easing: ease-out; }
     // Under contrast themes opacity fade makes Cancel/etc unreadable; use
     // gray-text colour instead and keep full opacity (Shen r4 Desert/Aquatic).
@@ -133,7 +147,7 @@ export component ActionButton inherits Rectangle {
     property <color> label-ink: !root.is-enabled
         ? (Theme.high-contrast ? Theme.contrast-colors.gray-text : (root.primary ? Theme.label : root.tint))
         : root.primary ? UdmState.accent-fg
-        : root.secondary ? Theme.label
+        : root.secondary || root.outlined ? Theme.label
         : touch.has-hover ? Theme.label
         : root.tint;
     HorizontalLayout {
@@ -181,7 +195,7 @@ export component ActionButton inherits Rectangle {
             text: root.label;
             color: root.label-ink;
             font-size: 12px * UdmState.text-scale;
-            font-weight: (root.primary || root.secondary || touch.has-hover) ? 600 : 400;
+            font-weight: (root.primary || root.secondary || root.outlined || touch.has-hover) ? 600 : 400;
         }
     }
     // B11.3: keyboard focus for the tab chain. The inner FocusScope
@@ -210,54 +224,6 @@ export component ActionButton inherits Rectangle {
         enabled: root.is-enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
-    }
-}
-
-// Linear progress bar, 4px tall with 2px radius (HIG: thin, quiet, rounded).
-// `fraction < 0` means "size unknown".
-export component ProgressBar inherits Rectangle {
-    in property <float> fraction;
-    in property <color> tint: Theme.accent;
-    in property <bool> failed: false;
-    in property <bool> done: false;
-    in property <length> bar-height: 6px;
-    in property <color> track: Theme.control-off;
-    property <color> start-color: root.failed ? UdmState.err : root.done ? UdmState.ok : root.tint;
-    property <color> end-color: root.done ? UdmState.success-end : UdmState.flow-end;
-    property <bool> luminous: !root.failed && (root.done || root.tint == Theme.accent);
-    height: root.bar-height;
-    background: root.track;
-    border-radius: root.bar-height / 2;
-    clip: true;
-    fill-bar := Rectangle {
-        x: 0px;
-        width: root.fraction < 0 ? parent.width * 0.22 : parent.width * min(max(root.fraction, 0), 1);
-        height: parent.height;
-        border-radius: root.bar-height / 2;
-        background: root.start-color;
-        // The Windows software renderer paints gradient Rectangle corners
-        // square. Keep the gradient inside the straight center and compose
-        // the final semicircle from a solid rounded Rectangle under a clip.
-        if root.luminous && fill-bar.width >= root.bar-height: Rectangle {
-            x: root.bar-height / 2;
-            width: max(0px, parent.width - root.bar-height);
-            height: parent.height;
-            background: @linear-gradient(90deg, root.start-color 0%, root.end-color 100%);
-        }
-        if root.luminous && fill-bar.width >= root.bar-height: Rectangle {
-            x: parent.width - root.bar-height / 2;
-            width: root.bar-height / 2;
-            height: parent.height;
-            clip: true;
-            Rectangle {
-                x: -root.bar-height / 2;
-                width: root.bar-height;
-                height: parent.height;
-                border-radius: root.bar-height / 2;
-                background: root.end-color;
-            }
-        }
-        animate width { duration: 180ms; easing: ease-in-out; }
     }
 }
 

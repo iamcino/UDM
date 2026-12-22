@@ -32,6 +32,10 @@ pub(crate) const RUN_LEDGER: TableDefinition<u64, &[u8]> = TableDefinition::new(
 pub(crate) const SPEED_POLICIES: TableDefinition<&str, &[u8]> =
     TableDefinition::new("speed_policies.v1");
 
+/// `queue id -> JSON`. Made at the first saved plan, not by the migration: a
+/// build without it ignores the table, so the schema version does not move.
+pub(crate) const SCHEDULES: TableDefinition<u64, &[u8]> = TableDefinition::new("schedules.v1");
+
 const SPEED_KEY: &str = "current";
 
 /// Key 0 of `queues.v1`. `next_id` is the last id minted, matching
@@ -197,6 +201,23 @@ impl ManagedSnapshot {
             speed: self.speed.clone(),
         }
     }
+}
+
+/// When a queue runs by itself. Times are wall-clock text (`23:00`,
+/// `2026-12-22T23:00`) in the computer's zone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScheduleRecord {
+    pub enabled: bool,
+    /// 0 = Sunday .. 6 = Saturday. Empty means once, on `date`.
+    pub days: Vec<u32>,
+    pub date: Option<String>,
+    pub start: String,
+    pub stop: Option<String>,
+    /// The start whose run is in progress.
+    pub running: Option<String>,
+    /// The last start, which must not start a second time.
+    pub last_started: Option<String>,
 }
 
 struct RawManaged {
@@ -773,7 +794,14 @@ pub fn prune_acknowledged(store: &Store) -> Result<usize> {
         .snap
         .intents
         .iter()
-        .filter(|(_, intent)| intent.state == StoredIntentState::Acknowledged)
+        .filter(|(_, intent)| {
+            // An aborted row is as finished as an acknowledged one. Left
+            // behind, it would keep naming its queue and block the delete.
+            matches!(
+                intent.state,
+                StoredIntentState::Acknowledged | StoredIntentState::Aborted
+            )
+        })
         .map(|(revision, _)| *revision)
         .collect();
     {
@@ -852,6 +880,52 @@ pub fn add_managed(
         members
             .insert(record.id, bytes.as_slice())
             .map_err(super::map_table)?;
+    }
+    txn.commit().map_err(super::map_commit)?;
+    Ok(())
+}
+
+/// Stored plans. A row that does not parse is left out rather than failing
+/// the start of the app.
+pub fn load_schedules(store: &Store) -> Result<BTreeMap<u64, ScheduleRecord>> {
+    let txn = store.db.begin_read().map_err(super::map_txn)?;
+    let table = match txn.open_table(SCHEDULES) {
+        Ok(table) => table,
+        Err(redb::TableError::TableDoesNotExist(_)) => return Ok(BTreeMap::new()),
+        Err(error) => return Err(super::map_table(error)),
+    };
+    let mut out = BTreeMap::new();
+    for entry in table.iter().map_err(super::map_table)? {
+        let (key, value) = entry.map_err(super::map_table)?;
+        match serde_json::from_slice(value.value()) {
+            Ok(record) => {
+                out.insert(key.value(), record);
+            }
+            Err(error) => tracing::warn!("schedules.v1 row {}: {error}", key.value()),
+        }
+    }
+    Ok(out)
+}
+
+/// Replace one queue's plan, or remove it.
+pub fn save_schedule(store: &Store, queue: u64, record: Option<&ScheduleRecord>) -> Result<()> {
+    if record.is_none() && !load_schedules(store)?.contains_key(&queue) {
+        return Ok(());
+    }
+    let txn = store.db.begin_write().map_err(super::map_txn)?;
+    {
+        let mut table = txn.open_table(SCHEDULES).map_err(super::map_table)?;
+        match record {
+            Some(record) => {
+                let bytes = json_bytes(record, "schedules.v1")?;
+                table
+                    .insert(queue, bytes.as_slice())
+                    .map_err(super::map_table)?;
+            }
+            None => {
+                table.remove(queue).map_err(super::map_table)?;
+            }
+        }
     }
     txn.commit().map_err(super::map_commit)?;
     Ok(())
@@ -944,9 +1018,9 @@ mod tests {
         ColumnLayout, IntakePreferences, SegmentState, SortLayout, TaskState, UiPreferences,
     };
     use super::super::{
-        Settings, Store, TaskRecord, ALT_SVC, COUNTERS, INTEGRATION_MARKERS, INTAKE_PREFERENCES_KEY,
-        META, SCHEMA_KEY, SCHEMA_VERSION, SEGMENTS, SETTINGS_KEY, TASKS, TASK_ID_COUNTER,
-        UI_PREFERENCES, UI_PREFERENCES_KEY,
+        Settings, Store, TaskRecord, ALT_SVC, COUNTERS, INTAKE_PREFERENCES_KEY,
+        INTEGRATION_MARKERS, META, SCHEMA_KEY, SCHEMA_VERSION, SEGMENTS, SETTINGS_KEY, TASKS,
+        TASK_ID_COUNTER, UI_PREFERENCES, UI_PREFERENCES_KEY,
     };
     use super::*;
     use crate::error::Error;
@@ -1757,6 +1831,12 @@ mod tests {
         assert_eq!(loaded.high_water, 2);
         assert!(loaded.intents.get(&1).is_none());
         assert!(loaded.intents.contains_key(&2));
+
+        let mut aborted = second.clone();
+        aborted.state = StoredIntentState::Aborted;
+        store.journal_intent(&aborted).unwrap();
+        assert_eq!(store.prune_acknowledged_intents().unwrap(), 1);
+        assert!(store.load_managed().unwrap().intents.is_empty());
     }
 
     #[test]

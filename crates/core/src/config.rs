@@ -195,9 +195,10 @@ pub struct Settings {
     pub theme_name: String,
     /// Liquid Glass frosted option, persisted.
     pub frosted: bool,
-    /// Desktop language: "en" or "vi". Protocol/error diagnostics stay verbatim.
+    /// Desktop language: "auto" (the one Windows uses), "en" or "vi". Protocol/error diagnostics stay verbatim.
     pub language: String,
-    /// Curated desktop accent: blue, green, orange, pink, or purple.
+    /// Desktop accent: auto (the one Windows uses), blue, green, orange,
+    /// pink, or purple.
     pub accent: String,
     /// tracing level written to the local log file.
     pub log_level: String,
@@ -347,12 +348,12 @@ impl Settings {
     /// Clamp nonsense values into a sane range (also used after loading from
     /// disk, so a hand-edited database cannot make the engine misbehave).
     pub fn sanitize(&mut self) {
-        if !matches!(self.language.as_str(), "en" | "vi") {
+        if !matches!(self.language.as_str(), "auto" | "en" | "vi") {
             self.language = "en".into();
         }
         if !matches!(
             self.accent.as_str(),
-            "blue" | "green" | "orange" | "pink" | "purple"
+            "auto" | "blue" | "green" | "orange" | "pink" | "purple"
         ) {
             self.accent = "blue".into();
         }
@@ -671,6 +672,14 @@ mod tests {
                 loaded.accent.as_str()
             ),
             ("light", "vi", "green")
+        );
+        for name in ["language", "accent"] {
+            settings.apply_pair(name, "auto").unwrap();
+        }
+        let loaded = Settings::from_json(&settings.to_json().unwrap()).unwrap();
+        assert_eq!(
+            (loaded.language.as_str(), loaded.accent.as_str()),
+            ("auto", "auto")
         );
         settings.language = "xx".into();
         settings.accent = "invisible".into();

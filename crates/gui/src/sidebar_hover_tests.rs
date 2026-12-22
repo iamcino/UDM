@@ -1,10 +1,10 @@
 //! Sidebar row state coverage (UDM logo hover field report, 2026-12-15):
 //! the brand/logo row at the top of the sidebar is a nav entry like every
-//! other sidebar row, so it must share the NavItem/SidebarSectionToggle
+//! other sidebar row, so it must share the SidebarSectionToggle
 //! state mechanism - hover wash, pressed wash, keyboard focus ring,
 //! Space/Return activation and an accessible name (UX-STATE-01,
 //! UX-FOCUS-01, UX-TARGET-01). The source-binding tests pin the shared
-//! mechanism on all three row components; the behavior test drives the
+//! mechanism on both UDM row components; the behavior test drives the
 //! real AppWindow: hovering the brand row must repaint its wash, pressing
 //! must repaint again, and clicking across the row (logo, gap, label)
 //! must still go home (view 0, library 0) exactly as before.
@@ -76,25 +76,27 @@ fn brand_row_uses_shared_nav_row_states() {
 }
 
 #[test]
-fn nav_item_has_pressed_and_focus_states() {
+fn nav_rows_are_the_kit_sidebar_item() {
+    // Hover, pressed, focus ring and activation belong to the kit's row now;
+    // UDM only has to use it everywhere, with no copy of its own.
     let app = include_str!("../ui/app.slint");
-    let nav = component_slice(app, "component NavItem", "component SidebarBrandRow");
-    assert!(
-        nav.contains("touch.has-hover"),
-        "NavItem hover wash binding regressed"
+    let settings = include_str!("../ui/views/settings.slint");
+    assert!(!app.contains("component NavItem") && !settings.contains("NavItem"));
+    assert_eq!(
+        app.matches("SidebarItem {").count(),
+        10,
+        "library, category, settings-page and pinned rows share one component"
     );
-    assert!(
-        nav.contains("touch.pressed"),
-        "NavItem must bind a pressed state (UX-STATE-01)"
-    );
-    assert!(
-        nav.contains("key-pressed"),
-        "NavItem must be keyboard-operable (UX-FOCUS-01)"
-    );
-    assert!(
-        nav.contains("has-focus") && nav.contains("UdmState.accent-ring"),
-        "NavItem must show the accent focus ring (UX-FOCUS-01, UX-COLOR-01)"
-    );
+}
+
+/// A click focuses the row it lands on. The "All Downloads" row of the
+/// settings rail goes away with that click, so the shell must get the focus
+/// back or no shortcut works until the next click.
+#[test]
+fn leaving_settings_by_click_keeps_keyboard_shortcuts() {
+    let app = include_str!("../ui/app.slint");
+    let rail = component_slice(app, "if root.view == 2: VerticalLayout", "SettingsPages.names");
+    assert!(rail.contains("clicked => { shell-scope.focus(); root.view = 0;"));
 }
 
 #[test]

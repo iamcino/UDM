@@ -22,11 +22,11 @@ use crate::task_actions::caps_for_state;
 pub const ACTION_UNAVAILABLE: &str = "This action is no longer available.";
 
 /// Fixed client size, logical pixels (owner report 2026-12-15: the
-/// detail window does not resize; min = max = default in detail.slint).
+/// detail window does not resize; min = max = default in detail.slint,
+/// whose `fit-height` is the height).
 /// The MIN constants survive only as the placement floor on tiny
 /// monitors in [`window_placement`], never as a resize range.
 pub const DETAIL_DEFAULT_LOGICAL_W: f64 = 560.0;
-pub const DETAIL_DEFAULT_LOGICAL_H: f64 = 528.0;
 pub const DETAIL_MIN_LOGICAL_W: f64 = 520.0;
 pub const DETAIL_MIN_LOGICAL_H: f64 = 406.0;
 /// Each window after the first is shifted by this many logical pixels
@@ -854,13 +854,14 @@ pub fn detail_placement(
     target: &MonitorSnap,
     native: NativeSize,
     cascade_index: u32,
+    logical_height: f32,
 ) -> AppliedPlacement {
     window_placement(
         target,
         native,
         cascade_index,
         DETAIL_DEFAULT_LOGICAL_W,
-        DETAIL_DEFAULT_LOGICAL_H,
+        f64::from(logical_height),
         DETAIL_MIN_LOGICAL_W,
         DETAIL_MIN_LOGICAL_H,
     )
@@ -1599,13 +1600,13 @@ mod tests {
             outer_width: 600,
             outer_height: 360,
         };
-        let first = detail_placement(&monitor, native, 0);
-        let second = detail_placement(&monitor, native, 1);
-        let third = detail_placement(&monitor, native, 2);
+        let first = detail_placement(&monitor, native, 0, 476.0);
+        let second = detail_placement(&monitor, native, 1, 476.0);
+        let third = detail_placement(&monitor, native, 2, 476.0);
         assert_eq!((second.x - first.x, second.y - first.y), (24, 24));
         assert_eq!((third.x - first.x, third.y - first.y), (48, 48));
         assert_eq!(first.inner_width, 560);
-        assert_eq!(first.inner_height, 528);
+        assert_eq!(first.inner_height, 476);
 
         let tight = MonitorSnap {
             work: crate::integration_dialog::PxRect {
@@ -1616,14 +1617,14 @@ mod tests {
             },
             scale: 1.0,
         };
-        let origin = detail_placement(&tight, native, 0);
-        let far = detail_placement(&tight, native, 30);
+        let origin = detail_placement(&tight, native, 0, 476.0);
+        let far = detail_placement(&tight, native, 30, 476.0);
         assert!(far.x >= tight.work.left);
         assert!(far.y >= tight.work.top);
         assert!(far.x + 560 <= tight.work.right);
-        assert!(far.y + 528 <= tight.work.bottom);
+        assert!(far.y + 476 <= tight.work.bottom);
         assert!(far.x > origin.x || far.x + 560 == tight.work.right);
-        assert!(far.y > origin.y || far.y + 528 == tight.work.bottom);
+        assert!(far.y > origin.y || far.y + 476 == tight.work.bottom);
 
         let mut book = Book::default();
         assert_eq!(open_download(&mut book, "chrome", "one"), 0);

@@ -20,6 +20,10 @@ fn px(source: &str, key: &str) -> f64 {
         .unwrap_or_else(|| panic!("missing {key}"))
         + marker.len();
     let rest = &source[start..];
+    // The size may be a property of the window: read that one.
+    if let Some(name) = rest.strip_prefix("root.") {
+        return px(source, &name[..name.find(';').expect("property name")]);
+    }
     // Accept `12px;` and `12px * UdmState.text-scale;` (text-scale multiply).
     let end = rest.find("px").expect("px value");
     rest[..end].trim().parse().expect("numeric px")

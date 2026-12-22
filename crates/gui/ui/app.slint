@@ -1,85 +1,16 @@
 import { Glyphs } from "glyphs.slint";
 import { UdmMark } from "brand.slint";
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, WindowFrame, AppLayout } from "@cino-ui";
-export { Theme, WindowFrame, ContrastColors } from "@cino-ui";
+import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, WindowFrame, AppLayout, SidebarItem, ProgressBar, ProgressState, AppearanceEvents } from "@cino-ui";
+export { Theme, WindowFrame, ContrastColors, AppearanceEvents } from "@cino-ui";
 export { UdmState } from "state.slint";
 export { I18n }
-// Sidebar navigation item: quiet until hovered; selected gets the soft accent
-// fill, an accent bar and bold text. The glyph is a colored kit icon; `color`
-// is required by Icon and does not tint pack glyphs.
-component NavItem inherits Rectangle {
-    in property <string> label;
-    in property <IconData> icon;
-    in property <string> badge;
-    in property <bool> active: false;
-    out property <bool> has-focus: fs.has-focus;
-    callback clicked;
-    accessible-role: button;
-    accessible-label: root.badge != "" ? root.label + ", " + root.badge : root.label;
-    accessible-action-default => { root.clicked(); }
-    height: 34px + Theme.line-grow;
-    border-radius: UdmState.radius-control;
-    clip: true;
-    background: root.active
-        ? (touch.pressed || touch.has-hover ? UdmState.nav-selected-hover : UdmState.accent-soft)
-        : touch.pressed ? UdmState.nav-selected-hover
-        : touch.has-hover ? Theme.sidebar-sel : transparent;
-    border-width: fs.has-focus ? 2px : 0px;
-    border-color: UdmState.accent-ring;
-    animate background { duration: 120ms; easing: ease-out; }
-    if root.active: Rectangle {
-        x: 3px;
-        y: 8px;
-        width: 3px;
-        height: parent.height - 16px;
-        border-radius: 1.5px;
-        background: UdmState.accent-ring;
-    }
-    Icon {
-        property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
-        x: 12px - (self.side - 20px) / 2; y: (parent.height - self.side) / 2;
-        icon: root.icon; color: Theme.label2; width: self.side; height: self.side;
-    }
-    // Explicit geometry keeps numeric counts on the right edge even when
-    // translated labels have very different natural widths.
-    Text {
-        x: 42px; y: 0px; height: parent.height;
-        width: max(0px, parent.width - 54px - (root.badge != "" ? badge-text.preferred-width + 8px : 0px));
-        text: root.label;
-        color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
-        font-size: 12.5px * UdmState.text-scale; font-weight: root.active ? 600 : 400;
-        vertical-alignment: center; overflow: elide;
-    }
-    badge-text := Text {
-        x: parent.width - 12px - self.preferred-width;
-        y: 0px; height: parent.height; width: self.preferred-width;
-        visible: root.badge != "";
-        text: root.badge; font-family: UdmState.numeric-family;
-        color: root.active || touch.has-hover || touch.pressed ? Theme.label : Theme.label2;
-        font-size: 12px * UdmState.text-scale; vertical-alignment: center;
-    }
-    // Keyboard focus (house ActionButton pattern): the inner FocusScope
-    // makes the row a tab stop; Space and Return activate it. The root
-    // border is the focus ring and sits inside the row bounds.
-    fs := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
+export { QueuePage, QueueTab, QueueFile } from "queue_state.slint";
+import { QueuePage } from "queue_state.slint";
+import { QueuesView, QueueNameDialog } from "views/queues.slint";
 // Brand row (UDM logo + wordmark): the home nav entry, same mechanism as
-// NavItem - a named TouchArea drives the hover/pressed wash, an inner
-// FocusScope drives keyboard activation and the focus ring. Clicking it
+// the kit's SidebarItem - a named TouchArea drives the hover/pressed wash, an
+// inner FocusScope drives keyboard activation and the focus ring. Clicking it
 // goes home (view 0, library 0), the same assignments as All Downloads.
 component SidebarBrandRow inherits Rectangle {
     callback clicked;
@@ -119,7 +50,7 @@ component SidebarBrandRow inherits Rectangle {
             font-weight: 700;
             vertical-alignment: center;
         }
-        Rectangle { horizontal-stretch: 1; }
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
     }
     fs := FocusScope {
         key-pressed(event) => {
@@ -195,7 +126,9 @@ component SidebarSectionToggle inherits FocusScope {
         }
         touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => { root.toggled(); }
+            // Take the focus: collapsing destroys the rows, and one of them may
+            // hold it since the last click.
+            clicked => { root.focus(); root.toggled(); }
         }
     }
 }
@@ -208,10 +141,10 @@ component SidebarSectionToggle inherits FocusScope {
 
 import { UdmState } from "state.slint";
 import { TaskRow, TaskDetail, StatusInfo, EndpointRow, CategoryNav, CategoryRuleRow, MenuState } from "model.slint";
-import { ActionButton, Pill, ProgressBar, KeyValue, CinoScrollView } from "widgets.slint";
+import { ActionButton, Pill, KeyValue, CinoScrollView } from "widgets.slint";
 import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
-import { SettingsView, SettingsNavItem, SettingsPages } from "views/settings.slint";
+import { SettingsView, SettingsPages } from "views/settings.slint";
 import { AboutView } from "views/about.slint";
 import { ReplaceLinkDialog } from "relink.slint";
 import { PopupWindow } from "popup.slint";
@@ -258,12 +191,14 @@ export component AppWindow inherits Window {
 
     // Fixed sidebar bands below the scrolling nav: divider plus two items,
     // then the storage card.
-    property <length> system-height: 82px;
+    property <length> system-height: 12px + 3 * (Theme.h-item + Theme.line-grow);
     // Free space moved to the status bar (canvas), so no storage band.
     property <length> storage-height: 0px;
 
-    // 0 = downloads, 1 = add, 2 = settings, 3 = about
+    // 0 = downloads, 1 = add, 2 = settings, 3 = about, 4 = queues
     in-out property <int> view: 0;
+    // Files that sit in a stopped queue, for the sidebar badge.
+    in property <int> queue-waiting;
     in-out property <int> theme-index <=> UdmState.mode;
     // G3: theme preference as stored in Settings: 0 dark, 1 light, 2 auto
     // (follow the OS). theme-index stays the resolved dark/light value.
@@ -327,11 +262,16 @@ export component AppWindow inherits Window {
         Theme.dark = root.theme-index == 0;
         Theme.family = root.theme-family;
         Theme.frosted = root.theme-frosted;
-        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];        Lang.english = root.language-index == 0;
+        Theme.accent = AppearanceEvents.auto-accent && AppearanceEvents.has-os-accent
+            ? AppearanceEvents.os-accent
+            : UdmState.accents[min(max(root.accent-index, 0), 4)];
+        Lang.english = root.language-index == 0;
         root.native-color-scheme = root.theme-pref == 2 ? ColorScheme.unknown
             : root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
     }
     callback appearance-changed;
+    // Windows changed its language, accent or dark mode (look::follow).
+    callback os-look-changed();
     public pure function translate(key: string) -> string { return I18n.tr(key); }
     // Sidebar section collapse. Rendered from the Settings snapshot; the
     // click callback persists through Engine::save_settings and Rust writes
@@ -413,7 +353,7 @@ export component AppWindow inherits Window {
     // Settings and About outlive the switch, so a keyboard user who opened one
     // stays on it instead of starting over at the title bar.
     changed view => {
-        if (root.view != 0 && !settings-nav.has-focus && !about-nav.has-focus) { shell-scope.focus(); }
+        if (root.view != 0 && !queues-nav.has-focus && !settings-nav.has-focus && !about-nav.has-focus) { shell-scope.focus(); }
         downloads.reset-scroll();
         settings-view.reset-scroll();
     }
@@ -483,7 +423,9 @@ export component AppWindow inherits Window {
     in-out property <string> add-hash;
     in-out property <int> add-segments: 8;
     in-out property <int> add-transport-index: 0;
-    in-out property <bool> add-paused: false;
+    // When the links on the Add page start: 0 now, 1 with the queue, 2 not
+    // until the person resumes them.
+    in-out property <int> add-start-index: 0;
     in-out property <string> add-preview;
     in-out property <int> add-url-count;
 
@@ -690,48 +632,63 @@ export component AppWindow inherits Window {
                 // the storage card so extra rows scroll.
                 Rectangle {
                     clip: true;
-                    // 12px inset on the left; on the right the 12px scroll
-                    // gutter is the inset, so both edges match.
-                    x: 12px;
-                    y: 8px;
-                    width: parent.width - 12px;
+                    // Rows sit 12px in on the left; on the right the 12px
+                    // scroll gutter is the inset, so both edges match. The
+                    // clip starts 4px earlier so a row's focus ring fits.
+                    x: 8px;
+                    y: 4px;
+                    width: parent.width - 8px;
                     // Leave the brand and the fixed bands outside this
                     // clip. Reading a band's own height here collapses
                     // to 0 and the nav paints through the card.
-                    height: max(parent.height - 8px - root.system-height - root.storage-height - 16px, 0px);
+                    height: max(parent.height - 4px - root.system-height - root.storage-height - 16px, 0px);
                     // Settings swaps the library nav for its own pages, so
                     // the window has one rail, not two side by side.
                     if root.view == 2: VerticalLayout {
+                        x: 0px;
                         width: parent.width - 12px;
+                        padding-left: 4px;
+                        padding-top: 4px;
                         spacing: 2px;
                         alignment: start;
-                        NavItem {
+                        SidebarItem {
+                            indicator: true;
                             icon: Glyphs.all-downloads;
-                            label: I18n.tr("All Downloads");
-                            clicked => { root.view = 0; root.library = 0; }
+                            text: I18n.tr("All Downloads");
+                            // The click focuses this row, and the row goes
+                            // away with the rail: hand the focus back first.
+                            clicked => { shell-scope.focus(); root.view = 0; root.library = 0; }
                         }
-                        Text {
-                            height: 40px;
-                            text: I18n.tr("Settings");
-                            color: Theme.label;
-                            font-size: 17px * UdmState.text-scale;
-                            font-weight: 700;
-                            vertical-alignment: bottom;
+                        // Both texts start where the row icons do.
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            Text {
+                                height: 40px;
+                                text: I18n.tr("Settings");
+                                color: Theme.label;
+                                font-size: 17px * UdmState.text-scale;
+                                font-weight: 700;
+                                vertical-alignment: bottom;
+                            }
                         }
                         Rectangle { height: 6px; }
-                        for item[i] in SettingsPages.names: SettingsNavItem {
-                            label: item;
+                        for item[i] in SettingsPages.names: SidebarItem {
+                            indicator: true;
+                            text: item;
                             icon: SettingsPages.icon(i);
                             selected: root.settings-page == i;
                             clicked => { root.settings-page = i; }
                         }
-                        Text {
-                            height: 44px;
-                            text: I18n.tr("Changes save right away on this computer.");
-                            color: Theme.label2;
-                            font-size: 11.5px * UdmState.text-scale;
-                            wrap: word-wrap;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            Text {
+                                height: 44px;
+                                text: I18n.tr("Changes save right away on this computer.");
+                                color: Theme.label2;
+                                font-size: 11.5px * UdmState.text-scale;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                            }
                         }
                     }
                     nav-scroll := CinoScrollView {
@@ -740,6 +697,9 @@ export component AppWindow inherits Window {
                         height: 100%;
                         VerticalLayout {
                             spacing: 2px;
+                            padding-left: 4px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
                             width: nav-scroll.visible-width;
 
                             SidebarSectionToggle {
@@ -752,10 +712,10 @@ export component AppWindow inherits Window {
                             // would keep the slot.
                             if !root.sidebar-library-collapsed: VerticalLayout {
                                 spacing: 2px;
-                                width: parent.width;
-                                NavItem {
+                                SidebarItem {
+                                    indicator: true;
                                     icon: Glyphs.all-downloads;
-                                    label: I18n.tr("All Downloads");
+                                    text: I18n.tr("All Downloads");
                                     badge: root.status.active-count + root.status.queued-count
                                         + root.status.paused-count + root.status.completed-count
                                         + root.status.failed-count > 0
@@ -763,29 +723,32 @@ export component AppWindow inherits Window {
                                             + root.status.paused-count + root.status.completed-count
                                             + root.status.failed-count) + ""
                                         : "";
-                                    active: root.view == 0 && root.library == 0;
+                                    selected: root.view == 0 && root.library == 0;
                                     clicked => { root.view = 0; root.library = 0; }
                                 }
-                                NavItem {
+                                SidebarItem {
+                                    indicator: true;
                                     icon: Glyphs.active;
-                                    label: I18n.tr("Active");
+                                    text: I18n.tr("Active");
                                     badge: root.status.active-count + root.status.queued-count > 0
                                         ? (root.status.active-count + root.status.queued-count) + "" : "";
-                                    active: root.view == 0 && root.library == 1;
+                                    selected: root.view == 0 && root.library == 1;
                                     clicked => { root.view = 0; root.library = 1; }
                                 }
-                                NavItem {
+                                SidebarItem {
+                                    indicator: true;
                                     icon: Glyphs.finished;
-                                    label: I18n.tr("Completed");
+                                    text: I18n.tr("Completed");
                                     badge: root.status.completed-count > 0 ? root.status.completed-count + "" : "";
-                                    active: root.view == 0 && root.library == 2;
+                                    selected: root.view == 0 && root.library == 2;
                                     clicked => { root.view = 0; root.library = 2; }
                                 }
-                                NavItem {
+                                SidebarItem {
+                                    indicator: true;
                                     icon: Glyphs.failed;
-                                    label: I18n.tr("Failed");
+                                    text: I18n.tr("Failed");
                                     badge: root.status.failed-count > 0 ? root.status.failed-count + "" : "";
-                                    active: root.view == 0 && root.library == 3;
+                                    selected: root.view == 0 && root.library == 3;
                                     clicked => { root.view = 0; root.library = 3; }
                                 }
                             }
@@ -798,14 +761,14 @@ export component AppWindow inherits Window {
                             }
                             if !root.sidebar-categories-collapsed: VerticalLayout {
                                 spacing: 2px;
-                                width: parent.width;
-                                for item in root.category-nav: NavItem {
+                                for item in root.category-nav: SidebarItem {
+                                    indicator: true;
                                     icon: root.category-icon(item.id, item.kind);
-                                    label: item.label;
+                                    text: item.label;
                                     badge: item.badge;
                                     // "All categories" is the resting state, not a pick:
                                     // it never shows a second selection under the library's.
-                                    active: root.view == 0 && (item.kind == 0 ? root.category == item.id && item.id != ""
+                                    selected: root.view == 0 && (item.kind == 0 ? root.category == item.id && item.id != ""
                                         : item.kind == 1 ? root.library == 2
                                         : root.library == 4);
                                     clicked => {
@@ -838,22 +801,35 @@ export component AppWindow inherits Window {
                         height: 1px;
                         background: Theme.separator;
                     }
-                    settings-nav := NavItem {
+                    queues-nav := SidebarItem {
+                        indicator: true;
                         x: 0px;
                         y: 8px;
                         width: parent.width;
+                        icon: Glyphs.schedule;
+                        text: I18n.tr("Queues");
+                        badge: root.queue-waiting > 0 ? root.queue-waiting : "";
+                        selected: root.view == 4;
+                        clicked => { root.view = 4; }
+                    }
+                    settings-nav := SidebarItem {
+                        indicator: true;
+                        x: 0px;
+                        y: 10px + self.height;
+                        width: parent.width;
                         icon: Glyphs.settings;
-                        label: I18n.tr("Settings");
-                        active: root.view == 2;
+                        text: I18n.tr("Settings");
+                        selected: root.view == 2;
                         clicked => { root.view = 2; }
                     }
-                    about-nav := NavItem {
+                    about-nav := SidebarItem {
+                        indicator: true;
                         x: 0px;
-                        y: 42px;
+                        y: 12px + 2 * self.height;
                         width: parent.width;
                         icon: Glyphs.info;
-                        label: I18n.tr("About & Privacy");
-                        active: root.view == 3;
+                        text: I18n.tr("About & Privacy");
+                        selected: root.view == 3;
                         clicked => { root.view = 3; }
                     }
                 }
@@ -959,7 +935,7 @@ export component AppWindow inherits Window {
                             hash <=> root.add-hash;
                             segments <=> root.add-segments;
                             transport-index <=> root.add-transport-index;
-                            paused <=> root.add-paused;
+                            start-index <=> root.add-start-index;
                             preview: root.add-preview;
                             url-count: root.add-url-count;
                             paste-clicked => { root.add-from-clipboard(); }
@@ -968,6 +944,11 @@ export component AppWindow inherits Window {
                             pick-dir => { root.add-pick-dir(); }
                             submitted => { root.add-submitted(); }
                             batch-clicked => { root.batch-requested(); }
+                        }
+                        QueuesView {
+                            width: 100%;
+                            height: 100%;
+                            visible: root.view == 4;
                         }
                         settings-view := SettingsView {
                             width: 100%;
@@ -1148,10 +1129,14 @@ export component AppWindow inherits Window {
                                 }
                             }
                             ProgressBar {
-                                track: UdmState.progress-track;
-                                fraction: root.detail.percent;
-                                failed: root.detail.state == "failed";
-                                done: root.detail.state == "completed";
+                                value: max(0, root.detail.percent);
+                                state: root.detail.state == "failed" ? ProgressState.error
+                                    : root.detail.state == "completed" ? ProgressState.success
+                                    : root.detail.state == "paused" ? ProgressState.paused
+                                    : root.detail.percent < 0 ? ProgressState.indeterminate
+                                    : ProgressState.normal;
+                                bar-height: 6px;
+                                glass-droplet: false;
                             }
                             // Scroll metadata within the fixed compact card so
                             // every timing/hash/error value remains reachable.
@@ -1301,7 +1286,7 @@ export component AppWindow inherits Window {
                     font-size: 11px * UdmState.text-scale;
                     font-weight: 600;
                 }
-                Rectangle { horizontal-stretch: 1; }
+                Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                 // Free space, moved here from the sidebar card (canvas). A
                 // nearly full disk turns the figure amber.
                 if root.status.disk-free-text != "": Text {
@@ -1338,6 +1323,11 @@ export component AppWindow inherits Window {
         y: 4px;
         width: 120px;
         clicked => { root.view = 0; root.library = 0; }
+    }
+    QueueNameDialog {
+        width: 100%;
+        height: 100%;
+        closed => { shell-scope.focus(); }
     }
     ReplaceLinkDialog {
         width: 100%;

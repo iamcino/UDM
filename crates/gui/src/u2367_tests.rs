@@ -62,7 +62,7 @@ caption_case!(
     detail_caption_renders_in_top_strip,
     crate::DetailWindow,
     560,
-    528
+    476
 );
 caption_case!(
     batch_caption_renders_in_top_strip,
@@ -98,7 +98,7 @@ fn detail_error_is_visible_at_the_default_size() {
         .into(),
     );
     ui.show().unwrap();
-    let pixels = render(&window, 560, 528);
+    let pixels = render(&window, 560, 476);
     let red_below_grid = pixels
         .iter()
         .enumerate()
@@ -606,11 +606,11 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     let detail = include_str!("../ui/detail.slint");
     for needle in [
         "preferred-width: 560px",
-        "preferred-height: 528px",
+        "preferred-height: root.fit-height",
         "min-width: 560px",
-        "min-height: 528px",
+        "min-height: root.fit-height",
         "max-width: 560px",
-        "max-height: 528px",
+        "max-height: root.fit-height",
         "icon: Glyphs.link;",
         "icon: Glyphs.folder;",
         "icon: Glyphs.copy;",
@@ -625,7 +625,7 @@ fn detail_fit_geometry_single_action_row_and_copy_icons() {
     );
     assert_eq!(
         detail
-            .matches("Rectangle { horizontal-stretch: 1; }")
+            .matches("Rectangle { horizontal-stretch: 1; preferred-width: 0px; }")
             .count(),
         1,
         "single footer row: one spacer parts Cancel download from the open and transport buttons"

@@ -67,6 +67,7 @@ mod integration_dialog;
 mod kit_frame;
 #[cfg(test)]
 mod list_state;
+mod look;
 mod log_rotate;
 #[cfg(test)]
 mod mainwin_redesign_tests;
@@ -80,6 +81,7 @@ mod popup_canvas_tests;
 #[cfg(test)]
 mod popup_tests;
 mod media_pick;
+mod queue_page;
 mod quick_add;
 #[cfg(all(test, windows))]
 mod real_window_tests;
@@ -274,11 +276,13 @@ fn main() {
     // 0.5.3 startup heal: if discover() healed a flipped install,
     // the first UI says so (state::setup raises it as a toast).
     let notice = usagi::paths::take_heal_notice()
-        .map(|heal| heal_notice_text(&heal, engine.settings().language == "vi"));
+        .map(|heal| heal_notice_text(&heal, look::speaks_vietnamese(&engine.settings())));
     let gui = state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
     // Windows contrast theme and text size, read now and followed while
     // UDM runs. The timer lives until the event loop ends.
     let _os_settings = kit_frame::follow_os_settings(&ui);
+    // Language, accent and dark mode of Windows, for what is on Auto.
+    let _os_look = look::follow(&ui, |ui| ui.invoke_os_look_changed());
 
     // The Run entry was just re-synced from current_exe(), which can
     // still report the pre-rename name. Repoint it at the caps path.

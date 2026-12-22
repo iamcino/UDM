@@ -57,6 +57,17 @@ pub struct StopOutcome {
     pub withdrawn: Vec<u64>,
 }
 
+/// How a task enters a queue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Join {
+    /// Transferring now. It goes on, and the queue's stop pauses it.
+    Running,
+    /// The queue is closed: wait for its next start.
+    Waiting,
+    /// The queue is open: take the next free slot.
+    Ready,
+}
+
 #[derive(Debug)]
 pub struct Managed {
     table: Mutex<QueueTable>,
@@ -252,6 +263,152 @@ impl Managed {
         self.persist_table(store, &table, policy)?;
         *self.table.lock() = table;
         self.queue_policy.store(policy, Ordering::Relaxed);
+        Ok(())
+    }
+
+    pub fn main(&self) -> Option<u64> {
+        self.table.lock().main().map(|id| id.0)
+    }
+
+    pub fn is_open(&self, queue: u64) -> Result<bool> {
+        self.table
+            .lock()
+            .meta(QueueId(queue))
+            .map(|meta| meta.admitting)
+            .ok_or_else(|| Error::Other(format!("unknown queue {queue}")))
+    }
+
+    pub fn members(&self, queue: u64) -> Result<Vec<u64>> {
+        self.is_open(queue)?;
+        let table = self.table.lock();
+        Ok(table.members(QueueId(queue)).iter().map(|t| t.0).collect())
+    }
+
+    pub fn queue_of(&self, task: u64) -> Option<u64> {
+        self.table.lock().queue_of(TaskId(task)).map(|q| q.0)
+    }
+
+    /// Members the queue itself holds, as opposed to ones the user paused.
+    pub fn held_members(&self) -> std::collections::HashSet<u64> {
+        self.holds.lock().keys().copied().collect()
+    }
+
+    /// Members the coordinator started.
+    pub fn owned_members(&self) -> Vec<u64> {
+        let coord = self.coord.lock();
+        self.list()
+            .into_iter()
+            .flat_map(|queue| queue.members)
+            .filter(|id| coord.is_owned(TaskId(*id)))
+            .collect()
+    }
+
+    /// Open or close admission without touching any member.
+    pub fn set_open(&self, store: &Store, queue: u64, open: bool) -> Result<()> {
+        let mut table = self.table.lock().clone();
+        if open {
+            table.open_admission(QueueId(queue)).map_err(queue_err)?;
+        } else {
+            table.close_admission(QueueId(queue)).map_err(queue_err)?;
+        }
+        self.persist_table(store, &table, self.queue_policy.load(Ordering::Relaxed))?;
+        *self.table.lock() = table;
+        Ok(())
+    }
+
+    pub fn rename(&self, store: &Store, queue: u64, name: &str) -> Result<()> {
+        let mut table = self.table.lock().clone();
+        if table.main() == Some(QueueId(queue)) {
+            return Err(Error::Other("the Main queue keeps its name".into()));
+        }
+        table.rename(QueueId(queue), name).map_err(queue_err)?;
+        self.persist_table(store, &table, self.queue_policy.load(Ordering::Relaxed))?;
+        *self.table.lock() = table;
+        Ok(())
+    }
+
+    /// Put existing tasks at the end of a queue, in the given order. A task
+    /// in another queue moves. `records` are the rows this changes.
+    pub fn join(
+        &self,
+        store: &Store,
+        queue: u64,
+        moves: &[(u64, Join)],
+        records: &[TaskRecord],
+    ) -> Result<()> {
+        let mut table = self.table.lock().clone();
+        let mut holds = self.holds.lock().clone();
+        for (id, join) in moves {
+            let task = TaskId(*id);
+            if table.queue_of(task).is_some() {
+                table.remove(task).map_err(queue_err)?;
+            }
+            table.release_held(task);
+            table.add(QueueId(queue), task).map_err(queue_err)?;
+            match join {
+                Join::Waiting => {
+                    holds.insert(*id, HoldProvenance::QueueStop);
+                }
+                Join::Running | Join::Ready => {
+                    holds.remove(id);
+                }
+            }
+        }
+        self.commit_members(store, table, holds, records)?;
+        let mut coord = self.coord.lock();
+        for (id, join) in moves {
+            match join {
+                Join::Running => coord.restore_owned(TaskId(*id)),
+                Join::Waiting | Join::Ready => coord.release_owned(TaskId(*id)),
+            }
+        }
+        Ok(())
+    }
+
+    /// Take tasks out of whatever queue they are in.
+    pub fn leave(&self, store: &Store, ids: &[u64], records: &[TaskRecord]) -> Result<()> {
+        let mut table = self.table.lock().clone();
+        let mut holds = self.holds.lock().clone();
+        for id in ids {
+            let task = TaskId(*id);
+            if table.queue_of(task).is_some() {
+                table.remove(task).map_err(queue_err)?;
+            }
+            table.release_held(task);
+            holds.remove(id);
+        }
+        self.commit_members(store, table, holds, records)
+    }
+
+    /// Mark members as held by their queue, so its next start takes them.
+    /// Tasks outside a queue are ignored.
+    pub fn hold(&self, store: &Store, ids: &[u64], records: &[TaskRecord]) -> Result<()> {
+        let table = self.table.lock().clone();
+        let mut holds = self.holds.lock().clone();
+        let mut changed = !records.is_empty();
+        for id in ids {
+            if table.queue_of(TaskId(*id)).is_some() {
+                changed |= holds.insert(*id, HoldProvenance::QueueStop).is_none();
+            }
+        }
+        if !changed {
+            return Ok(());
+        }
+        self.commit_members(store, table, holds, records)
+    }
+
+    fn commit_members(
+        &self,
+        store: &Store,
+        table: QueueTable,
+        holds: HashMap<u64, HoldProvenance>,
+        records: &[TaskRecord],
+    ) -> Result<()> {
+        let speed = self.speed.lock().clone();
+        let policy = self.queue_policy.load(Ordering::Relaxed);
+        store.commit_managed(&snapshot_of(&table, &holds, &speed, policy), records, &[])?;
+        *self.table.lock() = table;
+        *self.holds.lock() = holds;
         Ok(())
     }
 

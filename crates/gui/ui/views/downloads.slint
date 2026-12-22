@@ -1,5 +1,6 @@
 import { Glyphs } from "../glyphs.slint";
-import { Cino, Icon, IconData } from "@cino-ui";
+import { QueuePage } from "../queue_state.slint";
+import { Cino, Icon, IconData, ProgressBar, ProgressState } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // Downloads view: a two-row control card over the task table. Header and rows
 // read one Columns struct and one alignment table, so they cannot drift.
@@ -9,7 +10,7 @@ import { I18n } from "../i18n.slint";
 import { Theme } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { TaskRow, MenuState } from "../model.slint";
-import { ActionButton, ProgressBar, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, CheckMark } from "../widgets.slint";
+import { ActionButton, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, CheckMark } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
 // Where each column starts and how wide it is. Computed once in
@@ -378,6 +379,9 @@ component RowCard inherits Rectangle {
     }
     clip: true;
 
+    property <int> in-queue: 0;
+    property <bool> queue-choices: !root.data.can-dismiss && root.data.state != "completed"
+        && QueuePage.tabs.length > 1;
     property <length> menu-x;
     property <length> menu-y;
 
@@ -435,6 +439,20 @@ component RowCard inherits Rectangle {
                     label: I18n.tr("Replace link...");
                     clicked => { root.replace-link(root.data.id); }
                 }
+                if !root.data.can-dismiss && root.data.state != "completed" && root.in-queue == 0 && QueuePage.tabs.length < 2: ContextMenuItem {
+                    label: I18n.tr("Add to queue");
+                    clicked => { QueuePage.add(root.data.id, 0); }
+                }
+                // One entry per queue, except the one the file is in.
+                for tab in root.queue-choices ? QueuePage.tabs : []: ContextMenuItem {
+                    is-enabled: tab.id != root.in-queue;
+                    label: (tab.id == root.in-queue ? I18n.tr("In queue") : I18n.tr("Add to queue")) + ": " + tab.name;
+                    clicked => { QueuePage.add(root.data.id, tab.id); }
+                }
+                if root.in-queue != 0: ContextMenuItem {
+                    label: I18n.tr("Remove from queue");
+                    clicked => { QueuePage.leave(root.data.id); }
+                }
                 if root.data.can-remove: Rectangle { height: 1px; background: Theme.separator; }
                 if root.data.can-remove: ContextMenuItem {
                     label: I18n.tr("Remove from List");
@@ -453,6 +471,7 @@ component RowCard inherits Rectangle {
         }
     }
     function open-menu(x: length, y: length) {
+        root.in-queue = QueuePage.queue-of(root.data.id);
         root.menu-x = max(0px, min(x, root.width - 198px));
         root.menu-y = min(y, root.height - 10px);
         menu.show();
@@ -670,9 +689,12 @@ component RowCard inherits Rectangle {
             }
             if root.data.percent >= 0 || root.moving: ProgressBar {
                 width: 100%;
-                fraction: root.data.percent;
-                track: UdmState.progress-track;
-                tint: root.data.state == "paused" ? UdmState.warn : Theme.accent;
+                value: max(0, root.data.percent);
+                state: root.data.state == "paused" ? ProgressState.paused
+                    : root.data.percent < 0 ? ProgressState.indeterminate
+                    : ProgressState.normal;
+                bar-height: 6px;
+                glass-droplet: false;
             }
         }
     }
@@ -960,7 +982,7 @@ export component DownloadsView inherits Rectangle {
                     // field empty it opens the full Add Download dialog.
                     LabeledIconButton {
                         primary: true;
-                        icon: Glyphs.add;
+                        icon: Glyphs.plus;
                         label: I18n.tr("Add");
                         clicked => {
                             if (root.add-urls == "") { root.quick-add-requested(); }
@@ -1107,7 +1129,7 @@ export component DownloadsView inherits Rectangle {
                                         clicked => { root.menu-command("speed-limit"); }
                                     }
                                     ContextMenuItem {
-                                        label: I18n.tr("Scheduler");
+                                        label: I18n.tr("Queues and schedule");
                                         is-enabled: root.menu-state.scheduler;
                                         clicked => { root.menu-command("scheduler"); }
                                     }
@@ -1278,8 +1300,14 @@ export component DownloadsView inherits Rectangle {
                 x: 0px; y: 0px;
                 width: max(scroll.viewport-width, root.table-width);
                 height: 34px;
-                background: Theme.group;
                 clip: true;
+
+                // Starts inside the card, or it paints over the card's edge.
+                Rectangle {
+                    x: 2px;
+                    width: parent.width - 2px;
+                    background: Theme.group;
+                }
 
                 // Select all. Space toggles it from the keyboard.
                 select-all-box := FocusScope {

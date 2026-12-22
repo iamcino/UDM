@@ -1,16 +1,16 @@
-import { TextField } from "@cino-ui";
+import { TextField, ComboBox } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // "Add" page of the main window, laid out to the approved canvas (Add
 // board) plus the decisions agreed with Cino: a heading with one line of
 // help, a links card (count badge, Paste, Batch generator, the list), one
 // options card of flat rows with hairlines (Save to, Connections,
-// Transport, Checksum, Add paused), and one primary action at the bottom.
+// Transport, Checksum, Start), and one primary action at the bottom.
 
-import { Theme, Icon, IconData, Switch, Segmented } from "@cino-ui";
+import { Theme, Icon, IconData } from "@cino-ui";
 import { Glyphs } from "../glyphs.slint";
 import { UdmState } from "../state.slint";
-import { ActionButton, GlyphTextField, SectionTitle } from "../widgets.slint";
-import { TextEdit, SpinBox } from "std-widgets.slint";
+import { ActionButton, CountBox, GlyphTextField, SectionTitle } from "../widgets.slint";
+import { TextEdit } from "std-widgets.slint";
 
 // One row of the options card: glyph, label (with an optional second
 // line), the control on the right, a hairline under it unless last.
@@ -66,7 +66,8 @@ export component AddView inherits Rectangle {
     in-out property <string> hash;
     in-out property <int> segments;
     in-out property <int> transport-index;
-    in-out property <bool> paused;
+    // 0 now, 1 when the queue runs, 2 not until resumed.
+    in-out property <int> start-index;
     in property <string> preview;
     // Links in the list that will be added (non-empty, not # comments);
     // counted on the Rust side on every edit.
@@ -158,7 +159,7 @@ export component AddView inherits Rectangle {
                             }
                         }
                     }
-                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                     ActionButton {
                         horizontal-stretch: 0;
                         label: I18n.tr("Paste");
@@ -235,10 +236,9 @@ export component AddView inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 0;
                         alignment: center;
-                        SpinBox {
-                            width: 132px;
-                            height: 32px;
-                            value <=> root.segments;
+                        CountBox {
+                            label: I18n.tr("Connections");
+                            count <=> root.segments;
                             minimum: 1;
                             maximum: 64;
                         }
@@ -250,9 +250,13 @@ export component AddView inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 0;
                         alignment: center;
-                        Segmented {
-                            options: [I18n.tr("Auto"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
-                            current <=> root.transport-index;
+                        // A list, as in Settings: four names side by side are
+                        // cut to "Tự ..." in Vietnamese.
+                        ComboBox {
+                            width: 180px;
+                            label: I18n.tr("Transport");
+                            model: [I18n.tr("Auto"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
+                            current-index <=> root.transport-index;
                         }
                     }
                 }
@@ -284,13 +288,16 @@ export component AddView inherits Rectangle {
                 }
                 FormRow {
                     last: true;
-                    glyph: Glyphs.paused;
-                    label: I18n.tr("Add paused (do not start now)");
+                    glyph: Glyphs.schedule;
+                    label: I18n.tr("Start");
                     VerticalLayout {
                         horizontal-stretch: 0;
                         alignment: center;
-                        Switch {
-                            checked <=> root.paused;
+                        ComboBox {
+                            width: 220px;
+                            label: I18n.tr("Start");
+                            model: [I18n.tr("Now"), I18n.tr("When the queue runs"), I18n.tr("Later, when I resume it")];
+                            current-index <=> root.start-index;
                         }
                     }
                 }
@@ -304,8 +311,8 @@ export component AddView inherits Rectangle {
                 horizontal-stretch: 0;
                 min-width: 160px;
                 label: root.url-count > 1
-                    ? I18n.tr("Add to queue") + " (" + root.url-count + ")"
-                    : I18n.tr("Add to queue");
+                    ? I18n.tr("Add download") + " (" + root.url-count + ")"
+                    : I18n.tr("Add download");
                 icon: Glyphs.all-downloads;
                 primary: true;
                 clicked => { root.submitted(); }

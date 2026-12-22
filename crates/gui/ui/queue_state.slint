@@ -1,0 +1,66 @@
+// What the Queues page shows and asks for. Rust (src/queue_page.rs) writes
+// the values and answers the callbacks; the page, the row menu and the Add
+// page read them from here instead of passing them through every component.
+
+export struct QueueTab {
+    id: int,
+    name: string,
+    count: int,
+    running: bool,
+}
+
+export struct QueueFile {
+    id: int,
+    name: string,
+    detail: string,
+    // "waiting", "active", "paused" or "failed".
+    state: string,
+    first: bool,
+    last: bool,
+}
+
+export global QueuePage {
+    in property <[QueueTab]> tabs;
+    in property <[QueueFile]> files;
+    // 0 while there is no queue yet.
+    in-out property <int> current: 0;
+    in property <string> name;
+    in property <bool> main;
+    in property <bool> running;
+    in property <string> headline;
+    in property <string> next-text;
+
+    // The plan as it is edited. Any change calls `plan-edited`.
+    in-out property <bool> plan-on;
+    in-out property <string> start-time: "23:00";
+    in-out property <bool> stop-on: true;
+    in-out property <string> stop-time: "06:00";
+    // 0 once, 1 every day, 2 chosen days.
+    in-out property <int> repeat: 1;
+    // Monday first.
+    in property <[bool]> days: [true, true, true, true, true, true, true];
+    in-out property <string> plan-error;
+    // 0 follows Settings, else the number itself.
+    in-out property <int> at-once;
+
+    // The dialog that names a queue: 0 closed, 1 new, 2 rename.
+    in-out property <int> naming: 0;
+    in-out property <string> naming-text;
+    in-out property <string> naming-error;
+    in-out property <bool> delete-armed;
+
+    callback select(int);
+    callback set-up();
+    callback start-now();
+    callback stop-now();
+    callback plan-edited();
+    callback day-clicked(int);
+    callback at-once-edited();
+    callback name-accepted();
+    callback delete();
+    callback move(int, int);
+    callback leave(int);
+    // The row menu of the download list.
+    pure callback queue-of(float) -> int;
+    callback add(float, int);
+}

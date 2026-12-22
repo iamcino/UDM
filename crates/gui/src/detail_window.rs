@@ -522,7 +522,12 @@ fn place_window(g: &Gui, key: &AssocKey) {
                 outer_height: 0,
             }
         };
-        let placed = crate::detail_assoc::detail_placement(&monitor, native, cascade_index);
+        let placed = crate::detail_assoc::detail_placement(
+            &monitor,
+            native,
+            cascade_index,
+            window.get_fit_height(),
+        );
         apply_placement(winit_window, placed);
         if allow_focus {
             winit_window.focus_window();

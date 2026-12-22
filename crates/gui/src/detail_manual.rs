@@ -370,7 +370,12 @@ fn place_window(g: &Gui, task_id: u64) {
                 outer_height: 0,
             }
         };
-        let placed = crate::detail_assoc::detail_placement(&monitor, native, cascade_index);
+        let placed = crate::detail_assoc::detail_placement(
+            &monitor,
+            native,
+            cascade_index,
+            window.get_fit_height(),
+        );
         apply_placement(winit_window, placed);
         winit_window.focus_window();
         placed

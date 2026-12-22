@@ -105,6 +105,11 @@ pub fn format_timestamp(millis: i64) -> String {
     format_civil(utc + local_time::offset_secs(utc))
 }
 
+/// Seconds to add to `utc` (unix seconds) for the computer's local time.
+pub fn local_offset_secs(utc: i64) -> i64 {
+    local_time::offset_secs(utc)
+}
+
 /// Seconds since 1970-01-01 on the wall clock being shown -> text.
 fn format_civil(secs: i64) -> String {
     let days = secs.div_euclid(86400);

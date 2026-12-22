@@ -609,7 +609,7 @@ export component IntegrationWindow inherits Window {
                             is-enabled: !root.expired;
                             clicked => { root.browser-return(); }
                         }
-                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                         ActionButton {
                             horizontal-stretch: 0;
                             label: I18n.tr("Cancel");
